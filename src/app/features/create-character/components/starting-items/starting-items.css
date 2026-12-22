@@ -84,3 +84,34 @@
   font-size: var(--text-sm);
   color: var(--flow-ink-soft, var(--color-accent-ink));
 }
+
+/* One row per choice: its name, then the two options side by side. */
+.starting-items--beta .starting-items__intro {
+  margin: 0 0 var(--space-9);
+  color: var(--flow-ink-soft);
+}
+
+.starting-items--beta .starting-items__choices {
+  grid-template-columns: 1fr;
+  gap: var(--space-7);
+}
+
+.starting-items--beta .item-choice {
+  display: grid;
+  grid-template-columns: 6.5rem repeat(2, minmax(0, 1fr));
+  gap: var(--space-5);
+}
+
+/* A legend only joins its fieldset's grid once it is floated. */
+.starting-items--beta .item-choice__legend {
+  float: left;
+  align-self: center;
+  margin: 0;
+}
+
+@media (max-width: 640px) {
+  .starting-items--beta .item-choice {
+    grid-template-columns: 1fr;
+    gap: var(--space-3);
+  }
+}

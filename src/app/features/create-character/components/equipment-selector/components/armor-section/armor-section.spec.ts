@@ -113,4 +113,25 @@ describe('ArmorSection', () => {
       expect(component.selectedArmor()?.id).toBe(1);
     });
   });
+
+  describe('heading', () => {
+    const heading = () => (fixture.nativeElement as HTMLElement).querySelector('.armor-section__head')!.textContent!.trim();
+
+    it('is the plain title in classic', () => {
+      fixture.componentRef.setInput('initialArmor', armorCards[0]);
+      fixture.detectChanges();
+      expect(heading()).toBe('Armor');
+    });
+
+    it('says armor is optional and names the choice in beta', () => {
+      fixture.componentRef.setInput('cardFormat', 'beta');
+      fixture.detectChanges();
+      expect(heading()).toContain('Optional');
+      expect(heading()).not.toContain('Chosen');
+
+      component.onCardClicked(armorCards[1]);
+      fixture.detectChanges();
+      expect(heading()).toContain('Chosen: Chainmail');
+    });
+  });
 });

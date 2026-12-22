@@ -1,5 +1,6 @@
 import { Component, signal, computed, output, input, effect, ChangeDetectionStrategy } from '@angular/core';
 
+import { FlowStep, provideFlowStep } from '../../../../shared/models/flow-step.model';
 import {
   TRAITS,
   TraitInfo,
@@ -15,10 +16,13 @@ import {
   templateUrl: './trait-selector.html',
   styleUrl: './trait-selector.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  providers: [provideFlowStep(() => TraitSelector)],
 })
-export class TraitSelector {
+export class TraitSelector implements FlowStep {
   readonly initialAssignments = input<TraitAssignments | null>(null);
   readonly selectedClassName = input<string | null>(null);
+  /** `'beta'` draws each trait like the badge on the character sheet, six in a row. */
+  readonly cardFormat = input<'classic' | 'beta'>('classic');
   readonly traitsChanged = output<TraitAssignments>();
 
   readonly traits: TraitInfo[] = TRAITS;
@@ -39,6 +43,13 @@ export class TraitSelector {
   readonly isComplete = computed(() =>
     Object.values(this.assignments()).every((v) => v !== null),
   );
+
+  readonly missing = computed<string | null>(() => {
+    const unassigned = this.traits.filter(trait => this.getAssignment(trait.key) === null);
+    if (unassigned.length === 0) return null;
+    if (unassigned.length === 1) return `Give ${unassigned[0].name} a value to continue.`;
+    return `Give ${unassigned.length === this.traits.length ? 'all' : 'the other'} ${unassigned.length} traits a value to continue.`;
+  });
 
   readonly suggestedAssignments = computed(() => suggestedTraitsFor(this.selectedClassName()));
 
@@ -85,11 +96,12 @@ export class TraitSelector {
     this.emitChange();
   }
 
+  /** Each value once, though the pool holds some twice, so a menu can follow its options by value. */
   getSelectableValues(key: TraitKey): number[] {
     const available = this.availableValues();
     const current = this.assignments()[key];
     const all = current !== null ? [...available, current] : [...available];
-    return all.sort((a, b) => b - a);
+    return [...new Set(all)].sort((a, b) => b - a);
   }
 
   private updateAssignment(key: TraitKey, value: number | null): void {
