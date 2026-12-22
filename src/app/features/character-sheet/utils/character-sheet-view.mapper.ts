@@ -384,13 +384,13 @@ function mapExperience(exp: ExperienceResponse): ExperienceDisplay {
 
 function splitDomainCards(sheet: CharacterSheetResponse): { equippedDomainCards: DomainCardSummary[]; vaultDomainCards: DomainCardSummary[] } {
   const allCards = (sheet.domainCards ?? []).map(c => mapDomainCardSummary(c));
-  const equippedIds = new Set(sheet.equippedDomainCardIds ?? []);
-  const vaultIds = new Set(sheet.vaultDomainCardIds ?? []);
+  // In id-list order, so a card that was just swapped lands at the end of its new group.
+  const cardsFor = (ids: number[] | undefined) => (ids ?? []).flatMap(id => allCards.find(c => c.id === id) ?? []);
 
-  const equippedDomainCards = allCards.filter(c => equippedIds.has(c.id));
-  const vaultDomainCards = allCards.filter(c => vaultIds.has(c.id));
-
-  return { equippedDomainCards, vaultDomainCards };
+  return {
+    equippedDomainCards: cardsFor(sheet.equippedDomainCardIds),
+    vaultDomainCards: cardsFor(sheet.vaultDomainCardIds),
+  };
 }
 
 function extractClassEntries(subclassCards: SubclassCardResponse[]): ClassEntry[] {

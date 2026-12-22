@@ -39,7 +39,6 @@ import { RestControl } from './components/rest/rest-control';
 import { RestApplyResult, RestMoveAccess, RestOutcome } from './components/rest/models/rest.model';
 import {
   applyRestToRaw,
-  applyRestToView,
   restUpdateRequest,
   toRestCharacterState,
 } from './components/rest/utils/rest-state.mapper';
@@ -246,7 +245,7 @@ export class CharacterSheetBeta extends CharacterSheet {
 
   /**
    * The rest's one write. Follows `onActivateMartialStance`'s immediate-write shape: guard on
-   * owner and in-flight, set both state signals optimistically, PUT, roll both back on error.
+   * owner and in-flight, show the result optimistically, PUT, undo it on error.
    *
    * Nulling the six overrides is not optional. A pip toggled in the last 800ms leaves an override
    * that `markedHp()` and friends still read and that the pending debounced pipeline will PUT when
@@ -255,8 +254,7 @@ export class CharacterSheetBeta extends CharacterSheet {
    */
   onRestSubmitted(outcome: RestOutcome): void {
     const raw = this.rawSheet();
-    const view = this.characterSheet();
-    if (!raw || !view || !this.isOwner() || this.hfActionInFlight()) return;
+    if (!raw || !this.isOwner() || this.hfActionInFlight()) return;
 
     // Cleared up front, not inside `saveRestCompanions`, so that whatever `restCompanionSaveFailed`
     // reports on the summary belongs to THIS rest -- including the rest that writes no companion at
@@ -277,8 +275,7 @@ export class CharacterSheetBeta extends CharacterSheet {
       return;
     }
 
-    this.rawSheet.set(applyRestToRaw(raw, outcome.changes));
-    this.characterSheet.set(applyRestToView(view, outcome.changes));
+    const undo = this.applyOptimistic(applyRestToRaw(raw, outcome.changes));
     this.localHpMarked.set(null);
     this.localStressMarked.set(null);
     this.localHopeMarked.set(null);
@@ -295,8 +292,7 @@ export class CharacterSheetBeta extends CharacterSheet {
         this.restApply.set({ status: 'saved' });
       },
       error: () => {
-        this.rawSheet.set(raw);
-        this.characterSheet.set(view);
+        undo();
         this.hfActionInFlight.set(false);
         this.restApply.set({ status: 'error' });
       },

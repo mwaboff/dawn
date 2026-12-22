@@ -1401,6 +1401,163 @@ describe('CharacterSheet', () => {
     });
   });
 
+  describe('saved values when the sheet is rebuilt', () => {
+    const loadedSheet: CharacterSheetResponse = {
+      ...mockResponse,
+      equippedDomainCardIds: [10, 11],
+      vaultDomainCardIds: [12],
+      domainCards: [
+        { id: 10, name: 'Fireball', features: [] },
+        { id: 11, name: 'Ice Shield', features: [] },
+        { id: 12, name: 'Wind Rush', features: [] },
+      ],
+      inventoryWeapons: [
+        { id: 100, weaponId: 100, equipped: false, weapon: { id: 100, name: 'Longsword', features: [] } },
+      ],
+    };
+
+    beforeEach(() => {
+      vi.useFakeTimers();
+      createComponent('1', of(loadedSheet));
+      fixture.detectChanges();
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    function equipWeapon(): void {
+      component.onEquipWeapon({ weaponId: 100, inventoryEntryId: 100, slot: 'primary' });
+    }
+
+    function saveResource(resource: 'hp' | 'stress' | 'hope' | 'armor', value: number): void {
+      component.setResourceMarked(resource, value);
+      vi.advanceTimersByTime(800);
+    }
+
+    /** Leaves the next sheet update unanswered until the test settles it. */
+    function holdNextUpdate(): Subject<CharacterSheetResponse> {
+      const response$ = new Subject<CharacterSheetResponse>();
+      mockService.updateCharacterSheet.mockReturnValueOnce(response$);
+      return response$;
+    }
+
+    it.each([
+      ['hp', () => component.markedHp()],
+      ['armor', () => component.markedArmor()],
+      ['hope', () => component.markedHope()],
+      ['stress', () => component.markedStress()],
+    ] as const)('keeps saved %s after equipping a weapon', (resource, marked) => {
+      saveResource(resource, 2);
+
+      equipWeapon();
+
+      expect(marked()).toBe(2);
+    });
+
+    it('sends the saved hope, not the loaded one, with the next stress save after equipping', () => {
+      saveResource('hope', 2);
+      equipWeapon();
+
+      saveResource('stress', 1);
+
+      expect(mockService.updateCharacterSheet).toHaveBeenLastCalledWith(1, { hopeMarked: 2, stressMarked: 1 });
+    });
+
+    it('keeps saved gold after equipping a weapon', () => {
+      component.adjustGold(10);
+      vi.advanceTimersByTime(800);
+
+      equipWeapon();
+
+      expect(component.currentGold()).toBe(60);
+    });
+
+    it('keeps a vaulted card in the vault after equipping a weapon', () => {
+      component.onVaultCard(10);
+
+      equipWeapon();
+
+      expect(component.characterSheet()!.vaultDomainCards.map(c => c.id)).toEqual([12, 10]);
+    });
+
+    it('keeps a hope change that is still waiting to save when a weapon is equipped', () => {
+      component.setResourceMarked('hope', 2);
+      equipWeapon();
+
+      vi.advanceTimersByTime(800);
+
+      expect(mockService.updateCharacterSheet).toHaveBeenLastCalledWith(1, { hopeMarked: 2, stressMarked: 0 });
+    });
+
+    it('shows the last saved hope after a failed save and a weapon equip', () => {
+      saveResource('hope', 1);
+      mockService.updateCharacterSheet.mockReturnValueOnce(throwError(() => new Error('fail')));
+      saveResource('hope', 3);
+
+      equipWeapon();
+
+      expect(component.markedHope()).toBe(1);
+    });
+
+    it('keeps hope saved while an equip was in flight when that equip fails', () => {
+      const equip$ = holdNextUpdate();
+      equipWeapon();
+      saveResource('hope', 2);
+
+      equip$.error(new Error('fail'));
+
+      expect(component.markedHope()).toBe(2);
+    });
+
+    it('keeps hope saved while a card swap was in flight when that swap fails', () => {
+      const swap$ = holdNextUpdate();
+      component.onVaultCard(10);
+      saveResource('hope', 2);
+
+      swap$.error(new Error('fail'));
+
+      expect(component.markedHope()).toBe(2);
+    });
+
+    it('returns a card to where it was when its swap fails', () => {
+      mockService.updateCharacterSheet.mockReturnValueOnce(throwError(() => new Error('fail')));
+
+      component.onVaultCard(10);
+
+      expect(component.characterSheet()!.equippedDomainCards.map(c => c.id)).toEqual([10, 11]);
+    });
+
+    it('keeps hope saved while a wolf form toggle was in flight when that toggle fails', () => {
+      const toggle$ = holdNextUpdate();
+      component.onWolfFormToggle(true);
+      saveResource('hope', 2);
+
+      toggle$.error(new Error('fail'));
+      equipWeapon();
+
+      expect(component.markedHope()).toBe(2);
+    });
+
+    it('keeps focus saved while a stance change was in flight when that change fails', () => {
+      createFocusSheet();
+      const stance$ = holdNextUpdate();
+      component.onClearMartialStance();
+      component.setResourceMarked('focus', 1);
+      vi.advanceTimersByTime(800);
+
+      stance$.error(new Error('fail'));
+
+      expect(component.markedFocus()).toBe(1);
+    });
+
+    function createFocusSheet(): void {
+      TestBed.resetTestingModule();
+      createComponent('1', of({ ...loadedSheet, focusMax: 3, focusMarked: 3, activeMartialStanceId: 7 }));
+      fixture.detectChanges();
+    }
+  });
+
   describe('weapon equip validation', () => {
     const oneHandedWeapon = (id: number, name: string) => ({
       id,

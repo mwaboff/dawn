@@ -1,7 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
   applyRestToRaw,
-  applyRestToView,
   restUpdateRequest,
   RestStateSources,
   toRestCharacterState,
@@ -280,25 +279,17 @@ describe('restUpdateRequest', () => {
 
 describe('applyRestToRaw', () => {
   it('should write every changed field', () => {
-    expect(applyRestToRaw(raw(), CHANGES)).toMatchObject({ hopeMarked: 4, focusMarked: 5, favor: 6 });
-  });
-
-  it('should leave unrelated fields alone', () => {
-    expect(applyRestToRaw(raw({ gold: 12 }), CHANGES).gold).toBe(12);
-  });
-});
-
-describe('applyRestToView', () => {
-  it('should write the four tracks the view holds', () => {
-    expect(applyRestToView(view(), CHANGES)).toMatchObject({
+    expect(applyRestToRaw(raw(), CHANGES)).toMatchObject({
       hitPointMarked: 1,
       stressMarked: 2,
       armorMarked: 3,
       hopeMarked: 4,
+      focusMarked: 5,
+      favor: 6,
     });
   });
 
-  it('should leave the view’s other fields alone', () => {
-    expect(applyRestToView(view({ gold: 9 }), CHANGES).gold).toBe(9);
+  it('should leave unrelated fields alone', () => {
+    expect(applyRestToRaw(raw({ gold: 12 }), CHANGES).gold).toBe(12);
   });
 });

@@ -136,17 +136,3 @@ export function applyRestToRaw(
     wolfFormActive: changes.wolfFormActive,
   };
 }
-
-/** The view holds only the four core tracks; Focus, Favor and Wolf Form live on the raw response. */
-export function applyRestToView(
-  view: CharacterSheetView,
-  changes: RestResourceChanges,
-): CharacterSheetView {
-  return {
-    ...view,
-    hitPointMarked: changes.hitPointMarked,
-    stressMarked: changes.stressMarked,
-    armorMarked: changes.armorMarked,
-    hopeMarked: changes.hopeHeld,
-  };
-}

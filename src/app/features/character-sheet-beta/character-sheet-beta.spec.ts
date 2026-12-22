@@ -1,10 +1,10 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { ActivatedRoute, Router, provideRouter } from '@angular/router';
-import { of, throwError } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, afterEach } from 'vitest';
 
 import { CharacterSheetBeta } from './character-sheet-beta';
 import { CharacterSheetService } from '../../core/services/character-sheet.service';
@@ -639,6 +639,10 @@ describe('CharacterSheetBeta', () => {
       unchanged: false,
     };
 
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
     function sheetService() {
       return TestBed.inject(CharacterSheetService) as unknown as {
         updateCharacterSheet: ReturnType<typeof vi.fn>;
@@ -864,6 +868,20 @@ describe('CharacterSheetBeta', () => {
       component.onRestSubmitted(OUTCOME);
 
       expect(component.markedHp()).toBe(4);
+    });
+
+    it('keeps gold saved while the rest was in flight when the rest fails', () => {
+      vi.useFakeTimers();
+      createDamagedComponent();
+      const rest$ = new Subject<CharacterSheetResponse>();
+      sheetService().updateCharacterSheet.mockReturnValueOnce(rest$);
+      component.onRestSubmitted(OUTCOME);
+      component.adjustGold(10);
+      vi.advanceTimersByTime(800);
+
+      rest$.error(new Error('nope'));
+
+      expect(component.currentGold()).toBe(60);
     });
 
     it('reports a failed save so the modal can offer a retry', () => {

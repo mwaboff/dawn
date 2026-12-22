@@ -81,12 +81,17 @@ export class CharacterSheet implements OnInit {
 
   readonly loading = signal(true);
   readonly error = signal(false);
-  readonly characterSheet = signal<CharacterSheetView | null>(null);
+  /** Always derived from `rawSheet`, so a saved value written there can't go stale here. */
+  readonly characterSheet = computed<CharacterSheetView | null>(() => {
+    const raw = this.rawSheet();
+    return raw ? mapToCharacterSheetView(raw) : null;
+  });
   readonly inventoryError = signal<string | null>(null);
   /** Non-null while the create-item modal is open; the kind it is locked to. */
   readonly creatingItemKind = signal<ItemKind | null>(null);
-  /** `protected` so `CharacterSheetBeta` can write it for a beta-only action, the same reason
-   * `loadCharacterSheet` is protected. Classic never reaches for it from outside this class. */
+  /** `protected` so `CharacterSheetBeta` can read it for a beta-only action, the same reason
+   * `loadCharacterSheet` and `applyOptimistic` are protected. Classic never reaches for it from
+   * outside this class. */
   protected readonly rawSheet = signal<CharacterSheetResponse | null>(null);
   private readonly expandedCardIds = signal<Set<number>>(new Set());
   private nextTempInventoryId = -1;
@@ -413,7 +418,6 @@ export class CharacterSheet implements OnInit {
       .subscribe({
         next: (response) => {
           this.rawSheet.set(response);
-          this.characterSheet.set(mapToCharacterSheetView(response));
           this.loading.set(false);
           this.loadTransformationCatalog();
           this.loadCompanions(id);
@@ -556,8 +560,7 @@ export class CharacterSheet implements OnInit {
     const newFocus = focusBefore - 1;
     const activeStance = this.knownMartialStances().find(s => s.id === stanceId) ?? null;
 
-    const previousRaw = raw;
-    this.rawSheet.set({ ...raw, activeMartialStanceId: stanceId, activeMartialStance: activeStance ?? undefined, focusMarked: newFocus });
+    const undo = this.applyOptimistic({ ...raw, activeMartialStanceId: stanceId, activeMartialStance: activeStance ?? undefined, focusMarked: newFocus });
     // Clear the pip-toggle override so `markedFocus()` reads the post-activation value from
     // rawSheet. Without this, a Focus pip toggled within the last 800ms leaves a stale local
     // override that both hides the spent Focus and gets PUT by the debounced focusSave$ pipeline
@@ -570,7 +573,7 @@ export class CharacterSheet implements OnInit {
       .subscribe({
         next: () => this.hfActionInFlight.set(false),
         error: () => {
-          this.rawSheet.set(previousRaw);
+          undo();
           this.hfActionInFlight.set(false);
         },
       });
@@ -580,8 +583,7 @@ export class CharacterSheet implements OnInit {
     const raw = this.rawSheet();
     if (!raw || !this.isOwner() || this.hfActionInFlight()) return;
 
-    const previousRaw = raw;
-    this.rawSheet.set({ ...raw, activeMartialStanceId: undefined, activeMartialStance: undefined });
+    const undo = this.applyOptimistic({ ...raw, activeMartialStanceId: undefined, activeMartialStance: undefined });
     this.hfActionInFlight.set(true);
 
     this.characterSheetService
@@ -589,7 +591,7 @@ export class CharacterSheet implements OnInit {
       .subscribe({
         next: () => this.hfActionInFlight.set(false),
         error: () => {
-          this.rawSheet.set(previousRaw);
+          undo();
           this.hfActionInFlight.set(false);
         },
       });
@@ -599,8 +601,7 @@ export class CharacterSheet implements OnInit {
     const raw = this.rawSheet();
     if (!raw || !this.isOwner() || this.hfActionInFlight()) return;
 
-    const previousRaw = raw;
-    this.rawSheet.set({ ...raw, transformationTokens: newTokens });
+    const undo = this.applyOptimistic({ ...raw, transformationTokens: newTokens });
     this.hfActionInFlight.set(true);
 
     this.characterSheetService
@@ -608,7 +609,7 @@ export class CharacterSheet implements OnInit {
       .subscribe({
         next: () => this.hfActionInFlight.set(false),
         error: () => {
-          this.rawSheet.set(previousRaw);
+          undo();
           this.hfActionInFlight.set(false);
         },
       });
@@ -618,8 +619,7 @@ export class CharacterSheet implements OnInit {
     const raw = this.rawSheet();
     if (!raw || !this.isOwner() || this.hfActionInFlight()) return;
 
-    const previousRaw = raw;
-    this.rawSheet.set({ ...raw, wolfFormActive: active });
+    const undo = this.applyOptimistic({ ...raw, wolfFormActive: active });
     this.hfActionInFlight.set(true);
 
     this.characterSheetService
@@ -627,7 +627,7 @@ export class CharacterSheet implements OnInit {
       .subscribe({
         next: () => this.hfActionInFlight.set(false),
         error: () => {
-          this.rawSheet.set(previousRaw);
+          undo();
           this.hfActionInFlight.set(false);
         },
       });
@@ -644,8 +644,7 @@ export class CharacterSheet implements OnInit {
     if (!raw || !this.isOwner() || this.hfActionInFlight()) return;
     if (raw.transformationCardId === cardId) return;
 
-    const previousRaw = raw;
-    this.rawSheet.set({ ...raw, transformationCardId: cardId, transformationCard: undefined });
+    const undo = this.applyOptimistic({ ...raw, transformationCardId: cardId, transformationCard: undefined });
     this.hfActionInFlight.set(true);
 
     this.characterSheetService
@@ -653,7 +652,7 @@ export class CharacterSheet implements OnInit {
       .subscribe({
         next: () => this.hfActionInFlight.set(false),
         error: () => {
-          this.rawSheet.set(previousRaw);
+          undo();
           this.hfActionInFlight.set(false);
         },
       });
@@ -664,8 +663,7 @@ export class CharacterSheet implements OnInit {
     if (!raw || !this.isOwner() || this.hfActionInFlight()) return;
     if (raw.transformationCardId == null) return;
 
-    const previousRaw = raw;
-    this.rawSheet.set({ ...raw, transformationCardId: undefined, transformationCard: undefined });
+    const undo = this.applyOptimistic({ ...raw, transformationCardId: undefined, transformationCard: undefined });
     this.hfActionInFlight.set(true);
 
     this.characterSheetService
@@ -673,7 +671,7 @@ export class CharacterSheet implements OnInit {
       .subscribe({
         next: () => this.hfActionInFlight.set(false),
         error: () => {
-          this.rawSheet.set(previousRaw);
+          undo();
           this.hfActionInFlight.set(false);
         },
       });
@@ -789,8 +787,7 @@ export class CharacterSheet implements OnInit {
     });
 
     const updatedRaw = { ...raw, inventoryWeapons: updatedWeapons };
-    this.rawSheet.set(updatedRaw);
-    this.characterSheet.set(mapToCharacterSheetView(updatedRaw));
+    const undo = this.applyOptimistic(updatedRaw);
     this.swapInFlight.set(true);
 
     this.characterSheetService
@@ -801,7 +798,7 @@ export class CharacterSheet implements OnInit {
           this.swapInFlight.set(false);
         },
         error: () => {
-          this.handleInventoryError('Could not equip weapon. Please try again.', raw);
+          this.handleInventoryError('Could not equip weapon. Please try again.', undo);
           this.swapInFlight.set(false);
         },
       });
@@ -820,8 +817,7 @@ export class CharacterSheet implements OnInit {
     });
 
     const updatedRaw = { ...raw, inventoryWeapons: updatedWeapons };
-    this.rawSheet.set(updatedRaw);
-    this.characterSheet.set(mapToCharacterSheetView(updatedRaw));
+    const undo = this.applyOptimistic(updatedRaw);
     this.swapInFlight.set(true);
 
     this.characterSheetService
@@ -832,7 +828,7 @@ export class CharacterSheet implements OnInit {
           this.swapInFlight.set(false);
         },
         error: () => {
-          this.handleInventoryError('Could not unequip weapon. Please try again.', raw);
+          this.handleInventoryError('Could not unequip weapon. Please try again.', undo);
           this.swapInFlight.set(false);
         },
       });
@@ -850,8 +846,7 @@ export class CharacterSheet implements OnInit {
     });
 
     const updatedRaw = { ...raw, inventoryArmors: updatedArmors };
-    this.rawSheet.set(updatedRaw);
-    this.characterSheet.set(mapToCharacterSheetView(updatedRaw));
+    const undo = this.applyOptimistic(updatedRaw);
     this.swapInFlight.set(true);
 
     this.characterSheetService
@@ -862,7 +857,7 @@ export class CharacterSheet implements OnInit {
           this.swapInFlight.set(false);
         },
         error: () => {
-          this.handleInventoryError('Could not equip armor. Please try again.', raw);
+          this.handleInventoryError('Could not equip armor. Please try again.', undo);
           this.swapInFlight.set(false);
         },
       });
@@ -878,8 +873,7 @@ export class CharacterSheet implements OnInit {
     }));
 
     const updatedRaw = { ...raw, inventoryArmors: updatedArmors };
-    this.rawSheet.set(updatedRaw);
-    this.characterSheet.set(mapToCharacterSheetView(updatedRaw));
+    const undo = this.applyOptimistic(updatedRaw);
     this.swapInFlight.set(true);
 
     this.characterSheetService
@@ -890,7 +884,7 @@ export class CharacterSheet implements OnInit {
           this.swapInFlight.set(false);
         },
         error: () => {
-          this.handleInventoryError('Could not unequip armor. Please try again.', raw);
+          this.handleInventoryError('Could not unequip armor. Please try again.', undo);
           this.swapInFlight.set(false);
         },
       });
@@ -934,8 +928,7 @@ export class CharacterSheet implements OnInit {
       payload = { inventoryItems: this.serializeInventory(updatedRaw).inventoryItems };
     }
 
-    this.rawSheet.set(updatedRaw);
-    this.characterSheet.set(mapToCharacterSheetView(updatedRaw));
+    const undo = this.applyOptimistic(updatedRaw);
 
     this.characterSheetService.updateCharacterSheet(raw.id, payload).subscribe({
       next: () => {
@@ -943,7 +936,7 @@ export class CharacterSheet implements OnInit {
         this.loadCharacterSheet(raw.id);
       },
       error: () => {
-        this.handleInventoryError(`Could not add ${event.type}. Please try again.`, raw);
+        this.handleInventoryError(`Could not add ${event.type}. Please try again.`, undo);
       },
     });
   }
@@ -992,8 +985,7 @@ export class CharacterSheet implements OnInit {
       payload = { inventoryItems: this.serializeInventory(updatedRaw).inventoryItems };
     }
 
-    this.rawSheet.set(updatedRaw);
-    this.characterSheet.set(mapToCharacterSheetView(updatedRaw));
+    const undo = this.applyOptimistic(updatedRaw);
 
     this.characterSheetService.updateCharacterSheet(raw.id, payload).subscribe({
       next: () => {
@@ -1001,7 +993,7 @@ export class CharacterSheet implements OnInit {
         this.loadCharacterSheet(raw.id);
       },
       error: () => {
-        this.handleInventoryError(`Could not remove ${event.type}. Please try again.`, raw);
+        this.handleInventoryError(`Could not remove ${event.type}. Please try again.`, undo);
       },
     });
   }
@@ -1021,9 +1013,22 @@ export class CharacterSheet implements OnInit {
     };
   }
 
-  private handleInventoryError(message: string, previousRaw: CharacterSheetResponse): void {
-    this.rawSheet.set(previousRaw);
-    this.characterSheet.set(mapToCharacterSheetView(previousRaw));
+  /**
+   * Shows `next` before the server has confirmed it. The returned undo puts back only what `next`
+   * changed and nothing has replaced since, so a failure can't discard another value saved meanwhile.
+   */
+  protected applyOptimistic(next: CharacterSheetResponse): () => void {
+    const previous = this.rawSheet();
+    this.rawSheet.set(next);
+    const changed = (Object.keys(next) as (keyof CharacterSheetResponse)[]).filter(key => next[key] !== previous?.[key]);
+    return () => this.rawSheet.update(current => current && {
+      ...current,
+      ...Object.fromEntries(changed.filter(key => current[key] === next[key]).map(key => [key, previous?.[key]])),
+    });
+  }
+
+  private handleInventoryError(message: string, undo: () => void): void {
+    undo();
     this.inventoryError.set(message);
   }
 
@@ -1032,8 +1037,9 @@ export class CharacterSheet implements OnInit {
   }
 
   private swapDomainCard(cardId: number, direction: 'to-vault' | 'to-equipped'): void {
+    const raw = this.rawSheet();
     const sheet = this.characterSheet();
-    if (!sheet || this.swapInFlight()) return;
+    if (!raw || !sheet || this.swapInFlight()) return;
 
     const equipped = [...sheet.equippedDomainCards];
     const vault = [...sheet.vaultDomainCards];
@@ -1051,18 +1057,19 @@ export class CharacterSheet implements OnInit {
       equipped.push(card);
     }
 
-    this.characterSheet.set({ ...sheet, equippedDomainCards: equipped, vaultDomainCards: vault });
+    const cardIds = {
+      equippedDomainCardIds: equipped.map(c => c.id),
+      vaultDomainCardIds: vault.map(c => c.id),
+    };
+    const undo = this.applyOptimistic({ ...raw, ...cardIds });
     this.swapInFlight.set(true);
 
     this.characterSheetService
-      .updateCharacterSheet(sheet.id, {
-        equippedDomainCardIds: equipped.map(c => c.id),
-        vaultDomainCardIds: vault.map(c => c.id),
-      })
+      .updateCharacterSheet(sheet.id, cardIds)
       .subscribe({
         next: () => this.swapInFlight.set(false),
         error: () => {
-          this.characterSheet.set(sheet);
+          undo();
           this.swapInFlight.set(false);
         },
       });
@@ -1191,7 +1198,7 @@ export class CharacterSheet implements OnInit {
           armorMarked: this.markedArmor(),
         }).pipe(
           tap(() => {
-            this.characterSheet.update(s => s ? { ...s, hitPointMarked: this.markedHp(), armorMarked: this.markedArmor() } : s);
+            this.rawSheet.update(s => s ? { ...s, hitPointMarked: this.markedHp(), armorMarked: this.markedArmor() } : s);
             this.localHpMarked.set(null);
             this.localArmorMarked.set(null);
             this.clearSaving('health');
@@ -1219,7 +1226,7 @@ export class CharacterSheet implements OnInit {
           stressMarked: this.markedStress(),
         }).pipe(
           tap(() => {
-            this.characterSheet.update(s => s ? { ...s, hopeMarked: this.markedHope(), stressMarked: this.markedStress() } : s);
+            this.rawSheet.update(s => s ? { ...s, hopeMarked: this.markedHope(), stressMarked: this.markedStress() } : s);
             this.localHopeMarked.set(null);
             this.localStressMarked.set(null);
             this.clearSaving('hopeStress');
@@ -1246,7 +1253,7 @@ export class CharacterSheet implements OnInit {
           gold: this.currentGold(),
         }).pipe(
           tap(() => {
-            this.characterSheet.update(s => s ? { ...s, gold: this.currentGold() } : s);
+            this.rawSheet.update(s => s ? { ...s, gold: this.currentGold() } : s);
             this.localGoldAdjustment.set(0);
             this.clearSaving('gold');
           }),
@@ -1359,7 +1366,6 @@ export class CharacterSheet implements OnInit {
             tap(response => {
               const newNotes = response.notes ?? '';
               this.rawSheet.update(s => s ? { ...s, notes: newNotes } : s);
-              this.characterSheet.update(s => s ? { ...s, notes: newNotes } : s);
               this.localNotes.set(null);
               this.clearSaving('notes');
               this.notesSavedAt.set(Date.now());
