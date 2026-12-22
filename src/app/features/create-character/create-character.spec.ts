@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { Router, provideRouter } from '@angular/router';
-import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { HttpTestingController, TestRequest, provideHttpClientTesting } from '@angular/common/http/testing';
 import { HttpRequest, provideHttpClient } from '@angular/common/http';
 
 import { Subject } from 'rxjs';
@@ -1711,6 +1711,49 @@ describe('CreateCharacter', () => {
       slow.flush(page(100));
 
       expect(component.subclassCards().map(c => c.id)).toEqual([200]);
+    });
+
+    it.each([
+      ['arrives late', (reply: TestRequest) => reply.flush({ content: [], currentPage: 0, pageSize: 20, totalElements: 0, totalPages: 0 })],
+      ['fails late', (reply: TestRequest) => reply.flush('boom', { status: 500, statusText: 'Server Error' })],
+    ])('shows the first class\'s subclasses again when another class\'s response %s', (_label, answer) => {
+      component.loadSubclassCards();
+      flushSubclassCards();
+      pick('class', card(2, 'class'));
+      component.loadSubclassCards();
+      const abandoned = httpTesting.expectOne(r => r.url.includes('/dh/cards/subclass'));
+
+      pick('class', card(1, 'class'));
+      component.loadSubclassCards();
+      answer(abandoned);
+
+      expect(component.subclassCardsLoading()).toBe(false);
+      expect(component.subclassCardsError()).toBe(false);
+      expect(component.subclassCards().length).toBe(MOCK_SUBCLASSES.length);
+    });
+
+    it('shows the first class\'s subclasses again after another class\'s failed to load', () => {
+      component.loadSubclassCards();
+      flushSubclassCards();
+      pick('class', card(2, 'class'));
+      component.loadSubclassCards();
+      flushSubclassCardsError();
+
+      pick('class', card(1, 'class'));
+      component.loadSubclassCards();
+
+      expect(component.subclassCardsError()).toBe(false);
+    });
+
+    it('stops loading domain cards when the new subclass has no domains to load', () => {
+      vi.spyOn(TestBed.inject(DomainService), 'getDomainCardsForNames').mockReturnValue(new Subject<CardData[]>());
+      component.loadDomainCards();
+      expect(component.domainCardsLoading()).toBe(true);
+
+      pick('subclass', card(13, 'subclass'));
+      component.loadDomainCards();
+
+      expect(component.domainCardsLoading()).toBe(false);
     });
 
     it('ignores domain cards that arrive for a subclass no longer selected', () => {

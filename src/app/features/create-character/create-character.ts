@@ -349,6 +349,9 @@ export class CreateCharacter implements OnInit {
     const classId = classCard.id;
 
     if (classId === this.lastLoadedClassId && this.subclassCards().length > 0) {
+      // Another class's request may have set these; its response is ignored once it is deselected.
+      this.subclassCardsLoading.set(false);
+      this.subclassCardsError.set(false);
       return;
     }
 
@@ -779,6 +782,8 @@ export class CreateCharacter implements OnInit {
       case 'domain-cards':
         this.selectedDomainCards.set([]);
         this.domainCards.set([]);
+        this.domainCardsLoading.set(false);
+        this.domainCardsError.set(false);
         this.lastLoadedDomainSubclassId = null;
         break;
       case 'bonuses':
