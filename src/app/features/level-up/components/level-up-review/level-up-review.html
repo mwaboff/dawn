@@ -121,14 +121,10 @@
   </div>
 
   @if (submitError()) {
-    <div class="review-error" role="alert">{{ submitError() }}</div>
+    <div #errorMessage class="review-error" role="alert" tabindex="-1">{{ submitError() }}</div>
   }
 
-  <button type="button" class="btn btn--primary" [disabled]="submitting()" (click)="onSubmit()">
-    @if (submitting()) {
-      Leveling Up...
-    } @else {
-      Level Up!
-    }
-  </button>
+  @if (showSubmit()) {
+    <button type="button" class="btn btn--primary" [disabled]="submitting()" (click)="onSubmit()">{{ submitLabel(submitting()) }}</button>
+  }
 </div>

@@ -1,4 +1,4 @@
-import { Component, ChangeDetectionStrategy, input, output, computed } from '@angular/core';
+import { Component, ChangeDetectionStrategy, ElementRef, input, output, computed, effect, viewChild } from '@angular/core';
 import { KeyValuePipe } from '@angular/common';
 import { RouterLink } from '@angular/router';
 
@@ -11,6 +11,7 @@ import { previewCharacterSheet } from '../../utils/starting-stats.utils';
 import { SubmitError } from '../../models/submit-error.model';
 import { CompanionDraft } from '../../models/companion-draft.model';
 import { isCompanionDraftReady } from '../../utils/companion-draft.utils';
+import { submitLabel } from '../../utils/submit-label.utils';
 
 interface CoreStat {
   label: string;
@@ -47,6 +48,8 @@ export class ReviewSection {
    * feature check rather than re-derived, so the review can't disagree with the step. */
   readonly showCompanion = input(false);
 
+  /** Off in beta, where the page footer submits. */
+  readonly showSubmit = input(true);
   readonly submitClicked = output<void>();
   readonly submitting = input<boolean>(false);
   /** Set once the character exists, when only the remaining details can still be saved. */
@@ -54,6 +57,16 @@ export class ReviewSection {
   readonly submitError = input<SubmitError | null>(null);
 
   readonly traitList = TRAITS;
+  readonly submitLabel = submitLabel;
+
+  private readonly errorMessage = viewChild<ElementRef<HTMLElement>>('errorMessage');
+
+  constructor() {
+    // The footer's button can be a whole screen away from this message, so bring the player to it.
+    effect(() => {
+      if (!this.showSubmit()) this.errorMessage()?.nativeElement.focus();
+    });
+  }
 
   private readonly sheet = computed(() =>
     previewCharacterSheet({

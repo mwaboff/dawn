@@ -1,37 +1,56 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { Component, signal } from '@angular/core';
+import { Component, computed, signal } from '@angular/core';
 
-import { LevelUpTabNav } from './level-up-tab-nav';
-import { LevelUpTab, LevelUpTabId, ALL_LEVEL_UP_TABS } from '../../models/level-up.model';
-import { PreferencesService } from '../../../../core/services/preferences.service';
+import { StepNav } from './step-nav';
+import { FlowTab } from '../../models/flow-step.model';
+import { SheetLayout } from '../../models/preferences.model';
+import { PreferencesService } from '../../../core/services/preferences.service';
+
+// 'domain-trades' stands for an optional step: not finishing it keeps nothing closed.
+const TABS: FlowTab[] = [
+  { id: 'tier-achievements', label: 'Tier Achievements' },
+  { id: 'advancements', label: 'Advancements' },
+  { id: 'martial-stance', label: 'Martial Stance' },
+  { id: 'domain-card', label: 'Domain Card' },
+  { id: 'domain-trades', label: 'Card Trades' },
+  { id: 'review', label: 'Review' },
+];
 
 @Component({
   template: `
-    <app-level-up-tab-nav
-      [tabs]="tabs"
+    <app-step-nav
+      ariaLabel="Level-up steps"
+      idPrefix="lu-"
+      [layout]="layout()"
+      [tabs]="tabs()"
       [activeTab]="activeTab()"
       [completedSteps]="completedSteps()"
+      [unfinishedSteps]="unfinishedSteps()"
+      [blockedText]="blockedText()"
+      [locked]="locked()"
       (tabSelected)="onTabSelected($event)"
     />
   `,
-  imports: [LevelUpTabNav],
+  imports: [StepNav],
 })
 class TestHost {
-  // Excludes the 'companion' tab -- it's conditional (only shown the level-up a companion is
-  // newly granted) and this suite tests generic nav behavior against a fixed 6-tab list, not the
-  // visibility computation itself (see `level-up-steps.utils.spec.ts` for that).
-  tabs: LevelUpTab[] = ALL_LEVEL_UP_TABS.filter(t => t.kind !== 'companion');
-  activeTab = signal<LevelUpTabId>('tier-achievements');
-  completedSteps = signal<Set<LevelUpTabId>>(new Set());
-  selectedTab: LevelUpTabId | null = null;
+  layout = signal<SheetLayout>('classic');
+  tabs = signal(TABS);
+  activeTab = signal('tier-achievements');
+  completedSteps = signal<Set<string>>(new Set());
+  unfinishedSteps = computed(() =>
+    new Set(this.tabs().map(t => t.id).filter(id => id !== 'domain-trades' && !this.completedSteps().has(id))));
+  blockedText = signal<string | null | undefined>(undefined);
+  locked = signal(false);
+  selectedTab: string | null = null;
 
-  onTabSelected(tabId: LevelUpTabId): void {
+  onTabSelected(tabId: string): void {
     this.selectedTab = tabId;
     this.activeTab.set(tabId);
   }
 }
 
-describe('LevelUpTabNav', () => {
+describe('StepNav', () => {
   let hostFixture: ComponentFixture<TestHost>;
   let host: TestHost;
 
@@ -46,7 +65,7 @@ describe('LevelUpTabNav', () => {
   });
 
   it('should create', () => {
-    const tabNav = hostFixture.nativeElement.querySelector('app-level-up-tab-nav');
+    const tabNav = hostFixture.nativeElement.querySelector('app-step-nav');
     expect(tabNav).toBeTruthy();
   });
 
@@ -275,7 +294,7 @@ describe('LevelUpTabNav', () => {
     });
 
     it('should disable next button on last step', () => {
-      const allCompleted = new Set<LevelUpTabId>([
+      const allCompleted = new Set<string>([
         'tier-achievements', 'advancements', 'martial-stance', 'domain-card', 'domain-trades', 'review',
       ]);
       host.completedSteps.set(allCompleted);
@@ -343,7 +362,7 @@ describe('LevelUpTabNav', () => {
     });
 
     it('should navigate sequentially through all steps when all are completed', () => {
-      const allCompleted = new Set<LevelUpTabId>([
+      const allCompleted = new Set<string>([
         'tier-achievements', 'advancements', 'martial-stance', 'domain-card', 'domain-trades',
       ]);
       host.completedSteps.set(allCompleted);
@@ -351,7 +370,7 @@ describe('LevelUpTabNav', () => {
 
       const compiled = hostFixture.nativeElement as HTMLElement;
       const nextBtn = compiled.querySelector('.arrow-next') as HTMLButtonElement;
-      const expectedOrder: LevelUpTabId[] = [
+      const expectedOrder: string[] = [
         'advancements', 'martial-stance', 'domain-card', 'domain-trades', 'review',
       ];
 
@@ -373,17 +392,32 @@ describe('LevelUpTabNav', () => {
       expect(next.disabled).toBe(true);
     });
 
-    it('should name the step to finish', () => {
-      host.completedSteps.set(new Set(['tier-achievements', 'advancements', 'domain-card']));
-      host.activeTab.set('domain-trades');
+    it('should show the reason Next is closed when given one', () => {
+      host.blockedText.set('Finish Martial Stance to continue.');
       hostFixture.detectChanges();
 
       const hint = (hostFixture.nativeElement as HTMLElement).querySelector('.blocking-step');
-      expect(hint?.textContent).toContain('Finish Martial Stance to continue');
+      expect(hint?.textContent).toBe('Finish Martial Stance to continue.');
+    });
+
+    it('should leave no space for a reason when none is offered', () => {
+      expect((hostFixture.nativeElement as HTMLElement).querySelector('.blocking-step')).toBeNull();
+    });
+
+    it('should close every other step and both arrows while locked', () => {
+      host.completedSteps.set(new Set(TABS.map(t => t.id)));
+      host.activeTab.set('domain-card');
+      host.locked.set(true);
+      hostFixture.detectChanges();
+
+      const el = hostFixture.nativeElement as HTMLElement;
+      const others = Array.from(el.querySelectorAll('.chapter-marker:not(.active)'));
+      expect(others.every(m => m.getAttribute('aria-disabled') === 'true')).toBe(true);
+      expect(Array.from(el.querySelectorAll<HTMLButtonElement>('.arrow-button')).every(b => b.disabled)).toBe(true);
     });
 
     it('should keep Card Trades closed until the steps before it are finished', () => {
-      const nav = hostFixture.debugElement.children[0].componentInstance as LevelUpTabNav;
+      const nav = hostFixture.debugElement.children[0].componentInstance as StepNav<string>;
       expect(nav.isTabDisabled('domain-trades')).toBe(true);
     });
 
@@ -391,7 +425,7 @@ describe('LevelUpTabNav', () => {
       host.completedSteps.set(new Set(['tier-achievements', 'advancements', 'martial-stance', 'domain-card']));
       hostFixture.detectChanges();
 
-      const nav = hostFixture.debugElement.children[0].componentInstance as LevelUpTabNav;
+      const nav = hostFixture.debugElement.children[0].componentInstance as StepNav<string>;
       expect(nav.isTabDisabled('review')).toBe(false);
     });
   });
@@ -495,7 +529,7 @@ describe('LevelUpTabNav', () => {
     });
 
     it('jumps to the last tab on End, skipping disabled tabs', () => {
-      const allCompleted = new Set<LevelUpTabId>([
+      const allCompleted = new Set<string>([
         'tier-achievements', 'advancements', 'martial-stance', 'domain-card', 'domain-trades', 'review',
       ]);
       host.completedSteps.set(allCompleted);
@@ -532,7 +566,7 @@ describe('LevelUpTabNav', () => {
     });
 
     it('should announce a completed step in its aria-label', () => {
-      host.completedSteps.set(new Set<LevelUpTabId>(['tier-achievements']));
+      host.completedSteps.set(new Set<string>(['tier-achievements']));
       hostFixture.detectChanges();
 
       const firstMarker = (hostFixture.nativeElement as HTMLElement).querySelector('.chapter-marker');
@@ -565,5 +599,50 @@ describe('LevelUpTabNav', () => {
       const nav = compiled.querySelector('.chapter-trail');
       expect(nav?.getAttribute('aria-label')).toBe('Level-up steps');
     });
+  });
+
+  describe('beta layout', () => {
+    const el = () => hostFixture.nativeElement as HTMLElement;
+    const heading = () => el().querySelector<HTMLElement>('.step-heading');
+    const afterTimers = () => new Promise(resolve => setTimeout(resolve, 0));
+
+    beforeEach(() => {
+      host.layout.set('beta');
+      host.completedSteps.set(new Set(['tier-achievements']));
+      hostFixture.detectChanges();
+    });
+
+    it('names the current step and how many there are, without arrows', () => {
+      expect(heading()?.textContent?.trim()).toBe('Tier Achievements, Step 1 of 6');
+      expect(el().querySelector('.arrow-button')).toBeNull();
+    });
+
+    it('keeps every step and its number', () => {
+      expect(Array.from(el().querySelectorAll('.marker-pip')).map(p => p.textContent?.trim())).toEqual(['1', '2', '3', '4', '5', '6']);
+    });
+
+    it('does not take focus when the page opens', async () => {
+      await afterTimers();
+
+      expect(document.activeElement).not.toBe(heading());
+    });
+
+    it('moves focus to the new step\'s heading when the step changes', async () => {
+      host.activeTab.set('advancements');
+      hostFixture.detectChanges();
+      await afterTimers();
+
+      expect(document.activeElement).toBe(heading());
+      expect(heading()?.textContent).toContain('Advancements');
+    });
+  });
+
+  it('leaves focus where it is in classic when the step changes', async () => {
+    host.activeTab.set('advancements');
+    hostFixture.detectChanges();
+    await new Promise(resolve => setTimeout(resolve, 0));
+
+    expect(hostFixture.nativeElement.contains(document.activeElement)).toBe(false);
+    expect((hostFixture.nativeElement as HTMLElement).querySelector('.step-heading')).toBeNull();
   });
 });

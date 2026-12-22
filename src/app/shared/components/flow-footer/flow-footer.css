@@ -1,0 +1,62 @@
+:host {
+  position: sticky;
+  bottom: 0;
+  z-index: 3;
+  display: block;
+  margin-top: var(--space-11);
+}
+
+/* Translucent and blurred for the reason given on `.item-form__actions`: an opaque bar would show a
+   seam against the page wash. */
+.flow-footer {
+  display: grid;
+  grid-template-columns: 1fr minmax(0, auto) 1fr;
+  align-items: center;
+  column-gap: var(--space-7);
+  padding: var(--space-5) 0;
+  background: var(--flow-bar);
+  backdrop-filter: blur(3px);
+  border-top: 1px solid var(--flow-rule);
+}
+
+.btn { display: inline-flex; align-items: center; gap: var(--space-2); min-width: 0; max-width: 100%; }
+.flow-footer__back { grid-column: 1; justify-self: start; }
+.flow-footer__missing { grid-column: 2; margin: 0; font-family: var(--font-body); font-size: var(--text-sm); color: var(--flow-ink); text-align: center; }
+.flow-footer__next { grid-column: 3; justify-self: end; }
+.flow-footer__label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.flow-footer__icon {
+  flex-shrink: 0;
+  width: 1rem;
+  height: 1rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.flow-footer__back:disabled { opacity: 0.5; cursor: not-allowed; }
+
+/* Closed, but still worth reading: a dashed outline, as on other blocked choices, not a faded fill. */
+.flow-footer__next[aria-disabled='true'],
+.flow-footer__next[aria-disabled='true']:hover {
+  background: var(--flow-surface);
+  color: var(--flow-ink-soft);
+  box-shadow: none;
+  outline: 1px dashed var(--flow-control-border);
+  outline-offset: -1px;
+  transform: none;
+  cursor: not-allowed;
+}
+
+.flow-footer__next[aria-disabled='true']:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 2px; }
+
+@media (max-width: 600px) {
+  .flow-footer { grid-template-columns: auto 1fr; }
+  .flow-footer__missing { grid-column: 1 / -1; grid-row: 1; }
+  .flow-footer__missing:not(:empty) { padding-bottom: var(--space-4); }
+  .btn { min-height: 2.75rem; }
+  .flow-footer__back { grid-row: 2; }
+  .flow-footer__next { grid-column: 2; grid-row: 2; }
+}

@@ -29,6 +29,7 @@ import { areAdvancementsComplete, countOfType } from './utils/advancement-select
 import { effectiveDomainAccess, isCardWithinAccess } from './utils/domain-access.utils';
 import { assignDomainCards, extraCardCapNotice } from './utils/domain-card-assignment.utils';
 import { canEquipTradeIn, loadoutFit } from './utils/loadout-limit.utils';
+import { submitLabel } from './utils/submit-label.utils';
 import { countBonusSlotsFromAdvancements } from './utils/bonus-domain-card.utils';
 import { acquiresMartialStances } from './utils/acquires-martial-stances.utils';
 import { acquiresCompanionFeature } from './utils/acquires-companion-feature.utils';
@@ -46,7 +47,9 @@ import { COMPANION_FORM_DEFAULTS } from '../character-sheet/components/companion
 import { FLOW_STEP } from '../../shared/models/flow-step.model';
 import { COMPANION_TRAINING_LABELS } from '../character-sheet/components/companion-panel/components/companion-training-list/companion-training-list.model';
 
-import { LevelUpTabNav } from './components/level-up-tab-nav/level-up-tab-nav';
+import { StepNav } from '../../shared/components/step-nav/step-nav';
+import { FlowFooter } from '../../shared/components/flow-footer/flow-footer';
+import { blockedReason, flowPosition } from '../../shared/utils/flow-steps.utils';
 import { ConfirmDialog } from '../../shared/components/confirm-dialog/confirm-dialog';
 import { TierAchievementsStep, CompanionExperienceTarget } from './components/tier-achievements-step/tier-achievements-step';
 import { AdvancementsStep } from './components/advancements-step/advancements-step';
@@ -68,7 +71,7 @@ interface SavedCompanion {
 @Component({
   selector: 'app-level-up',
   imports: [
-    LevelUpTabNav, ConfirmDialog, TierAchievementsStep, AdvancementsStep, CompanionStep, MartialStanceStep,
+    StepNav, FlowFooter, ConfirmDialog, TierAchievementsStep, AdvancementsStep, CompanionStep, MartialStanceStep,
     TrainingStep, DomainCardStep, DomainTradeStep, LevelUpReview, NgTemplateOutlet,
   ],
   templateUrl: './level-up.html',
@@ -83,10 +86,10 @@ export class LevelUp implements OnInit {
   private readonly subclassService = inject(SubclassService);
   private readonly martialStanceService = inject(MartialStanceService);
   private readonly companionService = inject(CompanionService);
-  private readonly preferences = inject(PreferencesService);
+  readonly sheetLayout = inject(PreferencesService).sheetLayout;
 
   /** Puts the page on the dark flow surface (`flow-surface.css`). Classic keeps the parchment. */
-  readonly isBeta = computed(() => this.preferences.sheetLayout() === 'beta');
+  readonly isBeta = computed(() => this.sheetLayout() === 'beta');
 
   readonly loading = signal(true);
   readonly error = signal<string | null>(null);
@@ -271,6 +274,19 @@ export class LevelUp implements OnInit {
   readonly tradeUnfinished = computed(() =>
     (this.tradeDropped() || this.tradeHalfDone()) && !this.completedSteps().has('domain-trades')
   );
+
+  readonly unfinishedStepIds = computed(() =>
+    new Set(unfinishedSteps(this.visibleTabs(), this.completedSteps(), this.tradeUnfinished()).map(t => t.id))
+  );
+
+  readonly position = computed(() =>
+    flowPosition(this.visibleTabs(), this.activeTab(), this.unfinishedStepIds())
+  );
+
+  /** Classic names the unfinished step. The beta footer lets the step say it in its own words. */
+  readonly blockedText = computed(() => blockedReason(this.position()));
+  readonly footerText = computed(() => blockedReason(this.position(), this.missingText()));
+  readonly submitLabel = computed(() => submitLabel(this.submitting()));
 
   readonly tradeReviewPairs = computed<TradeReviewPair[]>(() =>
     this.tradeDisplayPairs().map(pair => ({

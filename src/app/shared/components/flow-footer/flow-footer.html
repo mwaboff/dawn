@@ -1,0 +1,18 @@
+<div class="flow-footer">
+  @if (previousLabel(); as label) {
+    <button type="button" class="btn btn--secondary flow-footer__back" [disabled]="locked()"
+      [attr.aria-label]="'Back to ' + label" (click)="previous.emit()">
+      <svg class="flow-footer__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18l-6-6 6-6" /></svg>
+      Back
+    </button>
+  }
+  <p id="flow-footer-missing" class="flow-footer__missing" role="status">{{ missing() }}</p>
+  <button type="button" class="btn btn--primary flow-footer__next" [attr.aria-disabled]="blocked() || null"
+    [attr.aria-label]="nextLabel() ? 'Go to next step: ' + nextLabel() : null"
+    [attr.aria-describedby]="missing() ? 'flow-footer-missing' : null" (click)="onPrimary()">
+    <span class="flow-footer__label">{{ nextLabel() || submitLabel() }}</span>
+    @if (nextLabel()) {
+      <svg class="flow-footer__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18l6-6-6-6" /></svg>
+    }
+  </button>
+</div>

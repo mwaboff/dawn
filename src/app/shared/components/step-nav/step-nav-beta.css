@@ -1,0 +1,119 @@
+/* The beta step list: every step in view at any width, so nothing hides past an edge. Split from
+   step-nav.css, which is the classic look and goes when classic does. */
+:host(.step-nav--beta) {
+  --trail-ink: var(--color-parchment);
+  --trail-muted: var(--color-parchment-a65);
+  --trail-warm-bg: var(--color-bg-dark);
+  --trail-gold: var(--color-accent);
+
+  scroll-margin-top: calc(var(--nav-height) + var(--space-7));
+}
+
+:host(.step-nav--beta) .chapter-trail {
+  margin: var(--space-10) 0;
+  border-color: var(--color-accent-a30);
+  background: none;
+}
+
+:host(.step-nav--beta) .trail-scroll {
+  align-items: flex-start;
+  overflow: visible;
+  padding: var(--space-5) 0;
+}
+
+/* From the middle of the first step to the middle of the last. */
+:host(.step-nav--beta) .trail-line {
+  top: calc(var(--space-5) + var(--space-3) + 0.875rem);
+  left: calc(50% / var(--step-count));
+  right: calc(50% / var(--step-count));
+  height: 1px;
+  background: var(--color-accent-a30);
+  opacity: 1;
+}
+
+:host(.step-nav--beta) .chapter-marker {
+  flex: 1 1 0;
+  min-width: min-content;
+  padding: var(--space-3) 0.125rem;
+}
+
+:host(.step-nav--beta) .chapter-marker:hover { transform: none; }
+:host(.step-nav--beta) .chapter-marker:focus-visible { outline-color: var(--color-focus-ring); outline-offset: 0; }
+
+/* One filled pip: the step you are on. Finished steps keep the gold as an outline and a check. */
+:host(.step-nav--beta) .marker-pip {
+  border: 1px solid var(--color-accent-a75);
+  color: var(--trail-ink);
+  box-shadow: none;
+}
+
+:host(.step-nav--beta) .chapter-marker.completed .marker-pip {
+  background-color: var(--trail-warm-bg);
+  border-color: var(--color-accent);
+  color: var(--color-accent);
+}
+
+:host(.step-nav--beta) .chapter-marker.active .marker-pip {
+  background-color: var(--color-accent);
+  border-color: var(--color-accent);
+  color: var(--color-bg-dark);
+  box-shadow: none;
+}
+
+:host(.step-nav--beta) .chapter-marker.disabled { opacity: 1; }
+
+:host(.step-nav--beta) .chapter-marker.disabled .marker-pip {
+  border-color: var(--color-accent-a30);
+  color: var(--trail-muted);
+}
+
+:host(.step-nav--beta) .marker-label {
+  font-size: 0.8125rem;
+  line-height: 1.25;
+  text-align: center;
+  white-space: normal;
+  /* A training step carries a companion's name, which can be one long word. */
+  max-width: 7rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--color-parchment-a80);
+}
+
+:host(.step-nav--beta) .chapter-marker.active .marker-label { color: var(--trail-ink); }
+:host(.step-nav--beta) .chapter-marker.disabled .marker-label { color: var(--trail-muted); }
+
+.step-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-7);
+  margin: 0 0 var(--space-9);
+}
+
+.step-heading__name { font-size: var(--text-xl); line-height: 1.2; color: var(--trail-ink); }
+
+.step-heading__count {
+  flex-shrink: 0;
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  font-weight: 400;
+  color: var(--color-parchment-a70);
+}
+
+/* No room for the names: the numbers still show how many steps there are, and the heading names the
+   current one. */
+@media (max-width: 900px) {
+  :host(.step-nav--beta.step-nav--many) .marker-label { display: none; }
+}
+
+@media (max-width: 600px) {
+  :host(.step-nav--beta) .marker-label { display: none; }
+  :host(.step-nav--beta) .chapter-marker { padding-inline: 0; }
+  :host(.step-nav--beta) .marker-pip { width: 1.5rem; height: 1.5rem; font-size: 0.6875rem; }
+  :host(.step-nav--beta) .trail-line { top: calc(var(--space-5) + var(--space-3) + 0.75rem); }
+}
+
+@media (max-width: 360px) {
+  :host(.step-nav--beta) .marker-pip { width: 1.25rem; height: 1.25rem; }
+  :host(.step-nav--beta) .trail-line { top: calc(var(--space-5) + var(--space-3) + 0.625rem); }
+}

@@ -2,7 +2,9 @@ import { Component, signal, computed, ChangeDetectionStrategy, inject, OnInit, v
 import { Router } from '@angular/router';
 import { switchMap, of, map, tap, Observable } from 'rxjs';
 
-import { TabNav } from './components/tab-nav/tab-nav';
+import { StepNav } from '../../shared/components/step-nav/step-nav';
+import { FlowFooter } from '../../shared/components/flow-footer/flow-footer';
+import { blockedReason, flowPosition } from '../../shared/utils/flow-steps.utils';
 import { CharacterForm } from './components/character-form/character-form';
 import { SubclassPathSelector } from '../../shared/components/subclass-path-selector/subclass-path-selector';
 import { CardSelectionGrid } from '../../shared/components/card-selection-grid/card-selection-grid';
@@ -44,6 +46,8 @@ import { CompanionDraft } from './models/companion-draft.model';
 import { assembleCharacterSheet } from './utils/character-sheet-assembler.utils';
 import { toCreateCharacterSheetRequest } from './utils/character-sheet-submission.utils';
 import { isCompanionDraftReady } from './utils/companion-draft.utils';
+import { submitLabel } from './utils/submit-label.utils';
+import { cardStepPrompt } from './utils/card-step-prompt.utils';
 import { StartingItem, areStartingItemsChosen, collectStartingItems, splitClassItems } from './utils/starting-items.utils';
 import { StartingItemLootService } from './services/starting-item-loot.service';
 import { stepsInvalidatedBy } from './utils/step-dependencies.utils';
@@ -68,7 +72,7 @@ function namedExperiences(experiences: Experience[]): { description: string; mod
 
 @Component({
   selector: 'app-create-character',
-  imports: [TabNav, CharacterForm, SubclassPathSelector, CardSelectionGrid, EntitySelectionGrid, CardSurfaceDirective, CardSkeleton, EntitySkeleton, CardError, AncestrySelector, MartialStanceSelector, TraitSelector, WeaponSection, ArmorSection, ExperienceSelector, ExperienceBonusAllocator, StartingItems, ReviewSection, CompanionCreator],
+  imports: [StepNav, FlowFooter, CharacterForm, SubclassPathSelector, CardSelectionGrid, EntitySelectionGrid, CardSurfaceDirective, CardSkeleton, EntitySkeleton, CardError, AncestrySelector, MartialStanceSelector, TraitSelector, WeaponSection, ArmorSection, ExperienceSelector, ExperienceBonusAllocator, StartingItems, ReviewSection, CompanionCreator],
   templateUrl: './create-character.html',
   styleUrl: './create-character.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -94,8 +98,6 @@ export class CreateCharacter implements OnInit {
 
   readonly activeTab = signal<TabId>('class');
   private readonly activeStep = viewChild(FLOW_STEP);
-  /** What the step on screen still needs, in its own words. Null once it is complete. */
-  readonly missingText = computed(() => this.activeStep()?.missing() ?? null);
   private readonly selectedCards = signal<Partial<Record<TabId, CardData>>>({});
   private readonly completedStepsSignal = signal<Set<TabId>>(new Set());
 
@@ -251,6 +253,21 @@ export class CreateCharacter implements OnInit {
       (showCompanion || t.id !== 'companion'),
     );
   });
+
+  readonly unfinishedStepIds = computed(() =>
+    new Set<string>(this.tabs().filter(t => !this.completedSteps().has(t.id)).map(t => t.id)),
+  );
+
+  readonly position = computed(() => flowPosition(this.tabs(), this.activeTab(), this.unfinishedStepIds()));
+  /** What the step on screen still needs, in its own words. Null once it is complete. */
+  readonly missingText = computed(() => {
+    const step = this.activeStep();
+    if (step) return step.missing();
+    if (this.completedSteps().has(this.activeTab())) return null;
+    return cardStepPrompt(this.activeTab(), this.selectedDomainCards().length, this.domainCardMaxSelections());
+  });
+  readonly footerText = computed(() => blockedReason(this.position(), this.missingText()));
+  readonly submitLabel = computed(() => submitLabel(this.submitting(), this.createdSheetId()));
 
   readonly characterSelections = computed<CharacterSelections>(() => {
     const cards = this.selectedCards();

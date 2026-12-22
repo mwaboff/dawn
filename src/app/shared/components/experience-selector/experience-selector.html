@@ -42,7 +42,7 @@
     @if (isComplete()) {
       <span class="complete-badge">{{ completeCount() }} experience{{ completeCount() > 1 ? 's' : '' }} defined</span>
     } @else if (minimumComplete() > 1) {
-      <span class="missing-hint" role="status">{{ missing() }}</span>
+      <span class="missing-hint flow-missing" role="status">{{ missing() }}</span>
     }
   </div>
 </div>

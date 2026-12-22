@@ -231,4 +231,18 @@ describe('CompanionCreator', () => {
     expect(el.querySelector('.field-error')?.textContent).toContain('Only letters, numbers, spaces, hyphens');
     expect(host.lastDraft?.experiences[0].name).toBe('Tracker');
   });
+
+  it('points out a value that cannot be saved once the page hands the draft back', () => {
+    const creator = fixture.debugElement.children[0].componentInstance as CompanionCreator;
+    toggleOn();
+    setInput('evasion', '51');
+    host.initialDraft.set(host.lastDraft!);
+    fixture.detectChanges();
+    expect(creator.missing()).toBe('Fix the companion values that show an error to continue.');
+
+    setInput('evasion', '50');
+    host.initialDraft.set(host.lastDraft!);
+    fixture.detectChanges();
+    expect(creator.missing()).toBeNull();
+  });
 });

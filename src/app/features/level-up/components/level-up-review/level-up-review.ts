@@ -1,10 +1,11 @@
-import { Component, input, output, signal, inject, DestroyRef, OnInit, ChangeDetectionStrategy } from '@angular/core';
+import { Component, ElementRef, effect, input, output, signal, inject, DestroyRef, OnInit, ChangeDetectionStrategy, viewChild } from '@angular/core';
 import { AdvancementChoice, AdvancementType, TradeReviewPair, LevelUpOptionsResponse } from '../../models/level-up-api.model';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { DomainService } from '../../../../shared/services/domain.service';
 import { SubclassService } from '../../../../shared/services/subclass.service';
 import { LookupOption } from '../../../../shared/models/lookup-option.model';
 import { CardData } from '../../../../shared/components/daggerheart-card/daggerheart-card.model';
+import { submitLabel } from '../../utils/submit-label.utils';
 
 /**
  * One companion's recap, one per eligible companion plus (if shown this level-up) the
@@ -43,9 +44,22 @@ export class LevelUpReview implements OnInit {
   readonly submitting = input(false);
   readonly submitError = input<string | null>(null);
 
+  /** Off in beta, where the page footer submits. */
+  readonly showSubmit = input(true);
   readonly submitClicked = output<void>();
 
+  readonly submitLabel = submitLabel;
+
   private readonly domains = signal<LookupOption[]>([]);
+
+  private readonly errorMessage = viewChild<ElementRef<HTMLElement>>('errorMessage');
+
+  constructor() {
+    // The footer's button can be a whole screen away from this message, so bring the player to it.
+    effect(() => {
+      if (!this.showSubmit()) this.errorMessage()?.nativeElement.focus();
+    });
+  }
 
   ngOnInit(): void {
     if (!this.advancements().some(a => a.multiclassDomainId != null)) return;
