@@ -215,6 +215,8 @@
 
 .review-section--beta .submit-error-banner {
   max-width: none;
+  /* It repeats names the player typed, and one can be a single long word. */
+  overflow-wrap: anywhere;
 }
 
 .review-section--beta .submit-error-title {
