@@ -1,0 +1,8 @@
+<svg viewBox="-24 -24 48 48" aria-hidden="true">
+  <path [attr.d]="silhouette().path" />
+  @if (value() === undefined) {
+    <text x="0" [attr.y]="silhouette().textY" [attr.font-size]="silhouette().labelSize">{{ type() }}</text>
+  } @else {
+    <text class="value" x="0" [attr.y]="silhouette().textY + 3">{{ value() }}</text>
+  }
+</svg>

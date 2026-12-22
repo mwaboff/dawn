@@ -1,0 +1,111 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { DieResult, RollResult } from '../../../../models/dice-roller.model';
+import { RollDetails } from './roll-details';
+
+const FIVE_D20: DieResult[] = [4, 11, 18, 7, 2].map(value => ({ type: 'd20', value }));
+
+describe('RollDetails', () => {
+  let fixture: ComponentFixture<RollDetails>;
+  let element: HTMLElement;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({ imports: [RollDetails] });
+    fixture = TestBed.createComponent(RollDetails);
+    element = fixture.nativeElement;
+  });
+
+  function show(overrides: Partial<RollResult>, rolling = false): void {
+    fixture.componentRef.setInput('result', {
+      id: 'test-1',
+      timestamp: 0,
+      diceResults: [],
+      duality: null,
+      modifiers: [],
+      modifierTotal: 0,
+      advantage: null,
+      total: 0,
+      ...overrides,
+    } satisfies RollResult);
+    fixture.componentRef.setInput('rolling', rolling);
+    fixture.detectChanges();
+  }
+
+  const note = () => element.querySelector('.note')?.textContent?.trim();
+  const faces = () => Array.from(element.querySelectorAll('.die'), die => die.textContent?.trim());
+
+  it('shows nothing for a plain roll', () => {
+    show({ diceResults: FIVE_D20, total: 42 });
+
+    expect(element.childElementCount).toBe(0);
+  });
+
+  it('shows every die when asked', () => {
+    show({ showDice: true, diceResults: [{ type: 'd6', value: 3 }, { type: 'd8', value: 7 }] });
+
+    expect(faces()).toEqual(['3', '7']);
+  });
+
+  it('reads the dice out by size', () => {
+    show({
+      showDice: true,
+      diceResults: [{ type: 'd6', value: 4 }, { type: 'd6', value: 2 }, { type: 'd8', value: 7 }],
+    });
+
+    expect(element.querySelector('.sr-only')?.textContent).toBe('d6: 4, 2; d8: 7');
+  });
+
+  it.each([[3, '+3'], [-2, '-2']])('shows a modifier of %i next to the dice', (modifierTotal, text) => {
+    show({ showDice: true, diceResults: [{ type: 'd6', value: 4 }], modifierTotal });
+
+    expect(element.querySelector('.modifier')?.textContent).toBe(text);
+  });
+
+  it('shows no modifier when there is none', () => {
+    show({ showDice: true, diceResults: [{ type: 'd6', value: 4 }] });
+
+    expect(element.querySelector('.modifier')).toBeNull();
+  });
+
+  it('shows every die and marks only the highest', () => {
+    show({ takeHighest: true, diceResults: FIVE_D20, total: 18 });
+
+    const marked = Array.from(element.querySelectorAll('.die'), die => die.classList.contains('die--highest'));
+    expect(faces()).toEqual(['4', '11', '18', '7', '2']);
+    expect(marked).toEqual([false, false, true, false, false]);
+  });
+
+  it('says in words that the highest die counts', () => {
+    show({ takeHighest: true, diceResults: FIVE_D20, total: 18 });
+
+    expect(note()).toBe('highest of 5d20');
+  });
+
+  it('marks no die when the dice are added up', () => {
+    show({ showDice: true, diceResults: FIVE_D20, total: 42 });
+
+    expect(element.querySelector('.die--highest')).toBeNull();
+  });
+
+  it('keeps the dice blank and unmarked while they roll', () => {
+    show({ takeHighest: true, diceResults: FIVE_D20, total: 18 }, true);
+
+    expect(faces()).toEqual(['', '', '', '', '']);
+    expect(element.querySelector('.die--highest')).toBeNull();
+    expect(element.querySelector('.sr-only')).toBeNull();
+  });
+
+  it.each([['PHYSICAL', 'physical damage'], ['MAGIC', 'magic damage']] as const)(
+    'names %s damage',
+    (damageType, text) => {
+      show({ damageType });
+
+      expect(note()).toBe(text);
+    },
+  );
+
+  it('marks a reaction roll', () => {
+    show({ reaction: true });
+
+    expect(note()).toBe('reaction roll');
+  });
+});
