@@ -287,8 +287,8 @@
   position: sticky;
   bottom: var(--flow-footer-height, 0);
   z-index: 1;
-  margin: 0;
-  padding: var(--space-5) 0;
+  margin: 0 calc(-1 * var(--flow-bar-reach));
+  padding: var(--space-5) var(--flow-bar-reach);
   background: var(--flow-bar);
   backdrop-filter: blur(3px);
   border-top: 1px solid var(--flow-rule);

@@ -34,6 +34,9 @@
   --flow-well: var(--color-bg-dark);
   /* For anything sticky. Translucent so the page wash shows through; pair it with a blur. */
   --flow-bar: color-mix(in srgb, var(--color-bg-dark) 92%, transparent);
+  /* How far a pinned bar runs past the content on each side. A chosen card's outline reaches 5px out,
+     and would show down both sides of a bar that is only as wide as the card. */
+  --flow-bar-reach: .5rem;
 
   /* `rule` is a decorative hairline (1.8:1). Anything that marks out a control uses
      `control-border` (at least 3.6:1). */
@@ -64,6 +67,12 @@
 
   --flow-error-bg: color-mix(in srgb, var(--color-error-text-on-dark) 10%, transparent);
   --flow-error-border: color-mix(in srgb, var(--color-error-text-on-dark) 45%, transparent);
+}
+
+/* Up to here the content fills the page (`--measure-page` plus its padding), so bars run on to the
+   screen edges. */
+@media (max-width: 1024px) {
+  .flow--sheet { --flow-bar-reach: var(--shell-pad-inline); }
 }
 
 /* `SubclassPathSelector` tabs on a dark page, shared with the rules reference. The type selector is
