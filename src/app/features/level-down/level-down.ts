@@ -2,6 +2,7 @@ import { Component, OnInit, ChangeDetectionStrategy, computed, inject, signal } 
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { CharacterSheetService } from '../../core/services/character-sheet.service';
 import { AuthService } from '../../core/services/auth.service';
+import { OpenCutCard } from '../../shared/directives/open-cut-card.directive';
 import { PreferencesService } from '../../core/services/preferences.service';
 import { ConfirmDialog } from '../../shared/components/confirm-dialog/confirm-dialog';
 
@@ -10,7 +11,7 @@ import { ConfirmDialog } from '../../shared/components/confirm-dialog/confirm-di
   templateUrl: './level-down.html',
   styleUrl: './level-down.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, ConfirmDialog],
+  imports: [OpenCutCard, RouterLink, ConfirmDialog],
 })
 export class LevelDown implements OnInit {
   private readonly route = inject(ActivatedRoute);

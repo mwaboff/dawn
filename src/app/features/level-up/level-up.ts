@@ -6,6 +6,7 @@ import { catchError, concat, forkJoin, of, switchMap, tap, throwError, map, toAr
 
 import { CharacterSheetService } from '../../core/services/character-sheet.service';
 import { AuthService } from '../../core/services/auth.service';
+import { OpenCutCard } from '../../shared/directives/open-cut-card.directive';
 import { PreferencesService } from '../../core/services/preferences.service';
 import { CompanionService } from '../../shared/services/companion.service';
 import { CharacterSheetResponse } from '../create-character/models/character-sheet-api.model';
@@ -74,6 +75,7 @@ interface SavedCompanion {
 @Component({
   selector: 'app-level-up',
   imports: [
+    OpenCutCard,
     FlowHeader, StepNav, FlowFooter, ConfirmDialog, TierAchievementsStep, AdvancementsStep, CompanionStep, MartialStanceStep,
     TrainingStep, DomainCardStep, DomainTradeStep, LevelUpReview, NgTemplateOutlet,
   ],

@@ -8,7 +8,7 @@
   />
 </ng-template>
 
-<div class="create-character-container" [class.flow--sheet]="isBeta()">
+<div class="create-character-container" [class.flow--sheet]="isBeta()" appOpenCutCard>
   @if (!isBeta()) {
     <div class="grain-overlay page-grain" aria-hidden="true"></div>
   }

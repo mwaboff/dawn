@@ -3,7 +3,7 @@
     [disabled]="submitting()" (click)="onLevelDownClick()">Level Down</button>
 </ng-template>
 
-<div class="level-up-page" [class.flow--sheet]="isBeta()">
+<div class="level-up-page" [class.flow--sheet]="isBeta()" appOpenCutCard>
   @if (!isBeta()) {
     <div class="grain-overlay page-grain" aria-hidden="true"></div>
   }

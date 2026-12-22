@@ -25,6 +25,7 @@ import { AncestryService } from '../../shared/services/ancestry.service';
 import { CommunityService } from '../../shared/services/community.service';
 import { DomainService } from '../../shared/services/domain.service';
 import { MartialStanceService } from '../../shared/services/martial-stance.service';
+import { OpenCutCard } from '../../shared/directives/open-cut-card.directive';
 import { PreferencesService } from '../../core/services/preferences.service';
 import { mapMartialStanceToCardData } from '../../shared/mappers/martial-stance.mapper';
 import { hasMartialStances } from '../character-sheet/utils/martial-stance-access.utils';
@@ -75,7 +76,7 @@ function namedExperiences(experiences: Experience[]): { description: string; mod
 
 @Component({
   selector: 'app-create-character',
-  imports: [NgTemplateOutlet, FlowHeader, StepNav, FlowFooter, CharacterForm, SubclassPathSelector, CardSelectionGrid, EntitySelectionGrid, CardSurfaceDirective, CardSkeleton, EntitySkeleton, CardError, AncestrySelector, MartialStanceSelector, TraitSelector, WeaponSection, ArmorSection, ExperienceSelector, ExperienceBonusAllocator, StartingItems, ReviewSection, CompanionCreator],
+  imports: [OpenCutCard, NgTemplateOutlet, FlowHeader, StepNav, FlowFooter, CharacterForm, SubclassPathSelector, CardSelectionGrid, EntitySelectionGrid, CardSurfaceDirective, CardSkeleton, EntitySkeleton, CardError, AncestrySelector, MartialStanceSelector, TraitSelector, WeaponSection, ArmorSection, ExperienceSelector, ExperienceBonusAllocator, StartingItems, ReviewSection, CompanionCreator],
   templateUrl: './create-character.html',
   styleUrl: './create-character.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
