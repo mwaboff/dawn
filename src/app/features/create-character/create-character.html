@@ -136,6 +136,7 @@
           }
           @case ('traits') {
             <app-trait-selector
+              [cardFormat]="sheetLayout()"
               [initialAssignments]="traitAssignments()"
               [selectedClassName]="selectedClassCard()?.name ?? null"
               (traitsChanged)="onTraitsChanged($event)"
@@ -155,13 +156,13 @@
           @case ('starting-armor') {
             <div class="equipment-vault">
               <app-starting-items
+                [cardFormat]="sheetLayout()"
                 [potion]="startingPotion()"
                 [classItem]="startingClassItem()"
                 [classItemOptions]="classItemOptions()"
                 (potionSelected)="onStartingPotionSelected($event)"
                 (classItemSelected)="onStartingClassItemSelected($event)"
               />
-              <h3 class="equipment-vault__title">Armor</h3>
               <app-armor-section
                 [cardFormat]="sheetLayout()"
                 [initialArmor]="selectedArmor()"

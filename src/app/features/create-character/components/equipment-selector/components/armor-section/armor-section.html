@@ -1,4 +1,14 @@
 <div class="armor-section">
+  <div class="armor-section__head">
+    <h3 class="armor-section__title">Armor</h3>
+    @if (cardFormat() === 'beta') {
+      <span class="armor-section__optional">Optional</span>
+      @if (selectedArmor(); as armor) {
+        <span class="armor-section__chosen">Chosen: {{ armor.name }}</span>
+      }
+    }
+  </div>
+
   @if (cardFormat() === 'beta') {
     <app-entity-selection-grid
       appCardSurface="dark-capable"

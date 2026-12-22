@@ -5,3 +5,30 @@
   flex-direction: column;
   gap: 1.5rem;
 }
+
+.armor-section__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2) var(--space-5);
+}
+
+.armor-section__title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.125rem;
+  font-weight: 700;
+  color: var(--flow-ink, var(--color-wood));
+}
+
+.armor-section__optional,
+.armor-section__chosen {
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  color: var(--flow-ink-soft);
+}
+
+.armor-section__chosen {
+  margin-left: auto;
+  color: var(--flow-ink);
+}

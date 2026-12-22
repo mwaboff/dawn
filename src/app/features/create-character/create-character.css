@@ -57,14 +57,6 @@
   padding-bottom: 4rem;
 }
 
-.equipment-vault__title {
-  font-family: var(--font-display);
-  font-size: 1.125rem;
-  font-weight: 700;
-  color: var(--flow-ink, var(--color-wood));
-  margin: 0;
-}
-
 .equipment-vault ::ng-deep .card-grid {
   display: flex;
   flex-direction: column;
