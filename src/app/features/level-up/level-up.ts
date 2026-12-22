@@ -1,6 +1,7 @@
 import { Component, OnInit, ChangeDetectionStrategy, inject, signal, computed } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
 import { ActivatedRoute, Router } from '@angular/router';
-import { concat, forkJoin, of, switchMap, tap, map, toArray, Observable } from 'rxjs';
+import { catchError, concat, forkJoin, of, switchMap, tap, throwError, map, toArray, Observable } from 'rxjs';
 
 import { CharacterSheetService } from '../../core/services/character-sheet.service';
 import { AuthService } from '../../core/services/auth.service';
@@ -732,6 +733,10 @@ export class LevelUp implements OnInit {
 
     return concat(
       ...removed.map(experience => this.characterSheetService.deleteExperience(experience.id).pipe(
+        // Already gone, e.g. deleted by an earlier attempt whose reply was lost.
+        catchError((err: unknown) =>
+          err instanceof HttpErrorResponse && err.status === 404 ? of(undefined) : throwError(() => err)
+        ),
         tap(() => this.updateSavedExperiences(list => list.filter(e => e.id !== experience.id))),
       )),
       ...missing.map(experience => this.characterSheetService.createExperience({
