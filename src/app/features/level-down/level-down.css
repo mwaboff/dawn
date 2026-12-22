@@ -34,7 +34,8 @@
   font: italic .8rem 'Lora', serif; color: var(--flow-ink-soft, #846a44);
   letter-spacing: .15em; text-transform: uppercase; margin: 0 0 .25rem;
 }
-.max-level-name { font: 700 2rem/1.2 'Cinzel', serif; color: var(--flow-ink, #3e2723); margin: 0 0 1.25rem; overflow-wrap: anywhere; }
+.max-level-name { font: 700 2rem/1.2 'Cinzel', serif; color: var(--flow-ink, #3e2723); margin: 0 0 1.25rem; }
+.flow--sheet .max-level-name { overflow-wrap: anywhere; }
 .max-level-badge { display: flex; align-items: center; gap: 1rem; margin-bottom: 1.5rem; }
 .badge-rule { width: 3rem; height: 1px; background: linear-gradient(90deg, transparent, #c9a87c, transparent); }
 .badge-text { font: 600 .85rem 'Cinzel', serif; color: var(--flow-accent-ink, #8b5e34); letter-spacing: .2em; text-transform: uppercase; }
