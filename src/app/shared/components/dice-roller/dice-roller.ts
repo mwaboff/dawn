@@ -23,9 +23,11 @@ import {
   RollRequest,
   RollResult,
 } from '../../models/dice-roller.model';
+import { DieShape } from './components/die-shape/die-shape';
 
 @Component({
   selector: 'app-dice-roller',
+  imports: [DieShape],
   templateUrl: './dice-roller.html',
   styleUrl: './dice-roller.css',
   changeDetection: ChangeDetectionStrategy.OnPush,

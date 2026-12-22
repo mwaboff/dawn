@@ -125,6 +125,7 @@
 .ts-duality-btn:hover { background: var(--bs); border-color: var(--ru); }
 
 .ts-die-icon { display: flex; align-items: center; justify-content: center; }
+.ts-tray-die { width: 52px; }
 
 .ts-counter { display: flex; align-items: center; justify-content: center; gap: 4px; }
 .ts-counter-btn {
