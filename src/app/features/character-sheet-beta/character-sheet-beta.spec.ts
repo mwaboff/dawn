@@ -926,6 +926,16 @@ describe('CharacterSheetBeta', () => {
       expect(component.markedHp()).toBe(3);
     });
 
+    it('shows a waiting pip change again when the rest fails', () => {
+      createDamagedComponent();
+      sheetService().updateCharacterSheet.mockReturnValue(throwError(() => new Error('nope')));
+      component.setResourceMarked('hp', 3);
+
+      component.onRestSubmitted(OUTCOME);
+
+      expect(component.markedHp()).toBe(3);
+    });
+
     it('reports a failed save so the modal can offer a retry', () => {
       createDamagedComponent();
       sheetService().updateCharacterSheet.mockReturnValue(throwError(() => new Error('nope')));
