@@ -21,8 +21,8 @@ import {
 } from './action-steps.utils';
 import { buttonText, needsText, nothingToRestoreText, usedUpText, usesText } from './action-text.utils';
 import { amountQuestion, comesToNothingText, mostToChoose } from './amount-question.utils';
-import { isInEffect, isUsedUp, savedState } from './action-state.utils';
-import { loadoutMet } from './loadout.utils';
+import { isInEffect, isUsedUp, savedState, tracksTokens } from './action-state.utils';
+import { loadoutMet, missingLoadoutText } from './loadout.utils';
 import { levelsOf, payable, restorable } from './pool.utils';
 
 /** What to draw for a feature, one group per action. Actions with nothing to show are left out. */
@@ -31,6 +31,32 @@ export function actionGroups(source: ActionSource, sheet: ActionSheet): ActionGr
     .filter(action => loadoutMet(action, sheet))
     .map(action => toGroup(action, source, sheet))
     .filter(group => group.buttons.length > 0 || group.uses || group.switch || group.advantage || group.choiceOpen);
+}
+
+/**
+ * The groups to draw for whoever is looking. Someone who doesn't own the sheet is only offered the
+ * rolls. A one-time choice has nothing to draw until its own controls exist.
+ */
+export function shownGroups(source: ActionSource, sheet: ActionSheet, canEdit: boolean): ActionGroup[] {
+  const groups = actionGroups(source, sheet);
+  if (canEdit) {
+    return groups.filter(group => group.buttons.length > 0 || group.uses || group.switch || group.advantage);
+  }
+  return groups
+    .map(group => ({
+      ...group,
+      buttons: group.buttons.filter(({ kind }) => kind === 'roll' || kind === 'damage'),
+      uses: null,
+      switch: null,
+      advantage: null,
+    }))
+    .filter(group => group.buttons.length > 0);
+}
+
+/** False when the card has nothing to add below its text for this feature. */
+export function hasControls(source: ActionSource, sheet: ActionSheet, canEdit: boolean): boolean {
+  return shownGroups(source, sheet, canEdit).length > 0
+    || (canEdit && (tracksTokens(source) || missingLoadoutText(source, sheet) !== null));
 }
 
 function toGroup(action: FeatureActionResponse, source: ActionSource, sheet: ActionSheet): ActionGroup {

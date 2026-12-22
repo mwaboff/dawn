@@ -40,7 +40,7 @@ export function toActionSheet(sources: ActionSheetSources): ActionSheet | null {
     loadoutDomains: domainsOf(view.equippedDomainCards),
     vaultDomains: domainsOf(view.vaultDomainCards),
   };
-  return { ...sheet, ...rollBonuses(view.equippedDomainCards.flatMap(toActionSources), sheet) };
+  return { ...sheet, ...rollBonuses(view.equippedDomainCards.flatMap(card => toActionSources(card)), sheet) };
 }
 
 function traitValues(view: CharacterSheetView): Record<WeaponTrait, number> {
@@ -62,13 +62,22 @@ function domainsOf(cards: readonly DomainCardSummary[]): string[] {
   return cards.flatMap(card => card.domainName ?? []);
 }
 
+/** The numbers the player last entered, by {@link sourceKey}. */
+export type LastAmounts = Readonly<Record<number, number>>;
+
+/** Tells the features on a sheet apart. Action IDs are unique, so the first one will do. */
+export function sourceKey({ actions }: Pick<ActionSource, 'actions'>): number {
+  return actions[0].id;
+}
+
 /** One source per feature that has actions, because each has its own name and text. */
-export function toActionSources(card: DomainCardSummary): ActionSource[] {
-  return card.features.filter(feature => feature.actions?.length).map(feature => ({
+export function toActionSources(card: DomainCardSummary, lastAmounts: LastAmounts = {}): ActionSource[] {
+  return card.features.flatMap(({ name, actions = [] }) => actions.length === 0 ? [] : [{
     cardId: card.id,
-    name: feature.name || card.name,
-    actions: feature.actions ?? [],
+    name: name || card.name,
+    actions,
     states: card.actionStates ?? [],
     tokens: card.tokens ?? 0,
-  }));
+    lastAmount: lastAmounts[sourceKey({ actions })],
+  }]);
 }

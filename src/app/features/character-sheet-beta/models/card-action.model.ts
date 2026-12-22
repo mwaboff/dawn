@@ -128,14 +128,28 @@ export interface PressChoice {
   readonly amount?: number;
   readonly trait?: WeaponTrait;
   readonly advantage?: AdvantageState;
+  /** The Game Master allows marking a Hit Point in place of Stress. */
+  readonly hitPointAllowed?: boolean;
   /** The total rolled, for a button that `needsRollTotal`. */
   readonly rollTotal?: number;
 }
 
+/** A button the player pressed, with the answers given so far. */
+export interface ActionPress {
+  readonly source: ActionSource;
+  readonly button: ActionButton;
+  readonly choice: PressChoice;
+}
+
+/** What a press still has to ask: how many, which weapon, or whether a Hit Point may be marked. */
+export type PressQuestion = 'amount' | 'attack' | 'hitPoint';
+
 /** Absolute values for the sheet's PUT, holding only what changed. */
 export type SheetUpdate = Pick<
   UpdateCharacterSheetRequest,
-  'hopeMarked' | 'stressMarked' | 'hitPointMarked' | 'armorMarked' | 'featureActionStates' | 'cardTokens'
+  | 'hopeMarked' | 'stressMarked' | 'hitPointMarked' | 'armorMarked'
+  | 'featureActionStates' | 'cardTokens'
+  | 'equippedDomainCardIds' | 'vaultDomainCardIds'
 >;
 
 export type BreakKind = 'short' | 'long' | 'session';

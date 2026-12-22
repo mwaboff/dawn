@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CharacterSheetResponse } from '../../../create-character/models/character-sheet-api.model';
-import { applyUpdate, tokensUpdate, tracksTokens, usesUpdate } from './action-state.utils';
+import { shownValues, tokensUpdate, tracksTokens, usesUpdate } from './action-state.utils';
 import { action, gain, saved, source, spend } from './testing/action-fixtures';
 
 describe('usesUpdate', () => {
@@ -32,7 +32,7 @@ describe('tokensUpdate', () => {
   );
 });
 
-describe('applyUpdate', () => {
+describe('shownValues', () => {
   const raw = {
     id: 1,
     hopeMarked: 4,
@@ -41,24 +41,32 @@ describe('applyUpdate', () => {
   } as CharacterSheetResponse;
 
   it('replaces the listed entries and keeps the rest', () => {
-    const next = applyUpdate(raw, {
+    const shown = shownValues(raw, {
       hopeMarked: 3,
       featureActionStates: [{ cardId: 7, actionId: 41, active: false }],
       cardTokens: [{ cardId: 7, tokens: 0 }],
     });
 
-    expect(next).toMatchObject({ id: 1, hopeMarked: 3 });
-    expect(next.featureActionStates).toEqual([saved({ used: 1 }, 42), saved({ used: 1, active: false })]);
-    expect(next.cardTokens).toEqual([{ cardId: 8, tokens: 1 }, { cardId: 7, tokens: 0 }]);
+    expect(shown).toEqual({
+      hopeMarked: 3,
+      featureActionStates: [saved({ used: 1 }, 42), saved({ used: 1, active: false })],
+      cardTokens: [{ cardId: 8, tokens: 1 }, { cardId: 7, tokens: 0 }],
+    });
   });
 
   it('adds the first entries of a sheet that has none', () => {
-    const next = applyUpdate({ id: 1 } as CharacterSheetResponse, {
+    const shown = shownValues({ id: 1 } as CharacterSheetResponse, {
       featureActionStates: [{ cardId: 7, actionId: 41, used: 1 }],
       cardTokens: [{ cardId: 7, tokens: 2 }],
     });
 
-    expect(next.featureActionStates).toEqual([saved({ used: 1 })]);
-    expect(next.cardTokens).toEqual([{ cardId: 7, tokens: 2 }]);
+    expect(shown).toEqual({
+      featureActionStates: [saved({ used: 1 })],
+      cardTokens: [{ cardId: 7, tokens: 2 }],
+    });
+  });
+
+  it('leaves out what the update does not change', () => {
+    expect(shownValues(raw, { stressMarked: 2 })).toEqual({ stressMarked: 2 });
   });
 });

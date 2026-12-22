@@ -1,7 +1,7 @@
 import { FeatureActionStepResponse, ResetCadence } from '../../../../shared/models/feature-action-api.model';
 import { titleCase } from '../../../../shared/utils/text.utils';
 import { formatDamageTypeAbbreviation } from '../../../character-sheet/utils/character-sheet-view.mapper';
-import { ActionSheet, ActionSource } from '../../models/card-action.model';
+import { ActionSheet, ActionSource, SheetUpdate } from '../../models/card-action.model';
 import { AmountMeaning } from './amount-text.utils';
 import { Pool, isHeld } from './pool.utils';
 import {
@@ -141,6 +141,29 @@ export function availableText(
     return `You have ${quantity(has, step.resource)}${step.resource === 'HOPE' ? '' : ' on this card'}`;
   }
   return `You have ${has} ${isPayment(step) ? 'free' : 'marked'} ${NOUNS[step.resource].many}`;
+}
+
+/** The card's own words for the number it asks for. */
+export function amountWording([step]: ButtonSteps): string {
+  return step.amountExpression ?? step.damage?.diceCountExpression ?? '';
+}
+
+/** What the tokens on the card are, to name their counter. */
+export function tokensLabel(source: ActionSource): string {
+  const isCountdown = source.actions.some(action => action.steps.some(step => step.resource === 'COUNTDOWN_TICK'));
+  return isCountdown ? 'Countdown' : 'Tokens';
+}
+
+/** The new values after a press, read out to screen reader users: "3 Hope, 2 Stress marked". */
+export function newValuesText(update: SheetUpdate): string {
+  const { hopeMarked, stressMarked, hitPointMarked, armorMarked, cardTokens = [] } = update;
+  return [
+    hopeMarked !== undefined && quantity(hopeMarked, 'HOPE'),
+    stressMarked !== undefined && `${quantity(stressMarked, 'STRESS')} marked`,
+    hitPointMarked !== undefined && `${quantity(hitPointMarked, 'HIT_POINT')} marked`,
+    armorMarked !== undefined && `${quantity(armorMarked, 'ARMOR_SLOT')} marked`,
+    ...cardTokens.map(({ tokens }) => quantity(tokens, 'TOKEN')),
+  ].filter(Boolean).join(', ');
 }
 
 export function needsText(amount: number, pool: Pool): string {

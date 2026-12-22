@@ -1,12 +1,14 @@
 import { FeatureActionResponse, FeatureActionStepResponse } from '../../../../shared/models/feature-action-api.model';
-import { RollModifier, RollRequest } from '../../../../shared/models/dice-roller.model';
+import { DiceType, RollModifier, RollRequest } from '../../../../shared/models/dice-roller.model';
 import { titleCase } from '../../../../shared/utils/text.utils';
 import {
   ActionButton,
+  ActionPress,
   ActionSheet,
   ActionSource,
   ActionSwitch,
   PressChoice,
+  PressQuestion,
   SheetUpdate,
 } from '../../models/card-action.model';
 import {
@@ -22,6 +24,14 @@ import {
 } from './action-steps.utils';
 import { savedState, stateUpdate, tokensUpdate } from './action-state.utils';
 import { PoolLevels, levelsOf, pay, restore } from './pool.utils';
+
+/** What to ask before the press is carried out, or null when everything is answered. */
+export function openQuestion({ button, choice }: ActionPress): PressQuestion | null {
+  if (button.question && choice.amount === undefined) return 'amount';
+  if (choice.trait === undefined && new Set(button.attackTraits.map(({ trait }) => trait)).size > 1) return 'attack';
+  if (button.needsHitPoint && !choice.hitPointAllowed) return 'hitPoint';
+  return null;
+}
 
 /** What pressing the button rolls, or null when it rolls nothing. */
 export function rollRequest(
@@ -45,6 +55,13 @@ export function rollRequest(
   }
   const rolled = button.steps.find(({ damage }) => damage);
   return rolled ? diceRollRequest(rolled, amountOf(rolled, button, source, sheet, choice), source, sheet) : null;
+}
+
+/** The die to picture on the button, or null when it rolls nothing. */
+export function dieRolled(button: ActionButton, source: ActionSource, sheet: ActionSheet): DiceType | null {
+  const request = rollRequest(button, source, sheet);
+  if (!request) return null;
+  return request.includeDuality ? 'd12' : request.dice[0].type;
 }
 
 function dualityRollRequest(

@@ -118,6 +118,12 @@ describe('toActionSources', () => {
     expect(toActionSources(book)).toEqual([{ cardId: 7, name: 'Raise', actions: [raise], states, tokens: 2 }]);
   });
 
+  it('remembers the number last entered for each feature', () => {
+    const book = card({ features: [feature('Raise', [raise]), feature('Lower', [{ ...raise, id: 42 }])] });
+
+    expect(toActionSources(book, { 42: 3 }).map(({ lastAmount }) => lastAmount)).toEqual([undefined, 3]);
+  });
+
   it('falls back to the card name, no state and no tokens', () => {
     expect(toActionSources(card({ features: [feature('', [raise])] })))
       .toEqual([{ cardId: 7, name: 'Lantern Wall', actions: [raise], states: [], tokens: 0 }]);

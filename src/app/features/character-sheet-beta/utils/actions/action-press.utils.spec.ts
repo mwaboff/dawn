@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { FeatureActionResponse } from '../../../../shared/models/feature-action-api.model';
 import { ActionSheet, ActionSource, PressChoice } from '../../models/card-action.model';
 import { actionGroups } from './action-buttons.utils';
-import { pressUpdate, rollRequest, switchUpdate } from './action-press.utils';
+import { dieRolled, openQuestion, pressUpdate, rollRequest, switchUpdate } from './action-press.utils';
 import { action, clear, damage, gain, modify, roll, saved, sheet, source, spend } from './testing/action-fixtures';
 
 interface Setup {
@@ -21,6 +21,38 @@ function press(only: FeatureActionResponse, { choice, card, stats }: Setup = {})
 
 const tokens = (count: number) => ({ cardTokens: [{ cardId: 7, tokens: count }] });
 const state = (values: object) => ({ featureActionStates: [{ cardId: 7, actionId: 41, ...values }] });
+
+describe('openQuestion', () => {
+  const twoWeapons = [{ label: 'Oak Club', trait: 'STRENGTH' as const }, { label: 'Sling', trait: 'AGILITY' as const }];
+  const twins = [{ label: 'Left Club', trait: 'STRENGTH' as const }, { label: 'Right Club', trait: 'STRENGTH' as const }];
+
+  it.each([
+    { name: 'nothing for a fixed cost', step: spend('HOPE'), stats: {}, asked: null, answer: {} },
+    { name: 'how many', step: spend('HOPE', 'any number of Hope'), stats: {}, asked: 'amount', answer: { amount: 2 } },
+    { name: 'which weapon', step: roll('ATTACK'), stats: { attackTraits: twoWeapons }, asked: 'attack', answer: { trait: 'AGILITY' as const } },
+    { name: 'nothing for two weapons that roll the same', step: roll('ATTACK'), stats: { attackTraits: twins }, asked: null, answer: {} },
+    { name: 'about the Hit Point', step: spend('STRESS'), stats: { stressMarked: 6 }, asked: 'hitPoint', answer: { hitPointAllowed: true } },
+  ])('asks $name, once', ({ step, stats, asked, answer }) => {
+    const from = source(action([step]));
+    const [button] = actionGroups(from, sheet(stats))[0].buttons;
+
+    expect(openQuestion({ source: from, button, choice: {} })).toBe(asked);
+    expect(openQuestion({ source: from, button, choice: answer })).toBeNull();
+  });
+});
+
+describe('dieRolled', () => {
+  it.each([
+    { name: 'no die for a cost', step: spend('HOPE'), die: null },
+    { name: 'a d12 for a duality roll', step: roll('SPELLCAST'), die: 'd12' },
+    { name: 'the damage die', step: damage({ diceType: 'D8' }), die: 'd8' },
+    { name: 'the die that decides how much clears', step: clear('STRESS', '1d4'), die: 'd4' },
+  ])('is $name', ({ step, die }) => {
+    const from = source(action([step]));
+
+    expect(dieRolled(actionGroups(from, sheet())[0].buttons[0], from, sheet())).toBe(die);
+  });
+});
 
 describe('pressUpdate', () => {
   it.each([

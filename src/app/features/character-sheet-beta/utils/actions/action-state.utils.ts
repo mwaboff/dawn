@@ -1,4 +1,9 @@
-import { FeatureActionResponse, FeatureActionState } from '../../../../shared/models/feature-action-api.model';
+import {
+  CardTokens,
+  FeatureActionResponse,
+  FeatureActionState,
+  FeatureActionStateUpdate,
+} from '../../../../shared/models/feature-action-api.model';
 import { CharacterSheetResponse } from '../../../create-character/models/character-sheet-api.model';
 import { ActionSource, SheetUpdate } from '../../models/card-action.model';
 import { isTokenStep } from './action-steps.utils';
@@ -68,27 +73,28 @@ export function mergeUpdates(updates: readonly SheetUpdate[]): SheetUpdate {
   };
 }
 
-/** The sheet as it will be once `update` is saved: listed entries replaced, the others kept. */
-export function applyUpdate(raw: CharacterSheetResponse, update: SheetUpdate): CharacterSheetResponse {
-  const { featureActionStates = [], cardTokens = [], ...resources } = update;
-  const states = raw.featureActionStates ?? [];
-  const tokens = raw.cardTokens ?? [];
-  const isFor = (a: { cardId: number; actionId: number }) => (b: { cardId: number; actionId: number }) =>
-    a.cardId === b.cardId && a.actionId === b.actionId;
-
+/** What the sheet shows for `update`: the values it changes, with each list complete again. */
+export function shownValues(raw: CharacterSheetResponse, update: SheetUpdate): Partial<CharacterSheetResponse> {
+  const { featureActionStates, cardTokens, ...resources } = update;
   return {
-    ...raw,
     ...resources,
-    featureActionStates: [
-      ...states.filter(state => !featureActionStates.some(isFor(state))),
-      ...featureActionStates.map(entry => ({
-        ...(states.find(isFor(entry)) ?? { used: 0, active: false }),
-        ...entry,
-      })),
-    ],
-    cardTokens: [
-      ...tokens.filter(({ cardId }) => !cardTokens.some(entry => entry.cardId === cardId)),
-      ...cardTokens,
-    ],
+    ...(featureActionStates && { featureActionStates: withStates(raw.featureActionStates ?? [], featureActionStates) }),
+    ...(cardTokens && { cardTokens: withTokens(raw.cardTokens ?? [], cardTokens) }),
   };
+}
+
+function withStates(
+  saved: readonly FeatureActionState[],
+  changed: readonly FeatureActionStateUpdate[],
+): FeatureActionState[] {
+  const isFor = (a: FeatureActionStateUpdate) => (b: FeatureActionStateUpdate) =>
+    a.cardId === b.cardId && a.actionId === b.actionId;
+  return [
+    ...saved.filter(state => !changed.some(isFor(state))),
+    ...changed.map(entry => ({ ...(saved.find(isFor(entry)) ?? { used: 0, active: false }), ...entry })),
+  ];
+}
+
+function withTokens(saved: readonly CardTokens[], changed: readonly CardTokens[]): CardTokens[] {
+  return [...saved.filter(({ cardId }) => !changed.some(entry => entry.cardId === cardId)), ...changed];
 }
