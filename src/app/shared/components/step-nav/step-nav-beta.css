@@ -5,8 +5,6 @@
   --trail-muted: var(--color-parchment-a65);
   --trail-warm-bg: var(--color-bg-dark);
   --trail-gold: var(--color-accent);
-
-  scroll-margin-top: calc(var(--nav-height) + var(--space-7));
 }
 
 :host(.step-nav--beta) .chapter-trail {
