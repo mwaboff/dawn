@@ -1,0 +1,38 @@
+@let name = press().source.name;
+@switch (question()) {
+  @case ('amount') {
+    @let amount = press().button.question!;
+    <app-amount-picker
+      [cardName]="name"
+      [wording]="wording()"
+      [available]="amount.available"
+      [min]="amount.min"
+      [max]="amount.max"
+      [suggested]="amount.suggested"
+      [confirmLabel]="amount.confirmLabel"
+      (chosen)="answer({ amount: $event })"
+      (cancelled)="cancelled.emit()"
+    />
+  }
+  @case ('attack') {
+    <app-modal-shell [title]="name" surface="sheet" (dismissed)="cancelled.emit()">
+      <div modal-body class="press-question__options" role="group" aria-label="Attack with">
+        <p class="press-question__prompt" aria-hidden="true">Attack with</p>
+        @for (option of press().button.attackTraits; track $index) {
+          <button type="button" class="press-question__option" (click)="answer({ trait: option.trait })">{{ option.label }}</button>
+        }
+      </div>
+      <button modal-actions type="button" class="dialog-btn dialog-btn--cancel" (click)="cancelled.emit()">Cancel</button>
+    </app-modal-shell>
+  }
+  @case ('hitPoint') {
+    <app-confirm-dialog
+      title="Not enough free Stress"
+      message="The rules don’t normally allow this. Ask your Game Master before marking a Hit Point instead."
+      confirmLabel="Mark 1 Hit Point"
+      surface="sheet"
+      (confirmed)="answer({ hitPointAllowed: true })"
+      (cancelled)="cancelled.emit()"
+    />
+  }
+}
