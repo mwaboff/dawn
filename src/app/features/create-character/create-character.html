@@ -238,6 +238,11 @@
               [createdSheetId]="createdSheetId()"
               [submitError]="submitError()"
               [showSubmit]="!isBeta()"
+              [cardFormat]="sheetLayout()"
+              [ancestryMix]="mixedAncestrySelection()"
+              [martialStances]="selectedMartialStances()"
+              [editable]="!stepsLocked()"
+              (edit)="onTabSelected($event)"
               (submitClicked)="onSubmitCharacter()"
             />
           }
