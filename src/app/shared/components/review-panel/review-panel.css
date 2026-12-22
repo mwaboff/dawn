@@ -1,0 +1,23 @@
+/* The two-column flow lives in review-recap.css, and a panel never splits across its columns. */
+:host {
+  display: block;
+  break-inside: avoid;
+  margin-bottom: var(--space-9);
+}
+
+.review-panel__head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-5);
+  /* As tall with an Edit link as without, so titles line up across the columns. */
+  min-height: 2rem;
+  margin-bottom: var(--space-3);
+  border-bottom: 1px solid var(--flow-rule);
+}
+
+.review-panel__head .panel__title {
+  flex: 1;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}

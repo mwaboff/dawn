@@ -8,6 +8,9 @@ import { Component, signal } from '@angular/core';
 import { CompanionReviewEntry, LevelUpReview } from './level-up-review';
 import { AdvancementChoice, TradeReviewPair, LevelUpOptionsResponse } from '../../models/level-up-api.model';
 import { CardData } from '../../../../shared/components/daggerheart-card/daggerheart-card.model';
+import { CharacterSheetView } from '../../../character-sheet/models/character-sheet-view.model';
+import { LevelUpPreview } from '../../utils/level-up-preview.utils';
+import { computeVisibleTabs } from '../../utils/level-up-steps.utils';
 
 function buildLevelUpOptions(overrides: Partial<LevelUpOptionsResponse> = {}): LevelUpOptionsResponse {
   return {
@@ -373,5 +376,170 @@ describe('LevelUpReview', () => {
     const compiled = hostFixture.nativeElement as HTMLElement;
     const error = compiled.querySelector('.review-error');
     expect(error).toBeNull();
+  });
+
+  it('should stay on the classic layout, with no Edit links, unless told otherwise', () => {
+    const el = hostFixture.nativeElement as HTMLElement;
+    expect(el.querySelector('.review-banner')).toBeTruthy();
+    expect(el.querySelector('app-review-panel')).toBeNull();
+  });
+});
+
+describe('LevelUpReview in beta', () => {
+  let fixture: ComponentFixture<LevelUpReview>;
+
+  function preview(overrides: Partial<LevelUpPreview> = {}, armorRestricted = false): LevelUpPreview {
+    return {
+      before: { experiences: [{ id: 5, description: 'Sailor', modifier: 2 }] } as CharacterSheetView,
+      after: { armorRestricted } as CharacterSheetView,
+      stats: [{ label: 'Severe Threshold', before: 8, after: 10 }],
+      traits: [],
+      experiences: [],
+      ...overrides,
+    };
+  }
+
+  function render(inputs: Record<string, unknown> = {}): void {
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: SubclassService, useValue: { getCachedCardResponseById: (id: number) => SUBCLASS_CARDS[id] } },
+        { provide: DomainService, useValue: { getDomainOptions: () => of([{ id: 4, label: 'Arcana' }]) } },
+      ],
+    });
+    fixture = TestBed.createComponent(LevelUpReview);
+    const all = {
+      cardFormat: 'beta', showSubmit: false, levelUpOptions: buildLevelUpOptions(), advancements: [],
+      selectedDomainCards: [buildCardData()], preview: preview(), ...inputs,
+    };
+    Object.entries(all).forEach(([name, value]) => fixture.componentRef.setInput(name, value));
+    fixture.detectChanges();
+  }
+
+  /** The text a reader sees, with a space between neighbouring elements. */
+  function text(node: Element): string {
+    const walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);
+    const parts: string[] = [];
+    while (walker.nextNode()) parts.push(walker.currentNode.textContent!.replace(/\s+/g, ' ').trim());
+    return parts.filter(Boolean).join(' ');
+  }
+  const panels = () => [...(fixture.nativeElement as HTMLElement).querySelectorAll('app-review-panel')];
+  const titles = () => panels().map(p => text(p.querySelector('h3')!));
+  const panel = (title: string) => panels().find(p => text(p.querySelector('h3')!) === title);
+  const rows = (title: string) => [...(panel(title)?.querySelectorAll('.recap-row, .recap-item, .recap-note') ?? [])].map(text);
+
+  it('leads with each number before and after', () => {
+    render();
+
+    expect(titles()[0]).toBe('What changes');
+    expect(rows('What changes')).toEqual(['Severe Threshold 8 \u2192 to 10']);
+  });
+
+  it('shows the new Experience at the value it ends up with', () => {
+    render({ preview: preview({ stats: [], experiences: [{ label: 'Stagecraft', before: null, after: 3 }] }) });
+
+    expect(rows('What changes')).toEqual(['Stagecraft New, +3']);
+  });
+
+  describe('without numbers it can trust', () => {
+    const NO_NUMBERS = 'Your damage thresholds go up with your level.';
+
+    it('says what is certain while there is no preview', () => {
+      render({ preview: null, levelUpOptions: buildLevelUpOptions({ nextTier: 2, tierTransition: true }), advancements: [{ type: 'GAIN_HP' }] });
+
+      expect(rows('What changes')).toEqual(['Entering Tier 2 gives you +1 Proficiency.', NO_NUMBERS]);
+      expect(rows('Advancements')).toEqual(['+1 Hit Points']);
+    });
+
+    it('drops the numbers when a chosen subclass card is unknown, since they would miss its bonuses', () => {
+      render({ advancements: [{ type: 'UPGRADE_SUBCLASS', subclassCardId: 999 }] });
+      expect(rows('What changes')).toEqual([NO_NUMBERS]);
+
+      TestBed.resetTestingModule();
+      render({ advancements: [{ type: 'UPGRADE_SUBCLASS', subclassCardId: 101 }] });
+      expect(rows('What changes')).toEqual(['Severe Threshold 8 \u2192 to 10']);
+    });
+
+    it('explains thresholds left out because the armor is hidden', () => {
+      render({ preview: preview({ stats: [{ label: 'Stress', before: 6, after: 7 }] }, true) });
+
+      expect(rows('What changes')).toEqual(['Stress 6 \u2192 to 7', NO_NUMBERS]);
+    });
+  });
+
+  it('names what each advancement was used for', () => {
+    render({
+      newExperienceDescription: 'Stagecraft',
+      advancements: [
+        { type: 'BOOST_TRAITS', traits: ['AGILITY', 'STRENGTH'] },
+        { type: 'BOOST_EXPERIENCES', experienceIds: [5], boostNewExperience: true },
+        { type: 'MULTICLASS', subclassCardId: 200, multiclassDomainId: 4 },
+        { type: 'GAIN_HP' },
+      ],
+    });
+
+    expect(rows('Advancements')).toEqual([
+      'Boost Traits Agility, Strength',
+      'Boost Experiences Sailor, Stagecraft',
+      'Multiclass Druid, Warden of Renewal, Arcana domain',
+      '+1 Hit Points',
+    ]);
+  });
+
+  it('says where every card goes, including the one that makes room', () => {
+    render({
+      selectedDomainCards: [buildCardData(), buildCardData({ id: 43, name: 'Rage Up' })],
+      equippedNewCardIds: [42],
+      equippedDomainCards: [{ id: 7, name: 'Rune Ward' }, { id: 8, name: 'Cinder Grasp' }],
+      unequipDomainCardId: 7,
+      tradeDisplayPairs: [{ gaveUpName: 'Cinder Grasp', receivedName: 'Deft Maneuvers', receivedEquipped: true }],
+    });
+
+    expect(rows('Domain Card')).toEqual(['To loadout Fireball', 'To vault Rage Up', 'Moves to vault Rune Ward']);
+    expect(rows('Card Trade')).toEqual(['You give up Cinder Grasp', 'You receive Deft Maneuvers, to loadout']);
+  });
+
+  it('lists only the stances chosen now', () => {
+    render({ martialStanceCards: [buildCardData({ id: 1, name: 'Favored' }), buildCardData({ id: 2, name: 'Defensive' })], selectedStanceIds: [1] });
+
+    expect(rows('Martial Stance')).toEqual(['Favored']);
+  });
+
+  describe('Edit links', () => {
+    const ALL = {
+      levelUpOptions: buildLevelUpOptions({ nextTier: 2, tierTransition: true }),
+      companionReviews: [
+        { companionId: -1, name: 'Moss', statusLabel: 'Restoring', trainingLabels: [] },
+        { companionId: 9, name: 'Rufus', trainingLabels: ['Aware'], experienceDescription: 'Learned to trust' },
+      ],
+      martialStanceCards: [buildCardData({ id: 1, name: 'Favored' })],
+      selectedStanceIds: [1],
+      tradeDisplayPairs: [{ gaveUpName: 'A', receivedName: 'B', receivedEquipped: false }],
+    };
+
+    it('open the step that each section sums up', () => {
+      render({ ...ALL, editable: true });
+      const opened: string[] = [];
+      fixture.componentInstance.edit.subscribe(step => opened.push(step));
+
+      panels().forEach(p => p.querySelector('button')?.click());
+
+      const steps = computeVisibleTabs(ALL.levelUpOptions, {
+        hasMartialStances: true, needsCompanionStep: true, trainingCompanions: [{ companionId: 9, name: 'Rufus' }],
+      }).map(tab => tab.id);
+      expect([...opened].sort()).toEqual(steps.filter(id => id !== 'review').sort());
+      expect(panel('What changes')?.querySelector('button')).toBeNull();
+    });
+
+    it('put a companion\'s new Experience with the step that asked for it', () => {
+      render(ALL);
+
+      expect(rows('Tier Achievements')).toContain('For Rufus Learned to trust');
+      expect(rows('Training: Rufus')).toEqual(['Aware']);
+    });
+
+    it('are gone while the steps are locked', () => {
+      render({ ...ALL, editable: false });
+      expect((fixture.nativeElement as HTMLElement).querySelector('button')).toBeNull();
+    });
   });
 });
