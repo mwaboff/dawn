@@ -1,29 +1,28 @@
 :host {
-  --trail-brown: var(--flow-control-border, #8b5e34);
+  --trail-brown: #8b5e34;
   --trail-gold: #d4a056;
   --trail-gold-bright: #e6b56d;
   --trail-parchment: #faf6f0;
-  --trail-ink: var(--flow-ink, #3e2723);
-  --trail-muted: var(--flow-ink-soft, #6d4c41);
-  --trail-warm-bg: var(--flow-well, #f5e6d3);
-  --trail-on-gold: var(--flow-on-accent, var(--trail-ink));
+  --trail-ink: #3e2723;
+  --trail-muted: #6d4c41;
+  --trail-warm-bg: #f5e6d3;
 
   display: block;
 }
 
 .chapter-trail {
   position: relative;
-  margin: 1.5rem var(--flow-nav-bleed, -2rem);
-  border-top: 1px solid var(--flow-rule, var(--trail-brown));
-  border-bottom: 1px solid var(--flow-rule, var(--trail-brown));
+  margin: 1.5rem -2rem;
+  border-top: 1px solid var(--trail-brown);
+  border-bottom: 1px solid var(--trail-brown);
   background:
-    var(--flow-page, linear-gradient(
+    linear-gradient(
       to bottom,
       rgba(139, 94, 52, 0.06) 0%,
       transparent 40%,
       transparent 60%,
       rgba(139, 94, 52, 0.06) 100%
-    ));
+    );
 }
 
 .trail-scroll {
@@ -33,7 +32,7 @@
   overflow-x: auto;
   overflow-y: hidden;
   position: relative;
-  padding: 0.75rem var(--flow-nav-pad, 2rem);
+  padding: 0.75rem 2rem;
   scrollbar-width: thin;
   scrollbar-color: var(--trail-gold) transparent;
 }
@@ -54,7 +53,7 @@
 .trail-line {
   position: absolute;
   top: calc(0.75rem + 0.5rem + 0.875rem);
-  left: var(--flow-nav-pad, 2rem);
+  left: 2rem;
   height: 2px;
   background: repeating-linear-gradient(
     to right,
@@ -117,7 +116,7 @@
 .chapter-marker.active .marker-pip {
   background-color: var(--trail-gold);
   border-color: var(--trail-gold-bright);
-  color: var(--trail-on-gold);
+  color: var(--trail-ink);
   box-shadow:
     0 0 0 3px rgba(212, 160, 86, 0.25),
     0 2px 4px rgba(0, 0, 0, 0.15);
@@ -144,12 +143,12 @@
 
 .chapter-marker.disabled {
   cursor: not-allowed;
-  opacity: var(--flow-faded, 0.4);
+  opacity: 0.4;
   pointer-events: none;
 }
 
 .chapter-marker.disabled .marker-pip {
-  border-color: var(--flow-rule, var(--trail-muted));
+  border-color: var(--trail-muted);
   background-color: var(--trail-warm-bg);
   color: var(--trail-muted);
 }
@@ -161,22 +160,11 @@
 .chapter-marker.completed .marker-pip {
   background-color: var(--trail-gold);
   border-color: var(--trail-gold-bright);
-  color: var(--trail-on-gold);
+  color: var(--trail-ink);
 }
 
 .chapter-marker.completed .marker-label {
   color: var(--trail-ink);
-}
-
-/* Finished steps while a save holds the player on Review: still readable, no longer inviting. */
-.chapter-marker.completed.disabled .marker-pip {
-  background-color: var(--flow-well, var(--trail-gold));
-  border-color: var(--flow-rule, var(--trail-gold-bright));
-  color: var(--flow-ink-soft, var(--trail-ink));
-}
-
-.chapter-marker.completed.disabled .marker-label {
-  color: var(--flow-ink-soft, var(--trail-ink));
 }
 
 @media (min-width: 900px) {
@@ -190,7 +178,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0.75rem var(--flow-nav-pad, 2rem);
+  padding: 0.75rem 2rem;
   margin-bottom: 0.5rem;
   gap: 1rem;
 }

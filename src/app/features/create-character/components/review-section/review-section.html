@@ -179,7 +179,7 @@
 
   <div class="submit-section">
     @if (submitError(); as error) {
-      <div class="submit-error-banner" role="alert">
+      <div #errorMessage class="submit-error-banner" role="alert" tabindex="-1">
         <p class="submit-error-title">{{ error.message }}</p>
         @if (error.unsaved?.length) {
           <ul class="submit-error-list">
@@ -205,17 +205,13 @@
         }
       </div>
     }
-    <button
-      class="btn btn--primary"
-      [disabled]="submitting()"
-      (click)="submitClicked.emit()"
-    >
-      @if (submitting()) {
-        {{ createdSheetId() === null ? 'Creating Character...' : 'Saving...' }}
-      } @else {
-        {{ createdSheetId() === null ? 'Create Character' : 'Finish saving' }}
-      }
-    </button>
+    @if (showSubmit()) {
+      <button
+        class="btn btn--primary"
+        [disabled]="submitting()"
+        (click)="submitClicked.emit()"
+      >{{ submitLabel(submitting(), createdSheetId()) }}</button>
+    }
     @if (createdSheetId() !== null && !submitting()) {
       <a class="btn btn--secondary" [routerLink]="['/character', createdSheetId()]">Open character</a>
     }

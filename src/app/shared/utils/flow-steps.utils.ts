@@ -25,6 +25,16 @@ export interface FlowPosition<Id extends string = string> {
   blockedBy?: FlowTab<Id>;
 }
 
+/**
+ * Why Next is closed, or null when it is open. `missing` is the current step's own wording, used
+ * only when that step is the one holding things up.
+ */
+export function blockedReason(position: FlowPosition, missing: string | null = null): string | null {
+  const step = position.blockedBy;
+  if (!step) return null;
+  return (step.id === position.active?.id ? missing : null) ?? `Finish ${step.label} to continue.`;
+}
+
 export function flowPosition<Id extends string>(
   tabs: readonly FlowTab<Id>[],
   activeId: Id,

@@ -497,6 +497,7 @@ describe('LevelUp', () => {
       createComponent('1');
       fixture.detectChanges();
       component.onExperienceDescriptionChanged('Defeated the dragon');
+      TestBed.inject(PreferencesService).setSheetLayout('classic');
       component.activeTab.set('domain-trades');
       fixture.detectChanges();
 
@@ -569,8 +570,20 @@ describe('LevelUp', () => {
       expect(component.activeTab()).toBe('review');
     });
 
-    it('disables Previous, Next and Level Down', () => {
+    it('disables Previous, Next and Level Down in classic', () => {
+      TestBed.inject(PreferencesService).setSheetLayout('classic');
+      fixture.detectChanges();
+
       expect(nav().map(b => b.disabled)).toEqual([true, true, true]);
+    });
+
+    it('closes Back, the submit button and Level Down in beta', () => {
+      const el = fixture.nativeElement as HTMLElement;
+
+      expect(el.querySelector<HTMLButtonElement>('.flow-footer__back')?.disabled).toBe(true);
+      expect(el.querySelector('.flow-footer__next')?.getAttribute('aria-disabled')).toBe('true');
+      expect(el.querySelector('.flow-footer__next')?.textContent?.trim()).toBe('Leveling Up...');
+      expect(el.querySelector<HTMLButtonElement>('.level-down-btn')?.disabled).toBe(true);
     });
 
     it('shows every other step as disabled', () => {
@@ -897,6 +910,36 @@ describe('LevelUp', () => {
       expect(el.querySelector('.page-shell--page')).toBeTruthy();
       expect(el.querySelector('.parchment-container')).toBeNull();
       expect(el.querySelector('.page-grain')).toBeNull();
+    });
+
+    it('submits from the beta footer, and only there', () => {
+      const el = render('beta');
+      const submit = vi.spyOn(component, 'onSubmit').mockImplementation(() => undefined);
+      component.onExperienceDescriptionChanged('Defeated the dragon');
+      component.onAdvancementsChanged([{ type: 'GAIN_HP' }, { type: 'GAIN_STRESS' }]);
+      component.onDomainCardsSelected([{ id: 50, name: 'Test', description: '', cardType: 'domain', metadata: { domainId: 1, level: 1 } }]);
+      component.onTabSelected('review');
+      fixture.detectChanges();
+
+      expect(el.querySelector('app-level-up-review .btn--primary')).toBeNull();
+      el.querySelector<HTMLButtonElement>('.flow-footer__next')!.click();
+      expect(submit).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([['beta', true], ['classic', false]] as const)('in %s, a failed save takes focus: %s', (layout, focused) => {
+      const el = render(layout);
+      component.onTabSelected('review');
+      fixture.detectChanges();
+      component.submitError.set('Failed to level up. Please try again.');
+      fixture.detectChanges();
+
+      expect(document.activeElement === el.querySelector('.review-error')).toBe(focused);
+    });
+
+    it('lets the step say what is missing in the beta footer', () => {
+      const el = render('beta');
+
+      expect(el.querySelector('.flow-footer__missing')?.textContent).toBe('Describe your new Experience to continue.');
     });
 
     it('keeps Level Down in the classic header', () => {

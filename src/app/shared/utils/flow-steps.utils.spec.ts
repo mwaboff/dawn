@@ -1,5 +1,5 @@
 import { FlowTab } from '../models/flow-step.model';
-import { flowPosition, isStepOpen } from './flow-steps.utils';
+import { blockedReason, flowPosition, isStepOpen } from './flow-steps.utils';
 
 const TABS: FlowTab[] = ['a', 'b', 'c', 'd'].map(id => ({ id, label: id.toUpperCase() }));
 const unfinished = (...ids: string[]) => new Set(ids);
@@ -39,5 +39,25 @@ describe('flowPosition', () => {
 
   it('blocks nothing on the last step', () => {
     expect(flowPosition(TABS, 'd', unfinished('d')).blockedBy).toBeUndefined();
+  });
+});
+
+describe('blockedReason', () => {
+  it('is null while Next is open, even if the step has something to say', () => {
+    expect(blockedReason(flowPosition(TABS, 'b', unfinished('c')), 'Choose a potion to continue.')).toBeNull();
+  });
+
+  it("uses the current step's own wording", () => {
+    expect(blockedReason(flowPosition(TABS, 'b', unfinished('b')), 'Choose a potion to continue.'))
+      .toBe('Choose a potion to continue.');
+  });
+
+  it('falls back to naming the step', () => {
+    expect(blockedReason(flowPosition(TABS, 'b', unfinished('b')))).toBe('Finish B to continue.');
+  });
+
+  it('names an earlier step instead of speaking for the current one', () => {
+    expect(blockedReason(flowPosition(TABS, 'c', unfinished('a', 'c')), 'Choose a potion to continue.'))
+      .toBe('Finish A to continue.');
   });
 });

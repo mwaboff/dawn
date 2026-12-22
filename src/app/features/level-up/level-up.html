@@ -37,6 +37,7 @@
 
         <app-step-nav
           ariaLabel="Level-up steps"
+          [layout]="sheetLayout()"
           idPrefix="lu-"
           [tabs]="visibleTabs()"
           [activeTab]="activeTab()"
@@ -153,6 +154,7 @@
                 [companionReviews]="companionReviewEntries()"
                 [submitting]="submitting()"
                 [submitError]="submitError()"
+                [showSubmit]="!isBeta()"
                 (submitClicked)="onSubmit()"
               />
             }
@@ -163,6 +165,20 @@
           <div class="level-up-page__end">
             <ng-container [ngTemplateOutlet]="levelDownButton" />
           </div>
+        }
+
+        @if (isBeta()) {
+          <app-flow-footer
+            [previousLabel]="position().previous?.label"
+            [nextLabel]="position().next?.label"
+            [submitLabel]="submitLabel()"
+            [missing]="footerText()"
+            [locked]="stepsLocked()"
+            [busy]="submitting()"
+            (previous)="onTabSelected(position().previous!.id)"
+            (next)="onTabSelected(position().next!.id)"
+            (submitted)="onSubmit()"
+          />
         }
       </div>
     </div>

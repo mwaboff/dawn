@@ -1,18 +1,27 @@
 import { ChangeDetectionStrategy, Component, ElementRef, computed, effect, inject, input, output, viewChild } from '@angular/core';
 
 import { PreferencesService } from '../../../core/services/preferences.service';
+import { SheetLayout } from '../../models/preferences.model';
 import { FlowTab } from '../../models/flow-step.model';
 import { flowPosition, isStepOpen } from '../../utils/flow-steps.utils';
 import { isRovingTabKey, nextRovingTabIndex } from '../../utils/roving-tabindex.utils';
 
-/** The step list of character creation and level-up, with its Back and Next arrows. */
+/**
+ * The step list of character creation and level-up.
+ *
+ * Classic follows it with Back and Next arrows. Beta shows every step at once and names the current
+ * one in a heading below; Back and Next live in `FlowFooter`, so changing step moves focus to that
+ * heading instead of leaving it on a button at the bottom of the page.
+ */
 @Component({
   selector: 'app-step-nav',
   templateUrl: './step-nav.html',
-  styleUrl: './step-nav.css',
+  styleUrls: ['./step-nav.css', './step-nav-beta.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { '[class.step-nav--beta]': "layout() === 'beta'", '[class.step-nav--many]': 'tabs().length > 7' },
 })
 export class StepNav<Id extends string> {
+  readonly layout = input<SheetLayout>('classic');
   readonly tabs = input.required<readonly FlowTab<Id>[]>();
   readonly activeTab = input.required<Id>();
   readonly completedSteps = input.required<ReadonlySet<Id>>();
@@ -28,9 +37,11 @@ export class StepNav<Id extends string> {
   readonly tabSelected = output<Id>();
 
   private readonly preferences = inject(PreferencesService);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   private readonly trailScroll = viewChild<ElementRef<HTMLElement>>('trailScroll');
   private readonly trailLine = viewChild<ElementRef<HTMLElement>>('trailLine');
+  private readonly heading = viewChild<ElementRef<HTMLElement>>('heading');
 
   readonly position = computed(() => flowPosition(this.tabs(), this.activeTab(), this.unfinishedSteps()));
 
@@ -40,13 +51,20 @@ export class StepNav<Id extends string> {
   });
 
   constructor() {
+    let shown: Id | undefined;
     effect(() => {
       const tabId = this.activeTab();
-      setTimeout(() => this.scrollActiveTabIntoView(tabId), 0);
+      const changed = shown !== undefined && shown !== tabId;
+      shown = tabId;
+      if (this.layout() === 'classic') {
+        setTimeout(() => this.scrollActiveTabIntoView(tabId), 0);
+      } else if (changed) {
+        setTimeout(() => this.moveToStep(), 0);
+      }
     });
     effect(() => {
       this.tabs();
-      setTimeout(() => this.updateTrailLineWidth(), 0);
+      if (this.layout() === 'classic') setTimeout(() => this.updateTrailLineWidth(), 0);
     });
   }
 
@@ -96,6 +114,17 @@ export class StepNav<Id extends string> {
   private scrollActiveTabIntoView(tabId: Id): void {
     const behavior = this.preferences.effectiveMotion() === 'reduced' ? 'auto' : 'smooth';
     this.tabElement(tabId)?.scrollIntoView?.({ behavior, inline: 'center', block: 'nearest' });
+  }
+
+  /**
+   * Leaves the page alone while the step list is still in view. Not `block: 'nearest'`, which counts
+   * the list as visible while the fixed navbar covers it.
+   */
+  private moveToStep(): void {
+    const host = this.host.nativeElement;
+    const clearance = parseFloat(getComputedStyle(host).scrollMarginTop) || 0;
+    if (host.getBoundingClientRect().top < clearance) host.scrollIntoView?.({ block: 'start' });
+    this.heading()?.nativeElement.focus({ preventScroll: true });
   }
 
   private updateTrailLineWidth(): void {

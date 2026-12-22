@@ -3,6 +3,7 @@ import { Component, computed, signal } from '@angular/core';
 
 import { StepNav } from './step-nav';
 import { FlowTab } from '../../models/flow-step.model';
+import { SheetLayout } from '../../models/preferences.model';
 import { PreferencesService } from '../../../core/services/preferences.service';
 
 // 'domain-trades' stands for an optional step: not finishing it keeps nothing closed.
@@ -20,6 +21,7 @@ const TABS: FlowTab[] = [
     <app-step-nav
       ariaLabel="Level-up steps"
       idPrefix="lu-"
+      [layout]="layout()"
       [tabs]="tabs()"
       [activeTab]="activeTab()"
       [completedSteps]="completedSteps()"
@@ -32,6 +34,7 @@ const TABS: FlowTab[] = [
   imports: [StepNav],
 })
 class TestHost {
+  layout = signal<SheetLayout>('classic');
   tabs = signal(TABS);
   activeTab = signal('tier-achievements');
   completedSteps = signal<Set<string>>(new Set());
@@ -596,5 +599,50 @@ describe('StepNav', () => {
       const nav = compiled.querySelector('.chapter-trail');
       expect(nav?.getAttribute('aria-label')).toBe('Level-up steps');
     });
+  });
+
+  describe('beta layout', () => {
+    const el = () => hostFixture.nativeElement as HTMLElement;
+    const heading = () => el().querySelector<HTMLElement>('.step-heading');
+    const afterTimers = () => new Promise(resolve => setTimeout(resolve, 0));
+
+    beforeEach(() => {
+      host.layout.set('beta');
+      host.completedSteps.set(new Set(['tier-achievements']));
+      hostFixture.detectChanges();
+    });
+
+    it('names the current step and how many there are, without arrows', () => {
+      expect(heading()?.textContent?.trim()).toBe('Tier Achievements, Step 1 of 6');
+      expect(el().querySelector('.arrow-button')).toBeNull();
+    });
+
+    it('keeps every step and its number', () => {
+      expect(Array.from(el().querySelectorAll('.marker-pip')).map(p => p.textContent?.trim())).toEqual(['1', '2', '3', '4', '5', '6']);
+    });
+
+    it('does not take focus when the page opens', async () => {
+      await afterTimers();
+
+      expect(document.activeElement).not.toBe(heading());
+    });
+
+    it('moves focus to the new step\'s heading when the step changes', async () => {
+      host.activeTab.set('advancements');
+      hostFixture.detectChanges();
+      await afterTimers();
+
+      expect(document.activeElement).toBe(heading());
+      expect(heading()?.textContent).toContain('Advancements');
+    });
+  });
+
+  it('leaves focus where it is in classic when the step changes', async () => {
+    host.activeTab.set('advancements');
+    hostFixture.detectChanges();
+    await new Promise(resolve => setTimeout(resolve, 0));
+
+    expect(hostFixture.nativeElement.contains(document.activeElement)).toBe(false);
+    expect((hostFixture.nativeElement as HTMLElement).querySelector('.step-heading')).toBeNull();
   });
 });

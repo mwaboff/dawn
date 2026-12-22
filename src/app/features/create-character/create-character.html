@@ -15,6 +15,7 @@
 
       <app-step-nav
         ariaLabel="Character creation steps"
+        [layout]="sheetLayout()"
         [tabs]="tabs()"
         [activeTab]="activeTab()"
         [completedSteps]="completedSteps()"
@@ -236,11 +237,26 @@
               [submitting]="submitting()"
               [createdSheetId]="createdSheetId()"
               [submitError]="submitError()"
+              [showSubmit]="!isBeta()"
               (submitClicked)="onSubmitCharacter()"
             />
           }
         }
       </div>
+
+      @if (isBeta()) {
+        <app-flow-footer
+          [previousLabel]="position().previous?.label"
+          [nextLabel]="position().next?.label"
+          [submitLabel]="submitLabel()"
+          [missing]="footerText()"
+          [locked]="stepsLocked()"
+          [busy]="submitting()"
+          (previous)="onTabSelected(position().previous!.id)"
+          (next)="onTabSelected(position().next!.id)"
+          (submitted)="onSubmitCharacter()"
+        />
+      }
     </div>
   </div>
 </div>
