@@ -57,8 +57,14 @@ describe('TraitSelector', () => {
     expect(component.formatValue(-1)).toBe('-1');
   });
 
-  it('should format null as em dash', () => {
-    expect(component.formatValue(null)).toBe('\u2014');
+  it('should format an unassigned trait as blank', () => {
+    expect(component.formatValue(null)).toBe('');
+  });
+
+  it('should name each menu after its trait', () => {
+    const menus = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('.stepper-select'));
+    expect(menus.map(m => m.getAttribute('aria-label')))
+      .toEqual(['Agility', 'Strength', 'Finesse', 'Instinct', 'Presence', 'Knowledge']);
   });
 
   describe('onSelectChange', () => {

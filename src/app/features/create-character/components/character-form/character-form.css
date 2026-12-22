@@ -1,7 +1,7 @@
 .character-info-form {
   margin-bottom: 1.5rem;
   padding-bottom: 1.5rem;
-  border-bottom: 1px solid #c9a87c;
+  border-bottom: 1px solid var(--flow-page, #c9a87c);
 }
 
 /* Capped because an input's width is a claim about how much you are expected to type, and these two
@@ -28,39 +28,45 @@
 }
 
 /* .form-label/.form-input override only the properties that differ from the global
-   (src/styles.css): this page renders on light parchment, not the app's default dark
-   panels, so color/background/border stay component-local. */
+   (src/styles.css): classic renders on light parchment, not the app's default dark panels, so
+   color/background/border stay component-local. The beta values come from flow-surface.css. */
 .form-label {
-  color: #3e2723;
+  color: var(--flow-ink, #3e2723);
 }
 
 .required-indicator {
-  color: #c62828;
+  color: var(--flow-error, #c62828);
   margin-left: 0.25rem;
 }
 
 .form-input {
-  border: 1px solid #c9a87c;
-  background: #fff;
-  color: #2d241f;
+  border: 1px solid var(--flow-control-border, #c9a87c);
+  background: var(--flow-well, #fff);
+  color: var(--flow-ink, #2d241f);
 }
 
 .form-input::placeholder {
-  color: #9a8574;
+  color: var(--flow-ink-soft, #9a8574);
+  opacity: var(--flow-faded, 0.55);
 }
 
 .form-input:hover {
-  border-color: #a07a50;
+  border-color: var(--flow-accent-ink, #a07a50);
 }
 
 .form-input:focus {
   outline: none;
   border-color: #d4a056;
-  box-shadow: 0 0 0 3px rgba(212, 160, 86, 0.15);
+  box-shadow: 0 0 0 3px var(--flow-control-border, rgba(212, 160, 86, 0.15));
+}
+
+.form-input:disabled {
+  border-color: var(--flow-rule, #c9a87c);
+  opacity: var(--flow-faded, 1);
 }
 
 .form-input.invalid {
-  border-color: #c62828;
+  border-color: var(--flow-error, #c62828);
 }
 
 .form-input.invalid:focus {
@@ -68,7 +74,7 @@
 }
 
 .error-message {
-  color: #c62828;
+  color: var(--flow-error, #c62828);
   font-size: var(--text-sm, 0.875rem);
   font-weight: 500;
 }

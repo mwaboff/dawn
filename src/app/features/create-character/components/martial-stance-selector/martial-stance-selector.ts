@@ -1,5 +1,6 @@
 import { Component, ChangeDetectionStrategy, input, output, computed } from '@angular/core';
 import { CardSkeleton } from '../../../../shared/components/card-skeleton/card-skeleton';
+import { EntitySkeleton } from '../../../../shared/components/entity-skeleton/entity-skeleton';
 import { CardError } from '../../../../shared/components/card-error/card-error';
 import { DaggerheartCard } from '../../../../shared/components/daggerheart-card/daggerheart-card';
 import { EntityCard } from '../../../../shared/components/entity-card/entity-card';
@@ -29,7 +30,7 @@ export const SELECTABLE_STANCE_TIER = 1;
  */
 @Component({
   selector: 'app-martial-stance-selector',
-  imports: [CardSkeleton, CardError, DaggerheartCard, EntityCard, EntitySelectionGrid, CardSurfaceDirective],
+  imports: [CardSkeleton, EntitySkeleton, CardError, DaggerheartCard, EntityCard, EntitySelectionGrid, CardSurfaceDirective],
   templateUrl: './martial-stance-selector.html',
   styleUrl: './martial-stance-selector.css',
   changeDetection: ChangeDetectionStrategy.OnPush,

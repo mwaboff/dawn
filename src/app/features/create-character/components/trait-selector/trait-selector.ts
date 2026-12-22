@@ -62,7 +62,7 @@ export class TraitSelector {
   }
 
   formatValue(v: number | null): string {
-    if (v === null) return '\u2014';
+    if (v === null) return '';
     return v > 0 ? `+${v}` : `${v}`;
   }
 

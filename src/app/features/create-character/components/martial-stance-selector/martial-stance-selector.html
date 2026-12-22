@@ -4,7 +4,11 @@
   </div>
 
   @if (loading()) {
-    <app-card-skeleton [count]="4" />
+    @if (cardFormat() === 'beta') {
+      <app-entity-skeleton [count]="4" layout="wide" />
+    } @else {
+      <app-card-skeleton [count]="4" />
+    }
   } @else if (error()) {
     <app-card-error />
   } @else {
@@ -17,7 +21,7 @@
         @if (cardFormat() === 'beta') {
           @if (group.tier === selectableTier) {
             <app-entity-selection-grid
-              appCardSurface="light-only"
+              appCardSurface="dark-capable"
               [cards]="group.stances"
               [selectedCards]="selectedCards()"
               [maxSelections]="requiredCount"
@@ -28,7 +32,7 @@
           } @else {
             <div class="card-grid card-grid--wide">
               @for (card of group.stances; track card.id) {
-                <app-entity-card appCardSurface="light-only" [card]="entityCard(card)" [muted]="true">
+                <app-entity-card appCardSurface="dark-capable" [card]="entityCard(card)" [muted]="true">
                   <div card-controls class="card-action-row">
                     <span class="card-select-status">Locked</span>
                   </div>

@@ -1,6 +1,6 @@
 <div class="card-grid card-grid--wide">
   @for (path of subclassPaths(); track path.pathId) {
-    <div class="tabbed-path" [attr.aria-label]="path.pathName + ' subclass path'">
+    <div class="tabbed-path" [class.tabbed-path--beta]="cardFormat() === 'beta'" [attr.aria-label]="path.pathName + ' subclass path'">
       <div class="tabbed-path__tabs" role="tablist" [attr.aria-label]="path.pathName + ' levels'">
         <button
           class="tabbed-path__tab"

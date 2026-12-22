@@ -1,14 +1,11 @@
-import { Directive, computed, inject, input } from '@angular/core';
+import { Directive, inject, input } from '@angular/core';
 import { PreferencesService } from '../../core/services/preferences.service';
 
 /**
- * Whether the surface this directive is applied to has a dark card treatment available.
- * 'dark-capable' surfaces (the beta character sheet, level-up, resources/reference, the app
- * root) resolve the 'default' cardTheme preference to dark; 'light-only' surfaces (character
- * creation, until it moves onto `flow-surface.css`) resolve it to light. An explicit 'light'/'dark' preference is absolute and renders the same on every
- * surface regardless of this input.
+ * The page behind the cards. Every page that shows the shared cards is dark, so the 'default'
+ * cardTheme preference resolves to dark on all of them. An explicit 'light'/'dark' is absolute.
  */
-export type CardSurfaceKind = 'dark-capable' | 'light-only';
+export type CardSurfaceKind = 'dark-capable';
 
 /**
  * Scopes the card-face design tokens (`--color-card-face`, `--color-card-ink`, etc. -- see
@@ -18,7 +15,7 @@ export type CardSurfaceKind = 'dark-capable' | 'light-only';
  * surface other than the app root.
  *
  * @example
- * <div [appCardSurface]="'light-only'">
+ * <div appCardSurface="dark-capable">
  *   <app-daggerheart-card ... />
  * </div>
  */
@@ -33,9 +30,5 @@ export class CardSurfaceDirective {
 
   readonly appCardSurface = input.required<CardSurfaceKind>();
 
-  readonly resolvedFace = computed(() =>
-    this.appCardSurface() === 'dark-capable'
-      ? this.preferencesService.darkCapableCardFace()
-      : this.preferencesService.lightOnlyCardFace(),
-  );
+  readonly resolvedFace = this.preferencesService.darkCapableCardFace;
 }

@@ -28,7 +28,7 @@
   @if (mode() === 'single') {
     @if (cardFormat() === 'beta') {
       <app-entity-selection-grid
-        appCardSurface="light-only"
+        appCardSurface="dark-capable"
         [cards]="cards()"
         [loading]="loading()"
         [error]="error()"
@@ -55,7 +55,7 @@
       <p class="step-instruction">Choose two ancestries to blend</p>
       @if (cardFormat() === 'beta') {
         <app-entity-selection-grid
-          appCardSurface="light-only"
+          appCardSurface="dark-capable"
           [cards]="cards()"
           [loading]="loading()"
           [error]="error()"

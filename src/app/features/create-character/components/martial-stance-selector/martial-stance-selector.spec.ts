@@ -46,6 +46,14 @@ describe('MartialStanceSelector', () => {
     expect(fixture.nativeElement.querySelector('app-card-skeleton')).toBeTruthy();
   });
 
+  it('shows the beta card skeleton while loading in beta', () => {
+    fixture.componentRef.setInput('cardFormat', 'beta');
+    fixture.componentRef.setInput('loading', true);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('app-entity-skeleton')).toBeTruthy();
+    expect(fixture.nativeElement.querySelector('app-card-skeleton')).toBeNull();
+  });
+
   it('shows an error state on failure', () => {
     fixture.componentRef.setInput('error', true);
     fixture.detectChanges();

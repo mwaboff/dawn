@@ -9,6 +9,7 @@ import { CardSelectionGrid } from '../../shared/components/card-selection-grid/c
 import { EntitySelectionGrid } from '../../shared/components/entity-selection-grid/entity-selection-grid';
 import { CardSurfaceDirective } from '../../shared/directives/card-surface.directive';
 import { CardSkeleton } from '../../shared/components/card-skeleton/card-skeleton';
+import { EntitySkeleton } from '../../shared/components/entity-skeleton/entity-skeleton';
 import { CardError } from '../../shared/components/card-error/card-error';
 import { AncestrySelector, MixedAncestrySelection } from './components/ancestry-selector/ancestry-selector';
 import { MartialStanceSelector, REQUIRED_STANCE_COUNT } from './components/martial-stance-selector/martial-stance-selector';
@@ -66,7 +67,7 @@ function namedExperiences(experiences: Experience[]): { description: string; mod
 
 @Component({
   selector: 'app-create-character',
-  imports: [TabNav, CharacterForm, SubclassPathSelector, CardSelectionGrid, EntitySelectionGrid, CardSurfaceDirective, CardSkeleton, CardError, AncestrySelector, MartialStanceSelector, TraitSelector, WeaponSection, ArmorSection, ExperienceSelector, ExperienceBonusAllocator, StartingItems, ReviewSection, CompanionCreator],
+  imports: [TabNav, CharacterForm, SubclassPathSelector, CardSelectionGrid, EntitySelectionGrid, CardSurfaceDirective, CardSkeleton, EntitySkeleton, CardError, AncestrySelector, MartialStanceSelector, TraitSelector, WeaponSection, ArmorSection, ExperienceSelector, ExperienceBonusAllocator, StartingItems, ReviewSection, CompanionCreator],
   templateUrl: './create-character.html',
   styleUrl: './create-character.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -87,6 +88,8 @@ export class CreateCharacter implements OnInit {
   /** Gates the beta `EntityCard`-based renderers throughout this template -- see dawn beta-cards
    * work. `'classic'` (an explicit choice) must render byte-identical to today; `'beta'` is the default. */
   readonly sheetLayout = this.preferences.sheetLayout;
+  /** Puts the page on the dark flow surface (`flow-surface.css`). Classic keeps the parchment. */
+  readonly isBeta = computed(() => this.sheetLayout() === 'beta');
 
   readonly activeTab = signal<TabId>('class');
   private readonly selectedCards = signal<Partial<Record<TabId, CardData>>>({});

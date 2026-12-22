@@ -14,6 +14,9 @@
  * Ratios below are the worst case across the backgrounds a flow draws, starting from the lightest
  * point of the page wash (39,29,22) -- see the page surface note in styles.css. */
 .flow--sheet {
+  /* Native radios, checkboxes, select lists and scrollbars, which otherwise glare white here. */
+  color-scheme: dark;
+
   /* `body::before` supplies the page, so a flow paints nothing over it. */
   --flow-page: transparent;
 
@@ -44,6 +47,24 @@
   /* The strongest fade that keeps soft ink readable (4.7:1 on a selected row). */
   --flow-faded: .85;
 
+  /* Glows under classic's gradient tiles. */
+  --flow-plate-shadow: none;
+
+  /* A choice drawn as its own small card, e.g. one ancestry feature. These follow the Card theme
+     preference, so the plate matches the real cards around it. */
+  --flow-card-face: var(--color-card-face);
+  --flow-card-ink: var(--color-card-ink);
+  --flow-card-ink-soft: var(--color-card-ink-soft);
+  --flow-card-ink-faint: var(--color-card-ink-faint);
+  --flow-card-rule: var(--color-card-rule);
+  --flow-card-shadow: 0 0 transparent;
+  /* Size of text a player has to read to choose between plates. */
+  --flow-choice-size: var(--text-base);
+  --flow-blocked-border: dashed;
+
+  --flow-error-bg: color-mix(in srgb, var(--color-error-text-on-dark) 10%, transparent);
+  --flow-error-border: color-mix(in srgb, var(--color-error-text-on-dark) 45%, transparent);
+
   /* The step nav runs to the edge of the classic frame. Here there is no frame to reach. */
   --flow-nav-bleed: 0;
   --flow-nav-pad: var(--space-3);
@@ -66,4 +87,12 @@
   --tab-locked-color: var(--color-parchment-a55);
   --tab-badge-owned: #8fd4a4;
   --tab-font-size: 0.875rem;
+}
+
+/* A card's preview is cut at a fixed height, so the cut can land halfway through a cost tag. The fade
+   is solid over its last 1.4rem here, which hides whatever row the edge runs through. Set from the
+   page, with the type selector to outrank the component's own rule, so `EntityCard` is unchanged
+   everywhere else. */
+.flow--sheet app-entity-card .entity-card__fade {
+  background: linear-gradient(to bottom, transparent, var(--color-card-face) 1.1rem);
 }

@@ -11,7 +11,7 @@
         [class.disabled]="isTabDisabled(tab.id)"
         [attr.aria-selected]="activeTab() === tab.id"
         [attr.aria-disabled]="isTabDisabled(tab.id)"
-        [attr.aria-label]="'Step ' + (i + 1) + ': ' + tab.label"
+        [attr.aria-label]="'Step ' + (i + 1) + ': ' + tab.label + (isTabCompleted(tab.id) ? ', completed' : '')"
         [attr.tabindex]="getTabIndex(tab.id)"
         [id]="'tab-' + tab.id"
         [attr.aria-controls]="'panel-' + tab.id"

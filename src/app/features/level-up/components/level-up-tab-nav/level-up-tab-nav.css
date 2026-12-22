@@ -168,6 +168,17 @@
   color: var(--trail-ink);
 }
 
+/* Finished steps while a save holds the player on Review: still readable, no longer inviting. */
+.chapter-marker.completed.disabled .marker-pip {
+  background-color: var(--flow-well, var(--trail-gold));
+  border-color: var(--flow-rule, var(--trail-gold-bright));
+  color: var(--flow-ink-soft, var(--trail-ink));
+}
+
+.chapter-marker.completed.disabled .marker-label {
+  color: var(--flow-ink-soft, var(--trail-ink));
+}
+
 @media (min-width: 900px) {
   .trail-scroll {
     justify-content: space-between;

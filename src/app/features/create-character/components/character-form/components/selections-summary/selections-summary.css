@@ -24,14 +24,14 @@
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.06em;
-  color: var(--color-accent-ink);
+  color: var(--flow-accent-ink, var(--color-accent-ink));
 }
 
 .selection-value {
   font-family: 'Lora', serif;
   font-size: 0.875rem;
   font-weight: 600;
-  color: #2d241f;
+  color: var(--flow-ink, #2d241f);
 }
 
 @keyframes tagReveal {

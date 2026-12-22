@@ -1,9 +1,11 @@
-<div class="create-character-container">
-  <div class="grain-overlay page-grain" aria-hidden="true"></div>
+<div class="create-character-container" [class.flow--sheet]="isBeta()">
+  @if (!isBeta()) {
+    <div class="grain-overlay page-grain" aria-hidden="true"></div>
+  }
 
-  <div class="content-area page-shell">
+  <div class="content-area page-shell" [class.page-shell--page]="isBeta()">
     <h1 class="sr-only">Create a Character</h1>
-    <div class="parchment-container">
+    <div [class.parchment-container]="!isBeta()">
       <app-character-form
         [selections]="characterSelections()"
         [locked]="stepsLocked()"
@@ -27,9 +29,9 @@
       >
         @switch (activeTab()) {
           @case ('class') {
-            @if (sheetLayout() === 'beta') {
+            @if (isBeta()) {
               <app-entity-selection-grid
-                appCardSurface="light-only"
+                appCardSurface="dark-capable"
                 [cards]="classCards()"
                 [loading]="classCardsLoading()"
                 [error]="classCardsError()"
@@ -54,12 +56,16 @@
           }
           @case ('subclass') {
             @if (subclassCardsLoading()) {
-              <app-card-skeleton [count]="4" />
+              @if (isBeta()) {
+                <app-entity-skeleton [count]="4" layout="wide" />
+              } @else {
+                <app-card-skeleton [count]="4" />
+              }
             } @else if (subclassCardsError()) {
               <app-card-error />
-            } @else if (sheetLayout() === 'beta') {
+            } @else if (isBeta()) {
               <app-subclass-path-selector
-                appCardSurface="light-only"
+                appCardSurface="dark-capable"
                 cardFormat="beta"
                 [cards]="subclassCards()"
                 [selectedCard]="selectedSubclassCard()"
@@ -103,9 +109,9 @@
             />
           }
           @case ('community') {
-            @if (sheetLayout() === 'beta') {
+            @if (isBeta()) {
               <app-entity-selection-grid
-                appCardSurface="light-only"
+                appCardSurface="dark-capable"
                 [cards]="communityCards()"
                 [loading]="communityCardsLoading()"
                 [error]="communityCardsError()"
@@ -174,9 +180,9 @@
             @if (bonusDomainCardSlots() > 0) {
               <p class="bonus-card-hint">Includes {{ bonusDomainCardSlots() }} bonus card(s) from your subclass feature.</p>
             }
-            @if (sheetLayout() === 'beta') {
+            @if (isBeta()) {
               <app-entity-selection-grid
-                appCardSurface="light-only"
+                appCardSurface="dark-capable"
                 [cards]="domainCards()"
                 [loading]="domainCardsLoading()"
                 [error]="domainCardsError()"

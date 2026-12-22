@@ -6,7 +6,7 @@
 .item-choice__legend {
   font-family: var(--font-display);
   font-weight: 700;
-  color: var(--color-wood);
+  color: var(--flow-ink, var(--color-wood));
 }
 
 .starting-items__title {
@@ -17,7 +17,7 @@
 .starting-items__intro,
 .starting-items__status {
   font-family: var(--font-body);
-  color: var(--color-wood);
+  color: var(--flow-ink, var(--color-wood));
   margin: 0.25rem 0 1rem;
 }
 
@@ -55,7 +55,7 @@
   align-items: center;
   gap: 0.75rem;
   padding: 0.75rem 1rem;
-  border: 1px solid var(--color-accent-a30);
+  border: 1px solid var(--flow-control-border, var(--color-accent-a30));
   border-radius: 4px;
   cursor: pointer;
 }
@@ -65,7 +65,7 @@
 }
 
 .item-option:has(:checked) {
-  border-color: var(--color-accent-ink);
+  border-color: var(--flow-accent-ink, var(--color-accent-ink));
   background: color-mix(in srgb, var(--color-accent) 12%, transparent);
 }
 
@@ -76,11 +76,11 @@
 
 .item-option__name {
   font-family: var(--font-body);
-  color: var(--color-wood);
+  color: var(--flow-ink, var(--color-wood));
 }
 
 .item-option__effect {
   font-family: var(--font-body);
   font-size: var(--text-sm);
-  color: var(--color-accent-ink);
+  color: var(--flow-ink-soft, var(--color-accent-ink));
 }

@@ -2147,6 +2147,51 @@ describe('CreateCharacter', () => {
       expect(compiled.querySelector('app-entity-selection-grid')).toBeFalsy();
     });
 
+    it('never puts the dark flow surface on the classic layout', () => {
+      fixture.detectChanges();
+      flushClassCards();
+
+      const compiled = fixture.nativeElement as HTMLElement;
+      expect(compiled.querySelector('.flow--sheet')).toBeNull();
+      expect(compiled.querySelector('.page-shell--page')).toBeNull();
+      expect(compiled.querySelector('.parchment-container')).toBeTruthy();
+      expect(compiled.querySelector('.page-grain')).toBeTruthy();
+    });
+
+    it('puts the beta layout on the dark flow surface, without the parchment frame', () => {
+      setBetaLayout();
+      fixture.detectChanges();
+      flushClassCards();
+
+      const compiled = fixture.nativeElement as HTMLElement;
+      expect(compiled.querySelector('.create-character-container')?.classList.contains('flow--sheet')).toBe(true);
+      expect(compiled.querySelector('.page-shell--page')).toBeTruthy();
+      expect(compiled.querySelector('.parchment-container')).toBeNull();
+      expect(compiled.querySelector('.page-grain')).toBeNull();
+    });
+
+    it('draws class cards dark by default, matching the page', () => {
+      setBetaLayout();
+      fixture.detectChanges();
+      flushClassCards();
+
+      const grid = (fixture.nativeElement as HTMLElement).querySelector('app-entity-selection-grid');
+      expect(grid?.getAttribute('data-card-theme')).toBe('dark');
+    });
+
+    it('loads subclass cards behind the beta card skeleton', () => {
+      setBetaLayout();
+      fixture.detectChanges();
+      flushClassCards();
+      navigateToSubclassTab();
+
+      const compiled = fixture.nativeElement as HTMLElement;
+      expect(compiled.querySelector('app-entity-skeleton')).toBeTruthy();
+      expect(compiled.querySelector('app-card-skeleton')).toBeNull();
+
+      flushSubclassCards();
+    });
+
     it('renders EntitySelectionGrid instead of CardSelectionGrid on the class tab', () => {
       setBetaLayout();
       fixture.detectChanges();

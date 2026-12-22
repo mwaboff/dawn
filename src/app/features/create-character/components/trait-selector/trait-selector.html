@@ -6,6 +6,7 @@
         <div class="stepper-value">{{ formatValue(getAssignment(trait.key)) }}</div>
         <select
           class="stepper-select"
+          [attr.aria-label]="trait.name"
           (change)="onSelectChange($event, trait.key)"
         >
           <option value="" [selected]="getAssignment(trait.key) === null">Choose...</option>

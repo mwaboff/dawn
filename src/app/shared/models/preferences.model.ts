@@ -12,22 +12,18 @@ export type CardTheme = (typeof CARD_THEMES)[number];
 
 /**
  * The two faces a card can actually render as, once a `CardTheme` preference is resolved for a
- * given surface. Unlike `CardTheme` there is no `'default'` here -- every surface ends up
- * showing one real face or the other.
+ * page. Unlike `CardTheme` there is no `'default'` here -- a card always shows one real face or the
+ * other.
  */
 export const CARD_FACES = ['light', 'dark'] as const;
 export type CardFace = (typeof CARD_FACES)[number];
 
 /**
- * Resolves a raw `cardTheme` preference to the face a given surface should render.
- * `'light'`/`'dark'` are absolute and win regardless of the surface. `'default'` is the only
- * surface-dependent value: pass `darkAvailable: true` for a surface that has a dark treatment
- * (the beta character sheet, resources/reference, the app root) to get `'dark'`, or `false` for
- * a surface that doesn't yet (character creation, level-up) to get `'light'`.
+ * Resolves a raw `cardTheme` preference to the face the shared cards render. `'light'`/`'dark'` are
+ * absolute. `'default'` matches the page, and every page that shows these cards is dark.
  */
-export function resolveCardFace(pref: CardTheme, darkAvailable: boolean): CardFace {
-  if (pref === 'light' || pref === 'dark') return pref;
-  return darkAvailable ? 'dark' : 'light';
+export function resolveCardFace(pref: CardTheme): CardFace {
+  return pref === 'light' ? 'light' : 'dark';
 }
 
 export interface UserPreferences {

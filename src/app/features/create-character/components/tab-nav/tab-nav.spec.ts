@@ -135,6 +135,14 @@ describe('TabNav', () => {
       expect(firstMarker?.getAttribute('aria-label')).toBe('Step 1: Class');
     });
 
+    it('should announce a completed step in its aria-label', () => {
+      host.completedSteps.set(new Set(['class']));
+      hostFixture.detectChanges();
+
+      const firstMarker = (hostFixture.nativeElement as HTMLElement).querySelector('.chapter-marker');
+      expect(firstMarker?.getAttribute('aria-label')).toBe('Step 1: Class, completed');
+    });
+
     it('should set aria-selected on active marker', () => {
       // Mark class as complete so subclass is reachable
       host.completedSteps.set(new Set(['class']));

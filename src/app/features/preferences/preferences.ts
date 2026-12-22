@@ -57,9 +57,7 @@ const CARD_THEME_OPTIONS: readonly PreferenceOption<CardTheme>[] = [
   {
     value: 'default',
     label: 'Default',
-    description:
-      'Cards match the page they sit on: dark on a dark page, light on a light one. ' +
-      'This is the default.',
+    description: 'Cards match the page they sit on, so they are dark. This is the default.',
   },
   {
     value: 'light',

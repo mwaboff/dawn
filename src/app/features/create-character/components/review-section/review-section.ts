@@ -104,7 +104,7 @@ export class ReviewSection {
   );
 
   formatModifier(value: number | null): string {
-    if (value === null) return '—';
+    if (value === null) return 'Not set';
     return value >= 0 ? `+${value}` : `${value}`;
   }
 

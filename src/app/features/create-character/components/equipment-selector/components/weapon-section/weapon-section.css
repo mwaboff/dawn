@@ -25,9 +25,9 @@
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.08em;
-  color: #7a5c46;
-  background: #f5ede0;
-  border: 1px solid #c9a87c;
+  color: var(--flow-ink-soft, #7a5c46);
+  background: var(--flow-surface, #f5ede0);
+  border: 1px solid var(--flow-control-border, #c9a87c);
   border-radius: 4px;
   padding: 0.5rem 1.25rem;
   cursor: pointer;
@@ -36,7 +36,7 @@
 
 .filter-btn:not(:disabled):hover {
   border-color: var(--color-accent);
-  color: var(--color-accent-ink, #8b5e34);
+  color: var(--flow-accent-ink, var(--color-accent-ink, #8b5e34));
 }
 
 .filter-btn--active {
