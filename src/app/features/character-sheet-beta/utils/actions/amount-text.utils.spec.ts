@@ -10,7 +10,7 @@ describe('readAmountText', () => {
     { text: 'up to 3', meaning: { kind: 'any', limit: 3 } },
     { text: 'equal to your Spellcast trait', meaning: { kind: 'trait', trait: 'SPELLCAST', upTo: false } },
     { text: 'up to your Spellcast trait', meaning: { kind: 'trait', trait: 'SPELLCAST', upTo: true } },
-    { text: 'equal to your Agility (minimum 1)', meaning: { kind: 'trait', trait: 'AGILITY', upTo: false } },
+    { text: 'equal to your Agility (minimum 1)', meaning: { kind: 'trait', trait: 'AGILITY', upTo: false, least: 1 } },
     {
       text: 'a number of tokens equal to the number of Ember domain cards you hold',
       meaning: { kind: 'domainCards', domain: 'Ember' },

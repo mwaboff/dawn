@@ -34,6 +34,7 @@ export function mostToChoose(
 ): number | null {
   const meaning = askedMeaning(step);
   if (!meaning) return null;
+  if (comesToNothingText(step, source, sheet)) return 0;
 
   const value = referredValue(meaning, source, sheet);
   const unlimited = Math.max(MOST_OFFERED, value ?? 0);
@@ -47,6 +48,18 @@ export function mostToChoose(
   // "Up to your Spellcast trait" is how many the card may hold, not how many to add.
   if (meaning.kind === 'trait' && meaning.upTo && value !== null) return Math.max(0, value - source.tokens);
   return Math.min(unlimited, restorable(step.resource, levels, sheet));
+}
+
+/** Why the amount comes to nothing, such as a trait of 0, or null when it doesn't. */
+export function comesToNothingText(
+  step: FeatureActionStepResponse,
+  source: ActionSource,
+  sheet: ActionSheet,
+): string | null {
+  const meaning = askedMeaning(step);
+  if (meaning?.kind !== 'domainCards' && (meaning?.kind !== 'trait' || meaning.least)) return null;
+  const value = referredValue(meaning, source, sheet);
+  return value !== null && value < 1 ? availableText(step, meaning, value, 0) : null;
 }
 
 /** What the printed amount means, if the player is the one who settles it. */

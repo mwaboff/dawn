@@ -141,6 +141,20 @@ describe('what the character can afford', () => {
     expect(firstOf(action([step]), {}, extra).blocked).toBe(blocked);
   });
 
+  it.each([
+    { name: 'tokens', step: gain('TOKEN', 'equal to your Spellcast trait'), blocked: 'Your Spellcast trait is 0' },
+    { name: 'tokens "up to"', step: gain('TOKEN', 'up to your Spellcast trait'), blocked: 'Your Spellcast trait is 0' },
+    {
+      name: 'damage dice',
+      step: damage({ diceType: 'D8', diceCountExpression: 'your Spellcast trait' }),
+      blocked: 'Your Spellcast trait is 0',
+    },
+    { name: 'cards of a domain', step: gain('TOKEN', 'the number of Moss domain cards'), blocked: 'You have 0 Moss cards' },
+    { name: 'a printed minimum', step: gain('TOKEN', 'equal to your Spellcast trait (minimum 1)'), blocked: null },
+  ])('checks that $name come to something', ({ step, blocked }) => {
+    expect(firstOf(action([step]), {}, { spellcastTrait: 0 }).blocked).toBe(blocked);
+  });
+
   it('stops a card filling past "up to your Spellcast trait"', () => {
     const refill = action([gain('TOKEN', 'up to your Spellcast trait')]);
 

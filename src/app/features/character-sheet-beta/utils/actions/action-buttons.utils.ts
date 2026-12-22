@@ -19,7 +19,7 @@ import {
   knownAmount,
 } from './action-steps.utils';
 import { buttonText, needsText, nothingToRestoreText, usedUpText, usesText } from './action-text.utils';
-import { amountQuestion, mostToChoose } from './amount-question.utils';
+import { amountQuestion, comesToNothingText, mostToChoose } from './amount-question.utils';
 import { isInEffect, isUsedUp, savedState } from './action-state.utils';
 import { loadoutMet } from './loadout.utils';
 import { levelsOf, payable, restorable } from './pool.utils';
@@ -88,14 +88,14 @@ function toButton(
   const steps = buttons[index];
   const [step, next] = steps;
   const change = steps.find(isResourceStep);
-  const usedUp = isUsedUp(action, source) && opensAt(buttons, 0, index);
+  const usedUp = isUsedUp(action, source) && opensAt(buttons, 0, index) ? usedUpText(action.resetCadence) : null;
   return {
     action,
     steps,
     kind: buttonKind(steps),
     text: buttonText(steps, source, sheet),
     orBefore: index > 0 && isOtherOption(buttons[index - 1], steps),
-    blocked: usedUp ? usedUpText(action.resetCadence) : change ? blockedText(change, source, sheet) : null,
+    blocked: usedUp ?? comesToNothingText(step, source, sheet) ?? (change ? blockedText(change, source, sheet) : null),
     question: amountQuestion(steps, source, sheet),
     attackTraits: step.rollType === 'ATTACK' ? sheet.attackTraits : [],
     allowsAdvantage: isDualityRoll(step),

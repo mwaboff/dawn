@@ -7,7 +7,13 @@ import { DiceSelection, DiceType } from '../../../../shared/models/dice-roller.m
  */
 export type AmountMeaning =
   | { readonly kind: 'any'; readonly limit?: number }
-  | { readonly kind: 'trait'; readonly trait: WeaponTrait | 'SPELLCAST'; readonly upTo: boolean }
+  | {
+    readonly kind: 'trait';
+    readonly trait: WeaponTrait | 'SPELLCAST';
+    readonly upTo: boolean;
+    /** The card's own "minimum 1". */
+    readonly least?: number;
+  }
   | { readonly kind: 'domainCards'; readonly domain: string }
   | { readonly kind: 'fear' }
   /** The number just spent or marked. */
@@ -20,6 +26,7 @@ export type AmountMeaning =
 
 const DICE = /^(\d*)(d\d+)$/i;
 const LIMIT = /^up to (\d+)/i;
+const MINIMUM = /\bminimum (\d+)/i;
 const TRAIT = /\b(spellcast|agility|strength|finesse|instinct|presence|knowledge)\b/i;
 const DOMAIN_CARDS = /.*\bnumber of (.+) domain cards/i;
 const SPENT = /\b(hope|stress|tokens?)( you)? (spent|marked|transferred)\b|\bequal number\b/i;
@@ -30,7 +37,13 @@ export function readAmountText(text: string): AmountMeaning {
 
   const trait = TRAIT.exec(text)?.[1];
   if (trait) {
-    return { kind: 'trait', trait: trait.toUpperCase() as WeaponTrait | 'SPELLCAST', upTo: /^up to/i.test(text) };
+    const least = MINIMUM.exec(text)?.[1];
+    return {
+      kind: 'trait',
+      trait: trait.toUpperCase() as WeaponTrait | 'SPELLCAST',
+      upTo: /^up to/i.test(text),
+      ...(least && { least: Number(least) }),
+    };
   }
 
   const domain = DOMAIN_CARDS.exec(text)?.[1];
