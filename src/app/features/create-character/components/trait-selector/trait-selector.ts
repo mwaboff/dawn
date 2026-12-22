@@ -96,11 +96,12 @@ export class TraitSelector implements FlowStep {
     this.emitChange();
   }
 
+  /** Each value once, though the pool holds some twice, so a menu can follow its options by value. */
   getSelectableValues(key: TraitKey): number[] {
     const available = this.availableValues();
     const current = this.assignments()[key];
     const all = current !== null ? [...available, current] : [...available];
-    return all.sort((a, b) => b - a);
+    return [...new Set(all)].sort((a, b) => b - a);
   }
 
   private updateAssignment(key: TraitKey, value: number | null): void {

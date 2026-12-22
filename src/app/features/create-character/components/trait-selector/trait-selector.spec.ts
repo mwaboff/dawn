@@ -101,8 +101,8 @@ describe('TraitSelector', () => {
   });
 
   describe('getSelectableValues', () => {
-    it('should return all pool values when nothing is assigned', () => {
-      expect(component.getSelectableValues('agility')).toEqual([2, 1, 1, 0, 0, -1]);
+    it('should return each pool value once when nothing is assigned', () => {
+      expect(component.getSelectableValues('agility')).toEqual([2, 1, 0, -1]);
     });
 
     it('should include current assignment in selectable values', () => {
@@ -127,7 +127,7 @@ describe('TraitSelector', () => {
     it('should restore all pool values after clearing', () => {
       assignViaSelect('agility', '2');
       component.clearAll();
-      expect(component.getSelectableValues('agility')).toEqual([2, 1, 1, 0, 0, -1]);
+      expect(component.getSelectableValues('agility')).toEqual([2, 1, 0, -1]);
     });
   });
 
@@ -308,6 +308,34 @@ describe('TraitSelector', () => {
       fixture.detectChanges();
       const agility = el.querySelector<HTMLSelectElement>('.stepper-select');
       expect(agility?.value).toBe('-1');
+    });
+
+    describe('each menu against its number', () => {
+      const select = (index: number) =>
+        (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLSelectElement>('.stepper-select')[index];
+      const values = () => TRAITS.map((_, i) => select(i).value);
+
+      function pick(index: number, value: string): void {
+        select(index).value = value;
+        select(index).dispatchEvent(new Event('change'));
+        fixture.detectChanges();
+      }
+
+      it('should agree after two traits take the same value', () => {
+        pick(1, '1');
+        pick(2, '1');
+
+        expect(values()).toEqual(['', '1', '1', '', '', '']);
+      });
+
+      it('should agree after every assignment, and after clearing one of a pair', () => {
+        ['0', '1', '1', '2', '0', '-1'].forEach((value, i) => pick(i, value));
+        expect(values()).toEqual(['0', '1', '1', '2', '0', '-1']);
+
+        pick(1, '');
+        expect(component.getAssignment('strength')).toBeNull();
+        expect(values()).toEqual(['0', '', '1', '2', '0', '-1']);
+      });
     });
 
     it('should show complete badge when all traits assigned', () => {
