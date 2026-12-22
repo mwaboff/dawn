@@ -542,11 +542,11 @@ describe('CreateCharacter', () => {
   });
 
   describe('Template Integration', () => {
-    it('should render the TabNav component', () => {
+    it('should render the step list', () => {
       fixture.detectChanges();
       flushClassCards();
       const compiled = fixture.nativeElement as HTMLElement;
-      expect(compiled.querySelector('app-tab-nav')).toBeTruthy();
+      expect(compiled.querySelector('app-step-nav')).toBeTruthy();
     });
 
     it('should render the CharacterForm component', () => {
@@ -1998,6 +1998,29 @@ describe('CreateCharacter', () => {
         expect(el().querySelector('.submit-section a')!.getAttribute('href')).toBe('/character/42');
       });
 
+      it('finishes saving from the footer in beta, which replaces the button on the page', () => {
+        TestBed.inject(PreferencesService).setSheetLayout('beta');
+        failOneExperience();
+        const button = el().querySelector<HTMLButtonElement>('.flow-footer__next')!;
+        expect(button.textContent?.trim()).toBe('Finish saving');
+        expect(el().querySelector('.submit-section button')).toBeNull();
+        expect(el().querySelector('.submit-section a')).toBeTruthy();
+        expect(el().querySelector<HTMLButtonElement>('.flow-footer__back')!.disabled).toBe(true);
+
+        button.click();
+
+        httpTesting.expectNone(isSheetPost);
+        expect(httpTesting.match(isExperiencePost)).toHaveLength(1);
+      });
+
+      it('brings the player to the message in beta, where the button is in the footer', () => {
+        TestBed.inject(PreferencesService).setSheetLayout('beta');
+        document.body.appendChild(fixture.nativeElement);
+        failOneExperience();
+
+        expect(document.activeElement).toBe(el().querySelector('.submit-error-banner'));
+      });
+
       it('shows why a companion was rejected and still saves everything else', () => {
         prepare({ name: 'Warlock', features: [{ name: "Patron's Pact", description: '' }] });
         component.onCompanionDraftChanged({
@@ -2188,6 +2211,37 @@ describe('CreateCharacter', () => {
       expect(compiled.querySelector('.page-grain')).toBeNull();
     });
 
+    it('moves through the steps from the footer, saying what is missing', () => {
+      setBetaLayout();
+      fixture.detectChanges();
+      flushClassCards();
+      const compiled = fixture.nativeElement as HTMLElement;
+      const next = compiled.querySelector<HTMLButtonElement>('.flow-footer__next')!;
+      next.click();
+      expect(component.activeTab()).toBe('class');
+      expect(next.getAttribute('aria-disabled')).toBe('true');
+      expect(compiled.querySelector('.flow-footer__missing')?.textContent).toBe('Choose a class to continue.');
+
+      component.onCardClicked(component.classCards()[0]);
+      fixture.detectChanges();
+      next.click();
+      fixture.detectChanges();
+      flushSubclassCards();
+
+      expect(component.activeTab()).toBe('subclass');
+      compiled.querySelector<HTMLButtonElement>('.flow-footer__back')!.click();
+      expect(component.activeTab()).toBe('class');
+    });
+
+    it('has no footer in classic, which keeps its arrows', () => {
+      fixture.detectChanges();
+      flushClassCards();
+
+      const compiled = fixture.nativeElement as HTMLElement;
+      expect(compiled.querySelector('app-flow-footer')).toBeNull();
+      expect(compiled.querySelector('.arrow-next')).toBeTruthy();
+    });
+
     it('draws class cards dark by default, matching the page', () => {
       setBetaLayout();
       fixture.detectChanges();
@@ -2348,19 +2402,16 @@ describe('CreateCharacter', () => {
       expect(compiled.querySelector('app-card-selection-grid')).toBeFalsy();
     });
 
-    it('caps the domain-cards beta grid at 2 columns, but leaves the class tab\'s grid at "auto"', () => {
+    it.each(['class', 'community', 'domain-cards'] as const)('draws the %s cards two across in beta', (step) => {
       setBetaLayout();
       fixture.detectChanges();
       flushClassCards();
-
-      const classGrid = fixture.debugElement.query(By.directive(EntitySelectionGrid));
-      expect(classGrid.componentInstance.columns()).toBe('auto');
-
-      component.activeTab.set('domain-cards');
+      component.activeTab.set(step);
       fixture.detectChanges();
 
-      const domainGrid = fixture.debugElement.query(By.directive(EntitySelectionGrid));
-      expect(domainGrid.componentInstance.columns()).toBe(2);
+      // `isColumnCapped`, not `columns`: a leftover layout="wide" would win and undo the setting.
+      const grid = fixture.debugElement.query(By.directive(EntitySelectionGrid));
+      expect(grid.componentInstance.isColumnCapped()).toBe(true);
     });
   });
 });

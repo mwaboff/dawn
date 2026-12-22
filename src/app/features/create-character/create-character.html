@@ -13,10 +13,13 @@
         (pronounsChanged)="onCharacterPronounsChanged($event)"
       />
 
-      <app-tab-nav
+      <app-step-nav
+        ariaLabel="Character creation steps"
+        [layout]="sheetLayout()"
         [tabs]="tabs()"
         [activeTab]="activeTab()"
         [completedSteps]="completedSteps()"
+        [unfinishedSteps]="unfinishedStepIds()"
         [locked]="stepsLocked()"
         (tabSelected)="onTabSelected($event)"
       />
@@ -37,7 +40,7 @@
                 [error]="classCardsError()"
                 [selectedCard]="selectedClassCard()"
                 [skeletonCount]="9"
-                layout="wide"
+                [columns]="2"
                 ariaLabel="Choose a class"
                 (cardSelected)="onCardClicked($event)"
               />
@@ -117,7 +120,7 @@
                 [error]="communityCardsError()"
                 [selectedCard]="selectedCommunityCard()"
                 [skeletonCount]="6"
-                layout="wide"
+                [columns]="2"
                 ariaLabel="Choose a community"
                 (cardSelected)="onCardClicked($event)"
               />
@@ -189,7 +192,6 @@
                 [selectedCards]="selectedDomainCards()"
                 [maxSelections]="domainCardMaxSelections()"
                 [skeletonCount]="6"
-                layout="wide"
                 [columns]="2"
                 [ariaLabel]="domainCardsAriaLabel()"
                 (cardsSelected)="onDomainCardsSelected($event)"
@@ -234,11 +236,26 @@
               [submitting]="submitting()"
               [createdSheetId]="createdSheetId()"
               [submitError]="submitError()"
+              [showSubmit]="!isBeta()"
               (submitClicked)="onSubmitCharacter()"
             />
           }
         }
       </div>
+
+      @if (isBeta()) {
+        <app-flow-footer
+          [previousLabel]="position().previous?.label"
+          [nextLabel]="position().next?.label"
+          [submitLabel]="submitLabel()"
+          [missing]="footerText()"
+          [locked]="stepsLocked()"
+          [busy]="submitting()"
+          (previous)="onTabSelected(position().previous!.id)"
+          (next)="onTabSelected(position().next!.id)"
+          (submitted)="onSubmitCharacter()"
+        />
+      }
     </div>
   </div>
 </div>

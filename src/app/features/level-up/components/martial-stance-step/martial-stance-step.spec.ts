@@ -315,4 +315,12 @@ describe('MartialStanceStep', () => {
       expect(fixture.nativeElement.querySelector('app-entity-card')).toBeNull();
     });
   });
+
+  it('says how many stances are left to choose', () => {
+    setUp({ requiredCount: 2, selectedStanceIds: [1] });
+    expect(component.missing()).toBe('Choose 1 more stance to continue.');
+
+    fixture.componentRef.setInput('selectedStanceIds', [1, 2]);
+    expect(component.missing()).toBeNull();
+  });
 });

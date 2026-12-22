@@ -118,4 +118,14 @@ describe('ExperienceBonusAllocator', () => {
     expect(getAllocator().formatModifier(0)).toBe('+0');
     expect(getAllocator().formatModifier(-1)).toBe('-1');
   });
+
+  it('says how many points are left to spend, then nothing', () => {
+    expect(getAllocator().missing()).toBe('Spend 2 bonus points to continue.');
+
+    getAllocator().onIncrement(0);
+    expect(getAllocator().missing()).toBe('Spend 1 more bonus point to continue.');
+
+    getAllocator().onIncrement(1);
+    expect(getAllocator().missing()).toBeNull();
+  });
 });

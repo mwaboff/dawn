@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, OnInit, inject, input, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, computed, inject, input, output, signal } from '@angular/core';
 import { AbstractControl, FormBuilder, FormGroup, ReactiveFormsModule } from '@angular/forms';
 
 import { EntityFormField } from '../../../../shared/components/entity-form/entity-form-field/entity-form-field';
@@ -15,6 +15,7 @@ import {
   COMPANION_FORM_SCHEMA,
 } from '../../../character-sheet/components/companion-panel/components/companion-form-modal/companion-form.schema';
 import { CompanionDraft } from '../../models/companion-draft.model';
+import { FlowStep, provideFlowStep } from '../../../../shared/models/flow-step.model';
 
 /**
  * Character-creation step for the Beastbound Ranger's "Companion" foundation feature. Reuses
@@ -48,12 +49,17 @@ import { CompanionDraft } from '../../models/companion-draft.model';
   templateUrl: './companion-creator.html',
   styleUrl: './companion-creator.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  providers: [provideFlowStep(() => CompanionCreator)],
 })
-export class CompanionCreator implements OnInit {
+export class CompanionCreator implements OnInit, FlowStep {
   private readonly fb = inject(FormBuilder);
 
   readonly initialDraft = input<CompanionDraft | null>(null);
   readonly draftChanged = output<CompanionDraft | null>();
+  /** The page hands the live draft back in, so this follows every edit. */
+  readonly missing = computed(() =>
+    this.initialDraft()?.hasInvalidValues ? 'Fix the companion values that show an error to continue.' : null,
+  );
 
   readonly schema = COMPANION_FORM_SCHEMA;
   readonly wantsCompanion = signal(false);
