@@ -40,7 +40,7 @@
                 [error]="classCardsError()"
                 [selectedCard]="selectedClassCard()"
                 [skeletonCount]="9"
-                layout="wide"
+                [columns]="2"
                 ariaLabel="Choose a class"
                 (cardSelected)="onCardClicked($event)"
               />
@@ -120,7 +120,7 @@
                 [error]="communityCardsError()"
                 [selectedCard]="selectedCommunityCard()"
                 [skeletonCount]="6"
-                layout="wide"
+                [columns]="2"
                 ariaLabel="Choose a community"
                 (cardSelected)="onCardClicked($event)"
               />
@@ -192,7 +192,6 @@
                 [selectedCards]="selectedDomainCards()"
                 [maxSelections]="domainCardMaxSelections()"
                 [skeletonCount]="6"
-                layout="wide"
                 [columns]="2"
                 [ariaLabel]="domainCardsAriaLabel()"
                 (cardsSelected)="onDomainCardsSelected($event)"

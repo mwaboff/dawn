@@ -2220,7 +2220,7 @@ describe('CreateCharacter', () => {
       next.click();
       expect(component.activeTab()).toBe('class');
       expect(next.getAttribute('aria-disabled')).toBe('true');
-      expect(compiled.querySelector('.flow-footer__missing')?.textContent).toMatch(/to continue\.$/);
+      expect(compiled.querySelector('.flow-footer__missing')?.textContent).toBe('Choose a class to continue.');
 
       component.onCardClicked(component.classCards()[0]);
       fixture.detectChanges();
@@ -2402,19 +2402,16 @@ describe('CreateCharacter', () => {
       expect(compiled.querySelector('app-card-selection-grid')).toBeFalsy();
     });
 
-    it('caps the domain-cards beta grid at 2 columns, but leaves the class tab\'s grid at "auto"', () => {
+    it.each(['class', 'community', 'domain-cards'] as const)('draws the %s cards two across in beta', (step) => {
       setBetaLayout();
       fixture.detectChanges();
       flushClassCards();
-
-      const classGrid = fixture.debugElement.query(By.directive(EntitySelectionGrid));
-      expect(classGrid.componentInstance.columns()).toBe('auto');
-
-      component.activeTab.set('domain-cards');
+      component.activeTab.set(step);
       fixture.detectChanges();
 
-      const domainGrid = fixture.debugElement.query(By.directive(EntitySelectionGrid));
-      expect(domainGrid.componentInstance.columns()).toBe(2);
+      // `isColumnCapped`, not `columns`: a leftover layout="wide" would win and undo the setting.
+      const grid = fixture.debugElement.query(By.directive(EntitySelectionGrid));
+      expect(grid.componentInstance.isColumnCapped()).toBe(true);
     });
   });
 });

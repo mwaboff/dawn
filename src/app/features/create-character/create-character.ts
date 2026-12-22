@@ -47,6 +47,7 @@ import { assembleCharacterSheet } from './utils/character-sheet-assembler.utils'
 import { toCreateCharacterSheetRequest } from './utils/character-sheet-submission.utils';
 import { isCompanionDraftReady } from './utils/companion-draft.utils';
 import { submitLabel } from './utils/submit-label.utils';
+import { cardStepPrompt } from './utils/card-step-prompt.utils';
 import { StartingItem, areStartingItemsChosen, collectStartingItems, splitClassItems } from './utils/starting-items.utils';
 import { StartingItemLootService } from './services/starting-item-loot.service';
 import { stepsInvalidatedBy } from './utils/step-dependencies.utils';
@@ -97,8 +98,6 @@ export class CreateCharacter implements OnInit {
 
   readonly activeTab = signal<TabId>('class');
   private readonly activeStep = viewChild(FLOW_STEP);
-  /** What the step on screen still needs, in its own words. Null once it is complete. */
-  readonly missingText = computed(() => this.activeStep()?.missing() ?? null);
   private readonly selectedCards = signal<Partial<Record<TabId, CardData>>>({});
   private readonly completedStepsSignal = signal<Set<TabId>>(new Set());
 
@@ -260,6 +259,13 @@ export class CreateCharacter implements OnInit {
   );
 
   readonly position = computed(() => flowPosition(this.tabs(), this.activeTab(), this.unfinishedStepIds()));
+  /** What the step on screen still needs, in its own words. Null once it is complete. */
+  readonly missingText = computed(() => {
+    const step = this.activeStep();
+    if (step) return step.missing();
+    if (this.completedSteps().has(this.activeTab())) return null;
+    return cardStepPrompt(this.activeTab(), this.selectedDomainCards().length, this.domainCardMaxSelections());
+  });
   readonly footerText = computed(() => blockedReason(this.position(), this.missingText()));
   readonly submitLabel = computed(() => submitLabel(this.submitting(), this.createdSheetId()));
 

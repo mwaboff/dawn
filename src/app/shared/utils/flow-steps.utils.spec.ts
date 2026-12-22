@@ -1,5 +1,5 @@
 import { FlowTab } from '../models/flow-step.model';
-import { blockedReason, flowPosition, isStepOpen } from './flow-steps.utils';
+import { blockedReason, flowPosition, isStepOpen, pickPrompt } from './flow-steps.utils';
 
 const TABS: FlowTab[] = ['a', 'b', 'c', 'd'].map(id => ({ id, label: id.toUpperCase() }));
 const unfinished = (...ids: string[]) => new Set(ids);
@@ -59,5 +59,17 @@ describe('blockedReason', () => {
   it('names an earlier step instead of speaking for the current one', () => {
     expect(blockedReason(flowPosition(TABS, 'c', unfinished('a', 'c')), 'Choose a potion to continue.'))
       .toBe('Finish A to continue.');
+  });
+});
+
+describe('pickPrompt', () => {
+  it.each([
+    [0, 1, 'Choose a stance to continue.'],
+    [0, 2, 'Choose 2 stances to continue.'],
+    [1, 2, 'Choose 1 more stance to continue.'],
+    [1, 3, 'Choose 2 more stances to continue.'],
+    [2, 2, null],
+  ])('%s of %s picked', (picked, needed, prompt) => {
+    expect(pickPrompt('Choose', picked, needed, 'stance')).toBe(prompt);
   });
 });

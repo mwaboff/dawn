@@ -50,3 +50,14 @@ export function flowPosition<Id extends string>(
     blockedBy: next && tabs.slice(0, index + 1).find(t => unfinished.has(t.id)),
   };
 }
+
+/**
+ * What to say on a step that needs a set number of picks: "Choose a stance to continue.", then
+ * "Choose 1 more stance to continue." once there is a start. Null when there are enough.
+ */
+export function pickPrompt(verb: string, picked: number, needed: number, noun: string): string | null {
+  const left = needed - picked;
+  if (left <= 0) return null;
+  const count = picked > 0 ? `${left} more ` : left === 1 ? 'a ' : `${left} `;
+  return `${verb} ${count}${noun}${left === 1 ? '' : 's'} to continue.`;
+}
