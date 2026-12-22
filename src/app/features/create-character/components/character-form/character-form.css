@@ -47,7 +47,6 @@
 
 .form-input::placeholder {
   color: var(--flow-ink-soft, #9a8574);
-  opacity: var(--flow-faded, 0.55);
 }
 
 .form-input:hover {

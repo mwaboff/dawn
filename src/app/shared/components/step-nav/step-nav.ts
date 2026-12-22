@@ -122,7 +122,7 @@ export class StepNav<Id extends string> {
    */
   private moveToStep(): void {
     const host = this.host.nativeElement;
-    const clearance = parseFloat(getComputedStyle(host).scrollMarginTop) || 0;
+    const clearance = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0;
     if (host.getBoundingClientRect().top < clearance) host.scrollIntoView?.({ block: 'start' });
     this.heading()?.nativeElement.focus({ preventScroll: true });
   }

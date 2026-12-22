@@ -30,6 +30,7 @@ import { effectiveDomainAccess, isCardWithinAccess } from './utils/domain-access
 import { assignDomainCards, extraCardCapNotice } from './utils/domain-card-assignment.utils';
 import { canEquipTradeIn, loadoutFit } from './utils/loadout-limit.utils';
 import { submitLabel } from './utils/submit-label.utils';
+import { LevelUpPreview, previewLevelUp } from './utils/level-up-preview.utils';
 import { countBonusSlotsFromAdvancements } from './utils/bonus-domain-card.utils';
 import { acquiresMartialStances } from './utils/acquires-martial-stances.utils';
 import { acquiresCompanionFeature } from './utils/acquires-companion-feature.utils';
@@ -205,6 +206,19 @@ export class LevelUp implements OnInit {
   readonly activeTrainingEntry = computed<CompanionTrainingEligibility | undefined>(() =>
     this.eligibleCompanionTrainings().find(t => t.companionId === this.activeTabCompanionId())
   );
+
+  /** The character before and after the choices made so far. Beta only: classic loads too little for it. */
+  readonly preview = computed<LevelUpPreview | null>(() => {
+    const sheet = this.rawSheet();
+    const options = this.levelUpOptions();
+    if (!sheet || !options || !this.isBeta()) return null;
+    return previewLevelUp(sheet, {
+      options,
+      advancements: this.selectedAdvancements(),
+      newExperienceDescription: this.newExperienceDescription(),
+      subclassCardLookup: id => this.subclassService.getCachedCardResponseById(id),
+    });
+  });
 
   readonly bonusDomainCardSlots = computed<number>(() =>
     countBonusSlotsFromAdvancements(
@@ -824,6 +838,8 @@ export class LevelUp implements OnInit {
     const expandFields = [
       'experiences', 'subclassCards', 'domainCards',
       'features', 'costTags',
+      // Everything that modifies a stat, for the preview. Classic does not show it.
+      ...(this.isBeta() ? ['ancestryCards', 'communityCards', 'inventoryWeapons', 'inventoryArmors', 'modifiers'] : []),
     ];
 
     forkJoin({

@@ -1,7 +1,8 @@
-import { Component, OnInit, ChangeDetectionStrategy, inject, signal } from '@angular/core';
+import { Component, OnInit, ChangeDetectionStrategy, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { CharacterSheetService } from '../../core/services/character-sheet.service';
 import { AuthService } from '../../core/services/auth.service';
+import { PreferencesService } from '../../core/services/preferences.service';
 import { ConfirmDialog } from '../../shared/components/confirm-dialog/confirm-dialog';
 
 @Component({
@@ -16,6 +17,10 @@ export class LevelDown implements OnInit {
   private readonly router = inject(Router);
   private readonly characterSheetService = inject(CharacterSheetService);
   private readonly authService = inject(AuthService);
+  private readonly preferences = inject(PreferencesService);
+
+  /** Puts the page on the dark flow surface (`flow-surface.css`). Classic keeps the parchment. */
+  readonly isBeta = computed(() => this.preferences.sheetLayout() === 'beta');
 
   readonly loading = signal(true);
   readonly error = signal<string | null>(null);
