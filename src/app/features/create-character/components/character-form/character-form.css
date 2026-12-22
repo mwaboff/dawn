@@ -84,7 +84,10 @@ app-selections-summary {
 }
 
 :host(.character-form--beta) .character-info-form { margin: 0 0 var(--space-3); padding: 0; border: none; }
-:host(.character-form--beta) .form-row { gap: var(--space-5) var(--space-7); max-width: none; }
+/* `minmax(0, …)`: a text field's own default width, in the name's larger type, is wider than a small
+   phone. */
+:host(.character-form--beta) .form-row { grid-template-columns: minmax(0, 1fr); gap: var(--space-5) var(--space-7); max-width: none; }
+:host(.character-form--beta) .form-input { width: 100%; }
 
 /* Typed here as it will look on the sheet. */
 :host(.character-form--beta) .form-input--name {
@@ -98,5 +101,5 @@ app-selections-summary {
 }
 
 @media (min-width: 640px) {
-  :host(.character-form--beta) .form-row { grid-template-columns: 2fr 1fr; }
+  :host(.character-form--beta) .form-row { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
 }

@@ -29,6 +29,7 @@ export interface HeaderClass {
   templateUrl: './flow-header.html',
   styleUrls: ['../../styles/sheet-header.css', './flow-header.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { '[class.flow-header--fields]': '!name()' },
 })
 export class FlowHeader {
   readonly name = input<string>();

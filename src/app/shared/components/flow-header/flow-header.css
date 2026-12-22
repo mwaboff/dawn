@@ -5,7 +5,7 @@
 .sheet-header { gap: var(--space-9) var(--space-11); margin-bottom: 0; padding-bottom: 0; border-bottom: none; }
 .sheet-header__identity { gap: var(--space-2); }
 /* Smaller than on the sheet: here the name says whose page this is, and the step is the subject. */
-.sheet-name { font-size: clamp(1.5rem, 8cqi, 2.25rem); line-height: 1.2; }
+.sheet-name { font-size: clamp(1.25rem, 8cqi, 2.25rem); line-height: 1.2; }
 .sheet-header__stats { margin: 0; align-items: stretch; }
 
 .flow-header__line { margin: 0; font-family: var(--font-body); font-size: var(--text-sm); color: var(--color-parchment-a70); }
@@ -22,11 +22,17 @@
 .shield--empty { border-style: dashed; background: none; }
 .shield--empty .shield__value { min-height: 1.1em; }
 
-/* Six shields need the width that a name beside them would use, so this stacks sooner than the sheet. */
-@media (max-width: 900px) {
+/* The name keeps enough width not to break mid-word, and the shields drop below it when the two do
+   not fit side by side. By width rather than by breakpoint, because the number of shields varies. */
+@media (min-width: 769px) {
+  .sheet-header__identity { flex-basis: 18rem; }
+  /* Two text fields need more. */
+  :host(.flow-header--fields) .sheet-header__identity { flex-basis: 26rem; }
+}
+
+@media (max-width: 768px) {
   /* `nowrap`: a wrapping column stretches its one line, and the shields with it. */
-  .sheet-header { flex-direction: column; flex-wrap: nowrap; align-items: stretch; }
-  .sheet-header__identity { flex: none; width: 100%; }
+  .sheet-header { flex-wrap: nowrap; align-items: stretch; }
 }
 
 @media (max-width: 600px) {
