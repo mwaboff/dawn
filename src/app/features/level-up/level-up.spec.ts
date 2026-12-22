@@ -960,6 +960,14 @@ describe('LevelUp', () => {
       expect(component.showLevelDownDialog()).toBe(true);
     });
 
+    it.each([['classic', false], ['beta', true]] as const)('in %s, the Level Down dialog is dark: %s', (layout, dark) => {
+      const el = render(layout);
+      component.onLevelDownClick();
+      fixture.detectChanges();
+
+      expect(el.querySelector('.dialog-message')?.classList.contains('dialog-message--sheet')).toBe(dark);
+    });
+
     it.each(['classic', 'beta'] as const)('offers no Level Down at level 1 in %s', (layout) => {
       expect(render(layout, 1).querySelector('.level-down-btn')).toBeNull();
     });
