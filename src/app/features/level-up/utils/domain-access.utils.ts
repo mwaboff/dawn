@@ -47,3 +47,9 @@ export function selectableDomainCards(
 export function accessibleCardLevels(access: readonly DomainAccess[]): number[] {
   return Array.from({ length: Math.max(0, ...access.map(a => a.maxLevel)) }, (_, i) => i + 1);
 }
+
+/** A card's domain and level in one phrase, from whichever of the two are known: "Bone, level 2". */
+export function domainCardFacts(domainName: string | undefined, level: number | undefined): string {
+  if (level === undefined) return domainName ?? '';
+  return domainName ? `${domainName}, level ${level}` : `Level ${level}`;
+}

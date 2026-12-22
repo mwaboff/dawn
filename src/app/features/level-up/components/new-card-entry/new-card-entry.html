@@ -1,0 +1,22 @@
+<div class="flow-tray__entry">
+  <div class="flow-tray__row flow-tray__row--facts">
+    <span class="flow-tray__name">{{ card().name }}</span>
+    <span class="flow-tray__detail">{{ facts() }}</span>
+    <span class="flow-segmented" role="group" [attr.aria-label]="'Where ' + card().name + ' goes'">
+      <button type="button" class="flow-segmented__choice"
+        [class.flow-segmented__choice--active]="inLoadout()"
+        [attr.aria-pressed]="inLoadout()"
+        [attr.aria-disabled]="loadoutBlocked() ? true : null"
+        [attr.aria-describedby]="loadoutBlocked() ? reasonId() : null"
+        (click)="onChoose(true)">Loadout</button>
+      <button type="button" class="flow-segmented__choice"
+        [class.flow-segmented__choice--active]="!inLoadout()"
+        [attr.aria-pressed]="!inLoadout()"
+        (click)="onChoose(false)">Vault</button>
+    </span>
+    <button type="button" class="flow-tray__remove" [attr.aria-label]="'Remove ' + card().name" (click)="removed.emit()">Remove</button>
+  </div>
+  @if (loadoutBlocked(); as reason) {
+    <p class="loadout-reason" [id]="reasonId()">{{ reason }}</p>
+  }
+</div>

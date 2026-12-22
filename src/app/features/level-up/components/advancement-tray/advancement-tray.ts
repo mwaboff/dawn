@@ -1,7 +1,8 @@
 import {
-  ChangeDetectionStrategy, Component, ElementRef, Injector, afterNextRender, computed, inject, input, output, viewChild, viewChildren,
+  ChangeDetectionStrategy, Component, ElementRef, Injector, computed, inject, input, output, viewChild, viewChildren,
 } from '@angular/core';
 import { FormatTextPipe } from '../../../../shared/pipes/format-text.pipe';
+import { focusAfterRender } from '../../../../shared/utils/focus.utils';
 import { CharacterSheetView } from '../../../character-sheet/models/character-sheet-view.model';
 import {
   AdvancementChoice, AvailableAdvancement, LevelUpOptionsResponse, TraitEnum,
@@ -111,13 +112,13 @@ export class AdvancementTray {
     if (row.blocked) return;
     this.added.emit(row.option);
     // Its panel opens in the tray, which may be off screen above the list.
-    if (this.needsConfig(row.option.type)) this.focusAfterRender(() => this.entryNames().at(-1));
+    if (this.needsConfig(row.option.type)) focusAfterRender(() => this.entryNames().at(-1), this.injector);
   }
 
   onRemove(key: number): void {
     this.removed.emit(key);
     // The button that had focus is gone.
-    this.focusAfterRender(() => this.trayTitle());
+    focusAfterRender(() => this.trayTitle(), this.injector);
   }
 
   private entryDetail(option: AvailableAdvancement, taken: number): string {
@@ -125,9 +126,5 @@ export class AdvancementTray {
     const change = statChange(option.type, this.characterSheet(), taken, 1);
     const cost = option.cost === ADVANCEMENT_SLOTS ? 'Uses both slots' : '';
     return [change && `${change.stat} ${change.before} → ${change.after}`, cost].filter(Boolean).join('. ');
-  }
-
-  private focusAfterRender(target: () => ElementRef<HTMLElement> | undefined): void {
-    afterNextRender(() => target()?.nativeElement.focus(), { injector: this.injector });
   }
 }

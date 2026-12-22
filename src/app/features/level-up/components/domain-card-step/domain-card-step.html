@@ -1,12 +1,14 @@
 <div class="domain-card-step">
-  <div class="step-header">
-    <p class="step-instruction">Choose a new domain card to add to your collection</p>
-    <div class="selection-badge" [class.complete]="isSelectionComplete()" aria-live="polite">
-      <span class="selection-badge__count">{{ selectionCount() }}</span>
-      <span class="selection-badge__sep">/</span>
-      <span class="selection-badge__max">{{ maxSelections() }}</span>
+  @if (!isBeta()) {
+    <div class="step-header">
+      <p class="step-instruction">Choose a new domain card to add to your collection</p>
+      <div class="selection-badge" [class.complete]="isSelectionComplete()" aria-live="polite">
+        <span class="selection-badge__count">{{ selectionCount() }}</span>
+        <span class="selection-badge__sep">/</span>
+        <span class="selection-badge__max">{{ maxSelections() }}</span>
+      </div>
     </div>
-  </div>
+  }
 
   @if (capNotice(); as notice) {
     <p class="cap-notice" [class.cap-notice--blocking]="picksBreakCap()" [attr.role]="picksBreakCap() ? 'alert' : 'note'">
@@ -17,7 +19,37 @@
     </p>
   }
 
-  @if (selectedCards().length > 0) {
+  @if (isBeta()) {
+    <section class="flow-tray" aria-labelledby="new-cards-title">
+      <div class="flow-tray__head">
+        <h3 #trayTitle class="flow-tray__title" id="new-cards-title" tabindex="-1">Your new cards</h3>
+        <span class="flow-tray__count" aria-live="polite">{{ selectionCount() }} of {{ maxSelections() }} chosen</span>
+      </div>
+      @for (card of selectedCards(); track card.id) {
+        <app-new-card-entry
+          [card]="card"
+          [inLoadout]="isEquipped(card.id)"
+          [loadoutBlocked]="loadoutBlocked(card.id)"
+          (loadoutChanged)="onEquipToggle(card.id)"
+          (removed)="onCardRemoved(card)"
+        />
+      }
+      @for (slot of emptySlots(); track slot) {
+        <p class="flow-tray__hollow" aria-hidden="true">
+          {{ selectionCount() > 0 ? 'Choose one more domain card' : 'Choose a domain card' }}
+        </p>
+      }
+      @if (needsUnequip()) {
+        <app-owned-card-options class="move-to-vault"
+          [cards]="equippedDomainCards()"
+          [prompt]="'Your loadout holds ' + maxEquippedDomainCards() + ' cards. Choose one to move to your vault.'"
+          groupName="move-to-vault"
+          [selectedId]="unequipCardId()"
+          (cardChosen)="onUnequipCard($event.id)"
+        />
+      }
+    </section>
+  } @else if (selectedCards().length > 0) {
     <ul class="selected-tiles" aria-label="Selected domain cards">
       @for (card of selectedCards(); track card.id) {
         <li class="selected-tile">
@@ -44,7 +76,7 @@
     </div>
   }
 
-  @if (sheetLayout() === 'beta') {
+  @if (isBeta()) {
     <div [appCardSurface]="'dark-capable'">
       <app-entity-selection-grid
         [cards]="filteredCards()"
@@ -70,7 +102,7 @@
     />
   }
 
-  @if (selectedCards().length > 0) {
+  @if (!isBeta() && selectedCards().length > 0) {
     <div class="equip-section">
       <p class="equip-heading">Equip your new cards. Any you leave unticked go to your vault.</p>
       @for (card of selectedCards(); track card.id) {

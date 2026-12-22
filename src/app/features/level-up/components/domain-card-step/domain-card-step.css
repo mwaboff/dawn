@@ -23,6 +23,8 @@
 .selection-badge__count { min-width: .6em; text-align: center; }
 .selection-badge__sep { opacity: var(--flow-faded, .5); }
 
+.move-to-vault { margin-top: var(--space-5); }
+
 .equip-section { display: flex; flex-direction: column; gap: .75rem; padding-top: .5rem; }
 .equip-heading { font-family: var(--font-body); font-size: var(--text-sm, .875rem); color: var(--flow-ink-soft, #5a4230); margin: 0; }
 .equip-toggle { display: flex; align-items: center; gap: .5rem; font-family: 'Lora', serif; font-size: var(--text-base, 1rem); color: var(--flow-ink, #5a4230); cursor: pointer; }
@@ -54,7 +56,7 @@
   background: var(--flow-surface, #faf7f2); color: var(--flow-ink, #5a4230); cursor: pointer; transition: all .15s ease;
 }
 .level-pill:hover { border-color: #d4a056; }
-.level-pill.active { background: #d4a056; color: #1a1412; border-color: #d4a056; }
+.level-pill.active { background: var(--flow-selected-bg, #d4a056); color: var(--flow-accent-ink, #1a1412); border-color: #d4a056; }
 
 .selected-tiles {
   display: flex;

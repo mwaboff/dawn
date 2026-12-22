@@ -37,3 +37,14 @@
 .equip-label { font-family: 'Lora', serif; font-size: var(--text-sm, .875rem); color: var(--flow-ink, #5a4230); margin: 0; }
 .equip-checkbox { display: flex; align-items: center; gap: .5rem; font-family: 'Lora', serif; font-size: var(--text-base, 1rem); color: var(--flow-ink, #3e2723); cursor: pointer; }
 .equip-checkbox input { accent-color: #d4a056; }
+
+.trade { display: flex; flex-direction: column; gap: var(--space-7); font-family: var(--font-body); }
+.trade__intro { margin: 0; color: var(--flow-ink); }
+.trade__notice { margin: 0; padding: var(--space-3) var(--space-6); border-left: 3px solid var(--color-accent); border-radius: 3px; background: var(--flow-selected-bg); font-size: var(--text-sm); color: var(--flow-ink); }
+.trade__action { align-self: flex-start; }
+.trade__panels { display: grid; gap: var(--space-11); }
+.trade__panel { display: flex; flex-direction: column; gap: var(--space-5); min-width: 0; }
+
+@media (min-width: 768px) {
+  .trade__panels { grid-template-columns: 2fr 3fr; align-items: start; }
+}

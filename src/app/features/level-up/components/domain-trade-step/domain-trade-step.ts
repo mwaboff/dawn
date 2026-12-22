@@ -1,4 +1,6 @@
-import { Component, input, output, signal, computed, inject, DestroyRef, OnInit, ChangeDetectionStrategy } from '@angular/core';
+import {
+  Component, ElementRef, Injector, input, output, signal, computed, inject, viewChild, DestroyRef, OnInit, ChangeDetectionStrategy,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CardSelectionGrid } from '../../../../shared/components/card-selection-grid/card-selection-grid';
 import { EntitySelectionGrid } from '../../../../shared/components/entity-selection-grid/entity-selection-grid';
@@ -6,6 +8,10 @@ import { CardSurfaceDirective } from '../../../../shared/directives/card-surface
 import { CardData } from '../../../../shared/components/daggerheart-card/daggerheart-card.model';
 import { DomainService } from '../../../../shared/services/domain.service';
 import { PreferencesService } from '../../../../core/services/preferences.service';
+import { FlowStep, provideFlowStep } from '../../../../shared/models/flow-step.model';
+import { focusAfterRender } from '../../../../shared/utils/focus.utils';
+import { NewCardEntry } from '../new-card-entry/new-card-entry';
+import { OwnedCardOptions } from '../owned-card-options/owned-card-options';
 import { DomainAccess, DomainCardTradeRequest, TradeDisplayPair } from '../../models/level-up-api.model';
 import { accessibleCardLevels, selectableDomainCards } from '../../utils/domain-access.utils';
 import { canEquipTradeIn } from '../../utils/loadout-limit.utils';
@@ -20,16 +26,22 @@ export interface TradeRow {
 
 @Component({
   selector: 'app-domain-trade-step',
-  imports: [CardSelectionGrid, EntitySelectionGrid, CardSurfaceDirective],
+  imports: [CardSelectionGrid, EntitySelectionGrid, CardSurfaceDirective, NewCardEntry, OwnedCardOptions],
   templateUrl: './domain-trade-step.html',
   styleUrl: './domain-trade-step.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  providers: [provideFlowStep(() => DomainTradeStep)],
 })
-export class DomainTradeStep implements OnInit {
+export class DomainTradeStep implements OnInit, FlowStep {
   private readonly domainService = inject(DomainService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly injector = inject(Injector);
   private readonly preferences = inject(PreferencesService);
-  readonly sheetLayout = this.preferences.sheetLayout;
+  readonly isBeta = computed(() => this.preferences.sheetLayout() === 'beta');
+
+  private readonly startButton = viewChild<ElementRef<HTMLElement>>('startButton');
+  private readonly giveUpTitle = viewChild<ElementRef<HTMLElement>>('giveUpTitle');
+  private readonly receiveTitle = viewChild<ElementRef<HTMLElement>>('receiveTitle');
 
   readonly characterDomainCards = input.required<DomainCardSummary[]>();
   readonly domainAccess = input.required<DomainAccess[]>();
@@ -68,11 +80,17 @@ export class DomainTradeStep implements OnInit {
     );
   });
 
+  readonly missing = computed(() =>
+    this.trade().tradedOut.length !== this.trade().tradedIn.length ? 'Choose the card you receive to continue.' : null
+  );
+
   ngOnInit(): void {
-    if (this.initialSkipped()) {
+    const initial = this.initialTradeRow();
+    // Trading is optional, so beta keeps it closed until the player starts one.
+    const closed = this.isBeta() && !initial?.tradedOut.length;
+    if (this.initialSkipped() || closed) {
       this.skipped.set(true);
     } else {
-      const initial = this.initialTradeRow();
       if (initial) {
         this.trade.set(initial);
       }
@@ -87,6 +105,21 @@ export class DomainTradeStep implements OnInit {
     this.tradesChanged.emit([]);
     this.tradeDisplayChanged.emit([]);
     this.tradesSkippedChanged.emit(this.skipped());
+  }
+
+  onTradeOpened(): void {
+    this.onToggleSkip();
+    focusAfterRender(() => this.giveUpTitle(), this.injector);
+  }
+
+  onTradeCancelled(): void {
+    this.onToggleSkip();
+    focusAfterRender(() => this.startButton(), this.injector);
+  }
+
+  onTradeInRemoved(): void {
+    this.onTradeInSelected([]);
+    focusAfterRender(() => this.receiveTitle(), this.injector);
   }
 
   onToggleTradeOut(card: DomainCardSummary): void {

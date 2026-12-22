@@ -11,6 +11,7 @@ import { EntitySelectionGrid } from '../../../../shared/components/entity-select
 import { CardSelectionGrid } from '../../../../shared/components/card-selection-grid/card-selection-grid';
 import { DomainAccess, DomainCardTradeRequest, TradeDisplayPair } from '../../models/level-up-api.model';
 import { DomainCardSummary } from '../../../character-sheet/models/character-sheet-view.model';
+import { FLOW_STEP } from '../../../../shared/models/flow-step.model';
 import { storeSheetLayout } from '../../../../shared/testing/sheet-layout.stub';
 
 const MOCK_CHARACTER_CARDS: DomainCardSummary[] = [
@@ -375,9 +376,30 @@ describe('DomainTradeStep', () => {
       TestBed.inject(PreferencesService).setSheetLayout('beta');
       const betaFixture = TestBed.createComponent(TestHost);
       betaFixture.detectChanges();
-      giveUpFirstCard(betaFixture);
-      return { fixture: betaFixture, betaEl: betaFixture.nativeElement as HTMLElement };
+      const betaEl = betaFixture.nativeElement as HTMLElement;
+      click(betaFixture, button(betaEl, 'Make a trade'));
+      click(betaFixture, giveUpOptions(betaEl)[0]);
+      return { fixture: betaFixture, betaEl };
     }
+
+    function createBeta(change: (host: TestHost) => void = () => undefined) {
+      TestBed.inject(PreferencesService).setSheetLayout('beta');
+      const betaFixture = TestBed.createComponent(TestHost);
+      change(betaFixture.componentInstance);
+      betaFixture.detectChanges();
+      return { fixture: betaFixture, host: betaFixture.componentInstance, betaEl: betaFixture.nativeElement as HTMLElement };
+    }
+
+    function click(target: ComponentFixture<TestHost>, element: HTMLElement): void {
+      element.click();
+      target.detectChanges();
+    }
+
+    const button = (root: HTMLElement, text: string) =>
+      Array.from(root.querySelectorAll('button')).find(b => b.textContent?.trim() === text)!;
+    const giveUpOptions = (root: HTMLElement) => root.querySelectorAll<HTMLInputElement>('app-owned-card-options input');
+    const receiveOptions = (root: HTMLElement) => root.querySelectorAll<HTMLButtonElement>('app-entity-selection-grid [role="radio"]');
+    const missing = (target: ComponentFixture<TestHost>) => target.debugElement.children[0].injector.get(FLOW_STEP).missing();
 
     it('renders the "receive" side as an entity selection grid instead of the classic grid', () => {
       const { betaEl } = setupBeta();
@@ -386,10 +408,99 @@ describe('DomainTradeStep', () => {
       expect(betaEl.querySelector('app-card-selection-grid')).toBeNull();
     });
 
-    it('leaves the "give up" side as plain trade-card buttons, unchanged, in beta', () => {
-      const { betaEl } = setupBeta();
+    it('stays closed until the player starts a trade', () => {
+      const { fixture, betaEl } = createBeta();
 
-      expect(betaEl.querySelectorAll('.trade-card-btn').length).toBe(MOCK_CHARACTER_CARDS.length);
+      expect(betaEl.textContent).toContain('You may trade one card');
+      expect(betaEl.querySelector('app-owned-card-options')).toBeNull();
+      expect(missing(fixture)).toBeNull();
+
+      click(fixture, button(betaEl, 'Make a trade'));
+      expect(giveUpOptions(betaEl).length).toBe(MOCK_CHARACTER_CARDS.length);
+    });
+
+    it('opens on a trade already in progress', () => {
+      const { betaEl } = createBeta(host => host.initialTradeRow.set({
+        tradedOut: [MOCK_CHARACTER_CARDS[1]], tradedIn: [MOCK_TRADABLE_CARDS[0]], equipTradedIn: [],
+      }));
+
+      expect(giveUpOptions(betaEl)[1].checked).toBe(true);
+      expect(betaEl.querySelector('app-new-card-entry')?.textContent).toContain('Lightning Bolt');
+    });
+
+    it('clears the trade when it is cancelled', () => {
+      const { fixture, betaEl } = setupBeta();
+      click(fixture, receiveOptions(betaEl)[0]);
+      const host = fixture.componentInstance;
+      expect(host.lastTrades?.length).toBe(1);
+
+      click(fixture, button(betaEl, 'Cancel trade'));
+
+      expect(host.lastTrades).toEqual([]);
+      expect(host.lastTradeRow).toBeNull();
+      expect(button(betaEl, 'Make a trade')).toBeTruthy();
+    });
+
+    it('trades one card for one, replacing earlier choices on either side', () => {
+      const { fixture, betaEl } = setupBeta();
+      click(fixture, receiveOptions(betaEl)[0]);
+      click(fixture, receiveOptions(betaEl)[1]);
+      click(fixture, giveUpOptions(betaEl)[1]);
+
+      expect(fixture.componentInstance.lastTrades).toEqual([{ tradeOutCardIds: [2], tradeInCardIds: [51], equipTradedInCardIds: [] }]);
+    });
+
+    it('is unfinished while a card is given up and none received', () => {
+      const { fixture, betaEl } = setupBeta();
+      expect(missing(fixture)).toBe('Choose the card you receive to continue.');
+
+      click(fixture, receiveOptions(betaEl)[0]);
+      expect(missing(fixture)).toBeNull();
+
+      click(fixture, betaEl.querySelector<HTMLButtonElement>('button[aria-label="Remove Lightning Bolt"]')!);
+      expect(missing(fixture)).toBe('Choose the card you receive to continue.');
+    });
+
+    it('says where each owned card is', () => {
+      const { fixture, betaEl } = createBeta(host => host.loadoutCardIds.set([1, 3]));
+      click(fixture, button(betaEl, 'Make a trade'));
+
+      expect(Array.from(betaEl.querySelectorAll('.owned-card__place')).map(p => p.textContent)).toEqual(['Loadout', 'Vault', 'Loadout']);
+    });
+
+    it('will not trade away a locked card, and says so', () => {
+      const { fixture, betaEl } = createBeta(host => host.characterDomainCards.set([
+        { id: 9, name: 'Content Not Available', features: [], restricted: true }, MOCK_CHARACTER_CARDS[0],
+      ]));
+      click(fixture, button(betaEl, 'Make a trade'));
+
+      expect(giveUpOptions(betaEl)[0].disabled).toBe(true);
+      expect(betaEl.querySelector('.owned-card')?.textContent).toContain('Locked, so it cannot be chosen');
+      expect(giveUpOptions(betaEl)[1].disabled).toBe(false);
+    });
+
+    it('offers the loadout only when the trade leaves room there', () => {
+      const { fixture, host, betaEl } = createBeta(h => h.loadoutCardIds.set([1, 30, 31, 32, 33]));
+      const loadout = () => button(betaEl, 'Loadout');
+      click(fixture, button(betaEl, 'Make a trade'));
+
+      click(fixture, giveUpOptions(betaEl)[2]);
+      click(fixture, receiveOptions(betaEl)[0]);
+      click(fixture, loadout());
+      expect(host.lastTrades?.[0].equipTradedInCardIds).toEqual([]);
+      expect(betaEl.textContent).toContain('Your loadout is full, so this card goes to your vault.');
+
+      click(fixture, giveUpOptions(betaEl)[0]);
+      click(fixture, loadout());
+      expect(host.lastTrades?.[0].equipTradedInCardIds).toEqual([50]);
+    });
+
+    it('says so when nothing can be received for the card given up', () => {
+      const { fixture, betaEl } = createBeta(host => host.ownedDomainCardIds.set([50, 51]));
+      click(fixture, button(betaEl, 'Make a trade'));
+      click(fixture, giveUpOptions(betaEl)[0]);
+
+      expect(betaEl.textContent).toContain('There is no other card of level 1 or lower for you to receive.');
     });
 
     it('scopes the beta grid to a card surface that is dark by default', () => {
@@ -407,14 +518,7 @@ describe('DomainTradeStep', () => {
       expect(el.querySelector('app-card-selection-grid')).toBeTruthy();
     });
 
-    it('caps the "receive" side beta grid at 2 columns', () => {
-      const { fixture } = setupBeta();
-      const grid = fixture.debugElement.query(By.directive(EntitySelectionGrid));
-
-      expect((grid.componentInstance as EntitySelectionGrid).columns()).toBe(2);
-    });
-
-    it('does not set layout="wide" on the beta grid (columns would lose to it)', () => {
+    it('leaves the beta grid at its default layout', () => {
       const { fixture } = setupBeta();
       const grid = fixture.debugElement.query(By.directive(EntitySelectionGrid));
 

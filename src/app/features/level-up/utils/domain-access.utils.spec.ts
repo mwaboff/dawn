@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CardData } from '../../../shared/components/daggerheart-card/daggerheart-card.model';
 import {
-  accessibleCardLevels, effectiveDomainAccess, isCardWithinAccess, multiclassDomainLevelCap, selectableDomainCards,
+  accessibleCardLevels, domainCardFacts, effectiveDomainAccess, isCardWithinAccess, multiclassDomainLevelCap, selectableDomainCards,
 } from './domain-access.utils';
 
 const card = (id: number, domainId: number, level: number): CardData =>
@@ -58,5 +58,16 @@ describe('accessibleCardLevels', () => {
 
   it('is empty without domains', () => {
     expect(accessibleCardLevels([])).toEqual([]);
+  });
+});
+
+describe('domainCardFacts', () => {
+  it.each<[string | undefined, number | undefined, string]>([
+    ['Bone', 2, 'Bone, level 2'],
+    [undefined, 2, 'Level 2'],
+    ['Bone', undefined, 'Bone'],
+    [undefined, undefined, ''],
+  ])('%s and %s', (domain, level, expected) => {
+    expect(domainCardFacts(domain, level)).toBe(expected);
   });
 });
