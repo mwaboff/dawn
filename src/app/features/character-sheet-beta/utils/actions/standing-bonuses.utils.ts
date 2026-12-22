@@ -2,6 +2,7 @@ import {
   StepModifierConditionResponse,
   StepModifierResponse,
 } from '../../../../shared/models/feature-action-api.model';
+import { WeaponTrait } from '../../../../shared/models/weapon-api.model';
 import { SourcedModifier } from '../../../character-sheet/utils/modifier-calculator.utils';
 import { ActionSheet, ActionSource } from '../../models/card-action.model';
 import { isInEffect } from './action-state.utils';
@@ -20,7 +21,17 @@ export function fixedBonuses(equipped: readonly ActionSource[], sheet: ActionShe
  * fixed ones, because they can change the numbers these start from.
  */
 export function calculatedBonuses(equipped: readonly ActionSource[], sheet: ActionSheet): SourcedModifier[] {
-  return bonuses(equipped, sheet, modifier => calculatedValue(modifier.valueSource, sheet));
+  return bonuses(equipped, sheet, modifier => calculatedValue(modifier.valueSource, sheet))
+    .map(bonus => asDifference(bonus, sheet));
+}
+
+/**
+ * A trait set to a calculated number, as the difference from what it is now. Setting comes before
+ * adding when bonuses are applied, so the fixed ones would otherwise be added to it again.
+ */
+function asDifference(bonus: SourcedModifier, sheet: ActionSheet): SourcedModifier {
+  if (bonus.operation !== 'SET' || !Object.hasOwn(sheet.traits, bonus.target)) return bonus;
+  return { ...bonus, operation: 'ADD', value: bonus.value - sheet.traits[bonus.target as WeaponTrait] };
 }
 
 function bonuses(
