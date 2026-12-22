@@ -125,10 +125,11 @@
 }
 
 /* `anywhere` lets the label column shrink below its longest word, so phones showed "SPELLCASTIN / G".
-   `break-word` keeps the word whole and still breaks one too long for the card. The rules reference
-   shows the same subclass cards. */
-.flow--sheet app-entity-card .entity-card__meta-label,
-.reference-page app-entity-card .entity-card__meta-label { overflow-wrap: break-word; }
+   `break-word` keeps the word whole by giving the column that word's width, however long it is. That
+   is only safe for labels we write ourselves, so it is limited to subclass cards: on an adversary
+   the labels are Experience names, and one long typed word would crush the text beside it. */
+.flow--sheet app-entity-card[data-card-type^='subclass'] .entity-card__meta-label,
+.reference-page app-entity-card[data-card-type^='subclass'] .entity-card__meta-label { overflow-wrap: break-word; }
 
 /* The component sets the colour; the fade is here so that classic keeps the global opacity, which
    rises for people who ask for more contrast. */
