@@ -1,4 +1,4 @@
-<div class="weapon-section">
+<div class="weapon-section" [class.weapon-section--beta]="cardFormat() === 'beta'">
   <div class="weapon-filters">
     <div class="filter-group" role="radiogroup" aria-label="Weapon slot">
       <button
@@ -12,6 +12,7 @@
         class="filter-btn"
         [class.filter-btn--active]="weaponSlot() === 'SECONDARY'"
         [disabled]="!canSelectSecondary()"
+        [attr.aria-describedby]="cardFormat() === 'beta' ? 'weapon-note' : null"
         (click)="onSlotChange('SECONDARY')"
         role="radio"
         [attr.aria-checked]="weaponSlot() === 'SECONDARY'"
@@ -35,6 +36,12 @@
         [attr.aria-checked]="damageFilter() === 'MAGIC'"
       >Magic</button>
     </div>
+
+    @if (cardFormat() === 'beta') {
+      <p id="weapon-note" class="weapon-filters__note">
+        Weapons are optional. A secondary weapon needs a one-handed primary weapon.
+      </p>
+    }
   </div>
 
   @if (cardFormat() === 'beta') {

@@ -58,3 +58,17 @@
 .filter-btn--active:disabled {
   opacity: 0.5;
 }
+
+.weapon-section--beta .filter-btn:disabled {
+  opacity: var(--flow-faded);
+  border-style: dashed;
+}
+
+.weapon-filters__note {
+  flex-basis: 100%;
+  margin: 0;
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  color: var(--flow-ink-soft);
+  text-align: center;
+}

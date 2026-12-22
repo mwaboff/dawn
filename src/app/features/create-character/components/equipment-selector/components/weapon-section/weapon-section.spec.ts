@@ -368,6 +368,19 @@ describe('WeaponSection', () => {
       expect(compiled.querySelector('app-card-selection-grid')).toBeFalsy();
     });
 
+    it('says why Secondary is locked and that the step is optional, in beta only', () => {
+      fixture.detectChanges();
+      const compiled = fixture.nativeElement as HTMLElement;
+      const secondary = compiled.querySelectorAll('.filter-btn')[1];
+      const note = compiled.querySelector(`#${secondary.getAttribute('aria-describedby')}`);
+      expect(note?.textContent).toContain('Weapons are optional. A secondary weapon needs a one-handed primary weapon.');
+
+      fixture.componentRef.setInput('cardFormat', 'classic');
+      fixture.detectChanges();
+      expect(compiled.querySelector('.weapon-filters__note')).toBeNull();
+      expect(secondary.hasAttribute('aria-describedby')).toBe(false);
+    });
+
     it('draws weapons two across, so a card is wide enough for its stats', () => {
       fixture.detectChanges();
       const grid = fixture.debugElement.query(By.directive(EntitySelectionGrid));
