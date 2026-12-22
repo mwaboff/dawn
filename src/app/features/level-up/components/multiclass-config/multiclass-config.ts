@@ -1,4 +1,5 @@
 import { Component, input, output, signal, computed, inject, DestroyRef, OnInit, ChangeDetectionStrategy } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { forkJoin, of, switchMap, tap } from 'rxjs';
 import { CardSelectionGrid } from '../../../../shared/components/card-selection-grid/card-selection-grid';
@@ -17,10 +18,12 @@ interface DomainOption {
   name: string;
 }
 
+const NO_NEW_DOMAIN = 'You already have every domain this class offers. Choose another class.';
+
 /** Picks a new class for the Multiclass advancement: a Foundation card, then one of its domains. */
 @Component({
   selector: 'app-multiclass-config',
-  imports: [CardSelectionGrid, SubclassPathSelector, CardSurfaceDirective],
+  imports: [NgTemplateOutlet, CardSelectionGrid, SubclassPathSelector, CardSurfaceDirective],
   templateUrl: './multiclass-config.html',
   styleUrl: './multiclass-config.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -29,7 +32,8 @@ export class MulticlassConfig implements OnInit {
   private readonly subclassService = inject(SubclassService);
   private readonly subclassPathService = inject(SubclassPathService);
   private readonly destroyRef = inject(DestroyRef);
-  readonly sheetLayout = inject(PreferencesService).sheetLayout;
+  private readonly sheetLayout = inject(PreferencesService).sheetLayout;
+  readonly isBeta = computed(() => this.sheetLayout() === 'beta');
 
   readonly characterSheet = input.required<CharacterSheetView>();
   readonly levelUpOptions = input.required<LevelUpOptionsResponse>();
@@ -65,6 +69,18 @@ export class MulticlassConfig implements OnInit {
   readonly selectedDomainName = computed(() =>
     this.domainOptions().find(d => d.id === this.selectedDomainId())?.name
   );
+
+  readonly domainPrompt = computed(() => `Choose a domain from ${this.selectedCard()?.metadata?.['associatedClassName']}`);
+
+  /** Read out as the choice moves on, in place of the whole chooser. */
+  readonly domainStatus = computed(() => {
+    if (!this.selectedCard()) return '';
+    if (this.domainOptions().length === 0) return NO_NEW_DOMAIN;
+    const domain = this.selectedDomainName();
+    return domain ? `Your new domain is ${domain}` : this.domainPrompt();
+  });
+
+  readonly noNewDomain = NO_NEW_DOMAIN;
 
   readonly domainLevelCap = computed(() => multiclassDomainLevelCap(this.levelUpOptions().nextLevel));
 

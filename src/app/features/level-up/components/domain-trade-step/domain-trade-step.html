@@ -1,3 +1,60 @@
+@if (isBeta()) {
+  <div class="trade">
+    @if (tradeDropped()) {
+      <p class="trade__notice" role="note">Your earlier trade was cancelled because the card you were receiving is no longer available. You can choose another.</p>
+    }
+
+    @if (skipped()) {
+      <p class="trade__intro">You may trade one card you own for another of the same level or lower.</p>
+      <button #startButton type="button" class="btn btn--secondary trade__action" (click)="onTradeOpened()">Make a trade</button>
+    } @else {
+      <div class="trade__panels">
+        <section class="trade__panel" aria-labelledby="trade-give-up-title">
+          <h3 #giveUpTitle class="flow-tray__title" id="trade-give-up-title" tabindex="-1">Give up</h3>
+          <app-owned-card-options
+            [cards]="characterDomainCards()"
+            prompt="Choose one card, from your loadout or your vault."
+            groupName="trade-give-up"
+            [selectedId]="tradedOutCard()?.id"
+            [loadoutCardIds]="loadoutCardIds()"
+            [needsLevel]="true"
+            (cardChosen)="onToggleTradeOut($event)"
+          />
+          <button type="button" class="btn btn--secondary trade__action" (click)="onTradeCancelled()">Cancel trade</button>
+        </section>
+
+        <section class="trade__panel" aria-labelledby="trade-receive-title">
+          <h3 #receiveTitle class="flow-tray__title" id="trade-receive-title" tabindex="-1">Receive</h3>
+          @for (card of trade().tradedIn; track card.id) {
+            <app-new-card-entry
+              [card]="card"
+              [inLoadout]="isEquipChecked(trade(), card.id)"
+              [loadoutBlocked]="canEquipTradedIn() ? null : 'Your loadout is full, so this card goes to your vault.'"
+              (loadoutChanged)="onToggleEquipTradeIn(card.id)"
+              (removed)="onTradeInRemoved()"
+            />
+          } @empty {
+            <p class="flow-tray__hollow">{{ tradedOutCard() ? 'Choose the card you receive' : 'Choose a card to give up first' }}</p>
+          }
+          @if (tradedOutCard(); as givenUp) {
+            <div [appCardSurface]="'dark-capable'">
+              <app-entity-selection-grid
+                [cards]="filteredTradableCards()"
+                [loading]="tradableCardsLoading()" [error]="tradableCardsError()"
+                [selectedCards]="trade().tradedIn"
+                ariaLabel="Choose a domain card to receive"
+                (cardsSelected)="onTradeInSelected($event)"
+              />
+            </div>
+            @if (!tradableCardsLoading() && !tradableCardsError() && filteredTradableCards().length === 0) {
+              <p class="trade__intro">There is no other card of level {{ givenUp.level }} or lower for you to receive.</p>
+            }
+          }
+        </section>
+      </div>
+    }
+  </div>
+} @else {
 <div class="domain-trade-step">
   <div class="trade-header">
     <p class="step-instruction">Optionally trade one domain card, loadout or vault, for another of the same level or lower</p>
@@ -43,17 +100,6 @@
         <h5 class="trade-section__label">Card to receive</h5>
         @if (!tradedOutCard()) {
           <p class="trade-hint">Choose a card to give up first.</p>
-        } @else if (sheetLayout() === 'beta') {
-          <div [appCardSurface]="'dark-capable'">
-            <app-entity-selection-grid
-              [cards]="filteredTradableCards()"
-              [loading]="tradableCardsLoading()" [error]="tradableCardsError()"
-              [selectedCards]="trade().tradedIn"
-              [columns]="2"
-              ariaLabel="Choose a domain card to receive"
-              (cardsSelected)="onTradeInSelected($event)"
-            />
-          </div>
         } @else {
           <app-card-selection-grid
             [cards]="filteredTradableCards()"
@@ -85,3 +131,4 @@
     </div>
   }
 </div>
+}

@@ -33,7 +33,8 @@ export function isCardWithinAccess(card: CardData, access: readonly DomainAccess
 
 /**
  * Catalog cards the player can be shown for these domains. Locked cards from a book the player
- * doesn't own carry no level or domain; they stay listed because they can't be selected anyway.
+ * doesn't own carry no level or domain, so they can't be checked here and stay listed. Classic's grid
+ * refuses to select them; the beta grid does not.
  */
 export function selectableDomainCards(
   cards: readonly CardData[],
@@ -46,4 +47,10 @@ export function selectableDomainCards(
 /** Every card level any of the domains allows, for the catalog query. */
 export function accessibleCardLevels(access: readonly DomainAccess[]): number[] {
   return Array.from({ length: Math.max(0, ...access.map(a => a.maxLevel)) }, (_, i) => i + 1);
+}
+
+/** A card's domain and level in one phrase, from whichever of the two are known: "Bone, level 2". */
+export function domainCardFacts(domainName: string | undefined, level: number | undefined): string {
+  if (level === undefined) return domainName ?? '';
+  return domainName ? `${domainName}, level ${level}` : `Level ${level}`;
 }

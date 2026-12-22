@@ -1,7 +1,7 @@
 .config-section { display: flex; flex-direction: column; gap: .75rem; }
 .config-hint { font-family: 'Lora', serif; font-size: var(--text-sm, .875rem); color: var(--flow-ink-soft, #7a5c46); font-style: italic; margin: 0; }
 
-.trait-checkboxes, .experience-checkboxes { display: flex; flex-direction: column; gap: .375rem; }
+.trait-checkboxes, .experience-checkboxes { display: grid; grid-template-columns: var(--choice-columns, minmax(0, 1fr)); gap: .375rem; }
 
 .trait-checkbox, .experience-checkbox {
   display: flex; align-items: center; gap: .5rem; padding: .5rem .75rem; background: var(--flow-surface, #faf7f2);

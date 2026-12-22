@@ -10,7 +10,7 @@
   background: var(--flow-surface, #faf7f2); color: var(--flow-ink, #5a4230); cursor: pointer; transition: all .15s ease;
 }
 .class-pill:hover { border-color: var(--color-accent); }
-.class-pill.active { background: var(--color-accent); color: var(--color-bg-dark); border-color: var(--color-accent); }
+.class-pill.active { background: var(--flow-selected-bg, var(--color-accent)); color: var(--flow-accent-ink, var(--color-bg-dark)); border-color: var(--color-accent); }
 
 /* Pinned to the bottom of the viewport while the class list scrolls, so choosing a card high in a
    long list still puts the domain question in front of the player. */
@@ -33,3 +33,19 @@
 .domain-option.selected { border-color: var(--color-accent); background: var(--flow-selected-bg, rgba(212, 160, 86, .12)); }
 .domain-option:focus-within { outline: 2px solid var(--color-accent); outline-offset: 2px; }
 .domain-option input { accent-color: var(--color-accent); }
+
+/* Beta: one row above the page's own sticky footer, so it hides as little of the list as it can.
+   Solid, and carried on down behind the footer: on a phone the footer loses a line once nothing is
+   missing, and the list would show in the gap it leaves. */
+.domain-choice--bar {
+  bottom: var(--flow-footer-height, 0px); padding: var(--space-3) var(--space-5);
+  background: var(--flow-well); backdrop-filter: none; box-shadow: 0 2.25rem 0 var(--flow-well);
+  border-bottom: 0; border-radius: 4px 4px 0 0;
+}
+/* Stops that at the panel's edge once the list has scrolled to its end. The sides leave room for
+   focus rings. */
+.config-section:has(> .domain-choice--bar) { clip-path: inset(-.5rem -.5rem 0); }
+.domain-choice--bar .domain-choice__options { align-items: center; }
+/* Floating takes the legend out of its special place on the fieldset's edge and into the row. */
+.domain-choice--bar legend { float: left; flex: 1 1 12rem; margin: 0; }
+.domain-choice--bar .domain-option { flex: 1 1 7rem; padding: var(--space-3) var(--space-5); }

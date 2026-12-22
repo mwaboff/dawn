@@ -26,15 +26,15 @@ describe('RestMovesStep', () => {
   });
 
   function rows(): HTMLElement[] {
-    return Array.from(fixture.nativeElement.querySelectorAll('.rest-catalogue__row'));
+    return Array.from(fixture.nativeElement.querySelectorAll('.flow-catalogue__row'));
   }
 
   function addButtons(): HTMLButtonElement[] {
-    return Array.from(fixture.nativeElement.querySelectorAll('.rest-catalogue__add'));
+    return Array.from(fixture.nativeElement.querySelectorAll('.flow-catalogue__add'));
   }
 
   function hollows(): HTMLElement[] {
-    return Array.from(fixture.nativeElement.querySelectorAll('.rest-tray__hollow'));
+    return Array.from(fixture.nativeElement.querySelectorAll('.flow-tray__hollow'));
   }
 
   it('should render one catalogue row per offered move', () => {
@@ -63,7 +63,7 @@ describe('RestMovesStep', () => {
     fixture.componentRef.setInput('selections', [selection('tendToWounds')]);
     fixture.detectChanges();
 
-    expect(fixture.nativeElement.querySelector('.rest-tray__count').textContent).toContain('1 of 2 chosen');
+    expect(fixture.nativeElement.querySelector('.flow-tray__count').textContent).toContain('1 of 2 chosen');
   });
 
   it('should emit the move when its add button is pressed', () => {
@@ -112,7 +112,7 @@ describe('RestMovesStep', () => {
     let change: { key: string; target: string } | undefined;
     fixture.componentInstance.targetChanged.subscribe(value => (change = value));
 
-    fixture.nativeElement.querySelectorAll('.rest-chip__choice')[1].click();
+    fixture.nativeElement.querySelectorAll('.flow-segmented__choice')[1].click();
 
     expect(change).toEqual({ key: 'k1', target: 'ally' });
   });

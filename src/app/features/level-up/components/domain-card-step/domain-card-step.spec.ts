@@ -11,6 +11,7 @@ import { EntitySelectionGrid } from '../../../../shared/components/entity-select
 import { CardSelectionGrid } from '../../../../shared/components/card-selection-grid/card-selection-grid';
 import { DomainAccess } from '../../models/level-up-api.model';
 import { DomainCardSummary } from '../../../character-sheet/models/character-sheet-view.model';
+import { FLOW_STEP } from '../../../../shared/models/flow-step.model';
 import { storeSheetLayout } from '../../../../shared/testing/sheet-layout.stub';
 
 const MOCK_DOMAIN_CARDS: CardData[] = [
@@ -456,6 +457,97 @@ describe('DomainCardStep', () => {
       fixture.detectChanges();
 
       expect(host.lastSelectedCards.length).toBe(1);
+    });
+
+    describe('tray', () => {
+      const names = (root: HTMLElement) => Array.from(root.querySelectorAll('app-new-card-entry .flow-tray__name')).map(n => n.textContent);
+      const placeButton = (root: HTMLElement, index: number, place: 'Loadout' | 'Vault') =>
+        Array.from(root.querySelectorAll('app-new-card-entry')[index].querySelectorAll<HTMLButtonElement>('.flow-segmented__choice'))
+          .find(b => b.textContent === place)!;
+      const missing = (f: ComponentFixture<TestHost>) => f.debugElement.children[0].injector.get(FLOW_STEP).missing();
+
+      function setupTray(change: (host: TestHost) => void = () => undefined) {
+        TestBed.inject(PreferencesService).setSheetLayout('beta');
+        const trayFixture = TestBed.createComponent(TestHost);
+        change(trayFixture.componentInstance);
+        trayFixture.detectChanges();
+        const root = trayFixture.nativeElement as HTMLElement;
+        const click = (target: HTMLElement) => { target.click(); trayFixture.detectChanges(); };
+        return { fixture: trayFixture, host: trayFixture.componentInstance, root, click };
+      }
+      const twoNewCards = (host: TestHost) => {
+        host.maxSelections.set(2);
+        host.equippedDomainCardCount.set(3);
+        host.initialCards.set([MOCK_DOMAIN_CARDS[1], MOCK_DOMAIN_CARDS[2]]);
+      };
+
+      it('replaces the badge, the tiles and the equip checkboxes', () => {
+        const { root } = setupTray(twoNewCards);
+
+        expect(root.querySelector('.selection-badge, .selected-tile, .equip-section')).toBeNull();
+        expect(names(root)).toEqual(['Ice Shield', 'Shadow Step']);
+      });
+
+      it('sends a new card to the vault unless the player chooses the loadout', () => {
+        const { host, root, click } = setupTray(h => h.initialCards.set([MOCK_DOMAIN_CARDS[1]]));
+        expect(placeButton(root, 0, 'Vault').getAttribute('aria-pressed')).toBe('true');
+
+        click(placeButton(root, 0, 'Loadout'));
+        expect(host.lastEquippedIds).toEqual([11]);
+
+        click(placeButton(root, 0, 'Vault'));
+        expect(host.lastEquippedIds).toEqual([]);
+      });
+
+      it('asks which card to move out when the loadout is full', () => {
+        const { fixture, host, root, click } = setupTray(twoNewCards);
+        expect(root.querySelector('app-owned-card-options')).toBeNull();
+
+        click(placeButton(root, 0, 'Loadout'));
+        expect(missing(fixture)).toBe('Choose a card to move to your vault to continue.');
+
+        click(root.querySelectorAll<HTMLInputElement>('app-owned-card-options input')[1]);
+        expect(host.lastUnequipId).toBe(21);
+        expect(missing(fixture)).toBeNull();
+      });
+
+      it('refuses the loadout to a card with no room, and says why', () => {
+        const { host, root, click } = setupTray(twoNewCards);
+        click(placeButton(root, 0, 'Loadout'));
+
+        const blocked = placeButton(root, 1, 'Loadout');
+        click(blocked);
+
+        expect(host.lastEquippedIds).toEqual([11]);
+        expect(blocked.disabled).toBe(false);
+        expect(blocked.getAttribute('aria-disabled')).toBe('true');
+        expect(root.querySelector(`#${blocked.getAttribute('aria-describedby')}`)?.textContent)
+          .toContain('Only one card can leave your loadout');
+      });
+
+      it('removes a card, its place in the loadout and the swap made for it', () => {
+        const { host, root, click } = setupTray(h => {
+          twoNewCards(h);
+          h.initialEquippedIds.set([11]);
+          h.initialUnequipId.set(20);
+        });
+
+        click(root.querySelector<HTMLButtonElement>('button[aria-label="Remove Ice Shield"]')!);
+
+        expect(host.lastSelectedCards.map(c => c.id)).toEqual([12]);
+        expect(host.lastEquippedIds).toEqual([]);
+        expect(host.lastUnequipId).toBeUndefined();
+      });
+
+      it.each<[string, (host: TestHost) => void, string | null]>([
+        ['no card', () => undefined, 'Choose a domain card to continue.'],
+        ['none of several', h => h.maxSelections.set(2), 'Choose 2 domain cards to continue.'],
+        ['one of two', h => { h.maxSelections.set(2); h.initialCards.set([MOCK_DOMAIN_CARDS[1]]); }, 'Choose 1 more domain card to continue.'],
+        ['picks over the limit', h => { twoNewCards(h); h.picksBreakCap.set(true); }, 'Swap one of your new cards for a lower-level one to continue.'],
+        ['every card', h => h.initialCards.set([MOCK_DOMAIN_CARDS[1]]), null],
+      ])('says what is missing with %s', (_, change, expected) => {
+        expect(missing(setupTray(change).fixture)).toBe(expected);
+      });
     });
 
     it('leaves classic rendering untouched when sheetLayout is classic', () => {

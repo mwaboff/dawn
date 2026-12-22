@@ -1,19 +1,25 @@
-import { Component, input, output, signal, computed, OnInit, ChangeDetectionStrategy } from '@angular/core';
+import { Component, input, output, signal, computed, inject, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { AdvancementConfig } from '../advancement-config/advancement-config';
+import { AdvancementPick, AdvancementTray } from '../advancement-tray/advancement-tray';
+import { PreferencesService } from '../../../../core/services/preferences.service';
+import { FlowStep, provideFlowStep } from '../../../../shared/models/flow-step.model';
 import { FormatTextPipe } from '../../../../shared/pipes/format-text.pipe';
 import { AvailableAdvancement, AdvancementChoice, AdvancementType, TraitEnum, LevelUpOptionsResponse } from '../../models/level-up-api.model';
 import { CharacterSheetView } from '../../../character-sheet/models/character-sheet-view.model';
-import { ADVANCEMENT_SLOTS, canAddAdvancement, countOfType, slotsUsed } from '../../utils/advancement-selection.utils';
-import { formatComboDie, stepComboDie } from '../../../character-sheet/utils/combo-die.utils';
+import { ADVANCEMENT_SLOTS, canAddAdvancement, countOfType, needsConfiguration, slotsUsed } from '../../utils/advancement-selection.utils';
+import { advancementLabel, missingAdvancement, statChange } from '../../utils/advancement-copy.utils';
 
 @Component({
   selector: 'app-advancements-step',
-  imports: [AdvancementConfig, FormatTextPipe],
+  imports: [AdvancementConfig, AdvancementTray, FormatTextPipe],
   templateUrl: './advancements-step.html',
   styleUrl: './advancements-step.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  providers: [provideFlowStep(() => AdvancementsStep)],
 })
-export class AdvancementsStep implements OnInit {
+export class AdvancementsStep implements OnInit, FlowStep {
+  readonly sheetLayout = inject(PreferencesService).sheetLayout;
+
   readonly availableAdvancements = input.required<AvailableAdvancement[]>();
   readonly characterSheet = input.required<CharacterSheetView>();
   readonly levelUpOptions = input.required<LevelUpOptionsResponse>();
@@ -22,16 +28,17 @@ export class AdvancementsStep implements OnInit {
 
   readonly advancementsChanged = output<AdvancementChoice[]>();
 
-  readonly selectedChoices = signal<AdvancementChoice[]>([]);
+  private nextKey = 0;
+  readonly picks = signal<readonly AdvancementPick[]>([]);
+  readonly selectedChoices = computed(() => this.picks().map(p => p.choice));
 
   readonly advancementSlots = ADVANCEMENT_SLOTS;
   readonly usedSlots = computed(() => slotsUsed(this.selectedChoices(), this.availableAdvancements()));
 
+  readonly missing = computed(() => missingAdvancement(this.selectedChoices(), this.availableAdvancements()));
+
   ngOnInit(): void {
-    const initial = this.initialAdvancements();
-    if (initial.length > 0) {
-      this.selectedChoices.set([...initial]);
-    }
+    this.picks.set(this.initialAdvancements().map(choice => this.newPick(choice)));
   }
 
   readonly selectedTypes = computed(() => this.selectedChoices().map(c => c.type));
@@ -62,13 +69,11 @@ export class AdvancementsStep implements OnInit {
     return choices[instanceIndex];
   }
 
-  needsConfig(type: AdvancementType): boolean {
-    return ['BOOST_TRAITS', 'BOOST_EXPERIENCES', 'UPGRADE_SUBCLASS', 'MULTICLASS'].includes(type);
-  }
+  readonly needsConfig = needsConfiguration;
 
   toggleAdvancement(adv: AvailableAdvancement): void {
     if (this.isSelected(adv.type)) {
-      this.updateChoices(this.selectedChoices().filter(c => c.type !== adv.type));
+      this.updatePicks(this.picks().filter(p => p.choice.type !== adv.type));
     } else {
       this.addChoice(adv);
     }
@@ -81,25 +86,32 @@ export class AdvancementsStep implements OnInit {
 
   decrementAdvancement(adv: AvailableAdvancement, event: Event): void {
     event.stopPropagation();
-    const current = this.selectedChoices();
-    const lastIdx = current.map(c => c.type).lastIndexOf(adv.type);
-    if (lastIdx < 0) return;
+    const last = this.picks().filter(p => p.choice.type === adv.type).at(-1);
+    if (last) this.removePick(last.key);
+  }
 
-    this.updateChoices(current.filter((_, i) => i !== lastIdx));
+  addChoice(adv: AvailableAdvancement): void {
+    if (!this.canAdd(adv)) return;
+    this.updatePicks([...this.picks(), this.newPick({ type: adv.type })]);
+  }
+
+  removePick(key: number): void {
+    const index = this.picks().findIndex(p => p.key === key);
+    if (index < 0) return;
+    const resetsLater = this.picks()[index].choice.type === 'UPGRADE_SUBCLASS';
+    this.updatePicks(this.withLaterUpgradesReset(index, resetsLater).filter(p => p.key !== key));
+  }
+
+  configurePick(key: number, choice: AdvancementChoice): void {
+    const index = this.picks().findIndex(p => p.key === key);
+    if (index < 0) return;
+    const resetsLater = choice.type === 'UPGRADE_SUBCLASS' && this.picks()[index].choice.subclassCardId !== choice.subclassCardId;
+    this.updatePicks(this.withLaterUpgradesReset(index, resetsLater).map(p => p.key === key ? { key, choice } : p));
   }
 
   onConfigChangedForInstance(type: AdvancementType, instanceIndex: number, choice: AdvancementChoice): void {
-    const previous = this.getChoiceForInstance(type, instanceIndex);
-    // A later upgrade follows on from this one, so it can't outlive a change of card here.
-    const resetsLaterUpgrades = type === 'UPGRADE_SUBCLASS' && previous?.subclassCardId !== choice.subclassCardId;
-
-    let matchIndex = -1;
-    this.updateChoices(this.selectedChoices().map(c => {
-      if (c.type !== type) return c;
-      matchIndex++;
-      if (matchIndex === instanceIndex) return choice;
-      return resetsLaterUpgrades && matchIndex > instanceIndex ? { type } : c;
-    }));
+    const pick = this.picks().filter(p => p.choice.type === type)[instanceIndex];
+    if (pick) this.configurePick(pick.key, choice);
   }
 
   getEarlierUpgrades(instanceIndex: number): AdvancementChoice[] {
@@ -123,59 +135,35 @@ export class AdvancementsStep implements OnInit {
 
   getStatArrow(type: AdvancementType): string | null {
     const count = this.selectionCount(type);
-    if (count === 0) return null;
-    const sheet = this.characterSheet();
-    if (type === 'GAIN_HP') {
-      const cur = sheet.hitPointMax.modified;
-      return `${cur} → ${cur + count}`;
-    }
-    if (type === 'GAIN_STRESS') {
-      const cur = sheet.stressMax.modified;
-      return `${cur} → ${cur + count}`;
-    }
-    if (type === 'BOOST_EVASION') {
-      const base = sheet.evasion.base;
-      const modified = sheet.evasion.modified;
-      if (sheet.evasion.hasModifier) {
-        return `Base ${base} → ${base + count}, Total ${modified} → ${modified + count}`;
-      }
-      return `${base} → ${base + count}`;
-    }
-    if (type === 'BOOST_PROFICIENCY') {
-      const cur = sheet.proficiency.modified;
-      return `${cur} → ${cur + count}`;
-    }
-    if (type === 'UPGRADE_COMBO_DIE') {
-      const cur = sheet.comboDie ?? 'D4';
-      return `${formatComboDie(cur)} → ${formatComboDie(stepComboDie(cur, count))}`;
-    }
-    return null;
+    const change = count > 0 ? statChange(type, this.characterSheet(), this.levelUpOptions(), 0, count) : null;
+    if (!change) return null;
+
+    const arrow = `${change.before} → ${change.after}`;
+    const evasion = this.characterSheet().evasion;
+    return type === 'BOOST_EVASION' && evasion.hasModifier
+      ? `Base ${evasion.base} → ${evasion.base + count}, Total ${arrow}`
+      : arrow;
   }
 
   formatTypeLabel(type: AdvancementType): string {
-    const labels: Record<AdvancementType, string> = {
-      BOOST_TRAITS: 'Boost Traits',
-      GAIN_HP: 'Boost HP Max',
-      GAIN_STRESS: 'Boost Stress Max',
-      BOOST_EXPERIENCES: 'Boost Experiences',
-      GAIN_DOMAIN_CARD: 'Gain Extra Domain Card',
-      BOOST_EVASION: 'Boost Evasion',
-      UPGRADE_SUBCLASS: 'Upgrade Subclass',
-      BOOST_PROFICIENCY: 'Boost Proficiency',
-      MULTICLASS: 'Multiclass',
-      FEATURE_DOMAIN_CARD: 'Bonus Domain Card',
-      UPGRADE_COMBO_DIE: 'Upgrade Combo Die',
-    };
-    return labels[type] ?? type;
+    return advancementLabel(type);
   }
 
-  private addChoice(adv: AvailableAdvancement): void {
-    if (!this.canAdd(adv)) return;
-    this.updateChoices([...this.selectedChoices(), { type: adv.type }]);
+  /** A later upgrade follows on from this one, so it can't outlive a change or removal of the card here. */
+  private withLaterUpgradesReset(index: number, reset: boolean): AdvancementPick[] {
+    return this.picks().map((pick, i) =>
+      reset && i > index && pick.choice.type === 'UPGRADE_SUBCLASS'
+        ? { key: pick.key, choice: { type: 'UPGRADE_SUBCLASS' } }
+        : pick
+    );
   }
 
-  private updateChoices(choices: AdvancementChoice[]): void {
-    this.selectedChoices.set(choices);
-    this.advancementsChanged.emit(choices);
+  private newPick(choice: AdvancementChoice): AdvancementPick {
+    return { key: this.nextKey++, choice };
+  }
+
+  private updatePicks(picks: readonly AdvancementPick[]): void {
+    this.picks.set(picks);
+    this.advancementsChanged.emit(this.selectedChoices());
   }
 }

@@ -7,6 +7,7 @@ import { SubclassService } from '../../../../shared/services/subclass.service';
 import { SubclassPathService } from '../../../../shared/services/subclass-path.service';
 import { CharacterSheetView } from '../../../character-sheet/models/character-sheet-view.model';
 import { AdvancementChoice, LevelUpOptionsResponse } from '../../models/level-up-api.model';
+import { storeSheetLayout } from '../../../../shared/testing/sheet-layout.stub';
 
 const path = (id: number, classId: number, domains: { id: number; name: string }[]): CardData => ({
   id, name: `Path ${id}`, description: '', cardType: 'subclassPath',
@@ -52,6 +53,7 @@ describe('MulticlassConfig', () => {
   }
 
   beforeEach(() => {
+    localStorage.clear();
     pathService.getSubclassPaths.mockReturnValue(of(PATHS));
     TestBed.configureTestingModule({
       imports: [MulticlassConfig],
@@ -113,5 +115,41 @@ describe('MulticlassConfig', () => {
     create();
 
     expect(el.querySelector('app-card-error')).toBeTruthy();
+  });
+
+  describe('in beta', () => {
+    it('states the level limit before a class is chosen, and only once', () => {
+      create();
+      expect(el.querySelector('.domain-choice__note')?.textContent).toContain('level 3 right now');
+
+      select(CARDS[2][0]);
+      expect(el.querySelectorAll('.domain-choice__note').length).toBe(1);
+      expect(el.querySelector('.domain-choice .domain-choice__note')).toBeNull();
+    });
+
+    it('announces the outcome rather than the whole chooser', () => {
+      create();
+      const status = el.querySelector('[aria-live="polite"]')!;
+      expect(status.textContent).toBe('');
+
+      select(CARDS[2][0]);
+      expect(status.textContent).toBe('Choose a domain from Druid');
+      (el.querySelectorAll('.domain-option input')[1] as HTMLInputElement).click();
+      fixture.detectChanges();
+
+      expect(status.textContent).toBe('Your new domain is Arcana');
+      expect(el.querySelector('.domain-choice')?.hasAttribute('aria-live')).toBe(false);
+    });
+  });
+
+  it('keeps the limit and the announcement inside the chooser in classic', () => {
+    storeSheetLayout('classic');
+    create();
+    expect(el.querySelector('.domain-choice__note')).toBeNull();
+
+    select(CARDS[2][0]);
+    expect(el.querySelector('.domain-choice .domain-choice__note')?.textContent).toContain('level 3 right now');
+    expect(el.querySelector('.domain-choice')?.getAttribute('aria-live')).toBe('polite');
+    expect(el.querySelector('.domain-choice--bar')).toBeNull();
   });
 });

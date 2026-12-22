@@ -2,6 +2,7 @@ import { Component, input, output, signal, OnInit, ChangeDetectionStrategy, effe
 import { FormatTextPipe } from '../../../../shared/pipes/format-text.pipe';
 import { AvailableAdvancement, AdvancementChoice, AdvancementType, TraitEnum, LevelUpOptionsResponse } from '../../models/level-up-api.model';
 import { CharacterSheetView, TraitDisplay, ExperienceDisplay } from '../../../character-sheet/models/character-sheet-view.model';
+import { boostableTraits, clearsTraitMarks } from '../../utils/advancement-selection.utils';
 import { MulticlassConfig } from '../multiclass-config/multiclass-config';
 import { SubclassUpgradeConfig } from '../subclass-upgrade-config/subclass-upgrade-config';
 
@@ -49,15 +50,11 @@ export class AdvancementConfig implements OnInit {
   }
 
   get marksWillBeCleared(): boolean {
-    const options = this.levelUpOptions();
-    return options.tierTransition && (options.nextTier === 3 || options.nextTier === 4);
+    return clearsTraitMarks(this.levelUpOptions());
   }
 
   get selectableTraits(): TraitDisplay[] {
-    if (this.marksWillBeCleared) {
-      return this.characterSheet().traits;
-    }
-    return this.characterSheet().traits.filter(t => !t.marked);
+    return boostableTraits(this.characterSheet(), this.levelUpOptions());
   }
 
   get experiences(): ExperienceDisplay[] {
