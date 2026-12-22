@@ -22,7 +22,7 @@ describe('levelUpHeaderStats', () => {
   it('does not invent a score for armor the player cannot see', () => {
     const hidden = view(10, { armorRestricted: true });
 
-    expect(levelUpHeaderStats(preview(hidden, hidden))[1]).toEqual({ label: 'Armor', value: null });
+    expect(levelUpHeaderStats(preview(hidden, hidden))[1]).toEqual({ label: 'Armor', value: null, locked: true });
   });
 });
 

@@ -9,7 +9,7 @@ export function levelUpHeaderStats({ before, after }: LevelUpPreview): HeaderSta
 
   return [
     stat('Evasion', view => view.evasion),
-    before.armorRestricted ? { label: 'Armor', value: null } : stat('Armor', view => view.armorScore),
+    before.armorRestricted ? { label: 'Armor', value: null, locked: true } : stat('Armor', view => view.armorScore),
     stat('HP', view => view.hitPointMax),
     stat('Stress', view => view.stressMax),
     stat('Prof', view => view.proficiency),

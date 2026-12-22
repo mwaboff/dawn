@@ -46,6 +46,16 @@ describe('FlowHeader', () => {
 
   it('shows an empty shield for a number that is not known', () => {
     expect(el().querySelector('.shield--empty')).toBeTruthy();
+    expect(el().querySelector('app-lock-icon')).toBeNull();
+    expect(text('.shield__value')).toBe('Not known');
+  });
+
+  it('draws a lock, not an empty shield, for a number the player has no access to', () => {
+    host.stats.set([{ label: 'Armor', value: null, locked: true }]);
+    fixture.detectChanges();
+
+    expect(el().querySelector('.shield--empty')).toBeNull();
+    expect(el().querySelector('.shield__value--locked app-lock-icon')?.getAttribute('aria-hidden')).toBe('true');
     expect(text('.shield__value')).toBe('Not known');
   });
 

@@ -1,5 +1,8 @@
 <ng-template #number let-stat>
   @if (stat.value === null) {
+    @if (stat.locked) {
+      <app-lock-icon aria-hidden="true" />
+    }
     <span class="sr-only">Not known</span>
   } @else {
     <span>{{ stat.value }}</span>
@@ -48,9 +51,9 @@
       <dd class="level-badge__value"><ng-container [ngTemplateOutlet]="number" [ngTemplateOutletContext]="{ $implicit: level() }" /></dd>
     </div>
     @for (stat of stats(); track stat.label) {
-      <div class="shield" [class.shield--empty]="stat.value === null">
+      <div class="shield" [class.shield--empty]="stat.value === null && !stat.locked">
         <dt class="shield__label">{{ stat.label }}</dt>
-        <dd class="shield__value"><ng-container [ngTemplateOutlet]="number" [ngTemplateOutletContext]="{ $implicit: stat }" /></dd>
+        <dd class="shield__value" [class.shield__value--locked]="stat.locked"><ng-container [ngTemplateOutlet]="number" [ngTemplateOutletContext]="{ $implicit: stat }" /></dd>
       </div>
     }
   </dl>

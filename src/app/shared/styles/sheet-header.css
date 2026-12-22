@@ -28,6 +28,9 @@
 .shield__value-row { display: inline-flex; align-items: center; gap: .1rem; }
 .shield__value { font-size: 1.5rem; font-weight: 900; color: var(--color-parchment); line-height: 1.1; }
 .shield__value--modified { color: var(--color-accent); }
+/* The equipped armor is one the viewer has no access to, so its number is hidden, not zero. */
+.shield__value--locked { display: inline-flex; align-items: center; justify-content: center; color: var(--color-parchment); opacity: .55; }
+.shield__value--locked app-lock-icon { width: 1.4rem; height: 1.4rem; }
 
 @media (max-width: 768px) {
   .sheet-header { flex-direction: column; gap: var(--space-5); align-items: flex-start; }

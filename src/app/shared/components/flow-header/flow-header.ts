@@ -1,10 +1,14 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 
+import { LockIcon } from '../lock-icon/lock-icon';
+
 export interface HeaderStat {
   label: string;
-  /** Null until the player's choices settle it, or when the sheet hides it. */
+  /** Null until the player's choices settle it, or when it is `locked`. */
   value: number | null;
+  /** Hidden because the player has no access to what it comes from. Drawn as a lock, like the sheet. */
+  locked?: boolean;
   /** What it becomes, when the choices on this page change it. */
   next?: number;
 }
@@ -21,7 +25,7 @@ export interface HeaderClass {
  */
 @Component({
   selector: 'app-flow-header',
-  imports: [NgTemplateOutlet],
+  imports: [NgTemplateOutlet, LockIcon],
   templateUrl: './flow-header.html',
   styleUrls: ['../../styles/sheet-header.css', './flow-header.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
