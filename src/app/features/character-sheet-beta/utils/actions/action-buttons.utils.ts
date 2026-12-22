@@ -1,0 +1,161 @@
+import { FeatureActionResponse } from '../../../../shared/models/feature-action-api.model';
+import { AdvantageState } from '../../../../shared/models/dice-roller.model';
+import {
+  ActionButton,
+  ActionGroup,
+  ActionSheet,
+  ActionSource,
+  ActionSwitch,
+  ActionUses,
+} from '../../models/card-action.model';
+import {
+  ButtonSteps,
+  ResourceStep,
+  amountMeaning,
+  buttonSteps,
+  isDualityRoll,
+  isPayment,
+  isResourceStep,
+  knownAmount,
+} from './action-steps.utils';
+import { buttonText, needsText, nothingToRestoreText, usedUpText, usesText } from './action-text.utils';
+import { amountQuestion, mostToChoose } from './amount-question.utils';
+import { isInEffect, isUsedUp, savedState } from './action-state.utils';
+import { loadoutMet } from './loadout.utils';
+import { levelsOf, payable, restorable } from './pool.utils';
+
+/** What to draw for a feature, one group per action. Actions with nothing to show are left out. */
+export function actionGroups(source: ActionSource, sheet: ActionSheet): ActionGroup[] {
+  return source.actions
+    .filter(action => loadoutMet(action, sheet))
+    .map(action => toGroup(action, source, sheet))
+    .filter(group => group.buttons.length > 0 || group.uses || group.switch || group.advantage || group.choiceOpen);
+}
+
+function toGroup(action: FeatureActionResponse, source: ActionSource, sheet: ActionSheet): ActionGroup {
+  const buttons = buttonSteps(action);
+  const isOneTimeChoice = action.actionType === 'ONE_TIME_CHOICE';
+  return {
+    action,
+    label: action.label ?? null,
+    buttons: buttons.map((_, index) => toButton(action, buttons, index, source, sheet)),
+    uses: isOneTimeChoice ? null : toUses(action, source),
+    switch: hasSwitch(action) ? toSwitch(action, buttons, source) : null,
+    advantage: isInEffect(action, source) ? advantageOf(action) : null,
+    choiceOpen: isOneTimeChoice && !isUsedUp(action, source),
+  };
+}
+
+function toUses(action: FeatureActionResponse, source: ActionSource): ActionUses | null {
+  if (action.usesMax === undefined) return null;
+  return {
+    used: savedState(action, source).used,
+    max: action.usesMax,
+    label: usesText(action.usesMax, action.resetCadence),
+  };
+}
+
+/** A toggle that only places tokens has nothing to switch: the tokens show its state. */
+function hasSwitch(action: FeatureActionResponse): boolean {
+  return action.actionType === 'TOGGLE'
+    && !action.steps.every(step => step.stepType === 'GAIN_RESOURCE' && step.resource === 'TOKEN');
+}
+
+function toSwitch(action: FeatureActionResponse, buttons: ButtonSteps[], source: ActionSource): ActionSwitch {
+  const marksUse = action.usesMax !== undefined && !buttons.some((_, index) => marksUseAt(action, buttons, index));
+  return {
+    on: savedState(action, source).active,
+    blocked: marksUse && isUsedUp(action, source) ? usedUpText(action.resetCadence) : null,
+    marksUse,
+  };
+}
+
+function advantageOf(action: FeatureActionResponse): AdvantageState | null {
+  const total = action.steps
+    .filter(step => step.modifier?.target === 'ADVANTAGE')
+    .reduce((sum, step) => sum + (step.modifier?.value ?? 0), 0);
+  if (total === 0) return null;
+  return total > 0 ? 'advantage' : 'disadvantage';
+}
+
+function toButton(
+  action: FeatureActionResponse,
+  buttons: ButtonSteps[],
+  index: number,
+  source: ActionSource,
+  sheet: ActionSheet,
+): ActionButton {
+  const steps = buttons[index];
+  const [step, next] = steps;
+  const change = steps.find(isResourceStep);
+  const usedUp = isUsedUp(action, source) && opensAt(buttons, 0, index);
+  return {
+    action,
+    steps,
+    kind: buttonKind(steps),
+    text: buttonText(steps, source, sheet),
+    orBefore: index > 0 && isOtherOption(buttons[index - 1], steps),
+    blocked: usedUp ? usedUpText(action.resetCadence) : change ? blockedText(change, source, sheet) : null,
+    question: amountQuestion(steps, source, sheet),
+    attackTraits: step.rollType === 'ATTACK' ? sheet.attackTraits : [],
+    allowsAdvantage: isDualityRoll(step),
+    needsHitPoint: change !== undefined && needsHitPoint(change, source, sheet),
+    needsRollTotal: amountMeaning(step)?.kind === 'dice'
+      || (next !== undefined && amountMeaning(next)?.kind === 'rollTotal'),
+    marksUse: marksUseAt(action, buttons, index),
+    switchesOn: hasSwitch(action) && !isDualityRoll(step),
+  };
+}
+
+function buttonKind(steps: ButtonSteps): ActionButton['kind'] {
+  const change = steps.find(isResourceStep);
+  if (change) return isPayment(change) ? 'cost' : 'gain';
+  return steps[0].stepType === 'DAMAGE' ? 'damage' : 'roll';
+}
+
+/** True when the two buttons are different options of the same choice. */
+function isOtherOption([a]: ButtonSteps, [b]: ButtonSteps): boolean {
+  return b.choiceGroup !== undefined && a.choiceGroup === b.choiceGroup && a.choiceOption !== b.choiceOption;
+}
+
+/** True for the button at `start` and, if that opens a choice, for the first button of each other option. */
+function opensAt(buttons: ButtonSteps[], start: number, index: number): boolean {
+  if (index <= start) return index === start;
+  return start >= 0
+    && isOtherOption(buttons[start], buttons[index])
+    && isOtherOption(buttons[index - 1], buttons[index]);
+}
+
+/**
+ * A limited use is spent by the action's first button. When only a success or a failure spends it,
+ * the roll can't know that yet, so the first button after the roll spends it instead.
+ */
+function marksUseAt(action: FeatureActionResponse, buttons: ButtonSteps[], index: number): boolean {
+  if (action.usesMax === undefined) return false;
+  const start = action.consumesUseOn ? buttons.findIndex(([step]) => !isDualityRoll(step)) : 0;
+  return opensAt(buttons, start, index);
+}
+
+/** The least a press takes. A chosen amount and the tokens on a card start at 1. */
+function leastNeeded(step: ResourceStep, source: ActionSource, sheet: ActionSheet): number {
+  return Math.max(1, knownAmount(step, source, sheet) ?? 1);
+}
+
+function needsHitPoint(step: ResourceStep, source: ActionSource, sheet: ActionSheet): boolean {
+  return step.resource === 'STRESS' && isPayment(step)
+    && payable('STRESS', levelsOf(source, sheet), sheet) < leastNeeded(step, source, sheet);
+}
+
+/** Why the character can't pay, or has nothing to gain or clear. */
+function blockedText(step: ResourceStep, source: ActionSource, sheet: ActionSheet): string | null {
+  const levels = levelsOf(source, sheet);
+  if (!isPayment(step)) {
+    const isFull = restorable(step.resource, levels, sheet) === 0 || mostToChoose(step, source, sheet) === 0;
+    return isFull ? nothingToRestoreText(step.resource, source.tokens) : null;
+  }
+  if (needsHitPoint(step, source, sheet)) {
+    return payable('HIT_POINT', levels, sheet) > 0 ? null : 'No free Stress or HP';
+  }
+  const needed = leastNeeded(step, source, sheet);
+  return payable(step.resource, levels, sheet) < needed ? needsText(needed, step.resource) : null;
+}

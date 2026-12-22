@@ -43,7 +43,7 @@ function formatEnumLabel(s: string): string {
  * choice (e.g. Shadowblade's "Otherworldly" feature), so it is shown as "Phy/Mag" — never
  * combined damage.
  */
-function formatDamageTypeAbbreviation(damageType: string | undefined | null): string {
+export function formatDamageTypeAbbreviation(damageType: string | undefined | null): string {
   switch (damageType?.toUpperCase()) {
     case 'PHYSICAL':
       return 'Phy';

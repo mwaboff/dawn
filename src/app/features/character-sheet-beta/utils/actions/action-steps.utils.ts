@@ -1,0 +1,90 @@
+import {
+  FeatureActionResponse,
+  FeatureActionStepResponse,
+  StepDamageResponse,
+} from '../../../../shared/models/feature-action-api.model';
+import { DiceType } from '../../../../shared/models/dice-roller.model';
+import { ActionSheet, ActionSource } from '../../models/card-action.model';
+import { AmountMeaning, modifierPerDie, readAmountText } from './amount-text.utils';
+import { Pool, isHeld, isPool } from './pool.utils';
+
+/** A step that changes one of the character's own resources. */
+export type ResourceStep = FeatureActionStepResponse & { readonly resource: Pool };
+
+/** The steps one button carries out. */
+export type ButtonSteps = readonly FeatureActionStepResponse[];
+
+const RESOURCE_STEP_TYPES = ['SPEND_RESOURCE', 'GAIN_RESOURCE', 'CLEAR_RESOURCE'];
+
+export function isResourceStep(step: FeatureActionStepResponse): step is ResourceStep {
+  return RESOURCE_STEP_TYPES.includes(step.stepType) && step.payer === 'SELF' && isPool(step.resource);
+}
+
+/** True when the step uses something up. Clearing tokens takes them off the card, so it does. */
+export function isPayment(step: ResourceStep): boolean {
+  return step.stepType === 'SPEND_RESOURCE' || (step.stepType === 'CLEAR_RESOURCE' && isHeld(step.resource));
+}
+
+/** True for tokens on the card, and for the ticks of a countdown, which are kept there too. */
+export function isTokenStep({ resource }: FeatureActionStepResponse): boolean {
+  return resource === 'TOKEN' || resource === 'COUNTDOWN_TICK';
+}
+
+/** An action or reaction roll, which can succeed or fail. */
+export function isDualityRoll(step: FeatureActionStepResponse): boolean {
+  return step.stepType === 'ROLL' && step.rollType !== 'FLAT';
+}
+
+/** What the step's printed amount refers to, or null when it is a plain number. */
+export function amountMeaning(step: FeatureActionStepResponse): AmountMeaning | null {
+  const text = step.amountExpression ?? step.damage?.diceCountExpression;
+  return text ? readAmountText(text) : null;
+}
+
+/** The step's amount or number of dice, or null when the player or a roll decides it. */
+export function knownAmount(step: FeatureActionStepResponse, source: ActionSource, sheet: ActionSheet): number | null {
+  const meaning = amountMeaning(step);
+  if (meaning) return meaning.kind === 'cardTokens' ? source.tokens : null;
+  return isResourceStep(step) ? (step.amount ?? 1) : (step.damage?.diceCount ?? sheet.proficiency);
+}
+
+export interface DicePool {
+  readonly type: DiceType;
+  readonly count: number;
+  readonly modifier: number;
+}
+
+export function dicePool(damage: StepDamageResponse, count: number): DicePool {
+  return {
+    type: damage.diceType.toLowerCase() as DiceType,
+    count,
+    modifier: damage.modifier ?? modifierPerDie(damage.modifierExpression ?? '') * count,
+  };
+}
+
+/** The steps of each button, in order. Steps that would do nothing when pressed have no button. */
+export function buttonSteps(action: FeatureActionResponse): ButtonSteps[] {
+  const buttons: FeatureActionStepResponse[][] = [];
+  for (const step of action.steps.filter(hasButton)) {
+    const previous = buttons.at(-1);
+    if (previous?.length === 1 && takesAmountFrom(previous[0], step)) previous.push(step);
+    else buttons.push([step]);
+  }
+  return buttons;
+}
+
+function hasButton(step: FeatureActionStepResponse): boolean {
+  if (!step.rendersChip) return false;
+  const rolls = step.stepType === 'ROLL' || step.stepType === 'DAMAGE';
+  return rolls ? step.roller === 'SELF' : isResourceStep(step);
+}
+
+/** True when `step` has no number of its own, only the one the step before it settles. */
+function takesAmountFrom(previous: FeatureActionStepResponse, step: FeatureActionStepResponse): boolean {
+  switch (amountMeaning(step)?.kind) {
+    case 'spent': return isResourceStep(previous) && isPayment(previous) && amountMeaning(previous) !== null;
+    case 'rollTotal': return previous.rollType === 'FLAT';
+    case 'cardTokens': return amountMeaning(previous)?.kind === 'cardTokens';
+    default: return false;
+  }
+}

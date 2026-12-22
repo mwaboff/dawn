@@ -1,0 +1,92 @@
+import { FeatureActionResponse, FeatureActionState } from '../../../../shared/models/feature-action-api.model';
+import { CharacterSheetResponse } from '../../../create-character/models/character-sheet-api.model';
+import { ActionSource, SheetUpdate } from '../../models/card-action.model';
+import { isTokenStep } from './action-steps.utils';
+import { MAX_TOKENS } from './pool.utils';
+
+type StateValues = Pick<FeatureActionState, 'used' | 'active'>;
+
+export function savedState(action: FeatureActionResponse, source: ActionSource): StateValues {
+  return source.states.find(state => state.actionId === action.id) ?? { used: 0, active: false };
+}
+
+export function isUsedUp(action: FeatureActionResponse, source: ActionSource): boolean {
+  return action.usesMax !== undefined && savedState(action, source).used >= action.usesMax;
+}
+
+/** True for a standing effect: always there, or switched on. */
+export function isInEffect(action: FeatureActionResponse, source: ActionSource): boolean {
+  return action.actionType === 'PASSIVE' || (action.actionType === 'TOGGLE' && savedState(action, source).active);
+}
+
+/** Saves `change` for one action. Sends only the values the API accepts for that kind of action. */
+export function stateUpdate(
+  action: FeatureActionResponse,
+  source: ActionSource,
+  change: Partial<StateValues>,
+): SheetUpdate {
+  const saved = savedState(action, source);
+  const { used, active } = { ...saved, ...change };
+  if (used === saved.used && active === saved.active) return {};
+  return {
+    featureActionStates: [{
+      cardId: source.cardId,
+      actionId: action.id,
+      ...(action.usesMax !== undefined && { used }),
+      ...(action.actionType === 'TOGGLE' && { active }),
+    }],
+  };
+}
+
+/** Sets how many uses are spent, for a player correcting the count. */
+export function usesUpdate(action: FeatureActionResponse, source: ActionSource, used: number): SheetUpdate {
+  return stateUpdate(action, source, { used: clamp(used, action.usesMax ?? 0) });
+}
+
+/** True when the card needs a token counter. A countdown uses the same one. */
+export function tracksTokens(source: ActionSource): boolean {
+  return source.tokens > 0 || source.actions.some(action => action.steps.some(isTokenStep));
+}
+
+export function tokensUpdate(source: ActionSource, tokens: number): SheetUpdate {
+  return { cardTokens: [{ cardId: source.cardId, tokens: clamp(tokens, MAX_TOKENS) }] };
+}
+
+function clamp(value: number, max: number): number {
+  return Math.min(max, Math.max(0, value));
+}
+
+/** Joins the updates of several cards into one request. */
+export function mergeUpdates(updates: readonly SheetUpdate[]): SheetUpdate {
+  const featureActionStates = updates.flatMap(update => update.featureActionStates ?? []);
+  const cardTokens = updates.flatMap(update => update.cardTokens ?? []);
+  return {
+    ...(featureActionStates.length > 0 && { featureActionStates }),
+    ...(cardTokens.length > 0 && { cardTokens }),
+  };
+}
+
+/** The sheet as it will be once `update` is saved: listed entries replaced, the others kept. */
+export function applyUpdate(raw: CharacterSheetResponse, update: SheetUpdate): CharacterSheetResponse {
+  const { featureActionStates = [], cardTokens = [], ...resources } = update;
+  const states = raw.featureActionStates ?? [];
+  const tokens = raw.cardTokens ?? [];
+  const isFor = (a: { cardId: number; actionId: number }) => (b: { cardId: number; actionId: number }) =>
+    a.cardId === b.cardId && a.actionId === b.actionId;
+
+  return {
+    ...raw,
+    ...resources,
+    featureActionStates: [
+      ...states.filter(state => !featureActionStates.some(isFor(state))),
+      ...featureActionStates.map(entry => ({
+        ...(states.find(isFor(entry)) ?? { used: 0, active: false }),
+        ...entry,
+      })),
+    ],
+    cardTokens: [
+      ...tokens.filter(({ cardId }) => !cardTokens.some(entry => entry.cardId === cardId)),
+      ...cardTokens,
+    ],
+  };
+}
