@@ -32,6 +32,10 @@ export class CharacterSheetService {
     );
   }
 
+  deleteExperience(id: number): Observable<void> {
+    return this.http.delete<void>(`${environment.apiUrl}/dh/experiences/${id}`, { withCredentials: true });
+  }
+
   getCharacterSheet(id: number, expand?: string[]): Observable<CharacterSheetResponse> {
     let params = new HttpParams();
     if (expand?.length) {

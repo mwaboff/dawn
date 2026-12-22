@@ -1,6 +1,6 @@
 import { Component, OnInit, ChangeDetectionStrategy, inject, signal, computed } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
-import { forkJoin, of, switchMap, tap, map, Observable } from 'rxjs';
+import { concat, forkJoin, of, switchMap, tap, map, toArray, Observable } from 'rxjs';
 
 import { CharacterSheetService } from '../../core/services/character-sheet.service';
 import { AuthService } from '../../core/services/auth.service';
@@ -37,8 +37,9 @@ import { mapMartialStanceToCardData } from '../../shared/mappers/martial-stance.
 import { hasMartialStances } from '../character-sheet/utils/martial-stance-access.utils';
 import { hasCompanionFeature } from '../character-sheet/utils/companion-access.utils';
 import { tierForLevel } from '../../shared/utils/tier.utils';
-import { CompanionApiResponse } from '../../shared/models/companion-api.model';
-import { isExperienceComplete } from '../../shared/models/experience.model';
+import { CompanionApiResponse, CreateCompanionRequest, UpdateCompanionRequest } from '../../shared/models/companion-api.model';
+import { Experience, isExperienceComplete } from '../../shared/models/experience.model';
+import { COMPANION_FORM_DEFAULTS } from '../character-sheet/components/companion-panel/components/companion-form-modal/companion-form.schema';
 import { COMPANION_TRAINING_LABELS } from '../character-sheet/components/companion-panel/components/companion-training-list/companion-training-list.model';
 
 import { LevelUpTabNav } from './components/level-up-tab-nav/level-up-tab-nav';
@@ -51,6 +52,14 @@ import { TrainingStep } from './components/training-step/training-step';
 import { DomainCardStep } from './components/domain-card-step/domain-card-step';
 import { DomainTradeStep, TradeRow } from './components/domain-trade-step/domain-trade-step';
 import { LevelUpReview, CompanionReviewEntry } from './components/level-up-review/level-up-review';
+
+type SavedExperience = Experience & { id: number };
+
+interface SavedCompanion {
+  id: number;
+  payload: CreateCompanionRequest;
+  experiences: SavedExperience[];
+}
 
 @Component({
   selector: 'app-level-up',
@@ -110,14 +119,12 @@ export class LevelUp implements OnInit {
    */
   private readonly levelUpCompleted = signal(false);
   /**
-   * Set once a brand-new companion has been created (phase 0, BEFORE the level-up call, since its
-   * id must be sent inside the level-up request as `newCompanionId`). Guards against a double
-   * create on retry: `resolveCompanionId` skips the create call entirely once this is set, the
-   * same way `levelUpCompleted` guards phase 1. Restoring an existing companion needs no such
-   * guard -- there is no create call to repeat, the backend restores it as part of applying the
-   * level-up request itself.
+   * What the server already holds of a brand-new companion, which has to be saved BEFORE the
+   * level-up call because its id is sent inside that request as `newCompanionId`. A retry compares
+   * the draft with this and sends only the differences. Restoring needs no such record: the
+   * backend restores the companion as part of the level-up request itself.
    */
-  private readonly companionCreatedId = signal<number | null>(null);
+  private readonly savedCompanion = signal<SavedCompanion | null>(null);
   /**
    * Holds the player on Review while a submit is running, and after the level-up itself is saved:
    * from then on only the stance save can be retried, so changing another step would look like it
@@ -610,11 +617,12 @@ export class LevelUp implements OnInit {
     this.submitError.set(null);
 
     // Phase 0: resolve `newCompanionId` before the level-up call itself, since a brand-new
-    // companion's id must be sent INSIDE that request. Guarded independently of `levelUpCompleted`
-    // (see `companionCreatedId`) so a retry after a later phase's failure never creates a second
-    // companion.
+    // companion's id must be sent INSIDE that request. See `savedCompanion` for how a retry
+    // avoids creating a second companion.
+    let companionReady = false;
     this.resolveCompanionId().pipe(
       switchMap(newCompanionId => {
+        companionReady = true;
         const request = assembleLevelUpRequest({
           advancements,
           newExperienceDescription: this.isTierTransition() ? this.newExperienceDescription() : undefined,
@@ -653,9 +661,8 @@ export class LevelUp implements OnInit {
           ? (err.error as { message?: string } | undefined)?.message
           : undefined;
 
-        const selection = this.companionSelection();
-        if (selection?.mode === 'create' && this.companionCreatedId() == null) {
-          this.submitError.set(message ?? 'Failed to create your companion. Submit again to retry.');
+        if (!companionReady) {
+          this.submitError.set(message ?? 'Failed to save your companion. Submit again to retry.');
           return;
         }
 
@@ -669,36 +676,76 @@ export class LevelUp implements OnInit {
   }
 
   /**
-   * Resolves the id to send as `LevelUpRequest.newCompanionId`. Restoring is a no-op here (the
-   * backend restores the soft-deleted companion as part of applying the level-up request itself);
-   * creating POSTs the new companion (and its initial Experiences, best-effort, mirroring
-   * `character-sheet.ts`'s `createCompanionExperiences`) exactly once, skipping the call entirely
-   * on retry once `companionCreatedId` is set.
+   * Resolves the id to send as `LevelUpRequest.newCompanionId`, first bringing a new companion on
+   * the server in line with the current draft. A restored companion needs no call of its own.
    */
   private resolveCompanionId(): Observable<number | undefined> {
     const selection = this.companionSelection();
     if (!selection) return of(undefined);
     if (selection.mode === 'restore') return of(selection.companionId);
 
-    const createdId = this.companionCreatedId();
-    if (createdId != null) return of(createdId);
-
-    return this.companionService.createCompanion(selection.draft.payload).pipe(
-      switchMap(created => {
-        this.companionCreatedId.set(created.id);
-        const completeExperiences = selection.draft.experiences.filter(isExperienceComplete);
-        if (completeExperiences.length === 0) return of(created.id);
-        return forkJoin(
-          completeExperiences.map(exp =>
-            this.characterSheetService.createExperience({
-              companionId: created.id,
-              description: exp.name,
-              modifier: exp.modifier!,
-            }),
-          ),
-        ).pipe(map(() => created.id));
-      }),
+    const { payload, experiences } = selection.draft;
+    return this.saveCompanion(payload).pipe(
+      switchMap(id => this.saveCompanionExperiences(id, experiences.filter(isExperienceComplete)).pipe(map(() => id))),
     );
+  }
+
+  private saveCompanion(payload: CreateCompanionRequest): Observable<number> {
+    const saved = this.savedCompanion();
+    if (!saved) {
+      return this.companionService.createCompanion(payload).pipe(
+        tap(created => this.savedCompanion.set({ id: created.id, payload, experiences: [] })),
+        map(created => created.id),
+      );
+    }
+    if (saved.payload === payload) return of(saved.id);
+
+    // An update leaves omitted fields as they were, so fields cleared in the new draft are spelled out.
+    const update: UpdateCompanionRequest = {
+      name: payload.name,
+      description: payload.description ?? '',
+      evasion: payload.evasion ?? (COMPANION_FORM_DEFAULTS['evasion'] as number),
+      attackName: payload.attackName,
+      attackRange: payload.attackRange,
+      damageDice: payload.damageDice,
+      damageType: payload.damageType,
+      stressMax: payload.stressMax ?? (COMPANION_FORM_DEFAULTS['stressMax'] as number),
+    };
+    return this.companionService.updateCompanion(saved.id, update).pipe(
+      tap(() => this.savedCompanion.update(current => current && { ...current, payload })),
+      map(() => saved.id),
+    );
+  }
+
+  /**
+   * Removes saved Experiences the draft no longer has and adds the missing ones. The calls run one
+   * at a time and each is recorded as it succeeds: running them together would cancel the others
+   * on the first failure, losing track of what the server had already saved.
+   */
+  private saveCompanionExperiences(companionId: number, wanted: Experience[]): Observable<unknown> {
+    const missing = [...wanted];
+    const removed = (this.savedCompanion()?.experiences ?? []).filter(saved => {
+      const match = missing.findIndex(e => e.name === saved.name && e.modifier === saved.modifier);
+      if (match >= 0) missing.splice(match, 1);
+      return match < 0;
+    });
+
+    return concat(
+      ...removed.map(experience => this.characterSheetService.deleteExperience(experience.id).pipe(
+        tap(() => this.updateSavedExperiences(list => list.filter(e => e.id !== experience.id))),
+      )),
+      ...missing.map(experience => this.characterSheetService.createExperience({
+        companionId,
+        description: experience.name,
+        modifier: experience.modifier!,
+      }).pipe(
+        tap(created => this.updateSavedExperiences(list => [...list, { ...experience, id: created.id }])),
+      )),
+    ).pipe(toArray<unknown>());
+  }
+
+  private updateSavedExperiences(change: (saved: SavedExperience[]) => SavedExperience[]): void {
+    this.savedCompanion.update(current => current && { ...current, experiences: change(current.experiences) });
   }
 
   /**
