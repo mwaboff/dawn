@@ -1,3 +1,15 @@
+@if (sheetLayout() === 'beta') {
+  <app-advancement-tray
+    [picks]="picks()"
+    [availableAdvancements]="availableAdvancements()"
+    [characterSheet]="characterSheet()"
+    [levelUpOptions]="levelUpOptions()"
+    [newExperienceDescription]="newExperienceDescription()"
+    (added)="addChoice($event)"
+    (removed)="removePick($event)"
+    (configured)="configurePick($event.key, $event.choice)"
+  />
+} @else {
 <div class="advancements-step">
   <p class="step-instruction">Choose {{ advancementSlots }} advancements ({{ usedSlots() }}/{{ advancementSlots }})</p>
 
@@ -67,3 +79,4 @@
     }
   </div>
 </div>
+}

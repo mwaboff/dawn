@@ -56,6 +56,54 @@
   color: var(--color-accent);
 }
 
+/* An entry with a fact about it and a Remove link: columns that line up from one entry to the next,
+   and on a phone the fact drops under the name. */
+.flow-tray__row--facts {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+}
+
+.flow-tray__row--facts .flow-tray__detail {
+  grid-area: 2 / 1 / auto / -1;
+}
+
+@media (min-width: 641px) {
+  .flow-tray__row--facts {
+    grid-template-columns: 14rem minmax(0, 1fr) auto;
+  }
+
+  .flow-tray__row--facts .flow-tray__detail {
+    grid-area: 1 / 2;
+  }
+
+  .flow-tray__row--facts .flow-tray__remove {
+    grid-column: 3;
+  }
+}
+
+.flow-tray__detail {
+  font-size: var(--text-sm);
+  color: var(--color-parchment-a70);
+  font-variant-numeric: tabular-nums;
+}
+
+.flow-tray__remove {
+  padding: var(--space-1) var(--space-2);
+  border: 0;
+  background: transparent;
+  color: var(--color-parchment-a70);
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
+  cursor: pointer;
+}
+
+.flow-tray__remove:hover {
+  color: var(--color-error-text-on-dark);
+}
+
 /* An unfilled slot is an outline of the entry that will sit there, not an empty gap. */
 .flow-tray__hollow {
   margin: 0;
@@ -159,4 +207,12 @@
 .flow-catalogue__add[aria-disabled='true'] {
   opacity: 0.55;
   cursor: not-allowed;
+}
+
+/* While the multiclass domain chooser is pinned above the footer, keeps whatever the keyboard reaches
+   clear of it and of the navbar. On the page itself, because browsers ignore `scroll-margin` on a
+   control that already counts as on screen. Off while the player is in the chooser, which sits inside
+   the padded strip: choosing a domain would otherwise scroll the list behind it. */
+html:has(.domain-choice--bar):not(:has(.domain-choice--bar:is(:hover, :focus-within))) {
+  scroll-padding-block: calc(var(--nav-height) + 1rem) calc(var(--flow-footer-height, 0px) + 7rem);
 }

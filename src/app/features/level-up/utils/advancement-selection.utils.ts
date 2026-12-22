@@ -28,6 +28,11 @@ export function canAddAdvancement(
   return !choices.some(c => option.mutuallyExclusiveWith.includes(c.type));
 }
 
+/** Whether picking an option leaves the player something more to choose in this step. */
+export function needsConfiguration(type: AdvancementType): boolean {
+  return !isChoiceConfigured({ type });
+}
+
 /** Whether a choice has everything it needs, looked at on its own. */
 export function isChoiceConfigured(choice: AdvancementChoice): boolean {
   switch (choice.type) {

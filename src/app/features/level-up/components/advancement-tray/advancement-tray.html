@@ -1,0 +1,83 @@
+<section class="flow-tray" aria-labelledby="advancement-tray-title">
+  <div class="flow-tray__head">
+    <h3 #trayTitle class="flow-tray__title" id="advancement-tray-title" tabindex="-1">Your advancements</h3>
+    <span class="flow-tray__count" aria-live="polite">{{ usedSlots() }} of {{ slots }} slots used</span>
+  </div>
+
+  @for (entry of entries(); track entry.key) {
+    <div class="flow-tray__entry" [class.entry--both-slots]="entry.option.cost === slots">
+      <div class="flow-tray__row flow-tray__row--facts">
+        <h4 #entryName class="flow-tray__name" tabindex="-1">{{ entry.label }}</h4>
+        @if (entry.detail) {
+          <span class="flow-tray__detail">{{ entry.detail }}</span>
+        }
+        <button type="button" class="flow-tray__remove" [attr.aria-label]="'Remove ' + entry.label"
+          (click)="onRemove(entry.key)">Remove</button>
+      </div>
+      @if (needsConfig(entry.option.type)) {
+        <app-advancement-config class="entry__config"
+          [advancement]="entry.option"
+          [characterSheet]="characterSheet()"
+          [levelUpOptions]="levelUpOptions()"
+          [initialChoice]="entry.choice"
+          [newExperienceDescription]="newExperienceDescription()"
+          [excludedTraits]="entry.excludedTraits"
+          [earlierUpgrades]="entry.earlierUpgrades"
+          (configChanged)="configured.emit({ key: entry.key, choice: $event })"
+        />
+      }
+    </div>
+  }
+
+  @for (slot of emptySlots(); track slot) {
+    <p class="flow-tray__hollow" aria-hidden="true">
+      {{ entries().length > 0 ? 'Choose one more advancement' : 'Choose an advancement' }}
+    </p>
+  }
+</section>
+
+<h3 class="sr-only">Options</h3>
+<p class="catalogue-hint" id="advancement-hint">{{ catalogueHint() }}</p>
+<ul class="flow-catalogue">
+  @for (row of catalogue(); track row.option.type) {
+    <li class="flow-catalogue__row">
+      <div class="flow-catalogue__body">
+        <span class="row-title">
+          <span class="flow-catalogue__name">{{ row.label }}</span>
+          @if (row.option.cost === slots) {
+            <span class="row-tag">{{ slots }} slots</span>
+          }
+          @if (row.chosen) {
+            <span class="row-tag row-tag--chosen">Chosen</span>
+          }
+        </span>
+        <span class="flow-catalogue__text" [innerHTML]="row.option.description | formatText"></span>
+        @if (row.reason; as reason) {
+          <span class="row-reason" [id]="'advancement-reason-' + row.option.type">{{ reason }}</span>
+        }
+      </div>
+      <span class="row-left">{{ row.left }} left</span>
+      <button type="button" class="flow-catalogue__add"
+        [attr.aria-label]="'Add ' + row.label"
+        [attr.aria-disabled]="row.blocked || null"
+        [attr.aria-describedby]="row.reason ? 'advancement-reason-' + row.option.type : (row.blocked ? 'advancement-hint' : null)"
+        (click)="onAdd(row)">+</button>
+    </li>
+  }
+</ul>
+
+@if (unavailable().length > 0) {
+  <section class="unavailable" aria-labelledby="advancement-unavailable-title">
+    <h3 class="flow-tray__title" id="advancement-unavailable-title">Not available this level</h3>
+    <ul class="flow-catalogue">
+      @for (row of unavailable(); track row.type) {
+        <li class="flow-catalogue__row">
+          <div class="flow-catalogue__body">
+            <span class="flow-catalogue__name">{{ row.label }}</span>
+            <span class="flow-catalogue__text">{{ row.reason }}</span>
+          </div>
+        </li>
+      }
+    </ul>
+  </section>
+}

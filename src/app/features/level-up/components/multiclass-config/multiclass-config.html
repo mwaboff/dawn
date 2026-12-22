@@ -1,5 +1,13 @@
+<ng-template #levelNote>
+  <p class="domain-choice__note">Cards from this domain are limited to half your level, rounded up. That is level {{ domainLevelCap() }} right now.</p>
+</ng-template>
+
 <div class="config-section">
   <p class="config-hint">Choose a Foundation card from a new class, then one of that class's domains.</p>
+  @if (isBeta()) {
+    <ng-container [ngTemplateOutlet]="levelNote" />
+    <p class="sr-only" aria-live="polite">{{ domainStatus() }}</p>
+  }
 
   @if (loading() || error()) {
     <app-card-selection-grid [cards]="[]" [loading]="loading()" [error]="error()" [skeletonCount]="3" />
@@ -16,7 +24,7 @@
       </div>
     }
 
-    @if (sheetLayout() === 'beta') {
+    @if (isBeta()) {
       <div [appCardSurface]="'dark-capable'">
         <app-subclass-path-selector
           [cards]="filteredCards()"
@@ -36,11 +44,11 @@
       />
     }
 
-    @if (selectedCard(); as card) {
-      <div class="domain-choice" aria-live="polite">
+    @if (selectedCard()) {
+      <div class="domain-choice" [class.domain-choice--bar]="isBeta()" [attr.aria-live]="isBeta() ? null : 'polite'">
         @if (domainOptions().length > 1) {
           <fieldset class="domain-choice__options">
-            <legend class="domain-choice__title">Choose a domain from {{ card.metadata?.['associatedClassName'] }}</legend>
+            <legend class="domain-choice__title">{{ domainPrompt() }}</legend>
             @for (domain of domainOptions(); track domain.id) {
               <label class="domain-option" [class.selected]="domain.id === selectedDomainId()">
                 <input type="radio" name="multiclass-domain" [value]="domain.id"
@@ -53,10 +61,10 @@
         } @else if (selectedDomainName(); as domainName) {
           <p class="domain-choice__title">Your new domain is {{ domainName }}</p>
         } @else {
-          <p class="domain-choice__title">You already have every domain this class offers. Choose another class.</p>
+          <p class="domain-choice__title">{{ noNewDomain }}</p>
         }
-        @if (domainOptions().length > 0) {
-          <p class="domain-choice__note">Cards from this domain are limited to half your level, rounded up. That is level {{ domainLevelCap() }} right now.</p>
+        @if (!isBeta() && domainOptions().length > 0) {
+          <ng-container [ngTemplateOutlet]="levelNote" />
         }
       </div>
     }

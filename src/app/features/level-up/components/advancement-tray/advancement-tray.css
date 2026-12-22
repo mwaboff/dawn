@@ -1,0 +1,20 @@
+:host { display: block; font-family: var(--font-body); }
+
+/* As tall as the two one-slot entries it stands in for. */
+.entry--both-slots { min-height: 6rem; }
+/* A full-width row would put a trait's name and its value at opposite edges of the page. */
+.entry__config { display: block; margin-top: var(--space-5); --choice-columns: repeat(auto-fit, minmax(16rem, 1fr)); }
+
+.catalogue-hint { margin: 0 0 var(--space-3); font-size: var(--text-sm); color: var(--color-parchment-a70); }
+
+.row-title { display: flex; align-items: baseline; flex-wrap: wrap; gap: var(--space-1) var(--space-3); }
+.row-tag { font-size: var(--text-xs); color: var(--color-parchment-a70); }
+.row-tag--chosen { font-weight: 600; color: var(--color-accent); }
+.row-reason { font-size: var(--text-sm); line-height: 1.5; color: var(--color-parchment); }
+.row-left {
+  flex: 0 0 auto; line-height: 2rem;
+  font-size: var(--text-sm); font-variant-numeric: tabular-nums; color: var(--color-parchment-a70);
+}
+
+.unavailable { margin-top: var(--space-11); }
+.unavailable .flow-tray__title { margin-bottom: var(--space-3); }

@@ -7,6 +7,8 @@ import { AvailableAdvancement, AdvancementChoice, LevelUpOptionsResponse } from 
 import { CharacterSheetView } from '../../../character-sheet/models/character-sheet-view.model';
 import { SubclassService } from '../../../../shared/services/subclass.service';
 import { SubclassPathService } from '../../../../shared/services/subclass-path.service';
+import { FLOW_STEP } from '../../../../shared/models/flow-step.model';
+import { storeSheetLayout } from '../../../../shared/testing/sheet-layout.stub';
 
 const mockCharacterSheet: CharacterSheetView = {
   id: 1,
@@ -114,6 +116,8 @@ describe('AdvancementsStep', () => {
   const mockSubclassPathService = { getSubclassPaths: vi.fn().mockReturnValue(of([])) };
 
   beforeEach(async () => {
+    localStorage.clear();
+    storeSheetLayout('classic');
     await TestBed.configureTestingModule({
       imports: [TestHost],
       providers: [
@@ -696,5 +700,217 @@ describe('AdvancementsStep', () => {
       expect(tiles[1].classList.contains('disabled')).toBe(true);
       expect(tiles[2].classList.contains('disabled')).toBe(true);
     });
+  });
+});
+
+describe('AdvancementsStep in the beta layout', () => {
+  let fixture: ComponentFixture<TestHost>;
+  let host: TestHost;
+  let step: AdvancementsStep;
+  let el: HTMLElement;
+
+  const UPGRADE: AvailableAdvancement = {
+    type: 'UPGRADE_SUBCLASS', description: 'Next card', cost: 1, limitPerTier: 1, usedInTier: 0, remaining: 2,
+    mutuallyExclusiveWith: ['MULTICLASS'], unavailableReason: null,
+  };
+
+  function create(initial: AdvancementChoice[] = []): void {
+    fixture = TestBed.createComponent(TestHost);
+    host = fixture.componentInstance;
+    host.advancements.set([...sampleAdvancements, UPGRADE]);
+    host.initialAdvancements.set(initial);
+    fixture.detectChanges();
+    el = fixture.nativeElement as HTMLElement;
+    step = fixture.debugElement.children[0].componentInstance as AdvancementsStep;
+  }
+
+  const addButton = (label: string) => el.querySelector<HTMLButtonElement>(`button[aria-label="Add ${label}"]`)!;
+  const removeButtons = (label: string) => el.querySelectorAll<HTMLButtonElement>(`button[aria-label="Remove ${label}"]`);
+  const entries = () => Array.from(el.querySelectorAll('.flow-tray__entry'));
+  const types = () => step.selectedChoices().map(c => c.type);
+  const reasonFor = (label: string) => {
+    const id = addButton(label).getAttribute('aria-describedby');
+    return id ? el.querySelector(`#${id}`)?.textContent?.trim() : null;
+  };
+
+  function click(button: HTMLElement): void {
+    button.click();
+    fixture.detectChanges();
+  }
+
+  beforeEach(() => {
+    localStorage.clear();
+    storeSheetLayout('beta');
+    TestBed.configureTestingModule({
+      imports: [TestHost],
+      providers: [
+        { provide: SubclassService, useValue: { getSubclasses: () => of([]) } },
+        { provide: SubclassPathService, useValue: { getSubclassPaths: () => of([]) } },
+      ],
+    });
+  });
+
+  it('shows the tray instead of the classic tiles', () => {
+    create();
+    expect(el.querySelector('.flow-tray')).toBeTruthy();
+    expect(el.querySelector('.advancement-tile')).toBeNull();
+    expect(el.querySelectorAll('.flow-tray__hollow').length).toBe(2);
+  });
+
+  describe('slot rules', () => {
+    it.each(['Multiclass', 'Boost Proficiency'])('fills both slots with %s and refuses everything else', label => {
+      create();
+      click(addButton(label));
+      const before = types();
+
+      el.querySelectorAll<HTMLButtonElement>('.flow-catalogue__add').forEach(click);
+
+      expect(types()).toEqual(before);
+      expect(before.length).toBe(1);
+      expect(el.querySelector('.flow-tray__count')?.textContent).toBe('2 of 2 slots used');
+    });
+
+    it('refuses Multiclass after a subclass upgrade, and says why', () => {
+      create();
+      click(addButton('Upgrade Subclass'));
+      click(addButton('Multiclass'));
+
+      expect(types()).toEqual(['UPGRADE_SUBCLASS']);
+      expect(reasonFor('Multiclass')).toBe('Cannot be combined with Upgrade Subclass.');
+    });
+
+    it('refuses a subclass upgrade after Multiclass, and says why', () => {
+      create();
+      click(addButton('Multiclass'));
+      click(addButton('Upgrade Subclass'));
+
+      expect(types()).toEqual(['MULTICLASS']);
+      expect(reasonFor('Upgrade Subclass')).toBe('Cannot be combined with Multiclass.');
+    });
+
+    it('refuses a two-slot option once one slot is used, and names what to remove', () => {
+      create();
+      click(addButton('Boost HP Max'));
+      click(addButton('Multiclass'));
+
+      expect(types()).toEqual(['GAIN_HP']);
+      expect(reasonFor('Multiclass')).toBe('Needs both slots. Remove Boost HP Max to choose it.');
+    });
+
+    it('refuses a third advancement', () => {
+      create();
+      click(addButton('Boost HP Max'));
+      click(addButton('Boost HP Max'));
+      click(addButton('Boost Stress Max'));
+
+      expect(types()).toEqual(['GAIN_HP', 'GAIN_HP']);
+      expect(reasonFor('Boost Stress Max')).toBe('Both slots are used. Remove an advancement to choose another.');
+    });
+  });
+
+  it('keeps a refused option in the tab order so its reason can be reached', () => {
+    create();
+    click(addButton('Boost HP Max'));
+
+    expect(addButton('Multiclass').getAttribute('aria-disabled')).toBe('true');
+    expect(addButton('Multiclass').disabled).toBe(false);
+  });
+
+  it('lists options with none left apart, with the reason and no way to add them', () => {
+    create();
+    const section = el.querySelector('.unavailable')!;
+
+    expect(section.textContent).toContain('Boost Evasion');
+    expect(section.textContent).toContain('All slots for this option are used');
+    expect(addButton('Boost Evasion')).toBeNull();
+  });
+
+  it('gives a repeated option its own entry, each with its own step up', () => {
+    create();
+    click(addButton('Boost HP Max'));
+    click(addButton('Boost HP Max'));
+
+    expect(entries().map(e => e.querySelector('.flow-tray__detail')?.textContent)).toEqual([
+      'Hit Points 6 → 7', 'Hit Points 7 → 8',
+    ]);
+  });
+
+  it('keeps the traits of the entry that stays when the one before it is removed', () => {
+    create([
+      { type: 'BOOST_TRAITS', traits: ['AGILITY', 'STRENGTH'] },
+      { type: 'BOOST_TRAITS', traits: ['PRESENCE', 'KNOWLEDGE'] },
+    ]);
+
+    click(removeButtons('Boost Traits')[0]);
+
+    const checked = Array.from(entries()[0].querySelectorAll('.trait-checkbox'))
+      .filter(row => row.querySelector('input')!.checked)
+      .map(row => row.querySelector('.trait-checkbox__name')?.textContent);
+    expect(checked).toEqual(['Presence', 'Knowledge']);
+    expect(host.lastEmittedAdvancements).toEqual([{ type: 'BOOST_TRAITS', traits: ['PRESENCE', 'KNOWLEDGE'] }]);
+  });
+
+  it('clears an upgrade that depended on one that was removed', () => {
+    create([
+      { type: 'UPGRADE_SUBCLASS', subclassCardId: 101 },
+      { type: 'UPGRADE_SUBCLASS', subclassCardId: 102 },
+    ]);
+
+    click(removeButtons('Upgrade Subclass')[0]);
+
+    expect(host.lastEmittedAdvancements).toEqual([{ type: 'UPGRADE_SUBCLASS' }]);
+  });
+
+  it('leaves the first upgrade alone when the later one is removed', () => {
+    create([
+      { type: 'UPGRADE_SUBCLASS', subclassCardId: 101 },
+      { type: 'UPGRADE_SUBCLASS', subclassCardId: 102 },
+    ]);
+
+    click(removeButtons('Upgrade Subclass')[1]);
+
+    expect(host.lastEmittedAdvancements).toEqual([{ type: 'UPGRADE_SUBCLASS', subclassCardId: 101 }]);
+  });
+
+  describe('focus', () => {
+    beforeEach(() => {
+      create();
+      document.body.appendChild(fixture.nativeElement);
+    });
+    afterEach(() => (fixture.nativeElement as HTMLElement).remove());
+
+    it('moves to an option that opens a panel in the tray', async () => {
+      click(addButton('Boost Traits'));
+      await fixture.whenStable();
+
+      expect(document.activeElement?.textContent).toBe('Boost Traits');
+      expect(document.activeElement?.closest('.flow-tray__entry')).toBeTruthy();
+    });
+
+    it('stays on the list for an option with nothing to set up', async () => {
+      addButton('Boost HP Max').focus();
+      click(addButton('Boost HP Max'));
+      await fixture.whenStable();
+
+      expect(document.activeElement).toBe(addButton('Boost HP Max'));
+    });
+
+    it('returns to the tray when an entry is removed', async () => {
+      click(addButton('Boost HP Max'));
+      click(removeButtons('Boost HP Max')[0]);
+      await fixture.whenStable();
+
+      expect(document.activeElement?.textContent).toBe('Your advancements');
+    });
+  });
+
+  it.each<[AdvancementChoice[], string | null]>([
+    [[], 'Choose your advancements to continue.'],
+    [[{ type: 'GAIN_HP' }], 'Choose one more advancement to continue.'],
+    [[{ type: 'MULTICLASS', subclassCardId: 7 }], 'Choose a domain from your new class to continue.'],
+    [[{ type: 'GAIN_HP' }, { type: 'GAIN_STRESS' }], null],
+  ])('says what is missing from %o', (choices, expected) => {
+    create(choices);
+    expect(fixture.debugElement.children[0].injector.get(FLOW_STEP).missing()).toBe(expected);
   });
 });
