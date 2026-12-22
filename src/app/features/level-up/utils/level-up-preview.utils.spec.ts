@@ -37,6 +37,7 @@ function preview(
     advancements,
     newExperienceDescription: '',
     subclassCardLookup: () => undefined,
+    companionHopeSlots: 0,
     ...choices,
   });
 }
@@ -137,7 +138,7 @@ describe('previewLevelUp', () => {
     const sheet = structuredClone(SHEET);
     previewLevelUp(sheet, {
       options: NEW_TIER, advancements: [{ type: 'BOOST_TRAITS', traits: ['STRENGTH', 'FINESSE'] }, { type: 'BOOST_EXPERIENCES', experienceIds: [5, 6] }],
-      newExperienceDescription: 'Saved the village', subclassCardLookup: () => undefined,
+      newExperienceDescription: 'Saved the village', subclassCardLookup: () => undefined, companionHopeSlots: 0,
     });
 
     expect(sheet).toEqual(SHEET);

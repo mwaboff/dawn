@@ -31,7 +31,7 @@ import { effectiveDomainAccess, isCardWithinAccess } from './utils/domain-access
 import { assignDomainCards, extraCardCapNotice } from './utils/domain-card-assignment.utils';
 import { canEquipTradeIn, loadoutFit } from './utils/loadout-limit.utils';
 import { submitLabel } from './utils/submit-label.utils';
-import { LevelUpPreview, previewLevelUp } from './utils/level-up-preview.utils';
+import { LevelUpPreview, hopeSlotsFromCompanions, previewLevelUp } from './utils/level-up-preview.utils';
 import { levelUpHeaderStats, lineageOf } from './utils/level-up-header.utils';
 import { countBonusSlotsFromAdvancements } from './utils/bonus-domain-card.utils';
 import { acquiresMartialStances } from './utils/acquires-martial-stances.utils';
@@ -221,11 +221,19 @@ export class LevelUp implements OnInit {
       advancements: this.selectedAdvancements(),
       newExperienceDescription: this.newExperienceDescription(),
       subclassCardLookup: id => this.subclassService.getCachedCardResponseById(id),
+      companionHopeSlots: hopeSlotsFromCompanions(Object.values(this.companionTrainingSelections()).flat(), this.restoredCompanion()),
     });
   });
 
   readonly headerStats = levelUpHeaderStats;
   readonly lineageOf = lineageOf;
+
+  private readonly restoredCompanion = computed(() => {
+    const selection = this.companionSelection();
+    return selection?.mode === 'restore'
+      ? this.restorableCompanions().find(companion => companion.id === selection.companionId)
+      : undefined;
+  });
 
   readonly bonusDomainCardSlots = computed<number>(() =>
     countBonusSlotsFromAdvancements(
@@ -418,6 +426,7 @@ export class LevelUp implements OnInit {
         name: selection.mode === 'create' ? selection.draft.payload.name : selection.name,
         statusLabel: selection.mode === 'create' ? 'Creating new' : 'Restoring',
         trainingLabels: [],
+        created: selection.mode === 'create' ? selection.draft : undefined,
       });
     }
     for (const training of this.eligibleCompanionTrainings()) {
@@ -425,7 +434,7 @@ export class LevelUp implements OnInit {
       entries.push({
         companionId: training.companionId,
         name: training.name,
-        trainingLabels: this.trainingSelectionsFor(training.companionId).map(s => this.formatTrainingLabel(s)),
+        trainingLabels: this.trainingSelectionsFor(training.companionId).map(s => this.formatTrainingLabel(s, training)),
         experienceDescription: experience?.description.trim() ? experience.description : undefined,
       });
     }
@@ -598,8 +607,11 @@ export class LevelUp implements OnInit {
     }
   }
 
-  private formatTrainingLabel(selection: CompanionTrainingSelection): string {
+  private formatTrainingLabel(selection: CompanionTrainingSelection, companion: CompanionTrainingEligibility): string {
     const label = COMPANION_TRAINING_LABELS[selection.option];
+    // Beta only: the classic Review keeps its wording.
+    const raised = this.isBeta() && companion.currentStats.experiences?.find(e => e.id === selection.targetExperienceId);
+    if (raised) return `${label} (${raised.description})`;
     if (selection.viciousAxis) {
       return `${label} (${selection.viciousAxis === 'DAMAGE_DIE' ? 'Damage Die' : 'Range'})`;
     }

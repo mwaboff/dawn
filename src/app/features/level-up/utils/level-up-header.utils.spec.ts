@@ -4,7 +4,7 @@ import { LevelUpPreview } from './level-up-preview.utils';
 
 const stat = (modified: number) => ({ base: modified, modified, hasModifier: false, modifierSources: [] });
 const view = (evasion: number, overrides: Partial<CharacterSheetView> = {}) => ({
-  evasion: stat(evasion), armorScore: stat(3), hitPointMax: stat(6), stressMax: stat(6), proficiency: stat(2),
+  evasion: stat(evasion), armorScore: stat(3), hitPointMax: stat(6), stressMax: stat(6), hopeMax: stat(6), proficiency: stat(2),
   armorRestricted: false, ancestryCards: [], communityCards: [], ...overrides,
 }) as unknown as CharacterSheetView;
 const preview = (before: CharacterSheetView, after: CharacterSheetView): LevelUpPreview =>
@@ -17,6 +17,12 @@ describe('levelUpHeaderStats', () => {
     expect(stats.map(s => s.label)).toEqual(['Evasion', 'Armor', 'HP', 'Stress', 'Prof']);
     expect(stats[0]).toEqual({ label: 'Evasion', value: 10, next: 11 });
     expect(stats[1]).toEqual({ label: 'Armor', value: 3, next: 3 });
+  });
+
+  it('adds Hope only when it changes, since the sheet has no shield for it', () => {
+    const stats = levelUpHeaderStats(preview(view(10), view(10, { hopeMax: stat(7) } as Partial<CharacterSheetView>)));
+
+    expect(stats.at(-1)).toEqual({ label: 'Hope', value: 6, next: 7 });
   });
 
   it('does not invent a score for armor the player cannot see', () => {

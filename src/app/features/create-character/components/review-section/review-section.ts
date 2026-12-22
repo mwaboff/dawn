@@ -5,9 +5,13 @@ import { RouterLink } from '@angular/router';
 import { CardData } from '../../../../shared/components/daggerheart-card/daggerheart-card.model';
 import { TraitAssignments, TRAITS } from '../../models/trait.model';
 import { Experience, isExperienceComplete } from '../../../../shared/models/experience.model';
+import { ReviewPanel } from '../../../../shared/components/review-panel/review-panel';
+import { CompanionRecap } from '../../../character-sheet/components/companion-panel/components/companion-recap/companion-recap';
 import { DisplayStat } from '../../../character-sheet/models/character-sheet-view.model';
-import { StartingItem } from '../../utils/starting-items.utils';
+import { STANDARD_STARTING_ITEMS, StartingItem } from '../../utils/starting-items.utils';
 import { previewCharacterSheet } from '../../utils/starting-stats.utils';
+import { TabId } from '../../models/create-character.model';
+import { MixedAncestrySelection } from '../ancestry-selector/ancestry-selector';
 import { SubmitError } from '../../models/submit-error.model';
 import { CompanionDraft } from '../../models/companion-draft.model';
 import { isCompanionDraftReady } from '../../utils/companion-draft.utils';
@@ -26,9 +30,9 @@ function coreStat(label: string, stat: DisplayStat, format = (total: number) => 
 
 @Component({
   selector: 'app-review-section',
-  imports: [KeyValuePipe, RouterLink],
+  imports: [KeyValuePipe, RouterLink, ReviewPanel, CompanionRecap],
   templateUrl: './review-section.html',
-  styleUrl: './review-section.css',
+  styleUrls: ['../../../../shared/styles/review-recap.css', './review-section.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ReviewSection {
@@ -48,6 +52,17 @@ export class ReviewSection {
    * feature check rather than re-derived, so the review can't disagree with the step. */
   readonly showCompanion = input(false);
 
+  /** `'beta'` draws sheet panels with a link back to each step. */
+  readonly cardFormat = input<'classic' | 'beta'>('classic');
+  /** Which ancestry each feature of a mix came from. */
+  readonly ancestryMix = input<MixedAncestrySelection | null>(null);
+  readonly martialStances = input<CardData[]>([]);
+  /** The Favor a new character starts with, for a class that has any. */
+  readonly favor = input<number | null>(null);
+  /** Off while the steps are locked, when an Edit link would go nowhere. */
+  readonly editable = input(false);
+  readonly edit = output<TabId>();
+
   /** Off in beta, where the page footer submits. */
   readonly showSubmit = input(true);
   readonly submitClicked = output<void>();
@@ -58,6 +73,39 @@ export class ReviewSection {
 
   readonly traitList = TRAITS;
   readonly submitLabel = submitLabel;
+  readonly isBeta = computed(() => this.cardFormat() === 'beta');
+
+  /** The traits as the sheet will show them: equipment can change what was assigned. */
+  readonly traitRows = computed(() =>
+    this.sheet().traits.map(({ name, modifier }) => ({
+      name,
+      value: this.formatModifier(modifier.modified),
+      base: modifier.hasModifier ? this.formatModifier(modifier.base) : null,
+    })),
+  );
+
+  readonly mixedFeatures = computed(() => {
+    const mix = this.ancestryMix();
+    return mix
+      ? [{ ancestry: mix.ancestry1.name, feature: mix.feature1.name }, { ancestry: mix.ancestry2.name, feature: mix.feature2.name }]
+      : [];
+  });
+
+  readonly heritage = computed<{ step: TabId; label: string; name: string; details: string[] }[]>(() => [
+    { step: 'class', label: 'Class', name: this.classCard().name, details: [] },
+    { step: 'subclass', label: 'Subclass', name: this.subclassCard().name, details: [this.subclassCard().subtitleSecondary ?? []].flat() },
+    {
+      step: 'ancestry',
+      label: 'Ancestry',
+      name: this.ancestryCard().name,
+      details: this.mixedFeatures().map(({ ancestry, feature }) => `${feature}, from ${ancestry}`),
+    },
+    { step: 'community', label: 'Community', name: this.communityCard().name, details: [] },
+  ]);
+
+  isChosenItem(item: StartingItem): boolean {
+    return !STANDARD_STARTING_ITEMS.some(standard => standard.name === item.name);
+  }
 
   private readonly errorMessage = viewChild<ElementRef<HTMLElement>>('errorMessage');
 

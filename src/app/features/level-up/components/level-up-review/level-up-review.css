@@ -18,7 +18,7 @@
 .review-item__detail { color: var(--flow-ink-soft, #7a5c46); font-size: var(--text-sm, .875rem); }
 .review-item__badge { display: inline-block; padding: .1rem .4rem; background: rgba(212,160,86,.15); border-radius: 3px; font-size: .75rem; color: var(--flow-accent-ink, #8b5e34); margin-left: .375rem; }
 
-.review-error { padding: .75rem 1rem; background: rgba(180,50,50,.08); border: 1px solid rgba(180,50,50,.3); border-radius: 4px; font-family: 'Lora', serif; font-size: .9rem; color: var(--flow-error, #b33); }
+.review-error { padding: .75rem 1rem; background: var(--flow-error-bg, rgba(180,50,50,.08)); border: 1px solid var(--flow-error-border, rgba(180,50,50,.3)); border-radius: 4px; font-family: 'Lora', serif; font-size: .9rem; color: var(--flow-error, #b33); }
 
 .review-item--trade { justify-content: flex-start; }
 .review-item--trade .review-item__label { flex: 1; text-align: left; }

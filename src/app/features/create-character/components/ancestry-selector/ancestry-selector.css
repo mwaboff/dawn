@@ -298,15 +298,10 @@
   align-self: center;
 }
 
-/* Keeps a focused control clear of the navbar, and of the bar above while it shows. Set on the page,
-   which is what scrolls. `--flow-*` tokens do not reach that far up, so the bottom is a plain length:
-   the 7rem every flow leaves for its footer, plus the bar. */
-::ng-deep html:has(.ancestry-selector--beta) {
-  scroll-padding-top: calc(var(--nav-height) + 1rem);
-}
-
+/* Keeps a focused control clear of the bar above, on top of the room every flow leaves for its
+   footer. Set on the page, which is what scrolls. */
 ::ng-deep html:has(.ancestry-selector--beta .step-action) {
-  scroll-padding-bottom: 12rem;
+  scroll-padding-bottom: calc(var(--flow-footer-height) + 5.5rem);
 }
 
 @media (max-width: 640px) {

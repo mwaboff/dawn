@@ -167,6 +167,14 @@
                 [submitting]="submitting()"
                 [submitError]="submitError()"
                 [showSubmit]="!isBeta()"
+                [cardFormat]="sheetLayout()"
+                [preview]="preview()"
+                [equippedDomainCards]="equippedDomainCards()"
+                [unequipDomainCardId]="unequipDomainCardId()"
+                [martialStanceCards]="martialStanceCards()"
+                [selectedStanceIds]="selectedMartialStanceIds()"
+                [editable]="!stepsLocked()"
+                (edit)="onTabSelected($event)"
                 (submitClicked)="onSubmit()"
               />
             }

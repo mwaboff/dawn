@@ -1,10 +1,16 @@
-import { Component, ElementRef, effect, input, output, signal, inject, DestroyRef, OnInit, ChangeDetectionStrategy, viewChild } from '@angular/core';
+import { Component, ElementRef, computed, effect, input, output, signal, inject, DestroyRef, OnInit, ChangeDetectionStrategy, viewChild } from '@angular/core';
 import { AdvancementChoice, AdvancementType, TradeReviewPair, LevelUpOptionsResponse } from '../../models/level-up-api.model';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { DomainService } from '../../../../shared/services/domain.service';
 import { SubclassService } from '../../../../shared/services/subclass.service';
 import { LookupOption } from '../../../../shared/models/lookup-option.model';
 import { CardData } from '../../../../shared/components/daggerheart-card/daggerheart-card.model';
+import { ReviewPanel } from '../../../../shared/components/review-panel/review-panel';
+import { CompanionRecap, NewCompanion } from '../../../character-sheet/components/companion-panel/components/companion-recap/companion-recap';
+import { CardSummary } from '../../../character-sheet/models/character-sheet-view.model';
+import { LevelUpTabId } from '../../models/level-up.model';
+import { LevelUpPreview } from '../../utils/level-up-preview.utils';
+import { ReviewChange, boostedNames, reviewChanges } from '../../utils/review-changes.utils';
 import { submitLabel } from '../../utils/submit-label.utils';
 
 /**
@@ -20,13 +26,16 @@ export interface CompanionReviewEntry {
   /** Set only for the Companion tab's own selection, e.g. "Creating new" / "Restoring". */
   statusLabel?: string;
   trainingLabels: string[];
+  /** Set for a companion this level-up creates. */
+  created?: NewCompanion;
   experienceDescription?: string;
 }
 
 @Component({
   selector: 'app-level-up-review',
+  imports: [ReviewPanel, CompanionRecap],
   templateUrl: './level-up-review.html',
-  styleUrl: './level-up-review.css',
+  styleUrls: ['../../../../shared/styles/review-recap.css', './level-up-review.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class LevelUpReview implements OnInit {
@@ -41,6 +50,18 @@ export class LevelUpReview implements OnInit {
   readonly equippedNewCardIds = input<number[]>([]);
   readonly tradeDisplayPairs = input<TradeReviewPair[]>([]);
   readonly companionReviews = input<CompanionReviewEntry[]>([]);
+  /** `'beta'` draws sheet panels, led by the numbers that change, with a link back to each step. */
+  readonly cardFormat = input<'classic' | 'beta'>('classic');
+  /** The character before and after. Beta shows no numbers without it. */
+  readonly preview = input<LevelUpPreview | null>(null);
+  readonly equippedDomainCards = input<CardSummary[]>([]);
+  readonly unequipDomainCardId = input<number | undefined>(undefined);
+  readonly martialStanceCards = input<CardData[]>([]);
+  readonly selectedStanceIds = input<number[]>([]);
+  /** Off while the steps are locked, when an Edit link would go nowhere. */
+  readonly editable = input(false);
+  readonly edit = output<LevelUpTabId>();
+
   readonly submitting = input(false);
   readonly submitError = input<string | null>(null);
 
@@ -49,6 +70,39 @@ export class LevelUpReview implements OnInit {
   readonly submitClicked = output<void>();
 
   readonly submitLabel = submitLabel;
+
+  readonly isBeta = computed(() => this.cardFormat() === 'beta');
+
+  readonly isTierTransition = computed(() => {
+    const options = this.levelUpOptions();
+    return options.tierTransition || options.currentTier !== options.nextTier;
+  });
+
+  /**
+   * Null when the numbers cannot be trusted: without the chosen subclass card, the preview would
+   * leave out whatever that card adds.
+   */
+  readonly changes = computed<ReviewChange[] | null>(() => {
+    const preview = this.preview();
+    const cardsKnown = this.advancements().every(({ subclassCardId }) =>
+      subclassCardId == null || this.subclassService.getCachedCardResponseById(subclassCardId) !== undefined
+    );
+    return preview && cardsKnown ? reviewChanges(preview) : null;
+  });
+
+  readonly thresholdsUnknown = computed(() => !this.changes() || this.preview()?.after.armorRestricted === true);
+
+  readonly cardMovedToVault = computed(() =>
+    this.equippedDomainCards().find(card => card.id === this.unequipDomainCardId())
+  );
+
+  readonly newStances = computed(() =>
+    this.martialStanceCards().filter(card => this.selectedStanceIds().includes(card.id))
+  );
+
+  readonly companionExperiences = computed(() =>
+    this.companionReviews().filter(companion => companion.experienceDescription)
+  );
 
   private readonly domains = signal<LookupOption[]>([]);
 
@@ -108,6 +162,19 @@ export class LevelUpReview implements OnInit {
       default:
         return 'Automatic';
     }
+  }
+
+  /** What an advancement was used for, in full. Empty when its name already says everything. */
+  advancementChoice(choice: AdvancementChoice): string {
+    const experiences = this.preview()?.before.experiences;
+    const isBoost = choice.type === 'BOOST_TRAITS' || (choice.type === 'BOOST_EXPERIENCES' && experiences);
+    if (isBoost) return boostedNames(choice, experiences ?? [], this.newExperienceDescription()).join(', ');
+
+    const detail = this.formatAdvancementDetail(choice);
+    if (choice.type === 'MULTICLASS' && !this.domains().some(domain => domain.id === choice.multiclassDomainId)) {
+      return [detail, 'and the domain you chose'].filter(Boolean).join(', ');
+    }
+    return detail === 'Automatic' ? '' : detail;
   }
 
   /** Every card on a path shares the path's name, so an upgrade is told apart by its level. */
