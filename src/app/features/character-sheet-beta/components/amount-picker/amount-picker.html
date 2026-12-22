@@ -32,7 +32,6 @@
                 [value]="number"
                 [checked]="number === amount()"
                 (change)="pick(number)"
-                (keydown.enter)="confirm()"
               />
               {{ number }}
             </label>
@@ -50,7 +49,6 @@
           [max]="max()"
           [value]="amount()"
           (input)="pick(slider.valueAsNumber)"
-          (keydown.enter)="confirm()"
         />
         <div class="amount-picker__stepper">
           <button

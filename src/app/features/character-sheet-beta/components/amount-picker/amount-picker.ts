@@ -29,6 +29,9 @@ let nextPickerId = 0;
   templateUrl: './amount-picker.html',
   styleUrl: './amount-picker.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: {
+    '(keydown.enter)': 'onEnter($event)',
+  },
 })
 export class AmountPicker {
   readonly cardName = input.required<string>();
@@ -85,6 +88,15 @@ export class AmountPicker {
 
   protected pick(amount: number): void {
     this.picked.set(amount);
+  }
+
+  /**
+   * Enter on the number confirms it. A held Enter repeats, so without the check the press that
+   * opened the dialog would go on to confirm it, from the number or from the main button.
+   */
+  protected onEnter(event: Event): void {
+    if ((event as KeyboardEvent).repeat) event.preventDefault();
+    else if (event.target instanceof HTMLInputElement) this.confirm();
   }
 
   protected confirm(): void {

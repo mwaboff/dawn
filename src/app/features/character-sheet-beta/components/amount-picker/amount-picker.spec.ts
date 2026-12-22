@@ -74,9 +74,11 @@ describe('AmountPicker', () => {
     fixture.detectChanges();
   }
 
-  function press(target: HTMLElement, key: string): void {
-    target.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+  function press(target: HTMLElement, key: string, repeat = false): KeyboardEvent {
+    const event = new KeyboardEvent('keydown', { key, repeat, bubbles: true, cancelable: true });
+    target.dispatchEvent(event);
     fixture.detectChanges();
+    return event;
   }
 
   it('shows the card name, its wording and what the character has', () => {
@@ -251,6 +253,26 @@ describe('AmountPicker', () => {
       press(document.activeElement as HTMLElement, 'Enter');
 
       expect(host.results).toEqual([5]);
+    });
+
+    it.each([6, 20])('does not confirm from the number while Enter is held, maximum %i', max => {
+      open({ max, suggested: 5 });
+
+      press(document.activeElement as HTMLElement, 'Enter', true);
+
+      expect(host.results).toEqual([]);
+    });
+
+    it('stops a held Enter from pressing the main button', () => {
+      open({ max: 1 });
+
+      expect(press(confirmButton()!, 'Enter', true).defaultPrevented).toBe(true);
+    });
+
+    it('lets a single Enter press the main button', () => {
+      open({ max: 1 });
+
+      expect(press(confirmButton()!, 'Enter').defaultPrevented).toBe(false);
     });
 
     it('cancels with Escape and returns focus to the button that opened it', () => {
