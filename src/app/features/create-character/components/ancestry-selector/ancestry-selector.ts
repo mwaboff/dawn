@@ -64,8 +64,8 @@ export class AncestrySelector implements OnInit, FlowStep {
     if (this.mode() === 'single') return 'Choose an ancestry to continue.';
 
     const ancestries = this.selectedAncestries();
-    if (ancestries.length === 0) return 'Choose two ancestries to continue.';
-    if (ancestries.length === 1) return 'Choose one more ancestry to continue.';
+    if (ancestries.length === 0) return 'Choose 2 ancestries to continue.';
+    if (ancestries.length === 1) return 'Choose 1 more ancestry to continue.';
     if (this.mixedStep() === 'pick-ancestries') return 'Choose features to continue.';
 
     const features = this.selectedFeaturesMap();

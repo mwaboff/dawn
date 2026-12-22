@@ -509,9 +509,9 @@ describe('AncestrySelector', () => {
       const [elf, dwarf] = host.cards;
 
       component.setMode('mixed');
-      expect(missing()).toBe('Choose two ancestries to continue.');
+      expect(missing()).toBe('Choose 2 ancestries to continue.');
       component.onAncestriesSelected([elf]);
-      expect(missing()).toBe('Choose one more ancestry to continue.');
+      expect(missing()).toBe('Choose 1 more ancestry to continue.');
       component.onAncestriesSelected([elf, dwarf]);
       expect(missing()).toBe('Choose features to continue.');
       component.proceedToFeatures();

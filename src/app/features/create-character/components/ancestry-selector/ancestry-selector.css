@@ -296,7 +296,17 @@
 
 .ancestry-selector--beta .back-link {
   align-self: center;
-  scroll-margin-top: calc(var(--nav-height) + var(--space-10));
+}
+
+/* Keeps a focused control clear of the navbar, and of the bar above while it shows. Set on the page,
+   which is what scrolls. `--flow-*` tokens do not reach that far up, so the bottom is a plain length:
+   the 7rem every flow leaves for its footer, plus the bar. */
+::ng-deep html:has(.ancestry-selector--beta) {
+  scroll-padding-top: calc(var(--nav-height) + 1rem);
+}
+
+::ng-deep html:has(.ancestry-selector--beta .step-action) {
+  scroll-padding-bottom: 12rem;
 }
 
 @media (max-width: 640px) {
