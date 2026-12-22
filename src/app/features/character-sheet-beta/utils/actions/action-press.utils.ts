@@ -1,12 +1,11 @@
 import { FeatureActionResponse, FeatureActionStepResponse } from '../../../../shared/models/feature-action-api.model';
-import { RollModifier } from '../../../../shared/models/dice-roller.model';
+import { RollModifier, RollRequest } from '../../../../shared/models/dice-roller.model';
 import { titleCase } from '../../../../shared/utils/text.utils';
 import {
   ActionButton,
   ActionSheet,
   ActionSource,
   ActionSwitch,
-  CardRollRequest,
   PressChoice,
   SheetUpdate,
 } from '../../models/card-action.model';
@@ -20,7 +19,7 @@ export function rollRequest(
   source: ActionSource,
   sheet: ActionSheet,
   choice: PressChoice = {},
-): CardRollRequest | null {
+): RollRequest | null {
   const [step] = button.steps;
   if (isDualityRoll(step)) return dualityRollRequest(button, source, sheet, choice);
 
@@ -43,7 +42,7 @@ function dualityRollRequest(
   source: ActionSource,
   sheet: ActionSheet,
   choice: PressChoice,
-): CardRollRequest {
+): RollRequest {
   const trait = step.rollType === 'ATTACK' ? (choice.trait ?? attackTraits[0]?.trait) : step.trait;
   const modifier: RollModifier = trait
     ? { label: titleCase(trait), value: sheet.traits[trait] }
@@ -63,7 +62,7 @@ function dualityRollName({ rollType, trait }: FeatureActionStepResponse): string
   return `${titleCase(rollType === 'TRAIT' ? trait : rollType)} Roll`;
 }
 
-function diceRollRequest(step: FeatureActionStepResponse, amount: number, source: ActionSource): CardRollRequest {
+function diceRollRequest(step: FeatureActionStepResponse, amount: number, source: ActionSource): RollRequest {
   const { type, count, modifier } = dicePool(step.damage!, amount);
   const damageType = step.damage!.damageType;
   return {

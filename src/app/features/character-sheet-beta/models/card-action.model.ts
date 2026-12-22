@@ -3,8 +3,8 @@ import {
   FeatureActionState,
   FeatureActionStepResponse,
 } from '../../../shared/models/feature-action-api.model';
-import { AdvantageState, RollRequest } from '../../../shared/models/dice-roller.model';
-import { DamageType, WeaponTrait } from '../../../shared/models/weapon-api.model';
+import { AdvantageState } from '../../../shared/models/dice-roller.model';
+import { WeaponTrait } from '../../../shared/models/weapon-api.model';
 import { UpdateCharacterSheetRequest } from '../../create-character/models/character-sheet-api.model';
 
 /** One feature's actions and what the character has saved for them. */
@@ -84,6 +84,7 @@ export interface ActionButton {
   readonly question: AmountQuestion | null;
   /** Empty unless this is an attack. */
   readonly attackTraits: readonly AttackTrait[];
+  /** Offer the Advantage menu. Only for rolls with the Duality Dice, never for dice pools or damage. */
   readonly allowsAdvantage: boolean;
   /** Not enough free Stress, so a Hit Point would be marked if the Game Master allows it. */
   readonly needsHitPoint: boolean;
@@ -133,14 +134,6 @@ export type SheetUpdate = Pick<
   UpdateCharacterSheetRequest,
   'hopeMarked' | 'stressMarked' | 'hitPointMarked' | 'armorMarked' | 'featureActionStates' | 'cardTokens'
 >;
-
-/** The dice tray's options for showing a card's roll. */
-export interface CardRollRequest extends RollRequest {
-  readonly takeHighest?: boolean;
-  readonly showDice?: boolean;
-  readonly damageType?: Exclude<DamageType, 'PHYSICAL_AND_MAGIC'>;
-  readonly reaction?: boolean;
-}
 
 export type BreakKind = 'short' | 'long' | 'session';
 

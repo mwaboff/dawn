@@ -276,11 +276,31 @@ describe('effects', () => {
 });
 
 describe('attacks', () => {
-  it('offers the traits of the equipped weapons and the advantage menu', () => {
-    const { attackTraits, allowsAdvantage } = firstOf(action([roll('ATTACK')]));
+  it('offer the traits of the equipped weapons', () => {
+    expect(firstOf(action([roll('ATTACK')])).attackTraits)
+      .toEqual([{ label: 'Oak Club (Strength)', trait: 'STRENGTH' }]);
+  });
+});
 
-    expect(attackTraits).toEqual([{ label: 'Oak Club (Strength)', trait: 'STRENGTH' }]);
-    expect(allowsAdvantage).toBe(true);
+describe('the advantage menu', () => {
+  const d6 = { diceCount: 2, diceType: 'D6' as const };
+
+  it.each([
+    { name: 'a Spellcast Roll', steps: [roll('SPELLCAST')], offered: true },
+    { name: 'an attack', steps: [roll('ATTACK')], offered: true },
+    { name: 'a trait roll', steps: [roll('TRAIT', { trait: 'AGILITY' })], offered: true },
+    { name: 'a reaction roll', steps: [roll('REACTION')], offered: true },
+    { name: 'a dice pool', steps: [roll('FLAT', { damage: d6 })], offered: false },
+    { name: 'a "highest die" roll', steps: [roll('FLAT', { damage: d6, aggregation: 'MAX' })], offered: false },
+    { name: 'damage', steps: [damage(d6)], offered: false },
+    { name: 'a roll that decides how much clears', steps: [clear('STRESS', '1d4')], offered: false },
+    {
+      name: 'a cost with its dice',
+      steps: [spend('HOPE', 'any number of Hope'), damage({ diceType: 'D6', diceCountExpression: 'the Hope spent' })],
+      offered: false,
+    },
+  ])('for $name is $offered', ({ steps, offered }) => {
+    expect(firstOf(action(steps)).allowsAdvantage).toBe(offered);
   });
 });
 

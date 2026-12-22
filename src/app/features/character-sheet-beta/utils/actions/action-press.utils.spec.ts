@@ -161,6 +161,12 @@ describe('rollRequest', () => {
     expect(press(action([clear('STRESS', '1d4')])).roll?.dice).toEqual([{ type: 'd4', count: 1 }]);
   });
 
+  it('never gives a dice pool advantage', () => {
+    const flat = roll('FLAT', { damage: { diceType: 'D4' }, aggregation: 'MAX' });
+
+    expect(press(action([flat]), { choice: { advantage: 'advantage' } }).roll?.advantage).toBeUndefined();
+  });
+
   it('is null for a button that rolls nothing', () => {
     expect(press(action([spend('HOPE')])).roll).toBeNull();
   });
