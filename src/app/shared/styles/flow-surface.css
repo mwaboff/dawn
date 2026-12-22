@@ -64,8 +64,9 @@
   --flow-error-bg: color-mix(in srgb, var(--color-error-text-on-dark) 10%, transparent);
   --flow-error-border: color-mix(in srgb, var(--color-error-text-on-dark) 45%, transparent);
 
-  /* Room the sticky footer takes, for anything else pinned to the bottom. */
-  --flow-footer-height: 3.75rem;
+  /* Room the sticky footer takes. Anything else pinned to the bottom offsets by it:
+     `bottom: var(--flow-footer-height, 0)`. */
+  --flow-footer-height: 4.25rem;
 }
 
 /* `SubclassPathSelector` tabs on a dark page, shared with the rules reference. The type selector is
