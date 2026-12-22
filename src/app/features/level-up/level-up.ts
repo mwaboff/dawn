@@ -722,13 +722,13 @@ export class LevelUp implements OnInit {
           : undefined;
 
         if (!companionReady) {
-          this.submitError.set(message ?? 'Failed to save your companion. Submit again to retry.');
+          this.submitError.set(message ?? 'Failed to save your companion. Try again.');
           return;
         }
 
         this.submitError.set(
           this.levelUpCompleted()
-            ? 'Your character leveled up, but the new stance could not be saved. Submit again to retry saving the stance.'
+            ? "Your level-up is saved, but the new stance isn't. Try again to save it."
             : (message ?? 'Failed to level up. Please try again.'),
         );
       },
