@@ -30,6 +30,10 @@ import { FeatureEditor } from '../../../shared/components/feature-editor/feature
 import { CardEditPreview } from './components/card-edit-preview/card-edit-preview';
 import { AddExpansionDialog } from './components/add-expansion-dialog/add-expansion-dialog';
 import { ExpansionOption } from '../../../shared/models/expansion-api.model';
+import { ConfirmDialog } from '../../../shared/components/confirm-dialog/confirm-dialog';
+import { HoldsChanges } from '../../../core/guards/unsaved-changes.guard';
+import { ActionEditor } from './components/action-editor/action-editor';
+import { ActionDrafts } from './services/action-drafts.service';
 
 const FALLBACK_SCHEMA: EntityFormSchema = {
   cardType: 'unknown',
@@ -51,10 +55,11 @@ const FALLBACK_SCHEMA: EntityFormSchema = {
   templateUrl: './card-edit.html',
   styleUrl: './card-edit.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule, RouterLink, CardEditToolbar, EntityFormField, FeatureEditor, CardEditPreview, AddExpansionDialog],
-  providers: [{ provide: ENTITY_FORM_LOOKUP, useExisting: AdminLookupService }],
+  imports: [ReactiveFormsModule, RouterLink, CardEditToolbar, EntityFormField, FeatureEditor, CardEditPreview, AddExpansionDialog, ActionEditor, ConfirmDialog],
+  providers: [{ provide: ENTITY_FORM_LOOKUP, useExisting: AdminLookupService }, ActionDrafts],
+  host: { '(window:beforeunload)': 'onBeforeUnload($event)' },
 })
-export class CardEdit implements OnInit {
+export class CardEdit implements OnInit, HoldsChanges {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly fb = inject(FormBuilder);
@@ -62,6 +67,7 @@ export class CardEdit implements OnInit {
   private readonly adminCardService = inject(AdminCardService);
   private readonly featureEditService = inject(FeatureEditService);
   private readonly adminLookupService = inject(AdminLookupService);
+  private readonly actionDrafts = inject(ActionDrafts);
 
   private readonly featuresRef = viewChild<FeatureEditor>('featuresRef');
 
@@ -74,6 +80,9 @@ export class CardEdit implements OnInit {
   readonly saveSuccess = signal(false);
   readonly submitted = signal(false);
   readonly addExpansionOpen = signal(false);
+  readonly confirmingDeletions = signal(false);
+  /** Set while the admin is asked whether to leave with unsaved changes. */
+  readonly answerLeaving = signal<((leave: boolean) => void) | null>(null);
   readonly rawCard = signal<RawCardResponse | null>(null);
   readonly rawFeatures = signal<RawFeatureResponse[]>([]);
   private readonly formVersion = signal(0);
@@ -103,8 +112,15 @@ export class CardEdit implements OnInit {
 
   readonly hasPendingChanges = computed(() => {
     this.formVersion();
-    if (this.cardForm?.dirty) return true;
+    if (this.cardForm?.dirty || this.actionDrafts.dirty()) return true;
     return (this.featuresRef()?.getDirtyFeatures().length ?? 0) > 0;
+  });
+
+  readonly deletionWarning = computed(() => {
+    const count = this.actionDrafts.deletions();
+    return count === 1
+      ? 'This removes 1 action for every player who has the card, along with what they saved for it, such as spent uses. It can\'t be undone.'
+      : `This removes ${count} actions for every player who has the card, along with what they saved for them, such as spent uses. It can't be undone.`;
   });
 
   ngOnInit(): void {
@@ -149,7 +165,48 @@ export class CardEdit implements OnInit {
     this.formVersion.update(v => v + 1);
   }
 
+  canLeave(): boolean | Promise<boolean> {
+    // A deleted card has nothing left to save.
+    if (!this.rawCard() || !this.hasPendingChanges()) return true;
+    return new Promise(resolve => this.answerLeaving.set(resolve));
+  }
+
+  onLeavingAnswered(leave: boolean): void {
+    this.answerLeaving()?.(leave);
+    this.answerLeaving.set(null);
+  }
+
+  onBeforeUnload(event: BeforeUnloadEvent): void {
+    if (this.hasPendingChanges()) event.preventDefault();
+  }
+
   onSave(): void {
+    if (this.actionDrafts.deletions() > 0) this.confirmingDeletions.set(true);
+    else this.saveAll();
+  }
+
+  /** Actions go first: a feature can only stop being a domain feature once its actions are gone. */
+  saveAll(): void {
+    this.confirmingDeletions.set(false);
+    this.saving.set(true);
+    this.saveSuccess.set(false);
+    this.error.set('');
+    const savesActions = this.actionDrafts.dirty();
+
+    this.actionDrafts.save()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(failed => {
+        if (failed.length === 0) {
+          this.saveCardAndFeatures(savesActions);
+          return;
+        }
+        this.saving.set(false);
+        this.error.set('Not saved. See the actions below.');
+        this.featuresRef()?.expandFeatures(failed);
+      });
+  }
+
+  private saveCardAndFeatures(savedActions: boolean): void {
     this.submitted.set(true);
     this.saving.set(true);
     this.saveSuccess.set(false);
@@ -175,6 +232,7 @@ export class CardEdit implements OnInit {
 
     if (saves.length === 0) {
       this.saving.set(false);
+      this.saveSuccess.set(savedActions);
       return;
     }
 
@@ -209,6 +267,7 @@ export class CardEdit implements OnInit {
       .subscribe({
         next: () => {
           this.deleting.set(false);
+          this.rawCard.set(null);
           this.router.navigate(['/admin/cards']);
         },
         error: (err) => {
@@ -225,6 +284,7 @@ export class CardEdit implements OnInit {
       .subscribe({
         next: () => {
           this.featuresRef()?.resetDeleteState();
+          this.actionDrafts.discard(id);
           this.loadCard();
         },
         error: (err) => {
