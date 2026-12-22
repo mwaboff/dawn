@@ -920,6 +920,7 @@ describe('CharacterSheetBeta', () => {
       vi.advanceTimersByTime(800);
       component.onRestSubmitted(OUTCOME);
       save$.next(mockResponse);
+      save$.complete();
 
       rest$.error(new Error('nope'));
 

@@ -1,0 +1,373 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { ActivatedRoute, provideRouter } from '@angular/router';
+import { NEVER, Observable, Subject, of, throwError } from 'rxjs';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { AuthService } from '../../core/services/auth.service';
+import { CharacterSheetService } from '../../core/services/character-sheet.service';
+import { DiceRollerService } from '../../core/services/dice-roller.service';
+import { FeatureActionResponse } from '../../shared/models/feature-action-api.model';
+import { CompanionService } from '../../shared/services/companion.service';
+import { TransformationCardService } from '../../shared/services/transformation-card.service';
+import { CharacterSheetResponse } from '../create-character/models/character-sheet-api.model';
+import { CharacterSheetBeta } from './character-sheet-beta';
+import { action, clear, damage, gain, roll, saved, spend } from './utils/actions/testing/action-fixtures';
+
+/** How the sheet carries out what the buttons on its cards say. What they say is up to the rules' own specs. */
+describe('CharacterSheetBeta card actions', () => {
+  const loaded = {
+    id: 1,
+    name: 'Wren',
+    level: 5,
+    ownerId: 1,
+    proficiency: 2,
+    armorMax: 3,
+    armorMarked: 0,
+    hitPointMax: 6,
+    hitPointMarked: 1,
+    stressMax: 6,
+    stressMarked: 2,
+    hopeMax: 6,
+    hopeMarked: 4,
+    equippedDomainCardIds: [7],
+    vaultDomainCardIds: [],
+    featureActionStates: [],
+    cardTokens: [],
+  } as unknown as CharacterSheetResponse;
+
+  let fixture: ComponentFixture<CharacterSheetBeta>;
+  let component: CharacterSheetBeta;
+  let service: { getCharacterSheet: ReturnType<typeof vi.fn>; updateCharacterSheet: ReturnType<typeof vi.fn> };
+  /** The body of every request that was really sent, in order. */
+  let sent: object[];
+  /** Answers the requests. Succeeds at once unless a test changes it. */
+  let answer: (body: object) => Observable<unknown>;
+
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  function open(
+    actions: FeatureActionResponse[],
+    sheet: Partial<CharacterSheetResponse> = {},
+    viewerId = 1,
+  ): void {
+    sent = [];
+    answer = () => of({});
+    const response = {
+      ...loaded,
+      domainCards: [{ id: 7, name: 'Lantern Wall', features: [{ description: 'Invented.', actions }] }],
+      ...sheet,
+    } as CharacterSheetResponse;
+    service = {
+      getCharacterSheet: vi.fn(() => of(response)),
+      updateCharacterSheet: vi.fn((_id: number, body: object) => new Observable(subscriber => {
+        sent.push(body);
+        return answer(body).subscribe(subscriber);
+      })),
+    };
+    TestBed.configureTestingModule({
+      imports: [CharacterSheetBeta],
+      providers: [
+        provideRouter([]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: CharacterSheetService, useValue: service },
+        { provide: AuthService, useValue: { user: () => ({ id: viewerId }), isAdmin: () => false, isLoggedIn: () => true } },
+        { provide: TransformationCardService, useValue: { getAllTransformationCards: () => of([]) } },
+        { provide: CompanionService, useValue: { getCompanions: () => of([]) } },
+        { provide: ActivatedRoute, useValue: { snapshot: { paramMap: { get: () => '1' } } } },
+      ],
+    });
+    fixture = TestBed.createComponent(CharacterSheetBeta);
+    component = fixture.componentInstance;
+    fixture.detectChanges();
+  }
+
+  const root = () => fixture.nativeElement as HTMLElement;
+
+  function press(text: string): void {
+    const button = Array.from(root().querySelectorAll('button')).find(({ textContent }) => textContent?.trim() === text);
+    button!.click();
+    fixture.detectChanges();
+  }
+
+  function rolls() {
+    return TestBed.inject(DiceRollerService).history();
+  }
+
+  it('saves the cost, the use and the effect of a press in one request', () => {
+    open([action([spend('HOPE')], { actionType: 'TOGGLE', usesMax: 1 })]);
+
+    press('Spend 1 Hope');
+
+    expect(sent).toEqual([{
+      hopeMarked: 3,
+      featureActionStates: [{ cardId: 7, actionId: 41, used: 1, active: true }],
+    }]);
+    expect(component.markedHope()).toBe(3);
+    expect(root().querySelector('[role=switch]')?.getAttribute('aria-checked')).toBe('true');
+  });
+
+  it('reads out the new values', () => {
+    open([action([spend('HOPE')])]);
+
+    press('Spend 1 Hope');
+
+    expect(Array.from(root().querySelectorAll('[role=status]')).map(({ textContent }) => textContent)).toContain('3 Hope');
+  });
+
+  it('saves a correction made by hand', () => {
+    open([action([gain('TOKEN')])], { cardTokens: [{ cardId: 7, tokens: 2 }] });
+
+    root().querySelector<HTMLButtonElement>('[aria-label="One more"]')!.click();
+    fixture.detectChanges();
+
+    expect(sent).toEqual([{ cardTokens: [{ cardId: 7, tokens: 3 }] }]);
+    expect(root().querySelector('.token-counter__count')?.textContent).toBe('3');
+  });
+
+  it('shows no controls on vaulted cards', () => {
+    open([action([spend('HOPE')])], { equippedDomainCardIds: [], vaultDomainCardIds: [7] });
+
+    expect(root().querySelector('app-feature-actions')).toBeNull();
+  });
+
+  it('names the features only on a card that has several', () => {
+    open([action([spend('HOPE')])]);
+    expect(root().querySelector('.feature-actions__name')).toBeNull();
+    TestBed.resetTestingModule();
+
+    const features = [{ name: 'Raise', description: '', actions: [action([spend('HOPE')])] }, { name: 'Lore', description: '' }];
+    open([], { domainCards: [{ id: 7, name: 'Lantern Wall', features }] });
+    expect(root().querySelector('.feature-actions__name')?.textContent).toBe('Raise');
+  });
+
+  describe('rolls', () => {
+    it('shows a roll in the dice tray and saves nothing', () => {
+      open([action([damage({ diceType: 'D8' })])]);
+
+      press('Damage (2d8)');
+
+      expect(rolls().map(({ label }) => label)).toEqual(['Lantern Wall Damage']);
+      expect(sent).toEqual([]);
+    });
+
+    it('clears what the dice show, from a single roll', () => {
+      open([action([clear('STRESS', '1d4')])], { stressMarked: 6 });
+
+      press('Clear 1d4 Stress');
+
+      expect(rolls()).toHaveLength(1);
+      expect(sent).toEqual([{ stressMarked: 6 - rolls()[0].total }]);
+    });
+
+    it('lets someone else roll without saving anything', () => {
+      open([action([spend('HOPE'), roll('SPELLCAST')])], {}, 2);
+
+      press('Cast');
+
+      expect(root().querySelectorAll('.action-chip')).toHaveLength(1);
+      expect(rolls()).toHaveLength(1);
+      expect(sent).toEqual([]);
+    });
+  });
+
+  describe('a press with a question', () => {
+    const storm = [
+      action([spend('STRESS', 'any number of Stress')]),
+      action([damage({ diceType: 'D6', diceCountExpression: 'the Stress marked' })], { id: 42 }),
+    ];
+
+    it('changes nothing until it is answered', () => {
+      open(storm);
+      press('Mark Stress…');
+      expect(sent).toEqual([]);
+
+      press('Mark 1 Stress');
+
+      expect(sent).toEqual([{ stressMarked: 3 }]);
+      expect(root().querySelector('app-press-question')).toBeNull();
+    });
+
+    it('changes nothing when it is cancelled', () => {
+      open(storm);
+      press('Mark Stress…');
+
+      press('Cancel');
+
+      expect(root().querySelector('app-press-question')).toBeNull();
+      expect(sent).toEqual([]);
+    });
+
+    it('offers the number just chosen for the damage after it', () => {
+      open(storm);
+      press('Mark Stress…');
+      root().querySelectorAll<HTMLInputElement>('.amount-picker__number input')[2].click();
+      fixture.detectChanges();
+      press('Mark 3 Stress');
+
+      press('Damage…');
+      press('Roll 3d6');
+
+      expect(rolls()[0].diceResults).toHaveLength(3);
+    });
+
+    it('marks a Hit Point once the player confirms', () => {
+      open([action([spend('STRESS')])], { stressMarked: 6 });
+      press('Mark 1 Stress');
+
+      press('Mark 1 Hit Point');
+
+      expect(sent).toEqual([{ hitPointMarked: 2 }]);
+    });
+  });
+
+  describe('saving', () => {
+    const cost = [action([spend('HOPE')])];
+
+    /** Leaves every request unanswered until the test settles it. */
+    function holdAnswers(): Subject<unknown>[] {
+      const answers: Subject<unknown>[] = [];
+      answer = () => {
+        const held = new Subject<unknown>();
+        answers.push(held);
+        return held;
+      };
+      return answers;
+    }
+
+    it('counts both presses of a quick double press, one request after the other', () => {
+      open(cost);
+      const answers = holdAnswers();
+
+      press('Spend 1 Hope');
+      press('Spend 1 Hope');
+      expect(component.markedHope()).toBe(2);
+      expect(sent).toEqual([{ hopeMarked: 3 }]);
+
+      answers[0].complete();
+
+      expect(sent).toEqual([{ hopeMarked: 3 }, { hopeMarked: 2 }]);
+    });
+
+    it('keeps the cost of a press out of a pip that was tapped before it', () => {
+      open(cost);
+      const answers = holdAnswers();
+      component.setResourceMarked('stress', 3);
+      press('Spend 1 Hope');
+      vi.advanceTimersByTime(800);
+
+      answers[0].complete();
+
+      expect(sent).toEqual([{ hopeMarked: 3 }, { stressMarked: 3 }]);
+    });
+
+    it('keeps a pip tapped just before a press that fails', () => {
+      open(cost);
+      component.setResourceMarked('hope', 3);
+      answer = () => throwError(() => new Error('fail'));
+      press('Spend 1 Hope');
+      answer = () => of({});
+
+      expect(component.markedHope()).toBe(3);
+      vi.advanceTimersByTime(800);
+
+      expect(sent).toEqual([{ hopeMarked: 2 }, { hopeMarked: 3 }]);
+    });
+
+    it('goes back to the saved sheet when a press fails, and says so', () => {
+      open([action([spend('HOPE')], { actionType: 'TOGGLE', usesMax: 1 })]);
+      answer = () => throwError(() => new Error('fail'));
+
+      press('Spend 1 Hope');
+      fixture.detectChanges();
+
+      expect(component.markedHope()).toBe(4);
+      expect(root().querySelector('[role=switch]')?.getAttribute('aria-checked')).toBe('false');
+      expect(service.getCharacterSheet).toHaveBeenCalledTimes(2);
+      expect(root().querySelector('[role=alert]')?.textContent).toContain('That didn’t save. Your sheet has been reloaded.');
+    });
+
+    it('drops the presses made after the one that failed', () => {
+      open(cost);
+      const answers = holdAnswers();
+      press('Spend 1 Hope');
+      press('Spend 1 Hope');
+
+      answers[0].error(new Error('fail'));
+
+      expect(sent).toHaveLength(1);
+      expect(component.markedHope()).toBe(4);
+    });
+
+    it('closes an open question when an earlier press fails', () => {
+      open([...cost, action([spend('STRESS', 'any number of Stress')], { id: 42 })]);
+      const answers = holdAnswers();
+      press('Spend 1 Hope');
+      press('Mark Stress…');
+
+      answers[0].error(new Error('fail'));
+      fixture.detectChanges();
+
+      expect(root().querySelector('app-press-question')).toBeNull();
+    });
+
+    it('keeps the last saved values when the sheet can’t be loaded again either', () => {
+      open(cost);
+      answer = () => throwError(() => new Error('offline'));
+      service.getCharacterSheet.mockReturnValue(throwError(() => new Error('offline')));
+
+      press('Spend 1 Hope');
+      fixture.detectChanges();
+
+      expect(component.markedHope()).toBe(4);
+      expect(root().querySelector('[role=alert]')?.textContent).toContain('Check your connection, then try again.');
+    });
+
+    it('takes the message away with the next press', () => {
+      open(cost);
+      answer = () => throwError(() => new Error('fail'));
+      press('Spend 1 Hope');
+      answer = () => NEVER;
+
+      press('Spend 1 Hope');
+
+      expect(component.saveNotice()).toBeNull();
+    });
+  });
+
+  describe('moving a card to the vault', () => {
+    const effect = [action([spend('HOPE')], { actionType: 'TOGGLE' })];
+
+    it('switches its effect off in the same request', () => {
+      open(effect, { featureActionStates: [saved({ active: true })] });
+
+      component.onVaultCard(7);
+
+      expect(sent).toEqual([{
+        equippedDomainCardIds: [],
+        vaultDomainCardIds: [7],
+        featureActionStates: [{ cardId: 7, actionId: 41, active: false }],
+      }]);
+    });
+
+    it('sends no state for a card without an effect that is on', () => {
+      open(effect);
+
+      component.onVaultCard(7);
+
+      expect(sent).toEqual([{ equippedDomainCardIds: [], vaultDomainCardIds: [7] }]);
+    });
+
+    it('puts the card back when it fails', () => {
+      open(effect);
+      answer = () => throwError(() => new Error('fail'));
+
+      component.onVaultCard(7);
+
+      expect(component.equippedDomainCardEntries()).toHaveLength(1);
+      expect(component.saveNotice()).not.toBeNull();
+    });
+  });
+});

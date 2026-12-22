@@ -598,6 +598,20 @@
           <div class="entity-card-grid">
             @for (entry of equippedDomainCardEntries(); track entry.cardId) {
               <app-entity-card [card]="entry.card" [headingLevel]="4">
+                @if (entry.controls.length > 0) {
+                  <div card-controls class="card-features">
+                    @for (source of entry.controls; track source.name) {
+                      <app-feature-actions
+                        [source]="source"
+                        [sheet]="actionSheet()!"
+                        [canEdit]="isOwner()"
+                        [showName]="entry.showNames"
+                        (pressed)="onActionPress($event)"
+                        (corrected)="onCardUpdate($event)"
+                      />
+                    }
+                  </div>
+                }
                 <!-- Vault stays offered even when restricted -- for a domain card this IS the
                      removal exception (it clears the card out of an equipped slot), the same as
                      an inventory item's Unequip. -->
@@ -722,6 +736,19 @@
       </section>
     }
     <app-dice-roller />
+
+    <p class="sr-only" role="status">{{ announcement() }}</p>
+    @if (askedPress(); as press) {
+      <app-press-question [press]="press" (answered)="onActionPress($event)" (cancelled)="askedPress.set(null)" />
+    }
+    <div class="save-notice" role="alert">
+      @if (saveNotice(); as notice) {
+        <p class="save-notice__message">
+          {{ notice }}
+          <button type="button" class="save-notice__close" aria-label="Dismiss" (click)="saveNotice.set(null)">&times;</button>
+        </p>
+      }
+    </div>
 
     @if (itemModalRequest(); as request) {
       <app-item-form-modal

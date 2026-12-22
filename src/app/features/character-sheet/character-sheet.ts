@@ -64,7 +64,9 @@ import {
 } from './components/inventory-section/inventory-section';
 
 type SheetField = keyof CharacterSheetResponse;
-type SheetValues = Partial<CharacterSheetResponse>;
+export type SheetValues = Partial<CharacterSheetResponse>;
+/** Decides when a request goes out. */
+export type SendRequest = (request$: Observable<CharacterSheetResponse>) => Observable<CharacterSheetResponse>;
 type InventoryValues = Pick<SheetValues, 'inventoryWeapons' | 'inventoryArmors' | 'inventoryItems'>;
 
 /** Fields edited in quick succession that share one delayed save and one saving indicator. */
@@ -963,34 +965,45 @@ export class CharacterSheet implements OnInit {
   }
 
   private swapDomainCard(cardId: number, direction: 'to-vault' | 'to-equipped'): void {
+    const cardIds = this.swappedCardIds(cardId, direction);
+    if (!cardIds || this.swapInFlight()) return;
+
+    this.swapInFlight.set(true);
+
+    this.save(cardIds).subscribe({
+      next: () => this.swapInFlight.set(false),
+      error: () => this.swapInFlight.set(false),
+    });
+  }
+
+  /** The loadout and vault once the card has moved, or null when it can't. */
+  protected swappedCardIds(
+    cardId: number,
+    direction: 'to-vault' | 'to-equipped',
+  ): Pick<SheetValues, 'equippedDomainCardIds' | 'vaultDomainCardIds'> | null {
     const sheet = this.characterSheet();
-    if (!sheet || this.swapInFlight()) return;
+    if (!sheet) return null;
 
     const equipped = [...sheet.equippedDomainCards];
     const vault = [...sheet.vaultDomainCards];
 
     if (direction === 'to-vault') {
       const idx = equipped.findIndex(c => c.id === cardId);
-      if (idx === -1) return;
+      if (idx === -1) return null;
       const [card] = equipped.splice(idx, 1);
       vault.push(card);
     } else {
-      if (equipped.length >= sheet.maxEquippedDomainCards) return;
+      if (equipped.length >= sheet.maxEquippedDomainCards) return null;
       const idx = vault.findIndex(c => c.id === cardId);
-      if (idx === -1) return;
+      if (idx === -1) return null;
       const [card] = vault.splice(idx, 1);
       equipped.push(card);
     }
 
-    this.swapInFlight.set(true);
-
-    this.save({
+    return {
       equippedDomainCardIds: equipped.map(c => c.id),
       vaultDomainCardIds: vault.map(c => c.id),
-    }).subscribe({
-      next: () => this.swapInFlight.set(false),
-      error: () => this.swapInFlight.set(false),
-    });
+    };
   }
 
   /**
@@ -1110,14 +1123,27 @@ export class CharacterSheet implements OnInit {
    *
    * An edit still waiting to be saved is already part of the values shown, so this save carries it.
    * If the save fails, the edit is shown and queued again on its own.
+   *
+   * The request goes out at once. `CharacterSheetBeta` passes a `send` that makes it wait its turn.
    */
-  protected save(values: SheetValues, request: UpdateCharacterSheetRequest = values): Observable<unknown> {
+  protected save(
+    values: SheetValues,
+    request: UpdateCharacterSheetRequest = values,
+    send: SendRequest = request$ => request$,
+  ): Observable<unknown> {
     const carriedEdits = this.takeWaitingEdits(Object.keys(values) as SheetField[]);
     return this.showUntilSettled(
       values,
-      this.characterSheetService.updateCharacterSheet(this.rawSheet()!.id, request),
+      send(this.characterSheetService.updateCharacterSheet(this.rawSheet()!.id, request)),
       () => values,
     ).pipe(tap({ error: () => this.edit(pickFields(carriedEdits, field => !this.isUnsaved(field))) }));
+  }
+
+  /** Loads the saved values again. Changes still waiting to be saved stay on screen. */
+  protected reloadSaved(): Observable<unknown> {
+    return this.characterSheetService.getCharacterSheet(this.rawSheet()!.id, this.expandFields()).pipe(
+      tap(sheet => this.savedSheet.set(sheet)),
+    );
   }
 
   private saveNotes(notes: string): Observable<unknown> {

@@ -1,7 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { DecimalPipe, LowerCasePipe } from '@angular/common';
 import { RouterLink } from '@angular/router';
-import { CharacterSheet } from '../character-sheet/character-sheet';
+import { EMPTY, Observable, catchError, tap } from 'rxjs';
+import { CharacterSheet, SendRequest, SheetValues } from '../character-sheet/character-sheet';
 import { SavingSpinner } from '../../shared/components/saving-spinner/saving-spinner';
 import { ResourceTracker } from '../../shared/components/resource-tracker/resource-tracker';
 import { FormatTextPipe } from '../../shared/pipes/format-text.pipe';
@@ -15,6 +16,7 @@ import { InventoryEditEvent } from '../character-sheet/components/inventory-sect
 import { ItemCreatedEvent, ItemFormModal } from '../character-sheet/components/item-form-modal/item-form-modal';
 import { InventorySectionBeta } from './components/inventory-section-beta/inventory-section-beta';
 import { ItemKind } from '../../shared/utils/item-routes.utils';
+import { UpdateCharacterSheetRequest } from '../create-character/models/character-sheet-api.model';
 import { ModifierIndicator } from '../character-sheet/components/modifier-indicator/modifier-indicator';
 import { RestrictedCardPlaceholder } from '../character-sheet/components/restricted-card-placeholder/restricted-card-placeholder';
 import { PrayerDiceTracker } from '../character-sheet/components/prayer-dice-tracker/prayer-dice-tracker';
@@ -34,6 +36,16 @@ import {
   subclassCardToEntity,
 } from './utils/entity-card.mapper';
 import { orderClassGroupCards } from './utils/card-group-order.utils';
+import { FeatureActions } from './components/feature-actions/feature-actions';
+import { PressQuestion } from './components/press-question/press-question';
+import { ActionPress, ActionSource, SheetUpdate } from './models/card-action.model';
+import { hasControls } from './utils/actions/action-buttons.utils';
+import { openQuestion, pressUpdate, rollRequest } from './utils/actions/action-press.utils';
+import { vaultUpdate } from './utils/actions/action-breaks.utils';
+import { shownValues } from './utils/actions/action-state.utils';
+import { LastAmounts, sourceKey, toActionSheet, toActionSources } from './utils/actions/action-sheet.mapper';
+import { newValuesText } from './utils/actions/action-text.utils';
+import { SaveQueue } from './utils/save-queue';
 import { RestControl } from './components/rest/rest-control';
 import { RestApplyResult, RestMoveAccess, RestOutcome } from './components/rest/models/rest.model';
 import {
@@ -49,11 +61,20 @@ interface DomainCardEntry {
   readonly card: EntityCardData;
 }
 
+interface EquippedCardEntry extends DomainCardEntry {
+  /** The features that have something to press or count. */
+  readonly controls: readonly ActionSource[];
+  /** The card has several features, so its controls need their names. */
+  readonly showNames: boolean;
+}
+
 /**
  * Beta rendering of {@link CharacterSheet}: same inherited data loading, save pipelines, equip
- * constraints and every handler -- a new template and stylesheet only, nothing else. The six
- * hand-inlined `expandable-card` blocks become four collapsible `EntityCard` grids -- class and
- * subclass share a group, as do ancestry and community; the four Hope & Fear panels swap for their beta siblings;
+ * constraints and handlers, with a new template and stylesheet. Only this sheet has rests and
+ * buttons on domain cards.
+ *
+ * The six hand-inlined `expandable-card` blocks become four collapsible `EntityCard` grids -- class
+ * and subclass share a group, as do ancestry and community; the four Hope & Fear panels swap for their beta siblings;
  * the inventory manager and the Equipped Armor panel stay classic, deferred to a later rework.
  * Equipped Weapons keeps its classic card markup too, except the damage stat, which is now a
  * click-to-roll button (see `onRollTrait`/`onRollWeaponDamage` below) -- attack rolls and
@@ -72,6 +93,7 @@ interface DomainCardEntry {
     './character-sheet-beta-notes.css',
     './character-sheet-beta-rest.css',
     './character-sheet-beta-restricted.css',
+    './character-sheet-beta-notice.css',
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
@@ -92,6 +114,8 @@ interface DomainCardEntry {
     EntityCard,
     CollapsibleCardGroup,
     RollOptionsDirective,
+    FeatureActions,
+    PressQuestion,
     RestControl,
     RestrictedCardPlaceholder,
     LockIcon,
@@ -123,9 +147,17 @@ export class CharacterSheetBeta extends CharacterSheet {
       ...(sheet?.communityCards ?? []).map(communityCardToEntity),
     ];
   });
-  readonly equippedDomainCardEntries = computed<DomainCardEntry[]>(() =>
-    (this.characterSheet()?.equippedDomainCards ?? []).map(card => ({ cardId: card.id, card: domainCardToEntity(card) })),
-  );
+  readonly equippedDomainCardEntries = computed<EquippedCardEntry[]>(() => {
+    const sheet = this.actionSheet();
+    return (this.characterSheet()?.equippedDomainCards ?? []).map(card => ({
+      cardId: card.id,
+      card: domainCardToEntity(card),
+      controls: sheet
+        ? toActionSources(card, this.lastAmounts()).filter(source => hasControls(source, sheet, this.isOwner()))
+        : [],
+      showNames: card.features.length > 1,
+    }));
+  });
   readonly vaultDomainCardEntries = computed<DomainCardEntry[]>(() =>
     (this.characterSheet()?.vaultDomainCards ?? []).map(card => ({ cardId: card.id, card: domainCardToEntity(card) })),
   );
@@ -223,24 +255,104 @@ export class CharacterSheetBeta extends CharacterSheet {
   }));
 
   /**
-   * Read from the optimistic computeds rather than the raw response, so a pip toggled within the
-   * last 800ms is what the rest clears.
+   * What the rest and the card buttons start from. Read from the optimistic computeds rather than
+   * the raw response, so a pip toggled within the last 800ms counts.
    */
+  private readonly liveValues = computed(() => ({
+    view: this.characterSheet(),
+    raw: this.rawSheet(),
+    hitPointMarked: this.markedHp(),
+    stressMarked: this.markedStress(),
+    armorMarked: this.markedArmor(),
+    hopeHeld: this.markedHope(),
+    hopeCap: (this.characterSheet()?.hopeMax.modified ?? 0) + this.companionGrantedHopeSlots(),
+  }));
+
   readonly restState = computed(() =>
     toRestCharacterState({
-      view: this.characterSheet(),
-      raw: this.rawSheet(),
-      hitPointMarked: this.markedHp(),
-      stressMarked: this.markedStress(),
-      armorMarked: this.markedArmor(),
-      hopeHeld: this.markedHope(),
-      hopeCap: (this.characterSheet()?.hopeMax.modified ?? 0) + this.companionGrantedHopeSlots(),
+      ...this.liveValues(),
       focusHeld: this.markedFocus(),
       focusMax: this.focusMax(),
       favor: this.currentFavor(),
       companions: this.companions(),
     }),
   );
+
+  readonly actionSheet = computed(() => toActionSheet(this.liveValues()));
+
+  /** A press that is waiting for an answer. Drives the dialog beside the cards. */
+  readonly askedPress = signal<ActionPress | null>(null);
+  private readonly lastAmounts = signal<LastAmounts>({});
+  /** Read out after a press, for a player who can't see the numbers change. */
+  readonly announcement = signal('');
+  /** Non-null after what a card did couldn't be saved. */
+  readonly saveNotice = signal<string | null>(null);
+
+  private readonly saveQueue = new SaveQueue(() => this.recoverFromFailedPress());
+
+  /** Asks what the press still needs, then carries it out. */
+  onActionPress(press: ActionPress): void {
+    const isReady = openQuestion(press) === null;
+    this.askedPress.set(isReady ? null : press);
+    if (isReady) this.carryOut(press);
+  }
+
+  private carryOut({ button, source, choice }: ActionPress): void {
+    const sheet = this.actionSheet();
+    if (!sheet) return;
+
+    const request = rollRequest(button, source, sheet, choice);
+    let rollTotal: number | undefined;
+    if (request && button.needsRollTotal) rollTotal = this.diceRoller.rollInTray(request).total;
+    else if (request) this.diceRoller.externalTrigger(request);
+
+    const { amount } = choice;
+    if (amount !== undefined) this.lastAmounts.update(all => ({ ...all, [sourceKey(source)]: amount }));
+    this.onCardUpdate(pressUpdate(button, source, sheet, { ...choice, rollTotal }));
+  }
+
+  /** Shows and saves what a card changed. */
+  onCardUpdate(update: SheetUpdate): void {
+    const raw = this.rawSheet();
+    if (!raw || !this.isOwner() || Object.keys(update).length === 0) return;
+
+    this.saveNotice.set(null);
+    this.announcement.set(newValuesText(update));
+    this.save(shownValues(raw, update), update, request$ => this.saveQueue.addPress(request$))
+      .pipe(catchError(() => EMPTY))
+      .subscribe();
+  }
+
+  /** Moving a card to the vault also switches its effects off. */
+  override onVaultCard(cardId: number): void {
+    const card = this.characterSheet()?.equippedDomainCards.find(({ id }) => id === cardId);
+    if (!card) return;
+    this.onCardUpdate({ ...this.swappedCardIds(cardId, 'to-vault'), ...vaultUpdate(toActionSources(card)) });
+  }
+
+  override onEquipCard(cardId: number): void {
+    this.onCardUpdate({ ...this.swappedCardIds(cardId, 'to-equipped') });
+  }
+
+  /** Every change takes its turn, because a card press builds on the values before it. */
+  protected override save(
+    values: SheetValues,
+    request: UpdateCharacterSheetRequest = values,
+    send: SendRequest = request$ => this.saveQueue.add(request$),
+  ): Observable<unknown> {
+    return super.save(values, request, send);
+  }
+
+  private recoverFromFailedPress(): Observable<unknown> {
+    this.askedPress.set(null);
+    return this.reloadSaved().pipe(
+      tap(() => this.saveNotice.set('That didn’t save. Your sheet has been reloaded.')),
+      catchError(() => {
+        this.saveNotice.set('That didn’t save. Check your connection, then try again.');
+        return EMPTY;
+      }),
+    );
+  }
 
   /**
    * The rest's one write. `save` replaces any pip toggled in the last 800ms on a track the rest
