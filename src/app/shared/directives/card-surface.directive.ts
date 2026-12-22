@@ -3,10 +3,9 @@ import { PreferencesService } from '../../core/services/preferences.service';
 
 /**
  * Whether the surface this directive is applied to has a dark card treatment available.
- * 'dark-capable' surfaces (the beta character sheet, resources/reference, the app root)
- * resolve the 'default' cardTheme preference to dark; 'light-only' surfaces (character
- * creation, level-up -- a dark background for those flows is planned later) resolve it to
- * light. An explicit 'light'/'dark' preference is absolute and renders the same on every
+ * 'dark-capable' surfaces (the beta character sheet, level-up, resources/reference, the app
+ * root) resolve the 'default' cardTheme preference to dark; 'light-only' surfaces (character
+ * creation, until it moves onto `flow-surface.css`) resolve it to light. An explicit 'light'/'dark' preference is absolute and renders the same on every
  * surface regardless of this input.
  */
 export type CardSurfaceKind = 'dark-capable' | 'light-only';

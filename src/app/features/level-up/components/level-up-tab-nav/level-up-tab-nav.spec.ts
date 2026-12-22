@@ -531,6 +531,14 @@ describe('LevelUpTabNav', () => {
       expect(firstMarker?.getAttribute('aria-label')).toBe('Step 1: Tier Achievements');
     });
 
+    it('should announce a completed step in its aria-label', () => {
+      host.completedSteps.set(new Set<LevelUpTabId>(['tier-achievements']));
+      hostFixture.detectChanges();
+
+      const firstMarker = (hostFixture.nativeElement as HTMLElement).querySelector('.chapter-marker');
+      expect(firstMarker?.getAttribute('aria-label')).toBe('Step 1: Tier Achievements, completed');
+    });
+
     it('should set aria-selected on active marker', () => {
       const compiled = hostFixture.nativeElement as HTMLElement;
       const firstMarker = compiled.querySelector('.chapter-marker');

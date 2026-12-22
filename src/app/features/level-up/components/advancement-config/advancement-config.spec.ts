@@ -560,6 +560,7 @@ describe('AdvancementConfig', () => {
       hostFixture.detectChanges();
 
       expect(pills[2].classList.contains('active')).toBe(true);
+      expect(Array.from(pills).map(p => p.getAttribute('aria-pressed'))).toEqual(['false', 'false', 'true']);
       const paths = compiled.querySelectorAll('.tabbed-path');
       expect(paths.length).toBe(1);
     });
@@ -738,10 +739,10 @@ describe('AdvancementConfig', () => {
         expect(compiled.querySelector('app-entity-card')).toBeTruthy();
       });
 
-      it('scopes the selector to a light-only card surface', () => {
+      it('scopes the selector to a card surface that is dark by default', () => {
         const compiled = hostFixture.nativeElement as HTMLElement;
         const surface = compiled.querySelector('[data-card-theme]');
-        expect(surface).toBeTruthy();
+        expect(surface?.getAttribute('data-card-theme')).toBe('dark');
         expect(surface?.querySelector('app-subclass-path-selector')).toBeTruthy();
       });
     });
@@ -786,10 +787,10 @@ describe('AdvancementConfig', () => {
         expect(compiled.querySelector('app-entity-card')).toBeTruthy();
       });
 
-      it('scopes the selector to a light-only card surface', () => {
+      it('scopes the selector to a card surface that is dark by default', () => {
         const compiled = hostFixture.nativeElement as HTMLElement;
         const surface = compiled.querySelector('[data-card-theme]');
-        expect(surface).toBeTruthy();
+        expect(surface?.getAttribute('data-card-theme')).toBe('dark');
         expect(surface?.querySelector('app-subclass-path-selector')).toBeTruthy();
       });
     });

@@ -214,10 +214,10 @@ describe('MartialStanceStep', () => {
       expect(fixture.nativeElement.querySelector('app-daggerheart-card')).toBeNull();
     });
 
-    it('scopes the tier groups to a light-only card surface', () => {
+    it('scopes the tier groups to a card surface that is dark by default', () => {
       setUp({ maxTier: 2 });
       const surface = fixture.nativeElement.querySelector('[data-card-theme]');
-      expect(surface).toBeTruthy();
+      expect(surface?.getAttribute('data-card-theme')).toBe('dark');
       expect(surface.querySelector('app-entity-card')).toBeTruthy();
     });
 

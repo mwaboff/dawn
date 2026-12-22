@@ -6,7 +6,7 @@
     @if (loading() || error()) {
       <app-card-selection-grid [cards]="[]" [loading]="loading()" [error]="error()" [skeletonCount]="3" />
     } @else if (sheetLayout() === 'beta') {
-      <div [appCardSurface]="'light-only'">
+      <div [appCardSurface]="'dark-capable'">
         <app-subclass-path-selector
           [cards]="cards()"
           [selectedCard]="selectedCard()"

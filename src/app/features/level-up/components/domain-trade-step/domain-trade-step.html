@@ -44,7 +44,7 @@
         @if (!tradedOutCard()) {
           <p class="trade-hint">Choose a card to give up first.</p>
         } @else if (sheetLayout() === 'beta') {
-          <div [appCardSurface]="'light-only'">
+          <div [appCardSurface]="'dark-capable'">
             <app-entity-selection-grid
               [cards]="filteredTradableCards()"
               [loading]="tradableCardsLoading()" [error]="tradableCardsError()"

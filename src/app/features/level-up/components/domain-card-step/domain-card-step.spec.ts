@@ -205,6 +205,7 @@ describe('DomainCardStep', () => {
     fixture.detectChanges();
 
     expect(host.lastUnequipId).toBe(20);
+    expect(Array.from(el.querySelectorAll('.unequip-card')).map(b => b.getAttribute('aria-pressed'))).toEqual(['true', 'false']);
   });
 
   it('shows a locked look for a restricted equipped card in the unequip list, not raw fabricated data', () => {
@@ -410,6 +411,14 @@ describe('DomainCardStep', () => {
       expect(pills[2].classList.contains('active')).toBe(true);
       expect(pills[0].classList.contains('active')).toBe(false);
     });
+
+    it('should report the chosen level pill as pressed', () => {
+      const pills = Array.from(levelEl.querySelectorAll<HTMLButtonElement>('.level-pill'));
+      pills[2].click();
+      levelFixture.detectChanges();
+
+      expect(pills.map(p => p.getAttribute('aria-pressed'))).toEqual(['false', 'false', 'true', 'false']);
+    });
   });
 
   describe('beta layout', () => {
@@ -432,11 +441,11 @@ describe('DomainCardStep', () => {
       expect(betaEl.querySelector('app-card-selection-grid')).toBeNull();
     });
 
-    it('scopes the beta grid to a light-only card surface', () => {
+    it('scopes the beta grid to a card surface that is dark by default', () => {
       const { betaEl } = setupBeta();
 
       const surface = betaEl.querySelector('[data-card-theme]');
-      expect(surface).toBeTruthy();
+      expect(surface?.getAttribute('data-card-theme')).toBe('dark');
       expect(surface?.querySelector('app-entity-selection-grid')).toBeTruthy();
     });
 

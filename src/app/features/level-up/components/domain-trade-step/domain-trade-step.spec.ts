@@ -392,11 +392,11 @@ describe('DomainTradeStep', () => {
       expect(betaEl.querySelectorAll('.trade-card-btn').length).toBe(MOCK_CHARACTER_CARDS.length);
     });
 
-    it('scopes the beta grid to a light-only card surface', () => {
+    it('scopes the beta grid to a card surface that is dark by default', () => {
       const { betaEl } = setupBeta();
 
       const surface = betaEl.querySelector('[data-card-theme]');
-      expect(surface).toBeTruthy();
+      expect(surface?.getAttribute('data-card-theme')).toBe('dark');
       expect(surface?.querySelector('app-entity-selection-grid')).toBeTruthy();
     });
 

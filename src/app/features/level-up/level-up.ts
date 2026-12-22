@@ -1,9 +1,11 @@
 import { Component, OnInit, ChangeDetectionStrategy, inject, signal, computed } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { ActivatedRoute, Router } from '@angular/router';
 import { forkJoin, of, switchMap, tap, map, Observable } from 'rxjs';
 
 import { CharacterSheetService } from '../../core/services/character-sheet.service';
 import { AuthService } from '../../core/services/auth.service';
+import { PreferencesService } from '../../core/services/preferences.service';
 import { CompanionService } from '../../shared/services/companion.service';
 import { CharacterSheetResponse } from '../create-character/models/character-sheet-api.model';
 import { mapToCharacterSheetView } from '../character-sheet/utils/character-sheet-view.mapper';
@@ -56,7 +58,7 @@ import { LevelUpReview, CompanionReviewEntry } from './components/level-up-revie
   selector: 'app-level-up',
   imports: [
     LevelUpTabNav, ConfirmDialog, TierAchievementsStep, AdvancementsStep, CompanionStep, MartialStanceStep,
-    TrainingStep, DomainCardStep, DomainTradeStep, LevelUpReview,
+    TrainingStep, DomainCardStep, DomainTradeStep, LevelUpReview, NgTemplateOutlet,
   ],
   templateUrl: './level-up.html',
   styleUrl: './level-up.css',
@@ -70,6 +72,10 @@ export class LevelUp implements OnInit {
   private readonly subclassService = inject(SubclassService);
   private readonly martialStanceService = inject(MartialStanceService);
   private readonly companionService = inject(CompanionService);
+  private readonly preferences = inject(PreferencesService);
+
+  /** Puts the page on the dark flow surface (`flow-surface.css`). Classic keeps the parchment. */
+  readonly isBeta = computed(() => this.preferences.sheetLayout() === 'beta');
 
   readonly loading = signal(true);
   readonly error = signal<string | null>(null);

@@ -32,11 +32,12 @@
     <div class="level-filter">
       <span class="level-filter__label">Filter by level:</span>
       <div class="level-filter__pills">
-        <button type="button" class="level-pill" [class.active]="isAllSelected"
+        <button type="button" class="level-pill" [class.active]="isAllSelected" [attr.aria-pressed]="isAllSelected"
           (click)="selectAllLevels()">All</button>
         @for (level of availableLevels(); track level) {
           <button type="button" class="level-pill"
             [class.active]="isLevelSelected(level) && !isAllSelected"
+            [attr.aria-pressed]="isLevelSelected(level) && !isAllSelected"
             (click)="toggleLevel(level)">{{ level }}</button>
         }
       </div>
@@ -44,7 +45,7 @@
   }
 
   @if (sheetLayout() === 'beta') {
-    <div [appCardSurface]="'light-only'">
+    <div [appCardSurface]="'dark-capable'">
       <app-entity-selection-grid
         [cards]="filteredCards()"
         [loading]="loading()" [error]="error()"
@@ -93,6 +94,7 @@
           <div class="unequip-list">
             @for (card of equippedDomainCards(); track card.id) {
               <button type="button" class="unequip-card" [class.selected]="unequipCardId() === card.id"
+                [attr.aria-pressed]="unequipCardId() === card.id"
                 [class.unequip-card--restricted]="card.restricted"
                 (click)="onUnequipCard(card.id)">
                 @if (card.restricted) {

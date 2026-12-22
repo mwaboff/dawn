@@ -1,0 +1,69 @@
+/* The dark page for the character flows (level-up, and character creation).
+ *
+ * In the beta layout a flow's page root carries `.flow--sheet`, and only that class defines the
+ * `--flow-*` tokens. Component styles read them with the classic literal as the fallback:
+ *
+ *   color: var(--flow-ink, #3e2723);
+ *
+ * Classic never sets the class, so it always resolves to the literal. When classic is retired, delete
+ * the fallbacks. Until then keep them, and do not define any `--flow-*` name outside this block.
+ *
+ * Do not swap a classic literal for `--space-*` either: those steps shrink under condensed density,
+ * so classic would move.
+ *
+ * Ratios below are the worst case across the backgrounds a flow draws, starting from the lightest
+ * point of the page wash (39,29,22) -- see the page surface note in styles.css. */
+.flow--sheet {
+  /* `body::before` supplies the page, so a flow paints nothing over it. */
+  --flow-page: transparent;
+
+  /* Ink 10.1:1, soft 5.8:1, accent 5.3:1, error 5.3:1, good 5.0:1, each on a selected row. */
+  --flow-ink: var(--color-parchment);
+  --flow-ink-soft: var(--color-parchment-a70);
+  --flow-accent-ink: var(--color-accent);
+  --flow-on-accent: var(--color-bg-dark);
+  --flow-error: var(--color-error-text-on-dark);
+  --flow-good: var(--color-swap-equip-text);
+
+  --flow-surface: color-mix(in srgb, var(--color-parchment) 4%, transparent);
+  /* Recessed: inputs, step pips, small tags. */
+  --flow-well: var(--color-bg-dark);
+  /* For anything sticky. Translucent so the page wash shows through; pair it with a blur. */
+  --flow-bar: color-mix(in srgb, var(--color-bg-dark) 92%, transparent);
+
+  /* `rule` is a decorative hairline (1.8:1). Anything that marks out a control uses
+     `control-border` (at least 3.6:1). */
+  --flow-rule: var(--color-accent-a30);
+  --flow-control-border: var(--color-accent-a75);
+
+  --flow-hover-bg: var(--color-secondary-hover-wash);
+  --flow-selected-bg: color-mix(in srgb, var(--color-accent) 12%, transparent);
+  /* Doubles the selected border, so a row with no checkbox is not marked by colour alone. */
+  --flow-selected-ring: inset 0 0 0 1px var(--color-accent);
+
+  /* The strongest fade that keeps soft ink readable (4.7:1 on a selected row). */
+  --flow-faded: .85;
+
+  /* The step nav runs to the edge of the classic frame. Here there is no frame to reach. */
+  --flow-nav-bleed: 0;
+  --flow-nav-pad: var(--space-3);
+}
+
+/* `SubclassPathSelector` tabs on a dark page, shared with the rules reference. The type selector is
+   needed to outrank the component's own `:host` defaults. */
+.flow--sheet app-subclass-path-selector,
+.reference-page app-subclass-path-selector {
+  --tab-bg: rgba(26, 20, 15, 0.4);
+  --tab-color: var(--color-parchment-a85);
+  --tab-hover-color: var(--color-parchment-a80);
+  --tab-hover-bg: rgba(212, 160, 86, 0.08);
+  --tab-active-color: var(--color-accent);
+  --tab-active-bg: rgba(212, 160, 86, 0.15);
+  --tab-active-border: var(--color-accent-a30);
+  --tab-active-shadow: none;
+  --tab-owned-color: var(--color-parchment-a70);
+  --tab-next-color: var(--color-accent);
+  --tab-locked-color: var(--color-parchment-a55);
+  --tab-badge-owned: #8fd4a4;
+  --tab-font-size: 0.875rem;
+}

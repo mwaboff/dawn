@@ -8,16 +8,16 @@
       <div class="class-filter">
         <span class="class-filter__label">Filter by class:</span>
         <div class="class-filter__pills">
-          <button type="button" class="class-pill" [class.active]="classFilter() === null" (click)="classFilter.set(null)">All</button>
+          <button type="button" class="class-pill" [class.active]="classFilter() === null" [attr.aria-pressed]="classFilter() === null" (click)="classFilter.set(null)">All</button>
           @for (className of availableClasses(); track className) {
-            <button type="button" class="class-pill" [class.active]="classFilter() === className" (click)="classFilter.set(className)">{{ className }}</button>
+            <button type="button" class="class-pill" [class.active]="classFilter() === className" [attr.aria-pressed]="classFilter() === className" (click)="classFilter.set(className)">{{ className }}</button>
           }
         </div>
       </div>
     }
 
     @if (sheetLayout() === 'beta') {
-      <div [appCardSurface]="'light-only'">
+      <div [appCardSurface]="'dark-capable'">
         <app-subclass-path-selector
           [cards]="filteredCards()"
           [selectedCard]="selectedCard()"

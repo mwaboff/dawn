@@ -5,6 +5,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { LevelUp } from './level-up';
 import { CharacterSheetService } from '../../core/services/character-sheet.service';
 import { AuthService } from '../../core/services/auth.service';
+import { PreferencesService } from '../../core/services/preferences.service';
 import { SubclassService } from '../../shared/services/subclass.service';
 import { MartialStanceService } from '../../shared/services/martial-stance.service';
 import { CompanionService } from '../../shared/services/companion.service';
@@ -818,6 +819,55 @@ describe('LevelUp', () => {
 
       expect(component.ownedDomainCards().map(c => c.id)).toEqual([10, 11, 12]);
       expect(component.equippedDomainCards().map(c => c.id)).toEqual([10, 11]);
+    });
+  });
+
+  describe('page surface', () => {
+    function render(layout: 'classic' | 'beta', currentLevel = 4): HTMLElement {
+      createComponent('1', undefined, of(makeOptionsResponse({ currentLevel })));
+      TestBed.inject(PreferencesService).setSheetLayout(layout);
+      fixture.detectChanges();
+      return fixture.nativeElement as HTMLElement;
+    }
+
+    it('never puts the dark flow surface on the classic layout', () => {
+      const el = render('classic');
+
+      expect(el.querySelector('.flow--sheet')).toBeNull();
+      expect(el.querySelector('.page-shell--page')).toBeNull();
+      expect(el.querySelector('.parchment-container')).toBeTruthy();
+      expect(el.querySelector('.page-grain')).toBeTruthy();
+    });
+
+    it('puts the beta layout on the dark flow surface, without the parchment frame', () => {
+      const el = render('beta');
+
+      expect(el.querySelector('.level-up-page')?.classList.contains('flow--sheet')).toBe(true);
+      expect(el.querySelector('.page-shell--page')).toBeTruthy();
+      expect(el.querySelector('.parchment-container')).toBeNull();
+      expect(el.querySelector('.page-grain')).toBeNull();
+    });
+
+    it('keeps Level Down in the classic header', () => {
+      const el = render('classic');
+
+      expect(el.querySelector('.level-up-header .level-down-btn')).toBeTruthy();
+      expect(el.querySelectorAll('.level-down-btn')).toHaveLength(1);
+      expect(el.querySelector('.level-down-btn--quiet')).toBeNull();
+    });
+
+    it('moves Level Down to the end of the beta page', () => {
+      const el = render('beta');
+
+      const button = el.querySelector<HTMLButtonElement>('.tab-content ~ .level-up-page__end .level-down-btn--quiet');
+      expect(el.querySelectorAll('.level-down-btn')).toHaveLength(1);
+
+      button?.click();
+      expect(component.showLevelDownDialog()).toBe(true);
+    });
+
+    it.each(['classic', 'beta'] as const)('offers no Level Down at level 1 in %s', (layout) => {
+      expect(render(layout, 1).querySelector('.level-down-btn')).toBeNull();
     });
   });
 

@@ -1,8 +1,18 @@
 .companion-step { display: flex; flex-direction: column; gap: 1.25rem; }
 
-.companion-step__intro { font-family: 'Lora', serif; font-size: var(--text-base, 1rem); color: #5a4230; margin: 0; }
+.companion-step__intro { font-family: 'Lora', serif; font-size: var(--text-base, 1rem); color: var(--flow-ink-soft, #5a4230); margin: 0; }
 
 .companion-step__options { display: flex; flex-wrap: wrap; gap: .75rem; }
 
 .companion-choice { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 1rem 1.25rem; background: rgba(212, 160, 86, .08); border: 1px solid rgba(212, 160, 86, .3); border-radius: 6px; }
-.companion-choice__text { font-family: 'Lora', serif; font-size: var(--text-base, 1rem); color: #3e2723; margin: 0; }
+.companion-choice__text { font-family: 'Lora', serif; font-size: var(--text-base, 1rem); color: var(--flow-ink, #3e2723); margin: 0; }
+
+/* `.btn--secondary` is cream, for dark pages, so on the classic parchment it disappeared. Text
+   10.4:1 there (at worst, hovered) and border 3.5:1; the beta page puts the dark-page values back. Bound on the buttons
+   themselves, not the wrapper, so the dark create dialog inside it keeps its own colours. */
+.companion-step .btn--secondary {
+  --color-control-text: var(--flow-ink, var(--color-wood));
+  --color-secondary-border: var(--flow-control-border, color-mix(in srgb, var(--color-accent-ink) 85%, transparent));
+  --color-secondary-hover-wash: var(--flow-hover-bg, color-mix(in srgb, var(--color-accent-ink) 10%, transparent));
+  --color-focus-ring: var(--flow-accent-ink, var(--color-accent-ink));
+}

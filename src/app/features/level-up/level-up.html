@@ -1,5 +1,12 @@
-<div class="level-up-page">
-  <div class="grain-overlay page-grain" aria-hidden="true"></div>
+<ng-template #levelDownButton>
+  <button type="button" class="level-down-btn" [class.level-down-btn--quiet]="isBeta()"
+    [disabled]="submitting()" (click)="onLevelDownClick()">Level Down</button>
+</ng-template>
+
+<div class="level-up-page" [class.flow--sheet]="isBeta()">
+  @if (!isBeta()) {
+    <div class="grain-overlay page-grain" aria-hidden="true"></div>
+  }
 
   @if (loading()) {
     <div class="level-up-loading page-shell" role="status" aria-live="polite">
@@ -11,8 +18,8 @@
       <p class="error-message">{{ err }}</p>
     </div>
   } @else if (characterSheet(); as sheet) {
-    <div class="content-area page-shell">
-      <div class="parchment-container">
+    <div class="content-area page-shell" [class.page-shell--page]="isBeta()">
+      <div [class.parchment-container]="!isBeta()">
         <header class="level-up-header">
           <div class="level-up-header__info">
             <h1 class="level-up-header__name">{{ sheet.name }}</h1>
@@ -23,8 +30,8 @@
               }
             </p>
           </div>
-          @if (!isMinLevel()) {
-            <button type="button" class="level-down-btn" [disabled]="submitting()" (click)="onLevelDownClick()">Level Down</button>
+          @if (!isBeta() && !isMinLevel()) {
+            <ng-container [ngTemplateOutlet]="levelDownButton" />
           }
         </header>
 
@@ -148,6 +155,12 @@
             }
           }
         </div>
+
+        @if (isBeta() && !isMinLevel()) {
+          <div class="level-up-page__end">
+            <ng-container [ngTemplateOutlet]="levelDownButton" />
+          </div>
+        }
       </div>
     </div>
   }
