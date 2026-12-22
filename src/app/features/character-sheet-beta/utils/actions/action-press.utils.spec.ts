@@ -217,6 +217,12 @@ describe('attack and damage bonuses', () => {
     expect(press(extraDie, { stats }).roll?.modifiers).toEqual([]);
   });
 
+  it('are added to untyped damage with a modifier of 0, which marks a whole damage roll', () => {
+    const whole = action([damage({ diceCount: 2, diceType: 'D6', modifier: 0 })]);
+
+    expect(press(whole, { stats }).roll?.modifiers).toEqual(stats.damageBonuses);
+  });
+
   it('leave out plain dice pools', () => {
     const pool = action([roll('FLAT', { damage: { diceCount: 1, diceType: 'D6', modifier: 1 } })]);
 

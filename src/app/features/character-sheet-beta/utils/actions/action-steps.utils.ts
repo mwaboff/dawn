@@ -36,11 +36,12 @@ export function isDualityRoll(step: FeatureActionStepResponse): boolean {
 }
 
 /**
- * True for a damage roll of its own. Dice printed with neither a type nor a modifier are extra dice
- * for another damage roll, which already has the character's bonuses.
+ * True for a damage roll of its own. Dice with neither a type nor a modifier are extra dice for
+ * another damage roll, which already has the character's bonuses. A modifier of 0 marks a whole
+ * damage roll that prints neither.
  */
 export function isDamageRoll({ stepType, damage }: FeatureActionStepResponse): boolean {
-  return stepType === 'DAMAGE' && Boolean(damage?.damageType || damage?.modifier);
+  return stepType === 'DAMAGE' && (damage?.damageType !== undefined || damage?.modifier !== undefined);
 }
 
 /**
