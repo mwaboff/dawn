@@ -24,6 +24,8 @@
   --flow-ink: var(--color-parchment);
   --flow-ink-soft: var(--color-parchment-a70);
   --flow-accent-ink: var(--color-accent);
+  /* Text on solid gold, 7.8:1. */
+  --flow-on-accent: var(--color-bg-dark);
   --flow-error: var(--color-error-text-on-dark);
   --flow-good: var(--color-swap-equip-text);
 
