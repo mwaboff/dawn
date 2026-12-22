@@ -1,0 +1,44 @@
+/* The beta character header: name, class line, level badge and stat shields. Used by the beta sheet and
+   by the header of creation and level-up, so a character looks the same in all three.
+
+   List it in a component's `styleUrls`; do not import it globally. Classic's sheet has its own rules
+   under the same class names, and scoping keeps the two apart.
+
+   The gold body text is .8, not .65: it sits directly on the page surface, where .65 measures 3.78:1
+   at the wash maximum and .8 measures 5.01:1. See the wash-budget note in styles.css. */
+.sheet-header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; padding-bottom: var(--space-10); margin-bottom: var(--space-10); border-bottom: 1px solid var(--color-accent-a30); }
+.sheet-header__identity { display: flex; flex: 1 1 auto; flex-direction: column; gap: .2rem; min-width: 0; container-type: inline-size; }
+.sheet-header__stats { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-5); flex-shrink: 0; }
+.sheet-header__name-row { display: flex; align-items: baseline; gap: var(--space-5); flex-wrap: wrap; }
+.sheet-name { font-size: clamp(1.75rem, 11cqi, 3.5rem); color: var(--color-accent); margin: 0; font-weight: 900; letter-spacing: .08em; text-transform: uppercase; text-shadow: 0 0 20px var(--color-accent-a30); overflow-wrap: anywhere; }
+.sheet-pronouns { font-family: var(--font-body); font-size: 1.1rem; color: rgba(245,230,211,.75); font-style: italic; flex-shrink: 0; }
+.sheet-class { margin: 0; font-size: .85rem; letter-spacing: .1em; text-transform: uppercase; color: rgba(212,160,86,.8); }
+.sheet-class__subclass { font-style: italic; text-transform: none; letter-spacing: .02em; color: rgba(245,230,211,.75); }
+.sheet-class__sep,.sheet-class__divider { color: rgba(212,160,86,.5); }
+.sheet-owner { align-self: flex-start; width: fit-content; font-family: var(--font-body); font-size: .9rem; color: var(--color-parchment-a55); text-decoration: none; font-style: italic; transition: color .2s ease; }
+.sheet-owner:hover { color: var(--color-accent); }
+
+.level-badge { width: 56px; border-radius: 8px 8px 10px 10px; border: 2px solid var(--color-accent-a30); background: rgba(212,160,86,.06); display: flex; flex-direction: column; align-items: center; justify-content: center; flex-shrink: 0; padding: .35rem 0 .25rem; gap: 0; }
+.level-badge--can-level { padding-bottom: 0; }
+.level-badge__label { font-size: .65rem; text-transform: uppercase; letter-spacing: .15em; color: rgba(212,160,86,.8); line-height: 1; }
+.level-badge__value { font-size: 1.4rem; font-weight: 900; color: var(--color-accent); line-height: 1.1; }
+
+.shield { display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 72px; min-height: 72px; background: rgba(26,20,15,.8); border: 2px solid var(--color-accent-a30); border-radius: 6px 6px 16px 16px; padding: var(--space-3) var(--space-1); position: relative; flex-shrink: 0; }
+.shield__label { font-size: var(--text-xs); text-transform: uppercase; letter-spacing: .1em; color: rgba(212,160,86,.8); white-space: nowrap; }
+.shield__value-row { display: inline-flex; align-items: center; gap: .1rem; }
+.shield__value { font-size: 1.5rem; font-weight: 900; color: var(--color-parchment); line-height: 1.1; }
+.shield__value--modified { color: var(--color-accent); }
+
+@media (max-width: 768px) {
+  .sheet-header { flex-direction: column; gap: var(--space-5); align-items: flex-start; }
+  /* The identity block is an inline-size container (the name scales with it), and size containment
+     gives it no intrinsic width: left to shrink-to-fit in the stacked header it collapsed to zero,
+     wrapping the name one letter per line and sizing its height at that width. A definite full width
+     with no flex sizing keeps it whole. */
+  .sheet-header__identity { flex: none; width: 100%; }
+}
+
+@media (max-width: 480px) {
+  .level-badge { width: 44px; height: 44px; }
+  .level-badge__value { font-size: 1.2rem; }
+}
