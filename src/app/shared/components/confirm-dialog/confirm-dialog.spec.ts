@@ -8,6 +8,7 @@ import { ConfirmDialog } from './confirm-dialog';
     <button class="opener-btn" (click)="open.set(true)">Delete</button>
     @if (open()) {
       <app-confirm-dialog
+        [surface]="surface()"
         title="Delete item"
         message="This cannot be undone."
         [processing]="processing()"
@@ -21,6 +22,7 @@ import { ConfirmDialog } from './confirm-dialog';
 class TestHost {
   readonly open = signal(false);
   readonly processing = signal(false);
+  readonly surface = signal<'parchment' | 'sheet'>('parchment');
   confirmedCount = 0;
   cancelledCount = 0;
 
@@ -55,6 +57,23 @@ describe('ConfirmDialog', () => {
     expect(el.querySelector('.dialog-message')?.textContent?.trim()).toBe(
       'This cannot be undone.',
     );
+  });
+
+  it('stays on the light panel unless a surface is given', () => {
+    host.open.set(true);
+    fixture.detectChanges();
+
+    expect(el.querySelector('.dialog-panel--sheet')).toBeNull();
+    expect(el.querySelector('.dialog-message--sheet')).toBeNull();
+  });
+
+  it('draws the panel and message for a dark page when surface is sheet', () => {
+    host.surface.set('sheet');
+    host.open.set(true);
+    fixture.detectChanges();
+
+    expect(el.querySelector('.dialog-panel--sheet')).not.toBeNull();
+    expect(el.querySelector('.dialog-message--sheet')).not.toBeNull();
   });
 
   it('emits confirmed when the confirm button is clicked', () => {

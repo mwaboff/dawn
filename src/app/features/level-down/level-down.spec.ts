@@ -5,6 +5,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { LevelDown } from './level-down';
 import { CharacterSheetService } from '../../core/services/character-sheet.service';
 import { AuthService } from '../../core/services/auth.service';
+import { PreferencesService } from '../../core/services/preferences.service';
 import { CharacterSheetResponse } from '../create-character/models/character-sheet-api.model';
 
 function makeSheetResponse(overrides: Partial<CharacterSheetResponse> = {}): CharacterSheetResponse {
@@ -136,6 +137,31 @@ describe('LevelDown', () => {
     const btn = el.querySelector('.max-level-level-down') as HTMLButtonElement;
     btn.click();
     expect(component.showConfirmDialog()).toBe(true);
+  });
+
+  function render(layout: 'classic' | 'beta'): HTMLElement {
+    createComponent('1');
+    TestBed.inject(PreferencesService).setSheetLayout(layout);
+    fixture.detectChanges();
+    component.onLevelDownClick();
+    fixture.detectChanges();
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  it('uses the dark page and dialog in beta', () => {
+    const el = render('beta');
+
+    expect(el.querySelector('.level-down-page.flow--sheet')).not.toBeNull();
+    expect(el.querySelector('.parchment-container')).toBeNull();
+    expect(el.querySelector('.dialog-panel--sheet')).not.toBeNull();
+  });
+
+  it('keeps the parchment page and light dialog in classic', () => {
+    const el = render('classic');
+
+    expect(el.querySelector('.flow--sheet')).toBeNull();
+    expect(el.querySelector('.parchment-container')).not.toBeNull();
+    expect(el.querySelector('.dialog-panel--sheet')).toBeNull();
   });
 
   it('calls undoLevelUp on confirm and navigates back', () => {

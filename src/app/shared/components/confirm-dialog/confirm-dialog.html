@@ -1,5 +1,10 @@
-<app-modal-shell [title]="title()" [processing]="processing()" (dismissed)="onCancel()">
-  <p modal-body class="dialog-message">{{ message() }}</p>
+<app-modal-shell
+  [title]="title()"
+  [processing]="processing()"
+  [surface]="surface()"
+  (dismissed)="onCancel()"
+>
+  <p modal-body class="dialog-message" [class.dialog-message--sheet]="surface() === 'sheet'">{{ message() }}</p>
   <ng-container modal-actions>
     <button type="button" class="dialog-btn dialog-btn--cancel" [disabled]="processing()" (click)="onCancel()">
       {{ cancelLabel() }}
