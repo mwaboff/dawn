@@ -244,6 +244,25 @@ describe('CharacterSheetBeta', () => {
     });
   });
 
+  it.each([
+    ['ADD', 2, '+2 Evasion'],
+    ['ADD', -1, '-1 Evasion'],
+    ['MULTIPLY', 2, '×2 Evasion'],
+    ['SET', 12, 'Evasion 12'],
+  ])('prints a feature\'s %s %i modifier once', (operation, value, printed) => {
+    createComponent(of({
+      ...mockResponse,
+      ancestryCards: [{
+        id: 3,
+        name: 'Elf',
+        features: [{ name: 'Nimble', description: 'Quick.', modifiers: [{ target: 'EVASION', operation, value }] }],
+      }],
+    }));
+
+    const tags = cardGroup('Ancestry & Community')!.querySelectorAll('.entity-card__feature-tags .entity-card__tag');
+    expect(Array.from(tags).map(tag => tag.textContent?.trim())).toEqual([printed]);
+  });
+
   describe('combined Ancestry & Community group', () => {
     it('renders ancestry cards before community cards under one heading', () => {
       createComponent();
