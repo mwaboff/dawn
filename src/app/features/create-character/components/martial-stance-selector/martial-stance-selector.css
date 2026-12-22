@@ -11,7 +11,7 @@
 .selection-counter {
   font-family: var(--font-body, 'Lora', serif);
   font-size: var(--text-sm, 0.875rem);
-  color: var(--color-text-muted, #7a6245);
+  color: var(--flow-ink-soft, #7a6245);
   font-style: italic;
   text-align: center;
 }
@@ -22,7 +22,7 @@
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.1em;
-  color: var(--color-text, #2c1a0e);
+  color: var(--flow-ink, #2c1a0e);
   margin: 0 0 0.15rem;
 }
 
@@ -30,7 +30,7 @@
   font-family: var(--font-body, 'Lora', serif);
   font-size: var(--text-sm, 0.875rem);
   font-style: italic;
-  color: var(--color-text-muted, #7a6245);
+  color: var(--flow-ink-soft, #7a6245);
   margin: 0 0 0.5rem;
 }
 
@@ -43,6 +43,24 @@
 .card-grid--wide {
   grid-template-columns: 1fr;
   gap: 1.25rem;
+}
+
+/* Room under the tier heading for the selected card's outline. Both are beta-only elements. */
+app-entity-selection-grid,
+.card-grid--two {
+  margin-top: var(--space-3);
+}
+
+/* Beta's locked tiers, in the same columns as the selectable Tier 1 grid above them. */
+.card-grid--two {
+  grid-template-columns: repeat(2, 1fr);
+  gap: var(--space-9);
+}
+
+@media (max-width: 768px) {
+  .card-grid--two {
+    grid-template-columns: 1fr;
+  }
 }
 
 @media (max-width: 640px) {

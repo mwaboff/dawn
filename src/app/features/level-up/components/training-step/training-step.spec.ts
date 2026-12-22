@@ -172,4 +172,12 @@ describe('TrainingStep', () => {
     setUp(makeTraining(), 2, [{ companionId: 7, option: 'AWARE' }, { companionId: 7, option: 'RESILIENT' }]);
     expect(component.isComplete()).toBe(true);
   });
+
+  it('says how many training options are left to choose', () => {
+    setUp(makeTraining(), 2, [{ companionId: 7, option: 'RESILIENT' }]);
+    expect(component.missing()).toBe('Choose 1 more training option to continue.');
+
+    fixture.componentRef.setInput('picksAvailable', 1);
+    expect(component.missing()).toBeNull();
+  });
 });

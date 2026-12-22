@@ -1,6 +1,6 @@
 <div class="card-grid card-grid--wide">
   @for (path of subclassPaths(); track path.pathId) {
-    <div class="tabbed-path" [attr.aria-label]="path.pathName + ' subclass path'">
+    <div class="tabbed-path" [class.tabbed-path--beta]="cardFormat() === 'beta'" [attr.aria-label]="path.pathName + ' subclass path'">
       <div class="tabbed-path__tabs" role="tablist" [attr.aria-label]="path.pathName + ' levels'">
         <button
           class="tabbed-path__tab"
@@ -57,7 +57,8 @@
       @if (activeCard) {
         @let state = getCardState(activeCard.id);
         @if (cardFormat() === 'beta') {
-          <app-entity-card [card]="entityCard(activeCard)" [muted]="state === 'owned' || state === 'locked'">
+          <app-entity-card [card]="entityCard(activeCard)" [muted]="state === 'owned' || state === 'locked'"
+            [class.subclass-card--selected]="isActiveCardSelected(path, activeCard)">
             @if (showControls(path, activeCard)) {
               <div card-controls class="card-action-row">
                 @if (state === 'owned') {

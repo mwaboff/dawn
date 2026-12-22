@@ -214,10 +214,10 @@ describe('MartialStanceStep', () => {
       expect(fixture.nativeElement.querySelector('app-daggerheart-card')).toBeNull();
     });
 
-    it('scopes the tier groups to a light-only card surface', () => {
+    it('scopes the tier groups to a card surface that is dark by default', () => {
       setUp({ maxTier: 2 });
       const surface = fixture.nativeElement.querySelector('[data-card-theme]');
-      expect(surface).toBeTruthy();
+      expect(surface?.getAttribute('data-card-theme')).toBe('dark');
       expect(surface.querySelector('app-entity-card')).toBeTruthy();
     });
 
@@ -233,6 +233,18 @@ describe('MartialStanceStep', () => {
       const status = fixture.nativeElement.querySelector('button[aria-label="Select Unbreakable"]');
       expect(status).toBeNull();
       expect(fixture.nativeElement.textContent).toContain('Locked');
+    });
+
+    it('outlines a newly chosen stance, but not one the character already knows', () => {
+      setUp({ maxTier: 2, knownStanceIds: [1], selectedStanceIds: [5] });
+      const outlined = [...fixture.nativeElement.querySelectorAll('.stance-card--selected')];
+      expect(outlined.map(card => card.querySelector('.entity-card__name').textContent.trim())).toEqual(['Relentless']);
+    });
+
+    it('does not promise a later tier: the first two stances are Tier 1 at any level', () => {
+      setUp({ maxTier: 1, requiredCount: 2 });
+      expect(fixture.nativeElement.textContent).toContain('Not available for this choice.');
+      expect(fixture.nativeElement.textContent).not.toContain('higher tier');
     });
 
     it('renders a Select control for a selectable, unknown stance', () => {
@@ -314,5 +326,13 @@ describe('MartialStanceStep', () => {
       expect(fixture.nativeElement.querySelector('app-daggerheart-card')).toBeTruthy();
       expect(fixture.nativeElement.querySelector('app-entity-card')).toBeNull();
     });
+  });
+
+  it('says how many stances are left to choose', () => {
+    setUp({ requiredCount: 2, selectedStanceIds: [1] });
+    expect(component.missing()).toBe('Choose 1 more stance to continue.');
+
+    fixture.componentRef.setInput('selectedStanceIds', [1, 2]);
+    expect(component.missing()).toBeNull();
   });
 });

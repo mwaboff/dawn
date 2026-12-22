@@ -5,6 +5,9 @@ import { CharacterSheetData, DEFAULT_MAJOR_THRESHOLD, DEFAULT_SEVERE_THRESHOLD }
 
 export const MAX_EQUIPPED_DOMAIN_CARDS = 5;
 
+/** Gold is stored in handfuls. */
+const STARTING_GOLD_HANDFULS = 1;
+
 function deduplicateIds(ids: number[]): number[] {
   return [...new Set(ids)];
 }
@@ -22,9 +25,11 @@ export function assembleCharacterSheet(params: {
   armor: CardData | null;
   experiences: Experience[];
   domainCards: CardData[];
-  bonusDomainCards?: CardData[];
+  /** Catalogue ids of the starting inventory. */
+  itemIds?: number[];
 }): CharacterSheetData {
   const { classCard, armor, traits } = params;
+  const domainCardIds = deduplicateIds(params.domainCards.map((c) => c.id));
 
   const startingEvasion = (classCard.metadata?.['startingEvasion'] as number) ?? 0;
   const startingHitPoints = (classCard.metadata?.['startingHitPoints'] as number) ?? 0;
@@ -65,18 +70,16 @@ export function assembleCharacterSheet(params: {
     instinctMarked: false,
     presenceMarked: false,
     knowledgeMarked: false,
-    gold: 0,
+    gold: STARTING_GOLD_HANDFULS,
     inventoryWeapons: buildInventoryWeapons(params.primaryWeapon, params.secondaryWeapon),
     inventoryArmors: armor ? [{ armorId: armor.id, equipped: true }] : [],
+    inventoryItems: (params.itemIds ?? []).map((lootId) => ({ lootId })),
     communityCardIds: [params.communityCard.id],
     ancestryCardIds: [params.ancestryCard.id],
     subclassCardIds: [params.subclassCard.id],
-    domainCardIds: deduplicateIds([...params.domainCards, ...(params.bonusDomainCards ?? [])].map((c) => c.id)),
-    equippedDomainCardIds: deduplicateIds(params.domainCards.map((c) => c.id)).slice(0, MAX_EQUIPPED_DOMAIN_CARDS),
-    vaultDomainCardIds: [
-      ...deduplicateIds(params.domainCards.map((c) => c.id)).slice(MAX_EQUIPPED_DOMAIN_CARDS),
-      ...deduplicateIds((params.bonusDomainCards ?? []).map((c) => c.id)),
-    ],
+    domainCardIds,
+    equippedDomainCardIds: domainCardIds.slice(0, MAX_EQUIPPED_DOMAIN_CARDS),
+    vaultDomainCardIds: domainCardIds.slice(MAX_EQUIPPED_DOMAIN_CARDS),
     experiences: params.experiences
       .filter((exp) => exp.name.trim() !== '' && exp.modifier !== null)
       .map((exp) => ({ name: exp.name.trim(), modifier: exp.modifier! })),

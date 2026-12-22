@@ -5,9 +5,11 @@ import { of } from 'rxjs';
 import { AdvancementsStep } from './advancements-step';
 import { AvailableAdvancement, AdvancementChoice, LevelUpOptionsResponse } from '../../models/level-up-api.model';
 import { CharacterSheetView } from '../../../character-sheet/models/character-sheet-view.model';
-import { DomainService } from '../../../../shared/services/domain.service';
+import { CardData } from '../../../../shared/components/daggerheart-card/daggerheart-card.model';
 import { SubclassService } from '../../../../shared/services/subclass.service';
 import { SubclassPathService } from '../../../../shared/services/subclass-path.service';
+import { FLOW_STEP } from '../../../../shared/models/flow-step.model';
+import { storeSheetLayout } from '../../../../shared/testing/sheet-layout.stub';
 
 const mockCharacterSheet: CharacterSheetView = {
   id: 1,
@@ -65,19 +67,22 @@ const mockLevelUpOptions: LevelUpOptionsResponse = {
   nextTier: 2,
   tierTransition: true,
   availableAdvancements: [],
-  domainCardLevelCap: null,
+  domainCardLevelCap: 10,
+  gainDomainCardLevelCap: 10,
+  gainDomainCardLevelCaps: [10, 10],
   accessibleDomainIds: [],
+  domainAccess: [],
   equippedDomainCardCount: 2,
   maxEquippedDomainCards: 5,
 };
 
 const sampleAdvancements: AvailableAdvancement[] = [
-  { type: 'GAIN_HP', description: 'Increase HP by 1', limitPerTier: 2, usedInTier: 0, remaining: 2, mutuallyExclusiveWith: null },
-  { type: 'GAIN_STRESS', description: 'Increase Stress by 1', limitPerTier: 2, usedInTier: 0, remaining: 2, mutuallyExclusiveWith: null },
-  { type: 'BOOST_TRAITS', description: 'Boost two traits', limitPerTier: 2, usedInTier: 0, remaining: 2, mutuallyExclusiveWith: null },
-  { type: 'BOOST_EVASION', description: 'Increase Evasion', limitPerTier: 1, usedInTier: 1, remaining: 0, mutuallyExclusiveWith: null },
-  { type: 'BOOST_PROFICIENCY', description: 'Increase Proficiency', limitPerTier: 1, usedInTier: 0, remaining: 1, mutuallyExclusiveWith: 'MULTICLASS' },
-  { type: 'MULTICLASS', description: 'Gain a new class', limitPerTier: 1, usedInTier: 0, remaining: 1, mutuallyExclusiveWith: 'BOOST_PROFICIENCY' },
+  { type: 'GAIN_HP', description: 'Increase HP by 1', cost: 1, limitPerTier: 2, usedInTier: 0, remaining: 2, mutuallyExclusiveWith: [], unavailableReason: null },
+  { type: 'GAIN_STRESS', description: 'Increase Stress by 1', cost: 1, limitPerTier: 2, usedInTier: 0, remaining: 2, mutuallyExclusiveWith: [], unavailableReason: null },
+  { type: 'BOOST_TRAITS', description: 'Boost two traits', cost: 1, limitPerTier: 2, usedInTier: 0, remaining: 2, mutuallyExclusiveWith: [], unavailableReason: null },
+  { type: 'BOOST_EVASION', description: 'Increase Evasion', cost: 1, limitPerTier: 1, usedInTier: 1, remaining: 0, mutuallyExclusiveWith: [], unavailableReason: 'All slots for this option are used' },
+  { type: 'BOOST_PROFICIENCY', description: 'Increase Proficiency', cost: 2, limitPerTier: 1, usedInTier: 0, remaining: 1, mutuallyExclusiveWith: [], unavailableReason: null },
+  { type: 'MULTICLASS', description: 'Gain a new class', cost: 2, limitPerTier: 1, usedInTier: 0, remaining: 1, mutuallyExclusiveWith: ['UPGRADE_SUBCLASS'], unavailableReason: null },
 ];
 
 @Component({
@@ -108,15 +113,15 @@ describe('AdvancementsStep', () => {
   let hostFixture: ComponentFixture<TestHost>;
   let host: TestHost;
 
-  const mockDomainService = { getDomainCards: vi.fn().mockReturnValue(of([])) };
   const mockSubclassService = { getSubclasses: vi.fn().mockReturnValue(of([])) };
   const mockSubclassPathService = { getSubclassPaths: vi.fn().mockReturnValue(of([])) };
 
   beforeEach(async () => {
+    localStorage.clear();
+    storeSheetLayout('classic');
     await TestBed.configureTestingModule({
       imports: [TestHost],
       providers: [
-        { provide: DomainService, useValue: mockDomainService },
         { provide: SubclassService, useValue: mockSubclassService },
         { provide: SubclassPathService, useValue: mockSubclassPathService },
       ],
@@ -149,7 +154,7 @@ describe('AdvancementsStep', () => {
 
   it('should display a friendly label for the combo die advancement', () => {
     host.advancements.set([
-      { type: 'UPGRADE_COMBO_DIE', description: 'Step your Combo Die up one size', limitPerTier: 1, usedInTier: 0, remaining: 1, mutuallyExclusiveWith: null },
+      { type: 'UPGRADE_COMBO_DIE', description: 'Step your Combo Die up one size', cost: 1, limitPerTier: 1, usedInTier: 0, remaining: 1, mutuallyExclusiveWith: [], unavailableReason: null },
     ]);
     hostFixture.detectChanges();
 
@@ -159,7 +164,7 @@ describe('AdvancementsStep', () => {
 
   it('should show a die preview arrow when the combo die advancement is selected', () => {
     host.advancements.set([
-      { type: 'UPGRADE_COMBO_DIE', description: 'Step your Combo Die up one size', limitPerTier: 1, usedInTier: 0, remaining: 1, mutuallyExclusiveWith: null },
+      { type: 'UPGRADE_COMBO_DIE', description: 'Step your Combo Die up one size', cost: 1, limitPerTier: 1, usedInTier: 0, remaining: 1, mutuallyExclusiveWith: [], unavailableReason: null },
     ]);
     hostFixture.detectChanges();
 
@@ -174,7 +179,7 @@ describe('AdvancementsStep', () => {
   it('should base the combo die preview arrow on the sheet\'s current die', () => {
     host.characterSheet.set({ ...mockCharacterSheet, comboDie: 'D8' });
     host.advancements.set([
-      { type: 'UPGRADE_COMBO_DIE', description: 'Step your Combo Die up one size', limitPerTier: 1, usedInTier: 0, remaining: 1, mutuallyExclusiveWith: null },
+      { type: 'UPGRADE_COMBO_DIE', description: 'Step your Combo Die up one size', cost: 1, limitPerTier: 1, usedInTier: 0, remaining: 1, mutuallyExclusiveWith: [], unavailableReason: null },
     ]);
     hostFixture.detectChanges();
 
@@ -190,16 +195,103 @@ describe('AdvancementsStep', () => {
     const compiled = hostFixture.nativeElement as HTMLElement;
     const counts = compiled.querySelectorAll('.advancement-tile__count');
 
-    expect(counts[0].textContent?.trim()).toBe('2/2');
-    expect(counts[3].textContent?.trim()).toBe('0/1');
+    expect(counts[0].textContent?.trim()).toBe('2 left');
+    expect(counts[3].textContent?.trim()).toBe('0 left');
   });
 
-  it('should show mutual exclusion note', () => {
-    const compiled = hostFixture.nativeElement as HTMLElement;
-    const exclusives = compiled.querySelectorAll('.advancement-tile__exclusive');
+  it('should name every option an advancement is exclusive with', () => {
+    host.advancements.set([
+      { ...sampleAdvancements[5] },
+      { type: 'UPGRADE_SUBCLASS', description: 'Next card', cost: 1, limitPerTier: 1, usedInTier: 0, remaining: 1, mutuallyExclusiveWith: ['MULTICLASS'], unavailableReason: null },
+    ]);
+    hostFixture.detectChanges();
 
-    expect(exclusives.length).toBe(2);
-    expect(exclusives[0].textContent).toContain('Exclusive with Multiclass');
+    const note = (hostFixture.nativeElement as HTMLElement).querySelector('.advancement-tile__exclusive');
+    expect(note?.textContent).toBe('Exclusive with Multiclass');
+  });
+
+  it('should say when an option uses both advancements', () => {
+    const notes = (hostFixture.nativeElement as HTMLElement).querySelectorAll('.advancement-tile__cost');
+
+    expect(notes.length).toBe(2);
+    expect(notes[0].textContent).toBe('Uses both advancements for this level');
+  });
+
+  it('should say why an option is unavailable', () => {
+    const tile = (hostFixture.nativeElement as HTMLElement).querySelectorAll('.advancement-tile')[3];
+
+    expect(tile.textContent).toContain('All slots for this option are used');
+  });
+
+  it('should fill both slots with a single two-slot option', () => {
+    const compiled = hostFixture.nativeElement as HTMLElement;
+    const tiles = compiled.querySelectorAll('.advancement-tile');
+
+    (tiles[4] as HTMLElement).click();
+    hostFixture.detectChanges();
+
+    expect(compiled.querySelector('.step-instruction')?.textContent).toContain('2/2');
+    expect(tiles[0].classList.contains('disabled')).toBe(true);
+  });
+
+  it('should disable two-slot options once another option is chosen', () => {
+    const tiles = (hostFixture.nativeElement as HTMLElement).querySelectorAll('.advancement-tile');
+
+    (tiles[0] as HTMLElement).click();
+    hostFixture.detectChanges();
+
+    expect(tiles[4].classList.contains('disabled')).toBe(true);
+    expect(tiles[5].classList.contains('disabled')).toBe(true);
+  });
+
+  it('should emit an unfinished choice so the parent never works from a stale selection', () => {
+    const tiles = (hostFixture.nativeElement as HTMLElement).querySelectorAll('.advancement-tile');
+
+    (tiles[2] as HTMLElement).click();
+
+    expect(host.lastEmittedAdvancements).toEqual([{ type: 'BOOST_TRAITS' }]);
+  });
+
+  it('should enforce exclusivity between one-slot options', () => {
+    host.advancements.set([
+      { ...sampleAdvancements[0], mutuallyExclusiveWith: ['GAIN_STRESS'] },
+      sampleAdvancements[1],
+    ]);
+    hostFixture.detectChanges();
+    const tiles = (hostFixture.nativeElement as HTMLElement).querySelectorAll('.advancement-tile');
+
+    (tiles[1] as HTMLElement).click();
+    hostFixture.detectChanges();
+
+    expect(tiles[0].classList.contains('disabled')).toBe(true);
+  });
+
+  describe('two subclass upgrades', () => {
+    let step: AdvancementsStep;
+
+    beforeEach(() => {
+      host.initialAdvancements.set([
+        { type: 'UPGRADE_SUBCLASS', subclassCardId: 101 },
+        { type: 'UPGRADE_SUBCLASS', subclassCardId: 102 },
+      ]);
+      const fixture = TestBed.createComponent(TestHost);
+      fixture.componentInstance.initialAdvancements.set(host.initialAdvancements());
+      fixture.detectChanges();
+      step = fixture.debugElement.children[0].componentInstance as AdvancementsStep;
+    });
+
+    it('should build the second upgrade on the first', () => {
+      expect(step.getEarlierUpgrades(1)).toEqual([{ type: 'UPGRADE_SUBCLASS', subclassCardId: 101 }]);
+    });
+
+    it('should reset the second upgrade when the first changes', () => {
+      step.onConfigChangedForInstance('UPGRADE_SUBCLASS', 0, { type: 'UPGRADE_SUBCLASS', subclassCardId: 201 });
+
+      expect(step.selectedChoices()).toEqual([
+        { type: 'UPGRADE_SUBCLASS', subclassCardId: 201 },
+        { type: 'UPGRADE_SUBCLASS' },
+      ]);
+    });
   });
 
   it('should toggle selection when tile is clicked', () => {
@@ -254,18 +346,6 @@ describe('AdvancementsStep', () => {
     const tiles = compiled.querySelectorAll('.advancement-tile');
 
     expect(tiles[3].classList.contains('disabled')).toBe(true);
-  });
-
-  it('should enforce mutual exclusion', () => {
-    const compiled = hostFixture.nativeElement as HTMLElement;
-    const tiles = compiled.querySelectorAll('.advancement-tile');
-
-    // Select BOOST_PROFICIENCY (index 4)
-    (tiles[4] as HTMLElement).click();
-    hostFixture.detectChanges();
-
-    // MULTICLASS (index 5) should be disabled
-    expect(tiles[5].classList.contains('disabled')).toBe(true);
   });
 
   it('should emit advancementsChanged for non-config advancements', () => {
@@ -371,7 +451,7 @@ describe('AdvancementsStep', () => {
 
   it('should hide exclusive note when exclusive type is not in available advancements', () => {
     host.advancements.set([
-      { type: 'BOOST_PROFICIENCY', description: 'Increase Proficiency', limitPerTier: 1, usedInTier: 0, remaining: 1, mutuallyExclusiveWith: 'MULTICLASS' },
+      { type: 'BOOST_PROFICIENCY', description: 'Increase Proficiency', cost: 2, limitPerTier: 1, usedInTier: 0, remaining: 1, mutuallyExclusiveWith: [], unavailableReason: null },
     ]);
     hostFixture.detectChanges();
 
@@ -459,6 +539,17 @@ describe('AdvancementsStep', () => {
 
       const decrementBtn = tiles[0].querySelector('.qty-btn[aria-label="Remove one"]');
       expect(decrementBtn).toBeTruthy();
+    });
+
+    it.each(['Enter', ' '])('should not toggle the tile when "%s" is pressed on the add button', key => {
+      const tile = (hostFixture.nativeElement as HTMLElement).querySelector('.advancement-tile') as HTMLElement;
+      tile.click();
+      hostFixture.detectChanges();
+
+      tile.querySelector('.qty-btn')!.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+      hostFixture.detectChanges();
+
+      expect(tile.classList.contains('selected')).toBe(true);
     });
 
     it('should decrement from ×2 to ×1', () => {
@@ -569,7 +660,7 @@ describe('AdvancementsStep', () => {
       expect(labels.length).toBe(0);
     });
 
-    it('should show stat arrow for BOOST_PROFICIENCY when selected', () => {
+    it('should count the automatic tier increase in the BOOST_PROFICIENCY arrow', () => {
       const compiled = hostFixture.nativeElement as HTMLElement;
       const tiles = compiled.querySelectorAll('.advancement-tile');
 
@@ -579,7 +670,7 @@ describe('AdvancementsStep', () => {
 
       const arrow = tiles[4].querySelector('.stat-boost-arrow');
       expect(arrow).toBeTruthy();
-      expect(arrow?.textContent).toContain('1 → 2');
+      expect(arrow?.textContent).toContain('2 → 3');
     });
 
     it('should update selection count display for ×2', () => {
@@ -609,6 +700,374 @@ describe('AdvancementsStep', () => {
 
       expect(tiles[1].classList.contains('disabled')).toBe(true);
       expect(tiles[2].classList.contains('disabled')).toBe(true);
+    });
+  });
+});
+
+describe('AdvancementsStep in the beta layout', () => {
+  let fixture: ComponentFixture<TestHost>;
+  let host: TestHost;
+  let step: AdvancementsStep;
+  let el: HTMLElement;
+
+  const UPGRADE: AvailableAdvancement = {
+    type: 'UPGRADE_SUBCLASS', description: 'Next card', cost: 1, limitPerTier: 1, usedInTier: 0, remaining: 2,
+    mutuallyExclusiveWith: ['MULTICLASS'], unavailableReason: null,
+  };
+
+  const EXPERIENCES: AvailableAdvancement = {
+    type: 'BOOST_EXPERIENCES', description: 'Two Experiences', cost: 1, limitPerTier: 1, usedInTier: 0, remaining: 2,
+    mutuallyExclusiveWith: [], unavailableReason: null,
+  };
+  const TROUBADOUR: CardData[] = ['FOUNDATION', 'SPECIALIZATION', 'MASTERY'].map((level, i) => ({
+    id: 100 + i, name: `Troubadour ${level}`, description: '', cardType: 'subclass',
+    metadata: { subclassPathId: 1, subclassPathName: 'Troubadour', level },
+  }));
+
+  function create(initial: AdvancementChoice[] = [], change: (host: TestHost) => void = () => undefined): void {
+    fixture = TestBed.createComponent(TestHost);
+    host = fixture.componentInstance;
+    host.advancements.set([...sampleAdvancements, UPGRADE, EXPERIENCES]);
+    change(host);
+    host.initialAdvancements.set(initial);
+    fixture.detectChanges();
+    el = fixture.nativeElement as HTMLElement;
+    step = fixture.debugElement.children[0].componentInstance as AdvancementsStep;
+  }
+
+  const addButton = (label: string) => el.querySelector<HTMLButtonElement>(`button[aria-label="Add ${label}"]`)!;
+  const removeButtons = (label: string) => el.querySelectorAll<HTMLButtonElement>(`button[aria-label="Remove ${label}"]`);
+  const entries = () => Array.from(el.querySelectorAll('.flow-tray__entry'));
+  const types = () => step.selectedChoices().map(c => c.type);
+  const reasonFor = (label: string) => {
+    const id = addButton(label).getAttribute('aria-describedby');
+    return id ? el.querySelector(`#${id}`)?.textContent?.trim() : null;
+  };
+
+  function click(button: HTMLElement): void {
+    button.click();
+    fixture.detectChanges();
+  }
+
+  beforeEach(() => {
+    localStorage.clear();
+    storeSheetLayout('beta');
+    TestBed.configureTestingModule({
+      imports: [TestHost],
+      providers: [
+        { provide: SubclassService, useValue: { getSubclasses: () => of(TROUBADOUR) } },
+        { provide: SubclassPathService, useValue: { getSubclassPaths: () => of([]) } },
+      ],
+    });
+  });
+
+  it('shows the tray instead of the classic tiles', () => {
+    create();
+    expect(el.querySelector('.flow-tray')).toBeTruthy();
+    expect(el.querySelector('.advancement-tile')).toBeNull();
+    expect(el.querySelectorAll('.flow-tray__hollow').length).toBe(2);
+  });
+
+  describe('slot rules', () => {
+    it.each(['Multiclass', 'Boost Proficiency'])('fills both slots with %s and refuses everything else', label => {
+      create();
+      click(addButton(label));
+      const before = types();
+
+      el.querySelectorAll<HTMLButtonElement>('.flow-catalogue__add').forEach(click);
+
+      expect(types()).toEqual(before);
+      expect(before.length).toBe(1);
+      expect(el.querySelector('.flow-tray__count')?.textContent).toBe('2 of 2 slots used');
+    });
+
+    it('refuses Multiclass after a subclass upgrade, and says why', () => {
+      create();
+      click(addButton('Upgrade Subclass'));
+      click(addButton('Multiclass'));
+
+      expect(types()).toEqual(['UPGRADE_SUBCLASS']);
+      expect(reasonFor('Multiclass')).toBe('Cannot be combined with Upgrade Subclass.');
+    });
+
+    it('refuses a subclass upgrade after Multiclass, and says why', () => {
+      create();
+      click(addButton('Multiclass'));
+      click(addButton('Upgrade Subclass'));
+
+      expect(types()).toEqual(['MULTICLASS']);
+      expect(reasonFor('Upgrade Subclass')).toBe('Cannot be combined with Multiclass.');
+    });
+
+    it('refuses a two-slot option once one slot is used, and names what to remove', () => {
+      create();
+      click(addButton('Boost HP Max'));
+      click(addButton('Multiclass'));
+
+      expect(types()).toEqual(['GAIN_HP']);
+      expect(reasonFor('Multiclass')).toBe('Needs both slots. Remove Boost HP Max to choose it.');
+    });
+
+    it('refuses a third advancement', () => {
+      create();
+      click(addButton('Boost HP Max'));
+      click(addButton('Boost HP Max'));
+      click(addButton('Boost Stress Max'));
+
+      expect(types()).toEqual(['GAIN_HP', 'GAIN_HP']);
+      expect(reasonFor('Boost Stress Max')).toBe('Both slots are used. Remove an advancement to choose another.');
+    });
+  });
+
+  it('keeps a refused option in the tab order so its reason can be reached', () => {
+    create();
+    click(addButton('Boost HP Max'));
+
+    expect(addButton('Multiclass').getAttribute('aria-disabled')).toBe('true');
+    expect(addButton('Multiclass').disabled).toBe(false);
+  });
+
+  it('lists options with none left apart, with the reason and no way to add them', () => {
+    create();
+    const section = el.querySelector('.unavailable')!;
+
+    expect(section.textContent).toContain('Boost Evasion');
+    expect(section.textContent).toContain('All slots for this option are used');
+    expect(addButton('Boost Evasion')).toBeNull();
+  });
+
+  it('gives a repeated option its own entry, each with its own step up', () => {
+    create();
+    click(addButton('Boost HP Max'));
+    click(addButton('Boost HP Max'));
+
+    expect(entries().map(e => e.querySelector('.flow-tray__detail')?.textContent)).toEqual([
+      'Hit Points 6 → 7', 'Hit Points 7 → 8',
+    ]);
+  });
+
+  it('keeps the traits of the entry that stays when the one before it is removed', () => {
+    create([
+      { type: 'BOOST_TRAITS', traits: ['AGILITY', 'STRENGTH'] },
+      { type: 'BOOST_TRAITS', traits: ['PRESENCE', 'KNOWLEDGE'] },
+    ]);
+
+    click(removeButtons('Boost Traits')[0]);
+
+    const checked = Array.from(entries()[0].querySelectorAll('.trait-checkbox'))
+      .filter(row => row.querySelector('input')!.checked)
+      .map(row => row.querySelector('.trait-checkbox__name')?.textContent);
+    expect(checked).toEqual(['Presence', 'Knowledge']);
+    expect(host.lastEmittedAdvancements).toEqual([{ type: 'BOOST_TRAITS', traits: ['PRESENCE', 'KNOWLEDGE'] }]);
+  });
+
+  it('clears an upgrade that depended on one that was removed', () => {
+    create([
+      { type: 'UPGRADE_SUBCLASS', subclassCardId: 101 },
+      { type: 'UPGRADE_SUBCLASS', subclassCardId: 102 },
+    ]);
+
+    click(removeButtons('Upgrade Subclass')[0]);
+
+    expect(host.lastEmittedAdvancements).toEqual([{ type: 'UPGRADE_SUBCLASS' }]);
+  });
+
+  it('leaves the first upgrade alone when the later one is removed', () => {
+    create([
+      { type: 'UPGRADE_SUBCLASS', subclassCardId: 101 },
+      { type: 'UPGRADE_SUBCLASS', subclassCardId: 102 },
+    ]);
+
+    click(removeButtons('Upgrade Subclass')[1]);
+
+    expect(host.lastEmittedAdvancements).toEqual([{ type: 'UPGRADE_SUBCLASS', subclassCardId: 101 }]);
+  });
+
+  describe('focus', () => {
+    beforeEach(() => {
+      create();
+      document.body.appendChild(fixture.nativeElement);
+    });
+    afterEach(() => (fixture.nativeElement as HTMLElement).remove());
+
+    it('moves to an option that opens a panel in the tray', async () => {
+      click(addButton('Boost Traits'));
+      await fixture.whenStable();
+
+      expect(document.activeElement?.textContent).toBe('Boost Traits');
+      expect(document.activeElement?.closest('.flow-tray__entry')).toBeTruthy();
+    });
+
+    it('stays on the list for an option with nothing to set up', async () => {
+      addButton('Boost HP Max').focus();
+      click(addButton('Boost HP Max'));
+      await fixture.whenStable();
+
+      expect(document.activeElement).toBe(addButton('Boost HP Max'));
+    });
+
+    it('returns to the tray when an entry is removed', async () => {
+      click(addButton('Boost HP Max'));
+      click(removeButtons('Boost HP Max')[0]);
+      await fixture.whenStable();
+
+      expect(document.activeElement?.textContent).toBe('Your advancements');
+    });
+  });
+
+  it.each<[AdvancementChoice[], string | null]>([
+    [[], 'Choose your advancements to continue.'],
+    [[{ type: 'GAIN_HP' }], 'Choose 1 more advancement to continue.'],
+    [[{ type: 'MULTICLASS', subclassCardId: 7 }], 'Choose your new domain to continue.'],
+    [[{ type: 'GAIN_HP' }, { type: 'GAIN_STRESS' }], null],
+  ])('says what is missing from %o', (choices, expected) => {
+    create(choices);
+    expect(fixture.debugElement.children[0].injector.get(FLOW_STEP).missing()).toBe(expected);
+  });
+
+  describe('two picks of the same option', () => {
+    const traitBox = (entry: Element, name: string) =>
+      Array.from(entry.querySelectorAll('.trait-checkbox')).find(row => row.textContent?.includes(name))!.querySelector('input')!;
+
+    it('does not let the second boost take a trait the first one has', () => {
+      create([{ type: 'BOOST_TRAITS', traits: ['AGILITY', 'STRENGTH'] }, { type: 'BOOST_TRAITS' }]);
+      const second = entries()[1];
+
+      expect(traitBox(second, 'Agility').disabled).toBe(true);
+      click(traitBox(second, 'Agility'));
+      click(traitBox(second, 'Presence'));
+
+      expect(host.lastEmittedAdvancements?.[1]).toEqual({ type: 'BOOST_TRAITS', traits: ['PRESENCE'] });
+    });
+
+    it('offers mastery in the second upgrade once the first takes specialization', () => {
+      const owned = { id: 100, associatedClassId: 1, subclassPathName: 'Troubadour' };
+      create([{ type: 'UPGRADE_SUBCLASS', subclassCardId: 101 }, { type: 'UPGRADE_SUBCLASS' }],
+        h => h.characterSheet.set({ ...mockCharacterSheet, subclassCards: [owned as CharacterSheetView['subclassCards'][number]] }));
+
+      click(entries()[1].querySelector<HTMLButtonElement>('.entity-select')!);
+
+      expect(host.lastEmittedAdvancements).toEqual([
+        { type: 'UPGRADE_SUBCLASS', subclassCardId: 101 }, { type: 'UPGRADE_SUBCLASS', subclassCardId: 102 },
+      ]);
+    });
+  });
+
+  describe('options that could never be finished', () => {
+    const marked = (...names: string[]) => (h: TestHost) => {
+      h.levelUpOptions.set({ ...mockLevelUpOptions, tierTransition: false, currentTier: 2, nextTier: 2 });
+      h.characterSheet.set({
+        ...mockCharacterSheet, traits: mockCharacterSheet.traits.map(t => ({ ...t, marked: names.includes(t.name) })),
+      });
+    };
+
+    it('refuses Boost Traits without two unmarked traits, and says why', () => {
+      create([], marked('Agility', 'Strength', 'Finesse', 'Instinct', 'Presence'));
+      click(addButton('Boost Traits'));
+
+      expect(types()).toEqual([]);
+      expect(addButton('Boost Traits').getAttribute('aria-disabled')).toBe('true');
+      expect(reasonFor('Boost Traits')).toBe('Needs two unmarked traits. You have one.');
+    });
+
+    it('allows one Boost Traits but not a second when only three traits are unmarked', () => {
+      create([], marked('Agility', 'Strength', 'Finesse'));
+      click(addButton('Boost Traits'));
+      click(addButton('Boost Traits'));
+
+      expect(types()).toEqual(['BOOST_TRAITS']);
+      expect(reasonFor('Boost Traits')).toBe('Needs two more unmarked traits. You have one left.');
+    });
+
+    it('refuses Boost Experiences without two Experiences, and says why', () => {
+      create([], h => {
+        marked()(h);
+        h.characterSheet.update(sheet => ({ ...sheet, experiences: [] }));
+      });
+      click(addButton('Boost Experiences'));
+
+      expect(types()).toEqual([]);
+      expect(reasonFor('Boost Experiences')).toBe('Needs two Experiences. You have none.');
+    });
+  });
+
+  describe('a double-click', () => {
+    /** A pointer click at a place and time, on whatever the page has put there by then. */
+    function press(target: Element, at: { x: number; y: number; ms: number; detail?: number }): void {
+      const event = new MouseEvent('click', {
+        bubbles: true, cancelable: true, clientX: at.x, clientY: at.y, detail: at.detail ?? 1,
+      });
+      Object.defineProperty(event, 'timeStamp', { value: at.ms });
+      target.dispatchEvent(event);
+      fixture.detectChanges();
+    }
+
+    beforeEach(() => {
+      create();
+      document.body.appendChild(fixture.nativeElement);
+    });
+    afterEach(() => (fixture.nativeElement as HTMLElement).remove());
+
+    it('adds only the option it was aimed at, whatever has moved under the pointer', () => {
+      press(addButton('Boost Traits'), { x: 900, y: 500, ms: 1000 });
+      press(addButton('Boost HP Max'), { x: 901, y: 502, ms: 1150 });
+      press(entries()[0].querySelector('.trait-checkbox input')!, { x: 900, y: 500, ms: 1300 });
+
+      expect(types()).toEqual(['BOOST_TRAITS']);
+      expect(entries()[0].querySelectorAll('input:checked').length).toBe(0);
+    });
+
+    it('removes only the entry it was aimed at', () => {
+      press(addButton('Boost HP Max'), { x: 900, y: 500, ms: 1000 });
+      press(addButton('Boost Stress Max'), { x: 900, y: 563, ms: 2000 });
+      press(removeButtons('Boost HP Max')[0], { x: 800, y: 300, ms: 3000 });
+      press(removeButtons('Boost Stress Max')[0], { x: 800, y: 300, ms: 3120 });
+
+      expect(types()).toEqual(['GAIN_STRESS']);
+    });
+
+    it('does not hold up two options picked quickly on purpose', () => {
+      press(addButton('Boost HP Max'), { x: 900, y: 500, ms: 1000 });
+      press(addButton('Boost Stress Max'), { x: 900, y: 563, ms: 1090 });
+
+      expect(types()).toEqual(['GAIN_HP', 'GAIN_STRESS']);
+    });
+
+    it('lets the same option be added again after a moment', () => {
+      press(addButton('Boost HP Max'), { x: 900, y: 500, ms: 1000 });
+      press(addButton('Boost HP Max'), { x: 900, y: 500, ms: 1600 });
+
+      expect(types()).toEqual(['GAIN_HP', 'GAIN_HP']);
+    });
+
+    it('lets steady presses through, because an ignored one does not restart the wait', () => {
+      press(addButton('Boost HP Max'), { x: 900, y: 500, ms: 1000 });
+      press(addButton('Boost HP Max'), { x: 900, y: 500, ms: 1400 });
+      expect(types()).toEqual(['GAIN_HP']);
+
+      press(addButton('Boost HP Max'), { x: 900, y: 500, ms: 1800 });
+      expect(types()).toEqual(['GAIN_HP', 'GAIN_HP']);
+    });
+
+    it('leaves the keyboard alone', () => {
+      press(addButton('Boost HP Max'), { x: 0, y: 0, ms: 1000, detail: 0 });
+      press(addButton('Boost HP Max'), { x: 0, y: 0, ms: 1050, detail: 0 });
+
+      expect(types()).toEqual(['GAIN_HP', 'GAIN_HP']);
+    });
+
+    it('stops listening when the step closes', () => {
+      press(addButton('Boost HP Max'), { x: 900, y: 500, ms: 1000 });
+      fixture.destroy();
+      const elsewhere = document.body.appendChild(document.createElement('button'));
+      const clicked = vi.fn();
+      elsewhere.addEventListener('click', clicked);
+      const event = new MouseEvent('click', { bubbles: true, clientX: 900, clientY: 500, detail: 1 });
+      Object.defineProperty(event, 'timeStamp', { value: 1100 });
+      elsewhere.dispatchEvent(event);
+      elsewhere.remove();
+
+      expect(clicked).toHaveBeenCalled();
     });
   });
 });

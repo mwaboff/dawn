@@ -1,44 +1,65 @@
-import { Component, input, output, signal, computed, inject, OnInit, ChangeDetectionStrategy } from '@angular/core';
+import {
+  Component, ElementRef, Injector, input, output, signal, computed, inject, viewChild, DestroyRef, OnInit, ChangeDetectionStrategy,
+} from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CardSelectionGrid } from '../../../../shared/components/card-selection-grid/card-selection-grid';
 import { EntitySelectionGrid } from '../../../../shared/components/entity-selection-grid/entity-selection-grid';
 import { CardSurfaceDirective } from '../../../../shared/directives/card-surface.directive';
 import { CardData } from '../../../../shared/components/daggerheart-card/daggerheart-card.model';
 import { DomainService } from '../../../../shared/services/domain.service';
 import { PreferencesService } from '../../../../core/services/preferences.service';
+import { FlowStep, provideFlowStep } from '../../../../shared/models/flow-step.model';
+import { pickPrompt } from '../../../../shared/utils/flow-steps.utils';
+import { focusAfterRender } from '../../../../shared/utils/focus.utils';
+import { NewCardEntry } from '../new-card-entry/new-card-entry';
+import { OwnedCardOptions } from '../owned-card-options/owned-card-options';
+import { DomainAccess } from '../../models/level-up-api.model';
+import { accessibleCardLevels, selectableDomainCards } from '../../utils/domain-access.utils';
+import { LoadoutFit, loadoutFit } from '../../utils/loadout-limit.utils';
 import { DomainCardSummary } from '../../../character-sheet/models/character-sheet-view.model';
 
 @Component({
   selector: 'app-domain-card-step',
-  imports: [CardSelectionGrid, EntitySelectionGrid, CardSurfaceDirective],
+  imports: [CardSelectionGrid, EntitySelectionGrid, CardSurfaceDirective, NewCardEntry, OwnedCardOptions],
   templateUrl: './domain-card-step.html',
   styleUrl: './domain-card-step.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  providers: [provideFlowStep(() => DomainCardStep)],
 })
-export class DomainCardStep implements OnInit {
+export class DomainCardStep implements OnInit, FlowStep {
   private readonly domainService = inject(DomainService);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly injector = inject(Injector);
   private readonly preferences = inject(PreferencesService);
-  readonly sheetLayout = this.preferences.sheetLayout;
+  readonly isBeta = computed(() => this.preferences.sheetLayout() === 'beta');
 
-  readonly accessibleDomainIds = input.required<number[]>();
-  readonly domainCardLevelCap = input.required<number | null>();
+  private readonly trayTitle = viewChild<ElementRef<HTMLElement>>('trayTitle');
+
+  readonly domainAccess = input.required<DomainAccess[]>();
   readonly equippedDomainCardCount = input.required<number>();
   readonly maxEquippedDomainCards = input.required<number>();
   readonly ownedDomainCardIds = input.required<number[]>();
   readonly equippedDomainCards = input<DomainCardSummary[]>([]);
   readonly targetLevel = input<number | null>(null);
   readonly maxSelections = input<number>(1);
+  /** Extra level limits that apply to some of the picks, in words. */
+  readonly capNotice = input<string | null>(null);
+  /** True when the picks are all made but break the limits `capNotice` describes. */
+  readonly picksBreakCap = input<boolean>(false);
   readonly initialCards = input<CardData[]>([]);
-  readonly initialEquip = input<boolean>(false);
+  readonly initialEquippedIds = input<number[]>([]);
   readonly initialUnequipId = input<number | undefined>(undefined);
 
   readonly domainCardsSelected = output<CardData[]>();
-  readonly equipChanged = output<boolean>();
+  /** Which of the new cards go to the loadout; the rest go to the vault. */
+  readonly equippedIdsChanged = output<number[]>();
   readonly unequipCardIdChanged = output<number | undefined>();
 
   readonly availableCards = signal<CardData[]>([]);
   readonly loading = signal(false);
+  readonly error = signal(false);
   readonly selectedCards = signal<CardData[]>([]);
-  readonly equipNewCard = signal(false);
+  readonly equippedNewIds = signal<number[]>([]);
   readonly unequipCardId = signal<number | undefined>(undefined);
   readonly selectedLevels = signal<Set<number>>(new Set());
 
@@ -58,16 +79,35 @@ export class DomainCardStep implements OnInit {
 
   readonly selectionCount = computed(() => this.selectedCards().length);
 
-  readonly isSelectionComplete = computed(() => this.selectionCount() >= this.maxSelections());
+  readonly isSelectionComplete = computed(() => this.selectionCount() >= this.maxSelections() && !this.picksBreakCap());
+
+  readonly freeSlots = computed(() => Math.max(0, this.maxEquippedDomainCards() - this.equippedDomainCardCount()));
+  readonly needsUnequip = computed(() => this.fitFor(this.equippedNewIds().length) === 'needs-unequip');
+  readonly loadoutFull = computed(() => this.fitFor(this.equippedNewIds().length + 1) === 'too-many');
+  readonly someCardsCannotBeEquipped = computed(() =>
+    this.loadoutFull() && this.equippedNewIds().length < this.selectionCount()
+  );
+
+  readonly emptySlots = computed(() =>
+    Array.from({ length: Math.max(0, this.maxSelections() - this.selectionCount()) }, (_, i) => i)
+  );
+
+  readonly missing = computed(() => {
+    const prompt = pickPrompt('Choose', this.selectionCount(), this.maxSelections(), 'domain card');
+    if (prompt) return prompt;
+    if (this.picksBreakCap()) return 'Swap one of your new cards for a lower-level one to continue.';
+    const fit = this.fitFor(this.equippedNewIds().length);
+    if (fit === 'too-many') return 'Send one of your new cards to the vault to continue.';
+    if (fit === 'needs-unequip' && this.unequipCardId() === undefined) return 'Choose a card to move to your vault to continue.';
+    return null;
+  });
 
   ngOnInit(): void {
     const initial = this.initialCards();
     if (initial.length > 0) {
       this.selectedCards.set([...initial]);
     }
-    if (this.initialEquip()) {
-      this.equipNewCard.set(true);
-    }
+    this.equippedNewIds.set(this.initialEquippedIds());
     if (this.initialUnequipId()) {
       this.unequipCardId.set(this.initialUnequipId());
     }
@@ -76,14 +116,6 @@ export class DomainCardStep implements OnInit {
       this.selectedLevels.set(new Set([target]));
     }
     this.loadCards();
-  }
-
-  get canEquip(): boolean {
-    return this.equippedDomainCardCount() < this.maxEquippedDomainCards();
-  }
-
-  get needsUnequip(): boolean {
-    return this.equipNewCard() && this.equippedDomainCardCount() >= this.maxEquippedDomainCards();
   }
 
   isLevelSelected(level: number): boolean {
@@ -112,16 +144,44 @@ export class DomainCardStep implements OnInit {
   onCardsSelected(cards: CardData[]): void {
     this.selectedCards.set(cards);
     this.domainCardsSelected.emit(cards);
+    const stillPicked = this.equippedNewIds().filter(id => cards.some(c => c.id === id));
+    if (stillPicked.length !== this.equippedNewIds().length) this.setEquippedIds(stillPicked);
   }
 
-  onEquipToggle(): void {
-    const newValue = !this.equipNewCard();
-    this.equipNewCard.set(newValue);
-    this.equipChanged.emit(newValue);
-    if (!newValue) {
-      this.unequipCardId.set(undefined);
-      this.unequipCardIdChanged.emit(undefined);
-    }
+  onCardRemoved(card: CardData): void {
+    this.onCardsSelected(this.selectedCards().filter(c => c.id !== card.id));
+    focusAfterRender(() => this.trayTitle(), this.injector);
+  }
+
+  loadoutBlocked(cardId: number): string | null {
+    return this.loadoutFull() && !this.isEquipped(cardId)
+      ? 'Only one card can leave your loadout this level, so this one goes to your vault.'
+      : null;
+  }
+
+  isEquipped(cardId: number): boolean {
+    return this.equippedNewIds().includes(cardId);
+  }
+
+  onEquipToggle(cardId: number): void {
+    const ids = this.equippedNewIds();
+    this.setEquippedIds(ids.includes(cardId) ? ids.filter(id => id !== cardId) : [...ids, cardId]);
+  }
+
+  private fitFor(newCardCount: number): LoadoutFit {
+    return loadoutFit(newCardCount, this.equippedDomainCardCount(), this.maxEquippedDomainCards());
+  }
+
+  private setEquippedIds(ids: number[]): void {
+    this.equippedNewIds.set(ids);
+    this.equippedIdsChanged.emit(ids);
+    if (!this.needsUnequip()) this.clearUnequip();
+  }
+
+  private clearUnequip(): void {
+    if (this.unequipCardId() === undefined) return;
+    this.unequipCardId.set(undefined);
+    this.unequipCardIdChanged.emit(undefined);
   }
 
   onUnequipCard(cardId: number): void {
@@ -130,22 +190,21 @@ export class DomainCardStep implements OnInit {
   }
 
   private loadCards(): void {
-    const domainIds = this.accessibleDomainIds();
-    if (domainIds.length === 0) return;
-
-    const cap = this.domainCardLevelCap();
-    const target = this.targetLevel();
-    const effectiveCap = cap != null && target != null ? Math.min(cap, target) : (cap ?? target);
-    const levels = effectiveCap ? Array.from({ length: effectiveCap }, (_, i) => i + 1) : undefined;
-    const owned = new Set(this.ownedDomainCardIds());
+    const access = this.domainAccess();
+    if (access.length === 0) return;
 
     this.loading.set(true);
-    this.domainService.getDomainCards(domainIds, 0, 100, levels).subscribe({
+    this.domainService.getDomainCards(access.map(a => a.domainId), 0, 100, accessibleCardLevels(access)).pipe(
+      takeUntilDestroyed(this.destroyRef),
+    ).subscribe({
       next: cards => {
-        this.availableCards.set(cards.filter(c => !owned.has(c.id)));
+        this.availableCards.set(selectableDomainCards(cards, access, this.ownedDomainCardIds()));
         this.loading.set(false);
       },
-      error: () => this.loading.set(false),
+      error: () => {
+        this.error.set(true);
+        this.loading.set(false);
+      },
     });
   }
 }

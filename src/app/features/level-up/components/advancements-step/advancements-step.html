@@ -1,14 +1,26 @@
+@if (sheetLayout() === 'beta') {
+  <app-advancement-tray
+    [picks]="picks()"
+    [availableAdvancements]="availableAdvancements()"
+    [characterSheet]="characterSheet()"
+    [levelUpOptions]="levelUpOptions()"
+    [newExperienceDescription]="newExperienceDescription()"
+    (added)="addChoice($event)"
+    (removed)="removePick($event)"
+    (configured)="configurePick($event.key, $event.choice)"
+  />
+} @else {
 <div class="advancements-step">
-  <p class="step-instruction">Choose 2 advancements ({{ selectedChoices().length }}/2)</p>
+  <p class="step-instruction">Choose {{ advancementSlots }} advancements ({{ usedSlots() }}/{{ advancementSlots }})</p>
 
   <div class="advancement-grid">
     @for (adv of availableAdvancements(); track adv.type) {
       <div class="advancement-tile"
         [class.selected]="isSelected(adv.type)"
-        [class.disabled]="isDisabled(adv) && !isSelected(adv.type)"
-        [attr.aria-disabled]="isDisabled(adv) && !isSelected(adv.type)"
+        [class.disabled]="isDisabled(adv)"
+        [attr.aria-disabled]="isDisabled(adv)"
         role="button"
-        [attr.tabindex]="isDisabled(adv) && !isSelected(adv.type) ? -1 : 0"
+        [attr.tabindex]="isDisabled(adv) ? -1 : 0"
         [attr.aria-pressed]="isSelected(adv.type)"
         (click)="toggleAdvancement(adv)"
         (keydown.enter)="toggleAdvancement(adv)"
@@ -19,15 +31,15 @@
             @if (isSelected(adv.type)) {
               <span class="advancement-tile__quantity">
                 @if (selectionCount(adv.type) > 1) {
-                  <button class="qty-btn" (click)="decrementAdvancement(adv, $event)" aria-label="Remove one">−</button>
+                  <button type="button" class="qty-btn" (keydown.enter)="$event.stopPropagation()" (keydown.space)="$event.stopPropagation()" (click)="decrementAdvancement(adv, $event)" aria-label="Remove one">−</button>
                 }
                 <span class="qty-value" [class.highlighted]="selectionCount(adv.type) > 1">×{{ selectionCount(adv.type) }}</span>
-                @if (canIncrement(adv)) {
-                  <button class="qty-btn" (click)="incrementAdvancement(adv, $event)" aria-label="Add another">+</button>
+                @if (canAdd(adv)) {
+                  <button type="button" class="qty-btn" (keydown.enter)="$event.stopPropagation()" (keydown.space)="$event.stopPropagation()" (click)="incrementAdvancement(adv, $event)" aria-label="Add another">+</button>
                 }
               </span>
             }
-            <span class="advancement-tile__count">{{ adv.remaining }}/{{ adv.limitPerTier }}</span>
+            <span class="advancement-tile__count">{{ adv.remaining }} left</span>
           </span>
         </div>
         <p class="advancement-tile__description">
@@ -36,8 +48,12 @@
             <span class="stat-boost-arrow">({{ arrow }})</span>
           }
         </p>
-        @if (adv.mutuallyExclusiveWith && isExclusiveVisible(adv.mutuallyExclusiveWith)) {
-          <span class="advancement-tile__exclusive">Exclusive with {{ formatTypeLabel(adv.mutuallyExclusiveWith) }}</span>
+        @if (adv.unavailableReason; as reason) {
+          <span class="advancement-tile__exclusive">{{ reason }}</span>
+        } @else if (adv.cost === advancementSlots) {
+          <span class="advancement-tile__cost">Uses both advancements for this level</span>
+        } @else if (exclusiveLabels(adv); as labels) {
+          <span class="advancement-tile__exclusive">Exclusive with {{ labels }}</span>
         }
       </div>
 
@@ -54,6 +70,7 @@
               [initialChoice]="getChoiceForInstance(adv.type, instance)"
               [newExperienceDescription]="newExperienceDescription()"
               [excludedTraits]="getExcludedTraits(instance)"
+              [earlierUpgrades]="getEarlierUpgrades(instance)"
               (configChanged)="onConfigChangedForInstance(adv.type, instance, $event)"
             />
           </div>
@@ -62,3 +79,4 @@
     }
   </div>
 </div>
+}

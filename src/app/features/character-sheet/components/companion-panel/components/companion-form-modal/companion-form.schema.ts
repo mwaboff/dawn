@@ -24,7 +24,8 @@ const COMPANION_DAMAGE_TYPE_OPTIONS = [
   { value: 'MAGIC', label: 'Magic' },
 ];
 
-/** No `previewTags`/`previewSubtitle`: this schema never backs a card preview. */
+/** Limits mirror the API's own, so a value the form accepts is never rejected on save.
+ * No `previewTags`/`previewSubtitle`: this schema never backs a card preview. */
 export const COMPANION_FORM_SCHEMA: EntityFormSchema = {
   cardType: 'companion',
   sections: [
@@ -32,14 +33,14 @@ export const COMPANION_FORM_SCHEMA: EntityFormSchema = {
       title: 'Basics',
       fields: [
         { name: 'name', label: 'Name', kind: 'text', required: true, maxLength: 200, column: 'full' },
-        { name: 'description', label: 'Description', kind: 'textarea', column: 'full' },
+        { name: 'description', label: 'Description', kind: 'textarea', maxLength: 5000, column: 'full' },
       ],
     },
     {
       title: 'Attack & Stress',
       fields: [
-        { name: 'evasion', label: 'Base Evasion', kind: 'number', min: 0, column: 1 },
-        { name: 'stressMax', label: 'Base Stress Max', kind: 'number', min: 1, column: 2 },
+        { name: 'evasion', label: 'Base Evasion', kind: 'number', min: 0, max: 50, column: 1 },
+        { name: 'stressMax', label: 'Base Stress Max', kind: 'number', min: 1, max: 20, column: 2 },
         { name: 'attackName', label: 'Attack Name', kind: 'text', required: true, maxLength: 200, column: 'full' },
         { name: 'attackRange', label: 'Attack Range', kind: 'enum', required: true, column: 1, options: COMPANION_RANGE_OPTIONS },
         { name: 'damageDice', label: 'Damage Die', kind: 'enum', required: true, column: 2, options: COMPANION_DICE_OPTIONS },

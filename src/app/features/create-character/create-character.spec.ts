@@ -1,22 +1,25 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { Router } from '@angular/router';
-import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { provideHttpClient } from '@angular/common/http';
+import { Router, provideRouter } from '@angular/router';
+import { HttpTestingController, TestRequest, provideHttpClientTesting } from '@angular/common/http/testing';
+import { HttpRequest, provideHttpClient } from '@angular/common/http';
 
+import { Subject } from 'rxjs';
+
+import { DomainService } from '../../shared/services/domain.service';
 import { CreateCharacter } from './create-character';
-import { CHARACTER_TABS } from './models/create-character.model';
+import { CHARACTER_TABS, TabId } from './models/create-character.model';
 import { ClassResponse } from '../../shared/models/class-api.model';
 import { PaginatedResponse } from '../../shared/models/api.model';
 import { SubclassCardResponse } from '../../shared/models/subclass-api.model';
 import { AncestryCardResponse } from '../../shared/models/ancestry-api.model';
 import { CommunityCardResponse } from '../../shared/models/community-api.model';
 import { CardData } from '../../shared/components/daggerheart-card/daggerheart-card.model';
-import { CharacterSheetResponse } from './models/character-sheet-api.model';
 import { Experience } from '../../shared/models/experience.model';
+import { STARTING_POTIONS } from './utils/starting-items.utils';
 import { PreferencesService } from '../../core/services/preferences.service';
 import { SubclassPathSelector } from '../../shared/components/subclass-path-selector/subclass-path-selector';
-import { AncestrySelector } from './components/ancestry-selector/ancestry-selector';
+import { AncestrySelector, MixedAncestrySelection } from './components/ancestry-selector/ancestry-selector';
 import { MartialStanceSelector } from './components/martial-stance-selector/martial-stance-selector';
 import { WeaponSection } from './components/equipment-selector/components/weapon-section/weapon-section';
 import { ArmorSection } from './components/equipment-selector/components/armor-section/armor-section';
@@ -143,7 +146,7 @@ describe('CreateCharacter', () => {
     storeSheetLayout('classic');
     await TestBed.configureTestingModule({
       imports: [CreateCharacter],
-      providers: [provideHttpClient(), provideHttpClientTesting()],
+      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])],
     }).compileComponents();
 
     httpTesting = TestBed.inject(HttpTestingController);
@@ -163,6 +166,19 @@ describe('CreateCharacter', () => {
     // That is order- and worker-count-dependent, which is why it only ever failed in CI.
     localStorage.clear();
   });
+
+  /** Answers the catalogue lookups for starting items, each with one exact match. */
+  function flushStartingItems(): void {
+    httpTesting.match(r => r.url.endsWith('/dh/loot') && r.method === 'GET').forEach((r, i) => {
+      const items = [{ id: 900 + i, name: r.request.params.get('name') }];
+      r.flush({ content: items, currentPage: 0, pageSize: 100, totalElements: 1, totalPages: 1 });
+    });
+  }
+
+  function submit(): void {
+    component.onSubmitCharacter();
+    flushStartingItems();
+  }
 
   function flushClassCards(classes: ClassResponse[] = MOCK_CLASSES): void {
     const req = httpTesting.expectOne(r => r.url.includes('/dh/classes'));
@@ -526,11 +542,11 @@ describe('CreateCharacter', () => {
   });
 
   describe('Template Integration', () => {
-    it('should render the TabNav component', () => {
+    it('should render the step list', () => {
       fixture.detectChanges();
       flushClassCards();
       const compiled = fixture.nativeElement as HTMLElement;
-      expect(compiled.querySelector('app-tab-nav')).toBeTruthy();
+      expect(compiled.querySelector('app-step-nav')).toBeTruthy();
     });
 
     it('should render the CharacterForm component', () => {
@@ -943,13 +959,25 @@ describe('CreateCharacter', () => {
   });
 
   describe('Experiences', () => {
-    it('should mark experiences step complete when a valid experience is provided', () => {
+    it('should not mark experiences step complete with only one valid experience', () => {
       fixture.detectChanges();
       flushClassCards();
 
       component.onExperiencesChanged([
         { name: 'Blacksmith', modifier: 2 },
         { name: '', modifier: null },
+      ]);
+
+      expect(component.completedSteps().has('experiences')).toBe(false);
+    });
+
+    it('should mark experiences step complete once two valid experiences are provided', () => {
+      fixture.detectChanges();
+      flushClassCards();
+
+      component.onExperiencesChanged([
+        { name: 'Blacksmith', modifier: 2 },
+        { name: 'Sailor', modifier: 2 },
       ]);
 
       expect(component.completedSteps().has('experiences')).toBe(true);
@@ -967,11 +995,22 @@ describe('CreateCharacter', () => {
       expect(component.completedSteps().has('experiences')).toBe(false);
     });
 
+    it('tells the player that two experiences are needed', () => {
+      fixture.detectChanges();
+      flushClassCards();
+      component.onExperiencesChanged([{ name: 'Blacksmith', modifier: 2 }, { name: '', modifier: null }]);
+
+      component.activeTab.set('experiences');
+      fixture.detectChanges();
+
+      expect((fixture.nativeElement as HTMLElement).textContent).toContain('at least 2 Experiences to continue (1 of 2 done)');
+    });
+
     it('should unmark experiences step when all experiences become incomplete', () => {
       fixture.detectChanges();
       flushClassCards();
 
-      component.onExperiencesChanged([{ name: 'Blacksmith', modifier: 2 }]);
+      component.onExperiencesChanged([{ name: 'Blacksmith', modifier: 2 }, { name: 'Sailor', modifier: 2 }]);
       expect(component.completedSteps().has('experiences')).toBe(true);
 
       component.onExperiencesChanged([{ name: '', modifier: null }]);
@@ -1131,11 +1170,30 @@ describe('CreateCharacter', () => {
 
       component.onTabSelected('starting-weapon');
       component.onTabSelected('starting-armor');
+      component.onStartingPotionSelected(STARTING_POTIONS[0]);
       component.onTabSelected('experiences');
       fixture.detectChanges();
 
       const compiled = fixture.nativeElement as HTMLElement;
       expect(compiled.querySelector('app-experience-selector')).toBeTruthy();
+    });
+
+    it('takes what is still missing from the step on screen, until the step completes', () => {
+      fixture.detectChanges();
+      flushClassCards();
+      component.activeTab.set('experiences');
+      fixture.detectChanges();
+      expect(component.missingText()).toBe('Fill in at least 2 Experiences to continue (0 of 2 done).');
+
+      const names = (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLInputElement>('.exp-name');
+      ['Blacksmith', 'Sailor'].forEach((name, i) => {
+        names[i].value = name;
+        names[i].dispatchEvent(new Event('input'));
+      });
+      fixture.detectChanges();
+
+      expect(component.missingText()).toBeNull();
+      expect(component.completedSteps().has('experiences')).toBe(true);
     });
   });
 
@@ -1252,7 +1310,7 @@ describe('CreateCharacter', () => {
         agility: 2, strength: 1, finesse: 1, instinct: 0, presence: 0, knowledge: -1,
       });
 
-      component.onSubmitCharacter();
+      submit();
 
       const createReq = httpTesting.expectOne(
         r => r.url.includes('/dh/character-sheets') && r.method === 'POST',
@@ -1306,12 +1364,13 @@ describe('CreateCharacter', () => {
         attackName,
         attackRange: 'MELEE' as const,
         damageDice: 'D6' as const,
+        damageType: 'MAGIC' as const,
         stressMax: 3,
       },
       experiences,
     });
 
-    /** Visiting the (skippable) companion tab marks it complete regardless of the draft, so
+    /** Visiting the (skippable) companion tab completes it unless a companion is half-finished, so
      * later tabs stay reachable -- mirrors visiting starting-weapon/starting-armor. */
     function completeToReview(): void {
       component.onTabSelected('companion');
@@ -1348,7 +1407,32 @@ describe('CreateCharacter', () => {
       expect(component.tabs().map(t => t.id)).toContain('companion');
     });
 
-    it('marks the companion step complete on visit regardless of whether a draft exists', () => {
+    it.each([
+      ['no attack name', () => companionDraft('')],
+      ['only one named Experience', () => companionDraft('Bite', [{ name: 'Tracker', modifier: 2 }, { name: '', modifier: 2 }])],
+    ])('keeps the step open for a companion with %s, until it is finished or unticked', (_, unfinished) => {
+      selectBeastboundSubclass();
+      component.onTabSelected('companion');
+      component.onCompanionDraftChanged(unfinished());
+
+      expect(component.completedSteps().has('companion')).toBe(false);
+      component.onTabSelected('ancestry');
+      expect(component.activeTab()).toBe('companion');
+
+      component.onCompanionDraftChanged(companionDraft());
+      expect(component.completedSteps().has('companion')).toBe(true);
+
+      component.onCompanionDraftChanged(unfinished());
+      expect(component.completedSteps().has('companion')).toBe(false);
+
+      component.onCompanionDraftChanged(null);
+      expect(component.completedSteps().has('companion')).toBe(true);
+      component.onTabSelected('ancestry');
+      flushAncestryCards();
+      expect(component.activeTab()).toBe('ancestry');
+    });
+
+    it('marks the companion step complete on visit when the player skips it', () => {
       selectBeastboundSubclass();
 
       component.onTabSelected('companion');
@@ -1374,7 +1458,7 @@ describe('CreateCharacter', () => {
       component.onCompanionDraftChanged(companionDraft());
       completeToReview();
 
-      component.onSubmitCharacter();
+      submit();
 
       const createReq = httpTesting.expectOne(r => r.url.includes('/dh/character-sheets') && r.method === 'POST');
       createReq.flush({ id: 55, name: '', level: 1 } as unknown as CardData & { id: number });
@@ -1388,6 +1472,7 @@ describe('CreateCharacter', () => {
         attackName: 'Bite',
         attackRange: 'MELEE',
         damageDice: 'D6',
+        damageType: 'MAGIC',
         stressMax: 3,
       });
       companionReq.flush({ id: 9, characterSheetId: 55 } as unknown as CardData & { id: number });
@@ -1404,12 +1489,12 @@ describe('CreateCharacter', () => {
 
     it('does not create a companion when only one starting experience is named', () => {
       selectBeastboundSubclass();
+      completeToReview();
       component.onCompanionDraftChanged(
         companionDraft('Bite', [{ name: 'Tracker', modifier: 2 }, { name: '', modifier: 2 }]),
       );
-      completeToReview();
 
-      component.onSubmitCharacter();
+      submit();
 
       const createReq = httpTesting.expectOne(r => r.url.includes('/dh/character-sheets') && r.method === 'POST');
       createReq.flush({ id: 59, name: '', level: 1 } as unknown as CardData & { id: number });
@@ -1419,10 +1504,10 @@ describe('CreateCharacter', () => {
 
     it('does not create a companion when the draft is missing its required attack name', () => {
       selectBeastboundSubclass();
-      component.onCompanionDraftChanged(companionDraft(''));
       completeToReview();
+      component.onCompanionDraftChanged(companionDraft(''));
 
-      component.onSubmitCharacter();
+      submit();
 
       const createReq = httpTesting.expectOne(r => r.url.includes('/dh/character-sheets') && r.method === 'POST');
       createReq.flush({ id: 56, name: '', level: 1 } as unknown as CardData & { id: number });
@@ -1434,31 +1519,727 @@ describe('CreateCharacter', () => {
       selectBeastboundSubclass();
       completeToReview();
 
-      component.onSubmitCharacter();
+      submit();
 
       const createReq = httpTesting.expectOne(r => r.url.includes('/dh/character-sheets') && r.method === 'POST');
       createReq.flush({ id: 58, name: '', level: 1 } as unknown as CardData & { id: number });
 
       httpTesting.expectNone(r => r.url.includes('/dh/companions'));
     });
+  });
 
-    it('does not double-create the companion on a resubmit after the sheet was already created', () => {
-      // Reproduces the retry-guard scenario: a first submit got as far as creating the sheet
-      // (and, inside the same guarded call, the companion) but a *later* step failed, so the
-      // player resubmits. `createdSheet` being already set is exactly what `onSubmitCharacter`
-      // checks to skip `submitCharacterSheet` -- and therefore `createCompanionFromDraft` -- on
-      // the retry, the same class of bug the level-up flow hit with its own re-submit guard.
-      selectBeastboundSubclass();
-      component.onCompanionDraftChanged(companionDraft());
-      completeToReview();
+  describe('Changing an earlier choice', () => {
+    const card = (id: number, cardType: CardData['cardType'], metadata: Record<string, unknown> = {}): CardData =>
+      ({ id, name: `${cardType} ${id}`, description: '', cardType, metadata });
+    const modifierFeature = (target: string, value = 1) => ({
+      id: 1, name: 'Feature', description: '', modifiers: [{ target, operation: 'ADD', value }],
+    });
 
-      component['createdSheet'].set({ id: 57, name: '', level: 1 } as unknown as CharacterSheetResponse);
+    const caster = card(10, 'subclass', { spellcastingTrait: { trait: 'KNOWLEDGE' }, domainNames: ['Codex'] });
+    const nonCaster = card(11, 'subclass', { domainNames: ['Blade'] });
+    const bonusAncestry = card(20, 'ancestry', { features: [modifierFeature('BONUS_EXPERIENCE_MODIFIER')] });
+    const plainAncestry = card(21, 'ancestry');
+    const mix: MixedAncestrySelection = {
+      ancestry1: card(22, 'ancestry'),
+      ancestry2: card(23, 'ancestry'),
+      feature1: { id: 1, name: 'One', description: '' },
+      feature2: { id: 2, name: 'Two', description: '' },
+      expansionId: 1,
+    };
+    const experiences: Experience[] = [{ name: 'Sailor', modifier: 2 }, { name: 'Scholar', modifier: 2 }];
+    const companionDraft = {
+      payload: { name: 'Rufus', attackName: 'Bite', attackRange: 'MELEE' as const, damageDice: 'D6' as const },
+      experiences,
+    };
+    const traits = { agility: 2, strength: 1, finesse: 1, instinct: 0, presence: 0, knowledge: -1 };
+
+    function pick(tab: TabId, choice: CardData): void {
+      component.activeTab.set(tab);
+      component.onCardClicked(choice);
+    }
+
+    beforeEach(() => {
+      fixture.detectChanges();
+      flushClassCards();
+      pick('class', card(1, 'class'));
+      pick('subclass', caster);
+    });
+
+    it('forgets a mixed ancestry once a single ancestry is picked', () => {
+      component.onMixedAncestrySelected(mix);
+
+      pick('ancestry', plainAncestry);
+
+      expect(component.mixedAncestrySelection()).toBeNull();
+    });
+
+    it('forgets a mixed ancestry when the class changes', () => {
+      component.onMixedAncestrySelected(mix);
+
+      pick('class', card(2, 'class'));
+
+      expect(component.mixedAncestrySelection()).toBeNull();
+    });
+
+    it('takes back an ancestry Experience bonus when another ancestry is picked', () => {
+      pick('ancestry', bonusAncestry);
+      component.onExperiencesChanged(experiences);
+      component.onExperienceBonusesChanged([1, 0]);
+
+      pick('ancestry', plainAncestry);
+
+      expect(component.effectiveExperiences().map(e => e.modifier)).toEqual([2, 2]);
+      expect(component.completedSteps().has('bonuses')).toBe(false);
+    });
+
+    it('takes back an ancestry Experience bonus when a mixed ancestry is forged', () => {
+      pick('ancestry', bonusAncestry);
+      component.onExperiencesChanged(experiences);
+      component.onExperienceBonusesChanged([1, 0]);
+
+      component.onMixedAncestrySelected(mix);
+
+      expect(component.experienceBonusAllocations()).toEqual([]);
+    });
+
+    it('asks for the Experience bonus again when an Experience is removed', () => {
+      pick('ancestry', bonusAncestry);
+      component.onExperiencesChanged([...experiences, { name: 'Smith', modifier: 2 }]);
+      component.onExperienceBonusesChanged([0, 0, 1]);
+
+      component.onExperiencesChanged(experiences);
+
+      expect(component.experienceBonusAllocations()).toEqual([]);
+      expect(component.completedSteps().has('bonuses')).toBe(false);
+    });
+
+    it('asks for the Experience bonus again when the boosted Experience loses its name', () => {
+      pick('ancestry', bonusAncestry);
+      component.onExperiencesChanged(experiences);
+      component.onExperienceBonusesChanged([1, 0]);
+
+      component.onExperiencesChanged([{ name: '', modifier: 2 }, experiences[1]]);
+
+      expect(component.experienceBonusAllocations()).toEqual([]);
+    });
+
+    it('keeps the Experience bonus when an Experience is only renamed', () => {
+      pick('ancestry', bonusAncestry);
+      component.onExperiencesChanged(experiences);
+      component.onExperienceBonusesChanged([1, 0]);
+
+      component.onExperiencesChanged([{ name: 'Pirate', modifier: 2 }, experiences[1]]);
+
+      expect(component.experienceBonusAllocations()).toEqual([1, 0]);
+    });
+
+    it('keeps the companion and martial stances when the ancestry is dropped', () => {
+      const stances = [card(1, 'martialStance'), card(2, 'martialStance')];
+      component.onCompanionDraftChanged(companionDraft);
+      component.onMartialStancesSelected(stances);
+
+      component.onAncestryDeselected();
+
+      expect(component.companionDraft()).toEqual(companionDraft);
+      expect(component.selectedMartialStances()).toEqual(stances);
+      expect(component.completedSteps().has('martial-stances')).toBe(true);
+    });
+
+    it('keeps the companion and martial stances when the community is deselected', () => {
+      const community = card(30, 'community');
+      component.onCompanionDraftChanged(companionDraft);
+      component.onMartialStancesSelected([card(1, 'martialStance'), card(2, 'martialStance')]);
+      pick('community', community);
+
+      pick('community', community);
+
+      expect(component.companionDraft()).toEqual(companionDraft);
+      expect(component.selectedMartialStances().length).toBe(2);
+    });
+
+    it('takes back an Experience bonus when the domain cards change', () => {
+      const bonusCard = card(40, 'domain', { features: [modifierFeature('BONUS_EXPERIENCE_MODIFIER')] });
+      component.onExperiencesChanged(experiences);
+      component.onDomainCardsSelected([bonusCard, card(41, 'domain')]);
+      component.onExperienceBonusesChanged([1, 0]);
+
+      component.onDomainCardsSelected([card(41, 'domain')]);
+
+      expect(component.experienceBonusAllocations()).toEqual([]);
+      expect(component.completedSteps().has('bonuses')).toBe(false);
+    });
+
+    it('drops the domain cards when the class changes', () => {
+      component.onDomainCardsSelected([card(40, 'domain'), card(41, 'domain')]);
+
+      pick('class', card(2, 'class'));
+
+      expect(component.selectedDomainCards()).toEqual([]);
+      expect(component.completedSteps().has('domain-cards')).toBe(false);
+    });
+
+    it('drops the domain cards when the subclass is deselected', () => {
+      component.onDomainCardsSelected([card(40, 'domain'), card(41, 'domain')]);
+
+      pick('subclass', caster);
+
+      expect(component.selectedDomainCards()).toEqual([]);
+    });
+
+    it('drops a magic weapon when the new subclass cannot cast spells', () => {
+      component.onWeaponSelected({ primary: card(50, 'weapon', { damageType: 'MAGIC' }), secondary: null });
+
+      pick('class', card(2, 'class'));
+      pick('subclass', nonCaster);
+
+      expect(component.selectedPrimaryWeapon()).toBeNull();
+      expect(component.completedSteps().has('starting-weapon')).toBe(false);
+    });
+
+    it('drops only the secondary weapon when it is the one that needs a Spellcast trait', () => {
+      const sword = card(51, 'weapon', { damageType: 'PHYSICAL' });
+      component.onWeaponSelected({ primary: sword, secondary: card(52, 'weapon', { damageType: 'MAGIC' }) });
+
+      pick('subclass', nonCaster);
+
+      expect(component.selectedPrimaryWeapon()).toEqual(sword);
+      expect(component.selectedSecondaryWeapon()).toBeNull();
+    });
+
+    it('keeps physical weapons when the new subclass cannot cast spells', () => {
+      const sword = card(51, 'weapon', { damageType: 'PHYSICAL' });
+      component.onWeaponSelected({ primary: sword, secondary: null });
+
+      pick('subclass', nonCaster);
+
+      expect(component.selectedPrimaryWeapon()).toEqual(sword);
+      expect(component.completedSteps().has('starting-weapon')).toBe(true);
+    });
+
+    it('keeps a magic weapon when the new subclass can cast spells', () => {
+      component.onWeaponSelected({ primary: card(50, 'weapon', { damageType: 'MAGIC' }), secondary: null });
+
+      pick('subclass', card(12, 'subclass', { spellcastingTrait: { trait: 'PRESENCE' } }));
+
+      expect(component.selectedPrimaryWeapon()?.id).toBe(50);
+    });
+
+    it('asks for a class item again when the class changes, keeping the potion', () => {
+      pick('class', card(2, 'class', { startingClassItems: 'A red hat or a blue scarf' }));
+      component.onStartingPotionSelected(STARTING_POTIONS[0]);
+      expect(component.completedSteps().has('starting-armor')).toBe(false);
+      component.onStartingClassItemSelected('A red hat');
+      expect(component.completedSteps().has('starting-armor')).toBe(true);
+
+      pick('class', card(3, 'class', { startingClassItems: 'A map or a compass' }));
+
+      expect(component.startingClassItem()).toBeNull();
+      expect(component.startingPotion()).toEqual(STARTING_POTIONS[0]);
+      expect(component.completedSteps().has('starting-armor')).toBe(false);
+    });
+
+    it('ignores subclasses that arrive for a class no longer selected', () => {
+      pick('class', card(1, 'class'));
+      pick('class', card(1, 'class'));
+      component.loadSubclassCards();
+      const slow = httpTesting.expectOne(r => r.url.includes('/dh/cards/subclass'));
+      pick('class', card(2, 'class'));
+      component.loadSubclassCards();
+      const current = httpTesting.expectOne(r => r.url.includes('/dh/cards/subclass'));
+      const page = (id: number) => ({
+        content: [buildSubclassCardResponse({ id })], currentPage: 0, pageSize: 20, totalElements: 1, totalPages: 1,
+      });
+
+      current.flush(page(200));
+      slow.flush(page(100));
+
+      expect(component.subclassCards().map(c => c.id)).toEqual([200]);
+    });
+
+    it.each([
+      ['arrives late', (reply: TestRequest) => reply.flush({ content: [], currentPage: 0, pageSize: 20, totalElements: 0, totalPages: 0 })],
+      ['fails late', (reply: TestRequest) => reply.flush('boom', { status: 500, statusText: 'Server Error' })],
+    ])('shows the first class\'s subclasses again when another class\'s response %s', (_label, answer) => {
+      component.loadSubclassCards();
+      flushSubclassCards();
+      pick('class', card(2, 'class'));
+      component.loadSubclassCards();
+      const abandoned = httpTesting.expectOne(r => r.url.includes('/dh/cards/subclass'));
+
+      pick('class', card(1, 'class'));
+      component.loadSubclassCards();
+      answer(abandoned);
+
+      expect(component.subclassCardsLoading()).toBe(false);
+      expect(component.subclassCardsError()).toBe(false);
+      expect(component.subclassCards().length).toBe(MOCK_SUBCLASSES.length);
+    });
+
+    it('shows the first class\'s subclasses again after another class\'s failed to load', () => {
+      component.loadSubclassCards();
+      flushSubclassCards();
+      pick('class', card(2, 'class'));
+      component.loadSubclassCards();
+      flushSubclassCardsError();
+
+      pick('class', card(1, 'class'));
+      component.loadSubclassCards();
+
+      expect(component.subclassCardsError()).toBe(false);
+    });
+
+    it('stops loading domain cards when the new subclass has no domains to load', () => {
+      vi.spyOn(TestBed.inject(DomainService), 'getDomainCardsForNames').mockReturnValue(new Subject<CardData[]>());
+      component.loadDomainCards();
+      expect(component.domainCardsLoading()).toBe(true);
+
+      pick('subclass', card(13, 'subclass'));
+      component.loadDomainCards();
+
+      expect(component.domainCardsLoading()).toBe(false);
+    });
+
+    it('ignores domain cards that arrive for a subclass no longer selected', () => {
+      const replies: Subject<CardData[]>[] = [];
+      vi.spyOn(TestBed.inject(DomainService), 'getDomainCardsForNames').mockImplementation(() => {
+        replies.push(new Subject<CardData[]>());
+        return replies[replies.length - 1];
+      });
+      component.loadDomainCards();
+      pick('subclass', nonCaster);
+      component.loadDomainCards();
+
+      replies[1].next([card(61, 'domain')]);
+      replies[0].next([card(60, 'domain')]);
+
+      expect(component.domainCards().map(c => c.id)).toEqual([61]);
+    });
+
+    it('does not count visiting the items step as choosing the items', () => {
+      ['community', 'ancestry'].forEach((tab, i) => pick(tab as TabId, card(70 + i, tab as 'community')));
+      component.onTraitsChanged(traits);
+      component.activeTab.set('starting-weapon');
+      component.onTabSelected('starting-weapon');
+
+      component.onTabSelected('starting-armor');
+
+      expect(component.activeTab()).toBe('starting-armor');
+      expect(component.completedSteps().has('starting-armor')).toBe(false);
+    });
+
+    it('lets the player choose items on screen and lists them on Review', () => {
+      const el = fixture.nativeElement as HTMLElement;
+      const choose = (text: string) =>
+        [...el.querySelectorAll('label')].find(l => l.textContent?.includes(text))!.querySelector('input')!.click();
+      pick('class', card(2, 'class', { startingClassItems: 'A red hat or a blue scarf' }));
+      pick('subclass', nonCaster);
+      pick('ancestry', plainAncestry);
+      pick('community', card(30, 'community'));
+      component.onTraitsChanged(traits);
+      component.activeTab.set('starting-armor');
+      fixture.detectChanges();
+      httpTesting.expectOne(r => r.url.includes('/dh/armors')).flush({ content: [], currentPage: 0, pageSize: 20, totalElements: 0, totalPages: 1 });
+
+      choose('Minor Stamina Potion');
+      choose('A blue scarf');
+      expect(component.completedSteps().has('starting-armor')).toBe(true);
+
+      component.activeTab.set('review');
+      fixture.detectChanges();
+      const review = el.querySelector('app-review-section')!.textContent;
+      ['Torch', 'Minor Stamina Potion', 'A blue scarf'].forEach(name => expect(review).toContain(name));
+    });
+
+    it('reopens the ancestry step while a forged mix is being changed', () => {
+      const official = (id: number, ids: number[]): CardData => ({
+        ...card(id, 'ancestry', { isOfficial: true }),
+        features: ids.map(featureId => ({ id: featureId, name: `Feature ${featureId}`, description: '' })),
+      });
+      component.ancestryCards.set([official(22, [1, 2]), official(23, [3, 4])]);
+      component.activeTab.set('ancestry');
+      fixture.detectChanges();
+      const selector = fixture.debugElement.query(By.directive(AncestrySelector)).componentInstance as AncestrySelector;
+      selector.setMode('mixed');
+      selector.onAncestriesSelected(component.ancestryCards());
+      selector.proceedToFeatures();
+      selector.toggleFeature(22, component.ancestryCards()[0].features![0]);
+      selector.toggleFeature(23, component.ancestryCards()[1].features![1]);
+      selector.confirmMixedSelection();
+      fixture.detectChanges();
+      expect(component.completedSteps().has('ancestry')).toBe(true);
+
+      selector.toggleFeature(22, component.ancestryCards()[0].features![0]);
+
+      expect(component.completedSteps().has('ancestry')).toBe(false);
+      expect(component.mixedAncestrySelection()).toBeNull();
+    });
+
+    it('keeps the companion step open while its values are outside the allowed limits', () => {
+      component.onCompanionDraftChanged({ ...companionDraft, hasInvalidValues: true });
+      expect(component.completedSteps().has('companion')).toBe(false);
+
+      component.activeTab.set('companion');
+      component.onTabSelected('companion');
+      expect(component.completedSteps().has('companion')).toBe(false);
+
+      component.onCompanionDraftChanged(companionDraft);
+      expect(component.completedSteps().has('companion')).toBe(true);
+    });
+
+    it('leaves traits and Experiences marked complete when their values survive', () => {
+      component.onTraitsChanged(traits);
+      component.onExperiencesChanged(experiences);
+
+      pick('class', card(2, 'class'));
+      component.onAncestryDeselected();
+
+      expect(component.completedSteps().has('traits')).toBe(true);
+      expect(component.completedSteps().has('experiences')).toBe(true);
+    });
+  });
+
+  describe('Submission', () => {
+    const experiences: Experience[] = [{ name: 'Sailor', modifier: 2 }, { name: 'Scholar', modifier: 2 }];
+    const isSheetPost = (r: HttpRequest<unknown>) => r.url.includes('/dh/character-sheets') && r.method === 'POST';
+    const isSheetPut = (r: HttpRequest<unknown>) => r.url.includes('/dh/character-sheets/42') && r.method === 'PUT';
+    const isExperiencePost = (r: HttpRequest<unknown>) => r.url.includes('/dh/experiences');
+    const isCompanionPost = (r: HttpRequest<unknown>) => r.url.includes('/dh/companions');
+    const serverError = { status: 500, statusText: 'Server Error' };
+
+    function prepare(classCard: Partial<CardData> = {}): void {
+      fixture.detectChanges();
+      flushClassCards();
+      const base = { description: '', metadata: {} };
+      component['selectedCards'].set({
+        class: { ...base, id: 1, name: 'Warrior', cardType: 'class', ...classCard },
+        subclass: { ...base, id: 2, name: 'Path', cardType: 'subclass' },
+        ancestry: { ...base, id: 3, name: 'Human', cardType: 'ancestry' },
+        community: { ...base, id: 4, name: 'Highborne', cardType: 'community' },
+      });
+      component.onTraitsChanged({ agility: 2, strength: 1, finesse: 1, instinct: 0, presence: 0, knowledge: -1 });
+      component.onExperiencesChanged(experiences);
+    }
+
+    it('gives a character whose class grants the Favor economy its 3 starting Favor', () => {
+      prepare({ name: 'Warlock', features: [{ name: "Patron's Pact", description: '' }] });
+
+      submit();
+      httpTesting.expectOne(isSheetPost).flush({ id: 42 });
+      httpTesting.match(isExperiencePost).forEach(r => r.flush({}));
+
+      const update = httpTesting.expectOne(isSheetPut);
+      expect(update.request.body).toEqual({ favor: 3 });
+      update.flush({ id: 42 });
+    });
+
+    it.each([
+      ['Warlock', "Patron's Pact", true],
+      ['Warrior', 'Attack of Opportunity', false],
+    ])('on the beta Review of a %s, starting Favor is shown: %s', (name, feature, shown) => {
+      prepare({ name, features: [{ name: feature, description: '' }] });
+      TestBed.inject(PreferencesService).setSheetLayout('beta');
+      component['activeTab'].set('review');
+      fixture.detectChanges();
+
+      const rows = [...(fixture.nativeElement as HTMLElement).querySelectorAll('app-review-section .recap-row')];
+      const favor = rows.find(row => row.querySelector('dt')?.textContent === 'Favor');
+      expect(favor?.querySelector('dd')?.textContent?.trim()).toBe(shown ? '3' : undefined);
+    });
+
+    it('puts the standard items and both choices in the inventory', () => {
+      prepare({ metadata: { startingClassItems: 'A red hat or a blue scarf' } });
+      component.onStartingPotionSelected(STARTING_POTIONS[1]);
+      component.onStartingClassItemSelected('A blue scarf');
+
+      const lootIds: Record<string, number> = {
+        'Torch': 11, '50 feet of rope': 12, 'Basic supplies': 13, 'Minor Stamina Potion': 14, 'A blue scarf': 15,
+      };
+
+      component.onSubmitCharacter();
+      httpTesting.match(r => r.url.endsWith('/dh/loot')).forEach(r => {
+        const name = r.request.params.get('name')!;
+        r.flush({ content: [{ id: lootIds[name], name }], currentPage: 0, pageSize: 100, totalElements: 1, totalPages: 1 });
+      });
+
+      const request = httpTesting.expectOne(isSheetPost);
+      expect(request.request.body.inventoryItems).toEqual([11, 12, 13, 14, 15].map(lootId => ({ lootId })));
+    });
+
+    it('does not create a starting item twice when another one has to be retried', () => {
+      const isLootSearch = (r: HttpRequest<unknown>) => r.url.endsWith('/dh/loot') && r.method === 'GET';
+      const isLootCreate = (r: HttpRequest<unknown>) => r.url.endsWith('/dh/loot/custom');
+      const nothingFound = { content: [], currentPage: 0, pageSize: 100, totalElements: 0, totalPages: 0 };
+      prepare();
+      component.onSubmitCharacter();
+      const [torch, rope, supplies] = httpTesting.match(isLootSearch);
+      torch.flush(nothingFound);
+      httpTesting.expectOne(isLootCreate).flush({ id: 71 });
+      rope.flush('boom', serverError);
+      supplies.flush(nothingFound);
+      httpTesting.expectOne(isLootCreate).flush({ id: 73 });
+      httpTesting.expectNone(isSheetPost);
 
       component.onSubmitCharacter();
 
-      httpTesting.expectNone(r => r.url.includes('/dh/character-sheets') && r.method === 'POST');
-      httpTesting.expectNone(r => r.url.includes('/dh/companions') && r.method === 'POST');
-      httpTesting.expectNone(r => r.url.includes('/dh/experiences') && r.method === 'POST');
+      httpTesting.expectOne(isLootSearch).flush(nothingFound);
+      httpTesting.expectOne(isLootCreate).flush({ id: 72 });
+      const request = httpTesting.expectOne(isSheetPost);
+      expect(request.request.body.inventoryItems).toEqual([{ lootId: 71 }, { lootId: 72 }, { lootId: 73 }]);
+    });
+
+    describe('after the sheet is created but a later save fails', () => {
+      const el = () => fixture.nativeElement as HTMLElement;
+      const nameInput = () => el().querySelector<HTMLInputElement>('#character-name')!;
+      const tab = (id: TabId) => el().querySelector(`#tab-${id}`)!;
+
+      function reviewAndSubmit(): void {
+        component.activeTab.set('review');
+        fixture.detectChanges();
+        submit();
+      }
+
+      function failOneExperience(): void {
+        prepare();
+        reviewAndSubmit();
+        httpTesting.expectOne(isSheetPost).flush({ id: 42 });
+        const [saved, failing] = httpTesting.match(isExperiencePost);
+        saved.flush({});
+        failing.flush('boom', serverError);
+        fixture.detectChanges();
+      }
+
+      it('holds the player on Review with every other step and the name disabled', () => {
+        failOneExperience();
+
+        component.onTabSelected('class');
+        fixture.detectChanges();
+
+        expect(component.activeTab()).toBe('review');
+        expect(tab('class').getAttribute('aria-disabled')).toBe('true');
+        expect(tab('review').getAttribute('aria-disabled')).toBe('false');
+        expect(el().querySelector<HTMLButtonElement>('.arrow-prev')!.disabled).toBe(true);
+        expect(nameInput().disabled).toBe(true);
+      });
+
+      it('names only what is still unsaved', () => {
+        failOneExperience();
+
+        const banner = el().querySelector('.submit-error-banner')!.textContent;
+        expect(banner).toContain('was created');
+        expect(banner).toContain('Scholar');
+        expect(banner).not.toContain('Sailor');
+      });
+
+      it('offers to finish saving or to open the character', () => {
+        failOneExperience();
+
+        expect(el().querySelector('.submit-section button')!.textContent).toContain('Finish saving');
+        expect(el().querySelector('.submit-section a')!.getAttribute('href')).toBe('/character/42');
+      });
+
+      it('finishes saving from the footer in beta, which replaces the button on the page', () => {
+        TestBed.inject(PreferencesService).setSheetLayout('beta');
+        failOneExperience();
+        const button = el().querySelector<HTMLButtonElement>('.flow-footer__next')!;
+        expect(button.textContent?.trim()).toBe('Finish saving');
+        expect(el().querySelector('.submit-section button')).toBeNull();
+        expect(el().querySelector('.submit-section a')).toBeTruthy();
+        expect(el().querySelector<HTMLButtonElement>('.flow-footer__back')!.disabled).toBe(true);
+
+        button.click();
+
+        httpTesting.expectNone(isSheetPost);
+        expect(httpTesting.match(isExperiencePost)).toHaveLength(1);
+      });
+
+      it.each(['', '   '])('asks for a name on Review in beta instead of sending %j to the server', (name) => {
+        TestBed.inject(PreferencesService).setSheetLayout('beta');
+        document.body.appendChild(fixture.nativeElement);
+        prepare();
+        component.activeTab.set('review');
+        component.onCharacterNameChanged(name);
+        fixture.detectChanges();
+        const button = el().querySelector<HTMLButtonElement>('.flow-footer__next')!;
+        button.click();
+        httpTesting.expectNone(isSheetPost);
+        expect(button.getAttribute('aria-disabled')).toBe('true');
+        expect(el().querySelector('.flow-footer__missing')?.textContent).toBe('Give your character a name to create it.');
+
+        el().querySelector<HTMLButtonElement>('.flow-footer__fix')!.click();
+        expect(document.activeElement).toBe(nameInput());
+
+        component.onCharacterNameChanged('Wren');
+        fixture.detectChanges();
+        expect(button.getAttribute('aria-disabled')).toBeNull();
+      });
+
+      it('leaves a blank name to the server in classic', () => {
+        prepare();
+        reviewAndSubmit();
+
+        httpTesting.expectOne(isSheetPost).flush({ id: 42 });
+        httpTesting.match(isExperiencePost).forEach(r => r.flush({}));
+        expect(el().querySelector('app-flow-footer')).toBeNull();
+      });
+
+      it('brings the player to the message in beta, where the button is in the footer', () => {
+        TestBed.inject(PreferencesService).setSheetLayout('beta');
+        document.body.appendChild(fixture.nativeElement);
+        failOneExperience();
+
+        expect(document.activeElement).toBe(el().querySelector('.submit-error-banner'));
+      });
+
+      it('shows why a companion was rejected and still saves everything else', () => {
+        prepare({ name: 'Warlock', features: [{ name: "Patron's Pact", description: '' }] });
+        component.onCompanionDraftChanged({
+          payload: { name: 'Rufus', attackName: 'Bite', attackRange: 'MELEE', damageDice: 'D6' },
+          experiences: [{ name: 'Tracker', modifier: 2 }, { name: 'Guard', modifier: 2 }],
+        });
+        reviewAndSubmit();
+        httpTesting.expectOne(isSheetPost).flush({ id: 42 });
+        httpTesting.match(isExperiencePost).forEach(r => r.flush({}));
+        httpTesting.expectOne(isCompanionPost).flush(
+          { error: 'Validation Failed', fieldErrors: { name: 'Name is not allowed' } },
+          { status: 400, statusText: 'Bad Request' },
+        );
+        httpTesting.expectOne(isSheetPut).flush({ id: 42 });
+        fixture.detectChanges();
+
+        const banner = el().querySelector('.submit-error-banner')!.textContent;
+        expect(banner).toContain('Name is not allowed');
+        expect(banner).toContain('Rufus');
+        expect(banner).not.toContain('Favor');
+      });
+
+      it('does not repeat the starting Favor update on retry', () => {
+        prepare({ name: 'Warlock', features: [{ name: "Patron's Pact", description: '' }] });
+        submit();
+        httpTesting.expectOne(isSheetPost).flush({ id: 42 });
+        const [saved, failing] = httpTesting.match(isExperiencePost);
+        saved.flush({});
+        failing.flush('boom', serverError);
+        httpTesting.expectOne(isSheetPut).flush({ id: 42 });
+
+        submit();
+        httpTesting.expectOne(isExperiencePost).flush({});
+
+        httpTesting.expectNone(isSheetPut);
+        expect(TestBed.inject(Router).navigate).toHaveBeenCalledWith(['/character', 42]);
+      });
+
+      it('locks the steps and ignores a second submit while saving', () => {
+        prepare();
+        reviewAndSubmit();
+        fixture.detectChanges();
+
+        component.onSubmitCharacter();
+        component.onTabSelected('class');
+
+        expect(component.activeTab()).toBe('review');
+        expect(tab('class').getAttribute('aria-disabled')).toBe('true');
+        expect(nameInput().disabled).toBe(true);
+        httpTesting.expectOne(isSheetPost);
+      });
+
+      it('leaves everything editable when the sheet itself could not be created', () => {
+        prepare();
+        reviewAndSubmit();
+        httpTesting.expectOne(isSheetPost).flush('boom', serverError);
+        fixture.detectChanges();
+
+        expect(nameInput().disabled).toBe(false);
+        expect(el().querySelector('.submit-section a')).toBeNull();
+        component.onTabSelected('class');
+        expect(component.activeTab()).toBe('class');
+      });
+    });
+
+    it('starts every chosen domain card active, bonus cards included', () => {
+      prepare();
+      component.onDomainCardsSelected([40, 41, 42].map(id => ({ id, name: `Card ${id}`, description: '', cardType: 'domain' })));
+
+      submit();
+
+      const request = httpTesting.expectOne(isSheetPost);
+      expect(request.request.body.equippedDomainCardIds).toEqual([40, 41, 42]);
+      expect(request.request.body.vaultDomainCardIds).toEqual([]);
+    });
+
+    it('sends no follow-up sheet update when there is nothing to add', () => {
+      prepare();
+
+      submit();
+      httpTesting.expectOne(isSheetPost).flush({ id: 42 });
+      httpTesting.match(isExperiencePost).forEach(r => r.flush({}));
+
+      httpTesting.expectNone(isSheetPut);
+      expect(TestBed.inject(Router).navigate).toHaveBeenCalledWith(['/character', 42]);
+    });
+
+    it('retries only the Experience that failed, without creating a second character', () => {
+      prepare();
+      submit();
+      httpTesting.expectOne(isSheetPost).flush({ id: 42 });
+      const [failing, succeeding] = httpTesting.match(isExperiencePost);
+      failing.flush('boom', serverError);
+      succeeding.flush({});
+      expect(component.submitError()?.message).toContain('was created');
+
+      submit();
+
+      httpTesting.expectNone(isSheetPost);
+      const retry = httpTesting.expectOne(isExperiencePost);
+      expect(retry.request.body).toEqual({ characterSheetId: 42, description: 'Sailor', modifier: 2 });
+      retry.flush({});
+      expect(TestBed.inject(Router).navigate).toHaveBeenCalledWith(['/character', 42]);
+    });
+
+    it('retries a failed companion Experience without creating a second companion', () => {
+      prepare();
+      component.onCompanionDraftChanged({
+        payload: { name: 'Rufus', attackName: 'Bite', attackRange: 'MELEE', damageDice: 'D6' },
+        experiences: [{ name: 'Tracker', modifier: 2 }, { name: 'Guard', modifier: 2 }],
+      });
+      submit();
+      httpTesting.expectOne(isSheetPost).flush({ id: 42 });
+      httpTesting.match(isExperiencePost).forEach(r => r.flush({}));
+      httpTesting.expectOne(isCompanionPost).flush({ id: 9 });
+      const [saved, failing] = httpTesting.match(isExperiencePost);
+      saved.flush({});
+      failing.flush('boom', serverError);
+
+      submit();
+
+      httpTesting.expectNone(isSheetPost);
+      httpTesting.expectNone(isCompanionPost);
+      const retry = httpTesting.expectOne(isExperiencePost);
+      expect(retry.request.body).toEqual({ companionId: 9, description: 'Guard', modifier: 2 });
+      retry.flush({});
+    });
+
+    it('does not create a mixed ancestry twice when the sheet itself has to be retried', () => {
+      const isMixedPost = (r: HttpRequest<unknown>) => r.url.includes('/dh/cards/ancestry/mixed');
+      prepare();
+      component.onMixedAncestrySelected({
+        ancestry1: { id: 22, name: 'Goblin', description: '', cardType: 'ancestry' },
+        ancestry2: { id: 23, name: 'Orc', description: '', cardType: 'ancestry' },
+        feature1: { id: 1, name: 'One', description: '' },
+        feature2: { id: 2, name: 'Two', description: '' },
+        expansionId: 1,
+      });
+      submit();
+      httpTesting.expectOne(isMixedPost).flush(buildAncestryCardResponse({ id: 77 }));
+      flushStartingItems();
+      httpTesting.expectOne(isSheetPost).flush('boom', serverError);
+
+      submit();
+
+      httpTesting.expectNone(isMixedPost);
+      const retry = httpTesting.expectOne(isSheetPost);
+      expect(retry.request.body.ancestryCardIds).toEqual([77]);
+      retry.flush({ id: 42 });
+      httpTesting.match(isExperiencePost).forEach(r => r.flush({}));
     });
   });
 
@@ -1474,6 +2255,98 @@ describe('CreateCharacter', () => {
       const compiled = fixture.nativeElement as HTMLElement;
       expect(compiled.querySelector('app-card-selection-grid')).toBeTruthy();
       expect(compiled.querySelector('app-entity-selection-grid')).toBeFalsy();
+    });
+
+    it('never puts the dark flow surface on the classic layout', () => {
+      fixture.detectChanges();
+      flushClassCards();
+
+      const compiled = fixture.nativeElement as HTMLElement;
+      expect(compiled.querySelector('.flow--sheet')).toBeNull();
+      expect(compiled.querySelector('.page-shell--page')).toBeNull();
+      expect(compiled.querySelector('.parchment-container')).toBeTruthy();
+      expect(compiled.querySelector('.page-grain')).toBeTruthy();
+    });
+
+    it('puts the beta layout on the dark flow surface, without the parchment frame', () => {
+      setBetaLayout();
+      fixture.detectChanges();
+      flushClassCards();
+
+      const compiled = fixture.nativeElement as HTMLElement;
+      expect(compiled.querySelector('.create-character-container')?.classList.contains('flow--sheet')).toBe(true);
+      expect(compiled.querySelector('.page-shell--page')).toBeTruthy();
+      expect(compiled.querySelector('.parchment-container')).toBeNull();
+      expect(compiled.querySelector('.page-grain')).toBeNull();
+    });
+
+    it('moves through the steps from the footer, saying what is missing', () => {
+      setBetaLayout();
+      fixture.detectChanges();
+      flushClassCards();
+      const compiled = fixture.nativeElement as HTMLElement;
+      const next = compiled.querySelector<HTMLButtonElement>('.flow-footer__next')!;
+      next.click();
+      expect(component.activeTab()).toBe('class');
+      expect(next.getAttribute('aria-disabled')).toBe('true');
+      expect(compiled.querySelector('.flow-footer__missing')?.textContent).toBe('Choose a class to continue.');
+
+      component.onCardClicked(component.classCards()[0]);
+      fixture.detectChanges();
+      next.click();
+      fixture.detectChanges();
+      flushSubclassCards();
+
+      expect(component.activeTab()).toBe('subclass');
+      compiled.querySelector<HTMLButtonElement>('.flow-footer__back')!.click();
+      expect(component.activeTab()).toBe('class');
+    });
+
+    it('fills in the character header as choices are made', () => {
+      setBetaLayout();
+      fixture.detectChanges();
+      flushClassCards();
+      const header = () => (fixture.nativeElement as HTMLElement).querySelector('app-flow-header')!;
+      expect(header().querySelector('#character-name')).toBeTruthy();
+      expect(header().querySelectorAll('.shield--empty')).toHaveLength(3);
+
+      component.onCardClicked(component.classCards()[0]);
+      fixture.detectChanges();
+
+      expect(header().querySelector('.sheet-class')?.textContent).toContain('Warrior');
+      expect(header().querySelector('.shield__value')?.textContent?.trim()).toBe('8');
+      expect(header().querySelectorAll('.shield--empty')).toHaveLength(1);
+    });
+
+    it('has no footer in classic, which keeps its arrows', () => {
+      fixture.detectChanges();
+      flushClassCards();
+
+      const compiled = fixture.nativeElement as HTMLElement;
+      expect(compiled.querySelector('app-flow-footer')).toBeNull();
+      expect(compiled.querySelector('.arrow-next')).toBeTruthy();
+    });
+
+    it('draws class cards dark by default, matching the page', () => {
+      setBetaLayout();
+      fixture.detectChanges();
+      flushClassCards();
+
+      const grid = (fixture.nativeElement as HTMLElement).querySelector('app-entity-selection-grid');
+      expect(grid?.getAttribute('data-card-theme')).toBe('dark');
+    });
+
+    it('loads subclass cards behind the beta card skeleton', () => {
+      setBetaLayout();
+      fixture.detectChanges();
+      flushClassCards();
+      navigateToSubclassTab();
+
+      const compiled = fixture.nativeElement as HTMLElement;
+      expect(compiled.querySelector('app-entity-skeleton')).toBeTruthy();
+      expect(compiled.querySelector('app-card-skeleton')).toBeNull();
+
+      flushSubclassCards();
     });
 
     it('renders EntitySelectionGrid instead of CardSelectionGrid on the class tab', () => {
@@ -1614,19 +2487,16 @@ describe('CreateCharacter', () => {
       expect(compiled.querySelector('app-card-selection-grid')).toBeFalsy();
     });
 
-    it('caps the domain-cards beta grid at 2 columns, but leaves the class tab\'s grid at "auto"', () => {
+    it.each(['class', 'community', 'domain-cards'] as const)('draws the %s cards two across in beta', (step) => {
       setBetaLayout();
       fixture.detectChanges();
       flushClassCards();
-
-      const classGrid = fixture.debugElement.query(By.directive(EntitySelectionGrid));
-      expect(classGrid.componentInstance.columns()).toBe('auto');
-
-      component.activeTab.set('domain-cards');
+      component.activeTab.set(step);
       fixture.detectChanges();
 
-      const domainGrid = fixture.debugElement.query(By.directive(EntitySelectionGrid));
-      expect(domainGrid.componentInstance.columns()).toBe(2);
+      // `isColumnCapped`, not `columns`: a leftover layout="wide" would win and undo the setting.
+      const grid = fixture.debugElement.query(By.directive(EntitySelectionGrid));
+      expect(grid.componentInstance.isColumnCapped()).toBe(true);
     });
   });
 });

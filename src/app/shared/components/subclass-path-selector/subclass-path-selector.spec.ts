@@ -424,6 +424,16 @@ describe('SubclassPathSelector', () => {
       expect(select.textContent).toContain('Selected');
     });
 
+    it('outlines the chosen card only', () => {
+      host.cards.set(MOCK_SUBCLASS_CARDS);
+      host.selectedCard.set(MOCK_SUBCLASS_CARDS[0]);
+      fixture.detectChanges();
+
+      const cards = [...(fixture.nativeElement as HTMLElement).querySelectorAll('app-entity-card')];
+      expect(cards.length).toBeGreaterThan(1);
+      expect(cards.map(card => card.classList.contains('subclass-card--selected'))).toEqual(cards.map((_, i) => i === 0));
+    });
+
     describe('readOnly (defaults false, does not affect selection surfaces)', () => {
       it('defaults to false -- the Select control still renders untouched', () => {
         host.cards.set(MOCK_SUBCLASS_CARDS);

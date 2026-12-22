@@ -5,7 +5,7 @@ function makeState(overrides: Partial<LevelUpWizardState> = {}): LevelUpWizardSt
   return {
     advancements: [{ type: 'GAIN_HP' }, { type: 'GAIN_STRESS' }],
     newDomainCardId: 15,
-    equipNewDomainCard: false,
+    equippedNewCardIds: [],
     trades: [],
     bonusDomainCardIds: [],
     companionTrainings: [],
@@ -33,12 +33,12 @@ describe('assembleLevelUpRequest', () => {
   });
 
   it('includes equipNewDomainCard when true', () => {
-    const result = assembleLevelUpRequest(makeState({ equipNewDomainCard: true }));
+    const result = assembleLevelUpRequest(makeState({ newDomainCardId: 42, equippedNewCardIds: [42] }));
     expect(result.equipNewDomainCard).toBe(true);
   });
 
   it('omits equipNewDomainCard when false', () => {
-    const result = assembleLevelUpRequest(makeState({ equipNewDomainCard: false }));
+    const result = assembleLevelUpRequest(makeState({ equippedNewCardIds: [] }));
     expect(result.equipNewDomainCard).toBeUndefined();
   });
 
@@ -85,7 +85,8 @@ describe('assembleLevelUpRequest', () => {
         { type: 'BOOST_TRAITS', traits: ['AGILITY', 'STRENGTH'] },
         { type: 'GAIN_DOMAIN_CARD', domainCardId: 20, equipDomainCard: true },
       ],
-      equipNewDomainCard: true,
+      newDomainCardId: 10,
+      equippedNewCardIds: [10],
       unequipDomainCardId: 5,
       trades: [{ tradeOutCardIds: [3], tradeInCardIds: [12], equipTradedInCardIds: [12] }],
     }));
@@ -103,7 +104,7 @@ describe('assembleLevelUpRequest', () => {
       expect(result.advancements.filter(a => a.type === 'FEATURE_DOMAIN_CARD')).toHaveLength(0);
     });
 
-    it('appends one FEATURE_DOMAIN_CARD entry with correct domainCardId and no equipDomainCard', () => {
+    it('appends one FEATURE_DOMAIN_CARD entry, unequipped by default', () => {
       const result = assembleLevelUpRequest(makeState({ bonusDomainCardIds: [42] }));
       const bonus = result.advancements.filter(a => a.type === 'FEATURE_DOMAIN_CARD');
       expect(bonus).toHaveLength(1);
@@ -116,6 +117,11 @@ describe('assembleLevelUpRequest', () => {
       const bonus = result.advancements.filter(a => a.type === 'FEATURE_DOMAIN_CARD');
       expect(bonus).toHaveLength(2);
       expect(bonus.map(b => b.domainCardId)).toEqual([42, 77]);
+    });
+
+    it('equips bonus cards along with the other new cards', () => {
+      const result = assembleLevelUpRequest(makeState({ advancements: [], bonusDomainCardIds: [42], equippedNewCardIds: [42] }));
+      expect(result.advancements).toEqual([{ type: 'FEATURE_DOMAIN_CARD', domainCardId: 42, equipDomainCard: true }]);
     });
 
     it('places bonus entries after player-chosen advancements', () => {

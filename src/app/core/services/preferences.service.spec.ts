@@ -191,26 +191,15 @@ describe('PreferencesService', () => {
     }
   });
 
-  describe('darkCapableCardFace / lightOnlyCardFace', () => {
-    it('resolves the default preference to dark for a dark-capable surface and light for a light-only one', () => {
-      service.setCardTheme('default');
+  describe('darkCapableCardFace', () => {
+    it.each([
+      ['default', 'dark'],
+      ['light', 'light'],
+      ['dark', 'dark'],
+    ] as const)('resolves the %s preference to %s', (preference, face) => {
+      service.setCardTheme(preference);
 
-      expect(service.darkCapableCardFace()).toBe('dark');
-      expect(service.lightOnlyCardFace()).toBe('light');
-    });
-
-    it('resolves an explicit light preference to light on both kinds of surface', () => {
-      service.setCardTheme('light');
-
-      expect(service.darkCapableCardFace()).toBe('light');
-      expect(service.lightOnlyCardFace()).toBe('light');
-    });
-
-    it('resolves an explicit dark preference to dark on both kinds of surface', () => {
-      service.setCardTheme('dark');
-
-      expect(service.darkCapableCardFace()).toBe('dark');
-      expect(service.lightOnlyCardFace()).toBe('dark');
+      expect(service.darkCapableCardFace()).toBe(face);
     });
   });
 

@@ -1,9 +1,10 @@
-import { ChangeDetectionStrategy, Component, OnInit, input, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, computed, input, output, signal } from '@angular/core';
 import {
   CompanionCreateSubmission,
   CompanionFormModal,
 } from '../../../character-sheet/components/companion-panel/components/companion-form-modal/companion-form-modal';
 import { CompanionApiResponse } from '../../../../shared/models/companion-api.model';
+import { FlowStep, provideFlowStep } from '../../../../shared/models/flow-step.model';
 
 export type CompanionStepSelection =
   | { mode: 'create'; draft: CompanionCreateSubmission }
@@ -29,8 +30,9 @@ export type CompanionStepSelection =
   templateUrl: './companion-step.html',
   styleUrl: './companion-step.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  providers: [provideFlowStep(() => CompanionStep)],
 })
-export class CompanionStep implements OnInit {
+export class CompanionStep implements OnInit, FlowStep {
   readonly characterSheetId = input.required<number>();
   readonly restorableCompanions = input<CompanionApiResponse[]>([]);
   readonly initialSelection = input<CompanionStepSelection | null>(null);
@@ -39,6 +41,12 @@ export class CompanionStep implements OnInit {
 
   readonly showCreateModal = signal(false);
   readonly selection = signal<CompanionStepSelection | null>(null);
+  readonly missing = computed(() => {
+    if (this.selection()) return null;
+    return this.restorableCompanions().length > 0
+      ? 'Create or restore a companion to continue.'
+      : 'Create a companion to continue.';
+  });
 
   ngOnInit(): void {
     if (this.initialSelection()) {

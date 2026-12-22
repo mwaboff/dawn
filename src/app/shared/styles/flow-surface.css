@@ -1,0 +1,163 @@
+/* The dark page for the character flows (level-up, and character creation).
+ *
+ * In the beta layout a flow's page root carries `.flow--sheet`, and only that class defines the
+ * `--flow-*` tokens. Component styles read them with the classic literal as the fallback:
+ *
+ *   color: var(--flow-ink, #3e2723);
+ *
+ * Classic never sets the class, so it always resolves to the literal. When classic is retired, delete
+ * the fallbacks. Until then keep them, and do not define any `--flow-*` name outside this block.
+ *
+ * Do not swap a classic literal for `--space-*` either: those steps shrink under condensed density,
+ * so classic would move.
+ *
+ * Ratios below are the worst case across the backgrounds a flow draws, starting from the lightest
+ * point of the page wash (39,29,22) -- see the page surface note in styles.css. */
+.flow--sheet {
+  /* Native radios, checkboxes, select lists and scrollbars, which otherwise glare white here. */
+  color-scheme: dark;
+
+  /* `body::before` supplies the page, so a flow paints nothing over it. */
+  --flow-page: transparent;
+
+  /* Ink 10.1:1, soft 5.8:1, accent 5.3:1, error 5.3:1, good 5.0:1, each on a selected row. */
+  --flow-ink: var(--color-parchment);
+  --flow-ink-soft: var(--color-parchment-a70);
+  --flow-accent-ink: var(--color-accent);
+  /* Text on solid gold, 7.8:1. */
+  --flow-on-accent: var(--color-bg-dark);
+  --flow-error: var(--color-error-text-on-dark);
+  --flow-good: var(--color-swap-equip-text);
+
+  --flow-surface: color-mix(in srgb, var(--color-parchment) 4%, transparent);
+  /* Recessed: inputs, step pips, small tags. */
+  --flow-well: var(--color-bg-dark);
+  /* For anything sticky. Translucent so the page wash shows through; pair it with a blur. */
+  --flow-bar: color-mix(in srgb, var(--color-bg-dark) 92%, transparent);
+  /* How far a pinned bar runs past the content on each side. A chosen card's outline reaches 5px out,
+     and would show down both sides of a bar that is only as wide as the card. */
+  --flow-bar-reach: .5rem;
+
+  /* `rule` is a decorative hairline (1.8:1). Anything that marks out a control uses
+     `control-border` (at least 3.6:1). */
+  --flow-rule: var(--color-accent-a30);
+  --flow-control-border: var(--color-accent-a75);
+
+  --flow-hover-bg: var(--color-secondary-hover-wash);
+  --flow-selected-bg: color-mix(in srgb, var(--color-accent) 12%, transparent);
+  /* Doubles the selected border, so a row with no checkbox is not marked by colour alone. */
+  --flow-selected-ring: inset 0 0 0 1px var(--color-accent);
+
+  /* The strongest fade that keeps soft ink readable (4.7:1 on a selected row). */
+  --flow-faded: .85;
+
+  /* Glows under classic's gradient tiles. */
+  --flow-plate-shadow: none;
+
+  /* A choice drawn as its own small card, e.g. one ancestry feature. These follow the Card theme
+     preference, so the plate matches the real cards around it. */
+  --flow-card-face: var(--color-card-face);
+  --flow-card-ink: var(--color-card-ink);
+  --flow-card-ink-soft: var(--color-card-ink-soft);
+  --flow-card-ink-faint: var(--color-card-ink-faint);
+  --flow-card-rule: var(--color-card-rule);
+  --flow-card-shadow: 0 0 transparent;
+  /* Size of text a player has to read to choose between plates. */
+  --flow-choice-size: var(--text-base);
+
+  --flow-error-bg: color-mix(in srgb, var(--color-error-text-on-dark) 10%, transparent);
+  --flow-error-border: color-mix(in srgb, var(--color-error-text-on-dark) 45%, transparent);
+}
+
+/* Up to here the content fills the page (`--measure-page` plus its padding), so bars run on to the
+   screen edges. */
+@media (max-width: 1024px) {
+  .flow--sheet { --flow-bar-reach: var(--shell-pad-inline); }
+}
+
+/* `SubclassPathSelector` tabs on a dark page, shared with the rules reference. The type selector is
+   needed to outrank the component's own `:host` defaults. */
+.flow--sheet app-subclass-path-selector,
+.reference-page app-subclass-path-selector {
+  --tab-bg: rgba(26, 20, 15, 0.4);
+  --tab-color: var(--color-parchment-a85);
+  --tab-hover-color: var(--color-parchment-a80);
+  --tab-hover-bg: rgba(212, 160, 86, 0.08);
+  --tab-active-color: var(--color-accent);
+  --tab-active-bg: rgba(212, 160, 86, 0.15);
+  --tab-active-border: var(--color-accent-a30);
+  --tab-active-shadow: none;
+  --tab-owned-color: var(--color-parchment-a70);
+  --tab-next-color: var(--color-accent);
+  --tab-locked-color: var(--color-parchment-a55);
+  --tab-badge-owned: #8fd4a4;
+  --tab-font-size: 0.875rem;
+}
+
+/* Cards on a flow page. These overrides use the type selector to outrank `EntityCard`'s own rules, so
+   the card is unchanged everywhere else.
+
+   A player chooses between these cards by reading them, so the preview is tall enough for nearly all
+   of them (a domain card's cost included), and an opened card shows everything instead of scrolling
+   inside the page. Class cards are three times that height, so some are still cut. A fade alone made
+   those look finished, so the end of the preview says there is more. `OpenCutCard` on the page makes
+   it open the card. */
+.flow--sheet app-entity-card .entity-card__clip { max-height: 28rem; }
+.flow--sheet app-entity-card .entity-card__clip--expanded { max-height: none; }
+
+.flow--sheet app-entity-card .entity-card__fade {
+  display: flex;
+  align-items: flex-end;
+  height: 4.5rem;
+  padding: 0 var(--space-7) var(--space-4);
+  background: linear-gradient(to bottom, transparent, var(--color-card-face) 2.25rem);
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.flow--sheet app-entity-card .entity-card__fade::after {
+  content: 'Read the rest';
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  color: var(--color-card-ink-soft);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.flow--sheet app-entity-card .entity-card__fade:hover::after { color: var(--color-card-ink); }
+
+/* `nowrap` let "Very Close" run past the edge of a phone-width card. Closer stats make it fit, and
+   anything longer still wraps instead of being cut. */
+.flow--sheet app-entity-card .entity-card__stat-value { white-space: normal; }
+
+@container (max-width: 25.99rem) {
+  .flow--sheet app-entity-card .entity-card__stats { column-gap: var(--space-3); padding-inline: var(--space-3); }
+  .flow--sheet app-entity-card .entity-card__stat { padding-inline-start: var(--space-3); }
+}
+
+/* `anywhere` lets the label column shrink below its longest word, so phones showed "SPELLCASTIN / G".
+   `break-word` keeps the word whole by giving the column that word's width, however long it is. That
+   is only safe for labels we write ourselves, so it is limited to subclass cards: on an adversary
+   the labels are Experience names, and one long typed word would crush the text beside it. */
+.flow--sheet app-entity-card[data-card-type^='subclass'] .entity-card__meta-label,
+.reference-page app-entity-card[data-card-type^='subclass'] .entity-card__meta-label { overflow-wrap: break-word; }
+
+/* The component sets the colour; the fade is here so that classic keeps the global opacity, which
+   rises for people who ask for more contrast. */
+.flow--sheet .form-input::placeholder { opacity: var(--flow-faded); }
+
+/* The step prints this itself in classic. In beta the footer says it, so it is not shown twice. */
+.flow--sheet .flow-missing { display: none; }
+
+/* On `html`, because its scroll padding needs the height too: that keeps a focused control clear of
+   the navbar and the sticky footer. Anything else pinned to the bottom offsets by the variable:
+   `bottom: var(--flow-footer-height, 0)`. */
+html:has(.flow--sheet) {
+  --flow-footer-height: 4.25rem;
+  scroll-padding-block: calc(var(--nav-height) + 1rem) calc(var(--flow-footer-height) + 1rem);
+}
+
+@media (max-width: 600px) {
+  /* The reason sits on its own row above the buttons. */
+  html:has(.flow--sheet) { --flow-footer-height: 6.25rem; }
+}

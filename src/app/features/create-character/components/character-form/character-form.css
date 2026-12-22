@@ -28,39 +28,44 @@
 }
 
 /* .form-label/.form-input override only the properties that differ from the global
-   (src/styles.css): this page renders on light parchment, not the app's default dark
-   panels, so color/background/border stay component-local. */
+   (src/styles.css): classic renders on light parchment, not the app's default dark panels, so
+   color/background/border stay component-local. The beta values come from flow-surface.css. */
 .form-label {
-  color: #3e2723;
+  color: var(--flow-ink, #3e2723);
 }
 
 .required-indicator {
-  color: #c62828;
+  color: var(--flow-error, #c62828);
   margin-left: 0.25rem;
 }
 
 .form-input {
-  border: 1px solid #c9a87c;
-  background: #fff;
-  color: #2d241f;
+  border: 1px solid var(--flow-control-border, #c9a87c);
+  background: var(--flow-well, #fff);
+  color: var(--flow-ink, #2d241f);
 }
 
 .form-input::placeholder {
-  color: #9a8574;
+  color: var(--flow-ink-soft, #9a8574);
 }
 
 .form-input:hover {
-  border-color: #a07a50;
+  border-color: var(--flow-accent-ink, #a07a50);
 }
 
 .form-input:focus {
   outline: none;
   border-color: #d4a056;
-  box-shadow: 0 0 0 3px rgba(212, 160, 86, 0.15);
+  box-shadow: 0 0 0 3px var(--flow-control-border, rgba(212, 160, 86, 0.15));
+}
+
+.form-input:disabled {
+  border-color: var(--flow-rule, #c9a87c);
+  opacity: var(--flow-faded, 1);
 }
 
 .form-input.invalid {
-  border-color: #c62828;
+  border-color: var(--flow-error, #c62828);
 }
 
 .form-input.invalid:focus {
@@ -68,7 +73,7 @@
 }
 
 .error-message {
-  color: #c62828;
+  color: var(--flow-error, #c62828);
   font-size: var(--text-sm, 0.875rem);
   font-weight: 500;
 }
@@ -76,4 +81,25 @@
 app-selections-summary {
   display: block;
   margin-top: 1.25rem;
+}
+
+:host(.character-form--beta) .character-info-form { margin: 0 0 var(--space-3); padding: 0; border: none; }
+/* `minmax(0, …)`: a text field's own default width, in the name's larger type, is wider than a small
+   phone. */
+:host(.character-form--beta) .form-row { grid-template-columns: minmax(0, 1fr); gap: var(--space-5) var(--space-7); max-width: none; }
+:host(.character-form--beta) .form-input { width: 100%; }
+
+/* Typed here as it will look on the sheet. */
+:host(.character-form--beta) .form-input--name {
+  font-family: var(--font-display);
+  font-size: var(--text-lg);
+  line-height: 1.5rem;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-accent);
+}
+
+@media (min-width: 640px) {
+  :host(.character-form--beta) .form-row { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
 }

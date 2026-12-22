@@ -1,0 +1,42 @@
+/* What this header changes from the sheet's own (shared/styles/sheet-header.css). The step list below
+   it draws the closing line, so there is none here. */
+:host { display: block; font-family: var(--font-display); }
+
+.sheet-header { gap: var(--space-9) var(--space-11); margin-bottom: 0; padding-bottom: 0; border-bottom: none; }
+.sheet-header__identity { gap: var(--space-2); }
+/* Smaller than on the sheet: here the name says whose page this is, and the step is the subject. */
+.sheet-name { font-size: clamp(1.25rem, 8cqi, 2.25rem); line-height: 1.2; }
+.sheet-header__stats { margin: 0; align-items: stretch; }
+
+.flow-header__line { margin: 0; font-family: var(--font-body); font-size: var(--text-sm); color: var(--color-parchment-a70); }
+.flow-header__line--note { color: var(--color-parchment); }
+
+/* Wide enough for "2 → 3", and as tall as the shields beside it. */
+.level-badge { width: auto; height: auto; min-width: 56px; padding-inline: var(--space-3); }
+.level-badge__value, .shield__value { margin: 0; white-space: nowrap; }
+.shield { min-width: 4.75rem; min-height: 4rem; padding-inline: var(--space-3); }
+
+.flow-header__arrow { margin-inline: .25em; font-family: var(--font-body); font-size: .75em; font-weight: 400; color: var(--color-parchment-a70); }
+
+/* A slot waiting for its number. */
+.shield--empty { border-style: dashed; background: none; }
+.shield--empty .shield__value { min-height: 1.1em; }
+
+/* The name keeps enough width not to break mid-word, and the shields drop below it when the two do
+   not fit side by side. By width rather than by breakpoint, because the number of shields varies. */
+@media (min-width: 769px) {
+  .sheet-header__identity { flex-basis: 18rem; }
+  /* Two text fields need more. */
+  :host(.flow-header--fields) .sheet-header__identity { flex-basis: 26rem; }
+}
+
+@media (max-width: 768px) {
+  /* `nowrap`: a wrapping column stretches its one line, and the shields with it. */
+  .sheet-header { flex-wrap: nowrap; align-items: stretch; }
+}
+
+@media (max-width: 600px) {
+  .sheet-header__stats { display: grid; grid-template-columns: repeat(var(--columns), 1fr); gap: var(--space-3); }
+  .level-badge, .shield { min-width: 0; min-height: 3.5rem; border-width: 1px; border-radius: 6px; padding: var(--space-2) var(--space-1); }
+  .level-badge__value, .shield__value { font-size: 1.125rem; }
+}

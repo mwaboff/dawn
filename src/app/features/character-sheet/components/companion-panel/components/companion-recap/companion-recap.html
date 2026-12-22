@@ -1,0 +1,30 @@
+<dl class="recap-list">
+  <div class="recap-row">
+    <dt class="recap-label">Name</dt>
+    <dd class="recap-value">{{ stats().name }}</dd>
+  </div>
+  @if (stats().description; as description) {
+    <div class="recap-row">
+      <dt class="recap-label">Description</dt>
+      <dd class="recap-value companion-recap__description">{{ description }}</dd>
+    </div>
+  }
+  <div class="recap-row">
+    <dt class="recap-label">Evasion</dt>
+    <dd class="recap-value recap-number">{{ stats().evasion }}</dd>
+  </div>
+  <div class="recap-row">
+    <dt class="recap-label">Attack</dt>
+    <dd class="recap-value">{{ stats().attackName }} <span class="recap-detail">{{ attackLine() }}</span></dd>
+  </div>
+  <div class="recap-row">
+    <dt class="recap-label">Stress</dt>
+    <dd class="recap-value recap-number">0 / {{ stats().stressMax }}</dd>
+  </div>
+  @for (experience of experiences(); track $index) {
+    <div class="recap-row">
+      <dt class="recap-label">{{ experience.name }}</dt>
+      <dd class="recap-value recap-number">{{ experience.modifier! < 0 ? '' : '+' }}{{ experience.modifier }}</dd>
+    </div>
+  }
+</dl>

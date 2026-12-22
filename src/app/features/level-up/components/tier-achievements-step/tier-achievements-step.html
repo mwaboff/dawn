@@ -1,8 +1,10 @@
 <div class="tier-step">
-  <div class="info-banner">
-    <h3 class="info-banner__title">Entering Tier {{ nextTier() }}</h3>
-    <p class="info-banner__subtitle">Level {{ nextLevel() - 1 }} → Level {{ nextLevel() }}</p>
-  </div>
+  @if (sheetLayout() === 'classic') {
+    <div class="info-banner">
+      <h3 class="info-banner__title">Entering Tier {{ nextTier() }}</h3>
+      <p class="info-banner__subtitle">Level {{ nextLevel() - 1 }} → Level {{ nextLevel() }}</p>
+    </div>
+  }
 
   <div class="achievements-list">
     <div class="achievement-item">

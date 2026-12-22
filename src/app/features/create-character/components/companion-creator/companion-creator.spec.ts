@@ -109,8 +109,44 @@ describe('CompanionCreator', () => {
       attackName: 'Bite',
       attackRange: 'MELEE',
       damageDice: 'D6',
+      damageType: 'PHYSICAL',
       stressMax: 3,
     });
+  });
+
+  it.each([
+    ['evasion', '50', '51'],
+    ['stressMax', '20', '21'],
+  ])('flags a %s above what can be saved', (field, allowed, tooHigh) => {
+    toggleOn();
+
+    setInput(field, allowed);
+    expect(host.lastDraft?.hasInvalidValues).toBe(false);
+
+    setInput(field, tooHigh);
+    expect(host.lastDraft?.hasInvalidValues).toBe(true);
+    expect(el.querySelector('.field-error')?.textContent).toContain(`must be at most ${allowed}`);
+  });
+
+  it('flags a description longer than can be saved', () => {
+    toggleOn();
+    setInput('description', 'x'.repeat(5001));
+    expect(host.lastDraft?.hasInvalidValues).toBe(true);
+  });
+
+  it('does not flag fields that are merely still blank', () => {
+    toggleOn();
+    setInput('name', 'Rufus');
+    expect(host.lastDraft?.hasInvalidValues).toBe(false);
+  });
+
+  it('reports the chosen damage type', () => {
+    toggleOn();
+    const select = el.querySelector<HTMLSelectElement>('#damageType')!;
+    select.value = 'MAGIC';
+    select.dispatchEvent(new Event('change'));
+
+    expect(host.lastDraft?.payload.damageType).toBe('MAGIC');
   });
 
   it('starts with two empty, fixed-+2 experience rows and reports them on change', () => {
@@ -165,6 +201,7 @@ describe('CompanionCreator', () => {
         attackName: '',
         attackRange: 'MELEE',
         damageDice: 'D6',
+        damageType: 'MAGIC',
         stressMax: 3,
       },
       experiences: [{ name: 'Tracker', modifier: 2 }, { name: '', modifier: 2 }],
@@ -176,6 +213,7 @@ describe('CompanionCreator', () => {
     const attackNameInput = restoredEl.querySelector<HTMLInputElement>('#attackName')!;
     expect(nameInput.value).toBe('Rufus');
     expect(attackNameInput.value).toBe('');
+    expect(restoredEl.querySelector<HTMLSelectElement>('#damageType')!.value).toBe('MAGIC');
 
     const expInputs = restoredEl.querySelectorAll<HTMLInputElement>('.companion-experience-row input');
     expect(expInputs[0].value).toBe('Tracker');
@@ -192,5 +230,63 @@ describe('CompanionCreator', () => {
 
     expect(el.querySelector('.field-error')?.textContent).toContain('Only letters, numbers, spaces, hyphens');
     expect(host.lastDraft?.experiences[0].name).toBe('Tracker');
+  });
+
+  it('points out a value that cannot be saved once the page hands the draft back', () => {
+    const creator = fixture.debugElement.children[0].componentInstance as CompanionCreator;
+    toggleOn();
+    setInput('evasion', '51');
+    host.initialDraft.set(host.lastDraft!);
+    fixture.detectChanges();
+    expect(creator.missing()).toBe('Fix the companion values that show an error to continue.');
+
+    setInput('evasion', '50');
+    host.initialDraft.set(host.lastDraft!);
+    fixture.detectChanges();
+    expect(creator.missing()).not.toContain('show an error');
+  });
+
+  it('says what an unfinished companion still needs, in the step itself, until it is finished or unticked', () => {
+    const creator = fixture.debugElement.children[0].componentInstance as CompanionCreator;
+    const handBack = () => {
+      host.initialDraft.set(host.lastDraft!);
+      fixture.detectChanges();
+    };
+    const status = () => el.querySelector('.companion-step__status')!.textContent;
+    const nameExperience = (index: number, name: string) => {
+      const input = el.querySelectorAll<HTMLInputElement>('.companion-experience-row input')[index];
+      input.value = name;
+      input.dispatchEvent(new Event('input'));
+      handBack();
+    };
+    expect(creator.missing()).toBeNull();
+
+    toggleOn();
+    handBack();
+    expect(status()).toBe('Give your companion a name, or untick "Bring a companion" to continue.');
+
+    setInput('name', 'Rufus');
+    handBack();
+    expect(status()).toBe('Give your companion an attack name, or untick "Bring a companion" to continue.');
+
+    setInput('attackName', 'Bite');
+    handBack();
+    expect(status()).toBe('Give your companion two Experiences, or untick "Bring a companion" to continue.');
+
+    nameExperience(0, 'Tracker');
+    expect(status()).toBe('Give your companion a second Experience, or untick "Bring a companion" to continue.');
+
+    nameExperience(1, 'Loyal Guardian');
+    expect(creator.missing()).toBeNull();
+    expect(status()).toBe('');
+
+    nameExperience(1, '');
+    expect(creator.missing()).not.toBeNull();
+
+    const checkbox = el.querySelector<HTMLInputElement>('.companion-toggle input[type="checkbox"]')!;
+    checkbox.checked = false;
+    checkbox.dispatchEvent(new Event('change'));
+    handBack();
+    expect(creator.missing()).toBeNull();
   });
 });

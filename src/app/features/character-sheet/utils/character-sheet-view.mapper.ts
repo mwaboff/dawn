@@ -30,7 +30,7 @@ import {
   ClassEntry,
 } from '../models/character-sheet-view.model';
 import { LootApiResponse } from '../../../shared/models/loot-api.model';
-import { applyModifiers, collectAllModifiers, SourcedModifier } from './modifier-calculator.utils';
+import { applyModifiers, collectAllModifiers, collectShellModifiers, SourcedModifier } from './modifier-calculator.utils';
 import { DiceType, DICE_TYPES } from '../../../shared/models/dice-roller.model';
 import { RESTRICTED_CARD_TITLE, restrictedCardMessage } from '../../../shared/components/daggerheart-card/daggerheart-card.model';
 
@@ -170,6 +170,7 @@ export function mapToCharacterSheetView(sheet: CharacterSheetResponse): Characte
   const modifiers = collectAllModifiers(sheet);
   const proficiencyStat = applyModifiers(sheet.proficiency, modifiers, 'PROFICIENCY');
   const proficiency = proficiencyStat.modified;
+  const thresholdModifiers = [...modifiers, ...collectShellModifiers(sheet.ancestryCards, proficiency)];
 
   const equippedArmor = (sheet.inventoryArmors ?? []).find(a => a.equipped)?.armor;
   const level = sheet.level;
@@ -197,8 +198,8 @@ export function mapToCharacterSheetView(sheet: CharacterSheetResponse): Characte
     evasion: applyModifiers(sheet.evasion, modifiers, 'EVASION'),
     hitPointMax: applyModifiers(sheet.hitPointMax, modifiers, 'HIT_POINT_MAX'),
     armorScore: applyModifiers(armorScoreBase, modifiers, 'ARMOR_SCORE'),
-    majorDamageThreshold: applyModifiers(majorBase, modifiers, 'MAJOR_DAMAGE_THRESHOLD'),
-    severeDamageThreshold: applyModifiers(severeBase, modifiers, 'SEVERE_DAMAGE_THRESHOLD'),
+    majorDamageThreshold: applyModifiers(majorBase, thresholdModifiers, 'MAJOR_DAMAGE_THRESHOLD'),
+    severeDamageThreshold: applyModifiers(severeBase, thresholdModifiers, 'SEVERE_DAMAGE_THRESHOLD'),
     armorRestricted,
     hopeMax: applyModifiers(sheet.hopeMax, modifiers, 'HOPE_MAX'),
     stressMax: applyModifiers(sheet.stressMax, modifiers, 'STRESS_MAX'),

@@ -1,5 +1,6 @@
+import { ALL_LEVEL_UP_TABS } from '../models/level-up.model';
 import { describe, it, expect } from 'vitest';
-import { computeVisibleTabs } from './level-up-steps.utils';
+import { computeVisibleTabs, unfinishedSteps } from './level-up-steps.utils';
 import { LevelUpOptionsResponse } from '../models/level-up-api.model';
 
 function makeOptions(overrides: Partial<LevelUpOptionsResponse> = {}): LevelUpOptionsResponse {
@@ -10,8 +11,11 @@ function makeOptions(overrides: Partial<LevelUpOptionsResponse> = {}): LevelUpOp
     nextTier: 3,
     tierTransition: false,
     availableAdvancements: [],
-    domainCardLevelCap: 7,
+    domainCardLevelCap: 10,
+    gainDomainCardLevelCap: 10,
+    gainDomainCardLevelCaps: [10, 10],
     accessibleDomainIds: [1, 3],
+    domainAccess: [{ domainId: 1, maxLevel: 10 }, { domainId: 3, maxLevel: 10 }],
     equippedDomainCardCount: 4,
     maxEquippedDomainCards: 5,
     ...overrides,
@@ -139,5 +143,19 @@ describe('computeVisibleTabs', () => {
         'domain-card', 'domain-trades', 'review',
       ]);
     });
+  });
+});
+
+describe('unfinishedSteps', () => {
+  const tabs = ALL_LEVEL_UP_TABS.filter(t => ['advancements', 'domain-card', 'domain-trades', 'review'].includes(t.id));
+  const labels = (completed: string[], tradeUnfinished: boolean) =>
+    unfinishedSteps(tabs, new Set(completed), tradeUnfinished).map(t => t.label);
+
+  it('lists every incomplete step but not Review or optional trades', () => {
+    expect(labels([], false)).toEqual(['Advancements', 'Domain Card']);
+  });
+
+  it('includes Card Trades while a trade is unfinished', () => {
+    expect(labels(['advancements', 'domain-card'], true)).toEqual(['Card Trades']);
   });
 });

@@ -55,12 +55,8 @@ export class PreferencesService {
   // initializes from storage only, same as sheetLayout.
   readonly cardTheme = signal<CardTheme>(this.readStorage()?.cardTheme ?? DEFAULT_CARD_THEME);
 
-  // The two surfaces this app currently has: dark-capable ones (beta sheet, resources/reference,
-  // the app root) resolve 'default' to dark; light-only ones (create-character, level-up -- a
-  // dark background for those is planned later) resolve it to light. Explicit 'light'/'dark'
-  // preferences are absolute and ignore the surface either way -- see resolveCardFace.
-  readonly darkCapableCardFace = computed(() => resolveCardFace(this.cardTheme(), true));
-  readonly lightOnlyCardFace = computed(() => resolveCardFace(this.cardTheme(), false));
+  // 'default' resolves to dark: every page that shows the shared cards has a dark background.
+  readonly darkCapableCardFace = computed(() => resolveCardFace(this.cardTheme()));
 
   readonly effectiveMotion = computed<Exclude<MotionPreference, 'system'>>(() => {
     const motion = this.motion();

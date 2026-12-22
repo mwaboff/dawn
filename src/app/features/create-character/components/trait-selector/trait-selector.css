@@ -13,15 +13,15 @@
   align-items: center;
   gap: 0.4rem;
   padding: 1.25rem 0.75rem;
-  background: linear-gradient(170deg, #faf7f2, #f0e4d0);
-  border: 1px solid #d8c8a8;
+  background: var(--flow-surface, linear-gradient(170deg, #faf7f2, #f0e4d0));
+  border: 1px solid var(--flow-rule, #d8c8a8);
   border-radius: 6px;
   transition: all 0.2s ease;
 }
 
 .stepper-card--assigned {
   border-color: var(--color-accent);
-  box-shadow: 0 2px 8px rgba(212, 160, 86, 0.15);
+  box-shadow: var(--flow-plate-shadow, 0 2px 8px rgba(212, 160, 86, 0.15));
 }
 
 .stepper-name {
@@ -30,18 +30,26 @@
   font-size: 0.8rem;
   text-transform: uppercase;
   letter-spacing: 0.1em;
-  color: #3a2817;
+  color: var(--flow-ink, #3a2817);
 }
 
 .stepper-value {
   font-family: var(--font-display);
   font-weight: 900;
   font-size: 2rem;
-  color: #8b6839;
+  color: var(--flow-ink-soft, #8b6839);
   min-height: 2.5rem;
   display: flex;
   align-items: center;
   transition: color 0.2s ease;
+}
+
+/* Not assigned yet: an empty slot, as tall as the number so nothing moves. Classic leaves it blank. */
+.stepper-value:empty {
+  width: 2.5rem;
+  min-height: 3rem;
+  border: 1px dashed var(--flow-control-border, transparent);
+  border-radius: 4px;
 }
 
 .stepper-card--assigned .stepper-value {
@@ -53,9 +61,9 @@
   padding: 0.4rem 0.5rem;
   font-family: var(--font-body);
   font-size: var(--text-base, 1rem);
-  color: #3a2817;
-  background: #f5ede0;
-  border: 1px solid #c9a87c;
+  color: var(--flow-ink, #3a2817);
+  background: var(--flow-well, #f5ede0);
+  border: 1px solid var(--flow-control-border, #c9a87c);
   border-radius: 4px;
   cursor: pointer;
 }
@@ -68,11 +76,11 @@
 .stepper-actions {
   font-family: var(--font-body);
   font-size: var(--text-sm, 0.875rem);
-  color: #8a7060;
+  color: var(--flow-ink-soft, #8a7060);
   text-align: center;
 }
 
-/* .btn--secondary's control tokens are bound for the app's dark surfaces -- on this light
+/* .btn--secondary's control tokens are bound for the app's dark surfaces -- on classic's light
    parchment panel --color-control-text lands cream-on-cream at 1.15:1. Re-bound here the way
    entity-card.css does for its light face. Measured against #f5ede0, the bottom of
    .parchment-container's gradient where this footer actually sits (the #faf7f2 top reads a little
@@ -86,18 +94,18 @@
   justify-content: center;
   gap: 1rem;
   min-height: 2rem;
-  --color-control-text: var(--color-accent-ink);
-  --color-secondary-border: color-mix(in srgb, var(--color-accent-ink) 85%, transparent);
-  --color-secondary-hover-wash: color-mix(in srgb, var(--color-accent-ink) 10%, transparent);
-  --color-focus-ring: var(--color-accent-ink);
+  --color-control-text: var(--flow-ink, var(--color-accent-ink));
+  --color-secondary-border: var(--flow-control-border, color-mix(in srgb, var(--color-accent-ink) 85%, transparent));
+  --color-secondary-hover-wash: var(--flow-hover-bg, color-mix(in srgb, var(--color-accent-ink) 10%, transparent));
+  --color-focus-ring: var(--flow-accent-ink, var(--color-accent-ink));
 }
 
 .reset-btn {
   font-family: var(--font-body);
   font-size: var(--text-sm, 0.875rem);
-  color: #7a5c46;
+  color: var(--flow-ink-soft, #7a5c46);
   background: none;
-  border: 1px solid #c9a87c;
+  border: 1px solid var(--flow-control-border, #c9a87c);
   border-radius: 4px;
   padding: 0.4rem 1rem;
   cursor: pointer;
@@ -106,17 +114,70 @@
 
 .reset-btn:hover {
   border-color: var(--color-accent);
-  color: var(--color-accent-ink, #8b5e34);
+  color: var(--flow-accent-ink, var(--color-accent-ink, #8b5e34));
 }
 
 .complete-badge {
   font-family: var(--font-display);
   font-size: var(--text-sm, 0.875rem);
   font-weight: 600;
-  color: #5a8a3a;
+  color: var(--flow-good, #5a8a3a);
   letter-spacing: 0.05em;
 }
 
 @media (max-width: 640px) {
   .stepper-grid { grid-template-columns: repeat(2, 1fr); }
+}
+
+/* The sheet's trait badge, with its menu as the bottom edge of the same tile. The order puts the
+   actions above the menu, as on the sheet, without moving them in classic. */
+.trait-selector--beta .stepper-grid {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+.trait-selector--beta .stepper-card {
+  gap: var(--space-1);
+  padding: var(--space-3) 0 0;
+  background: color-mix(in srgb, var(--color-accent) 5%, transparent);
+  border-color: var(--flow-control-border);
+  border-radius: 4px;
+}
+
+.trait-selector--beta .stepper-name {
+  color: var(--flow-accent-ink);
+}
+
+.trait-selector--beta .stepper-value {
+  min-height: 2.25rem;
+  font-size: 1.5rem;
+  color: var(--flow-ink);
+}
+
+.trait-selector--beta .stepper-value:empty {
+  width: 2.25rem;
+}
+
+.trait-selector--beta .stepper-actions {
+  flex: 1;
+  padding: 0 var(--space-2);
+}
+
+.trait-selector--beta .stepper-select {
+  order: 1;
+  text-align-last: center;
+  min-height: 2.75rem;
+  border-width: 1px 0 0;
+  border-radius: 0 0 3px 3px;
+}
+
+@media (max-width: 768px) {
+  .trait-selector--beta .stepper-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .trait-selector--beta .stepper-name {
+    font-size: var(--text-xs);
+    letter-spacing: 0.05em;
+  }
 }

@@ -5,7 +5,7 @@
 .selection-counter {
   margin-bottom: var(--space-5);
   font-size: var(--text-sm);
-  color: var(--color-muted, #9ca3af);
+  color: var(--flow-ink-soft, var(--color-parchment-a70));
   font-style: italic;
 }
 
@@ -32,6 +32,14 @@
    -layout.css, home.css, ...), not an invented value. */
 .entity-selection-grid--columns-2 {
   grid-template-columns: repeat(2, 1fr);
+}
+
+/* Only a flow page (`.flow--sheet`, flow-surface.css) defines the token, so the outline is opt-in by
+   page and stays invisible everywhere else. It sits outside the card, on the page, so it reads the
+   same on light and dark faces. */
+.entity-selection-grid__card--selected {
+  outline: 2px solid var(--flow-accent-ink, transparent);
+  outline-offset: 3px;
 }
 
 @media (max-width: 768px) {

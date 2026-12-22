@@ -13,7 +13,7 @@ const DENSITY_OPTIONS: readonly PreferenceOption<Density>[] = [
   {
     value: 'comfortable',
     label: 'Comfortable',
-    description: 'Larger text and roomier spacing — the default.',
+    description: 'Larger text and roomier spacing. This is the default.',
   },
   {
     value: 'condensed',
@@ -57,9 +57,7 @@ const CARD_THEME_OPTIONS: readonly PreferenceOption<CardTheme>[] = [
   {
     value: 'default',
     label: 'Default',
-    description:
-      'Dark cards wherever the site has a dark look to match, light cards everywhere else — ' +
-      'the default. As more of the site gets a dark treatment, this follows along automatically.',
+    description: 'Cards match the page they sit on, so they are dark. This is the default.',
   },
   {
     value: 'light',
@@ -70,9 +68,7 @@ const CARD_THEME_OPTIONS: readonly PreferenceOption<CardTheme>[] = [
   {
     value: 'dark',
     label: 'Dark',
-    description:
-      'Pale ink on a dark card face, everywhere. Character creation and levelling up don\'t ' +
-      'have a dark page to match yet, so the card will stand out against its lighter background there.',
+    description: 'Pale ink on a dark card face, everywhere.',
   },
 ];
 

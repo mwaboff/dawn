@@ -1,136 +1,264 @@
 <div class="review-step">
-  <div class="review-banner">
-    <h3 class="review-banner__title">Level Up Summary</h3>
-    <p class="review-banner__subtitle">
-      Level {{ levelUpOptions().currentLevel }} → Level {{ levelUpOptions().nextLevel }}
-      @if (levelUpOptions().tierTransition || levelUpOptions().currentTier !== levelUpOptions().nextTier) {
-        <span class="review-banner__tier">(Tier {{ levelUpOptions().currentTier }} → Tier {{ levelUpOptions().nextTier }})</span>
-      }
-    </p>
-  </div>
-
-  <div class="review-sections">
-    @if (levelUpOptions().tierTransition || levelUpOptions().currentTier !== levelUpOptions().nextTier) {
-      <div class="review-section">
-        <h4 class="review-section__title">Tier Achievements</h4>
-        <div class="review-section__content">
-          <div class="review-item">
-            <span class="review-item__label">New Experience</span>
-            <span class="review-item__value">{{ newExperienceDescription() || '(none)' }} (+2)</span>
-          </div>
-          <div class="review-item">
-            <span class="review-item__label">Proficiency</span>
-            <span class="review-item__value">+1</span>
-          </div>
-        </div>
-      </div>
-    }
-
-    <div class="review-section">
-      <h4 class="review-section__title">Advancements</h4>
-      <div class="review-section__content">
-        @for (adv of advancements(); track adv.type; let i = $index) {
-          <div class="review-item">
-            <span class="review-item__label">Advancement {{ i + 1 }}</span>
-            <span class="review-item__value">
-              {{ formatAdvancementType(adv.type) }}
-              @if (formatAdvancementDetail(adv)) {
-                <span class="review-item__detail"> — {{ formatAdvancementDetail(adv) }}</span>
-              }
-            </span>
-          </div>
-        }
-      </div>
-    </div>
-
-    <div class="review-section">
-      <h4 class="review-section__title">Damage Thresholds</h4>
-      <div class="review-section__content">
-        <div class="review-item">
-          <span class="review-item__label">Major & Severe</span>
-          <span class="review-item__value">+1 each (automatic)</span>
-        </div>
-      </div>
-    </div>
-
-    <div class="review-section">
-      <h4 class="review-section__title">New Domain Cards</h4>
-      <div class="review-section__content">
-        @for (card of selectedDomainCards(); track card.id) {
-          <div class="review-item">
-            <span class="review-item__label">Card</span>
-            <span class="review-item__value">
-              {{ card.name }}
-              @if (equipNewDomainCard()) {
-                <span class="review-item__badge">Equipped</span>
-              }
-            </span>
-          </div>
-        } @empty {
-          <div class="review-item">
-            <span class="review-item__value">(none selected)</span>
-          </div>
-        }
-      </div>
-    </div>
-
-    @for (companion of companionReviews(); track companion.companionId) {
-      <div class="review-section">
-        <h4 class="review-section__title">{{ companion.name }}</h4>
-        <div class="review-section__content">
-          @if (companion.statusLabel) {
-            <div class="review-item">
-              <span class="review-item__label">Companion</span>
-              <span class="review-item__value">{{ companion.statusLabel }}</span>
-            </div>
-          }
-          @if (companion.experienceDescription) {
-            <div class="review-item">
-              <span class="review-item__label">New Experience</span>
-              <span class="review-item__value">{{ companion.experienceDescription }} (+2)</span>
-            </div>
-          }
-          @for (label of companion.trainingLabels; track $index) {
-            <div class="review-item">
-              <span class="review-item__label">Training</span>
-              <span class="review-item__value">{{ label }}</span>
-            </div>
-          } @empty {
-            @if (!companion.statusLabel && !companion.experienceDescription) {
-              <div class="review-item">
-                <span class="review-item__value">(no changes)</span>
+  @if (isBeta()) {
+    <div class="recap">
+      <app-review-panel title="What changes">
+        @if (changes(); as changes) {
+          <dl class="recap-list">
+            @for (change of changes; track $index) {
+              <div class="recap-row">
+                <dt class="recap-label">{{ change.label }}</dt>
+                <dd class="recap-value recap-number">
+                  @if (change.before === null) {
+                    <span class="recap-aside">New,</span>
+                  } @else {
+                    <span class="recap-soft">{{ change.before }} <span aria-hidden="true">&rarr;</span><span class="sr-only">to</span></span>
+                  }
+                  {{ change.after }}
+                </dd>
               </div>
             }
-          }
-        </div>
-      </div>
-    }
+          </dl>
+        } @else if (isTierTransition()) {
+          <p class="recap-note">Entering Tier {{ levelUpOptions().nextTier }} gives you +1 Proficiency.</p>
+        }
+        @if (thresholdsUnknown()) {
+          <p class="recap-note">Your damage thresholds go up with your level.</p>
+        }
+      </app-review-panel>
 
-    @if (tradeDisplayPairs().length > 0) {
+      @if (isTierTransition()) {
+        <app-review-panel title="Tier Achievements" [editable]="editable()" (edit)="edit.emit('tier-achievements')">
+          <dl class="recap-list">
+            <div class="recap-row">
+              <dt class="recap-label">New Experience</dt>
+              <dd class="recap-value">{{ newExperienceDescription() }}</dd>
+            </div>
+            @for (companion of companionExperiences(); track companion.companionId) {
+              <div class="recap-row">
+                <dt class="recap-label">For {{ companion.name }}</dt>
+                <dd class="recap-value">{{ companion.experienceDescription }} <span class="recap-number">+2</span></dd>
+              </div>
+            }
+          </dl>
+        </app-review-panel>
+      }
+
+      <app-review-panel title="Advancements" [editable]="editable()" (edit)="edit.emit('advancements')">
+        <ul class="recap-list">
+          @for (choice of advancements(); track $index) {
+            @if (advancementChoice(choice); as detail) {
+              <li class="recap-row">
+                <span class="recap-label">{{ formatAdvancementType(choice.type) }}</span>
+                <span class="recap-value">{{ detail }}</span>
+              </li>
+            } @else {
+              <li class="recap-item">{{ formatAdvancementType(choice.type) }}</li>
+            }
+          }
+        </ul>
+      </app-review-panel>
+
+      @for (companion of companionReviews(); track companion.companionId) {
+        @if (companion.created; as created) {
+          <app-review-panel title="New Companion" [editable]="editable()" (edit)="edit.emit('companion')">
+            <app-companion-recap [companion]="created" />
+          </app-review-panel>
+        } @else if (companion.statusLabel; as status) {
+          <app-review-panel title="Companion" [editable]="editable()" (edit)="edit.emit('companion')">
+            <dl class="recap-list">
+              <div class="recap-row">
+                <dt class="recap-label">{{ status }}</dt>
+                <dd class="recap-value">{{ companion.name }}</dd>
+              </div>
+            </dl>
+          </app-review-panel>
+        } @else {
+          <app-review-panel
+            [title]="'Training: ' + companion.name"
+            [editable]="editable()"
+            (edit)="edit.emit('training-' + companion.companionId)"
+          >
+            <ul class="recap-list">
+              @for (label of companion.trainingLabels; track $index) {
+                <li class="recap-item">{{ label }}</li>
+              }
+            </ul>
+          </app-review-panel>
+        }
+      }
+
+      @if (newStances().length > 0) {
+        <app-review-panel title="Martial Stance" [editable]="editable()" (edit)="edit.emit('martial-stance')">
+          <ul class="recap-list">
+            @for (stance of newStances(); track stance.id) {
+              <li class="recap-item">{{ stance.name }}</li>
+            }
+          </ul>
+        </app-review-panel>
+      }
+
+      <app-review-panel title="Domain Card" [editable]="editable()" (edit)="edit.emit('domain-card')">
+        <dl class="recap-list">
+          @for (card of selectedDomainCards(); track card.id) {
+            <div class="recap-row">
+              <dt class="recap-label">{{ equippedNewCardIds().includes(card.id) ? 'To loadout' : 'To vault' }}</dt>
+              <dd class="recap-value">{{ card.name }}</dd>
+            </div>
+          }
+          @if (cardMovedToVault(); as card) {
+            <div class="recap-row">
+              <dt class="recap-label">Moves to vault</dt>
+              <dd class="recap-value">{{ card.name }}</dd>
+            </div>
+          }
+        </dl>
+      </app-review-panel>
+
+      @if (tradeDisplayPairs().length > 0) {
+        <app-review-panel title="Card Trade" [editable]="editable()" (edit)="edit.emit('domain-trades')">
+          <dl class="recap-list">
+            @for (pair of tradeDisplayPairs(); track $index) {
+              <div class="recap-row">
+                <dt class="recap-label">You give up</dt>
+                <dd class="recap-value">{{ pair.gaveUpName }}</dd>
+              </div>
+              <div class="recap-row">
+                <dt class="recap-label">You receive</dt>
+                <dd class="recap-value">{{ pair.receivedName }}, <span class="recap-soft">to {{ pair.receivedEquipped ? 'loadout' : 'vault' }}</span></dd>
+              </div>
+            }
+          </dl>
+        </app-review-panel>
+      }
+    </div>
+  } @else {
+    <div class="review-banner">
+      <h3 class="review-banner__title">Level Up Summary</h3>
+      <p class="review-banner__subtitle">
+        Level {{ levelUpOptions().currentLevel }} → Level {{ levelUpOptions().nextLevel }}
+        @if (levelUpOptions().tierTransition || levelUpOptions().currentTier !== levelUpOptions().nextTier) {
+          <span class="review-banner__tier">(Tier {{ levelUpOptions().currentTier }} → Tier {{ levelUpOptions().nextTier }})</span>
+        }
+      </p>
+    </div>
+
+    <div class="review-sections">
+      @if (levelUpOptions().tierTransition || levelUpOptions().currentTier !== levelUpOptions().nextTier) {
+        <div class="review-section">
+          <h4 class="review-section__title">Tier Achievements</h4>
+          <div class="review-section__content">
+            <div class="review-item">
+              <span class="review-item__label">New Experience</span>
+              <span class="review-item__value">{{ newExperienceDescription() || '(none)' }} (+2)</span>
+            </div>
+            <div class="review-item">
+              <span class="review-item__label">Proficiency</span>
+              <span class="review-item__value">+1</span>
+            </div>
+          </div>
+        </div>
+      }
+
       <div class="review-section">
-        <h4 class="review-section__title">Domain Card Trades</h4>
+        <h4 class="review-section__title">Advancements</h4>
         <div class="review-section__content">
-          @for (pair of tradeDisplayPairs(); track $index) {
-            <div class="review-item review-item--trade">
-              <span class="review-item__label">{{ pair.gaveUpName }}</span>
-              <span class="review-item__arrow" aria-hidden="true">→</span>
-              <span class="review-item__value">{{ pair.receivedName }}</span>
+          @for (adv of advancements(); track $index; let i = $index) {
+            <div class="review-item">
+              <span class="review-item__label">Advancement {{ i + 1 }}</span>
+              <span class="review-item__value">
+                {{ formatAdvancementType(adv.type) }}
+                @if (formatAdvancementDetail(adv)) {
+                  <span class="review-item__detail">: {{ formatAdvancementDetail(adv) }}</span>
+                }
+              </span>
             </div>
           }
         </div>
       </div>
-    }
-  </div>
 
-  @if (submitError()) {
-    <div class="review-error" role="alert">{{ submitError() }}</div>
+      <div class="review-section">
+        <h4 class="review-section__title">Damage Thresholds</h4>
+        <div class="review-section__content">
+          <div class="review-item">
+            <span class="review-item__label">Major & Severe</span>
+            <span class="review-item__value">+1 each (automatic)</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="review-section">
+        <h4 class="review-section__title">New Domain Cards</h4>
+        <div class="review-section__content">
+          @for (card of selectedDomainCards(); track card.id) {
+            <div class="review-item">
+              <span class="review-item__label">Card</span>
+              <span class="review-item__value">
+                {{ card.name }}
+                <span class="review-item__badge">{{ equippedNewCardIds().includes(card.id) ? 'Equipped' : 'Vault' }}</span>
+              </span>
+            </div>
+          } @empty {
+            <div class="review-item">
+              <span class="review-item__value">(none selected)</span>
+            </div>
+          }
+        </div>
+      </div>
+
+      @for (companion of companionReviews(); track companion.companionId) {
+        <div class="review-section">
+          <h4 class="review-section__title">{{ companion.name }}</h4>
+          <div class="review-section__content">
+            @if (companion.statusLabel) {
+              <div class="review-item">
+                <span class="review-item__label">Companion</span>
+                <span class="review-item__value">{{ companion.statusLabel }}</span>
+              </div>
+            }
+            @if (companion.experienceDescription) {
+              <div class="review-item">
+                <span class="review-item__label">New Experience</span>
+                <span class="review-item__value">{{ companion.experienceDescription }} (+2)</span>
+              </div>
+            }
+            @for (label of companion.trainingLabels; track $index) {
+              <div class="review-item">
+                <span class="review-item__label">Training</span>
+                <span class="review-item__value">{{ label }}</span>
+              </div>
+            } @empty {
+              @if (!companion.statusLabel && !companion.experienceDescription) {
+                <div class="review-item">
+                  <span class="review-item__value">(no changes)</span>
+                </div>
+              }
+            }
+          </div>
+        </div>
+      }
+
+      @if (tradeDisplayPairs().length > 0) {
+        <div class="review-section">
+          <h4 class="review-section__title">Domain Card Trades</h4>
+          <div class="review-section__content">
+            @for (pair of tradeDisplayPairs(); track $index) {
+              <div class="review-item review-item--trade">
+                <span class="review-item__label">{{ pair.gaveUpName }}</span>
+                <span class="review-item__arrow" aria-hidden="true">→</span>
+                <span class="review-item__value">{{ pair.receivedName }} <span class="review-item__badge">{{ pair.receivedEquipped ? 'Equipped' : 'Vault' }}</span></span>
+              </div>
+            }
+          </div>
+        </div>
+      }
+    </div>
   }
 
-  <button type="button" class="btn btn--primary" [disabled]="submitting()" (click)="onSubmit()">
-    @if (submitting()) {
-      Leveling Up...
-    } @else {
-      Level Up!
-    }
-  </button>
+  @if (submitError()) {
+    <div #errorMessage class="review-error" role="alert" tabindex="-1">{{ submitError() }}</div>
+  }
+
+  @if (showSubmit()) {
+    <button type="button" class="btn btn--primary" [disabled]="submitting()" (click)="onSubmit()">{{ submitLabel(submitting()) }}</button>
+  }
 </div>

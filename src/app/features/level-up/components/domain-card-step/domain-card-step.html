@@ -1,14 +1,55 @@
 <div class="domain-card-step">
-  <div class="step-header">
-    <p class="step-instruction">Choose a new domain card to add to your collection</p>
-    <div class="selection-badge" [class.complete]="isSelectionComplete()" aria-live="polite">
-      <span class="selection-badge__count">{{ selectionCount() }}</span>
-      <span class="selection-badge__sep">/</span>
-      <span class="selection-badge__max">{{ maxSelections() }}</span>
+  @if (!isBeta()) {
+    <div class="step-header">
+      <p class="step-instruction">Choose a new domain card to add to your collection</p>
+      <div class="selection-badge" [class.complete]="isSelectionComplete()" aria-live="polite">
+        <span class="selection-badge__count">{{ selectionCount() }}</span>
+        <span class="selection-badge__sep">/</span>
+        <span class="selection-badge__max">{{ maxSelections() }}</span>
+      </div>
     </div>
-  </div>
+  }
 
-  @if (selectedCards().length > 0) {
+  @if (capNotice(); as notice) {
+    <p class="cap-notice" [class.cap-notice--blocking]="picksBreakCap()" [attr.role]="picksBreakCap() ? 'alert' : 'note'">
+      {{ notice }}
+      @if (picksBreakCap()) {
+        Swap one of your picks for a lower-level card.
+      }
+    </p>
+  }
+
+  @if (isBeta()) {
+    <section class="flow-tray" aria-labelledby="new-cards-title">
+      <div class="flow-tray__head">
+        <h3 #trayTitle class="flow-tray__title" id="new-cards-title" tabindex="-1">Your new cards</h3>
+        <span class="flow-tray__count" aria-live="polite">{{ selectionCount() }} of {{ maxSelections() }} chosen</span>
+      </div>
+      @for (card of selectedCards(); track card.id) {
+        <app-new-card-entry
+          [card]="card"
+          [inLoadout]="isEquipped(card.id)"
+          [loadoutBlocked]="loadoutBlocked(card.id)"
+          (loadoutChanged)="onEquipToggle(card.id)"
+          (removed)="onCardRemoved(card)"
+        />
+      }
+      @for (slot of emptySlots(); track slot) {
+        <p class="flow-tray__hollow" aria-hidden="true">
+          {{ selectionCount() > 0 ? 'Choose another domain card' : 'Choose a domain card' }}
+        </p>
+      }
+      @if (needsUnequip()) {
+        <app-owned-card-options class="move-to-vault"
+          [cards]="equippedDomainCards()"
+          [prompt]="'Your loadout holds ' + maxEquippedDomainCards() + ' cards. Choose one to move to your vault.'"
+          groupName="move-to-vault"
+          [selectedId]="unequipCardId()"
+          (cardChosen)="onUnequipCard($event.id)"
+        />
+      }
+    </section>
+  } @else if (selectedCards().length > 0) {
     <ul class="selected-tiles" aria-label="Selected domain cards">
       @for (card of selectedCards(); track card.id) {
         <li class="selected-tile">
@@ -23,22 +64,23 @@
     <div class="level-filter">
       <span class="level-filter__label">Filter by level:</span>
       <div class="level-filter__pills">
-        <button type="button" class="level-pill" [class.active]="isAllSelected"
+        <button type="button" class="level-pill" [class.active]="isAllSelected" [attr.aria-pressed]="isAllSelected"
           (click)="selectAllLevels()">All</button>
         @for (level of availableLevels(); track level) {
           <button type="button" class="level-pill"
             [class.active]="isLevelSelected(level) && !isAllSelected"
+            [attr.aria-pressed]="isLevelSelected(level) && !isAllSelected"
             (click)="toggleLevel(level)">{{ level }}</button>
         }
       </div>
     </div>
   }
 
-  @if (sheetLayout() === 'beta') {
-    <div [appCardSurface]="'light-only'">
+  @if (isBeta()) {
+    <div [appCardSurface]="'dark-capable'">
       <app-entity-selection-grid
         [cards]="filteredCards()"
-        [loading]="loading()"
+        [loading]="loading()" [error]="error()"
         [selectedCards]="selectedCards()"
         [maxSelections]="maxSelections()"
         [columns]="2"
@@ -50,7 +92,7 @@
   } @else {
     <app-card-selection-grid
       [cards]="filteredCards()"
-      [loading]="loading()"
+      [loading]="loading()" [error]="error()"
       [selectedCards]="selectedCards()"
       [maxSelections]="maxSelections()"
       [collapsibleFeatures]="true"
@@ -60,19 +102,31 @@
     />
   }
 
-  @if (selectedCards().length > 0) {
+  @if (!isBeta() && selectedCards().length > 0) {
     <div class="equip-section">
-      <label class="equip-toggle">
-        <input type="checkbox" [checked]="equipNewCard()" (change)="onEquipToggle()" />
-        Equip selected cards
-      </label>
+      <p class="equip-heading">Equip your new cards. Any you leave unticked go to your vault.</p>
+      @for (card of selectedCards(); track card.id) {
+        <label class="equip-toggle">
+          <input type="checkbox" [checked]="isEquipped(card.id)"
+            [disabled]="loadoutFull() && !isEquipped(card.id)"
+            (change)="onEquipToggle(card.id)" />
+          {{ card.name }}
+        </label>
+      }
 
-      @if (needsUnequip) {
+      @if (someCardsCannotBeEquipped()) {
+        <p class="unequip-hint">
+          Your loadout has {{ freeSlots() }} of {{ maxEquippedDomainCards() }} slots free and one card can be swapped out, so the rest go to your vault.
+        </p>
+      }
+
+      @if (needsUnequip()) {
         <div class="unequip-section">
-          <p class="unequip-hint">You have {{ maxEquippedDomainCards() }} cards equipped. Choose one to unequip:</p>
+          <p class="unequip-hint">Your loadout has {{ freeSlots() }} of {{ maxEquippedDomainCards() }} slots free. Choose a card to unequip:</p>
           <div class="unequip-list">
             @for (card of equippedDomainCards(); track card.id) {
-              <button class="unequip-card" [class.selected]="unequipCardId() === card.id"
+              <button type="button" class="unequip-card" [class.selected]="unequipCardId() === card.id"
+                [attr.aria-pressed]="unequipCardId() === card.id"
                 [class.unequip-card--restricted]="card.restricted"
                 (click)="onUnequipCard(card.id)">
                 @if (card.restricted) {

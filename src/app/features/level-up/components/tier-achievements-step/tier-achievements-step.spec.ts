@@ -1,8 +1,10 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Component, signal } from '@angular/core';
+import { By } from '@angular/platform-browser';
 
 import { CompanionExperienceTarget, TierAchievementsStep } from './tier-achievements-step';
 import { CompanionExperienceGrant } from '../../models/level-up-api.model';
+import { PreferencesService } from '../../../../core/services/preferences.service';
 
 @Component({
   template: `
@@ -57,7 +59,16 @@ describe('TierAchievementsStep', () => {
     expect(el).toBeTruthy();
   });
 
-  it('should render tier info in the banner', () => {
+  it('should leave the tier to the page header in beta', () => {
+    TestBed.inject(PreferencesService).setSheetLayout('beta');
+    hostFixture.detectChanges();
+
+    expect((hostFixture.nativeElement as HTMLElement).querySelector('.info-banner')).toBeNull();
+  });
+
+  it('should render tier info in the banner in classic', () => {
+    TestBed.inject(PreferencesService).setSheetLayout('classic');
+    hostFixture.detectChanges();
     const compiled = hostFixture.nativeElement as HTMLElement;
     const title = compiled.querySelector('.info-banner__title');
     const subtitle = compiled.querySelector('.info-banner__subtitle');
@@ -107,6 +118,41 @@ describe('TierAchievementsStep', () => {
     const texts = Array.from(items).map(i => i.textContent);
 
     expect(texts.some(t => t?.includes('Marked Traits Cleared'))).toBe(false);
+  });
+
+  describe('missing', () => {
+    const step = () => hostFixture.debugElement.query(By.directive(TierAchievementsStep)).componentInstance as TierAchievementsStep;
+    const type = (selector: string, value: string) => {
+      const input = (hostFixture.nativeElement as HTMLElement).querySelector(selector) as HTMLInputElement;
+      input.value = value;
+      input.dispatchEvent(new Event('input'));
+      hostFixture.detectChanges();
+    };
+
+    it('asks for the character\'s own Experience first, ignoring blanks', () => {
+      host.companionExperienceTargets.set([{ companionId: 7, name: 'Rufus' }]);
+      hostFixture.detectChanges();
+      type('#new-experience', '   ');
+
+      expect(step().missing()).toBe('Describe your new Experience to continue.');
+    });
+
+    it('then names the companion still without one', () => {
+      host.companionExperienceTargets.set([{ companionId: 7, name: 'Rufus' }]);
+      hostFixture.detectChanges();
+      type('#new-experience', 'Saved the village');
+
+      expect(step().missing()).toBe("Describe Rufus's new Experience to continue.");
+    });
+
+    it('is null once every Experience is described', () => {
+      host.companionExperienceTargets.set([{ companionId: 7, name: 'Rufus' }]);
+      hostFixture.detectChanges();
+      type('#new-experience', 'Saved the village');
+      type('#companion-experience-7', 'Learned to trust');
+
+      expect(step().missing()).toBeNull();
+    });
   });
 
   it('should emit experienceDescriptionChanged when input changes', () => {

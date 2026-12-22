@@ -99,9 +99,33 @@ describe('ExperienceBonusAllocator', () => {
     expect(getAllocator().canDecrement(0)).toBe(true);
   });
 
+  it('offers only complete experiences, keeping allocations lined up with the full list', () => {
+    host.experiences.set([
+      { name: '', modifier: 2 },
+      { name: 'Scholar', modifier: 2 },
+    ]);
+    fixture.detectChanges();
+
+    const rows = fixture.nativeElement.querySelectorAll('.bonus-row') as NodeListOf<HTMLElement>;
+    expect(rows.length).toBe(1);
+
+    rows[0].querySelectorAll('button')[1].click();
+    expect(host.lastEmitted).toEqual([0, 1]);
+  });
+
   it('formats positive modifiers with leading +', () => {
     expect(getAllocator().formatModifier(3)).toBe('+3');
     expect(getAllocator().formatModifier(0)).toBe('+0');
     expect(getAllocator().formatModifier(-1)).toBe('-1');
+  });
+
+  it('says how many points are left to spend, then nothing', () => {
+    expect(getAllocator().missing()).toBe('Spend 2 bonus points to continue.');
+
+    getAllocator().onIncrement(0);
+    expect(getAllocator().missing()).toBe('Spend 1 more bonus point to continue.');
+
+    getAllocator().onIncrement(1);
+    expect(getAllocator().missing()).toBeNull();
   });
 });

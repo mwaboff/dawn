@@ -5,21 +5,23 @@ import { CompanionDraft } from '../models/companion-draft.model';
  * than two named Experiences is not a legal starting state and must not be submitted. */
 const REQUIRED_EXPERIENCE_COUNT = 2;
 
+/** The first thing a drafted companion still needs before it can be created, or null once it has it all. */
+export function companionStillNeeds(draft: CompanionDraft): string | null {
+  if (draft.payload.name.trim().length === 0) return 'a name';
+  if (draft.payload.attackName.trim().length === 0) return 'an attack name';
+
+  const named = draft.experiences.filter(exp => exp.name.trim().length > 0).length;
+  if (named >= REQUIRED_EXPERIENCE_COUNT) return null;
+  return named === 0 ? 'two Experiences' : 'a second Experience';
+}
+
 /**
  * Whether a drafted companion is complete enough to actually create: its two required fields
  * (`COMPANION_FORM_SCHEMA` marks `name`/`attackName` `required`) AND both starting Experiences
- * named. `CompanionCreator` emits a draft on every change regardless of completeness (so partial
- * progress survives tab navigation), so both `CreateCharacter` (deciding whether to actually
- * create one on submit) and `ReviewSection` (deciding whether to show it as "will be created")
- * need the same readiness check -- kept here, once, so the two can never disagree about what
- * counts as a companion the player has committed to. A companion is never silently created with
- * zero (or one) Experience: if either name is left blank, the whole draft is treated the same as
- * "no companion", exactly like a blank attack name already is.
+ * named. `CompanionCreator` emits a draft on every change regardless of completeness, so partial
+ * progress survives tab navigation. The Companion step stays open until this is true, and submit
+ * and Review ask the same question, so they can never disagree about what will be created.
  */
 export function isCompanionDraftReady(draft: CompanionDraft | null): draft is CompanionDraft {
-  if (!draft) return false;
-  if (draft.payload.name.trim().length === 0 || draft.payload.attackName.trim().length === 0) return false;
-
-  const namedExperiences = draft.experiences.filter(exp => exp.name.trim().length > 0);
-  return namedExperiences.length >= REQUIRED_EXPERIENCE_COUNT;
+  return draft !== null && companionStillNeeds(draft) === null;
 }

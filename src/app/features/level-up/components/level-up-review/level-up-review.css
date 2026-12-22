@@ -1,24 +1,24 @@
 .review-step { display: flex; flex-direction: column; gap: 1.25rem; }
 
 .review-banner { text-align: center; padding: 1.25rem; background: rgba(212,160,86,.08); border: 1px solid rgba(212,160,86,.3); border-radius: 6px; }
-.review-banner__title { font-family: 'Cinzel', serif; font-size: 1.25rem; font-weight: 700; color: #3e2723; margin: 0 0 .25rem; }
-.review-banner__subtitle { font-family: 'Lora', serif; font-size: .95rem; color: #5a4230; margin: 0; }
-.review-banner__tier { color: #8b5e34; font-weight: 600; }
+.review-banner__title { font-family: 'Cinzel', serif; font-size: 1.25rem; font-weight: 700; color: var(--flow-ink, #3e2723); margin: 0 0 .25rem; }
+.review-banner__subtitle { font-family: 'Lora', serif; font-size: .95rem; color: var(--flow-ink-soft, #5a4230); margin: 0; }
+.review-banner__tier { color: var(--flow-accent-ink, #8b5e34); font-weight: 600; }
 
 .review-sections { display: flex; flex-direction: column; gap: .75rem; }
 
-.review-section { background: #faf7f2; border: 1px solid #d8c8a8; border-radius: 6px; overflow: hidden; }
-.review-section__title { font-family: 'Cinzel', serif; font-size: .85rem; font-weight: 700; color: #3e2723; margin: 0; padding: .625rem 1rem; background: rgba(212,160,86,.06); border-bottom: 1px solid #d8c8a8; text-transform: uppercase; letter-spacing: .05em; }
+.review-section { background: var(--flow-surface, #faf7f2); border: 1px solid var(--flow-rule, #d8c8a8); border-radius: 6px; overflow: hidden; }
+.review-section__title { font-family: 'Cinzel', serif; font-size: .85rem; font-weight: 700; color: var(--flow-ink, #3e2723); margin: 0; padding: .625rem 1rem; background: rgba(212,160,86,.06); border-bottom: 1px solid var(--flow-rule, #d8c8a8); text-transform: uppercase; letter-spacing: .05em; }
 .review-section__content { padding: .5rem 1rem; }
 
 .review-item { display: flex; justify-content: space-between; align-items: baseline; padding: .375rem 0; gap: 1rem; }
 .review-item + .review-item { border-top: 1px solid rgba(212,160,86,.1); }
-.review-item__label { font-family: 'Cinzel', serif; font-size: var(--text-sm, .875rem); font-weight: 600; color: #7a5c46; flex-shrink: 0; }
-.review-item__value { font-family: 'Lora', serif; font-size: var(--text-sm, .875rem); color: #3e2723; text-align: right; }
-.review-item__detail { color: #7a5c46; font-size: var(--text-sm, .875rem); }
-.review-item__badge { display: inline-block; padding: .1rem .4rem; background: rgba(212,160,86,.15); border-radius: 3px; font-size: .75rem; color: #8b5e34; margin-left: .375rem; }
+.review-item__label { font-family: 'Cinzel', serif; font-size: var(--text-sm, .875rem); font-weight: 600; color: var(--flow-ink-soft, #7a5c46); flex-shrink: 0; }
+.review-item__value { font-family: 'Lora', serif; font-size: var(--text-sm, .875rem); color: var(--flow-ink, #3e2723); text-align: right; }
+.review-item__detail { color: var(--flow-ink-soft, #7a5c46); font-size: var(--text-sm, .875rem); }
+.review-item__badge { display: inline-block; padding: .1rem .4rem; background: rgba(212,160,86,.15); border-radius: 3px; font-size: .75rem; color: var(--flow-accent-ink, #8b5e34); margin-left: .375rem; }
 
-.review-error { padding: .75rem 1rem; background: rgba(180,50,50,.08); border: 1px solid rgba(180,50,50,.3); border-radius: 4px; font-family: 'Lora', serif; font-size: .9rem; color: #b33; }
+.review-error { padding: .75rem 1rem; background: var(--flow-error-bg, rgba(180,50,50,.08)); border: 1px solid var(--flow-error-border, rgba(180,50,50,.3)); border-radius: 4px; font-family: 'Lora', serif; font-size: .9rem; color: var(--flow-error, #b33); }
 
 .review-item--trade { justify-content: flex-start; }
 .review-item--trade .review-item__label { flex: 1; text-align: left; }

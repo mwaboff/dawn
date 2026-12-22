@@ -1,0 +1,64 @@
+<section
+  class="starting-items"
+  [class.panel]="isBeta()"
+  [class.starting-items--beta]="isBeta()"
+  aria-labelledby="starting-items-title"
+>
+  <h3 id="starting-items-title" [class]="isBeta() ? 'panel__title' : 'starting-items__title'">Starting items</h3>
+  <p class="starting-items__intro">
+    You already carry a torch, 50 feet of rope, basic supplies and a handful of gold. Choose the rest.
+  </p>
+
+  <div class="starting-items__choices">
+    <fieldset class="item-choice">
+      <legend class="item-choice__legend">Potion</legend>
+      @for (option of potions; track option.name) {
+        <label class="item-option">
+          <input
+            type="radio"
+            class="form-radio"
+            name="starting-potion"
+            [checked]="potion()?.name === option.name"
+            (change)="potionSelected.emit(option)"
+          />
+          <span class="item-option__text">
+            <span class="item-option__name">{{ option.name }}</span>
+            <span class="item-option__effect">{{ option.description }}</span>
+          </span>
+        </label>
+      }
+    </fieldset>
+
+    @if (classItemOptions().length > 0) {
+      <fieldset class="item-choice">
+        <legend class="item-choice__legend">Class item</legend>
+        @for (option of classItemOptions(); track option) {
+          <label class="item-option">
+            <input
+              type="radio"
+              class="form-radio"
+              name="starting-class-item"
+              [checked]="classItem() === option"
+              (change)="classItemSelected.emit(option)"
+            />
+            <span class="item-option__name">{{ option }}</span>
+          </label>
+        }
+        @if (canSkipClassItem()) {
+          <label class="item-option">
+            <input
+              type="radio"
+              class="form-radio"
+              name="starting-class-item"
+              [checked]="classItem() === null"
+              (change)="classItemSelected.emit(null)"
+            />
+            <span class="item-option__name">No class item</span>
+          </label>
+        }
+      </fieldset>
+    }
+  </div>
+
+  <p class="starting-items__status flow-missing" role="status">{{ missing() }}</p>
+</section>

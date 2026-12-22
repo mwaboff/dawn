@@ -1,19 +1,42 @@
-<div class="create-character-container">
-  <div class="grain-overlay page-grain" aria-hidden="true"></div>
+<ng-template #characterForm>
+  <app-character-form
+    [layout]="sheetLayout()"
+    [selections]="characterSelections()"
+    [locked]="stepsLocked()"
+    (nameChanged)="onCharacterNameChanged($event)"
+    (pronounsChanged)="onCharacterPronounsChanged($event)"
+  />
+</ng-template>
 
-  <div class="content-area page-shell">
+<div class="create-character-container" [class.flow--sheet]="isBeta()" appOpenCutCard>
+  @if (!isBeta()) {
+    <div class="grain-overlay page-grain" aria-hidden="true"></div>
+  }
+
+  <div class="content-area page-shell" [class.page-shell--page]="isBeta()">
     <h1 class="sr-only">Create a Character</h1>
-    <div class="parchment-container">
-      <app-character-form
-        [selections]="characterSelections()"
-        (nameChanged)="onCharacterNameChanged($event)"
-        (pronounsChanged)="onCharacterPronounsChanged($event)"
-      />
+    <div [class.parchment-container]="!isBeta()">
+      @if (isBeta()) {
+        <app-flow-header
+          [level]="{ value: 1 }"
+          [stats]="headerStats()"
+          [classes]="headerClasses()"
+          [lineage]="headerLineage()"
+        >
+          <ng-container [ngTemplateOutlet]="characterForm" />
+        </app-flow-header>
+      } @else {
+        <ng-container [ngTemplateOutlet]="characterForm" />
+      }
 
-      <app-tab-nav
+      <app-step-nav
+        ariaLabel="Character creation steps"
+        [layout]="sheetLayout()"
         [tabs]="tabs()"
         [activeTab]="activeTab()"
         [completedSteps]="completedSteps()"
+        [unfinishedSteps]="unfinishedStepIds()"
+        [locked]="stepsLocked()"
         (tabSelected)="onTabSelected($event)"
       />
 
@@ -25,15 +48,15 @@
       >
         @switch (activeTab()) {
           @case ('class') {
-            @if (sheetLayout() === 'beta') {
+            @if (isBeta()) {
               <app-entity-selection-grid
-                appCardSurface="light-only"
+                appCardSurface="dark-capable"
                 [cards]="classCards()"
                 [loading]="classCardsLoading()"
                 [error]="classCardsError()"
                 [selectedCard]="selectedClassCard()"
                 [skeletonCount]="9"
-                layout="wide"
+                [columns]="2"
                 ariaLabel="Choose a class"
                 (cardSelected)="onCardClicked($event)"
               />
@@ -52,12 +75,16 @@
           }
           @case ('subclass') {
             @if (subclassCardsLoading()) {
-              <app-card-skeleton [count]="4" />
+              @if (isBeta()) {
+                <app-entity-skeleton [count]="4" layout="wide" />
+              } @else {
+                <app-card-skeleton [count]="4" />
+              }
             } @else if (subclassCardsError()) {
               <app-card-error />
-            } @else if (sheetLayout() === 'beta') {
+            } @else if (isBeta()) {
               <app-subclass-path-selector
-                appCardSurface="light-only"
+                appCardSurface="dark-capable"
                 cardFormat="beta"
                 [cards]="subclassCards()"
                 [selectedCard]="selectedSubclassCard()"
@@ -94,21 +121,22 @@
               [loading]="ancestryCardsLoading()"
               [error]="ancestryCardsError()"
               [selectedCard]="selectedAncestryCard()"
+              [forgedMix]="mixedAncestrySelection()"
               (ancestrySelected)="onCardClicked($event)"
               (mixedAncestrySelected)="onMixedAncestrySelected($event)"
               (ancestryDeselected)="onAncestryDeselected()"
             />
           }
           @case ('community') {
-            @if (sheetLayout() === 'beta') {
+            @if (isBeta()) {
               <app-entity-selection-grid
-                appCardSurface="light-only"
+                appCardSurface="dark-capable"
                 [cards]="communityCards()"
                 [loading]="communityCardsLoading()"
                 [error]="communityCardsError()"
                 [selectedCard]="selectedCommunityCard()"
                 [skeletonCount]="6"
-                layout="wide"
+                [columns]="2"
                 ariaLabel="Choose a community"
                 (cardSelected)="onCardClicked($event)"
               />
@@ -127,6 +155,7 @@
           }
           @case ('traits') {
             <app-trait-selector
+              [cardFormat]="sheetLayout()"
               [initialAssignments]="traitAssignments()"
               [selectedClassName]="selectedClassCard()?.name ?? null"
               (traitsChanged)="onTraitsChanged($event)"
@@ -145,6 +174,14 @@
           }
           @case ('starting-armor') {
             <div class="equipment-vault">
+              <app-starting-items
+                [cardFormat]="sheetLayout()"
+                [potion]="startingPotion()"
+                [classItem]="startingClassItem()"
+                [classItemOptions]="classItemOptions()"
+                (potionSelected)="onStartingPotionSelected($event)"
+                (classItemSelected)="onStartingClassItemSelected($event)"
+              />
               <app-armor-section
                 [cardFormat]="sheetLayout()"
                 [initialArmor]="selectedArmor()"
@@ -155,6 +192,7 @@
           @case ('experiences') {
             <app-experience-selector
               [initialExperiences]="experienceAssignments()"
+              [minimumComplete]="requiredExperienceCount"
               (experiencesChanged)="onExperiencesChanged($event)"
             />
           }
@@ -162,16 +200,15 @@
             @if (bonusDomainCardSlots() > 0) {
               <p class="bonus-card-hint">Includes {{ bonusDomainCardSlots() }} bonus card(s) from your subclass feature.</p>
             }
-            @if (sheetLayout() === 'beta') {
+            @if (isBeta()) {
               <app-entity-selection-grid
-                appCardSurface="light-only"
+                appCardSurface="dark-capable"
                 [cards]="domainCards()"
                 [loading]="domainCardsLoading()"
                 [error]="domainCardsError()"
                 [selectedCards]="selectedDomainCards()"
                 [maxSelections]="domainCardMaxSelections()"
                 [skeletonCount]="6"
-                layout="wide"
                 [columns]="2"
                 [ariaLabel]="domainCardsAriaLabel()"
                 (cardsSelected)="onDomainCardsSelected($event)"
@@ -208,17 +245,42 @@
               [primaryWeapon]="selectedPrimaryWeapon()"
               [secondaryWeapon]="selectedSecondaryWeapon()"
               [armor]="selectedArmor()"
+              [startingItems]="startingItems()"
               [experiences]="effectiveExperiences()"
               [domainCards]="selectedDomainCards()"
               [companionDraft]="companionDraft()"
               [showCompanion]="showCompanionStep()"
               [submitting]="submitting()"
+              [createdSheetId]="createdSheetId()"
               [submitError]="submitError()"
+              [showSubmit]="!isBeta()"
+              [cardFormat]="sheetLayout()"
+              [ancestryMix]="mixedAncestrySelection()"
+              [martialStances]="selectedMartialStances()"
+              [favor]="startingFavor()"
+              [editable]="!stepsLocked()"
+              (edit)="onTabSelected($event)"
               (submitClicked)="onSubmitCharacter()"
             />
           }
         }
       </div>
+
+      @if (isBeta()) {
+        <app-flow-footer
+          [previousLabel]="position().previous?.label"
+          [nextLabel]="position().next?.label"
+          [submitLabel]="submitLabel()"
+          [missing]="footerText()"
+          [fixLabel]="nameMissing() ? 'Go to the name' : null"
+          (fix)="goToName()"
+          [locked]="stepsLocked()"
+          [busy]="submitting()"
+          (previous)="onTabSelected(position().previous!.id)"
+          (next)="onTabSelected(position().next!.id)"
+          (submitted)="onSubmitCharacter()"
+        />
+      }
     </div>
   </div>
 </div>

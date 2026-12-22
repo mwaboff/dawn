@@ -1,5 +1,12 @@
-<div class="level-up-page">
-  <div class="grain-overlay page-grain" aria-hidden="true"></div>
+<ng-template #levelDownButton>
+  <button type="button" class="level-down-btn" [class.level-down-btn--quiet]="isBeta()"
+    [disabled]="submitting()" (click)="onLevelDownClick()">Level Down</button>
+</ng-template>
+
+<div class="level-up-page" [class.flow--sheet]="isBeta()" appOpenCutCard>
+  @if (!isBeta()) {
+    <div class="grain-overlay page-grain" aria-hidden="true"></div>
+  }
 
   @if (loading()) {
     <div class="level-up-loading page-shell" role="status" aria-live="polite">
@@ -11,27 +18,45 @@
       <p class="error-message">{{ err }}</p>
     </div>
   } @else if (characterSheet(); as sheet) {
-    <div class="content-area page-shell">
-      <div class="parchment-container">
-        <header class="level-up-header">
-          <div class="level-up-header__info">
-            <h1 class="level-up-header__name">{{ sheet.name }}</h1>
-            <p class="level-up-header__transition">
-              Lvl {{ levelUpOptions()!.currentLevel }} → Lvl {{ levelUpOptions()!.nextLevel }}
-              @if (levelUpOptions()!.tierTransition) {
-                <span class="tier-badge">Tier {{ levelUpOptions()!.nextTier }}</span>
-              }
-            </p>
-          </div>
-          @if (!isMinLevel()) {
-            <button type="button" class="level-down-btn" (click)="onLevelDownClick()">Level Down</button>
-          }
-        </header>
+    <div class="content-area page-shell" [class.page-shell--page]="isBeta()">
+      <div [class.parchment-container]="!isBeta()">
+        @if (preview(); as change) {
+          <app-flow-header
+            [name]="sheet.name"
+            [pronouns]="sheet.pronouns"
+            [level]="{ value: levelUpOptions()!.currentLevel, next: levelUpOptions()!.nextLevel }"
+            [stats]="headerStats(change)"
+            [classes]="change.after.classEntries"
+            [lineage]="lineageOf(change.before)"
+            [note]="isTierTransition() ? 'Entering Tier ' + levelUpOptions()!.nextTier : null"
+          />
+        } @else {
+          <header class="level-up-header">
+            <div class="level-up-header__info">
+              <h1 class="level-up-header__name">{{ sheet.name }}</h1>
+              <p class="level-up-header__transition">
+                Lvl {{ levelUpOptions()!.currentLevel }} → Lvl {{ levelUpOptions()!.nextLevel }}
+                @if (levelUpOptions()!.tierTransition) {
+                  <span class="tier-badge">Tier {{ levelUpOptions()!.nextTier }}</span>
+                }
+              </p>
+            </div>
+            @if (!isMinLevel()) {
+              <ng-container [ngTemplateOutlet]="levelDownButton" />
+            }
+          </header>
+        }
 
-        <app-level-up-tab-nav
+        <app-step-nav
+          ariaLabel="Level-up steps"
+          [layout]="sheetLayout()"
+          idPrefix="lu-"
           [tabs]="visibleTabs()"
           [activeTab]="activeTab()"
           [completedSteps]="completedSteps()"
+          [unfinishedSteps]="unfinishedStepIds()"
+          [blockedText]="blockedText()"
+          [locked]="stepsLocked()"
           (tabSelected)="onTabSelected($event)"
         />
 
@@ -44,13 +69,14 @@
                 [nextTier]="levelUpOptions()!.nextTier"
                 [initialDescription]="newExperienceDescription()"
                 [companionExperienceTargets]="companionExperienceTargets()"
+                [initialCompanionExperiences]="companionExperienceGrants()"
                 (experienceDescriptionChanged)="onExperienceDescriptionChanged($event)"
                 (companionExperiencesChanged)="onCompanionExperiencesChanged($event)"
               />
             }
             @case ('advancements') {
               <app-advancements-step
-                [availableAdvancements]="filteredAdvancements()"
+                [availableAdvancements]="levelUpOptions()!.availableAdvancements"
                 [characterSheet]="sheet"
                 [levelUpOptions]="levelUpOptions()!"
                 [initialAdvancements]="selectedAdvancements()"
@@ -91,36 +117,38 @@
             @case ('domain-card') {
               @if (bonusDomainCardSlots() > 0) {
                 <p class="bonus-card-callout" role="note">
-                  Your new subclass feature grants {{ bonusDomainCardSlots() }} bonus domain card{{ bonusDomainCardSlots() === 1 ? '' : 's' }}. These go straight to your vault.
+                  Your new subclass feature grants {{ bonusDomainCardSlots() }} bonus domain card{{ bonusDomainCardSlots() === 1 ? '' : 's' }}. Choose {{ bonusDomainCardSlots() === 1 ? 'it' : 'them' }} below with your other new cards.
                 </p>
               }
               <app-domain-card-step
-                [accessibleDomainIds]="levelUpOptions()!.accessibleDomainIds"
-                [domainCardLevelCap]="levelUpOptions()!.domainCardLevelCap"
+                [domainAccess]="domainAccess()"
                 [equippedDomainCardCount]="levelUpOptions()!.equippedDomainCardCount"
                 [maxEquippedDomainCards]="levelUpOptions()!.maxEquippedDomainCards"
                 [ownedDomainCardIds]="ownedDomainCardIds()"
                 [equippedDomainCards]="equippedDomainCards()"
                 [targetLevel]="levelUpOptions()!.nextLevel"
                 [maxSelections]="domainCardMaxSelections()"
+                [capNotice]="domainCardCapNotice()"
+                [picksBreakCap]="domainCardPicksBreakCap()"
                 [initialCards]="selectedDomainCards()"
-                [initialEquip]="equipNewDomainCard()"
+                [initialEquippedIds]="equippedNewCardIds()"
                 [initialUnequipId]="unequipDomainCardId()"
                 (domainCardsSelected)="onDomainCardsSelected($event)"
-                (equipChanged)="onEquipChanged($event)"
+                (equippedIdsChanged)="onEquippedIdsChanged($event)"
                 (unequipCardIdChanged)="onUnequipCardIdChanged($event)"
               />
             }
             @case ('domain-trades') {
               <app-domain-trade-step
-                [characterDomainCards]="equippedDomainCards()"
-                [accessibleDomainIds]="levelUpOptions()!.accessibleDomainIds"
-                [domainCardLevelCap]="levelUpOptions()!.domainCardLevelCap"
+                [characterDomainCards]="ownedDomainCards()"
+                [domainAccess]="domainAccess()"
                 [ownedDomainCardIds]="ownedDomainCardIds()"
-                [targetLevel]="levelUpOptions()!.nextLevel"
                 [newDomainCards]="selectedDomainCards()"
+                [loadoutCardIds]="loadoutCardIds()"
+                [maxEquippedDomainCards]="levelUpOptions()!.maxEquippedDomainCards"
                 [initialTradeRow]="tradeRow()"
                 [initialSkipped]="tradesSkipped()"
+                [tradeDropped]="tradeDropped()"
                 (tradesChanged)="onTradesChanged($event)"
                 (tradeDisplayChanged)="onTradeDisplayChanged($event)"
                 (tradeRowChanged)="onTradeRowChanged($event)"
@@ -133,16 +161,45 @@
                 [advancements]="selectedAdvancements()"
                 [newExperienceDescription]="newExperienceDescription()"
                 [selectedDomainCards]="selectedDomainCards()"
-                [equipNewDomainCard]="equipNewDomainCard()"
-                [tradeDisplayPairs]="tradeDisplayPairs()"
+                [equippedNewCardIds]="equippedNewCardIds()"
+                [tradeDisplayPairs]="tradeReviewPairs()"
                 [companionReviews]="companionReviewEntries()"
                 [submitting]="submitting()"
                 [submitError]="submitError()"
+                [showSubmit]="!isBeta()"
+                [cardFormat]="sheetLayout()"
+                [preview]="preview()"
+                [equippedDomainCards]="equippedDomainCards()"
+                [unequipDomainCardId]="unequipDomainCardId()"
+                [martialStanceCards]="martialStanceCards()"
+                [selectedStanceIds]="selectedMartialStanceIds()"
+                [editable]="!stepsLocked()"
+                (edit)="onTabSelected($event)"
                 (submitClicked)="onSubmit()"
               />
             }
           }
         </div>
+
+        @if (isBeta() && !isMinLevel()) {
+          <div class="level-up-page__end">
+            <ng-container [ngTemplateOutlet]="levelDownButton" />
+          </div>
+        }
+
+        @if (isBeta()) {
+          <app-flow-footer
+            [previousLabel]="position().previous?.label"
+            [nextLabel]="position().next?.label"
+            [submitLabel]="submitLabel()"
+            [missing]="footerText()"
+            [locked]="stepsLocked()"
+            [busy]="submitting()"
+            (previous)="onTabSelected(position().previous!.id)"
+            (next)="onTabSelected(position().next!.id)"
+            (submitted)="onSubmit()"
+          />
+        }
       </div>
     </div>
   }
@@ -153,6 +210,7 @@
       message="This will undo the most recent level-up and revert all changes. This action cannot be undone. Are you sure?"
       confirmLabel="Level Down"
       cancelLabel="Cancel"
+      [surface]="isBeta() ? 'sheet' : 'parchment'"
       [processing]="levelDownProcessing()"
       (confirmed)="onLevelDownConfirm()"
       (cancelled)="onLevelDownCancel()"

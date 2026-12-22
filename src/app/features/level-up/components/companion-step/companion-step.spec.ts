@@ -116,4 +116,15 @@ describe('CompanionStep', () => {
 
     expect(component.selection()).toEqual({ mode: 'restore', companionId: 5, name: 'Rufus' });
   });
+
+  it('says what is missing, offering a restore only when there is one, until a choice is made', () => {
+    fixture.detectChanges();
+    expect(component.missing()).toBe('Create a companion to continue.');
+
+    fixture.componentRef.setInput('restorableCompanions', [makeRestorable(5, 'Rufus')]);
+    expect(component.missing()).toBe('Create or restore a companion to continue.');
+
+    component.onRestoreChosen(makeRestorable(5, 'Rufus'));
+    expect(component.missing()).toBeNull();
+  });
 });

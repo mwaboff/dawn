@@ -9,6 +9,8 @@ import { EntityCardData } from '../../../../shared/components/entity-card/entity
 import { cardDataToEntityCard } from '../../../../shared/mappers/card-data-to-entity-card.mapper';
 import { stanceTier, groupStancesByTier } from '../../../../shared/utils/stance-tier-group.utils';
 import { PreferencesService } from '../../../../core/services/preferences.service';
+import { FlowStep, provideFlowStep } from '../../../../shared/models/flow-step.model';
+import { pickPrompt } from '../../../../shared/utils/flow-steps.utils';
 
 
 /**
@@ -42,8 +44,9 @@ import { PreferencesService } from '../../../../core/services/preferences.servic
   templateUrl: './martial-stance-step.html',
   styleUrl: './martial-stance-step.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  providers: [provideFlowStep(() => MartialStanceStep)],
 })
-export class MartialStanceStep {
+export class MartialStanceStep implements FlowStep {
   private readonly preferences = inject(PreferencesService);
   readonly sheetLayout = this.preferences.sheetLayout;
 
@@ -60,6 +63,7 @@ export class MartialStanceStep {
   readonly tierGroups = computed(() => groupStancesByTier(this.cards()));
   readonly selectionCount = computed(() => this.selectedStanceIds().length);
   readonly isSelectionComplete = computed(() => this.selectionCount() === this.requiredCount());
+  readonly missing = computed(() => pickPrompt('Choose', this.selectionCount(), this.requiredCount(), 'stance'));
   readonly instruction = computed(() =>
     this.requiredCount() > 1
       ? `Choose ${this.requiredCount()} martial stances from Tier 1`

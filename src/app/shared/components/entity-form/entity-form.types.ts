@@ -35,6 +35,7 @@ export interface BaseField {
   required?: boolean;
   maxLength?: number;
   min?: number;
+  max?: number;
   positive?: boolean;
   helpText?: string;
   column?: 1 | 2 | 'full';

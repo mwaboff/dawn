@@ -1,0 +1,117 @@
+:host {
+  display: block;
+}
+
+.starting-items__title,
+.item-choice__legend {
+  font-family: var(--font-display);
+  font-weight: 700;
+  color: var(--flow-ink, var(--color-wood));
+}
+
+.starting-items__title {
+  font-size: 1.125rem;
+  margin: 0;
+}
+
+.starting-items__intro,
+.starting-items__status {
+  font-family: var(--font-body);
+  color: var(--flow-ink, var(--color-wood));
+  margin: 0.25rem 0 1rem;
+}
+
+.starting-items__status {
+  min-height: 1.5rem;
+  margin: 0.75rem 0 0;
+  font-size: var(--text-sm);
+  font-style: italic;
+}
+
+.starting-items__choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+  gap: 1.5rem;
+}
+
+.item-choice {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.item-choice__legend {
+  padding: 0;
+  margin-bottom: 0.5rem;
+  font-size: 1rem;
+}
+
+.item-option {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--flow-control-border, var(--color-accent-a30));
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.item-option:hover {
+  border-color: var(--color-accent);
+}
+
+.item-option:has(:checked) {
+  border-color: var(--flow-accent-ink, var(--color-accent-ink));
+  background: color-mix(in srgb, var(--color-accent) 12%, transparent);
+}
+
+.item-option__text {
+  display: flex;
+  flex-direction: column;
+}
+
+.item-option__name {
+  font-family: var(--font-body);
+  color: var(--flow-ink, var(--color-wood));
+}
+
+.item-option__effect {
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  color: var(--flow-ink-soft, var(--color-accent-ink));
+}
+
+/* One row per choice: its name, then the two options side by side. */
+.starting-items--beta .starting-items__intro {
+  margin: 0 0 var(--space-9);
+  color: var(--flow-ink-soft);
+}
+
+.starting-items--beta .starting-items__choices {
+  grid-template-columns: 1fr;
+  gap: var(--space-7);
+}
+
+.starting-items--beta .item-choice {
+  display: grid;
+  grid-template-columns: 6.5rem repeat(2, minmax(0, 1fr));
+  gap: var(--space-5);
+}
+
+/* A legend only joins its fieldset's grid once it is floated. */
+.starting-items--beta .item-choice__legend {
+  float: left;
+  align-self: center;
+  margin: 0;
+}
+
+@media (max-width: 640px) {
+  .starting-items--beta .item-choice {
+    grid-template-columns: 1fr;
+    gap: var(--space-3);
+  }
+}

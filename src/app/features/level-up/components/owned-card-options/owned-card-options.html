@@ -1,0 +1,15 @@
+<fieldset class="owned-cards">
+  <legend class="owned-cards__prompt">{{ prompt() }}</legend>
+  @for (row of rows(); track row.card.id) {
+    <label class="owned-card" [class.owned-card--selected]="row.card.id === selectedId()" [class.owned-card--blocked]="row.blocked">
+      <input type="radio" class="owned-card__radio" [name]="groupName()"
+        [checked]="row.card.id === selectedId()" [disabled]="row.blocked"
+        (change)="cardChosen.emit(row.card)" />
+      <span class="owned-card__name">{{ row.card.name }}</span>
+      <span class="owned-card__facts">{{ row.facts }}</span>
+      @if (row.place) {
+        <span class="owned-card__place">{{ row.place }}</span>
+      }
+    </label>
+  }
+</fieldset>

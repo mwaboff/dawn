@@ -19,8 +19,8 @@
   align-items: center;
   gap: 0.25rem;
   padding: 0.75rem 1rem;
-  background: var(--color-parchment-light, #f5ede0);
-  border: 1px solid var(--color-border, #c8a87a);
+  background: var(--flow-surface, #f5ede0);
+  border: 1px solid var(--flow-control-border, #c8a87a);
   cursor: pointer;
   transition: border-color 0.15s, box-shadow 0.15s;
 }
@@ -36,39 +36,39 @@
 }
 
 .bloodline-banner--active {
-  border-color: var(--color-gold, #d4a056);
-  box-shadow: inset 0 -3px 0 var(--color-gold, #d4a056);
-  background: color-mix(in srgb, var(--color-parchment-light, #f5ede0) 90%, var(--color-gold, #d4a056));
+  border-color: var(--color-accent);
+  box-shadow: inset 0 -3px 0 var(--color-accent);
+  background: var(--flow-selected-bg, color-mix(in srgb, #f5ede0 90%, var(--color-accent)));
 }
 
 .bloodline-banner__icon {
   font-size: 1.25rem;
-  color: var(--color-gold, #d4a056);
+  color: var(--color-accent);
 }
 
 .bloodline-banner__title {
   font-family: var(--font-display, 'Cinzel', serif);
-  font-size: 0.8rem;
+  font-size: var(--flow-choice-size, 0.8rem);
   font-weight: 600;
-  color: var(--color-text, #2c1a0e);
+  color: var(--flow-ink, #2c1a0e);
 }
 
 .bloodline-banner__desc {
   font-family: var(--font-body, 'Lora', serif);
   font-size: var(--text-sm, 0.875rem);
-  color: var(--color-text-muted, #7a6245);
+  color: var(--flow-ink-soft, #7a6245);
 }
 
 .bloodline-divider {
   width: 1px;
-  background: var(--color-gold, #d4a056);
+  background: var(--color-accent);
   align-self: stretch;
 }
 
 .step-instruction {
   font-family: var(--font-body, 'Lora', serif);
   font-size: var(--text-sm, 0.875rem);
-  color: var(--color-text-muted, #7a6245);
+  color: var(--flow-ink-soft, #7a6245);
   text-align: center;
   margin: 0;
   font-style: italic;
@@ -85,7 +85,7 @@
   border: none;
   font-family: var(--font-body, 'Lora', serif);
   font-size: var(--text-sm, 0.875rem);
-  color: var(--color-accent-ink, #8b5e34);
+  color: var(--flow-accent-ink, var(--color-accent-ink, #8b5e34));
   cursor: pointer;
   padding: 0;
   text-decoration: underline;
@@ -93,7 +93,7 @@
 }
 
 .back-link:hover {
-  color: color-mix(in srgb, var(--color-accent-ink, #8b5e34) 80%, #2c1a0e);
+  color: var(--flow-ink, color-mix(in srgb, var(--color-accent-ink, #8b5e34) 80%, #2c1a0e));
 }
 
 .feature-forge {
@@ -110,7 +110,7 @@
   top: 0;
   bottom: 0;
   width: 1px;
-  background: var(--color-gold, #d4a056);
+  background: var(--color-accent);
   transform: translateX(-50%);
 }
 
@@ -120,9 +120,9 @@
   left: 50%;
   top: 50%;
   transform: translate(-50%, -50%);
-  color: var(--color-gold, #d4a056);
+  color: var(--color-accent);
   font-size: 0.75rem;
-  background: var(--color-parchment, #f0e6d3);
+  background: var(--flow-well, var(--color-parchment));
   padding: 0.25rem;
   line-height: 1;
 }
@@ -137,7 +137,7 @@
   font-family: var(--font-display, 'Cinzel', serif);
   font-size: 0.85rem;
   font-weight: 600;
-  color: var(--color-text, #2c1a0e);
+  color: var(--flow-ink, #2c1a0e);
   text-align: center;
   margin: 0;
 }
@@ -145,7 +145,7 @@
 .forge-instruction {
   font-family: var(--font-body, 'Lora', serif);
   font-size: var(--text-sm, 0.875rem);
-  color: var(--color-text-muted, #7a6245);
+  color: var(--flow-ink-soft, #7a6245);
   text-align: center;
   margin: 0;
   font-style: italic;
@@ -156,34 +156,79 @@
   flex-direction: column;
   gap: 0.35rem;
   padding: 0.75rem;
-  background: var(--color-parchment-light, #f5ede0);
-  border: 1px solid var(--color-border, #c8a87a);
+  background: var(--flow-card-face, #f5ede0);
+  border: 1px solid var(--flow-card-rule, #c8a87a);
   border-radius: 6px;
   cursor: pointer;
   text-align: left;
   transition: border-color 0.15s, box-shadow 0.15s;
 }
 
-.forge-feature:hover {
-  border-color: var(--color-gold, #d4a056);
+.forge-feature:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.forge-feature:hover:not(:disabled, .forge-feature--blocked) {
+  border-color: var(--color-accent);
 }
 
 .forge-feature--selected {
-  border-color: var(--color-gold, #d4a056);
-  box-shadow: 0 0 0 1px var(--color-gold, #d4a056), 0 2px 8px rgba(212, 160, 86, 0.15);
+  border-color: var(--color-accent);
+  box-shadow: 0 0 0 1px var(--color-accent), var(--flow-card-shadow, 0 2px 8px rgba(212, 160, 86, 0.15));
+}
+
+/* Beta only. An outline on the page instead of a card: still there to read and compare, but
+   plainly not one to pick. */
+.forge-feature--blocked {
+  background: none;
+  border: 1px dashed var(--flow-control-border);
+  cursor: not-allowed;
+}
+
+.forge-feature__slot,
+.forge-feature__state {
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  color: var(--flow-card-ink-faint);
+}
+
+/* Out of the flow, so choosing a feature does not move its text. */
+.forge-feature__state {
+  position: absolute;
+  top: 0.75rem;
+  right: 0.75rem;
+  font-weight: 600;
+  color: var(--flow-card-ink);
+}
+
+.ancestry-selector--beta .forge-feature {
+  position: relative;
+}
+
+/* Without a line above it, the name shares its row with "Selected". */
+.ancestry-selector--beta .forge-feature__name:first-child {
+  padding-right: 5.5rem;
+}
+
+.forge-feature__reason {
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--flow-ink);
 }
 
 .forge-feature__name {
   font-family: var(--font-display, 'Cinzel', serif);
-  font-size: 0.8rem;
+  font-size: var(--flow-choice-size, 0.8rem);
   font-weight: 600;
-  color: var(--color-text, #2c1a0e);
+  color: var(--flow-card-ink, #2c1a0e);
 }
 
 .forge-feature__desc {
   font-family: var(--font-body, 'Lora', serif);
-  font-size: var(--text-sm, 0.875rem);
-  color: var(--color-text-muted, #7a6245);
+  font-size: var(--flow-choice-size, 0.875rem);
+  color: var(--flow-card-ink-soft, #7a6245);
   line-height: 1.4;
 }
 
@@ -198,10 +243,23 @@
   font-size: var(--text-xs, 0.75rem);
   font-weight: 600;
   text-transform: uppercase;
-  color: var(--color-accent-ink, #8b5e34);
-  background: color-mix(in srgb, var(--color-gold, #d4a056) 10%, transparent);
+  color: var(--flow-card-ink-faint, var(--color-accent-ink, #8b5e34));
+  background: var(--flow-page, color-mix(in srgb, var(--color-accent) 10%, transparent));
+  box-shadow: inset 0 0 0 1px var(--flow-card-rule, transparent);
   border-radius: 3px;
   padding: 0.15rem 0.4rem;
+}
+
+.forge-feature--blocked :is(.forge-feature__slot, .forge-feature__desc, .forge-feature__tag) {
+  color: var(--flow-ink-soft);
+}
+
+.forge-feature--blocked .forge-feature__name {
+  color: var(--flow-ink);
+}
+
+.forge-feature--blocked .forge-feature__tag {
+  box-shadow: inset 0 0 0 1px var(--flow-rule);
 }
 
 .forge-result {
@@ -216,8 +274,34 @@
   font-family: var(--font-display, 'Cinzel', serif);
   font-size: 1rem;
   font-weight: 700;
-  color: var(--color-text, #2c1a0e);
+  color: var(--flow-ink, #2c1a0e);
   margin: 0;
+}
+
+.forge-result .btn[aria-disabled] {
+  cursor: default;
+}
+
+/* The ancestry list is several screens long, so its one action stays in view as the player picks. */
+.ancestry-selector--beta .step-action {
+  position: sticky;
+  bottom: var(--flow-footer-height, 0);
+  z-index: 1;
+  margin: 0 calc(-1 * var(--flow-bar-reach));
+  padding: var(--space-5) var(--flow-bar-reach);
+  background: var(--flow-bar);
+  backdrop-filter: blur(3px);
+  border-top: 1px solid var(--flow-rule);
+}
+
+.ancestry-selector--beta .back-link {
+  align-self: center;
+}
+
+/* Keeps a focused control clear of the bar above, on top of the room every flow leaves for its
+   footer. Set on the page, which is what scrolls. */
+::ng-deep html:has(.ancestry-selector--beta .step-action) {
+  scroll-padding-bottom: calc(var(--flow-footer-height) + 5.5rem);
 }
 
 @media (max-width: 640px) {

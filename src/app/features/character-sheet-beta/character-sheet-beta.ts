@@ -66,6 +66,7 @@ interface DomainCardEntry {
   selector: 'app-character-sheet-beta',
   templateUrl: './character-sheet-beta.html',
   styleUrls: [
+    '../../shared/styles/sheet-header.css',
     './character-sheet-beta.css',
     './character-sheet-beta-traits.css',
     './character-sheet-beta-layout.css',

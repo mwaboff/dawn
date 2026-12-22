@@ -3,10 +3,10 @@
   Choose {{ slots() }} {{ slots() === 1 ? 'move' : 'moves' }}. You can repeat a move.
 </p>
 
-<section class="rest-tray" aria-labelledby="rest-tray-title">
-  <div class="rest-tray__head">
-    <span class="rest-tray__title" id="rest-tray-title">Your downtime</span>
-    <span class="rest-tray__count">{{ selections().length }} of {{ slots() }} chosen</span>
+<section class="flow-tray" aria-labelledby="rest-tray-title">
+  <div class="flow-tray__head">
+    <span class="flow-tray__title" id="rest-tray-title">Your downtime</span>
+    <span class="flow-tray__count">{{ selections().length }} of {{ slots() }} chosen</span>
   </div>
 
   @for (entry of chosen(); track entry.selection.key) {
@@ -20,20 +20,20 @@
   }
 
   @for (slot of emptySlots(); track slot) {
-    <p class="rest-tray__hollow" aria-hidden="true">Choose a move</p>
+    <p class="flow-tray__hollow" aria-hidden="true">Choose a move</p>
   }
 </section>
 
-<ul class="rest-catalogue">
+<ul class="flow-catalogue">
   @for (move of moves(); track move.id) {
-    <li class="rest-catalogue__row">
-      <div class="rest-catalogue__body">
-        <span class="rest-catalogue__name">{{ move.name }}</span>
-        <span class="rest-catalogue__text">{{ move.text }}</span>
+    <li class="flow-catalogue__row">
+      <div class="flow-catalogue__body">
+        <span class="flow-catalogue__name">{{ move.name }}</span>
+        <span class="flow-catalogue__text">{{ move.text }}</span>
       </div>
       <button
         type="button"
-        class="rest-catalogue__add"
+        class="flow-catalogue__add"
         [attr.aria-disabled]="full() || null"
         [attr.aria-label]="'Add ' + move.name"
         (click)="onAdd(move)"

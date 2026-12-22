@@ -180,6 +180,17 @@ describe('CharacterSheetService', () => {
     });
   });
 
+  describe('deleteExperience', () => {
+    it('should DELETE the experience with credentials', () => {
+      service.deleteExperience(7).subscribe();
+
+      const req = httpTesting.expectOne('http://localhost:8080/api/dh/experiences/7');
+      expect(req.request.method).toBe('DELETE');
+      expect(req.request.withCredentials).toBe(true);
+      req.flush(null);
+    });
+  });
+
   describe('deleteCharacterSheet', () => {
     it('should DELETE to the correct URL', () => {
       service.deleteCharacterSheet(5).subscribe();

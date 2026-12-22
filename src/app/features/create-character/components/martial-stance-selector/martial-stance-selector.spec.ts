@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MartialStanceSelector } from './martial-stance-selector';
+import { FLOW_STEP } from '../../../../shared/models/flow-step.model';
 import { CardData } from '../../../../shared/components/daggerheart-card/daggerheart-card.model';
 
 function makeStance(id: number, tier: number, name = `Stance ${id}`): CardData {
@@ -35,6 +36,25 @@ describe('MartialStanceSelector', () => {
     fixture.detectChanges();
   }
 
+  it('says how many stances are still needed, and nothing once both are chosen', () => {
+    setCards();
+    expect(component.missing()).toBe('Choose 2 martial stances to continue.');
+    setCards(ALL_STANCES, [TIER1[0]]);
+    expect(component.missing()).toBe('Choose 1 more martial stance to continue.');
+    setCards(ALL_STANCES, [TIER1[0], TIER1[1]]);
+    expect(component.missing()).toBeNull();
+  });
+
+  it('registers itself as the step the page reads', () => {
+    expect(fixture.debugElement.injector.get(FLOW_STEP)).toBe(component);
+  });
+
+  it('shows one count of chosen stances in beta', () => {
+    fixture.componentRef.setInput('cardFormat', 'beta');
+    setCards();
+    expect(fixture.nativeElement.querySelectorAll('.selection-counter').length).toBe(1);
+  });
+
   it('creates', () => {
     setCards();
     expect(component).toBeTruthy();
@@ -44,6 +64,14 @@ describe('MartialStanceSelector', () => {
     fixture.componentRef.setInput('loading', true);
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('app-card-skeleton')).toBeTruthy();
+  });
+
+  it('shows the beta card skeleton while loading in beta', () => {
+    fixture.componentRef.setInput('cardFormat', 'beta');
+    fixture.componentRef.setInput('loading', true);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('app-entity-skeleton')).toBeTruthy();
+    expect(fixture.nativeElement.querySelector('app-card-skeleton')).toBeNull();
   });
 
   it('shows an error state on failure', () => {

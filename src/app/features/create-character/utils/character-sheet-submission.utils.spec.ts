@@ -34,6 +34,7 @@ function buildCharacterSheetData(overrides: Partial<CharacterSheetData> = {}): C
     gold: 0,
     inventoryWeapons: [{ weaponId: 10, equipped: true, slot: 'PRIMARY' as const }],
     inventoryArmors: [{ armorId: 5, equipped: true }],
+    inventoryItems: [{ lootId: 8 }],
     communityCardIds: [1],
     ancestryCardIds: [2],
     subclassCardIds: [3],
@@ -90,9 +91,9 @@ describe('toCreateCharacterSheetRequest', () => {
     expect(result.inventoryArmors).toEqual([{ armorId: 5, equipped: true }]);
   });
 
-  it('should always set inventoryItems to empty array', () => {
+  it('should pass through inventoryItems', () => {
     const result = toCreateCharacterSheetRequest(buildCharacterSheetData());
-    expect(result.inventoryItems).toEqual([]);
+    expect(result.inventoryItems).toEqual([{ lootId: 8 }]);
   });
 
   it('should map card IDs', () => {

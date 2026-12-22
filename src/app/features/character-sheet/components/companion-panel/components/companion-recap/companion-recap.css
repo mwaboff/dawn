@@ -1,0 +1,4 @@
+/* The player's own line breaks. */
+.companion-recap__description {
+  white-space: pre-line;
+}

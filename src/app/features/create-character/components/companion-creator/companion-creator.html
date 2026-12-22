@@ -15,6 +15,7 @@
   </label>
 
   @if (wantsCompanion()) {
+    <p class="companion-step__status flow-missing" role="status">{{ missing() }}</p>
     <div class="companion-sheet">
       <p class="companion-sheet__eyebrow">Ranger Companion Sheet</p>
 
@@ -42,7 +43,7 @@
     </div>
   } @else {
     <p class="companion-step__empty">
-      No companion for now &mdash; you or your GM can create one anytime from the character sheet.
+      No companion for now. You or your GM can create one anytime from the character sheet.
     </p>
   }
 </div>

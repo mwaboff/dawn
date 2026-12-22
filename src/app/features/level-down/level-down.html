@@ -1,5 +1,7 @@
-<div class="level-down-page">
-  <div class="grain-overlay page-grain" aria-hidden="true"></div>
+<div class="level-down-page" [class.flow--sheet]="isBeta()" appOpenCutCard>
+  @if (!isBeta()) {
+    <div class="grain-overlay page-grain" aria-hidden="true"></div>
+  }
 
   @if (loading()) {
     <div class="level-down-loading page-shell" role="status" aria-live="polite">
@@ -11,8 +13,8 @@
       <p class="error-message">{{ err }}</p>
     </div>
   } @else {
-    <div class="content-area page-shell">
-      <div class="parchment-container max-level-container">
+    <div class="content-area page-shell" [class.page-shell--column]="isBeta()">
+      <div class="max-level-container" [class.parchment-container]="!isBeta()" [class.panel]="isBeta()">
         <div class="max-level-crest" aria-hidden="true">
           <svg class="crest-diamond" viewBox="0 0 80 80" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
             <path d="M40 4L76 40L40 76L4 40Z" stroke="#d4a056" stroke-width="1.5" fill="none"/>
@@ -49,6 +51,7 @@
       confirmLabel="Level Down"
       cancelLabel="Cancel"
       [processing]="processing()"
+      [surface]="isBeta() ? 'sheet' : 'parchment'"
       (confirmed)="onConfirm()"
       (cancelled)="onCancel()"
     />

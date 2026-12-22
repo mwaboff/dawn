@@ -27,6 +27,9 @@ function buildValidators(field: FieldDef): ValidatorFn[] {
   if (field.min != null) {
     validators.push(Validators.min(field.min));
   }
+  if (field.max != null) {
+    validators.push(Validators.max(field.max));
+  }
   if (field.positive) {
     validators.push(positiveValidator);
   }

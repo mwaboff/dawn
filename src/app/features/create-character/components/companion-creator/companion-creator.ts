@@ -1,5 +1,5 @@
-import { ChangeDetectionStrategy, Component, OnInit, inject, input, output, signal } from '@angular/core';
-import { FormBuilder, FormGroup, ReactiveFormsModule } from '@angular/forms';
+import { ChangeDetectionStrategy, Component, OnInit, computed, inject, input, output, signal } from '@angular/core';
+import { AbstractControl, FormBuilder, FormGroup, ReactiveFormsModule } from '@angular/forms';
 
 import { EntityFormField } from '../../../../shared/components/entity-form/entity-form-field/entity-form-field';
 import { buildFormFromSchema } from '../../../../shared/components/entity-form/entity-form.utils';
@@ -9,12 +9,14 @@ import {
   STARTING_COMPANION_EXPERIENCE_COUNT,
 } from '../../../../shared/components/companion-experience-rows/companion-experience-rows';
 import { DEFAULT_EXPERIENCE_MODIFIER, Experience } from '../../../../shared/models/experience.model';
-import { CompanionDiceType, CompanionRange } from '../../../../shared/models/companion-api.model';
+import { CompanionDamageType, CompanionDiceType, CompanionRange } from '../../../../shared/models/companion-api.model';
 import {
   COMPANION_FORM_DEFAULTS,
   COMPANION_FORM_SCHEMA,
 } from '../../../character-sheet/components/companion-panel/components/companion-form-modal/companion-form.schema';
 import { CompanionDraft } from '../../models/companion-draft.model';
+import { companionStillNeeds } from '../../utils/companion-draft.utils';
+import { FlowStep, provideFlowStep } from '../../../../shared/models/flow-step.model';
 
 /**
  * Character-creation step for the Beastbound Ranger's "Companion" foundation feature. Reuses
@@ -37,10 +39,9 @@ import { CompanionDraft } from '../../models/companion-draft.model';
  * The emitted draft is NOT gated on form validity -- an incomplete draft (e.g. name typed but
  * attack name still blank) is emitted as-is so navigating away and back (which destroys and
  * recreates this component, per the wizard's `@switch`) can restore it via `initialDraft` without
- * losing partially-entered work. `isCompanionDraftReady` (`utils/companion-draft.utils.ts`) is
- * what decides at submit/review time whether a draft is complete enough to actually create --
- * including that BOTH Experience names are filled in, so a companion is never silently created
- * with zero (or one) Experience.
+ * losing partially-entered work. While the box is ticked the step stays open until
+ * `isCompanionDraftReady` (`utils/companion-draft.utils.ts`) accepts the draft, and `missing` says
+ * what it still needs. Otherwise a half-finished companion would be dropped without a word.
  */
 @Component({
   selector: 'app-companion-creator',
@@ -48,12 +49,22 @@ import { CompanionDraft } from '../../models/companion-draft.model';
   templateUrl: './companion-creator.html',
   styleUrl: './companion-creator.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  providers: [provideFlowStep(() => CompanionCreator)],
 })
-export class CompanionCreator implements OnInit {
+export class CompanionCreator implements OnInit, FlowStep {
   private readonly fb = inject(FormBuilder);
 
   readonly initialDraft = input<CompanionDraft | null>(null);
   readonly draftChanged = output<CompanionDraft | null>();
+  /** The page hands the live draft back in, so this follows every edit. */
+  readonly missing = computed(() => {
+    const draft = this.initialDraft();
+    if (!draft) return null;
+    if (draft.hasInvalidValues) return 'Fix the companion values that show an error to continue.';
+
+    const need = companionStillNeeds(draft);
+    return need && `Give your companion ${need}, or untick "Bring a companion" to continue.`;
+  });
 
   readonly schema = COMPANION_FORM_SCHEMA;
   readonly wantsCompanion = signal(false);
@@ -70,6 +81,8 @@ export class CompanionCreator implements OnInit {
     if (draft) {
       this.wantsCompanion.set(true);
       this.experienceNames.set(this.toExperienceNames(draft.experiences));
+      // A restored form is untouched, which would hide the reason the step is still open.
+      this.invalidControls().forEach(control => control.markAsTouched());
     }
 
     this.form.valueChanges.subscribe(() => this.emitChange());
@@ -104,12 +117,19 @@ export class CompanionCreator implements OnInit {
         attackName: raw['attackName'],
         attackRange: raw['attackRange'] as CompanionRange,
         damageDice: raw['damageDice'] as CompanionDiceType,
+        damageType: raw['damageType'] as CompanionDamageType,
         stressMax: raw['stressMax'],
       },
       experiences: this.experienceNames().map(
         (name): Experience => ({ name, modifier: DEFAULT_EXPERIENCE_MODIFIER }),
       ),
+      hasInvalidValues: this.invalidControls().length > 0,
     });
+  }
+
+  /** Controls whose value breaks a limit, leaving out required ones that are only blank. */
+  private invalidControls(): AbstractControl[] {
+    return Object.values(this.form.controls).filter(control => control.invalid && !control.hasError('required'));
   }
 
   private toRawValues(draft: CompanionDraft): Record<string, unknown> {
@@ -120,6 +140,7 @@ export class CompanionCreator implements OnInit {
       attackName: draft.payload.attackName,
       attackRange: draft.payload.attackRange,
       damageDice: draft.payload.damageDice,
+      damageType: draft.payload.damageType,
       stressMax: draft.payload.stressMax,
     };
   }

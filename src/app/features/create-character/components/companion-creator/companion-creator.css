@@ -13,8 +13,8 @@
   align-items: flex-start;
   gap: var(--space-5);
   padding: 1.25rem 1.5rem;
-  background: linear-gradient(170deg, #faf7f2, #f0e4d0);
-  border: 1px solid #d8c8a8;
+  background: var(--flow-surface, linear-gradient(170deg, #faf7f2, #f0e4d0));
+  border: 1px solid var(--flow-rule, #d8c8a8);
   border-radius: 6px;
   cursor: pointer;
 }
@@ -34,32 +34,40 @@
   font-weight: 700;
   font-size: 1rem;
   letter-spacing: 0.02em;
-  color: #3a2817;
+  color: var(--flow-ink, #3a2817);
 }
 
 .companion-toggle__hint {
   font-family: var(--font-body);
   font-size: var(--text-sm, 0.875rem);
   font-style: italic;
-  color: #7a5c46;
+  color: var(--flow-ink-soft, #7a5c46);
+}
+
+/* Holds its line when empty, so the form does not jump while the player types. */
+.companion-step__status {
+  min-height: 1.5rem;
+  margin: 0;
+  font-family: var(--font-body);
+  font-size: var(--text-sm, 0.875rem);
+  font-style: italic;
+  color: var(--flow-ink, var(--color-wood));
 }
 
 .companion-step__empty {
   font-family: var(--font-body);
   font-size: var(--text-sm, 0.875rem);
   font-style: italic;
-  color: #7a5c46;
+  color: var(--flow-ink-soft, #7a5c46);
   text-align: center;
   padding: 1.5rem 0;
 }
 
 /*
  * The Companion step reuses the same dark, `--color-card-companion`-accented styling as
- * `CompanionFormModal` and the character-sheet companion panel -- rather than fighting to re-skin
- * the shared schema-driven form onto this page's light parchment palette -- because the rulebook
- * itself frames the companion as a separate physical sheet ("Take the Ranger Companion sheet").
- * Rendering it as a distinct dark insert tucked into the lighter creator page leans into that: it
- * reads as its own sheet, not a mismatched fallback.
+ * `CompanionFormModal` and the character-sheet companion panel -- in both layouts, because the
+ * companion is a separate physical sheet at the table. Its own accent and border keep it reading as
+ * one, whether it sits on classic's parchment or on the beta page.
  */
 .companion-sheet {
   --dialog-accent: var(--color-card-companion);

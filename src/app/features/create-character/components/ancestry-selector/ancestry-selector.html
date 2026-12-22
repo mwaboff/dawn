@@ -1,4 +1,4 @@
-<div class="ancestry-selector">
+<div class="ancestry-selector" [class.ancestry-selector--beta]="isBeta()">
   <div class="bloodline-choice" role="radiogroup" aria-label="Ancestry type">
     <button
       class="bloodline-banner"
@@ -26,15 +26,15 @@
   </div>
 
   @if (mode() === 'single') {
-    @if (cardFormat() === 'beta') {
+    @if (isBeta()) {
       <app-entity-selection-grid
-        appCardSurface="light-only"
+        appCardSurface="dark-capable"
         [cards]="cards()"
         [loading]="loading()"
         [error]="error()"
         [selectedCard]="selectedCard()"
         [skeletonCount]="6"
-        layout="wide"
+        [columns]="2"
         ariaLabel="Choose an ancestry"
         (cardSelected)="onSingleAncestrySelected($event)"
       />
@@ -53,16 +53,16 @@
   } @else {
     @if (mixedStep() === 'pick-ancestries') {
       <p class="step-instruction">Choose two ancestries to blend</p>
-      @if (cardFormat() === 'beta') {
+      @if (isBeta()) {
         <app-entity-selection-grid
-          appCardSurface="light-only"
+          appCardSurface="dark-capable"
           [cards]="cards()"
           [loading]="loading()"
           [error]="error()"
           [selectedCards]="selectedAncestries()"
           [maxSelections]="2"
           [skeletonCount]="6"
-          layout="wide"
+          [columns]="2"
           ariaLabel="Choose two ancestries to blend"
           (cardsSelected)="onAncestriesSelected($event)"
         />
@@ -89,23 +89,40 @@
     }
 
     @if (mixedStep() === 'pick-features') {
-      <button class="back-link" (click)="backToAncestries()">
+      <button #backLink class="back-link" (click)="backToAncestries()">
         &larr; Change ancestries
       </button>
+
+      @if (hasSlotRestriction()) {
+        <p class="step-instruction">
+          Blend the first feature of one ancestry with the second feature of the other.
+        </p>
+      }
 
       <div class="feature-forge">
         @for (ancestry of selectedAncestries(); track ancestry.id) {
           <div class="forge-column">
             <h4 class="forge-ancestry-name">{{ ancestry.name }}</h4>
             <p class="forge-instruction">Pick one feature</p>
-            @for (feature of ancestry.features ?? []; track feature.name) {
+            @for (feature of featuresOf(ancestry); track feature.name) {
+              @let selected = isFeatureSelected(ancestry.id, feature);
+              @let blocked = blockedReason(ancestry, feature);
               <button
                 class="forge-feature"
-                [class.forge-feature--selected]="isFeatureSelected(ancestry.id, feature)"
-                (click)="toggleFeature(ancestry.id, feature)"
-                [attr.aria-pressed]="isFeatureSelected(ancestry.id, feature)"
+                [class.forge-feature--selected]="selected"
+                [class.forge-feature--blocked]="isBeta() && blocked"
+                [disabled]="!isBeta() && blocked"
+                [attr.aria-disabled]="isBeta() && blocked ? true : null"
+                (click)="onFeatureClicked(ancestry, feature)"
+                [attr.aria-pressed]="selected"
               >
+                @if (isBeta() && slotOf(ancestry, feature); as slot) {
+                  <span class="forge-feature__slot">{{ slot === 'first' ? 'First feature' : 'Second feature' }}</span>
+                }
                 <span class="forge-feature__name">{{ feature.name }}</span>
+                @if (isBeta() && selected) {
+                  <span class="forge-feature__state" aria-hidden="true">&#10003; Selected</span>
+                }
                 <span class="forge-feature__desc" [innerHTML]="feature.description | formatText"></span>
                 @if (feature.tags?.length) {
                   <span class="forge-feature__tags">
@@ -113,6 +130,9 @@
                       <span class="forge-feature__tag">{{ tag }}</span>
                     }
                   </span>
+                }
+                @if (isBeta() && blocked) {
+                  <span class="forge-feature__reason">{{ blocked }}</span>
                 }
               </button>
             }
@@ -123,9 +143,20 @@
       @if (mixedSelectionComplete()) {
         <div class="forge-result">
           <p class="forge-result__name">{{ mixedName() }}</p>
-          <button class="btn btn--primary" (click)="confirmMixedSelection()">
-            Forge Ancestry
-          </button>
+          @if (isBeta()) {
+            <button
+              class="btn"
+              [class]="forgedMix() ? 'btn--secondary' : 'btn--primary'"
+              [attr.aria-disabled]="forgedMix() ? true : null"
+              (click)="useMix()"
+            >
+              {{ forgedMix() ? '&#10003; Ancestry selected' : 'Use this ancestry' }}
+            </button>
+          } @else {
+            <button class="btn btn--primary" (click)="confirmMixedSelection()">
+              Forge Ancestry
+            </button>
+          }
         </div>
       }
     }

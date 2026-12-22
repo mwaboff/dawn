@@ -12,15 +12,19 @@ import {
   sanitizeExperienceName,
   clampModifier,
 } from '../../models/experience.model';
+import { FlowStep, provideFlowStep } from '../../models/flow-step.model';
 
 @Component({
   selector: 'app-experience-selector',
   templateUrl: './experience-selector.html',
   styleUrl: './experience-selector.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  providers: [provideFlowStep(() => ExperienceSelector)],
 })
-export class ExperienceSelector {
+export class ExperienceSelector implements FlowStep {
   readonly initialExperiences = input<Experience[]>();
+  /** How many complete Experiences the caller needs before the player can move on. */
+  readonly minimumComplete = input(1);
   readonly experiencesChanged = output<Experience[]>();
 
   private readonly experiences = signal<Experience[]>(createDefaultExperiences());
@@ -36,9 +40,7 @@ export class ExperienceSelector {
 
   readonly experienceList = this.experiences.asReadonly();
 
-  readonly isComplete = computed(() =>
-    this.experiences().some(exp => isExperienceComplete(exp)),
-  );
+  readonly isComplete = computed(() => this.completeCount() >= this.minimumComplete());
 
   readonly canAddMore = computed(() =>
     this.experiences().length < MAX_EXPERIENCE_COUNT,
@@ -51,6 +53,14 @@ export class ExperienceSelector {
   readonly completeCount = computed(() =>
     this.experiences().filter(exp => isExperienceComplete(exp)).length,
   );
+
+  readonly missing = computed(() => {
+    if (this.isComplete()) return null;
+    const needed = this.minimumComplete();
+    return needed === 1
+      ? 'Fill in an Experience to continue.'
+      : `Fill in at least ${needed} Experiences to continue (${this.completeCount()} of ${needed} done).`;
+  });
 
   readonly nameError = signal<string | null>(null);
 

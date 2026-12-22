@@ -2,6 +2,8 @@ import { ChangeDetectionStrategy, Component, computed, input, output, signal } f
 import { CompanionTrainingOption, ViciousAxis } from '../../../../shared/models/companion-api.model';
 import { titleCase } from '../../../../shared/utils/text.utils';
 import { CompanionTrainingEligibility, CompanionTrainingSelection } from '../../models/level-up-api.model';
+import { FlowStep, provideFlowStep } from '../../../../shared/models/flow-step.model';
+import { pickPrompt } from '../../../../shared/utils/flow-steps.utils';
 import { COMPANION_TRAINING_LABELS, COMPANION_TRAINING_OPTIONS } from '../../../character-sheet/components/companion-panel/components/companion-training-list/companion-training-list.model';
 
 const DAMAGE_TYPE_CODES: Record<string, string> = { PHYSICAL: 'phy', MAGIC: 'mag' };
@@ -26,8 +28,9 @@ const DAMAGE_TYPE_CODES: Record<string, string> = { PHYSICAL: 'phy', MAGIC: 'mag
   templateUrl: './training-step.html',
   styleUrl: './training-step.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  providers: [provideFlowStep(() => TrainingStep)],
 })
-export class TrainingStep {
+export class TrainingStep implements FlowStep {
   readonly training = input.required<CompanionTrainingEligibility>();
   readonly picksAvailable = input.required<number>();
   readonly selections = input<CompanionTrainingSelection[]>([]);
@@ -42,6 +45,9 @@ export class TrainingStep {
   readonly stats = computed(() => this.training().currentStats);
   readonly selectionCount = computed(() => this.selections().length);
   readonly isComplete = computed(() => this.selectionCount() === this.picksAvailable());
+  readonly missing = computed(() =>
+    pickPrompt('Choose', this.selectionCount(), this.picksAvailable(), 'training option'),
+  );
   readonly hasExperiences = computed(() => (this.stats().experiences ?? []).length > 0);
 
   readonly attackLine = computed(() => {

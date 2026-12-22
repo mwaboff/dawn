@@ -1,0 +1,96 @@
+/* What both Review steps are made of in beta. Listed in `styleUrls` by each component that writes the
+   markup, so emulated encapsulation still applies. */
+
+/* Two balanced columns, or one once they would be too narrow to read. */
+.recap {
+  columns: 21rem 2;
+  column-gap: var(--space-9);
+}
+
+.recap-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Label and value sit side by side, never at opposite edges. */
+.recap-row {
+  display: grid;
+  grid-template-columns: 9rem minmax(0, 1fr);
+  column-gap: var(--space-5);
+  align-items: baseline;
+  padding: var(--space-2) 0;
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+}
+
+.recap-item {
+  padding: var(--space-2) 0;
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  color: var(--flow-ink);
+}
+
+:is(.recap-row, .recap-item) + :is(.recap-row, .recap-item) {
+  border-top: 1px solid color-mix(in srgb, var(--flow-rule) 50%, transparent);
+}
+
+.recap-label {
+  min-width: 0;
+  color: var(--flow-ink-soft);
+}
+
+.recap-value {
+  min-width: 0;
+  margin: 0;
+  color: var(--flow-ink);
+}
+
+.recap-number {
+  font-family: var(--font-display);
+  font-size: var(--text-base);
+  font-weight: 700;
+}
+
+.recap-soft {
+  color: var(--flow-ink-soft);
+}
+
+/* Words beside a number. */
+.recap-aside {
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  font-weight: 400;
+  color: var(--flow-ink-soft);
+}
+
+/* A second line under a value. */
+.recap-detail {
+  display: block;
+  font-family: var(--font-body);
+  color: var(--flow-ink-soft);
+}
+
+.recap-note {
+  margin: 0;
+  padding: var(--space-2) 0;
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  color: var(--flow-ink-soft);
+}
+
+.recap-edit {
+  padding: var(--space-1) 0;
+  border: 0;
+  background: none;
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  color: var(--flow-accent-ink);
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
+  cursor: pointer;
+}
+
+.recap-edit:hover {
+  color: var(--flow-ink);
+}

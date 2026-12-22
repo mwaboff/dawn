@@ -1,0 +1,9 @@
+<div class="panel">
+  <div class="review-panel__head">
+    <h3 class="panel__title">{{ title() }}</h3>
+    @if (editable()) {
+      <button type="button" class="recap-edit" (click)="edit.emit()">Edit<span class="sr-only"> {{ title() }}</span></button>
+    }
+  </div>
+  <ng-content />
+</div>

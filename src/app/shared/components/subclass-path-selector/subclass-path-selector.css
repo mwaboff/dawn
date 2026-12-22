@@ -65,6 +65,16 @@
 .tabbed-path__tab--next:not(.tabbed-path__tab--active) { color: var(--tab-next-color); }
 .tabbed-path__tab--locked:not(.tabbed-path__tab--active) { color: var(--tab-locked-color); }
 
+/* The three tabs are wider than a phone, and a grid item will not shrink below its content, so they
+   pushed the card off the right edge with them. */
+.tabbed-path--beta { min-width: 0; }
+.tabbed-path--beta .tabbed-path__tabs { max-width: 100%; flex-wrap: wrap; }
+
+@media (max-width: 480px) {
+  .tabbed-path--beta .tabbed-path__tab { flex: 1 1 auto; padding: 0.5rem 0.4rem; font-size: var(--text-xs); letter-spacing: 0; }
+  .tabbed-path--beta .tabbed-path__tabs { width: 100%; }
+}
+
 .tab-badge {
   display: inline-flex;
   align-items: center;
@@ -73,6 +83,12 @@
   line-height: 1;
 }
 .tab-badge--owned { color: var(--tab-badge-owned); }
+
+/* The outline `EntitySelectionGrid` gives a chosen card: only a flow page defines the token. */
+.subclass-card--selected {
+  outline: 2px solid var(--flow-accent-ink, transparent);
+  outline-offset: 3px;
+}
 
 .card-state-wrapper {
   position: relative;

@@ -6,15 +6,16 @@
 .level-up-page {
   position: relative;
   min-height: calc(100vh - var(--nav-height));
-  background:
+  background: var(--flow-page,
     linear-gradient(to bottom, rgba(26, 20, 18, 0.1) 0%, transparent 240px),
     radial-gradient(ellipse at 30% 0%, rgba(180, 120, 50, 0.06) 0%, transparent 50%),
-    #ebe0d0;
+    #ebe0d0);
 }
 
 .page-grain { opacity: 0.12; mix-blend-mode: multiply; }
 
-.content-area { position: relative; z-index: 1; }
+/* No z-index: it would trap the dialogs opened inside it below the navbar. */
+.content-area { position: relative; }
 
 .parchment-container {
   position: relative;
@@ -30,9 +31,9 @@
   display: flex; flex-direction: column; align-items: center; justify-content: center;
   min-height: 60vh; text-align: center;
 }
-.loading-text { color: #8b5e34; font-family: 'Cinzel', serif; font-size: 1.1rem; letter-spacing: .1em; }
-.error-title { color: #8b5e34; font-family: 'Cinzel', serif; font-size: 1.75rem; margin-bottom: .5rem; }
-.error-message { font-family: 'Lora', serif; color: #5a4230; }
+.loading-text { color: var(--flow-accent-ink, #8b5e34); font-family: 'Cinzel', serif; font-size: 1.1rem; letter-spacing: .1em; }
+.error-title { color: var(--flow-accent-ink, #8b5e34); font-family: 'Cinzel', serif; font-size: 1.75rem; margin-bottom: .5rem; }
+.error-message { font-family: 'Lora', serif; color: var(--flow-ink-soft, #5a4230); }
 
 .level-up-header {
   display: flex; justify-content: space-between; align-items: center;
@@ -52,12 +53,18 @@
 }
 
 .level-down-btn {
-  padding: .4rem .875rem; background: transparent; border: 1px solid #c9a87c; border-radius: 4px;
-  font-family: 'Cinzel', serif; font-size: .75rem; font-weight: 600; color: #7a5c46;
+  padding: .4rem .875rem; background: transparent; border: 1px solid var(--flow-control-border, #c9a87c); border-radius: 4px;
+  font-family: 'Cinzel', serif; font-size: .75rem; font-weight: 600; color: var(--flow-ink-soft, #7a5c46);
   cursor: pointer; transition: all .2s ease; white-space: nowrap;
 }
-.level-down-btn:hover { border-color: #b33; color: #b33; background: rgba(180,50,50,.04); }
-.level-down-btn:focus-visible { outline: 2px solid #b33; outline-offset: 2px; }
+.level-down-btn:disabled { opacity: .4; cursor: not-allowed; }
+.level-down-btn:hover:not(:disabled) { border-color: var(--flow-error, #b33); color: var(--flow-error, #b33); background: rgba(180,50,50,.04); }
+.level-down-btn:focus-visible { outline: 2px solid var(--flow-error, #b33); outline-offset: 2px; }
+
+.level-up-page__end {
+  margin-top: 3rem;
+}
+.level-down-btn--quiet { padding-inline: 0; border-color: transparent; text-decoration: underline; text-underline-offset: .25em; }
 
 .tab-content { min-height: 400px; }
 
@@ -69,7 +76,7 @@
   border-radius: 3px;
   font-family: 'Lora', serif;
   font-size: .9rem;
-  color: #5a4230;
+  color: var(--flow-ink, #5a4230);
 }
 
 @media (max-width: 640px) {

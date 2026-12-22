@@ -11,14 +11,14 @@
 
 .pagination__btn {
   font-family: 'Lora', serif;
-  background: #f5ede0;
-  border: 1px solid #c9a87c;
+  background: var(--flow-surface, #f5ede0);
+  border: 1px solid var(--flow-control-border, #c9a87c);
   min-width: 2rem;
   height: 2rem;
   cursor: pointer;
   border-radius: 4px;
   font-size: var(--text-sm, 0.875rem);
-  color: #3a2817;
+  color: var(--flow-ink, #3a2817);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -28,7 +28,7 @@
 
 .pagination__btn:hover {
   border-color: #d4a056;
-  color: #8b5e34;
+  color: var(--flow-accent-ink, #8b5e34);
 }
 
 .pagination__btn--active {
@@ -36,6 +36,11 @@
   color: #1a1412;
   border-color: #d4a056;
   font-weight: 700;
+}
+
+/* The hover rule above outranks this one, and its gold text vanishes on the gold button. */
+.pagination__btn--active:hover {
+  color: var(--flow-on-accent, #8b5e34);
 }
 
 .pagination__btn:disabled {

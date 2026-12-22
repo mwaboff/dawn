@@ -1,5 +1,6 @@
 import { Component, ChangeDetectionStrategy, input, output, computed } from '@angular/core';
 import { CardSkeleton } from '../../../../shared/components/card-skeleton/card-skeleton';
+import { EntitySkeleton } from '../../../../shared/components/entity-skeleton/entity-skeleton';
 import { CardError } from '../../../../shared/components/card-error/card-error';
 import { DaggerheartCard } from '../../../../shared/components/daggerheart-card/daggerheart-card';
 import { EntityCard } from '../../../../shared/components/entity-card/entity-card';
@@ -9,6 +10,7 @@ import { CardData } from '../../../../shared/components/daggerheart-card/daggerh
 import { EntityCardData } from '../../../../shared/components/entity-card/entity-card.model';
 import { cardDataToEntityCard } from '../../../../shared/mappers/card-data-to-entity-card.mapper';
 import { stanceTier, groupStancesByTier } from '../../../../shared/utils/stance-tier-group.utils';
+import { FlowStep, provideFlowStep } from '../../../../shared/models/flow-step.model';
 
 export const REQUIRED_STANCE_COUNT = 2;
 export const SELECTABLE_STANCE_TIER = 1;
@@ -29,12 +31,13 @@ export const SELECTABLE_STANCE_TIER = 1;
  */
 @Component({
   selector: 'app-martial-stance-selector',
-  imports: [CardSkeleton, CardError, DaggerheartCard, EntityCard, EntitySelectionGrid, CardSurfaceDirective],
+  imports: [CardSkeleton, EntitySkeleton, CardError, DaggerheartCard, EntityCard, EntitySelectionGrid, CardSurfaceDirective],
   templateUrl: './martial-stance-selector.html',
   styleUrl: './martial-stance-selector.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  providers: [provideFlowStep(() => MartialStanceSelector)],
 })
-export class MartialStanceSelector {
+export class MartialStanceSelector implements FlowStep {
   readonly cards = input<CardData[]>([]);
   readonly loading = input<boolean>(false);
   readonly error = input<boolean>(false);
@@ -48,6 +51,12 @@ export class MartialStanceSelector {
 
   readonly tierGroups = computed(() => groupStancesByTier(this.cards()));
   readonly selectionCount = computed(() => this.selectedCards().length);
+  readonly missing = computed<string | null>(() => {
+    const left = this.requiredCount - this.selectionCount();
+    if (left === 0) return null;
+    if (this.selectionCount() === 0) return `Choose ${left} martial stances to continue.`;
+    return `Choose ${left} more martial stance${left === 1 ? '' : 's'} to continue.`;
+  });
   readonly stanceAriaLabel = computed(() => `Choose ${this.requiredCount} martial stances`);
 
   entityCard(card: CardData): EntityCardData {
