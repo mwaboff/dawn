@@ -1,4 +1,4 @@
-<div class="trait-selector">
+<div class="trait-selector" [class.trait-selector--beta]="cardFormat() === 'beta'">
   <div class="stepper-grid">
     @for (trait of traits; track trait.key) {
       <div class="stepper-card" [class.stepper-card--assigned]="getAssignment(trait.key) !== null">

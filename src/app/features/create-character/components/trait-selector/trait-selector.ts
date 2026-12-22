@@ -1,5 +1,6 @@
 import { Component, signal, computed, output, input, effect, ChangeDetectionStrategy } from '@angular/core';
 
+import { FlowStep, provideFlowStep } from '../../../../shared/models/flow-step.model';
 import {
   TRAITS,
   TraitInfo,
@@ -15,10 +16,13 @@ import {
   templateUrl: './trait-selector.html',
   styleUrl: './trait-selector.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  providers: [provideFlowStep(() => TraitSelector)],
 })
-export class TraitSelector {
+export class TraitSelector implements FlowStep {
   readonly initialAssignments = input<TraitAssignments | null>(null);
   readonly selectedClassName = input<string | null>(null);
+  /** `'beta'` draws each trait like the badge on the character sheet, six in a row. */
+  readonly cardFormat = input<'classic' | 'beta'>('classic');
   readonly traitsChanged = output<TraitAssignments>();
 
   readonly traits: TraitInfo[] = TRAITS;
@@ -39,6 +43,13 @@ export class TraitSelector {
   readonly isComplete = computed(() =>
     Object.values(this.assignments()).every((v) => v !== null),
   );
+
+  readonly missing = computed<string | null>(() => {
+    const unassigned = this.traits.filter(trait => this.getAssignment(trait.key) === null);
+    if (unassigned.length === 0) return null;
+    if (unassigned.length === 1) return `Give ${unassigned[0].name} a value to continue.`;
+    return `Give ${unassigned.length === this.traits.length ? 'all' : 'the other'} ${unassigned.length} traits a value to continue.`;
+  });
 
   readonly suggestedAssignments = computed(() => suggestedTraitsFor(this.selectedClassName()));
 

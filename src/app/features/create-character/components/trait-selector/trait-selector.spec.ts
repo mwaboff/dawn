@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { TraitSelector } from './trait-selector';
+import { FLOW_STEP } from '../../../../shared/models/flow-step.model';
 import { SUGGESTED_TRAITS, TRAITS } from '../../models/trait.model';
 
 describe('TraitSelector', () => {
@@ -150,6 +151,25 @@ describe('TraitSelector', () => {
     });
   });
 
+  describe('missing', () => {
+    const missing = () => fixture.debugElement.injector.get(FLOW_STEP).missing();
+
+    it('counts the traits still without a value', () => {
+      expect(missing()).toBe('Give all 6 traits a value to continue.');
+
+      assignViaSelect('agility', '2');
+      expect(missing()).toBe('Give the other 5 traits a value to continue.');
+    });
+
+    it('names the last trait, then clears', () => {
+      assignAllTraits();
+      expect(missing()).toBeNull();
+
+      assignViaSelect('presence', '');
+      expect(missing()).toBe('Give Presence a value to continue.');
+    });
+  });
+
   describe('applySuggested', () => {
     function selectClass(name: string): void {
       fixture.componentRef.setInput('selectedClassName', name);
@@ -209,6 +229,15 @@ describe('TraitSelector', () => {
   });
 
   describe('rendering', () => {
+    it('should use the sheet badge look in beta only', () => {
+      const el = fixture.nativeElement as HTMLElement;
+      expect(el.querySelector('.trait-selector--beta')).toBeNull();
+
+      fixture.componentRef.setInput('cardFormat', 'beta');
+      fixture.detectChanges();
+      expect(el.querySelector('.trait-selector--beta')).toBeTruthy();
+    });
+
     it('should render the stepper grid', () => {
       const el = fixture.nativeElement as HTMLElement;
       expect(el.querySelector('.stepper-grid')).toBeTruthy();
