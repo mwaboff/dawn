@@ -112,6 +112,22 @@ export interface FeatureActionResponse {
   steps: FeatureActionStepResponse[];
 }
 
+/** A step as admins read and write it. Its ID is ignored when sent. */
+export interface AdminActionStep extends Omit<FeatureActionStepResponse, 'id'> {
+  id?: number;
+  text?: string;
+}
+
+/** An action as admins read and write it. Sent without an ID, it is added as a new one. */
+export interface AdminFeatureAction extends Omit<FeatureActionResponse, 'id' | 'synergyGate' | 'steps'> {
+  id?: number;
+  trigger?: string;
+  expiresOn?: string;
+  notes?: string;
+  synergyGate?: { domainId?: number; domain: string; minCount: number };
+  steps: AdminActionStep[];
+}
+
 /** What a character has saved for one action on one card. No entry means unused and off. */
 export interface FeatureActionState {
   cardId: number;
