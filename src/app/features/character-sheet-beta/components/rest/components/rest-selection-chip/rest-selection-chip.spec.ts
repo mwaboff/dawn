@@ -18,11 +18,11 @@ describe('RestSelectionChip', () => {
   });
 
   function choices(): HTMLButtonElement[] {
-    return Array.from(fixture.nativeElement.querySelectorAll('.rest-chip__choice'));
+    return Array.from(fixture.nativeElement.querySelectorAll('.flow-segmented__choice'));
   }
 
   it('should name the move', () => {
-    expect(fixture.nativeElement.querySelector('.rest-chip__name').textContent).toContain('Tend to Wounds');
+    expect(fixture.nativeElement.querySelector('.flow-tray__name').textContent).toContain('Tend to Wounds');
   });
 
   it('should offer self and ally for a targetable move', () => {

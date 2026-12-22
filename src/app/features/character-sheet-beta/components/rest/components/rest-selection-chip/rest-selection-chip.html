@@ -1,13 +1,13 @@
-<div class="rest-chip">
-  <span class="rest-chip__name">{{ definition().name }}</span>
+<div class="flow-tray__entry flow-tray__row">
+  <span class="flow-tray__name">{{ definition().name }}</span>
 
   @if (choices().length > 0) {
-    <span class="rest-chip__segmented" role="group" [attr.aria-label]="definition().name + ' option'">
+    <span class="flow-segmented" role="group" [attr.aria-label]="definition().name + ' option'">
       @for (choice of choices(); track choice.label) {
         <button
           type="button"
-          class="rest-chip__choice"
-          [class.rest-chip__choice--active]="choice.active"
+          class="flow-segmented__choice"
+          [class.flow-segmented__choice--active]="choice.active"
           [attr.aria-pressed]="choice.active"
           (click)="onChoose(choice.value)"
         >{{ choice.label }}</button>

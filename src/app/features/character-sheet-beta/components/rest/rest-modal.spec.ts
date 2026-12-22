@@ -60,7 +60,7 @@ describe('RestModal', () => {
   }
 
   function addFirstMove(): void {
-    fixture.nativeElement.querySelectorAll('.rest-catalogue__add')[0].click();
+    fixture.nativeElement.querySelectorAll('.flow-catalogue__add')[0].click();
     fixture.detectChanges();
   }
 
@@ -101,7 +101,7 @@ describe('RestModal', () => {
     fixture.detectChanges();
     chooseShortRest();
 
-    expect(fixture.nativeElement.querySelector('.rest-tray__count').textContent).toContain('0 of 2');
+    expect(fixture.nativeElement.querySelector('.flow-tray__count').textContent).toContain('0 of 2');
   });
 
   it('should emit an outcome built from the chosen moves', () => {
@@ -230,7 +230,7 @@ describe('RestModal', () => {
     fixture.nativeElement.querySelector('[aria-label="One more slot"]').click();
     fixture.detectChanges();
 
-    expect(fixture.nativeElement.querySelector('.rest-tray__count').textContent).toContain('0 of 3');
+    expect(fixture.nativeElement.querySelector('.flow-tray__count').textContent).toContain('0 of 3');
   });
 
   it('should drop a chosen move when the budget shrinks below it', () => {
@@ -243,7 +243,7 @@ describe('RestModal', () => {
     fixture.nativeElement.querySelector('[aria-label="One fewer slot"]').click();
     fixture.detectChanges();
 
-    expect(fixture.nativeElement.querySelector('.rest-tray__count').textContent).toContain('2 of 2');
+    expect(fixture.nativeElement.querySelector('.flow-tray__count').textContent).toContain('2 of 2');
   });
 
   it('should emit dismissal from Cancel', () => {
