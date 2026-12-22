@@ -125,6 +125,7 @@ describe('what the character can afford', () => {
   it.each([
     { name: 'Hope', step: spend('HOPE', 5), blocked: 'Needs 5 Hope' },
     { name: 'tokens', step: spend('TOKEN', 1), blocked: 'Needs 1 token' },
+    { name: 'the least a card allows', step: spend('HOPE', '5 or more Hope'), blocked: 'Needs 5 Hope' },
     { name: 'a chosen number of tokens', step: spend('TOKEN', 'any number of tokens'), blocked: 'Needs 1 token' },
     { name: 'Armor', step: spend('ARMOR_SLOT', 4), blocked: 'Needs 4 free Armor' },
     { name: 'enough Hope', step: spend('HOPE', 4), blocked: null },

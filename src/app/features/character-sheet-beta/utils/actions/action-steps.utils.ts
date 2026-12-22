@@ -61,6 +61,12 @@ export function amountMeaning(step: FeatureActionStepResponse): AmountMeaning | 
   return text ? readAmountText(text) : null;
 }
 
+/** The least the player can choose: 1, unless the card says otherwise. */
+export function leastAmount(step: FeatureActionStepResponse): number {
+  const meaning = amountMeaning(step);
+  return meaning?.kind === 'any' || meaning?.kind === 'trait' ? (meaning.least ?? 1) : 1;
+}
+
 /** The step's amount or number of dice, or null when the player or a roll decides it. */
 export function knownAmount(step: FeatureActionStepResponse, source: ActionSource, sheet: ActionSheet): number | null {
   const meaning = amountMeaning(step);

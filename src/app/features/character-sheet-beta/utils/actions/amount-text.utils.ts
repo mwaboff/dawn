@@ -6,7 +6,7 @@ import { DiceSelection, DiceType } from '../../../../shared/models/dice-roller.m
  * number, only without a helpful suggestion.
  */
 export type AmountMeaning =
-  | { readonly kind: 'any'; readonly limit?: number }
+  | { readonly kind: 'any'; readonly least?: number; readonly limit?: number }
   | {
     readonly kind: 'trait';
     readonly trait: WeaponTrait | 'SPELLCAST';
@@ -26,18 +26,20 @@ export type AmountMeaning =
 
 const DICE = /^(\d*)(d\d+)$/i;
 const LIMIT = /^up to (\d+)/i;
-const MINIMUM = /\bminimum (\d+)/i;
+const MINIMUM = /\bminimum (\d+)|^(\d+) or more\b/i;
 const TRAIT = /\b(spellcast|agility|strength|finesse|instinct|presence|knowledge)\b/i;
 const DOMAIN_CARDS = /.*\bnumber of (.+) domain cards/i;
-const SPENT = /\b(hope|stress|tokens?)( you)? (spent|marked|transferred)\b|\bequal number\b/i;
+const SPENT =
+  /\b(hope|stress|tokens?)( you)? (spent|marked|transferred)\b|\bequal number\b|\bthat (many|number of) d\d/i;
 
 export function readAmountText(text: string): AmountMeaning {
   const [, count, die] = DICE.exec(text) ?? [];
   if (die) return { kind: 'dice', dice: { type: die.toLowerCase() as DiceType, count: Number(count || 1) } };
 
+  const [, minimum, orMore] = MINIMUM.exec(text) ?? [];
+  const least = minimum ?? orMore;
   const trait = TRAIT.exec(text)?.[1];
   if (trait) {
-    const least = MINIMUM.exec(text)?.[1];
     return {
       kind: 'trait',
       trait: trait.toUpperCase() as WeaponTrait | 'SPELLCAST',
@@ -51,6 +53,7 @@ export function readAmountText(text: string): AmountMeaning {
 
   const limit = LIMIT.exec(text)?.[1];
   if (limit) return { kind: 'any', limit: Number(limit) };
+  if (least) return { kind: 'any', least: Number(least) };
 
   if (/\bthe result\b/i.test(text)) return { kind: 'rollTotal' };
   if (/\bdice on this card\b/i.test(text)) return { kind: 'cardTokens' };

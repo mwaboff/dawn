@@ -18,6 +18,7 @@ import {
   isPayment,
   isResourceStep,
   knownAmount,
+  leastAmount,
 } from './action-steps.utils';
 import { savedState, stateUpdate, tokensUpdate } from './action-state.utils';
 import { PoolLevels, levelsOf, pay, restore } from './pool.utils';
@@ -145,7 +146,7 @@ function amountOf(
   choice: PressChoice,
 ): number {
   return knownAmount(step, source, sheet)
-    ?? (button.needsRollTotal ? (choice.rollTotal ?? 0) : (choice.amount ?? 1));
+    ?? (button.needsRollTotal ? (choice.rollTotal ?? 0) : (choice.amount ?? leastAmount(step)));
 }
 
 /** Only the values that moved. Restating the others could overwrite something saved meanwhile. */

@@ -42,6 +42,11 @@ describe('amountQuestion', () => {
     expect(ask([step], {}, { tokens: 2 })).toMatchObject({ min: 1, max, suggested, available });
   });
 
+  it('starts at the least the card allows', () => {
+    expect(ask([spend('STRESS', '2 or more Stress')])).toMatchObject({ min: 2, max: 4, suggested: 2 });
+    expect(ask([spend('STRESS', '2 or more Stress')], { stressMarked: 5 })).toBeNull();
+  });
+
   it('offers the number just chosen again where the text refers to it', () => {
     expect(ask([dice('the Stress marked')], {}, { lastAmount: 3 }))
       .toMatchObject({ suggested: 3, available: 'You just chose 3' });

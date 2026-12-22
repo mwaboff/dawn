@@ -49,6 +49,12 @@ describe('pressUpdate', () => {
     expect(update).toEqual({ hitPointMarked: 4 });
   });
 
+  it('takes the least the card allows when too little Stress is free to choose', () => {
+    const { update } = press(action([spend('STRESS', '2 or more Stress')]), { stats: { stressMarked: 5 } });
+
+    expect(update).toEqual({ stressMarked: 6, hitPointMarked: 4 });
+  });
+
   it('carries the chosen amount into the second half of the press', () => {
     const swap = action([spend('STRESS', 'any number of Stress'), gain('HOPE', 'a Hope for each Stress marked')]);
 

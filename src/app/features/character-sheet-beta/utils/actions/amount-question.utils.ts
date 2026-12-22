@@ -1,6 +1,6 @@
 import { FeatureActionStepResponse } from '../../../../shared/models/feature-action-api.model';
 import { ActionSheet, ActionSource, AmountQuestion } from '../../models/card-action.model';
-import { ButtonSteps, amountMeaning, isPayment, isResourceStep } from './action-steps.utils';
+import { ButtonSteps, amountMeaning, isPayment, isResourceStep, leastAmount } from './action-steps.utils';
 import { availableText, chosenText } from './action-text.utils';
 import { AmountMeaning } from './amount-text.utils';
 import { countDomain } from './loadout.utils';
@@ -13,14 +13,15 @@ const MOST_OFFERED = 12;
 export function amountQuestion(steps: ButtonSteps, source: ActionSource, sheet: ActionSheet): AmountQuestion | null {
   const [step] = steps;
   const meaning = askedMeaning(step);
+  const min = leastAmount(step);
   const max = mostToChoose(step, source, sheet);
-  if (!meaning || !max) return null;
+  if (!meaning || max === null || max < min) return null;
 
   const value = referredValue(meaning, source, sheet);
   return {
-    min: 1,
+    min,
     max,
-    suggested: Math.min(max, Math.max(1, value ?? 1)),
+    suggested: Math.min(max, Math.max(min, value ?? min)),
     available: availableText(step, meaning, value, amountHeld(step, source, sheet)),
     confirmLabel: amount => chosenText(steps, amount),
   };

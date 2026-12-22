@@ -17,6 +17,7 @@ import {
   isPayment,
   isResourceStep,
   knownAmount,
+  leastAmount,
 } from './action-steps.utils';
 import { buttonText, needsText, nothingToRestoreText, usedUpText, usesText } from './action-text.utils';
 import { amountQuestion, comesToNothingText, mostToChoose } from './amount-question.utils';
@@ -134,9 +135,9 @@ function marksUseAt(action: FeatureActionResponse, buttons: ButtonSteps[], index
   return opensAt(buttons, roll + 1, index);
 }
 
-/** The least a press takes. A chosen amount and the tokens on a card start at 1. */
+/** The least a press takes. Spending every token on a card takes at least 1. */
 function leastNeeded(step: ResourceStep, source: ActionSource, sheet: ActionSheet): number {
-  return Math.max(1, knownAmount(step, source, sheet) ?? 1);
+  return Math.max(1, knownAmount(step, source, sheet) ?? leastAmount(step));
 }
 
 function needsHitPoint(step: ResourceStep, source: ActionSource, sheet: ActionSheet): boolean {
