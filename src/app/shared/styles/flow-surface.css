@@ -88,12 +88,30 @@
   --tab-font-size: 0.875rem;
 }
 
-/* A card's preview is cut at a fixed height, so the cut can land halfway through a cost tag. The fade
-   is solid over its last 1.4rem here, which hides whatever row the edge runs through. Set from the
-   page, with the type selector to outrank the component's own rule, so `EntityCard` is unchanged
-   everywhere else. */
+/* Cards on a flow page. These overrides use the type selector to outrank `EntityCard`'s own rules, so
+   the card is unchanged everywhere else.
+
+   A player chooses between these cards by reading them, so the preview is tall enough for nearly all
+   of them (a domain card's cost included), and an opened card shows everything instead of scrolling
+   inside the page. Class cards are three times that height, so some are still cut. A fade alone made
+   those look finished, so the end of the preview says there is more. */
+.flow--sheet app-entity-card .entity-card__clip { max-height: 28rem; }
+.flow--sheet app-entity-card .entity-card__clip--expanded { max-height: none; }
+
 .flow--sheet app-entity-card .entity-card__fade {
-  background: linear-gradient(to bottom, transparent, var(--color-card-face) 1.1rem);
+  display: flex;
+  align-items: flex-end;
+  height: 4.5rem;
+  padding: 0 var(--space-7) var(--space-4);
+  background: linear-gradient(to bottom, transparent, var(--color-card-face) 2.25rem);
+}
+
+.flow--sheet app-entity-card .entity-card__fade::after {
+  content: 'Open the card to read the rest.';
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  font-style: italic;
+  color: var(--color-card-ink-soft);
 }
 
 /* `nowrap` let "Very Close" run past the edge of a phone-width card. Closer stats make it fit, and
