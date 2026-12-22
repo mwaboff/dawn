@@ -1,6 +1,6 @@
 import { WeaponTrait } from '../../../../shared/models/weapon-api.model';
 import { CharacterSheetView, DomainCardSummary } from '../../../character-sheet/models/character-sheet-view.model';
-import { resolveSpellcastTrait } from '../../../character-sheet/utils/spellcast-trait.utils';
+import { highestSpellcastTrait } from '../../../character-sheet/utils/spellcast-trait.utils';
 import { RestStateSources } from '../../components/rest/utils/rest-state.mapper';
 import { ActionSheet, ActionSource, AttackTrait } from '../../models/card-action.model';
 
@@ -32,7 +32,7 @@ export function toActionSheet(sources: ActionSheetSources): ActionSheet | null {
     armorEquipped: view.activeArmor !== null,
     proficiency: view.proficiency.modified,
     traits: traitValues(view),
-    spellcastTrait: resolveSpellcastTrait(raw, view).value,
+    spellcastTrait: highestSpellcastTrait(raw, view),
     attackTraits: attackTraits(view),
     loadoutDomains: domainsOf(view.equippedDomainCards),
     vaultDomains: domainsOf(view.vaultDomainCards),

@@ -61,6 +61,13 @@ describe('toActionSheet', () => {
     });
   });
 
+  it('takes the higher of two Spellcast traits', () => {
+    const spellcasting = (trait: string) => ({ id: 1, name: 'Example', spellcastingTrait: { trait } });
+    const raw = { subclassCards: [spellcasting('PRESENCE'), spellcasting('AGILITY')] } as CharacterSheetResponse;
+
+    expect(toActionSheet({ ...sources(), raw })?.spellcastTrait).toBe(3);
+  });
+
   it('offers the trait of each equipped weapon', () => {
     const sheet = toActionSheet(sources({
       activePrimaryWeapon: weapon('Oak Club', 'Strength'),

@@ -37,7 +37,7 @@ export interface ActionSheet {
   readonly armorEquipped: boolean;
   readonly proficiency: number;
   readonly traits: Readonly<Record<WeaponTrait, number>>;
-  /** Null when no subclass card names one. */
+  /** The higher one when the character has two. Null when no subclass card names one. */
   readonly spellcastTrait: number | null;
   /** What an attack can roll with: one entry per equipped weapon. */
   readonly attackTraits: readonly AttackTrait[];
