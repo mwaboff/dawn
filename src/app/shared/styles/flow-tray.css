@@ -240,11 +240,11 @@
 }
 
 /* While the multiclass domain chooser is pinned above the footer, keeps whatever the keyboard reaches
-   clear of the navbar above and of the two of them below, at their tallest. On the page itself,
-   because browsers ignore `scroll-margin` on a control that already counts as on screen, and as a
-   plain length, because `--flow-footer-height` is set further down the page than this. */
+   clear of the navbar above and of the two of them below. 9rem is the chooser at its tallest, on the
+   narrowest phones, plus a margin. On the page itself, because browsers ignore `scroll-margin` on a
+   control that already counts as on screen. */
 html:has(.domain-choice--bar) {
-  scroll-padding-block: calc(var(--nav-height) + 1rem) 15rem;
+  scroll-padding-block: calc(var(--nav-height) + 1rem) calc(var(--flow-footer-height) + 9rem);
 }
 
 /* The chooser sits inside that strip, so for it the padding is off: choosing a domain would otherwise
