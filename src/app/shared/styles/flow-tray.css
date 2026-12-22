@@ -240,9 +240,15 @@
 }
 
 /* While the multiclass domain chooser is pinned above the footer, keeps whatever the keyboard reaches
-   clear of it and of the navbar. On the page itself, because browsers ignore `scroll-margin` on a
-   control that already counts as on screen. Off while the player is in the chooser, which sits inside
-   the padded strip: choosing a domain would otherwise scroll the list behind it. */
-html:has(.domain-choice--bar):not(:has(.domain-choice--bar:is(:hover, :focus-within))) {
-  scroll-padding-block: calc(var(--nav-height) + 1rem) calc(var(--flow-footer-height, 0px) + 7rem);
+   clear of the navbar above and of the two of them below, at their tallest. On the page itself,
+   because browsers ignore `scroll-margin` on a control that already counts as on screen, and as a
+   plain length, because `--flow-footer-height` is set further down the page than this. */
+html:has(.domain-choice--bar) {
+  scroll-padding-block: calc(var(--nav-height) + 1rem) 15rem;
+}
+
+/* The chooser sits inside that strip, so for it the padding is off: choosing a domain would otherwise
+   scroll the list behind it. */
+html:has(.domain-choice--bar:is(:active, :focus-within)) {
+  scroll-padding-block: 0;
 }

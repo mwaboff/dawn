@@ -9,6 +9,7 @@ import { CardData } from '../../../../shared/components/daggerheart-card/daggerh
 import { DomainService } from '../../../../shared/services/domain.service';
 import { PreferencesService } from '../../../../core/services/preferences.service';
 import { FlowStep, provideFlowStep } from '../../../../shared/models/flow-step.model';
+import { pickPrompt } from '../../../../shared/utils/flow-steps.utils';
 import { focusAfterRender } from '../../../../shared/utils/focus.utils';
 import { NewCardEntry } from '../new-card-entry/new-card-entry';
 import { OwnedCardOptions } from '../owned-card-options/owned-card-options';
@@ -92,12 +93,8 @@ export class DomainCardStep implements OnInit, FlowStep {
   );
 
   readonly missing = computed(() => {
-    const left = this.emptySlots().length;
-    if (left > 0) {
-      const more = this.selectionCount() > 0;
-      const count = left === 1 ? (more ? 'one more' : 'a') : `${left}${more ? ' more' : ''}`;
-      return `Choose ${count} domain card${left === 1 ? '' : 's'} to continue.`;
-    }
+    const prompt = pickPrompt('Choose', this.selectionCount(), this.maxSelections(), 'domain card');
+    if (prompt) return prompt;
     if (this.picksBreakCap()) return 'Swap one of your new cards for a lower-level one to continue.';
     const fit = this.fitFor(this.equippedNewIds().length);
     if (fit === 'too-many') return 'Send one of your new cards to the vault to continue.';

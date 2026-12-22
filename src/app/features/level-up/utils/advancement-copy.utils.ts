@@ -1,4 +1,5 @@
 import { CharacterSheetView } from '../../character-sheet/models/character-sheet-view.model';
+import { pickPrompt } from '../../../shared/utils/flow-steps.utils';
 import { formatComboDie, stepComboDie } from '../../character-sheet/utils/combo-die.utils';
 import { AdvancementChoice, AdvancementType, AvailableAdvancement } from '../models/level-up-api.model';
 import {
@@ -6,8 +7,10 @@ import {
   areAdvancementsComplete,
   canAddAdvancement,
   countOfType,
+  EXPERIENCES_PER_BOOST,
   isChoiceConfigured,
   slotsUsed,
+  TRAITS_PER_BOOST,
 } from './advancement-selection.utils';
 
 const LABELS: Record<AdvancementType, string> = {
@@ -84,25 +87,27 @@ export function missingAdvancement(
   if (areAdvancementsComplete(choices, available)) return null;
 
   const unfinished = choices.find(c => !isChoiceConfigured(c));
-  if (unfinished) return `${configurePrompt(unfinished)} to continue.`;
-
   const used = slotsUsed(choices, available);
-  if (used === 0) return 'Choose your advancements to continue.';
-  if (used < ADVANCEMENT_SLOTS) return 'Choose one more advancement to continue.';
-  return 'Change your advancements to continue.';
+  // One option can fill both slots, so the first prompt gives no number.
+  const prompt = unfinished ? configurePrompt(unfinished)
+    : used === 0 ? 'Choose your advancements to continue.'
+    : pickPrompt('Choose', used, ADVANCEMENT_SLOTS, 'advancement');
+  return prompt ?? 'Change your advancements to continue.';
 }
 
-function configurePrompt(choice: AdvancementChoice): string {
+function configurePrompt(choice: AdvancementChoice): string | null {
   switch (choice.type) {
     case 'BOOST_TRAITS':
-      return choice.traits?.length ? 'Choose one more trait to boost' : 'Choose two traits to boost';
+      return pickPrompt('Choose', choice.traits?.length ?? 0, TRAITS_PER_BOOST, 'trait');
     case 'BOOST_EXPERIENCES':
-      return choice.experienceIds?.length || choice.boostNewExperience
-        ? 'Choose one more Experience to boost'
-        : 'Choose two Experiences to boost';
+      return pickPrompt(
+        'Choose', (choice.experienceIds?.length ?? 0) + (choice.boostNewExperience ? 1 : 0), EXPERIENCES_PER_BOOST, 'Experience',
+      );
     case 'UPGRADE_SUBCLASS':
-      return 'Choose your subclass upgrade';
+      return 'Choose your subclass upgrade to continue.';
     default:
-      return choice.subclassCardId == null ? 'Choose a subclass from a new class' : 'Choose a domain from your new class';
+      return choice.subclassCardId == null
+        ? 'Choose your new class to continue.'
+        : 'Choose your new domain to continue.';
   }
 }

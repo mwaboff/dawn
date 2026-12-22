@@ -906,8 +906,8 @@ describe('AdvancementsStep in the beta layout', () => {
 
   it.each<[AdvancementChoice[], string | null]>([
     [[], 'Choose your advancements to continue.'],
-    [[{ type: 'GAIN_HP' }], 'Choose one more advancement to continue.'],
-    [[{ type: 'MULTICLASS', subclassCardId: 7 }], 'Choose a domain from your new class to continue.'],
+    [[{ type: 'GAIN_HP' }], 'Choose 1 more advancement to continue.'],
+    [[{ type: 'MULTICLASS', subclassCardId: 7 }], 'Choose your new domain to continue.'],
     [[{ type: 'GAIN_HP' }, { type: 'GAIN_STRESS' }], null],
   ])('says what is missing from %o', (choices, expected) => {
     create(choices);

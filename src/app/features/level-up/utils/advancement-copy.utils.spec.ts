@@ -67,9 +67,9 @@ describe('addBlockedReason', () => {
 describe('missingAdvancement', () => {
   it.each<[string, AdvancementChoice[], string | null]>([
     ['nothing chosen', [], 'Choose your advancements to continue.'],
-    ['one slot open', [{ type: 'GAIN_HP' }], 'Choose one more advancement to continue.'],
-    ['a multiclass with no card', [{ type: 'MULTICLASS' }], 'Choose a subclass from a new class to continue.'],
-    ['a multiclass with no domain', [{ type: 'MULTICLASS', subclassCardId: 5 }], 'Choose a domain from your new class to continue.'],
+    ['one slot open', [{ type: 'GAIN_HP' }], 'Choose 1 more advancement to continue.'],
+    ['a multiclass with no card', [{ type: 'MULTICLASS' }], 'Choose your new class to continue.'],
+    ['a multiclass with no domain', [{ type: 'MULTICLASS', subclassCardId: 5 }], 'Choose your new domain to continue.'],
     ['an upgrade with no card', [{ type: 'UPGRADE_SUBCLASS' }, { type: 'GAIN_HP' }], 'Choose your subclass upgrade to continue.'],
     ['two finished picks', [{ type: 'GAIN_HP' }, { type: 'BOOST_EVASION' }], null],
     ['a finished multiclass', [{ type: 'MULTICLASS', subclassCardId: 5, multiclassDomainId: 3 }], null],
@@ -78,10 +78,10 @@ describe('missingAdvancement', () => {
   });
 
   it.each<[AdvancementChoice, string]>([
-    [{ type: 'BOOST_TRAITS' }, 'Choose two traits to boost to continue.'],
-    [{ type: 'BOOST_TRAITS', traits: ['AGILITY'] }, 'Choose one more trait to boost to continue.'],
-    [{ type: 'BOOST_EXPERIENCES' }, 'Choose two Experiences to boost to continue.'],
-    [{ type: 'BOOST_EXPERIENCES', boostNewExperience: true }, 'Choose one more Experience to boost to continue.'],
+    [{ type: 'BOOST_TRAITS' }, 'Choose 2 traits to continue.'],
+    [{ type: 'BOOST_TRAITS', traits: ['AGILITY'] }, 'Choose 1 more trait to continue.'],
+    [{ type: 'BOOST_EXPERIENCES' }, 'Choose 2 Experiences to continue.'],
+    [{ type: 'BOOST_EXPERIENCES', boostNewExperience: true }, 'Choose 1 more Experience to continue.'],
   ])('counts what is left of %o', (choice, expected) => {
     expect(missingAdvancement([choice], [option('BOOST_TRAITS'), option('BOOST_EXPERIENCES')])).toBe(expected);
   });

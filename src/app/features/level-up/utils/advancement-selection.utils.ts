@@ -3,8 +3,8 @@ import { AdvancementChoice, AdvancementType, AvailableAdvancement } from '../mod
 /** Every level-up spends exactly this many advancement slots. */
 export const ADVANCEMENT_SLOTS = 2;
 
-const TRAITS_PER_BOOST = 2;
-const EXPERIENCES_PER_BOOST = 2;
+export const TRAITS_PER_BOOST = 2;
+export const EXPERIENCES_PER_BOOST = 2;
 
 export function countOfType(choices: readonly AdvancementChoice[], type: AdvancementType): number {
   return choices.filter(c => c.type === type).length;

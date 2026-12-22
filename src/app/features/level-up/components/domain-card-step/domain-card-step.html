@@ -36,7 +36,7 @@
       }
       @for (slot of emptySlots(); track slot) {
         <p class="flow-tray__hollow" aria-hidden="true">
-          {{ selectionCount() > 0 ? 'Choose one more domain card' : 'Choose a domain card' }}
+          {{ selectionCount() > 0 ? 'Choose another domain card' : 'Choose a domain card' }}
         </p>
       }
       @if (needsUnequip()) {
