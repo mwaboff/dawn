@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router, provideRouter } from '@angular/router';
-import { of, Subject, throwError } from 'rxjs';
+import { HttpErrorResponse } from '@angular/common/http';
+import { defer, of, Subject, throwError } from 'rxjs';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { LevelUp } from './level-up';
 import { CharacterSheetService } from '../../core/services/character-sheet.service';
@@ -208,6 +209,7 @@ describe('LevelUp', () => {
     undoLevelUp: ReturnType<typeof vi.fn>;
     updateCharacterSheet: ReturnType<typeof vi.fn>;
     createExperience: ReturnType<typeof vi.fn>;
+    deleteExperience: ReturnType<typeof vi.fn>;
   };
   let mockAuthService: { user: ReturnType<typeof vi.fn> };
   let mockSubclassService: { getCachedCardResponseById: ReturnType<typeof vi.fn> };
@@ -215,6 +217,7 @@ describe('LevelUp', () => {
   let mockCompanionService: {
     getCompanions: ReturnType<typeof vi.fn>;
     createCompanion: ReturnType<typeof vi.fn>;
+    updateCompanion: ReturnType<typeof vi.fn>;
   };
   let mockRouter: Router;
 
@@ -232,6 +235,7 @@ describe('LevelUp', () => {
       undoLevelUp: vi.fn().mockReturnValue(of(makeSheetResponse({ level: 3 }))),
       updateCharacterSheet: vi.fn().mockReturnValue(of(makeSheetResponse())),
       createExperience: vi.fn().mockReturnValue(of({ id: 300, description: 'x', modifier: 2 })),
+      deleteExperience: vi.fn().mockReturnValue(of(undefined)),
     };
     mockAuthService = {
       user: vi.fn().mockReturnValue({ id: 1, username: 'test', email: 'test@test.com', role: 'USER', createdAt: '', lastModifiedAt: '' }),
@@ -245,6 +249,7 @@ describe('LevelUp', () => {
     mockCompanionService = {
       getCompanions: vi.fn().mockReturnValue(of(activeCompanions)),
       createCompanion: vi.fn().mockReturnValue(of(makeCompanionResponse({ id: 999 }))),
+      updateCompanion: vi.fn().mockReturnValue(of(makeCompanionResponse({ id: 999 }))),
     };
     TestBed.configureTestingModule({
       imports: [LevelUp],
@@ -1456,6 +1461,159 @@ describe('LevelUp', () => {
       expect(mockCompanionService.createCompanion).toHaveBeenCalledTimes(1);
       const submitted = mockCharacterSheetService.levelUp.mock.calls[1][1];
       expect(submitted.newCompanionId).toBe(999);
+    });
+
+    describe('retrying after a failure', () => {
+      const down = () => throwError(() => new Error('server error'));
+      let failingExperiences: Set<string>;
+      let sentExperiences: string[];
+
+      function draftCompanion(name: string, experiences: string[], description?: string): void {
+        component.onCompanionSelectionChanged({
+          mode: 'create',
+          draft: {
+            payload: { characterSheetId: 1, name, description, attackName: 'Bite', attackRange: 'MELEE', damageDice: 'D6' },
+            experiences: experiences.map(e => ({ name: e, modifier: 2 })),
+          },
+        });
+      }
+
+      beforeEach(() => {
+        createComponent('1');
+        fixture.detectChanges();
+        failingExperiences = new Set();
+        sentExperiences = [];
+        let nextId = 300;
+        mockCharacterSheetService.createExperience.mockImplementation(({ description }: { description: string }) => defer(() => {
+          sentExperiences.push(description);
+          return failingExperiences.has(description) ? down() : of({ id: nextId++, description, modifier: 2 });
+        }));
+        component.onExperienceDescriptionChanged('Defeated the dragon');
+        component.onAdvancementsChanged([{ type: 'GAIN_HP' }, { type: 'GAIN_STRESS' }]);
+        component.onDomainCardsSelected([{ id: 50, name: 'Test', description: '', cardType: 'domain', metadata: { domainId: 1, level: 1 } }]);
+      });
+
+      it('updates the created companion to match a draft edited after the level-up failed', () => {
+        mockCharacterSheetService.levelUp.mockReturnValueOnce(down());
+        draftCompanion('Ash', [], 'A grey wolf');
+        component.onSubmit();
+
+        draftCompanion('Birch', []);
+        component.onSubmit();
+
+        expect(mockCompanionService.createCompanion).toHaveBeenCalledTimes(1);
+        expect(mockCompanionService.updateCompanion).toHaveBeenCalledExactlyOnceWith(999, {
+          name: 'Birch', description: '', evasion: 10, attackName: 'Bite', attackRange: 'MELEE', damageDice: 'D6', stressMax: 3,
+        });
+        expect(mockCharacterSheetService.levelUp.mock.calls[1][1].newCompanionId).toBe(999);
+      });
+
+      it('does not level up when updating the companion fails', () => {
+        mockCharacterSheetService.levelUp.mockReturnValueOnce(down());
+        mockCompanionService.updateCompanion.mockReturnValueOnce(down());
+        draftCompanion('Ash', []);
+        component.onSubmit();
+        draftCompanion('Birch', []);
+        component.onSubmit();
+        expect(mockCharacterSheetService.levelUp).toHaveBeenCalledTimes(1);
+
+        component.onSubmit();
+
+        expect(mockCompanionService.updateCompanion).toHaveBeenCalledTimes(2);
+        expect(mockCharacterSheetService.levelUp).toHaveBeenCalledTimes(2);
+      });
+
+      it('leaves an unchanged companion and its Experiences alone', () => {
+        mockCharacterSheetService.levelUp.mockReturnValueOnce(down());
+        draftCompanion('Ash', ['Loyal', 'Brave']);
+        component.onSubmit();
+        component.onSubmit();
+
+        expect(mockCompanionService.updateCompanion).not.toHaveBeenCalled();
+        expect(sentExperiences).toEqual(['Loyal', 'Brave']);
+      });
+
+      it('saves only the Experiences still missing', () => {
+        failingExperiences.add('Brave');
+        draftCompanion('Ash', ['Loyal', 'Brave']);
+        component.onSubmit();
+        expect(mockCharacterSheetService.levelUp).not.toHaveBeenCalled();
+        expect(component.submitError()).toContain('companion');
+
+        failingExperiences.clear();
+        component.onSubmit();
+
+        expect(sentExperiences).toEqual(['Loyal', 'Brave', 'Brave']);
+        expect(mockCharacterSheetService.levelUp).toHaveBeenCalledTimes(1);
+      });
+
+      it('saves a repeated Experience as many times as it was drafted', () => {
+        mockCharacterSheetService.levelUp.mockReturnValueOnce(down());
+        draftCompanion('Ash', ['Loyal']);
+        component.onSubmit();
+        draftCompanion('Ash', ['Loyal', 'Loyal']);
+        component.onSubmit();
+
+        expect(sentExperiences).toEqual(['Loyal', 'Loyal']);
+        expect(mockCharacterSheetService.deleteExperience).not.toHaveBeenCalled();
+      });
+
+      it('replaces saved Experiences that a later edit removed', () => {
+        failingExperiences.add('Brave');
+        draftCompanion('Ash', ['Loyal', 'Swift', 'Brave']);
+        component.onSubmit();
+
+        draftCompanion('Birch', ['Swift', 'Fierce']);
+        component.onSubmit();
+
+        expect(mockCompanionService.createCompanion).toHaveBeenCalledTimes(1);
+        expect(mockCompanionService.updateCompanion).toHaveBeenCalledTimes(1);
+        expect(mockCharacterSheetService.deleteExperience).toHaveBeenCalledExactlyOnceWith(300);
+        expect(sentExperiences).toEqual(['Loyal', 'Swift', 'Brave', 'Fierce']);
+        expect(mockCharacterSheetService.levelUp).toHaveBeenCalledTimes(1);
+      });
+
+      it('carries on when an Experience to remove is already gone', () => {
+        mockCharacterSheetService.levelUp.mockReturnValueOnce(down());
+        mockCharacterSheetService.deleteExperience.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 404 })));
+        draftCompanion('Ash', ['Loyal']);
+        component.onSubmit();
+
+        draftCompanion('Ash', ['Fierce']);
+        component.onSubmit();
+
+        expect(sentExperiences).toEqual(['Loyal', 'Fierce']);
+        expect(mockCharacterSheetService.levelUp).toHaveBeenCalledTimes(2);
+      });
+
+      it('does not level up when removing an Experience fails for any other reason', () => {
+        mockCharacterSheetService.levelUp.mockReturnValueOnce(down());
+        mockCharacterSheetService.deleteExperience.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
+        draftCompanion('Ash', ['Loyal']);
+        component.onSubmit();
+
+        draftCompanion('Ash', ['Fierce']);
+        component.onSubmit();
+
+        expect(sentExperiences).toEqual(['Loyal']);
+        expect(mockCharacterSheetService.levelUp).toHaveBeenCalledTimes(1);
+        expect(component.submitError()).toContain('companion');
+      });
+
+      it('does not repeat an Experience removal that already went through', () => {
+        mockCharacterSheetService.levelUp.mockReturnValueOnce(down());
+        draftCompanion('Ash', ['Loyal']);
+        component.onSubmit();
+        failingExperiences.add('Fierce');
+        draftCompanion('Ash', ['Fierce']);
+        component.onSubmit();
+
+        failingExperiences.clear();
+        component.onSubmit();
+
+        expect(mockCharacterSheetService.deleteExperience).toHaveBeenCalledTimes(1);
+        expect(mockCharacterSheetService.levelUp).toHaveBeenCalledTimes(2);
+      });
     });
   });
 });
