@@ -235,6 +235,18 @@ describe('MartialStanceStep', () => {
       expect(fixture.nativeElement.textContent).toContain('Locked');
     });
 
+    it('outlines a newly chosen stance, but not one the character already knows', () => {
+      setUp({ maxTier: 2, knownStanceIds: [1], selectedStanceIds: [5] });
+      const outlined = [...fixture.nativeElement.querySelectorAll('.stance-card--selected')];
+      expect(outlined.map(card => card.querySelector('.entity-card__name').textContent.trim())).toEqual(['Relentless']);
+    });
+
+    it('does not promise a later tier: the first two stances are Tier 1 at any level', () => {
+      setUp({ maxTier: 1, requiredCount: 2 });
+      expect(fixture.nativeElement.textContent).toContain('Not available for this choice.');
+      expect(fixture.nativeElement.textContent).not.toContain('higher tier');
+    });
+
     it('renders a Select control for a selectable, unknown stance', () => {
       setUp({ maxTier: 2 });
       const button = fixture.nativeElement.querySelector('button[aria-label="Select Relentless"]');

@@ -18,11 +18,12 @@
         <div class="stance-tier-group">
           <h3 class="stance-tier-group__heading">Tier {{ group.tier }}</h3>
           @if (group.tier > maxTier()) {
-            <p class="stance-tier-group__hint">Unlocked at a higher tier</p>
+            <p class="stance-tier-group__hint">Not available for this choice.</p>
           }
           <div class="entity-stance-grid">
             @for (card of group.stances; track card.id) {
-              <app-entity-card [card]="entityCard(card)" [muted]="isKnown(card) || !isSelectable(card)">
+              <app-entity-card [card]="entityCard(card)" [muted]="isKnown(card) || !isSelectable(card)"
+                [class.stance-card--selected]="isSelected(card) && !isKnown(card)">
                 <div card-controls class="card-action-row">
                   <button
                     type="button"

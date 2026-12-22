@@ -84,5 +84,13 @@
   display: grid;
   grid-template-columns: 1fr;
   gap: var(--space-8);
+  /* Room under the tier heading for the outline below. */
+  margin-top: var(--space-3);
+}
+
+/* The outline `EntitySelectionGrid` gives a chosen card. */
+.stance-card--selected {
+  outline: 2px solid var(--flow-accent-ink);
+  outline-offset: 3px;
 }
 
