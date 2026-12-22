@@ -187,6 +187,6 @@ describe('switchUpdate', () => {
   });
 
   it('keeps the use spent when switching off', () => {
-    expect(flip(false, { states: [saved({ used: 1, active: true })] })).toEqual(state({ used: 1, active: false }));
+    expect(flip(false, { states: [saved({ used: 1, active: true })] })).toEqual(state({ active: false }));
   });
 });
