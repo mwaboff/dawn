@@ -15,6 +15,9 @@ export const positiveValidator: ValidatorFn = (control) => {
   return null;
 };
 
+const integerValidator: ValidatorFn = (control) =>
+  control.value === null || control.value === '' || Number.isInteger(Number(control.value)) ? null : { integer: true };
+
 function buildValidators(field: FieldDef): ValidatorFn[] {
   const validators: ValidatorFn[] = [];
 
@@ -33,6 +36,9 @@ function buildValidators(field: FieldDef): ValidatorFn[] {
   if (field.positive) {
     validators.push(positiveValidator);
   }
+  if (field.integer) {
+    validators.push(integerValidator);
+  }
   if (field.kind === 'url') {
     validators.push(Validators.pattern(URL_REGEX));
   }
@@ -40,11 +46,11 @@ function buildValidators(field: FieldDef): ValidatorFn[] {
   return validators;
 }
 
-function getAllFields(schema: EntityFormSchema): FieldDef[] {
+export function getAllFields(schema: EntityFormSchema): FieldDef[] {
   return schema.sections.flatMap(section => section.fields);
 }
 
-function fieldPath(field: FieldDef): string[] {
+export function fieldPath(field: FieldDef): string[] {
   return field.path ?? [field.name];
 }
 
@@ -146,6 +152,34 @@ export function buildPayloadFromSchema(
     }
   }
 
+  return payload;
+}
+
+/** Disables the fields their `showWhen` hides, which leaves them out of validation and the payload. */
+export function disableHiddenFields(schema: EntityFormSchema, form: FormGroup): void {
+  const values = form.getRawValue();
+  for (const { name, showWhen } of getAllFields(schema)) {
+    if (!showWhen) continue;
+    const control = form.controls[name];
+    if (showWhen(values)) control.enable({ emitEvent: false });
+    else control.disable({ emitEvent: false });
+  }
+}
+
+/**
+ * Everything that is shown and filled in, for an endpoint that replaces the whole record.
+ * `buildPayloadFromSchema` sends only what changed.
+ */
+export function buildFullPayload(schema: EntityFormSchema, form: FormGroup): Record<string, unknown> {
+  const payload: Record<string, unknown> = {};
+  for (const field of getAllFields(schema)) {
+    const control = form.controls[field.name];
+    if (field.formOnly || control.disabled) continue;
+
+    const value = typeof control.value === 'string' ? control.value.trim() : control.value;
+    if (field.kind === 'checkbox') setPath(payload, fieldPath(field), value === true);
+    else if (value !== '' && value !== null) setPath(payload, fieldPath(field), value);
+  }
   return payload;
 }
 
