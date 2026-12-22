@@ -98,7 +98,7 @@ export class DiceRoller implements OnDestroy {
       d4: 0, d6: 0, d8: 0, d10: 0, d12: 0, d20: 0, d100: 0,
     };
     for (const sel of pending.dice) {
-      newCounts[sel.type] = sel.count;
+      newCounts[sel.type] += sel.count;
     }
     this.counts.set(newCounts);
     this.includeDuality.set(pending.includeDuality);

@@ -534,6 +534,16 @@ describe('DiceRoller', () => {
       expect(service.pendingRequest()).toBeNull();
     });
 
+    it('adds pools of the same die size together', () => {
+      service.externalTrigger({
+        dice: [{ type: 'd6', count: 2 }, { type: 'd8', count: 1 }, { type: 'd6', count: 3 }],
+        includeDuality: false,
+      });
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.getCount('d6')).toBe(5);
+    });
+
     it('does not auto-roll when autoRoll is not set', () => {
       const spy = vi.spyOn(service, 'roll');
 
