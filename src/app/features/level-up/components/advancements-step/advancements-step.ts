@@ -135,7 +135,7 @@ export class AdvancementsStep implements OnInit, FlowStep {
 
   getStatArrow(type: AdvancementType): string | null {
     const count = this.selectionCount(type);
-    const change = count > 0 ? statChange(type, this.characterSheet(), 0, count) : null;
+    const change = count > 0 ? statChange(type, this.characterSheet(), this.levelUpOptions(), 0, count) : null;
     if (!change) return null;
 
     const arrow = `${change.before} → ${change.after}`;

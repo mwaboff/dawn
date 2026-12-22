@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CharacterSheetView } from '../../character-sheet/models/character-sheet-view.model';
 import { AdvancementChoice, AdvancementType, AvailableAdvancement } from '../models/level-up-api.model';
-import { addBlockedReason, BOTH_SLOTS_USED, missingAdvancement, statChange } from './advancement-copy.utils';
+import { addBlockedReason, BOTH_SLOTS_USED, missingAdvancement, statChange, unfinishableReason } from './advancement-copy.utils';
 import { areAdvancementsComplete, canAddAdvancement } from './advancement-selection.utils';
 
 function option(type: AdvancementType, overrides: Partial<AvailableAdvancement> = {}): AvailableAdvancement {
@@ -22,6 +22,10 @@ const AVAILABLE = [
 const byType = (type: AdvancementType) => AVAILABLE.find(a => a.type === type)!;
 const reason = (type: AdvancementType, ...chosen: AdvancementType[]) =>
   addBlockedReason(byType(type), chosen.map(t => ({ type: t })), AVAILABLE);
+
+const SAME_TIER = { tierTransition: false, nextTier: 2 };
+const TIER_2 = { tierTransition: true, nextTier: 2 };
+const TIER_3 = { tierTransition: true, nextTier: 3 };
 
 describe('addBlockedReason', () => {
   it('gives a reason exactly when the pick is refused', () => {
@@ -102,18 +106,67 @@ describe('statChange', () => {
   } as CharacterSheetView;
 
   it('counts on from earlier picks of the same option', () => {
-    expect(statChange('GAIN_HP', sheet, 1, 1)).toEqual({ stat: 'Hit Points', before: '7', after: '8' });
+    expect(statChange('GAIN_HP', sheet, SAME_TIER, 1, 1)).toEqual({ stat: 'Hit Points', before: '7', after: '8' });
   });
 
   it('uses the Evasion shown on the sheet', () => {
-    expect(statChange('BOOST_EVASION', sheet, 0, 1)).toEqual({ stat: 'Evasion', before: '12', after: '13' });
+    expect(statChange('BOOST_EVASION', sheet, SAME_TIER, 0, 1)).toEqual({ stat: 'Evasion', before: '12', after: '13' });
+  });
+
+  it('starts Proficiency from the automatic increase when the level-up enters a new tier', () => {
+    expect(statChange('BOOST_PROFICIENCY', sheet, SAME_TIER, 0, 1)).toEqual({ stat: 'Proficiency', before: '1', after: '2' });
+    expect(statChange('BOOST_PROFICIENCY', sheet, TIER_3, 0, 1)).toEqual({ stat: 'Proficiency', before: '2', after: '3' });
   });
 
   it('steps the Combo Die by size', () => {
-    expect(statChange('UPGRADE_COMBO_DIE', sheet, 0, 1)).toEqual({ stat: 'Combo Die', before: 'd6', after: 'd8' });
+    expect(statChange('UPGRADE_COMBO_DIE', sheet, SAME_TIER, 0, 1)).toEqual({ stat: 'Combo Die', before: 'd6', after: 'd8' });
   });
 
   it('is null for options that change no single number', () => {
-    expect(statChange('BOOST_TRAITS', sheet, 0, 1)).toBeNull();
+    expect(statChange('BOOST_TRAITS', sheet, SAME_TIER, 0, 1)).toBeNull();
+  });
+});
+
+describe('unfinishableReason', () => {
+  const character = (unmarked: number, experiences: number) => ({
+    traits: Array.from({ length: 6 }, (_, i) => ({ name: `Trait ${i}`, marked: i >= unmarked })),
+    experiences: Array.from({ length: experiences }, (_, id) => ({ id })),
+  }) as unknown as CharacterSheetView;
+  const traits = option('BOOST_TRAITS');
+  const experiences = option('BOOST_EXPERIENCES');
+
+  it.each<[number, number, string | null]>([
+    [0, 0, 'Needs two unmarked traits. You have none.'],
+    [1, 0, 'Needs two unmarked traits. You have one.'],
+    [2, 0, null],
+    [2, 1, 'Needs two more unmarked traits. You have none left.'],
+    [3, 1, 'Needs two more unmarked traits. You have one left.'],
+    [4, 1, null],
+  ])('with %i unmarked traits and %i boosts chosen', (unmarked, chosen, expected) => {
+    const choices = Array.from({ length: chosen }, (): AdvancementChoice => ({ type: 'BOOST_TRAITS' }));
+    expect(unfinishableReason(traits, choices, character(unmarked, 2), SAME_TIER)).toBe(expected);
+  });
+
+  it('counts every trait when the new tier clears the marks, but not when entering tier 2', () => {
+    expect(unfinishableReason(traits, [{ type: 'BOOST_TRAITS' }], character(0, 2), TIER_3)).toBeNull();
+    expect(unfinishableReason(traits, [], character(0, 2), TIER_2)).toBe('Needs two unmarked traits. You have none.');
+  });
+
+  it.each<[number, typeof SAME_TIER, string | null]>([
+    [0, SAME_TIER, 'Needs two Experiences. You have none.'],
+    [1, SAME_TIER, 'Needs two Experiences. You have one.'],
+    [2, SAME_TIER, null],
+    [0, TIER_2, 'Needs two Experiences. You have one.'],
+    [1, TIER_2, null],
+  ])('with %i Experiences and %o', (count, options, expected) => {
+    expect(unfinishableReason(experiences, [], character(6, count), options)).toBe(expected);
+  });
+
+  it('lets two boosts share the same Experiences', () => {
+    expect(unfinishableReason(experiences, [{ type: 'BOOST_EXPERIENCES' }], character(6, 2), SAME_TIER)).toBeNull();
+  });
+
+  it('has nothing to say about other options', () => {
+    expect(unfinishableReason(option('GAIN_HP'), [], character(0, 0), SAME_TIER)).toBeNull();
   });
 });

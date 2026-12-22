@@ -33,7 +33,8 @@ export function isCardWithinAccess(card: CardData, access: readonly DomainAccess
 
 /**
  * Catalog cards the player can be shown for these domains. Locked cards from a book the player
- * doesn't own carry no level or domain; they stay listed because they can't be selected anyway.
+ * doesn't own carry no level or domain, so they can't be checked here and stay listed. Classic's grid
+ * refuses to select them; the beta grid does not.
  */
 export function selectableDomainCards(
   cards: readonly CardData[],

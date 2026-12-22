@@ -5,6 +5,7 @@ import { of } from 'rxjs';
 import { AdvancementsStep } from './advancements-step';
 import { AvailableAdvancement, AdvancementChoice, LevelUpOptionsResponse } from '../../models/level-up-api.model';
 import { CharacterSheetView } from '../../../character-sheet/models/character-sheet-view.model';
+import { CardData } from '../../../../shared/components/daggerheart-card/daggerheart-card.model';
 import { SubclassService } from '../../../../shared/services/subclass.service';
 import { SubclassPathService } from '../../../../shared/services/subclass-path.service';
 import { FLOW_STEP } from '../../../../shared/models/flow-step.model';
@@ -659,7 +660,7 @@ describe('AdvancementsStep', () => {
       expect(labels.length).toBe(0);
     });
 
-    it('should show stat arrow for BOOST_PROFICIENCY when selected', () => {
+    it('should count the automatic tier increase in the BOOST_PROFICIENCY arrow', () => {
       const compiled = hostFixture.nativeElement as HTMLElement;
       const tiles = compiled.querySelectorAll('.advancement-tile');
 
@@ -669,7 +670,7 @@ describe('AdvancementsStep', () => {
 
       const arrow = tiles[4].querySelector('.stat-boost-arrow');
       expect(arrow).toBeTruthy();
-      expect(arrow?.textContent).toContain('1 → 2');
+      expect(arrow?.textContent).toContain('2 → 3');
     });
 
     it('should update selection count display for ×2', () => {
@@ -714,10 +715,20 @@ describe('AdvancementsStep in the beta layout', () => {
     mutuallyExclusiveWith: ['MULTICLASS'], unavailableReason: null,
   };
 
-  function create(initial: AdvancementChoice[] = []): void {
+  const EXPERIENCES: AvailableAdvancement = {
+    type: 'BOOST_EXPERIENCES', description: 'Two Experiences', cost: 1, limitPerTier: 1, usedInTier: 0, remaining: 2,
+    mutuallyExclusiveWith: [], unavailableReason: null,
+  };
+  const TROUBADOUR: CardData[] = ['FOUNDATION', 'SPECIALIZATION', 'MASTERY'].map((level, i) => ({
+    id: 100 + i, name: `Troubadour ${level}`, description: '', cardType: 'subclass',
+    metadata: { subclassPathId: 1, subclassPathName: 'Troubadour', level },
+  }));
+
+  function create(initial: AdvancementChoice[] = [], change: (host: TestHost) => void = () => undefined): void {
     fixture = TestBed.createComponent(TestHost);
     host = fixture.componentInstance;
-    host.advancements.set([...sampleAdvancements, UPGRADE]);
+    host.advancements.set([...sampleAdvancements, UPGRADE, EXPERIENCES]);
+    change(host);
     host.initialAdvancements.set(initial);
     fixture.detectChanges();
     el = fixture.nativeElement as HTMLElement;
@@ -744,7 +755,7 @@ describe('AdvancementsStep in the beta layout', () => {
     TestBed.configureTestingModule({
       imports: [TestHost],
       providers: [
-        { provide: SubclassService, useValue: { getSubclasses: () => of([]) } },
+        { provide: SubclassService, useValue: { getSubclasses: () => of(TROUBADOUR) } },
         { provide: SubclassPathService, useValue: { getSubclassPaths: () => of([]) } },
       ],
     });
@@ -912,5 +923,142 @@ describe('AdvancementsStep in the beta layout', () => {
   ])('says what is missing from %o', (choices, expected) => {
     create(choices);
     expect(fixture.debugElement.children[0].injector.get(FLOW_STEP).missing()).toBe(expected);
+  });
+
+  describe('two picks of the same option', () => {
+    const traitBox = (entry: Element, name: string) =>
+      Array.from(entry.querySelectorAll('.trait-checkbox')).find(row => row.textContent?.includes(name))!.querySelector('input')!;
+
+    it('does not let the second boost take a trait the first one has', () => {
+      create([{ type: 'BOOST_TRAITS', traits: ['AGILITY', 'STRENGTH'] }, { type: 'BOOST_TRAITS' }]);
+      const second = entries()[1];
+
+      expect(traitBox(second, 'Agility').disabled).toBe(true);
+      click(traitBox(second, 'Agility'));
+      click(traitBox(second, 'Presence'));
+
+      expect(host.lastEmittedAdvancements?.[1]).toEqual({ type: 'BOOST_TRAITS', traits: ['PRESENCE'] });
+    });
+
+    it('offers mastery in the second upgrade once the first takes specialization', () => {
+      const owned = { id: 100, associatedClassId: 1, subclassPathName: 'Troubadour' };
+      create([{ type: 'UPGRADE_SUBCLASS', subclassCardId: 101 }, { type: 'UPGRADE_SUBCLASS' }],
+        h => h.characterSheet.set({ ...mockCharacterSheet, subclassCards: [owned as CharacterSheetView['subclassCards'][number]] }));
+
+      click(entries()[1].querySelector<HTMLButtonElement>('.entity-select')!);
+
+      expect(host.lastEmittedAdvancements).toEqual([
+        { type: 'UPGRADE_SUBCLASS', subclassCardId: 101 }, { type: 'UPGRADE_SUBCLASS', subclassCardId: 102 },
+      ]);
+    });
+  });
+
+  describe('options that could never be finished', () => {
+    const marked = (...names: string[]) => (h: TestHost) => {
+      h.levelUpOptions.set({ ...mockLevelUpOptions, tierTransition: false, currentTier: 2, nextTier: 2 });
+      h.characterSheet.set({
+        ...mockCharacterSheet, traits: mockCharacterSheet.traits.map(t => ({ ...t, marked: names.includes(t.name) })),
+      });
+    };
+
+    it('refuses Boost Traits without two unmarked traits, and says why', () => {
+      create([], marked('Agility', 'Strength', 'Finesse', 'Instinct', 'Presence'));
+      click(addButton('Boost Traits'));
+
+      expect(types()).toEqual([]);
+      expect(addButton('Boost Traits').getAttribute('aria-disabled')).toBe('true');
+      expect(reasonFor('Boost Traits')).toBe('Needs two unmarked traits. You have one.');
+    });
+
+    it('allows one Boost Traits but not a second when only three traits are unmarked', () => {
+      create([], marked('Agility', 'Strength', 'Finesse'));
+      click(addButton('Boost Traits'));
+      click(addButton('Boost Traits'));
+
+      expect(types()).toEqual(['BOOST_TRAITS']);
+      expect(reasonFor('Boost Traits')).toBe('Needs two more unmarked traits. You have one left.');
+    });
+
+    it('refuses Boost Experiences without two Experiences, and says why', () => {
+      create([], h => {
+        marked()(h);
+        h.characterSheet.update(sheet => ({ ...sheet, experiences: [] }));
+      });
+      click(addButton('Boost Experiences'));
+
+      expect(types()).toEqual([]);
+      expect(reasonFor('Boost Experiences')).toBe('Needs two Experiences. You have none.');
+    });
+  });
+
+  describe('a double-click', () => {
+    /** A pointer click at a place and time, on whatever the page has put there by then. */
+    function press(target: Element, at: { x: number; y: number; ms: number; detail?: number }): void {
+      const event = new MouseEvent('click', {
+        bubbles: true, cancelable: true, clientX: at.x, clientY: at.y, detail: at.detail ?? 1,
+      });
+      Object.defineProperty(event, 'timeStamp', { value: at.ms });
+      target.dispatchEvent(event);
+      fixture.detectChanges();
+    }
+
+    beforeEach(() => {
+      create();
+      document.body.appendChild(fixture.nativeElement);
+    });
+    afterEach(() => (fixture.nativeElement as HTMLElement).remove());
+
+    it('adds only the option it was aimed at, whatever has moved under the pointer', () => {
+      press(addButton('Boost Traits'), { x: 900, y: 500, ms: 1000 });
+      press(addButton('Boost HP Max'), { x: 901, y: 502, ms: 1150 });
+      press(entries()[0].querySelector('.trait-checkbox input')!, { x: 900, y: 500, ms: 1300 });
+
+      expect(types()).toEqual(['BOOST_TRAITS']);
+      expect(entries()[0].querySelectorAll('input:checked').length).toBe(0);
+    });
+
+    it('removes only the entry it was aimed at', () => {
+      press(addButton('Boost HP Max'), { x: 900, y: 500, ms: 1000 });
+      press(addButton('Boost Stress Max'), { x: 900, y: 563, ms: 2000 });
+      press(removeButtons('Boost HP Max')[0], { x: 800, y: 300, ms: 3000 });
+      press(removeButtons('Boost Stress Max')[0], { x: 800, y: 300, ms: 3120 });
+
+      expect(types()).toEqual(['GAIN_STRESS']);
+    });
+
+    it('does not hold up two options picked quickly on purpose', () => {
+      press(addButton('Boost HP Max'), { x: 900, y: 500, ms: 1000 });
+      press(addButton('Boost Stress Max'), { x: 900, y: 563, ms: 1090 });
+
+      expect(types()).toEqual(['GAIN_HP', 'GAIN_STRESS']);
+    });
+
+    it('lets the same option be added again after a moment', () => {
+      press(addButton('Boost HP Max'), { x: 900, y: 500, ms: 1000 });
+      press(addButton('Boost HP Max'), { x: 900, y: 500, ms: 1600 });
+
+      expect(types()).toEqual(['GAIN_HP', 'GAIN_HP']);
+    });
+
+    it('leaves the keyboard alone', () => {
+      press(addButton('Boost HP Max'), { x: 0, y: 0, ms: 1000, detail: 0 });
+      press(addButton('Boost HP Max'), { x: 0, y: 0, ms: 1050, detail: 0 });
+
+      expect(types()).toEqual(['GAIN_HP', 'GAIN_HP']);
+    });
+
+    it('stops listening when the step closes', () => {
+      press(addButton('Boost HP Max'), { x: 900, y: 500, ms: 1000 });
+      fixture.destroy();
+      const elsewhere = document.body.appendChild(document.createElement('button'));
+      const clicked = vi.fn();
+      elsewhere.addEventListener('click', clicked);
+      const event = new MouseEvent('click', { bubbles: true, clientX: 900, clientY: 500, detail: 1 });
+      Object.defineProperty(event, 'timeStamp', { value: 1100 });
+      elsewhere.dispatchEvent(event);
+      elsewhere.remove();
+
+      expect(clicked).toHaveBeenCalled();
+    });
   });
 });

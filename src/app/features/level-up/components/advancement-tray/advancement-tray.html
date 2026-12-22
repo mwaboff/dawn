@@ -12,7 +12,7 @@
           <span class="flow-tray__detail">{{ entry.detail }}</span>
         }
         <button type="button" class="flow-tray__remove" [attr.aria-label]="'Remove ' + entry.label"
-          (click)="onRemove(entry.key)">Remove</button>
+          (click)="onRemove(entry.key, $event)">Remove</button>
       </div>
       @if (needsConfig(entry.option.type)) {
         <app-advancement-config class="entry__config"
@@ -61,7 +61,7 @@
         [attr.aria-label]="'Add ' + row.label"
         [attr.aria-disabled]="row.blocked || null"
         [attr.aria-describedby]="row.reason ? 'advancement-reason-' + row.option.type : (row.blocked ? 'advancement-hint' : null)"
-        (click)="onAdd(row)">+</button>
+        (click)="onAdd(row, $event)">+</button>
     </li>
   }
 </ul>

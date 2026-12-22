@@ -5,11 +5,13 @@ import { AdvancementChoice, AdvancementType, AvailableAdvancement } from '../mod
 import {
   ADVANCEMENT_SLOTS,
   areAdvancementsComplete,
+  boostableTraits,
   canAddAdvancement,
   countOfType,
   EXPERIENCES_PER_BOOST,
   isChoiceConfigured,
   slotsUsed,
+  TierChange,
   TRAITS_PER_BOOST,
 } from './advancement-selection.utils';
 
@@ -41,6 +43,7 @@ export interface StatChange {
 export function statChange(
   type: AdvancementType,
   sheet: CharacterSheetView,
+  change: TierChange,
   taken: number,
   picks: number,
 ): StatChange | null {
@@ -51,7 +54,8 @@ export function statChange(
     case 'GAIN_HP': return raise('Hit Points', sheet.hitPointMax.modified);
     case 'GAIN_STRESS': return raise('Stress', sheet.stressMax.modified);
     case 'BOOST_EVASION': return raise('Evasion', sheet.evasion.modified);
-    case 'BOOST_PROFICIENCY': return raise('Proficiency', sheet.proficiency.modified);
+    // A new tier raises Proficiency by itself, before the advancements apply.
+    case 'BOOST_PROFICIENCY': return raise('Proficiency', sheet.proficiency.modified + (change.tierTransition ? 1 : 0));
     case 'UPGRADE_COMBO_DIE': return {
       stat: 'Combo Die',
       before: formatComboDie(stepComboDie(sheet.comboDie, taken)),
@@ -77,6 +81,36 @@ export function addBlockedReason(
   if (slotsUsed(choices, available) >= ADVANCEMENT_SLOTS) return BOTH_SLOTS_USED;
   if (countOfType(choices, option.type) >= option.remaining) return 'You have already chosen this and have none left.';
   return `Needs both slots. Remove ${advancementLabel(choices[0].type)} to choose it.`;
+}
+
+/**
+ * Why a pick of `option` could be added but never finished; null when it can be. The server refuses
+ * the same choices. Two boosts in one level-up can't share a trait, but they can share Experiences.
+ */
+export function unfinishableReason(
+  option: AvailableAdvancement,
+  choices: readonly AdvancementChoice[],
+  sheet: Pick<CharacterSheetView, 'traits' | 'experiences'>,
+  change: TierChange,
+): string | null {
+  if (option.type === 'BOOST_TRAITS') {
+    const chosen = countOfType(choices, 'BOOST_TRAITS');
+    const left = boostableTraits(sheet, change).length - chosen * TRAITS_PER_BOOST;
+    if (left >= TRAITS_PER_BOOST) return null;
+    return chosen > 0
+      ? `Needs two more unmarked traits. You have ${noneOrOne(left)} left.`
+      : `Needs two unmarked traits. You have ${noneOrOne(left)}.`;
+  }
+  if (option.type === 'BOOST_EXPERIENCES') {
+    // The Experience a new tier brings can be one of the two.
+    const available = sheet.experiences.length + (change.tierTransition ? 1 : 0);
+    return available >= EXPERIENCES_PER_BOOST ? null : `Needs two Experiences. You have ${noneOrOne(available)}.`;
+  }
+  return null;
+}
+
+function noneOrOne(count: number): string {
+  return count > 0 ? 'one' : 'none';
 }
 
 /** The first thing left to do; null exactly when `areAdvancementsComplete`. */
