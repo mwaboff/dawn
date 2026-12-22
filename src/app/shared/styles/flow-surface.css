@@ -96,6 +96,15 @@
   background: linear-gradient(to bottom, transparent, var(--color-card-face) 1.1rem);
 }
 
+/* `nowrap` let "Very Close" run past the edge of a phone-width card. Closer stats make it fit, and
+   anything longer still wraps instead of being cut. */
+.flow--sheet app-entity-card .entity-card__stat-value { white-space: normal; }
+
+@container (max-width: 25.99rem) {
+  .flow--sheet app-entity-card .entity-card__stats { column-gap: var(--space-3); padding-inline: var(--space-3); }
+  .flow--sheet app-entity-card .entity-card__stat { padding-inline-start: var(--space-3); }
+}
+
 /* The step prints this itself in classic. In beta the footer says it, so it is not shown twice. */
 .flow--sheet .flow-missing { display: none; }
 
