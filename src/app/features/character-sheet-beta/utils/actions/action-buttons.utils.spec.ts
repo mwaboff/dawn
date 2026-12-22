@@ -199,6 +199,18 @@ describe('limited uses', () => {
     expect(marks(limited)).toEqual([{ marksUse: false, blocked: null }, { marksUse: true, blocked: null }]);
   });
 
+  it('does not spend that use on a cost paid before the roll', () => {
+    const limited = action([spend('HOPE'), roll('ATTACK'), clear('STRESS')], { usesMax: 1, consumesUseOn: 'SUCCESS' });
+
+    expect(marks(limited).map(({ marksUse }) => marksUse)).toEqual([false, false, true]);
+  });
+
+  it('spends the use with the first button when the roll belongs to another action', () => {
+    const limited = action([spend('STRESS'), clear('HIT_POINT')], { usesMax: 1, consumesUseOn: 'SUCCESS' });
+
+    expect(marks(limited).map(({ marksUse }) => marksUse)).toEqual([true, false]);
+  });
+
   it('leaves the use to the player when nothing follows the roll', () => {
     const limited = action([roll('SPELLCAST')], { usesMax: 1, consumesUseOn: 'SUCCESS' });
 

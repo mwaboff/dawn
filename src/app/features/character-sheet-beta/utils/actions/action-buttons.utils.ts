@@ -121,9 +121,7 @@ function isOtherOption([a]: ButtonSteps, [b]: ButtonSteps): boolean {
 /** True for the button at `start` and, if that opens a choice, for the first button of each other option. */
 function opensAt(buttons: ButtonSteps[], start: number, index: number): boolean {
   if (index <= start) return index === start;
-  return start >= 0
-    && isOtherOption(buttons[start], buttons[index])
-    && isOtherOption(buttons[index - 1], buttons[index]);
+  return isOtherOption(buttons[start], buttons[index]) && isOtherOption(buttons[index - 1], buttons[index]);
 }
 
 /**
@@ -132,8 +130,8 @@ function opensAt(buttons: ButtonSteps[], start: number, index: number): boolean 
  */
 function marksUseAt(action: FeatureActionResponse, buttons: ButtonSteps[], index: number): boolean {
   if (action.usesMax === undefined) return false;
-  const start = action.consumesUseOn ? buttons.findIndex(([step]) => !isDualityRoll(step)) : 0;
-  return opensAt(buttons, start, index);
+  const roll = action.consumesUseOn ? buttons.findIndex(([step]) => isDualityRoll(step)) : -1;
+  return opensAt(buttons, roll + 1, index);
 }
 
 /** The least a press takes. A chosen amount and the tokens on a card start at 1. */
