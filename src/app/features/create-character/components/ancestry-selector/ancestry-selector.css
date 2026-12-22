@@ -165,18 +165,57 @@
 }
 
 .forge-feature:disabled {
-  opacity: var(--flow-faded, 0.55);
-  border-style: var(--flow-blocked-border, solid);
+  opacity: 0.55;
   cursor: not-allowed;
 }
 
-.forge-feature:hover:not(:disabled) {
+.forge-feature:hover:not(:disabled, .forge-feature--blocked) {
   border-color: var(--color-accent);
 }
 
 .forge-feature--selected {
   border-color: var(--color-accent);
   box-shadow: 0 0 0 1px var(--color-accent), var(--flow-card-shadow, 0 2px 8px rgba(212, 160, 86, 0.15));
+}
+
+/* Beta only. An outline on the page instead of a card: still there to read and compare, but
+   plainly not one to pick. */
+.forge-feature--blocked {
+  background: none;
+  border: 1px dashed var(--flow-control-border);
+  cursor: not-allowed;
+}
+
+.forge-feature__slot,
+.forge-feature__state {
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  color: var(--flow-card-ink-faint);
+}
+
+/* Out of the flow, so choosing a feature does not move its text. */
+.forge-feature__state {
+  position: absolute;
+  top: 0.75rem;
+  right: 0.75rem;
+  font-weight: 600;
+  color: var(--flow-card-ink);
+}
+
+.ancestry-selector--beta .forge-feature {
+  position: relative;
+}
+
+/* Without a line above it, the name shares its row with "Selected". */
+.ancestry-selector--beta .forge-feature__name:first-child {
+  padding-right: 5.5rem;
+}
+
+.forge-feature__reason {
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--flow-ink);
 }
 
 .forge-feature__name {
@@ -211,6 +250,18 @@
   padding: 0.15rem 0.4rem;
 }
 
+.forge-feature--blocked :is(.forge-feature__slot, .forge-feature__desc, .forge-feature__tag) {
+  color: var(--flow-ink-soft);
+}
+
+.forge-feature--blocked .forge-feature__name {
+  color: var(--flow-ink);
+}
+
+.forge-feature--blocked .forge-feature__tag {
+  box-shadow: inset 0 0 0 1px var(--flow-rule);
+}
+
 .forge-result {
   display: flex;
   flex-direction: column;
@@ -225,6 +276,27 @@
   font-weight: 700;
   color: var(--flow-ink, #2c1a0e);
   margin: 0;
+}
+
+.forge-result .btn[aria-disabled] {
+  cursor: default;
+}
+
+/* The ancestry list is several screens long, so its one action stays in view as the player picks. */
+.ancestry-selector--beta .step-action {
+  position: sticky;
+  bottom: var(--flow-footer-height, 0);
+  z-index: 1;
+  margin: 0;
+  padding: var(--space-5) 0;
+  background: var(--flow-bar);
+  backdrop-filter: blur(3px);
+  border-top: 1px solid var(--flow-rule);
+}
+
+.ancestry-selector--beta .back-link {
+  align-self: center;
+  scroll-margin-top: calc(var(--nav-height) + var(--space-10));
 }
 
 @media (max-width: 640px) {

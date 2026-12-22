@@ -3,6 +3,7 @@ import { Component, signal } from '@angular/core';
 import { describe, it, expect, beforeEach } from 'vitest';
 import { AncestrySelector, MixedAncestrySelection } from './ancestry-selector';
 import { CardData } from '../../../../shared/components/daggerheart-card/daggerheart-card.model';
+import { FLOW_STEP } from '../../../../shared/models/flow-step.model';
 
 function makeAncestryCard(overrides: Partial<CardData> = {}): CardData {
   return {
@@ -351,6 +352,45 @@ describe('AncestrySelector', () => {
       expect(option(20).disabled).toBe(false);
     });
 
+    describe('in beta', () => {
+      beforeEach(() => host.cardFormat.set('beta'));
+
+      it('keeps a blocked feature focusable, says why, and ignores a click on it', () => {
+        forge(ancestry(1, [10, 11]), ancestry(2, [20, 21]));
+
+        choose(10);
+
+        expect(option(20).disabled).toBe(false);
+        expect(option(20).getAttribute('aria-disabled')).toBe('true');
+        expect(option(20).textContent).toContain('Ancestry 1 already gives its first feature.');
+
+        choose(20);
+        expect(option(20).getAttribute('aria-pressed')).toBe('false');
+      });
+
+      it('labels each feature with its position', () => {
+        forge(ancestry(1, [10, 11]), ancestry(2, [20, 21]));
+
+        expect(option(10).textContent).toContain('First feature');
+        expect(option(21).textContent).toContain('Second feature');
+      });
+
+      it('claims no position for a homebrew ancestry', () => {
+        forge(ancestry(1, [10, 11]), ancestry(2, [20, 21], false));
+
+        expect(option(20).textContent).not.toContain('First feature');
+      });
+
+      it('marks the chosen feature in words', () => {
+        forge(ancestry(1, [10, 11]), ancestry(2, [20, 21]));
+
+        choose(10);
+
+        expect(option(10).textContent).toContain('Selected');
+        expect(option(21).textContent).not.toContain('Selected');
+      });
+    });
+
     it('explains the restriction only when it applies', () => {
       forge(ancestry(1, [10, 11]), ancestry(2, [20, 21]));
       expect(fixture.nativeElement.querySelector('.step-instruction')).toBeTruthy();
@@ -400,5 +440,92 @@ describe('AncestrySelector', () => {
 
       expect(component.canProceedToFeatures()).toBe(true);
     });
+
+    describe('using the mix', () => {
+      const button = () =>
+        fixture.nativeElement.querySelector('.forge-result .btn') as HTMLButtonElement;
+
+      function pickBoth(): void {
+        fixture.detectChanges();
+        const component = fixture.debugElement.children[0].componentInstance as AncestrySelector;
+        component.setMode('mixed');
+        component.onAncestriesSelected([host.cards[0], host.cards[1]]);
+        component.proceedToFeatures();
+        component.toggleFeature(1, host.cards[0].features![0]);
+        component.toggleFeature(2, host.cards[1].features![1]);
+        fixture.detectChanges();
+      }
+
+      it('offers "Use this ancestry"', () => {
+        pickBoth();
+        expect(button().textContent).toContain('Use this ancestry');
+
+        button().click();
+        expect(host.mixedSelection?.feature2.name).toBe('Tough');
+      });
+
+      it('says the ancestry is selected once used, and does not use it twice', () => {
+        const [ancestry1, ancestry2] = host.cards;
+        host.forgedMix = {
+          ancestry1, ancestry2, feature1: ancestry1.features![0], feature2: ancestry2.features![1], expansionId: 1,
+        };
+        fixture.detectChanges();
+
+        expect(button().textContent).toContain('Ancestry selected');
+        expect(button().getAttribute('aria-disabled')).toBe('true');
+
+        button().click();
+        expect(host.mixedSelection).toBeUndefined();
+      });
+    });
+
+    it('moves focus to the features when they open', async () => {
+      fixture.detectChanges();
+      const component = fixture.debugElement.children[0].componentInstance as AncestrySelector;
+      document.body.appendChild(fixture.nativeElement);
+      component.setMode('mixed');
+      component.onAncestriesSelected([host.cards[0], host.cards[1]]);
+      component.proceedToFeatures();
+      await fixture.whenStable();
+
+      expect(document.activeElement?.classList.contains('back-link')).toBe(true);
+    });
+  });
+
+  describe('missing', () => {
+    let component: AncestrySelector;
+    const missing = () => fixture.debugElement.children[0].injector.get(FLOW_STEP).missing();
+
+    beforeEach(() => {
+      fixture.detectChanges();
+      component = fixture.debugElement.children[0].componentInstance as AncestrySelector;
+    });
+
+    it('asks for an ancestry in single mode', () => {
+      expect(missing()).toBe('Choose an ancestry to continue.');
+    });
+
+    it('walks through a mix up to using it', () => {
+      const [elf, dwarf] = host.cards;
+
+      component.setMode('mixed');
+      expect(missing()).toBe('Choose two ancestries to continue.');
+      component.onAncestriesSelected([elf]);
+      expect(missing()).toBe('Choose one more ancestry to continue.');
+      component.onAncestriesSelected([elf, dwarf]);
+      expect(missing()).toBe('Choose features to continue.');
+      component.proceedToFeatures();
+      expect(missing()).toBe('Choose a feature from each ancestry to continue.');
+      component.toggleFeature(elf.id, elf.features![0]);
+      expect(missing()).toBe('Choose a feature from Dwarf to continue.');
+      component.toggleFeature(dwarf.id, dwarf.features![1]);
+      expect(missing()).toBe('Select "Use this ancestry" to continue.');
+    });
+  });
+
+  it('has nothing missing once the page holds an ancestry', () => {
+    host.selectedCard = host.cards[0];
+    fixture.detectChanges();
+    expect(fixture.debugElement.children[0].injector.get(FLOW_STEP).missing()).toBeNull();
   });
 });
