@@ -5,7 +5,7 @@
 
   @if (loading()) {
     @if (cardFormat() === 'beta') {
-      <app-entity-skeleton [count]="4" layout="wide" />
+      <app-entity-skeleton [count]="4" [columns]="2" />
     } @else {
       <app-card-skeleton [count]="4" />
     }
@@ -25,12 +25,13 @@
               [cards]="group.stances"
               [selectedCards]="selectedCards()"
               [maxSelections]="requiredCount"
-              layout="wide"
+              [columns]="2"
+              [showCounter]="false"
               [ariaLabel]="stanceAriaLabel()"
               (cardsSelected)="stancesSelected.emit($event)"
             />
           } @else {
-            <div class="card-grid card-grid--wide">
+            <div class="card-grid card-grid--two">
               @for (card of group.stances; track card.id) {
                 <app-entity-card appCardSurface="dark-capable" [card]="entityCard(card)" [muted]="true">
                   <div card-controls class="card-action-row">

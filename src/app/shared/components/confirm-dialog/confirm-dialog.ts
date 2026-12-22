@@ -14,6 +14,8 @@ export class ConfirmDialog {
   readonly confirmLabel = input('Confirm');
   readonly cancelLabel = input('Cancel');
   readonly processing = input(false);
+  /** Passed to `ModalShell`: `'sheet'` for a dialog opened from a dark page. */
+  readonly surface = input<'parchment' | 'sheet'>('parchment');
 
   readonly confirmed = output<void>();
   readonly cancelled = output<void>();

@@ -190,6 +190,7 @@
       message="This will undo the most recent level-up and revert all changes. This action cannot be undone. Are you sure?"
       confirmLabel="Level Down"
       cancelLabel="Cancel"
+      [surface]="isBeta() ? 'sheet' : 'parchment'"
       [processing]="levelDownProcessing()"
       (confirmed)="onLevelDownConfirm()"
       (cancelled)="onLevelDownCancel()"

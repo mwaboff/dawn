@@ -26,6 +26,7 @@ const MOCK_CARDS: CardData[] = [
       [columns]="columns()"
       [size]="size()"
       [cardMapper]="cardMapper()"
+      [showCounter]="showCounter()"
       ariaLabel="Choose a class"
       (cardSelected)="onCardSelected($event)"
       (cardsSelected)="onCardsSelected($event)"
@@ -44,6 +45,7 @@ class TestHost {
   columns = signal<'auto' | 2>('auto');
   size = signal<EntityCardSize>('normal');
   cardMapper = signal<(card: CardData) => EntityCardData>(cardDataToEntityCard);
+  showCounter = signal(true);
   lastSelectedCard: CardData | undefined;
   lastSelectedCards: CardData[] | undefined;
 
@@ -394,6 +396,25 @@ describe('EntitySelectionGrid', () => {
       fixture.detectChanges();
 
       expect(el.querySelector('app-entity-card')?.textContent).toContain('Custom headline');
+    });
+  });
+
+  describe('selection outline and counter', () => {
+    it('marks only the selected card for the outline', () => {
+      host.selectedCard.set(MOCK_CARDS[1]);
+      fixture.detectChanges();
+
+      const marked = el.querySelectorAll('app-entity-card.entity-selection-grid__card--selected');
+      expect(marked.length).toBe(1);
+      expect(marked[0].textContent).toContain('Ranger');
+    });
+
+    it('lets a caller with its own count hide the counter', () => {
+      host.maxSelections.set(2);
+      host.showCounter.set(false);
+      fixture.detectChanges();
+
+      expect(el.querySelector('.selection-counter')).toBeNull();
     });
   });
 });

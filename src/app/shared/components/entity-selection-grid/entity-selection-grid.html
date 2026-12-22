@@ -3,7 +3,7 @@
 } @else if (error()) {
   <app-card-error />
 } @else {
-  @if (maxSelections() > 1) {
+  @if (showCounter() && maxSelections() > 1) {
     <div class="selection-counter" aria-live="polite">
       {{ selectedCards().length }}/{{ maxSelections() }} selected
     </div>
@@ -17,7 +17,11 @@
     [attr.aria-label]="ariaLabel()"
   >
     @for (card of cards(); track card.id; let i = $index) {
-      <app-entity-card [card]="entityCard(card)" [size]="size()">
+      <app-entity-card
+        [card]="entityCard(card)"
+        [size]="size()"
+        [class.entity-selection-grid__card--selected]="isSelected(card)"
+      >
         <div card-controls class="card-action-row">
           <button
             type="button"

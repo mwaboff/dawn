@@ -45,6 +45,24 @@
   gap: 1.25rem;
 }
 
+/* Room under the tier heading for the selected card's outline. Both are beta-only elements. */
+app-entity-selection-grid,
+.card-grid--two {
+  margin-top: var(--space-3);
+}
+
+/* Beta's locked tiers, in the same columns as the selectable Tier 1 grid above them. */
+.card-grid--two {
+  grid-template-columns: repeat(2, 1fr);
+  gap: var(--space-9);
+}
+
+@media (max-width: 768px) {
+  .card-grid--two {
+    grid-template-columns: 1fr;
+  }
+}
+
 @media (max-width: 640px) {
   .card-grid {
     grid-template-columns: 1fr;

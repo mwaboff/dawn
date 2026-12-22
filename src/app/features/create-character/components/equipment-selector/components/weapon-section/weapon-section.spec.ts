@@ -1,7 +1,9 @@
 import { describe, it, expect, vi } from 'vitest';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { of, throwError } from 'rxjs';
 
+import { EntitySelectionGrid } from '../../../../../../shared/components/entity-selection-grid/entity-selection-grid';
 import { WeaponSection } from './weapon-section';
 import { WeaponService } from '../../../../../../shared/services/weapon.service';
 import { PaginatedCards } from '../../../../../../shared/models/api.model';
@@ -364,6 +366,12 @@ describe('WeaponSection', () => {
       const compiled = fixture.nativeElement as HTMLElement;
       expect(compiled.querySelector('app-entity-selection-grid')).toBeTruthy();
       expect(compiled.querySelector('app-card-selection-grid')).toBeFalsy();
+    });
+
+    it('draws weapons two across, so a card is wide enough for its stats', () => {
+      fixture.detectChanges();
+      const grid = fixture.debugElement.query(By.directive(EntitySelectionGrid));
+      expect(grid.componentInstance.isColumnCapped()).toBe(true);
     });
 
     it('labels the selection group for the active slot', () => {

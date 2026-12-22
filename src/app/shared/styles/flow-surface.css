@@ -63,10 +63,6 @@
 
   --flow-error-bg: color-mix(in srgb, var(--color-error-text-on-dark) 10%, transparent);
   --flow-error-border: color-mix(in srgb, var(--color-error-text-on-dark) 45%, transparent);
-
-  /* Room the sticky footer takes. Anything else pinned to the bottom offsets by it:
-     `bottom: var(--flow-footer-height, 0)`. */
-  --flow-footer-height: 4.25rem;
 }
 
 /* `SubclassPathSelector` tabs on a dark page, shared with the rules reference. The type selector is
@@ -88,21 +84,57 @@
   --tab-font-size: 0.875rem;
 }
 
-/* A card's preview is cut at a fixed height, so the cut can land halfway through a cost tag. The fade
-   is solid over its last 1.4rem here, which hides whatever row the edge runs through. Set from the
-   page, with the type selector to outrank the component's own rule, so `EntityCard` is unchanged
-   everywhere else. */
+/* Cards on a flow page. These overrides use the type selector to outrank `EntityCard`'s own rules, so
+   the card is unchanged everywhere else.
+
+   A player chooses between these cards by reading them, so the preview is tall enough for nearly all
+   of them (a domain card's cost included), and an opened card shows everything instead of scrolling
+   inside the page. Class cards are three times that height, so some are still cut. A fade alone made
+   those look finished, so the end of the preview says there is more. */
+.flow--sheet app-entity-card .entity-card__clip { max-height: 28rem; }
+.flow--sheet app-entity-card .entity-card__clip--expanded { max-height: none; }
+
 .flow--sheet app-entity-card .entity-card__fade {
-  background: linear-gradient(to bottom, transparent, var(--color-card-face) 1.1rem);
+  display: flex;
+  align-items: flex-end;
+  height: 4.5rem;
+  padding: 0 var(--space-7) var(--space-4);
+  background: linear-gradient(to bottom, transparent, var(--color-card-face) 2.25rem);
 }
+
+.flow--sheet app-entity-card .entity-card__fade::after {
+  content: 'Open the card to read the rest.';
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  font-style: italic;
+  color: var(--color-card-ink-soft);
+}
+
+/* `nowrap` let "Very Close" run past the edge of a phone-width card. Closer stats make it fit, and
+   anything longer still wraps instead of being cut. */
+.flow--sheet app-entity-card .entity-card__stat-value { white-space: normal; }
+
+@container (max-width: 25.99rem) {
+  .flow--sheet app-entity-card .entity-card__stats { column-gap: var(--space-3); padding-inline: var(--space-3); }
+  .flow--sheet app-entity-card .entity-card__stat { padding-inline-start: var(--space-3); }
+}
+
+/* The component sets the colour; the fade is here so that classic keeps the global opacity, which
+   rises for people who ask for more contrast. */
+.flow--sheet .form-input::placeholder { opacity: var(--flow-faded); }
 
 /* The step prints this itself in classic. In beta the footer says it, so it is not shown twice. */
 .flow--sheet .flow-missing { display: none; }
 
-@media (max-width: 600px) {
-  /* The reason sits on its own row above the buttons. */
-  .flow--sheet { --flow-footer-height: 6.25rem; }
+/* On `html`, because its scroll padding needs the height too: that keeps a focused control clear of
+   the navbar and the sticky footer. Anything else pinned to the bottom offsets by the variable:
+   `bottom: var(--flow-footer-height, 0)`. */
+html:has(.flow--sheet) {
+  --flow-footer-height: 4.25rem;
+  scroll-padding-block: calc(var(--nav-height) + 1rem) calc(var(--flow-footer-height) + 1rem);
 }
 
-/* Keeps a focused control clear of the footer. */
-html:has(.flow--sheet) { scroll-padding-bottom: 7rem; }
+@media (max-width: 600px) {
+  /* The reason sits on its own row above the buttons. */
+  html:has(.flow--sheet) { --flow-footer-height: 6.25rem; }
+}

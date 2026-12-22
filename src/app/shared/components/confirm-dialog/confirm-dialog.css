@@ -16,6 +16,10 @@
   margin: 0 0 var(--space-10);
 }
 
+.dialog-message--sheet {
+  color: var(--color-parchment-a85);
+}
+
 /* Destructive action. Not .dialog-btn--submit: it darkens on hover with a distinct shade rather
    than a brightness filter, so it is a genuinely different treatment, not a recolour. */
 .dialog-btn--confirm {
