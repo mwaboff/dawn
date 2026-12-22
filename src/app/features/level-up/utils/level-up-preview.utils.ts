@@ -3,7 +3,8 @@ import { CharacterSheetView, DisplayStat } from '../../character-sheet/models/ch
 import { mapToCharacterSheetView } from '../../character-sheet/utils/character-sheet-view.mapper';
 import { stepComboDie } from '../../character-sheet/utils/combo-die.utils';
 import { CharacterSheetResponse } from '../../create-character/models/character-sheet-api.model';
-import { AdvancementChoice, LevelUpOptionsResponse, TraitEnum } from '../models/level-up-api.model';
+import { AdvancementChoice, CompanionTrainingSelection, LevelUpOptionsResponse, TraitEnum } from '../models/level-up-api.model';
+import { CompanionApiResponse } from '../../../shared/models/companion-api.model';
 
 /** Levels at which entering a new tier also clears the marks on traits. */
 const LEVELS_CLEARING_TRAIT_MARKS: readonly number[] = [5, 8];
@@ -33,6 +34,20 @@ export interface LevelUpPreviewChoices {
   advancements: readonly AdvancementChoice[];
   newExperienceDescription: string;
   subclassCardLookup: (id: number) => SubclassCardResponse | undefined;
+  /** See `hopeSlotsFromCompanions`. */
+  companionHopeSlots: number;
+}
+
+/**
+ * Hope slots the character gains through companions in this level-up: from training taken now, and
+ * from what a restored companion already knew. Light in the Dark is the only training that changes
+ * the character's own numbers.
+ */
+export function hopeSlotsFromCompanions(
+  trainings: readonly CompanionTrainingSelection[],
+  restored: CompanionApiResponse | undefined,
+): number {
+  return [...trainings, ...(restored?.trainings ?? [])].filter(({ option }) => option === 'LIGHT_IN_THE_DARK').length;
 }
 
 /**
@@ -45,8 +60,9 @@ export interface LevelUpPreviewChoices {
  * they are left out of `stats`.
  */
 export function previewLevelUp(sheet: CharacterSheetResponse, choices: LevelUpPreviewChoices): LevelUpPreview {
-  const before = mapToCharacterSheetView(sheet);
-  const after = mapToCharacterSheetView(applyLevelUp(sheet, choices));
+  const hopeSlots = sheet.companionGrantedHopeSlots ?? 0;
+  const before = withCompanionHope(mapToCharacterSheetView(sheet), hopeSlots);
+  const after = withCompanionHope(mapToCharacterSheetView(applyLevelUp(sheet, choices)), hopeSlots + choices.companionHopeSlots);
 
   return {
     before,
@@ -59,6 +75,11 @@ export function previewLevelUp(sheet: CharacterSheetResponse, choices: LevelUpPr
       return changed(experience.description, previous?.modifier ?? null, experience.modifier);
     }),
   };
+}
+
+/** The sheet draws companion slots beside the character's own. Here they count as one total. */
+function withCompanionHope(view: CharacterSheetView, slots: number): CharacterSheetView {
+  return { ...view, hopeMax: { ...view.hopeMax, modified: view.hopeMax.modified + slots } };
 }
 
 function applyLevelUp(sheet: CharacterSheetResponse, choices: LevelUpPreviewChoices): CharacterSheetResponse {

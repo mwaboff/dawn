@@ -6,6 +6,7 @@ import { SubclassService } from '../../../../shared/services/subclass.service';
 import { LookupOption } from '../../../../shared/models/lookup-option.model';
 import { CardData } from '../../../../shared/components/daggerheart-card/daggerheart-card.model';
 import { ReviewPanel } from '../../../../shared/components/review-panel/review-panel';
+import { CompanionRecap, NewCompanion } from '../../../character-sheet/components/companion-panel/components/companion-recap/companion-recap';
 import { CardSummary } from '../../../character-sheet/models/character-sheet-view.model';
 import { LevelUpTabId } from '../../models/level-up.model';
 import { LevelUpPreview } from '../../utils/level-up-preview.utils';
@@ -25,12 +26,14 @@ export interface CompanionReviewEntry {
   /** Set only for the Companion tab's own selection, e.g. "Creating new" / "Restoring". */
   statusLabel?: string;
   trainingLabels: string[];
+  /** Set for a companion this level-up creates. */
+  created?: NewCompanion;
   experienceDescription?: string;
 }
 
 @Component({
   selector: 'app-level-up-review',
-  imports: [ReviewPanel],
+  imports: [ReviewPanel, CompanionRecap],
   templateUrl: './level-up-review.html',
   styleUrls: ['../../../../shared/styles/review-recap.css', './level-up-review.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -168,6 +171,9 @@ export class LevelUpReview implements OnInit {
     if (isBoost) return boostedNames(choice, experiences ?? [], this.newExperienceDescription()).join(', ');
 
     const detail = this.formatAdvancementDetail(choice);
+    if (choice.type === 'MULTICLASS' && !this.domains().some(domain => domain.id === choice.multiclassDomainId)) {
+      return [detail, 'and the domain you chose'].filter(Boolean).join(', ');
+    }
     return detail === 'Automatic' ? '' : detail;
   }
 

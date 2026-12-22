@@ -1474,6 +1474,81 @@ describe('LevelUp', () => {
     });
   });
 
+  describe('companion choices on the beta Review', () => {
+    const scout = { id: 31, companionId: 7, description: 'Scout', modifier: 2 };
+    const lightInTheDark = { id: 1, option: 'LIGHT_IN_THE_DARK' as const, acquiredAtLevel: 3 };
+
+    function render(options: Partial<LevelUpOptionsResponse> = {}, sheet: Partial<CharacterSheetResponse> = {}): void {
+      createComponent('1', of(makeSheetResponse(sheet)), of(makeOptionsResponse({
+        companionTraining: [makeCompanionTraining({ companionId: 7, currentStats: makeCompanionResponse({ experiences: [scout] }) })],
+        ...options,
+      })));
+      TestBed.inject(PreferencesService).setSheetLayout('beta');
+      fixture.detectChanges();
+    }
+
+    function review(): string {
+      component.onTabSelected('review');
+      fixture.detectChanges();
+      return (fixture.nativeElement as HTMLElement).querySelector('app-level-up-review')!.textContent!.replace(/\s+/g, ' ');
+    }
+
+    it('names the Experience that Intelligent raises', () => {
+      render();
+      component.onTrainingSelectionsChanged(7, [{ companionId: 7, option: 'INTELLIGENT', targetExperienceId: 31 }]);
+
+      expect(review()).toContain('Intelligent (Scout)');
+    });
+
+    it('leaves the classic Review label as it was', () => {
+      render();
+      TestBed.inject(PreferencesService).setSheetLayout('classic');
+      component.onTrainingSelectionsChanged(7, [{ companionId: 7, option: 'INTELLIGENT', targetExperienceId: 31 }]);
+
+      expect(component.companionReviewEntries()[0].trainingLabels).toEqual(['Intelligent']);
+    });
+
+    it('counts the Hope slot from Light in the Dark, on top of any the character already had', () => {
+      render({}, { companionGrantedHopeSlots: 1 });
+      component.onTrainingSelectionsChanged(7, [{ companionId: 7, option: 'LIGHT_IN_THE_DARK' }]);
+
+      expect(component.preview()?.stats).toContainEqual({ label: 'Hope', before: 6, after: 7 });
+    });
+
+    it('counts the Hope slot a restored companion brings back', () => {
+      render({ restorableCompanions: [makeCompanionResponse({ id: 5, name: 'Moss', trainings: [lightInTheDark] })] });
+      component.onCompanionSelectionChanged({ mode: 'restore', companionId: 5, name: 'Moss' });
+
+      expect(component.preview()?.stats).toContainEqual({ label: 'Hope', before: 5, after: 6 });
+    });
+
+    it('leaves Hope alone for training that changes only the companion', () => {
+      render();
+      component.onTrainingSelectionsChanged(7, [{ companionId: 7, option: 'AWARE' }]);
+
+      expect(component.preview()?.stats.map(s => s.label)).not.toContain('Hope');
+    });
+
+    it('shows everything a new companion is created with', () => {
+      render();
+      component.onCompanionSelectionChanged({
+        mode: 'create',
+        draft: {
+          payload: {
+            characterSheetId: 1, name: 'Moss', description: 'A grey wolf', evasion: 11,
+            attackName: 'Bite', attackRange: 'VERY_CLOSE', damageDice: 'D6', damageType: 'MAGIC', stressMax: 4,
+          },
+          experiences: [{ name: 'Tracker', modifier: 2 }, { name: 'Loyal', modifier: 2 }],
+        },
+      });
+      const text = review();
+
+      for (const part of ['Moss', 'A grey wolf', '11', 'Bite', 'd6 Magic, Very Close', '0 / 4', 'Tracker', 'Loyal', '+2']) {
+        expect(text).toContain(part);
+      }
+    });
+  });
+
   describe('companion experience grant (tier transitions only)', () => {
     it('requires a companion experience description before tier-achievements is complete', () => {
       createComponent('1', of(makeSheetResponse()), of(makeOptionsResponse({

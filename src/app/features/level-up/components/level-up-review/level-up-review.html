@@ -36,7 +36,7 @@
             @for (companion of companionExperiences(); track companion.companionId) {
               <div class="recap-row">
                 <dt class="recap-label">For {{ companion.name }}</dt>
-                <dd class="recap-value">{{ companion.experienceDescription }}</dd>
+                <dd class="recap-value">{{ companion.experienceDescription }} <span class="recap-number">+2</span></dd>
               </div>
             }
           </dl>
@@ -59,7 +59,11 @@
       </app-review-panel>
 
       @for (companion of companionReviews(); track companion.companionId) {
-        @if (companion.statusLabel; as status) {
+        @if (companion.created; as created) {
+          <app-review-panel title="New Companion" [editable]="editable()" (edit)="edit.emit('companion')">
+            <app-companion-recap [companion]="created" />
+          </app-review-panel>
+        } @else if (companion.statusLabel; as status) {
           <app-review-panel title="Companion" [editable]="editable()" (edit)="edit.emit('companion')">
             <dl class="recap-list">
               <div class="recap-row">

@@ -1,5 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { of } from 'rxjs';
+import { NEVER, of, throwError } from 'rxjs';
 import { DomainService } from '../../../../shared/services/domain.service';
 import { SubclassService } from '../../../../shared/services/subclass.service';
 import { SubclassCardResponse } from '../../../../shared/models/subclass-api.model';
@@ -485,6 +485,16 @@ describe('LevelUpReview in beta', () => {
     ]);
   });
 
+  it.each([
+    ['fails to load', () => throwError(() => new Error('fail'))],
+    ['is still loading', () => NEVER],
+  ])('still says a new domain was chosen when the domain list %s', (_case, getDomainOptions) => {
+    TestBed.overrideProvider(DomainService, { useValue: { getDomainOptions } });
+    render({ advancements: [{ type: 'MULTICLASS', subclassCardId: 200, multiclassDomainId: 4 }] });
+
+    expect(rows('Advancements')).toEqual(['Multiclass Druid, Warden of Renewal, and the domain you chose']);
+  });
+
   it('says where every card goes, including the one that makes room', () => {
     render({
       selectedDomainCards: [buildCardData(), buildCardData({ id: 43, name: 'Rage Up' })],
@@ -533,7 +543,7 @@ describe('LevelUpReview in beta', () => {
     it('put a companion\'s new Experience with the step that asked for it', () => {
       render(ALL);
 
-      expect(rows('Tier Achievements')).toContain('For Rufus Learned to trust');
+      expect(rows('Tier Achievements')).toContain('For Rufus Learned to trust +2');
       expect(rows('Training: Rufus')).toEqual(['Aware']);
     });
 
