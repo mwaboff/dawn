@@ -1,11 +1,15 @@
-import { Component, input, output, signal, computed, inject, OnInit, ChangeDetectionStrategy } from '@angular/core';
+import { Component, input, output, signal, computed, inject, DestroyRef, OnInit, ChangeDetectionStrategy } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CardSelectionGrid } from '../../../../shared/components/card-selection-grid/card-selection-grid';
 import { EntitySelectionGrid } from '../../../../shared/components/entity-selection-grid/entity-selection-grid';
 import { CardSurfaceDirective } from '../../../../shared/directives/card-surface.directive';
 import { CardData } from '../../../../shared/components/daggerheart-card/daggerheart-card.model';
 import { DomainService } from '../../../../shared/services/domain.service';
 import { PreferencesService } from '../../../../core/services/preferences.service';
-import { DomainCardTradeRequest, TradeDisplayPair } from '../../models/level-up-api.model';
+import { DomainAccess, DomainCardTradeRequest, TradeDisplayPair } from '../../models/level-up-api.model';
+import { accessibleCardLevels, selectableDomainCards } from '../../utils/domain-access.utils';
+import { canEquipTradeIn } from '../../utils/loadout-limit.utils';
+import { isLegalTradeIn } from '../../utils/domain-trade.utils';
 import { DomainCardSummary } from '../../../character-sheet/models/character-sheet-view.model';
 
 export interface TradeRow {
@@ -23,17 +27,21 @@ export interface TradeRow {
 })
 export class DomainTradeStep implements OnInit {
   private readonly domainService = inject(DomainService);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly preferences = inject(PreferencesService);
   readonly sheetLayout = this.preferences.sheetLayout;
 
   readonly characterDomainCards = input.required<DomainCardSummary[]>();
-  readonly accessibleDomainIds = input.required<number[]>();
-  readonly domainCardLevelCap = input.required<number | null>();
+  readonly domainAccess = input.required<DomainAccess[]>();
   readonly newDomainCards = input<CardData[]>([]);
   readonly ownedDomainCardIds = input<number[]>([]);
-  readonly targetLevel = input<number | null>(null);
+  /** Cards in the loadout once this level-up's new cards are placed, before any trade. */
+  readonly loadoutCardIds = input<number[]>([]);
+  readonly maxEquippedDomainCards = input.required<number>();
   readonly initialTradeRow = input<TradeRow | null>(null);
   readonly initialSkipped = input<boolean>(false);
+  /** An earlier trade was cancelled because the card it brought in is no longer available. */
+  readonly tradeDropped = input<boolean>(false);
 
   readonly tradesChanged = output<DomainCardTradeRequest[]>();
   readonly tradeDisplayChanged = output<TradeDisplayPair[]>();
@@ -43,12 +51,21 @@ export class DomainTradeStep implements OnInit {
   readonly trade = signal<TradeRow>({ tradedOut: [], tradedIn: [], equipTradedIn: [] });
   readonly tradableCards = signal<CardData[]>([]);
   readonly tradableCardsLoading = signal(false);
+  readonly tradableCardsError = signal(false);
   readonly skipped = signal(false);
 
+  readonly tradedOutCard = computed<DomainCardSummary | undefined>(() => this.trade().tradedOut[0]);
+
+  readonly canEquipTradedIn = computed(() =>
+    canEquipTradeIn(this.loadoutCardIds(), this.tradedOutCard()?.id, this.maxEquippedDomainCards())
+  );
+
   readonly filteredTradableCards = computed(() => {
-    const excludeIds = new Set(this.newDomainCards().map(c => c.id));
-    if (excludeIds.size === 0) return this.tradableCards();
-    return this.tradableCards().filter(c => !excludeIds.has(c.id));
+    const newCardIds = new Set(this.newDomainCards().map(c => c.id));
+    const tradedOut = this.tradedOutCard();
+    return this.tradableCards().filter(c =>
+      !newCardIds.has(c.id) && (c.restricted || isLegalTradeIn(c, tradedOut?.level, this.domainAccess()))
+    );
   });
 
   ngOnInit(): void {
@@ -63,28 +80,36 @@ export class DomainTradeStep implements OnInit {
     this.loadTradableCards();
   }
 
-  onSkip(): void {
-    this.skipped.set(true);
+  onToggleSkip(): void {
+    this.skipped.update(skipped => !skipped);
     this.trade.set({ tradedOut: [], tradedIn: [], equipTradedIn: [] });
+    this.tradeRowChanged.emit(null);
     this.tradesChanged.emit([]);
     this.tradeDisplayChanged.emit([]);
-    this.tradeRowChanged.emit(null);
-    this.tradesSkippedChanged.emit(true);
+    this.tradesSkippedChanged.emit(this.skipped());
   }
 
   onToggleTradeOut(card: DomainCardSummary): void {
-    this.trade.update(row => {
-      const idx = row.tradedOut.findIndex(c => c.id === card.id);
-      if (idx >= 0) {
-        return { ...row, tradedOut: row.tradedOut.filter(c => c.id !== card.id) };
+    if (this.isCardTradedOut(card)) {
+      this.trade.set({ tradedOut: [], tradedIn: [], equipTradedIn: [] });
+    } else {
+      this.trade.update(row => {
+        const tradedIn = row.tradedIn.filter(c => isLegalTradeIn(c, card.level, this.domainAccess()));
+        return { tradedOut: [card], tradedIn, equipTradedIn: tradedIn.length > 0 ? row.equipTradedIn : [] };
+      });
+      if (!this.canEquipTradedIn()) {
+        this.trade.update(row => ({ ...row, equipTradedIn: [] }));
       }
-      return { ...row, tradedOut: [...row.tradedOut, card] };
-    });
+    }
     this.emitTrades();
   }
 
   onTradeInSelected(cards: CardData[]): void {
-    this.trade.update(row => ({ ...row, tradedIn: cards }));
+    this.trade.update(row => ({
+      ...row,
+      tradedIn: cards,
+      equipTradedIn: row.equipTradedIn.filter(id => cards.some(c => c.id === id)),
+    }));
     this.emitTrades();
   }
 
@@ -99,10 +124,6 @@ export class DomainTradeStep implements OnInit {
     this.emitTrades();
   }
 
-  isCardInTradeOut(trade: TradeRow, card: DomainCardSummary): boolean {
-    return trade.tradedOut.some(c => c.id === card.id);
-  }
-
   isCardTradedOut(card: DomainCardSummary): boolean {
     return this.trade().tradedOut.some(c => c.id === card.id);
   }
@@ -112,13 +133,7 @@ export class DomainTradeStep implements OnInit {
   }
 
   isTradeValid(trade: TradeRow): boolean {
-    return trade.tradedOut.length > 0 && trade.tradedOut.length === trade.tradedIn.length;
-  }
-
-  get availableForTradeOut(): DomainCardSummary[] {
-    const tradedOutIds = new Set(this.trade().tradedOut.map(c => c.id));
-    const newCardIds = new Set(this.newDomainCards().map(c => c.id));
-    return this.characterDomainCards().filter(c => !tradedOutIds.has(c.id) && !newCardIds.has(c.id));
+    return trade.tradedOut.length === 1 && trade.tradedIn.length === 1;
   }
 
   private emitTrades(): void {
@@ -143,22 +158,21 @@ export class DomainTradeStep implements OnInit {
   }
 
   private loadTradableCards(): void {
-    const domainIds = this.accessibleDomainIds();
-    if (domainIds.length === 0) return;
-
-    const cap = this.domainCardLevelCap();
-    const target = this.targetLevel();
-    const effectiveCap = cap != null && target != null ? Math.min(cap, target) : (cap ?? target);
-    const levels = effectiveCap ? Array.from({ length: effectiveCap }, (_, i) => i + 1) : undefined;
-    const owned = new Set(this.ownedDomainCardIds());
+    const access = this.domainAccess();
+    if (access.length === 0) return;
 
     this.tradableCardsLoading.set(true);
-    this.domainService.getDomainCards(domainIds, 0, 100, levels).subscribe({
+    this.domainService.getDomainCards(access.map(a => a.domainId), 0, 100, accessibleCardLevels(access)).pipe(
+      takeUntilDestroyed(this.destroyRef),
+    ).subscribe({
       next: cards => {
-        this.tradableCards.set(cards.filter(c => !owned.has(c.id)));
+        this.tradableCards.set(selectableDomainCards(cards, access, this.ownedDomainCardIds()));
         this.tradableCardsLoading.set(false);
       },
-      error: () => this.tradableCardsLoading.set(false),
+      error: () => {
+        this.tradableCardsError.set(true);
+        this.tradableCardsLoading.set(false);
+      },
     });
   }
 }

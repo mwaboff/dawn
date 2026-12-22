@@ -5,7 +5,6 @@ import { of } from 'rxjs';
 import { AdvancementsStep } from './advancements-step';
 import { AvailableAdvancement, AdvancementChoice, LevelUpOptionsResponse } from '../../models/level-up-api.model';
 import { CharacterSheetView } from '../../../character-sheet/models/character-sheet-view.model';
-import { DomainService } from '../../../../shared/services/domain.service';
 import { SubclassService } from '../../../../shared/services/subclass.service';
 import { SubclassPathService } from '../../../../shared/services/subclass-path.service';
 
@@ -65,19 +64,22 @@ const mockLevelUpOptions: LevelUpOptionsResponse = {
   nextTier: 2,
   tierTransition: true,
   availableAdvancements: [],
-  domainCardLevelCap: null,
+  domainCardLevelCap: 10,
+  gainDomainCardLevelCap: 10,
+  gainDomainCardLevelCaps: [10, 10],
   accessibleDomainIds: [],
+  domainAccess: [],
   equippedDomainCardCount: 2,
   maxEquippedDomainCards: 5,
 };
 
 const sampleAdvancements: AvailableAdvancement[] = [
-  { type: 'GAIN_HP', description: 'Increase HP by 1', limitPerTier: 2, usedInTier: 0, remaining: 2, mutuallyExclusiveWith: null },
-  { type: 'GAIN_STRESS', description: 'Increase Stress by 1', limitPerTier: 2, usedInTier: 0, remaining: 2, mutuallyExclusiveWith: null },
-  { type: 'BOOST_TRAITS', description: 'Boost two traits', limitPerTier: 2, usedInTier: 0, remaining: 2, mutuallyExclusiveWith: null },
-  { type: 'BOOST_EVASION', description: 'Increase Evasion', limitPerTier: 1, usedInTier: 1, remaining: 0, mutuallyExclusiveWith: null },
-  { type: 'BOOST_PROFICIENCY', description: 'Increase Proficiency', limitPerTier: 1, usedInTier: 0, remaining: 1, mutuallyExclusiveWith: 'MULTICLASS' },
-  { type: 'MULTICLASS', description: 'Gain a new class', limitPerTier: 1, usedInTier: 0, remaining: 1, mutuallyExclusiveWith: 'BOOST_PROFICIENCY' },
+  { type: 'GAIN_HP', description: 'Increase HP by 1', cost: 1, limitPerTier: 2, usedInTier: 0, remaining: 2, mutuallyExclusiveWith: [], unavailableReason: null },
+  { type: 'GAIN_STRESS', description: 'Increase Stress by 1', cost: 1, limitPerTier: 2, usedInTier: 0, remaining: 2, mutuallyExclusiveWith: [], unavailableReason: null },
+  { type: 'BOOST_TRAITS', description: 'Boost two traits', cost: 1, limitPerTier: 2, usedInTier: 0, remaining: 2, mutuallyExclusiveWith: [], unavailableReason: null },
+  { type: 'BOOST_EVASION', description: 'Increase Evasion', cost: 1, limitPerTier: 1, usedInTier: 1, remaining: 0, mutuallyExclusiveWith: [], unavailableReason: 'All slots for this option are used' },
+  { type: 'BOOST_PROFICIENCY', description: 'Increase Proficiency', cost: 2, limitPerTier: 1, usedInTier: 0, remaining: 1, mutuallyExclusiveWith: [], unavailableReason: null },
+  { type: 'MULTICLASS', description: 'Gain a new class', cost: 2, limitPerTier: 1, usedInTier: 0, remaining: 1, mutuallyExclusiveWith: ['UPGRADE_SUBCLASS'], unavailableReason: null },
 ];
 
 @Component({
@@ -108,7 +110,6 @@ describe('AdvancementsStep', () => {
   let hostFixture: ComponentFixture<TestHost>;
   let host: TestHost;
 
-  const mockDomainService = { getDomainCards: vi.fn().mockReturnValue(of([])) };
   const mockSubclassService = { getSubclasses: vi.fn().mockReturnValue(of([])) };
   const mockSubclassPathService = { getSubclassPaths: vi.fn().mockReturnValue(of([])) };
 
@@ -116,7 +117,6 @@ describe('AdvancementsStep', () => {
     await TestBed.configureTestingModule({
       imports: [TestHost],
       providers: [
-        { provide: DomainService, useValue: mockDomainService },
         { provide: SubclassService, useValue: mockSubclassService },
         { provide: SubclassPathService, useValue: mockSubclassPathService },
       ],
@@ -149,7 +149,7 @@ describe('AdvancementsStep', () => {
 
   it('should display a friendly label for the combo die advancement', () => {
     host.advancements.set([
-      { type: 'UPGRADE_COMBO_DIE', description: 'Step your Combo Die up one size', limitPerTier: 1, usedInTier: 0, remaining: 1, mutuallyExclusiveWith: null },
+      { type: 'UPGRADE_COMBO_DIE', description: 'Step your Combo Die up one size', cost: 1, limitPerTier: 1, usedInTier: 0, remaining: 1, mutuallyExclusiveWith: [], unavailableReason: null },
     ]);
     hostFixture.detectChanges();
 
@@ -159,7 +159,7 @@ describe('AdvancementsStep', () => {
 
   it('should show a die preview arrow when the combo die advancement is selected', () => {
     host.advancements.set([
-      { type: 'UPGRADE_COMBO_DIE', description: 'Step your Combo Die up one size', limitPerTier: 1, usedInTier: 0, remaining: 1, mutuallyExclusiveWith: null },
+      { type: 'UPGRADE_COMBO_DIE', description: 'Step your Combo Die up one size', cost: 1, limitPerTier: 1, usedInTier: 0, remaining: 1, mutuallyExclusiveWith: [], unavailableReason: null },
     ]);
     hostFixture.detectChanges();
 
@@ -174,7 +174,7 @@ describe('AdvancementsStep', () => {
   it('should base the combo die preview arrow on the sheet\'s current die', () => {
     host.characterSheet.set({ ...mockCharacterSheet, comboDie: 'D8' });
     host.advancements.set([
-      { type: 'UPGRADE_COMBO_DIE', description: 'Step your Combo Die up one size', limitPerTier: 1, usedInTier: 0, remaining: 1, mutuallyExclusiveWith: null },
+      { type: 'UPGRADE_COMBO_DIE', description: 'Step your Combo Die up one size', cost: 1, limitPerTier: 1, usedInTier: 0, remaining: 1, mutuallyExclusiveWith: [], unavailableReason: null },
     ]);
     hostFixture.detectChanges();
 
@@ -190,16 +190,103 @@ describe('AdvancementsStep', () => {
     const compiled = hostFixture.nativeElement as HTMLElement;
     const counts = compiled.querySelectorAll('.advancement-tile__count');
 
-    expect(counts[0].textContent?.trim()).toBe('2/2');
-    expect(counts[3].textContent?.trim()).toBe('0/1');
+    expect(counts[0].textContent?.trim()).toBe('2 left');
+    expect(counts[3].textContent?.trim()).toBe('0 left');
   });
 
-  it('should show mutual exclusion note', () => {
-    const compiled = hostFixture.nativeElement as HTMLElement;
-    const exclusives = compiled.querySelectorAll('.advancement-tile__exclusive');
+  it('should name every option an advancement is exclusive with', () => {
+    host.advancements.set([
+      { ...sampleAdvancements[5] },
+      { type: 'UPGRADE_SUBCLASS', description: 'Next card', cost: 1, limitPerTier: 1, usedInTier: 0, remaining: 1, mutuallyExclusiveWith: ['MULTICLASS'], unavailableReason: null },
+    ]);
+    hostFixture.detectChanges();
 
-    expect(exclusives.length).toBe(2);
-    expect(exclusives[0].textContent).toContain('Exclusive with Multiclass');
+    const note = (hostFixture.nativeElement as HTMLElement).querySelector('.advancement-tile__exclusive');
+    expect(note?.textContent).toBe('Exclusive with Multiclass');
+  });
+
+  it('should say when an option uses both advancements', () => {
+    const notes = (hostFixture.nativeElement as HTMLElement).querySelectorAll('.advancement-tile__cost');
+
+    expect(notes.length).toBe(2);
+    expect(notes[0].textContent).toBe('Uses both advancements for this level');
+  });
+
+  it('should say why an option is unavailable', () => {
+    const tile = (hostFixture.nativeElement as HTMLElement).querySelectorAll('.advancement-tile')[3];
+
+    expect(tile.textContent).toContain('All slots for this option are used');
+  });
+
+  it('should fill both slots with a single two-slot option', () => {
+    const compiled = hostFixture.nativeElement as HTMLElement;
+    const tiles = compiled.querySelectorAll('.advancement-tile');
+
+    (tiles[4] as HTMLElement).click();
+    hostFixture.detectChanges();
+
+    expect(compiled.querySelector('.step-instruction')?.textContent).toContain('2/2');
+    expect(tiles[0].classList.contains('disabled')).toBe(true);
+  });
+
+  it('should disable two-slot options once another option is chosen', () => {
+    const tiles = (hostFixture.nativeElement as HTMLElement).querySelectorAll('.advancement-tile');
+
+    (tiles[0] as HTMLElement).click();
+    hostFixture.detectChanges();
+
+    expect(tiles[4].classList.contains('disabled')).toBe(true);
+    expect(tiles[5].classList.contains('disabled')).toBe(true);
+  });
+
+  it('should emit an unfinished choice so the parent never works from a stale selection', () => {
+    const tiles = (hostFixture.nativeElement as HTMLElement).querySelectorAll('.advancement-tile');
+
+    (tiles[2] as HTMLElement).click();
+
+    expect(host.lastEmittedAdvancements).toEqual([{ type: 'BOOST_TRAITS' }]);
+  });
+
+  it('should enforce exclusivity between one-slot options', () => {
+    host.advancements.set([
+      { ...sampleAdvancements[0], mutuallyExclusiveWith: ['GAIN_STRESS'] },
+      sampleAdvancements[1],
+    ]);
+    hostFixture.detectChanges();
+    const tiles = (hostFixture.nativeElement as HTMLElement).querySelectorAll('.advancement-tile');
+
+    (tiles[1] as HTMLElement).click();
+    hostFixture.detectChanges();
+
+    expect(tiles[0].classList.contains('disabled')).toBe(true);
+  });
+
+  describe('two subclass upgrades', () => {
+    let step: AdvancementsStep;
+
+    beforeEach(() => {
+      host.initialAdvancements.set([
+        { type: 'UPGRADE_SUBCLASS', subclassCardId: 101 },
+        { type: 'UPGRADE_SUBCLASS', subclassCardId: 102 },
+      ]);
+      const fixture = TestBed.createComponent(TestHost);
+      fixture.componentInstance.initialAdvancements.set(host.initialAdvancements());
+      fixture.detectChanges();
+      step = fixture.debugElement.children[0].componentInstance as AdvancementsStep;
+    });
+
+    it('should build the second upgrade on the first', () => {
+      expect(step.getEarlierUpgrades(1)).toEqual([{ type: 'UPGRADE_SUBCLASS', subclassCardId: 101 }]);
+    });
+
+    it('should reset the second upgrade when the first changes', () => {
+      step.onConfigChangedForInstance('UPGRADE_SUBCLASS', 0, { type: 'UPGRADE_SUBCLASS', subclassCardId: 201 });
+
+      expect(step.selectedChoices()).toEqual([
+        { type: 'UPGRADE_SUBCLASS', subclassCardId: 201 },
+        { type: 'UPGRADE_SUBCLASS' },
+      ]);
+    });
   });
 
   it('should toggle selection when tile is clicked', () => {
@@ -254,18 +341,6 @@ describe('AdvancementsStep', () => {
     const tiles = compiled.querySelectorAll('.advancement-tile');
 
     expect(tiles[3].classList.contains('disabled')).toBe(true);
-  });
-
-  it('should enforce mutual exclusion', () => {
-    const compiled = hostFixture.nativeElement as HTMLElement;
-    const tiles = compiled.querySelectorAll('.advancement-tile');
-
-    // Select BOOST_PROFICIENCY (index 4)
-    (tiles[4] as HTMLElement).click();
-    hostFixture.detectChanges();
-
-    // MULTICLASS (index 5) should be disabled
-    expect(tiles[5].classList.contains('disabled')).toBe(true);
   });
 
   it('should emit advancementsChanged for non-config advancements', () => {
@@ -371,7 +446,7 @@ describe('AdvancementsStep', () => {
 
   it('should hide exclusive note when exclusive type is not in available advancements', () => {
     host.advancements.set([
-      { type: 'BOOST_PROFICIENCY', description: 'Increase Proficiency', limitPerTier: 1, usedInTier: 0, remaining: 1, mutuallyExclusiveWith: 'MULTICLASS' },
+      { type: 'BOOST_PROFICIENCY', description: 'Increase Proficiency', cost: 2, limitPerTier: 1, usedInTier: 0, remaining: 1, mutuallyExclusiveWith: [], unavailableReason: null },
     ]);
     hostFixture.detectChanges();
 
@@ -459,6 +534,17 @@ describe('AdvancementsStep', () => {
 
       const decrementBtn = tiles[0].querySelector('.qty-btn[aria-label="Remove one"]');
       expect(decrementBtn).toBeTruthy();
+    });
+
+    it.each(['Enter', ' '])('should not toggle the tile when "%s" is pressed on the add button', key => {
+      const tile = (hostFixture.nativeElement as HTMLElement).querySelector('.advancement-tile') as HTMLElement;
+      tile.click();
+      hostFixture.detectChanges();
+
+      tile.querySelector('.qty-btn')!.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+      hostFixture.detectChanges();
+
+      expect(tile.classList.contains('selected')).toBe(true);
     });
 
     it('should decrement from ×2 to ×1', () => {

@@ -29,13 +29,13 @@
     <div class="review-section">
       <h4 class="review-section__title">Advancements</h4>
       <div class="review-section__content">
-        @for (adv of advancements(); track adv.type; let i = $index) {
+        @for (adv of advancements(); track $index; let i = $index) {
           <div class="review-item">
             <span class="review-item__label">Advancement {{ i + 1 }}</span>
             <span class="review-item__value">
               {{ formatAdvancementType(adv.type) }}
               @if (formatAdvancementDetail(adv)) {
-                <span class="review-item__detail"> — {{ formatAdvancementDetail(adv) }}</span>
+                <span class="review-item__detail">: {{ formatAdvancementDetail(adv) }}</span>
               }
             </span>
           </div>
@@ -61,9 +61,7 @@
             <span class="review-item__label">Card</span>
             <span class="review-item__value">
               {{ card.name }}
-              @if (equipNewDomainCard()) {
-                <span class="review-item__badge">Equipped</span>
-              }
+              <span class="review-item__badge">{{ equippedNewCardIds().includes(card.id) ? 'Equipped' : 'Vault' }}</span>
             </span>
           </div>
         } @empty {
@@ -114,7 +112,7 @@
             <div class="review-item review-item--trade">
               <span class="review-item__label">{{ pair.gaveUpName }}</span>
               <span class="review-item__arrow" aria-hidden="true">→</span>
-              <span class="review-item__value">{{ pair.receivedName }}</span>
+              <span class="review-item__value">{{ pair.receivedName }} <span class="review-item__badge">{{ pair.receivedEquipped ? 'Equipped' : 'Vault' }}</span></span>
             </div>
           }
         </div>

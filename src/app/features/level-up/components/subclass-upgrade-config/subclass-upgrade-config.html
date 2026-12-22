@@ -1,0 +1,28 @@
+<div class="config-section">
+  @if (waitingForEarlierUpgrade()) {
+    <p class="config-hint">Choose your first upgrade, then pick the one that follows it here.</p>
+  } @else {
+    <p class="config-hint">Select the next upgrade for your subclass path</p>
+    @if (loading() || error()) {
+      <app-card-selection-grid [cards]="[]" [loading]="loading()" [error]="error()" [skeletonCount]="3" />
+    } @else if (sheetLayout() === 'beta') {
+      <div [appCardSurface]="'light-only'">
+        <app-subclass-path-selector
+          [cards]="cards()"
+          [selectedCard]="selectedCard()"
+          [ownedCardIds]="ownedCardIds()"
+          cardFormat="beta"
+          (cardSelected)="onCardSelected($event)"
+        />
+      </div>
+    } @else {
+      <app-subclass-path-selector
+        [cards]="cards()"
+        [selectedCard]="selectedCard()"
+        [ownedCardIds]="ownedCardIds()"
+        [collapsibleFeatures]="true"
+        (cardSelected)="onCardSelected($event)"
+      />
+    }
+  }
+</div>

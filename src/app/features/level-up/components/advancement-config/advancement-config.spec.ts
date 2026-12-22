@@ -1,5 +1,4 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { By } from '@angular/platform-browser';
 import { Component, signal } from '@angular/core';
 import { of } from 'rxjs';
 import { CardData } from '../../../../shared/components/daggerheart-card/daggerheart-card.model';
@@ -7,12 +6,9 @@ import { CardData } from '../../../../shared/components/daggerheart-card/daggerh
 import { AdvancementConfig } from './advancement-config';
 import { AvailableAdvancement, AdvancementChoice, TraitEnum, LevelUpOptionsResponse } from '../../models/level-up-api.model';
 import { CharacterSheetView } from '../../../character-sheet/models/character-sheet-view.model';
-import { DomainService } from '../../../../shared/services/domain.service';
 import { SubclassService } from '../../../../shared/services/subclass.service';
 import { SubclassPathService } from '../../../../shared/services/subclass-path.service';
 import { PreferencesService } from '../../../../core/services/preferences.service';
-import { EntitySelectionGrid } from '../../../../shared/components/entity-selection-grid/entity-selection-grid';
-import { CardSelectionGrid } from '../../../../shared/components/card-selection-grid/card-selection-grid';
 import { storeSheetLayout } from '../../../../shared/testing/sheet-layout.stub';
 
 const mockCharacterSheet: CharacterSheetView = {
@@ -72,8 +68,11 @@ const mockLevelUpOptions: LevelUpOptionsResponse = {
   nextTier: 2,
   tierTransition: true,
   availableAdvancements: [],
-  domainCardLevelCap: null,
+  domainCardLevelCap: 10,
+  gainDomainCardLevelCap: 10,
+  gainDomainCardLevelCaps: [10, 10],
   accessibleDomainIds: [],
+  domainAccess: [],
   equippedDomainCardCount: 2,
   maxEquippedDomainCards: 5,
 };
@@ -82,10 +81,12 @@ function createBoostTraitsAdvancement(): AvailableAdvancement {
   return {
     type: 'BOOST_TRAITS',
     description: 'Boost two traits',
+    cost: 1,
     limitPerTier: 2,
     usedInTier: 0,
     remaining: 2,
-    mutuallyExclusiveWith: null,
+    mutuallyExclusiveWith: [],
+    unavailableReason: null,
   };
 }
 
@@ -93,10 +94,12 @@ function createBoostExperiencesAdvancement(): AvailableAdvancement {
   return {
     type: 'BOOST_EXPERIENCES',
     description: 'Boost two experiences',
+    cost: 1,
     limitPerTier: 2,
     usedInTier: 0,
     remaining: 2,
-    mutuallyExclusiveWith: null,
+    mutuallyExclusiveWith: [],
+    unavailableReason: null,
   };
 }
 
@@ -130,20 +133,17 @@ describe('AdvancementConfig', () => {
   let hostFixture: ComponentFixture<TestHost>;
   let host: TestHost;
 
-  const mockDomainService = { getDomainCards: vi.fn().mockReturnValue(of([])) };
   const mockSubclassService = { getSubclasses: vi.fn().mockReturnValue(of([])) };
   const mockSubclassPathService = { getSubclassPaths: vi.fn().mockReturnValue(of([])) };
 
   beforeEach(async () => {
     storeSheetLayout('classic');
-    mockDomainService.getDomainCards.mockClear();
     mockSubclassService.getSubclasses.mockClear();
     mockSubclassPathService.getSubclassPaths.mockClear();
 
     await TestBed.configureTestingModule({
       imports: [TestHost],
       providers: [
-        { provide: DomainService, useValue: mockDomainService },
         { provide: SubclassService, useValue: mockSubclassService },
         { provide: SubclassPathService, useValue: mockSubclassPathService },
       ],
@@ -384,6 +384,19 @@ describe('AdvancementConfig', () => {
       expect(host.lastEmittedChoice?.experienceIds?.length).toBe(2);
     });
 
+    it('should emit the remaining selection when an experience is deselected', () => {
+      const compiled = hostFixture.nativeElement as HTMLElement;
+      const checkboxes = compiled.querySelectorAll('.experience-checkbox input') as NodeListOf<HTMLInputElement>;
+      checkboxes[0].click();
+      checkboxes[1].click();
+      hostFixture.detectChanges();
+
+      checkboxes[0].click();
+      hostFixture.detectChanges();
+
+      expect(host.lastEmittedChoice?.experienceIds).toEqual([2]);
+    });
+
     it('should show boost arrow when an experience is selected', () => {
       const compiled = hostFixture.nativeElement as HTMLElement;
       const checkboxes = compiled.querySelectorAll('.experience-checkbox input') as NodeListOf<HTMLInputElement>;
@@ -409,10 +422,12 @@ describe('AdvancementConfig', () => {
       host.advancement.set({
         type: 'UPGRADE_SUBCLASS',
         description: 'Upgrade subclass',
+        cost: 1,
         limitPerTier: 1,
         usedInTier: 0,
         remaining: 1,
-        mutuallyExclusiveWith: 'MULTICLASS',
+        mutuallyExclusiveWith: ['MULTICLASS'],
+        unavailableReason: null,
       });
       host.characterSheet.set({
         ...mockCharacterSheet,
@@ -435,10 +450,12 @@ describe('AdvancementConfig', () => {
       multiclassHost.advancement.set({
         type: 'UPGRADE_SUBCLASS',
         description: 'Upgrade subclass',
+        cost: 1,
         limitPerTier: 1,
         usedInTier: 0,
         remaining: 1,
-        mutuallyExclusiveWith: 'MULTICLASS',
+        mutuallyExclusiveWith: ['MULTICLASS'],
+        unavailableReason: null,
       });
       multiclassHost.characterSheet.set({
         ...mockCharacterSheet,
@@ -466,42 +483,6 @@ describe('AdvancementConfig', () => {
     });
   });
 
-  describe('GAIN_DOMAIN_CARD', () => {
-    beforeEach(() => {
-      host.advancement.set({
-        type: 'GAIN_DOMAIN_CARD',
-        description: 'Gain a domain card',
-        limitPerTier: 1,
-        usedInTier: 0,
-        remaining: 1,
-        mutuallyExclusiveWith: null,
-      });
-      host.levelUpOptions.set({
-        ...mockLevelUpOptions,
-        accessibleDomainIds: [1, 2],
-        domainCardLevelCap: 3,
-      });
-      hostFixture.detectChanges();
-    });
-
-    it('should load domain cards on init', () => {
-      expect(mockDomainService.getDomainCards).toHaveBeenCalledWith(
-        [1, 2], 0, 100, [1, 2, 3]
-      );
-    });
-
-    it('should render card selection grid', () => {
-      const compiled = hostFixture.nativeElement as HTMLElement;
-      const grid = compiled.querySelector('app-card-selection-grid');
-      expect(grid).toBeTruthy();
-    });
-
-    it('keeps the classic grid at layout="wide"', () => {
-      const grid = hostFixture.debugElement.query(By.directive(CardSelectionGrid));
-      expect((grid.componentInstance as CardSelectionGrid).layout()).toBe('wide');
-    });
-  });
-
   describe('MULTICLASS', () => {
     const mockSubclassPathCards: CardData[] = [
       { id: 10, name: 'Troubadour', description: '', cardType: 'subclassPath' as never, metadata: { associatedClassId: 1, associatedClass: { id: 1, name: 'Bard' } } },
@@ -522,10 +503,12 @@ describe('AdvancementConfig', () => {
       host.advancement.set({
         type: 'MULTICLASS',
         description: 'Multiclass',
+        cost: 2,
         limitPerTier: 1,
         usedInTier: 0,
         remaining: 1,
-        mutuallyExclusiveWith: 'UPGRADE_SUBCLASS',
+        mutuallyExclusiveWith: ['UPGRADE_SUBCLASS'],
+        unavailableReason: null,
       });
       host.characterSheet.set({
         ...mockCharacterSheet,
@@ -596,7 +579,7 @@ describe('AdvancementConfig', () => {
     it('should display hint text', () => {
       const compiled = hostFixture.nativeElement as HTMLElement;
       const hint = compiled.querySelector('.config-hint');
-      expect(hint?.textContent).toContain('Choose a new class path');
+      expect(hint?.textContent).toContain('Choose a Foundation card from a new class');
     });
 
     it('should emit configChanged with MULTICLASS type when a card is selected', () => {
@@ -619,10 +602,12 @@ describe('AdvancementConfig', () => {
       singleClassHost.advancement.set({
         type: 'MULTICLASS',
         description: 'Multiclass',
+        cost: 2,
         limitPerTier: 1,
         usedInTier: 0,
         remaining: 1,
-        mutuallyExclusiveWith: 'UPGRADE_SUBCLASS',
+        mutuallyExclusiveWith: ['UPGRADE_SUBCLASS'],
+        unavailableReason: null,
       });
       singleClassHost.characterSheet.set(mockCharacterSheet);
       singleClassFixture.detectChanges();
@@ -722,68 +707,18 @@ describe('AdvancementConfig', () => {
       TestBed.inject(PreferencesService).setSheetLayout('beta');
     }
 
-    describe('GAIN_DOMAIN_CARD', () => {
-      beforeEach(() => {
-        enableBeta();
-        mockDomainService.getDomainCards.mockReturnValue(of([
-          { id: 500, name: 'Test Domain Card', description: 'd', cardType: 'domain' },
-        ]));
-        host.advancement.set({
-          type: 'GAIN_DOMAIN_CARD',
-          description: 'Gain a domain card',
-          limitPerTier: 1,
-          usedInTier: 0,
-          remaining: 1,
-          mutuallyExclusiveWith: null,
-        });
-        host.levelUpOptions.set({ ...mockLevelUpOptions, accessibleDomainIds: [1, 2], domainCardLevelCap: 3 });
-        hostFixture.detectChanges();
-      });
-
-      it('renders an entity selection grid instead of the classic card selection grid', () => {
-        const compiled = hostFixture.nativeElement as HTMLElement;
-        expect(compiled.querySelector('app-entity-selection-grid')).toBeTruthy();
-        expect(compiled.querySelector('app-card-selection-grid')).toBeNull();
-      });
-
-      it('scopes the beta grid to a light-only card surface', () => {
-        const compiled = hostFixture.nativeElement as HTMLElement;
-        const surface = compiled.querySelector('[data-card-theme]');
-        expect(surface).toBeTruthy();
-        expect(surface?.querySelector('app-entity-selection-grid')).toBeTruthy();
-      });
-
-      it('still emits configChanged when a card is selected in beta', () => {
-        const compiled = hostFixture.nativeElement as HTMLElement;
-        const control = compiled.querySelector('app-entity-selection-grid [role="radio"]') as HTMLElement;
-        control.click();
-        hostFixture.detectChanges();
-
-        expect(host.lastEmittedChoice?.type).toBe('GAIN_DOMAIN_CARD');
-        expect(host.lastEmittedChoice?.domainCardId).toBe(500);
-      });
-
-      it('caps the beta grid at 2 columns', () => {
-        const grid = hostFixture.debugElement.query(By.directive(EntitySelectionGrid));
-        expect((grid.componentInstance as EntitySelectionGrid).columns()).toBe(2);
-      });
-
-      it('does not set layout="wide" on the beta grid (columns would lose to it)', () => {
-        const grid = hostFixture.debugElement.query(By.directive(EntitySelectionGrid));
-        expect((grid.componentInstance as EntitySelectionGrid).layout()).toBe('default');
-      });
-    });
-
     describe('UPGRADE_SUBCLASS', () => {
       beforeEach(() => {
         enableBeta();
         host.advancement.set({
           type: 'UPGRADE_SUBCLASS',
           description: 'Upgrade subclass',
+          cost: 1,
           limitPerTier: 1,
           usedInTier: 0,
           remaining: 1,
-          mutuallyExclusiveWith: 'MULTICLASS',
+          mutuallyExclusiveWith: ['MULTICLASS'],
+          unavailableReason: null,
         });
         host.characterSheet.set({
           ...mockCharacterSheet,
@@ -825,10 +760,12 @@ describe('AdvancementConfig', () => {
         host.advancement.set({
           type: 'MULTICLASS',
           description: 'Multiclass',
+          cost: 2,
           limitPerTier: 1,
           usedInTier: 0,
           remaining: 1,
-          mutuallyExclusiveWith: 'UPGRADE_SUBCLASS',
+          mutuallyExclusiveWith: ['UPGRADE_SUBCLASS'],
+          unavailableReason: null,
         });
         host.characterSheet.set({
           ...mockCharacterSheet,

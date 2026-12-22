@@ -1,8 +1,12 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { of } from 'rxjs';
+import { DomainService } from '../../../../shared/services/domain.service';
+import { SubclassService } from '../../../../shared/services/subclass.service';
+import { SubclassCardResponse } from '../../../../shared/models/subclass-api.model';
 import { Component, signal } from '@angular/core';
 
 import { CompanionReviewEntry, LevelUpReview } from './level-up-review';
-import { AdvancementChoice, TradeDisplayPair, LevelUpOptionsResponse } from '../../models/level-up-api.model';
+import { AdvancementChoice, TradeReviewPair, LevelUpOptionsResponse } from '../../models/level-up-api.model';
 import { CardData } from '../../../../shared/components/daggerheart-card/daggerheart-card.model';
 
 function buildLevelUpOptions(overrides: Partial<LevelUpOptionsResponse> = {}): LevelUpOptionsResponse {
@@ -13,8 +17,11 @@ function buildLevelUpOptions(overrides: Partial<LevelUpOptionsResponse> = {}): L
     nextTier: 1,
     tierTransition: false,
     availableAdvancements: [],
-    domainCardLevelCap: null,
+    domainCardLevelCap: 10,
+    gainDomainCardLevelCap: 10,
+    gainDomainCardLevelCaps: [10, 10],
     accessibleDomainIds: [1, 2],
+    domainAccess: [{ domainId: 1, maxLevel: 10 }, { domainId: 2, maxLevel: 10 }],
     equippedDomainCardCount: 2,
     maxEquippedDomainCards: 5,
     ...overrides,
@@ -38,7 +45,7 @@ function buildCardData(overrides: Partial<CardData> = {}): CardData {
       [advancements]="advancements()"
       [newExperienceDescription]="newExperienceDescription()"
       [selectedDomainCards]="selectedDomainCards()"
-      [equipNewDomainCard]="equipNewDomainCard()"
+      [equippedNewCardIds]="equippedNewCardIds()"
       [tradeDisplayPairs]="tradeDisplayPairs()"
       [companionReviews]="companionReviews()"
       [submitting]="submitting()"
@@ -53,8 +60,8 @@ class TestHost {
   advancements = signal<AdvancementChoice[]>([]);
   newExperienceDescription = signal('');
   selectedDomainCards = signal<CardData[]>([]);
-  equipNewDomainCard = signal(false);
-  tradeDisplayPairs = signal<TradeDisplayPair[]>([]);
+  equippedNewCardIds = signal<number[]>([]);
+  tradeDisplayPairs = signal<TradeReviewPair[]>([]);
   companionReviews = signal<CompanionReviewEntry[]>([]);
   submitting = signal(false);
   submitError = signal<string | null>(null);
@@ -65,6 +72,11 @@ class TestHost {
   }
 }
 
+const SUBCLASS_CARDS: Record<number, Partial<SubclassCardResponse>> = {
+  101: { id: 101, name: 'Troubadour', level: 'SPECIALIZATION', associatedClassName: 'Bard' },
+  200: { id: 200, name: 'Warden of Renewal', level: 'FOUNDATION', associatedClassName: 'Druid' },
+};
+
 describe('LevelUpReview', () => {
   let hostFixture: ComponentFixture<TestHost>;
   let host: TestHost;
@@ -72,6 +84,10 @@ describe('LevelUpReview', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [TestHost],
+      providers: [
+        { provide: SubclassService, useValue: { getCachedCardResponseById: (id: number) => SUBCLASS_CARDS[id] } },
+        { provide: DomainService, useValue: { getDomainOptions: () => of([{ id: 4, label: 'Arcana' }]) } },
+      ],
     }).compileComponents();
 
     hostFixture = TestBed.createComponent(TestHost);
@@ -176,6 +192,21 @@ describe('LevelUpReview', () => {
     expect(allText.some(t => t?.includes('Upgrade Combo Die'))).toBe(true);
   });
 
+  it('should name the subclass card taken as an upgrade', () => {
+    host.advancements.set([{ type: 'UPGRADE_SUBCLASS', subclassCardId: 101 }]);
+    hostFixture.detectChanges();
+
+    expect((hostFixture.nativeElement as HTMLElement).textContent).toContain('Troubadour Specialization');
+  });
+
+  it('should name the class, card and domain of a multiclass', () => {
+    const fixture = TestBed.createComponent(TestHost);
+    fixture.componentInstance.advancements.set([{ type: 'MULTICLASS', subclassCardId: 200, multiclassDomainId: 4 }]);
+    fixture.detectChanges();
+
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Druid, Warden of Renewal, Arcana domain');
+  });
+
   it('should render domain card name', () => {
     host.selectedDomainCards.set([buildCardData({ name: 'Fireball' })]);
     hostFixture.detectChanges();
@@ -198,9 +229,9 @@ describe('LevelUpReview', () => {
     expect(texts.some(t => t?.includes('(none selected)'))).toBe(true);
   });
 
-  it('should show Equipped badge when equipNewDomainCard is true', () => {
+  it('should show Equipped badge for a new card being equipped', () => {
     host.selectedDomainCards.set([buildCardData()]);
-    host.equipNewDomainCard.set(true);
+    host.equippedNewCardIds.set([42]);
     hostFixture.detectChanges();
 
     const compiled = hostFixture.nativeElement as HTMLElement;
@@ -210,19 +241,19 @@ describe('LevelUpReview', () => {
     expect(badge?.textContent?.trim()).toBe('Equipped');
   });
 
-  it('should not show Equipped badge when equipNewDomainCard is false', () => {
+  it('should show Vault badge when new cards are not equipped', () => {
     host.selectedDomainCards.set([buildCardData()]);
-    host.equipNewDomainCard.set(false);
+    host.equippedNewCardIds.set([]);
     hostFixture.detectChanges();
 
     const compiled = hostFixture.nativeElement as HTMLElement;
     const badge = compiled.querySelector('.review-item__badge');
-    expect(badge).toBeNull();
+    expect(badge?.textContent?.trim()).toBe('Vault');
   });
 
   it('should render trades section when trades are provided', () => {
     host.tradeDisplayPairs.set([
-      { gaveUpName: 'Flame Strike', receivedName: 'Lightning Bolt' },
+      { gaveUpName: 'Flame Strike', receivedName: 'Lightning Bolt', receivedEquipped: true },
     ]);
     hostFixture.detectChanges();
 
@@ -235,7 +266,7 @@ describe('LevelUpReview', () => {
     const labels = compiled.querySelectorAll('.review-item--trade .review-item__label');
     const values = compiled.querySelectorAll('.review-item--trade .review-item__value');
     expect(labels[0]?.textContent?.trim()).toBe('Flame Strike');
-    expect(values[0]?.textContent?.trim()).toBe('Lightning Bolt');
+    expect(values[0]?.textContent?.trim()).toBe('Lightning Bolt Equipped');
   });
 
   it('should render a section per companion with its status, experience, and training picks', () => {

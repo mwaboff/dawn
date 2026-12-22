@@ -1,21 +1,27 @@
 <div class="domain-trade-step">
   <div class="trade-header">
-    <p class="step-instruction">Optionally trade domain cards for different ones (equal swaps)</p>
+    <p class="step-instruction">Optionally trade one domain card, loadout or vault, for another of the same level or lower</p>
     <div class="trade-actions">
-      <button type="button" class="trade-btn trade-btn--skip" [class.active]="skipped()" (click)="onSkip()">Skip Trades</button>
+      <button type="button" class="trade-btn trade-btn--skip" [class.active]="skipped()" (click)="onToggleSkip()">{{ skipped() ? 'Make a Trade' : 'Skip Trades' }}</button>
     </div>
   </div>
+
+  @if (tradeDropped()) {
+    <p class="trade-hint" role="note">Your earlier trade was cancelled because the card you were receiving is no longer available. You can choose another.</p>
+  }
 
   @if (skipped()) {
     <p class="skip-message">No trades will be made this level-up.</p>
   } @else {
     <div class="trade-row">
       <div class="trade-section">
-        <h5 class="trade-section__label">Cards to give up</h5>
+        <h5 class="trade-section__label">Card to give up</h5>
         <div class="trade-card-list">
           @for (card of characterDomainCards(); track card.id) {
-            <button class="trade-card-btn"
-              [class.selected]="isCardInTradeOut(trade(), card)"
+            <button type="button" class="trade-card-btn"
+              [class.selected]="isCardTradedOut(card)"
+              [attr.aria-pressed]="isCardTradedOut(card)"
+              [disabled]="card.level === undefined"
               [class.trade-card-btn--restricted]="card.restricted"
               (click)="onToggleTradeOut(card)">
               @if (card.restricted) {
@@ -25,20 +31,24 @@
               @if (card.domainName) {
                 <span class="trade-card-btn__meta">{{ card.domainName }}</span>
               }
+              @if (card.level !== undefined) {
+                <span class="trade-card-btn__meta">Lvl {{ card.level }}</span>
+              }
             </button>
           }
         </div>
       </div>
 
       <div class="trade-section">
-        <h5 class="trade-section__label">Cards to receive ({{ trade().tradedOut.length }} needed)</h5>
-        @if (sheetLayout() === 'beta') {
+        <h5 class="trade-section__label">Card to receive</h5>
+        @if (!tradedOutCard()) {
+          <p class="trade-hint">Choose a card to give up first.</p>
+        } @else if (sheetLayout() === 'beta') {
           <div [appCardSurface]="'light-only'">
             <app-entity-selection-grid
               [cards]="filteredTradableCards()"
-              [loading]="tradableCardsLoading()"
+              [loading]="tradableCardsLoading()" [error]="tradableCardsError()"
               [selectedCards]="trade().tradedIn"
-              [maxSelections]="trade().tradedOut.length || 1"
               [columns]="2"
               ariaLabel="Choose a domain card to receive"
               (cardsSelected)="onTradeInSelected($event)"
@@ -47,9 +57,8 @@
         } @else {
           <app-card-selection-grid
             [cards]="filteredTradableCards()"
-            [loading]="tradableCardsLoading()"
+            [loading]="tradableCardsLoading()" [error]="tradableCardsError()"
             [selectedCards]="trade().tradedIn"
-            [maxSelections]="trade().tradedOut.length || 1"
             [collapsibleFeatures]="true"
             layout="wide"
             (cardsSelected)="onTradeInSelected($event)"
@@ -59,13 +68,17 @@
 
       @if (trade().tradedIn.length > 0) {
         <div class="equip-section">
-          <p class="equip-label">Equip traded-in cards:</p>
+          <p class="equip-label">Equip the card you receive:</p>
           @for (card of trade().tradedIn; track card.id) {
             <label class="equip-checkbox">
               <input type="checkbox" [checked]="isEquipChecked(trade(), card.id)"
+                [disabled]="!canEquipTradedIn()"
                 (change)="onToggleEquipTradeIn(card.id)" />
               {{ card.name }}
             </label>
+          }
+          @if (!canEquipTradedIn()) {
+            <p class="trade-hint">Your loadout is full, so this card will go to your vault.</p>
           }
         </div>
       }

@@ -8,6 +8,15 @@
     </div>
   </div>
 
+  @if (capNotice(); as notice) {
+    <p class="cap-notice" [class.cap-notice--blocking]="picksBreakCap()" [attr.role]="picksBreakCap() ? 'alert' : 'note'">
+      {{ notice }}
+      @if (picksBreakCap()) {
+        Swap one of your picks for a lower-level card.
+      }
+    </p>
+  }
+
   @if (selectedCards().length > 0) {
     <ul class="selected-tiles" aria-label="Selected domain cards">
       @for (card of selectedCards(); track card.id) {
@@ -38,7 +47,7 @@
     <div [appCardSurface]="'light-only'">
       <app-entity-selection-grid
         [cards]="filteredCards()"
-        [loading]="loading()"
+        [loading]="loading()" [error]="error()"
         [selectedCards]="selectedCards()"
         [maxSelections]="maxSelections()"
         [columns]="2"
@@ -50,7 +59,7 @@
   } @else {
     <app-card-selection-grid
       [cards]="filteredCards()"
-      [loading]="loading()"
+      [loading]="loading()" [error]="error()"
       [selectedCards]="selectedCards()"
       [maxSelections]="maxSelections()"
       [collapsibleFeatures]="true"
@@ -62,17 +71,28 @@
 
   @if (selectedCards().length > 0) {
     <div class="equip-section">
-      <label class="equip-toggle">
-        <input type="checkbox" [checked]="equipNewCard()" (change)="onEquipToggle()" />
-        Equip selected cards
-      </label>
+      <p class="equip-heading">Equip your new cards. Any you leave unticked go to your vault.</p>
+      @for (card of selectedCards(); track card.id) {
+        <label class="equip-toggle">
+          <input type="checkbox" [checked]="isEquipped(card.id)"
+            [disabled]="loadoutFull() && !isEquipped(card.id)"
+            (change)="onEquipToggle(card.id)" />
+          {{ card.name }}
+        </label>
+      }
 
-      @if (needsUnequip) {
+      @if (someCardsCannotBeEquipped()) {
+        <p class="unequip-hint">
+          Your loadout has {{ freeSlots() }} of {{ maxEquippedDomainCards() }} slots free and one card can be swapped out, so the rest go to your vault.
+        </p>
+      }
+
+      @if (needsUnequip()) {
         <div class="unequip-section">
-          <p class="unequip-hint">You have {{ maxEquippedDomainCards() }} cards equipped. Choose one to unequip:</p>
+          <p class="unequip-hint">Your loadout has {{ freeSlots() }} of {{ maxEquippedDomainCards() }} slots free. Choose a card to unequip:</p>
           <div class="unequip-list">
             @for (card of equippedDomainCards(); track card.id) {
-              <button class="unequip-card" [class.selected]="unequipCardId() === card.id"
+              <button type="button" class="unequip-card" [class.selected]="unequipCardId() === card.id"
                 [class.unequip-card--restricted]="card.restricted"
                 (click)="onUnequipCard(card.id)">
                 @if (card.restricted) {

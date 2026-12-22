@@ -1,5 +1,6 @@
 import { Component, input, output, computed, effect, viewChild, ElementRef, ChangeDetectionStrategy, inject } from '@angular/core';
 import { LevelUpTab, LevelUpTabId } from '../../models/level-up.model';
+import { unfinishedSteps } from '../../utils/level-up-steps.utils';
 import { PreferencesService } from '../../../../core/services/preferences.service';
 import { isRovingTabKey, nextRovingTabIndex } from '../../../../shared/utils/roving-tabindex.utils';
 
@@ -13,6 +14,9 @@ export class LevelUpTabNav {
   readonly tabs = input.required<LevelUpTab[]>();
   readonly activeTab = input.required<LevelUpTabId>();
   readonly completedSteps = input.required<Set<LevelUpTabId>>();
+  readonly tradeUnfinished = input<boolean>(false);
+  /** Holds the player on the current step, e.g. while the level-up is being saved. */
+  readonly locked = input<boolean>(false);
   readonly tabSelected = output<LevelUpTabId>();
 
   private readonly preferences = inject(PreferencesService);
@@ -38,10 +42,19 @@ export class LevelUpTabNav {
   readonly isFirstStep = computed(() => this.activeIndex() === 0);
   readonly isLastStep = computed(() => this.activeIndex() === this.tabs().length - 1);
 
+  private readonly unfinished = computed(() =>
+    unfinishedSteps(this.tabs(), this.completedSteps(), this.tradeUnfinished())
+  );
+
   readonly isNextDisabled = computed(() => {
-    const currentTabId = this.activeTab();
-    return this.isLastStep() || !this.completedSteps().has(currentTabId);
+    const next = this.tabs()[this.activeIndex() + 1];
+    return !next || this.isTabDisabled(next.id);
   });
+
+  /** The step holding up Next, named so a disabled button is never a dead end. */
+  readonly blockingStep = computed(() =>
+    this.isNextDisabled() && !this.isLastStep() ? this.unfinished()[0]?.label : undefined
+  );
 
   readonly activeLabel = computed(() => {
     const tab = this.tabs()[this.activeIndex()];
@@ -61,16 +74,10 @@ export class LevelUpTabNav {
   });
 
   isTabDisabled(tabId: LevelUpTabId): boolean {
-    if (tabId === 'domain-trades') return false;
-
+    if (this.locked()) return tabId !== this.activeTab();
     const targetIndex = this.tabs().findIndex((t) => t.id === tabId);
-    const currentIndex = this.activeIndex();
-    if (targetIndex <= currentIndex) return false;
-
-    for (let i = 0; i < targetIndex; i++) {
-      if (!this.completedSteps().has(this.tabs()[i].id)) return true;
-    }
-    return false;
+    if (targetIndex <= this.activeIndex()) return false;
+    return this.unfinished().some(step => this.tabs().indexOf(step) < targetIndex);
   }
 
   isTabCompleted(tabId: LevelUpTabId): boolean {

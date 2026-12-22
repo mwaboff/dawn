@@ -56,7 +56,8 @@
   font-family: 'Cinzel', serif; font-size: .75rem; font-weight: 600; color: #7a5c46;
   cursor: pointer; transition: all .2s ease; white-space: nowrap;
 }
-.level-down-btn:hover { border-color: #b33; color: #b33; background: rgba(180,50,50,.04); }
+.level-down-btn:disabled { opacity: .4; cursor: not-allowed; }
+.level-down-btn:hover:not(:disabled) { border-color: #b33; color: #b33; background: rgba(180,50,50,.04); }
 .level-down-btn:focus-visible { outline: 2px solid #b33; outline-offset: 2px; }
 
 .tab-content { min-height: 400px; }

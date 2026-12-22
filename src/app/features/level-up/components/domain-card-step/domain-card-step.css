@@ -4,6 +4,12 @@
 .step-header { display: flex; align-items: center; justify-content: space-between; }
 .step-instruction { font-family: 'Lora', serif; font-size: var(--text-base, 1rem); color: #5a4230; margin: 0; }
 
+.cap-notice {
+  margin: 0; padding: .6rem .9rem; border-left: 3px solid var(--color-accent); border-radius: 3px;
+  background: rgba(212, 160, 86, .12); font-family: var(--font-body); font-size: var(--text-sm, .875rem); color: #5a4230;
+}
+.cap-notice--blocking { border-left-color: #b33; background: rgba(180, 50, 50, .08); color: #8b2525; }
+
 .selection-badge {
   display: inline-flex; align-items: center; gap: .15rem;
   font-family: 'Cinzel', serif; font-size: var(--text-sm, .875rem); font-weight: 700;
@@ -18,6 +24,7 @@
 .selection-badge__sep { opacity: .5; }
 
 .equip-section { display: flex; flex-direction: column; gap: .75rem; padding-top: .5rem; }
+.equip-heading { font-family: var(--font-body); font-size: var(--text-sm, .875rem); color: #5a4230; margin: 0; }
 .equip-toggle { display: flex; align-items: center; gap: .5rem; font-family: 'Lora', serif; font-size: var(--text-base, 1rem); color: #5a4230; cursor: pointer; }
 .equip-toggle input { accent-color: #d4a056; }
 

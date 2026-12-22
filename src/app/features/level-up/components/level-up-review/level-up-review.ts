@@ -1,5 +1,9 @@
-import { Component, input, output, ChangeDetectionStrategy } from '@angular/core';
-import { AdvancementChoice, AdvancementType, TradeDisplayPair, LevelUpOptionsResponse } from '../../models/level-up-api.model';
+import { Component, input, output, signal, inject, DestroyRef, OnInit, ChangeDetectionStrategy } from '@angular/core';
+import { AdvancementChoice, AdvancementType, TradeReviewPair, LevelUpOptionsResponse } from '../../models/level-up-api.model';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { DomainService } from '../../../../shared/services/domain.service';
+import { SubclassService } from '../../../../shared/services/subclass.service';
+import { LookupOption } from '../../../../shared/models/lookup-option.model';
 import { CardData } from '../../../../shared/components/daggerheart-card/daggerheart-card.model';
 
 /**
@@ -24,18 +28,35 @@ export interface CompanionReviewEntry {
   styleUrl: './level-up-review.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class LevelUpReview {
+export class LevelUpReview implements OnInit {
+  private readonly domainService = inject(DomainService);
+  private readonly subclassService = inject(SubclassService);
+  private readonly destroyRef = inject(DestroyRef);
+
   readonly levelUpOptions = input.required<LevelUpOptionsResponse>();
   readonly advancements = input.required<AdvancementChoice[]>();
   readonly newExperienceDescription = input<string>('');
   readonly selectedDomainCards = input.required<CardData[]>();
-  readonly equipNewDomainCard = input<boolean>(false);
-  readonly tradeDisplayPairs = input<TradeDisplayPair[]>([]);
+  readonly equippedNewCardIds = input<number[]>([]);
+  readonly tradeDisplayPairs = input<TradeReviewPair[]>([]);
   readonly companionReviews = input<CompanionReviewEntry[]>([]);
   readonly submitting = input(false);
   readonly submitError = input<string | null>(null);
 
   readonly submitClicked = output<void>();
+
+  private readonly domains = signal<LookupOption[]>([]);
+
+  ngOnInit(): void {
+    if (!this.advancements().some(a => a.multiclassDomainId != null)) return;
+    this.domainService.getDomainOptions()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: domains => this.domains.set(domains),
+        // The summary still names the class and card, so a failed lookup only drops the domain.
+        error: () => this.domains.set([]),
+      });
+  }
 
   formatAdvancementType(type: AdvancementType): string {
     const labels: Record<AdvancementType, string> = {
@@ -65,12 +86,23 @@ export class LevelUpReview {
       case 'GAIN_DOMAIN_CARD':
         return '';
       case 'UPGRADE_SUBCLASS':
-        return `Card #${choice.subclassCardId}`;
-      case 'MULTICLASS':
-        return `Card #${choice.subclassCardId}`;
+        return this.subclassCardLabel(choice);
+      case 'MULTICLASS': {
+        const domain = this.domains().find(d => d.id === choice.multiclassDomainId)?.label;
+        return [this.subclassCardLabel(choice), domain && `${domain} domain`].filter(Boolean).join(', ');
+      }
       default:
         return 'Automatic';
     }
+  }
+
+  /** Every card on a path shares the path's name, so an upgrade is told apart by its level. */
+  private subclassCardLabel(choice: AdvancementChoice): string {
+    const card = this.subclassService.getCachedCardResponseById(choice.subclassCardId ?? 0);
+    if (!card) return '';
+    return choice.type === 'MULTICLASS'
+      ? [card.associatedClassName, card.name].filter(Boolean).join(', ')
+      : `${card.name} ${card.level.charAt(0)}${card.level.slice(1).toLowerCase()}`;
   }
 
   onSubmit(): void {

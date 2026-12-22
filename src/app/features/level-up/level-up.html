@@ -24,7 +24,7 @@
             </p>
           </div>
           @if (!isMinLevel()) {
-            <button type="button" class="level-down-btn" (click)="onLevelDownClick()">Level Down</button>
+            <button type="button" class="level-down-btn" [disabled]="submitting()" (click)="onLevelDownClick()">Level Down</button>
           }
         </header>
 
@@ -32,6 +32,8 @@
           [tabs]="visibleTabs()"
           [activeTab]="activeTab()"
           [completedSteps]="completedSteps()"
+          [tradeUnfinished]="tradeUnfinished()"
+          [locked]="stepsLocked()"
           (tabSelected)="onTabSelected($event)"
         />
 
@@ -44,13 +46,14 @@
                 [nextTier]="levelUpOptions()!.nextTier"
                 [initialDescription]="newExperienceDescription()"
                 [companionExperienceTargets]="companionExperienceTargets()"
+                [initialCompanionExperiences]="companionExperienceGrants()"
                 (experienceDescriptionChanged)="onExperienceDescriptionChanged($event)"
                 (companionExperiencesChanged)="onCompanionExperiencesChanged($event)"
               />
             }
             @case ('advancements') {
               <app-advancements-step
-                [availableAdvancements]="filteredAdvancements()"
+                [availableAdvancements]="levelUpOptions()!.availableAdvancements"
                 [characterSheet]="sheet"
                 [levelUpOptions]="levelUpOptions()!"
                 [initialAdvancements]="selectedAdvancements()"
@@ -91,36 +94,38 @@
             @case ('domain-card') {
               @if (bonusDomainCardSlots() > 0) {
                 <p class="bonus-card-callout" role="note">
-                  Your new subclass feature grants {{ bonusDomainCardSlots() }} bonus domain card{{ bonusDomainCardSlots() === 1 ? '' : 's' }}. These go straight to your vault.
+                  Your new subclass feature grants {{ bonusDomainCardSlots() }} bonus domain card{{ bonusDomainCardSlots() === 1 ? '' : 's' }}. Choose {{ bonusDomainCardSlots() === 1 ? 'it' : 'them' }} below with your other new cards.
                 </p>
               }
               <app-domain-card-step
-                [accessibleDomainIds]="levelUpOptions()!.accessibleDomainIds"
-                [domainCardLevelCap]="levelUpOptions()!.domainCardLevelCap"
+                [domainAccess]="domainAccess()"
                 [equippedDomainCardCount]="levelUpOptions()!.equippedDomainCardCount"
                 [maxEquippedDomainCards]="levelUpOptions()!.maxEquippedDomainCards"
                 [ownedDomainCardIds]="ownedDomainCardIds()"
                 [equippedDomainCards]="equippedDomainCards()"
                 [targetLevel]="levelUpOptions()!.nextLevel"
                 [maxSelections]="domainCardMaxSelections()"
+                [capNotice]="domainCardCapNotice()"
+                [picksBreakCap]="domainCardPicksBreakCap()"
                 [initialCards]="selectedDomainCards()"
-                [initialEquip]="equipNewDomainCard()"
+                [initialEquippedIds]="equippedNewCardIds()"
                 [initialUnequipId]="unequipDomainCardId()"
                 (domainCardsSelected)="onDomainCardsSelected($event)"
-                (equipChanged)="onEquipChanged($event)"
+                (equippedIdsChanged)="onEquippedIdsChanged($event)"
                 (unequipCardIdChanged)="onUnequipCardIdChanged($event)"
               />
             }
             @case ('domain-trades') {
               <app-domain-trade-step
-                [characterDomainCards]="equippedDomainCards()"
-                [accessibleDomainIds]="levelUpOptions()!.accessibleDomainIds"
-                [domainCardLevelCap]="levelUpOptions()!.domainCardLevelCap"
+                [characterDomainCards]="ownedDomainCards()"
+                [domainAccess]="domainAccess()"
                 [ownedDomainCardIds]="ownedDomainCardIds()"
-                [targetLevel]="levelUpOptions()!.nextLevel"
                 [newDomainCards]="selectedDomainCards()"
+                [loadoutCardIds]="loadoutCardIds()"
+                [maxEquippedDomainCards]="levelUpOptions()!.maxEquippedDomainCards"
                 [initialTradeRow]="tradeRow()"
                 [initialSkipped]="tradesSkipped()"
+                [tradeDropped]="tradeDropped()"
                 (tradesChanged)="onTradesChanged($event)"
                 (tradeDisplayChanged)="onTradeDisplayChanged($event)"
                 (tradeRowChanged)="onTradeRowChanged($event)"
@@ -133,8 +138,8 @@
                 [advancements]="selectedAdvancements()"
                 [newExperienceDescription]="newExperienceDescription()"
                 [selectedDomainCards]="selectedDomainCards()"
-                [equipNewDomainCard]="equipNewDomainCard()"
-                [tradeDisplayPairs]="tradeDisplayPairs()"
+                [equippedNewCardIds]="equippedNewCardIds()"
+                [tradeDisplayPairs]="tradeReviewPairs()"
                 [companionReviews]="companionReviewEntries()"
                 [submitting]="submitting()"
                 [submitError]="submitError()"

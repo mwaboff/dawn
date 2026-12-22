@@ -12,10 +12,22 @@ export type TraitEnum = 'AGILITY' | 'STRENGTH' | 'FINESSE' | 'INSTINCT' | 'PRESE
 export interface AvailableAdvancement {
   type: AdvancementType;
   description: string;
+  /** How many of the level-up's two advancement slots one pick uses. */
+  cost: 1 | 2;
+  /** Slots each tier adds for this option. */
   limitPerTier: number;
   usedInTier: number;
+  /** Picks still open across every tier unlocked so far, so it can exceed `limitPerTier`. */
   remaining: number;
-  mutuallyExclusiveWith: AdvancementType | null;
+  mutuallyExclusiveWith: AdvancementType[];
+  /** Why the option can't be picked; set when `remaining` is 0. */
+  unavailableReason: string | null;
+}
+
+export interface DomainAccess {
+  domainId: number;
+  /** Highest card level this character can take from the domain at the new level. */
+  maxLevel: number;
 }
 
 export interface CompanionTrainingAvailableOption {
@@ -45,8 +57,14 @@ export interface LevelUpOptionsResponse {
   nextTier: number;
   tierTransition: boolean;
   availableAdvancements: AvailableAdvancement[];
-  domainCardLevelCap: number | null;
+  domainCardLevelCap: number;
+  /** First entry of `gainDomainCardLevelCaps`; null when no extra card is open. */
+  gainDomainCardLevelCap: number | null;
+  /** Highest card level for each extra card still open from `GAIN_DOMAIN_CARD`, highest first, on
+   * top of `domainAccess`. A second extra card in one level can have a lower cap than the first. */
+  gainDomainCardLevelCaps: number[];
   accessibleDomainIds: number[];
+  domainAccess: DomainAccess[];
   equippedDomainCardCount: number;
   maxEquippedDomainCards: number;
   /** Optional for responses that predate core WP5; treat a missing value as `[]`. */
@@ -64,6 +82,8 @@ export interface AdvancementChoice {
   domainCardId?: number;
   equipDomainCard?: boolean;
   subclassCardId?: number;
+  /** Required for `MULTICLASS`: the one domain taken from the new class. */
+  multiclassDomainId?: number;
 }
 
 export interface DomainCardTradeRequest {
@@ -107,6 +127,10 @@ export interface LevelUpRequest {
 export interface TradeDisplayPair {
   gaveUpName: string;
   receivedName: string;
+}
+
+export interface TradeReviewPair extends TradeDisplayPair {
+  receivedEquipped: boolean;
 }
 
 export interface LevelUpResponse {

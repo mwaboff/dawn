@@ -10,7 +10,8 @@ export interface LevelUpWizardState {
   advancements: AdvancementChoice[];
   newExperienceDescription?: string;
   newDomainCardId: number;
-  equipNewDomainCard: boolean;
+  /** New cards of any kind that go to the loadout instead of the vault. */
+  equippedNewCardIds: number[];
   unequipDomainCardId?: number;
   trades: DomainCardTradeRequest[];
   bonusDomainCardIds: number[];
@@ -25,6 +26,7 @@ export function assembleLevelUpRequest(state: LevelUpWizardState): LevelUpReques
   const bonusEntries: AdvancementChoice[] = state.bonusDomainCardIds.map(id => ({
     type: 'FEATURE_DOMAIN_CARD',
     domainCardId: id,
+    ...(state.equippedNewCardIds.includes(id) ? { equipDomainCard: true } : {}),
   }));
 
   const request: LevelUpRequest = {
@@ -36,7 +38,7 @@ export function assembleLevelUpRequest(state: LevelUpWizardState): LevelUpReques
     request.newExperienceDescription = state.newExperienceDescription;
   }
 
-  if (state.equipNewDomainCard) {
+  if (state.equippedNewCardIds.includes(state.newDomainCardId)) {
     request.equipNewDomainCard = true;
   }
 

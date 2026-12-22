@@ -1,0 +1,2 @@
+.config-section { display: flex; flex-direction: column; gap: .75rem; }
+.config-hint { font-family: var(--font-body); font-size: var(--text-sm, .875rem); color: #7a5c46; font-style: italic; margin: 0; }

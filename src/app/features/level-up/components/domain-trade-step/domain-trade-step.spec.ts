@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { Component, signal } from '@angular/core';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 
 import { DomainTradeStep, TradeRow } from './domain-trade-step';
 import { CardData } from '../../../../shared/components/daggerheart-card/daggerheart-card.model';
@@ -9,7 +9,7 @@ import { DomainService } from '../../../../shared/services/domain.service';
 import { PreferencesService } from '../../../../core/services/preferences.service';
 import { EntitySelectionGrid } from '../../../../shared/components/entity-selection-grid/entity-selection-grid';
 import { CardSelectionGrid } from '../../../../shared/components/card-selection-grid/card-selection-grid';
-import { DomainCardTradeRequest, TradeDisplayPair } from '../../models/level-up-api.model';
+import { DomainAccess, DomainCardTradeRequest, TradeDisplayPair } from '../../models/level-up-api.model';
 import { DomainCardSummary } from '../../../character-sheet/models/character-sheet-view.model';
 import { storeSheetLayout } from '../../../../shared/testing/sheet-layout.stub';
 
@@ -20,8 +20,8 @@ const MOCK_CHARACTER_CARDS: DomainCardSummary[] = [
 ];
 
 const MOCK_TRADABLE_CARDS: CardData[] = [
-  { id: 50, name: 'Lightning Bolt', description: 'Zap', cardType: 'domain' },
-  { id: 51, name: 'Stone Wall', description: 'Block', cardType: 'domain' },
+  { id: 50, name: 'Lightning Bolt', description: 'Zap', cardType: 'domain', metadata: { domainId: 1, level: 1 } },
+  { id: 51, name: 'Stone Wall', description: 'Block', cardType: 'domain', metadata: { domainId: 1, level: 1 } },
 ];
 
 const mockDomainService = {
@@ -32,11 +32,11 @@ const mockDomainService = {
   template: `
     <app-domain-trade-step
       [characterDomainCards]="characterDomainCards()"
-      [accessibleDomainIds]="accessibleDomainIds()"
-      [domainCardLevelCap]="domainCardLevelCap()"
+      [domainAccess]="domainAccess()"
+      [loadoutCardIds]="loadoutCardIds()"
+      [maxEquippedDomainCards]="5"
       [newDomainCards]="newDomainCards()"
       [ownedDomainCardIds]="ownedDomainCardIds()"
-      [targetLevel]="targetLevel()"
       [initialTradeRow]="initialTradeRow()"
       [initialSkipped]="initialSkipped()"
       (tradesChanged)="onTradesChanged($event)"
@@ -49,11 +49,10 @@ const mockDomainService = {
 })
 class TestHost {
   characterDomainCards = signal<DomainCardSummary[]>(MOCK_CHARACTER_CARDS);
-  accessibleDomainIds = signal<number[]>([1, 2]);
-  domainCardLevelCap = signal<number | null>(3);
+  domainAccess = signal<DomainAccess[]>([{ domainId: 1, maxLevel: 3 }, { domainId: 2, maxLevel: 3 }]);
+  loadoutCardIds = signal<number[]>([]);
   newDomainCards = signal<CardData[]>([]);
   ownedDomainCardIds = signal<number[]>([]);
-  targetLevel = signal<number | null>(null);
   initialTradeRow = signal<TradeRow | null>(null);
   initialSkipped = signal(false);
 
@@ -77,6 +76,11 @@ class TestHost {
   onTradesSkippedChanged(skipped: boolean): void {
     this.lastSkipped = skipped;
   }
+}
+
+function giveUpFirstCard(fixture: ComponentFixture<TestHost>): void {
+  ((fixture.nativeElement as HTMLElement).querySelector('.trade-card-btn') as HTMLButtonElement).click();
+  fixture.detectChanges();
 }
 
 describe('DomainTradeStep', () => {
@@ -108,7 +112,7 @@ describe('DomainTradeStep', () => {
 
   it('should render step instruction', () => {
     const instruction = el.querySelector('.step-instruction');
-    expect(instruction?.textContent).toContain('Optionally trade domain cards');
+    expect(instruction?.textContent).toContain('Optionally trade one domain card');
   });
 
   it('should render trade row by default (not skipped)', () => {
@@ -131,6 +135,27 @@ describe('DomainTradeStep', () => {
 
     const msg = el.querySelector('.skip-message');
     expect(msg?.textContent).toContain('No trades will be made');
+  });
+
+  it('should bring trading back after skipping', () => {
+    const skipBtn = el.querySelector('.trade-btn--skip') as HTMLButtonElement;
+    skipBtn.click();
+    fixture.detectChanges();
+
+    skipBtn.click();
+    fixture.detectChanges();
+
+    expect(el.querySelector('.trade-row')).toBeTruthy();
+    expect(host.lastSkipped).toBe(false);
+  });
+
+  it('should say so when the cards to receive fail to load', () => {
+    mockDomainService.getDomainCards.mockReturnValue(throwError(() => new Error('down')));
+    const failed = TestBed.createComponent(TestHost);
+    failed.detectChanges();
+    giveUpFirstCard(failed);
+
+    expect((failed.nativeElement as HTMLElement).querySelector('app-card-error')).toBeTruthy();
   });
 
   it('should render character domain cards as trade-out buttons in trade row', () => {
@@ -199,9 +224,10 @@ describe('DomainTradeStep', () => {
 
   it('should exclude newly selected domain cards from tradable cards', () => {
     const component = fixture.debugElement.children[0].componentInstance as DomainTradeStep;
+    component.onToggleTradeOut(MOCK_CHARACTER_CARDS[0]);
     expect(component.filteredTradableCards().length).toBe(2);
 
-    host.newDomainCards.set([{ id: 50, name: 'Lightning Bolt', description: 'Zap', cardType: 'domain' }]);
+    host.newDomainCards.set([{ id: 50, name: 'Lightning Bolt', description: 'Zap', cardType: 'domain', metadata: { domainId: 1, level: 1 } }]);
     fixture.detectChanges();
 
     expect(component.filteredTradableCards().length).toBe(1);
@@ -229,17 +255,67 @@ describe('DomainTradeStep', () => {
     expect(host.lastTradeDisplayPairs?.[0].gaveUpName).toBe('Flame Strike');
   });
 
-  it('should use minimum of domainCardLevelCap and targetLevel for loading', () => {
-    mockDomainService.getDomainCards.mockClear();
+  describe('one card for one of the same level or lower', () => {
+    let step: DomainTradeStep;
 
-    fixture = TestBed.createComponent(TestHost);
-    host = fixture.componentInstance;
-    host.domainCardLevelCap.set(5);
-    host.targetLevel.set(3);
-    el = fixture.nativeElement as HTMLElement;
-    fixture.detectChanges();
+    beforeEach(() => {
+      mockDomainService.getDomainCards.mockReturnValue(of([
+        { id: 60, name: 'Level one', description: '', cardType: 'domain', metadata: { domainId: 1, level: 1 } },
+        { id: 61, name: 'Level two', description: '', cardType: 'domain', metadata: { domainId: 1, level: 2 } },
+        { id: 62, name: 'Level three', description: '', cardType: 'domain', metadata: { domainId: 1, level: 3 } },
+      ]));
+      fixture = TestBed.createComponent(TestHost);
+      host = fixture.componentInstance;
+      el = fixture.nativeElement as HTMLElement;
+      fixture.detectChanges();
+      step = fixture.debugElement.children[0].componentInstance as DomainTradeStep;
+    });
 
-    expect(mockDomainService.getDomainCards).toHaveBeenCalledWith([1, 2], 0, 100, [1, 2, 3]);
+    it('asks for the card to give up before offering any to receive', () => {
+      expect(el.querySelector('.trade-hint')?.textContent).toContain('Choose a card to give up first');
+      expect(el.querySelector('app-card-selection-grid')).toBeNull();
+    });
+
+    it('only offers cards at or below the level given up', () => {
+      step.onToggleTradeOut(MOCK_CHARACTER_CARDS[1]);
+
+      expect(step.filteredTradableCards().map(c => c.id)).toEqual([60, 61]);
+    });
+
+    it('replaces the card given up instead of adding a second one', () => {
+      step.onToggleTradeOut(MOCK_CHARACTER_CARDS[0]);
+      step.onToggleTradeOut(MOCK_CHARACTER_CARDS[1]);
+
+      expect(step.trade().tradedOut.map(c => c.id)).toEqual([2]);
+    });
+
+    it('keeps the received card out of a loadout with no free slot', () => {
+      host.loadoutCardIds.set([90, 91, 92, 93, 94]);
+      step.onToggleTradeOut(MOCK_CHARACTER_CARDS[0]);
+      step.onTradeInSelected([step.tradableCards()[0]]);
+      fixture.detectChanges();
+
+      expect((el.querySelector('.equip-checkbox input') as HTMLInputElement).disabled).toBe(true);
+      expect(el.querySelector('.equip-section')?.textContent).toContain('will go to your vault');
+    });
+
+    it('allows equipping when the card given up frees the slot', () => {
+      host.loadoutCardIds.set([1, 91, 92, 93, 94]);
+      fixture.detectChanges();
+      step.onToggleTradeOut(MOCK_CHARACTER_CARDS[0]);
+
+      expect(step.canEquipTradedIn()).toBe(true);
+    });
+
+    it('drops the received card when it is too high for the new card given up', () => {
+      step.onToggleTradeOut(MOCK_CHARACTER_CARDS[1]);
+      step.onTradeInSelected([step.tradableCards()[1]]);
+      expect(host.lastTrades).toHaveLength(1);
+
+      step.onToggleTradeOut(MOCK_CHARACTER_CARDS[0]);
+
+      expect(host.lastTrades).toEqual([]);
+    });
   });
 
   describe('rehydration from initialTradeRow', () => {
@@ -299,6 +375,7 @@ describe('DomainTradeStep', () => {
       TestBed.inject(PreferencesService).setSheetLayout('beta');
       const betaFixture = TestBed.createComponent(TestHost);
       betaFixture.detectChanges();
+      giveUpFirstCard(betaFixture);
       return { fixture: betaFixture, betaEl: betaFixture.nativeElement as HTMLElement };
     }
 
@@ -324,6 +401,8 @@ describe('DomainTradeStep', () => {
     });
 
     it('leaves classic rendering untouched when sheetLayout is classic', () => {
+      giveUpFirstCard(fixture);
+
       expect(el.querySelector('app-entity-selection-grid')).toBeNull();
       expect(el.querySelector('app-card-selection-grid')).toBeTruthy();
     });
@@ -343,6 +422,7 @@ describe('DomainTradeStep', () => {
     });
 
     it('keeps the classic "receive" side grid at layout="wide"', () => {
+      giveUpFirstCard(fixture);
       const grid = fixture.debugElement.query(By.directive(CardSelectionGrid));
 
       expect((grid.componentInstance as CardSelectionGrid).layout()).toBe('wide');

@@ -363,26 +363,36 @@ describe('LevelUpTabNav', () => {
     });
   });
 
-  describe('Domain Trades Always Reachable', () => {
-    it('should not disable domain-trades tab even when prior steps are incomplete', () => {
-      const compiled = hostFixture.nativeElement as HTMLElement;
-      const markers = Array.from(compiled.querySelectorAll('.chapter-marker'));
-      const tradesMarker = markers.find(
-        (m) => m.querySelector('.marker-label')?.textContent?.trim() === 'Card Trades'
-      ) as HTMLElement;
+  describe('Unfinished earlier steps', () => {
+    it('should not offer Review from Card Trades while an earlier step is unfinished', () => {
+      host.completedSteps.set(new Set(['tier-achievements', 'advancements', 'domain-card', 'domain-trades']));
+      host.activeTab.set('domain-trades');
+      hostFixture.detectChanges();
 
-      expect(tradesMarker.classList.contains('disabled')).toBe(false);
+      const next = (hostFixture.nativeElement as HTMLElement).querySelector('.arrow-next') as HTMLButtonElement;
+      expect(next.disabled).toBe(true);
     });
 
-    it('should allow clicking domain-trades tab when prior steps are incomplete', () => {
-      const compiled = hostFixture.nativeElement as HTMLElement;
-      const markers = Array.from(compiled.querySelectorAll('.chapter-marker'));
-      const tradesMarker = markers.find(
-        (m) => m.querySelector('.marker-label')?.textContent?.trim() === 'Card Trades'
-      ) as HTMLButtonElement;
+    it('should name the step to finish', () => {
+      host.completedSteps.set(new Set(['tier-achievements', 'advancements', 'domain-card']));
+      host.activeTab.set('domain-trades');
+      hostFixture.detectChanges();
 
-      tradesMarker.click();
-      expect(host.selectedTab).toBe('domain-trades');
+      const hint = (hostFixture.nativeElement as HTMLElement).querySelector('.blocking-step');
+      expect(hint?.textContent).toContain('Finish Martial Stance to continue');
+    });
+
+    it('should keep Card Trades closed until the steps before it are finished', () => {
+      const nav = hostFixture.debugElement.children[0].componentInstance as LevelUpTabNav;
+      expect(nav.isTabDisabled('domain-trades')).toBe(true);
+    });
+
+    it('should open Review without visiting Card Trades, since trading is optional', () => {
+      host.completedSteps.set(new Set(['tier-achievements', 'advancements', 'martial-stance', 'domain-card']));
+      hostFixture.detectChanges();
+
+      const nav = hostFixture.debugElement.children[0].componentInstance as LevelUpTabNav;
+      expect(nav.isTabDisabled('review')).toBe(false);
     });
   });
 

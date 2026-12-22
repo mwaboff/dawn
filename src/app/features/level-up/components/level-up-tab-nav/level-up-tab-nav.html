@@ -32,7 +32,7 @@
 </nav>
 
 <div class="step-arrows">
-  <button type="button" class="arrow-button arrow-prev" [disabled]="isFirstStep()"
+  <button type="button" class="arrow-button arrow-prev" [disabled]="isFirstStep() || locked()"
     [attr.aria-label]="'Go to previous step: ' + prevLabel()" (click)="goToPrevious()">
     <svg class="arrow-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6" /></svg>
     <span class="arrow-text">{{ prevLabel() }}</span>
@@ -44,3 +44,8 @@
     <svg class="arrow-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18l6-6-6-6" /></svg>
   </button>
 </div>
+<p class="blocking-step" aria-live="polite">
+  @if (blockingStep(); as step) {
+    Finish {{ step }} to continue.
+  }
+</p>

@@ -11,16 +11,21 @@ import { CharacterSheetView } from '../character-sheet/models/character-sheet-vi
 import {
   LevelUpOptionsResponse,
   AdvancementChoice,
-  AvailableAdvancement,
+  DomainAccess,
   DomainCardTradeRequest,
   TradeDisplayPair,
+  TradeReviewPair,
   CompanionTrainingEligibility,
   CompanionTrainingSelection,
   CompanionExperienceGrant,
 } from './models/level-up-api.model';
 import { LevelUpTab, LevelUpTabId, LevelUpTabKind } from './models/level-up.model';
-import { computeVisibleTabs } from './utils/level-up-steps.utils';
+import { computeVisibleTabs, unfinishedSteps } from './utils/level-up-steps.utils';
 import { assembleLevelUpRequest } from './utils/level-up-request-assembler.utils';
+import { areAdvancementsComplete, countOfType } from './utils/advancement-selection.utils';
+import { effectiveDomainAccess, isCardWithinAccess } from './utils/domain-access.utils';
+import { assignDomainCards, extraCardCapNotice } from './utils/domain-card-assignment.utils';
+import { canEquipTradeIn, loadoutFit } from './utils/loadout-limit.utils';
 import { countBonusSlotsFromAdvancements } from './utils/bonus-domain-card.utils';
 import { acquiresMartialStances } from './utils/acquires-martial-stances.utils';
 import { acquiresCompanionFeature } from './utils/acquires-companion-feature.utils';
@@ -80,12 +85,13 @@ export class LevelUp implements OnInit {
   readonly newExperienceDescription = signal('');
   readonly selectedAdvancements = signal<AdvancementChoice[]>([]);
   readonly selectedDomainCards = signal<CardData[]>([]);
-  readonly equipNewDomainCard = signal(false);
+  readonly equippedNewCardIds = signal<number[]>([]);
   readonly unequipDomainCardId = signal<number | undefined>(undefined);
   readonly trades = signal<DomainCardTradeRequest[]>([]);
   readonly tradeDisplayPairs = signal<TradeDisplayPair[]>([]);
   readonly tradeRow = signal<TradeRow | null>(null);
   readonly tradesSkipped = signal(false);
+  readonly tradeDropped = signal(false);
 
   readonly martialStanceCards = signal<CardData[]>([]);
   readonly martialStanceCardsLoading = signal(false);
@@ -94,7 +100,7 @@ export class LevelUp implements OnInit {
 
   readonly companionSelection = signal<CompanionStepSelection | null>(null);
   private readonly companionTrainingSelections = signal<Record<number, CompanionTrainingSelection[]>>({});
-  private readonly companionExperienceGrants = signal<CompanionExperienceGrant[]>([]);
+  readonly companionExperienceGrants = signal<CompanionExperienceGrant[]>([]);
 
   readonly submitting = signal(false);
   readonly submitError = signal<string | null>(null);
@@ -112,6 +118,12 @@ export class LevelUp implements OnInit {
    * level-up request itself.
    */
   private readonly companionCreatedId = signal<number | null>(null);
+  /**
+   * Holds the player on Review while a submit is running, and after the level-up itself is saved:
+   * from then on only the stance save can be retried, so changing another step would look like it
+   * worked without reaching the server.
+   */
+  readonly stepsLocked = computed(() => this.submitting() || this.levelUpCompleted());
   readonly showLevelDownDialog = signal(false);
   readonly levelDownProcessing = signal(false);
 
@@ -137,10 +149,10 @@ export class LevelUp implements OnInit {
     return raw ? raw.domainCardIds : [];
   });
 
-  readonly equippedDomainCards = computed(() => {
-    const sheet = this.characterSheet();
-    return sheet?.domainCards ?? [];
-  });
+  /** Every domain card the character owns, loadout and vault. */
+  readonly ownedDomainCards = computed(() => this.characterSheet()?.domainCards ?? []);
+
+  readonly equippedDomainCards = computed(() => this.characterSheet()?.equippedDomainCards ?? []);
 
   /**
    * Recomputed from `showMartialStanceStep` (not fixed at load time) so the `martial-stance` tab
@@ -173,15 +185,6 @@ export class LevelUp implements OnInit {
     this.eligibleCompanionTrainings().find(t => t.companionId === this.activeTabCompanionId())
   );
 
-  private static readonly TIER_3_ONLY_TYPES = new Set<string>(['UPGRADE_SUBCLASS', 'MULTICLASS']);
-
-  readonly filteredAdvancements = computed<AvailableAdvancement[]>(() => {
-    const options = this.levelUpOptions();
-    if (!options) return [];
-    if (options.nextLevel >= 5) return options.availableAdvancements;
-    return options.availableAdvancements.filter(a => !LevelUp.TIER_3_ONLY_TYPES.has(a.type));
-  });
-
   readonly bonusDomainCardSlots = computed<number>(() =>
     countBonusSlotsFromAdvancements(
       this.selectedAdvancements(),
@@ -190,12 +193,72 @@ export class LevelUp implements OnInit {
     )
   );
 
-  readonly baseDomainCardSelections = computed<number>(() =>
-    this.selectedAdvancements().some(a => a.type === 'GAIN_DOMAIN_CARD') ? 2 : 1
+  /** Domains and level caps for this level-up, including a domain gained by multiclassing in it. */
+  readonly domainAccess = computed<DomainAccess[]>(() => {
+    const options = this.levelUpOptions();
+    return options ? effectiveDomainAccess(options, this.selectedAdvancements()) : [];
+  });
+
+  /** The level cap of each extra card picked in this level-up, highest first. */
+  private readonly extraCardCaps = computed<number[]>(() =>
+    (this.levelUpOptions()?.gainDomainCardLevelCaps ?? [])
+      .slice(0, countOfType(this.selectedAdvancements(), 'GAIN_DOMAIN_CARD'))
   );
 
   readonly domainCardMaxSelections = computed<number>(() =>
-    this.baseDomainCardSelections() + this.bonusDomainCardSlots()
+    1 + this.extraCardCaps().length + this.bonusDomainCardSlots()
+  );
+
+  readonly domainCardCapNotice = computed<string | null>(() =>
+    extraCardCapNotice(this.extraCardCaps(), this.levelUpOptions()?.nextLevel ?? 0)
+  );
+
+  private readonly allDomainCardsPicked = computed(() =>
+    this.selectedDomainCards().length === this.domainCardMaxSelections()
+  );
+
+  private readonly domainCardAssignment = computed(() =>
+    this.allDomainCardsPicked() ? assignDomainCards(this.selectedDomainCards(), this.extraCardCaps()) : null
+  );
+
+  readonly domainCardPicksBreakCap = computed(() =>
+    this.allDomainCardsPicked() && this.domainCardAssignment() === null
+  );
+
+  private readonly newCardsLoadoutFit = computed(() => {
+    const options = this.levelUpOptions();
+    return loadoutFit(
+      this.equippedNewCardIds().length,
+      options?.equippedDomainCardCount ?? 0,
+      options?.maxEquippedDomainCards ?? 0,
+    );
+  });
+
+  private readonly equipPlanFits = computed(() => {
+    const fit = this.newCardsLoadoutFit();
+    return fit === 'fits' || (fit === 'needs-unequip' && this.unequipDomainCardId() !== undefined);
+  });
+
+  /** Cards in the loadout once this level-up's new cards are placed, before any trade. */
+  readonly loadoutCardIds = computed<number[]>(() => [
+    ...this.equippedDomainCards().map(c => c.id).filter(id => id !== this.unequipDomainCardId()),
+    ...this.equippedNewCardIds(),
+  ]);
+
+  private readonly tradeHalfDone = computed(() => {
+    const row = this.tradeRow();
+    return row !== null && row.tradedOut.length !== row.tradedIn.length;
+  });
+
+  readonly tradeUnfinished = computed(() =>
+    (this.tradeDropped() || this.tradeHalfDone()) && !this.completedSteps().has('domain-trades')
+  );
+
+  readonly tradeReviewPairs = computed<TradeReviewPair[]>(() =>
+    this.tradeDisplayPairs().map(pair => ({
+      ...pair,
+      receivedEquipped: this.trades().some(t => t.equipTradedInCardIds.length > 0),
+    }))
   );
 
   /**
@@ -326,8 +389,10 @@ export class LevelUp implements OnInit {
   }
 
   onTabSelected(tabId: LevelUpTabId): void {
+    if (this.stepsLocked()) return;
+    this.submitError.set(null);
     this.activeTab.set(tabId);
-    if (tabId === 'domain-trades') {
+    if (tabId === 'domain-trades' && !this.tradeHalfDone()) {
       this.markStepComplete('domain-trades');
     }
     if (tabId === 'martial-stance') {
@@ -368,7 +433,7 @@ export class LevelUp implements OnInit {
 
   onAdvancementsChanged(advancements: AdvancementChoice[]): void {
     this.selectedAdvancements.set(advancements);
-    if (advancements.length === 2) {
+    if (areAdvancementsComplete(advancements, this.levelUpOptions()?.availableAdvancements ?? [])) {
       this.markStepComplete('advancements');
     } else {
       this.removeStepComplete('advancements');
@@ -380,6 +445,57 @@ export class LevelUp implements OnInit {
     // now-invalid selection.
     this.clearMartialStanceSelections();
     this.clearCompanionSelections();
+    this.revalidateDomainCards();
+  }
+
+  /**
+   * Keeps the domain cards picked so far only while they still fit the advancements: the domains
+   * on offer, the level caps and the number of picks can all have changed.
+   */
+  private revalidateDomainCards(): void {
+    const legal = this.selectedDomainCards().filter(c => isCardWithinAccess(c, this.domainAccess()));
+    const kept = legal.length > this.domainCardMaxSelections() ? [] : legal;
+    this.selectedDomainCards.set(kept);
+    this.equippedNewCardIds.update(ids => ids.filter(id => kept.some(c => c.id === id)));
+    if (this.newCardsLoadoutFit() !== 'needs-unequip') this.unequipDomainCardId.set(undefined);
+    this.refreshDomainCardStep();
+  }
+
+  private refreshDomainCardStep(): void {
+    this.revalidateTrade();
+    if (this.domainCardAssignment() && this.equipPlanFits()) {
+      this.markStepComplete('domain-card');
+    } else {
+      this.removeStepComplete('domain-card');
+    }
+  }
+
+  /** Drops a trade whose incoming card is no longer allowed or is now being gained another way. */
+  private revalidateTrade(): void {
+    const tradedIn = this.tradeRow()?.tradedIn ?? [];
+    const stillLegal = tradedIn.every(card =>
+      isCardWithinAccess(card, this.domainAccess()) && !this.selectedDomainCards().some(c => c.id === card.id)
+    );
+    if (stillLegal) {
+      this.revalidateTradeEquip();
+      return;
+    }
+    this.trades.set([]);
+    this.tradeDisplayPairs.set([]);
+    this.tradeRow.set(null);
+    this.tradeDropped.set(true);
+    this.removeStepComplete('domain-trades');
+  }
+
+  /** Sends the traded-in card to the vault when the new cards have taken its loadout slot. */
+  private revalidateTradeEquip(): void {
+    // The loadout is briefly over its limit until the player picks a card to unequip.
+    if (!this.equipPlanFits()) return;
+    const row = this.tradeRow();
+    const max = this.levelUpOptions()?.maxEquippedDomainCards ?? 0;
+    if (!row?.equipTradedIn.length || canEquipTradeIn(this.loadoutCardIds(), row.tradedOut[0]?.id, max)) return;
+    this.tradeRow.set({ ...row, equipTradedIn: [] });
+    this.trades.update(trades => trades.map(t => ({ ...t, equipTradedInCardIds: [] })));
   }
 
   /** Drops any stance picks and the step's completed flag, so the step must be re-satisfied. */
@@ -437,25 +553,27 @@ export class LevelUp implements OnInit {
 
   onDomainCardsSelected(cards: CardData[]): void {
     this.selectedDomainCards.set(cards);
-    const required = this.domainCardMaxSelections();
-    if (cards.length >= required) {
-      this.markStepComplete('domain-card');
-    } else {
-      this.removeStepComplete('domain-card');
-    }
+    this.equippedNewCardIds.update(ids => ids.filter(id => cards.some(c => c.id === id)));
+    this.refreshDomainCardStep();
   }
 
-  onEquipChanged(equip: boolean): void {
-    this.equipNewDomainCard.set(equip);
+  onEquippedIdsChanged(cardIds: number[]): void {
+    this.equippedNewCardIds.set(cardIds);
+    this.refreshDomainCardStep();
   }
 
   onUnequipCardIdChanged(cardId: number | undefined): void {
     this.unequipDomainCardId.set(cardId);
+    this.refreshDomainCardStep();
   }
 
   onTradesChanged(trades: DomainCardTradeRequest[]): void {
     this.trades.set(trades);
-    this.markStepComplete('domain-trades');
+    if (this.tradeHalfDone()) {
+      this.removeStepComplete('domain-trades');
+    } else {
+      this.markStepComplete('domain-trades');
+    }
   }
 
   onTradeDisplayChanged(pairs: TradeDisplayPair[]): void {
@@ -464,6 +582,7 @@ export class LevelUp implements OnInit {
 
   onTradeRowChanged(row: TradeRow | null): void {
     this.tradeRow.set(row);
+    this.tradeDropped.set(false);
   }
 
   onTradesSkippedChanged(skipped: boolean): void {
@@ -471,20 +590,21 @@ export class LevelUp implements OnInit {
   }
 
   onSubmit(): void {
-    const options = this.levelUpOptions();
-    const cards = this.selectedDomainCards();
-    if (!options || cards.length === 0) return;
+    if (this.submitting()) return;
+    const unfinished = unfinishedSteps(this.visibleTabs(), this.completedSteps(), this.tradeUnfinished());
+    const assignment = this.domainCardAssignment();
+    if (unfinished.length > 0 || !assignment) {
+      this.submitError.set(`Finish these steps before leveling up: ${unfinished.map(t => t.label).join(', ')}.`);
+      return;
+    }
 
-    const base = this.baseDomainCardSelections();
-
+    const extras = [...assignment.extras];
     const advancements = this.selectedAdvancements().map(a => {
-      if (a.type === 'GAIN_DOMAIN_CARD' && cards.length > 1) {
-        return { ...a, domainCardId: cards[1].id, equipDomainCard: this.equipNewDomainCard() };
-      }
-      return a;
+      const extra = a.type === 'GAIN_DOMAIN_CARD' ? extras.shift() : undefined;
+      return extra
+        ? { ...a, domainCardId: extra.id, equipDomainCard: this.equippedNewCardIds().includes(extra.id) }
+        : a;
     });
-
-    const bonusDomainCardIds = cards.slice(base).map(c => c.id);
 
     this.submitting.set(true);
     this.submitError.set(null);
@@ -498,11 +618,11 @@ export class LevelUp implements OnInit {
         const request = assembleLevelUpRequest({
           advancements,
           newExperienceDescription: this.isTierTransition() ? this.newExperienceDescription() : undefined,
-          newDomainCardId: cards[0].id,
-          equipNewDomainCard: this.equipNewDomainCard(),
+          newDomainCardId: assignment.endOfLevel.id,
+          equippedNewCardIds: this.equippedNewCardIds(),
           unequipDomainCardId: this.unequipDomainCardId(),
           trades: this.trades(),
-          bonusDomainCardIds,
+          bonusDomainCardIds: assignment.bonus.map(c => c.id),
           companionTrainings: Object.values(this.companionTrainingSelections()).flat(),
           companionExperiences: this.isTierTransition()
             ? this.companionExperienceGrants().filter(g => g.description.trim().length > 0)
@@ -541,7 +661,7 @@ export class LevelUp implements OnInit {
 
         this.submitError.set(
           this.levelUpCompleted()
-            ? (message ?? 'Your character leveled up, but the new stance could not be saved. Submit again to retry saving the stance.')
+            ? 'Your character leveled up, but the new stance could not be saved. Submit again to retry saving the stance.'
             : (message ?? 'Failed to level up. Please try again.'),
         );
       },

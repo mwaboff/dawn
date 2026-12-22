@@ -1,0 +1,64 @@
+<div class="config-section">
+  <p class="config-hint">Choose a Foundation card from a new class, then one of that class's domains.</p>
+
+  @if (loading() || error()) {
+    <app-card-selection-grid [cards]="[]" [loading]="loading()" [error]="error()" [skeletonCount]="3" />
+  } @else {
+    @if (availableClasses().length > 1) {
+      <div class="class-filter">
+        <span class="class-filter__label">Filter by class:</span>
+        <div class="class-filter__pills">
+          <button type="button" class="class-pill" [class.active]="classFilter() === null" (click)="classFilter.set(null)">All</button>
+          @for (className of availableClasses(); track className) {
+            <button type="button" class="class-pill" [class.active]="classFilter() === className" (click)="classFilter.set(className)">{{ className }}</button>
+          }
+        </div>
+      </div>
+    }
+
+    @if (sheetLayout() === 'beta') {
+      <div [appCardSurface]="'light-only'">
+        <app-subclass-path-selector
+          [cards]="filteredCards()"
+          [selectedCard]="selectedCard()"
+          [foundationOnly]="true"
+          cardFormat="beta"
+          (cardSelected)="onCardSelected($event)"
+        />
+      </div>
+    } @else {
+      <app-subclass-path-selector
+        [cards]="filteredCards()"
+        [selectedCard]="selectedCard()"
+        [foundationOnly]="true"
+        [collapsibleFeatures]="true"
+        (cardSelected)="onCardSelected($event)"
+      />
+    }
+
+    @if (selectedCard(); as card) {
+      <div class="domain-choice" aria-live="polite">
+        @if (domainOptions().length > 1) {
+          <fieldset class="domain-choice__options">
+            <legend class="domain-choice__title">Choose a domain from {{ card.metadata?.['associatedClassName'] }}</legend>
+            @for (domain of domainOptions(); track domain.id) {
+              <label class="domain-option" [class.selected]="domain.id === selectedDomainId()">
+                <input type="radio" name="multiclass-domain" [value]="domain.id"
+                  [checked]="domain.id === selectedDomainId()"
+                  (change)="onDomainSelected(domain.id)" />
+                {{ domain.name }}
+              </label>
+            }
+          </fieldset>
+        } @else if (selectedDomainName(); as domainName) {
+          <p class="domain-choice__title">Your new domain is {{ domainName }}</p>
+        } @else {
+          <p class="domain-choice__title">You already have every domain this class offers. Choose another class.</p>
+        }
+        @if (domainOptions().length > 0) {
+          <p class="domain-choice__note">Cards from this domain are limited to half your level, rounded up. That is level {{ domainLevelCap() }} right now.</p>
+        }
+      </div>
+    }
+  }
+</div>

@@ -1,5 +1,5 @@
 import { LevelUpOptionsResponse } from '../models/level-up-api.model';
-import { ALL_LEVEL_UP_TABS, LevelUpTab } from '../models/level-up.model';
+import { ALL_LEVEL_UP_TABS, LevelUpTab, LevelUpTabId } from '../models/level-up.model';
 
 /** One eligible companion, enough to build its `training` tab's id and label. */
 export interface TrainingTabSource {
@@ -55,4 +55,20 @@ export function computeVisibleTabs(options: LevelUpOptionsResponse, visibility: 
     result.push(tab);
   }
   return result;
+}
+
+/**
+ * The steps still standing between the player and Review. Trading is optional, so Card Trades only
+ * counts while `tradeUnfinished`: a card given up with none received, or a trade that was dropped
+ * and that the player hasn't seen yet.
+ */
+export function unfinishedSteps(
+  tabs: readonly LevelUpTab[],
+  completedSteps: ReadonlySet<LevelUpTabId>,
+  tradeUnfinished: boolean,
+): LevelUpTab[] {
+  return tabs.filter(tab => {
+    if (tab.kind === 'review') return false;
+    return tab.kind === 'domain-trades' ? tradeUnfinished : !completedSteps.has(tab.id);
+  });
 }

@@ -60,103 +60,20 @@
       </div>
     </div>
   }
-  @case ('GAIN_DOMAIN_CARD') {
-    <div class="config-section">
-      <p class="config-hint">Select a domain card to gain</p>
-      @if (sheetLayout() === 'beta') {
-        <div [appCardSurface]="'light-only'">
-          <app-entity-selection-grid
-            [cards]="domainCards()"
-            [loading]="domainCardsLoading()"
-            [selectedCard]="selectedDomainCard()"
-            [columns]="2"
-            ariaLabel="Choose a domain card to gain"
-            (cardSelected)="onDomainCardSelected($event)"
-          />
-        </div>
-      } @else {
-        <app-card-selection-grid
-          [cards]="domainCards()"
-          [loading]="domainCardsLoading()"
-          [selectedCard]="selectedDomainCard()"
-          [collapsibleFeatures]="true"
-          layout="wide"
-          (cardSelected)="onDomainCardSelected($event)"
-        />
-      }
-      @if (selectedDomainCard()) {
-        <label class="equip-toggle">
-          <input type="checkbox" [checked]="equipDomainCard()" (change)="onEquipDomainCardToggle()" />
-          Equip this card
-        </label>
-      }
-    </div>
-  }
   @case ('UPGRADE_SUBCLASS') {
-    <div class="config-section">
-      <p class="config-hint">Select the next upgrade for your subclass path</p>
-      @if (subclassCardsLoading()) {
-        <app-card-selection-grid [cards]="[]" [loading]="true" [skeletonCount]="3" />
-      } @else if (sheetLayout() === 'beta') {
-        <div [appCardSurface]="'light-only'">
-          <app-subclass-path-selector
-            [cards]="subclassCards()"
-            [selectedCard]="selectedSubclassCard()"
-            [ownedCardIds]="ownedSubclassCardIds()"
-            cardFormat="beta"
-            (cardSelected)="onSubclassCardSelected($event)"
-          />
-        </div>
-      } @else {
-        <app-subclass-path-selector
-          [cards]="subclassCards()"
-          [selectedCard]="selectedSubclassCard()"
-          [ownedCardIds]="ownedSubclassCardIds()"
-          [collapsibleFeatures]="true"
-          (cardSelected)="onSubclassCardSelected($event)"
-        />
-      }
-    </div>
+    <app-subclass-upgrade-config
+      [characterSheet]="characterSheet()"
+      [choice]="initialChoice()"
+      [earlierUpgrades]="earlierUpgrades()"
+      (choiceChanged)="configChanged.emit($event)"
+    />
   }
   @case ('MULTICLASS') {
-    <div class="config-section">
-      <p class="config-hint">Choose a new class path — select a Foundation card</p>
-      @if (multiclassCardsLoading()) {
-        <app-card-selection-grid [cards]="[]" [loading]="true" [skeletonCount]="3" />
-      } @else {
-        @if (multiclassAvailableClasses().length > 1) {
-          <div class="class-filter">
-            <span class="class-filter__label">Filter by class:</span>
-            <div class="class-filter__pills">
-              <button class="class-pill" [class.active]="multiclassClassFilter() === null" (click)="onMulticlassClassFilterSelected(null)">All</button>
-              @for (className of multiclassAvailableClasses(); track className) {
-                <button class="class-pill" [class.active]="multiclassClassFilter() === className" (click)="onMulticlassClassFilterSelected(className)">{{ className }}</button>
-              }
-            </div>
-          </div>
-        }
-        @if (sheetLayout() === 'beta') {
-          <div [appCardSurface]="'light-only'">
-            <app-subclass-path-selector
-              [cards]="filteredMulticlassCards()"
-              [selectedCard]="selectedMulticlassCard()"
-              [ownedCardIds]="[]"
-              [foundationOnly]="true"
-              cardFormat="beta"
-              (cardSelected)="onMulticlassCardSelected($event)"
-            />
-          </div>
-        } @else {
-          <app-subclass-path-selector
-            [cards]="filteredMulticlassCards()"
-            [selectedCard]="selectedMulticlassCard()"
-            [ownedCardIds]="[]"
-            [foundationOnly]="true"
-            [collapsibleFeatures]="true"
-            (cardSelected)="onMulticlassCardSelected($event)"
-          />
-        }
-      }
-    </div>
+    <app-multiclass-config
+      [characterSheet]="characterSheet()"
+      [levelUpOptions]="levelUpOptions()"
+      [initialChoice]="initialChoice()"
+      (choiceChanged)="configChanged.emit($event)"
+    />
   }
 }

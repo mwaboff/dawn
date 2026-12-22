@@ -11,7 +11,7 @@
 .trade-btn--skip { background: transparent; border: 1px solid #c9a87c; color: #5a4230; }
 .trade-btn--skip:hover { background: rgba(139,94,52,.08); }
 .trade-btn--skip.active { background: rgba(212,160,86,.12); border-color: #d4a056; }
-.skip-message { font-family: 'Lora', serif; font-size: var(--text-base, 1rem); color: #7a5c46; font-style: italic; margin: 0; }
+.skip-message, .trade-hint { font-family: 'Lora', serif; font-size: var(--text-base, 1rem); color: #7a5c46; font-style: italic; margin: 0; }
 
 .trade-row { padding: 1rem; background: rgba(212,160,86,.04); border: 1px solid rgba(212,160,86,.2); border-radius: 6px; display: flex; flex-direction: column; gap: 1.25rem; }
 

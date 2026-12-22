@@ -3,6 +3,7 @@ import { AdvancementConfig } from '../advancement-config/advancement-config';
 import { FormatTextPipe } from '../../../../shared/pipes/format-text.pipe';
 import { AvailableAdvancement, AdvancementChoice, AdvancementType, TraitEnum, LevelUpOptionsResponse } from '../../models/level-up-api.model';
 import { CharacterSheetView } from '../../../character-sheet/models/character-sheet-view.model';
+import { ADVANCEMENT_SLOTS, canAddAdvancement, countOfType, slotsUsed } from '../../utils/advancement-selection.utils';
 import { formatComboDie, stepComboDie } from '../../../character-sheet/utils/combo-die.utils';
 
 @Component({
@@ -23,6 +24,9 @@ export class AdvancementsStep implements OnInit {
 
   readonly selectedChoices = signal<AdvancementChoice[]>([]);
 
+  readonly advancementSlots = ADVANCEMENT_SLOTS;
+  readonly usedSlots = computed(() => slotsUsed(this.selectedChoices(), this.availableAdvancements()));
+
   ngOnInit(): void {
     const initial = this.initialAdvancements();
     if (initial.length > 0) {
@@ -37,15 +41,15 @@ export class AdvancementsStep implements OnInit {
   }
 
   isDisabled(adv: AvailableAdvancement): boolean {
-    if (adv.remaining <= 0) return true;
-    const selected = this.selectedTypes();
-    if (selected.length >= 2 && !selected.includes(adv.type)) return true;
-    if (adv.mutuallyExclusiveWith && selected.includes(adv.mutuallyExclusiveWith)) return true;
-    return false;
+    return !this.isSelected(adv.type) && !this.canAdd(adv);
+  }
+
+  canAdd(adv: AvailableAdvancement): boolean {
+    return canAddAdvancement(adv, this.selectedChoices(), this.availableAdvancements());
   }
 
   selectionCount(type: AdvancementType): number {
-    return this.selectedChoices().filter(c => c.type === type).length;
+    return countOfType(this.selectedChoices(), type);
   }
 
   getSelectionInstances(type: AdvancementType): number[] {
@@ -62,44 +66,17 @@ export class AdvancementsStep implements OnInit {
     return ['BOOST_TRAITS', 'BOOST_EXPERIENCES', 'UPGRADE_SUBCLASS', 'MULTICLASS'].includes(type);
   }
 
-  canIncrement(adv: AvailableAdvancement): boolean {
-    const count = this.selectionCount(adv.type);
-    if (count !== 1) return false;
-    if (this.selectedChoices().length >= 2) return false;
-    if (adv.remaining < count + 1) return false;
-    return true;
-  }
-
   toggleAdvancement(adv: AvailableAdvancement): void {
-    if (this.isDisabled(adv) && !this.isSelected(adv.type)) return;
-
-    const current = this.selectedChoices();
-    const idx = current.findIndex(c => c.type === adv.type);
-
-    if (idx >= 0) {
-      const updated = current.filter(c => c.type !== adv.type);
-      this.selectedChoices.set(updated);
-      this.advancementsChanged.emit(updated);
-    } else if (current.length < 2) {
-      const choice: AdvancementChoice = { type: adv.type };
-      const updated = [...current, choice];
-      this.selectedChoices.set(updated);
-      if (!this.needsConfig(adv.type)) {
-        this.advancementsChanged.emit(updated);
-      }
+    if (this.isSelected(adv.type)) {
+      this.updateChoices(this.selectedChoices().filter(c => c.type !== adv.type));
+    } else {
+      this.addChoice(adv);
     }
   }
 
   incrementAdvancement(adv: AvailableAdvancement, event: Event): void {
     event.stopPropagation();
-    if (!this.canIncrement(adv)) return;
-
-    const choice: AdvancementChoice = { type: adv.type };
-    const updated = [...this.selectedChoices(), choice];
-    this.selectedChoices.set(updated);
-    if (!this.needsConfig(adv.type)) {
-      this.advancementsChanged.emit(updated);
-    }
+    this.addChoice(adv);
   }
 
   decrementAdvancement(adv: AvailableAdvancement, event: Event): void {
@@ -108,26 +85,25 @@ export class AdvancementsStep implements OnInit {
     const lastIdx = current.map(c => c.type).lastIndexOf(adv.type);
     if (lastIdx < 0) return;
 
-    const updated = current.filter((_, i) => i !== lastIdx);
-    this.selectedChoices.set(updated);
-    this.advancementsChanged.emit(updated);
+    this.updateChoices(current.filter((_, i) => i !== lastIdx));
   }
 
   onConfigChangedForInstance(type: AdvancementType, instanceIndex: number, choice: AdvancementChoice): void {
-    const current = this.selectedChoices();
-    let matchIndex = 0;
-    const updated = current.map(c => {
-      if (c.type === type) {
-        if (matchIndex === instanceIndex) {
-          matchIndex++;
-          return choice;
-        }
-        matchIndex++;
-      }
-      return c;
-    });
-    this.selectedChoices.set(updated);
-    this.advancementsChanged.emit(updated);
+    const previous = this.getChoiceForInstance(type, instanceIndex);
+    // A later upgrade follows on from this one, so it can't outlive a change of card here.
+    const resetsLaterUpgrades = type === 'UPGRADE_SUBCLASS' && previous?.subclassCardId !== choice.subclassCardId;
+
+    let matchIndex = -1;
+    this.updateChoices(this.selectedChoices().map(c => {
+      if (c.type !== type) return c;
+      matchIndex++;
+      if (matchIndex === instanceIndex) return choice;
+      return resetsLaterUpgrades && matchIndex > instanceIndex ? { type } : c;
+    }));
+  }
+
+  getEarlierUpgrades(instanceIndex: number): AdvancementChoice[] {
+    return this.selectedChoices().filter(c => c.type === 'UPGRADE_SUBCLASS').slice(0, instanceIndex);
   }
 
   getExcludedTraits(instanceIndex: number): TraitEnum[] {
@@ -137,8 +113,12 @@ export class AdvancementsStep implements OnInit {
       .flatMap(c => c.traits ?? []);
   }
 
-  isExclusiveVisible(exclusiveType: AdvancementType): boolean {
-    return this.availableAdvancements().some(a => a.type === exclusiveType);
+  /** The options shown on this page that can't be combined with `adv`. */
+  exclusiveLabels(adv: AvailableAdvancement): string {
+    return adv.mutuallyExclusiveWith
+      .filter(type => this.availableAdvancements().some(a => a.type === type))
+      .map(type => this.formatTypeLabel(type))
+      .join(' and ');
   }
 
   getStatArrow(type: AdvancementType): string | null {
@@ -187,5 +167,15 @@ export class AdvancementsStep implements OnInit {
       UPGRADE_COMBO_DIE: 'Upgrade Combo Die',
     };
     return labels[type] ?? type;
+  }
+
+  private addChoice(adv: AvailableAdvancement): void {
+    if (!this.canAdd(adv)) return;
+    this.updateChoices([...this.selectedChoices(), { type: adv.type }]);
+  }
+
+  private updateChoices(choices: AdvancementChoice[]): void {
+    this.selectedChoices.set(choices);
+    this.advancementsChanged.emit(choices);
   }
 }
