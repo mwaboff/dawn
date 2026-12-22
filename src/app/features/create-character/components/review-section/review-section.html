@@ -1,181 +1,336 @@
-<div class="review-section">
-  <div class="review-grid">
-
-    <section class="review-card">
-      <h3 class="review-card-title">Class &amp; Subclass</h3>
-      <div class="review-row">
-        <span class="review-label">Class</span>
-        <span class="review-value">{{ classCard().name }}</span>
-      </div>
-      <div class="review-row">
-        <span class="review-label">Subclass</span>
-        <span class="review-value">{{ subclassCard().name }}</span>
-      </div>
-      @if (subclassCard().subtitleSecondary) {
-        <div class="review-row">
-          <span class="review-label">Domains</span>
-          <span class="review-value">{{ subclassCard().subtitleSecondary }}</span>
-        </div>
-      }
-    </section>
-
-    <section class="review-card">
-      <h3 class="review-card-title">Ancestry &amp; Community</h3>
-      <div class="review-row">
-        <span class="review-label">Ancestry</span>
-        <span class="review-value">
-          {{ ancestryCard().name }}
-          @if (ancestryCard().metadata?.['isMixed']) {
-            <span class="review-badge">Mixed</span>
+<div class="review-section" [class.review-section--beta]="isBeta()">
+  @if (isBeta()) {
+    <div class="recap">
+      <app-review-panel title="Starting stats">
+        <dl class="recap-list">
+          @for (stat of coreStats(); track stat.label) {
+            <div class="recap-row">
+              <dt class="recap-label">{{ stat.label }}</dt>
+              <dd class="recap-value recap-number">
+                {{ stat.value }}
+                @if (stat.base !== null) {
+                  <span class="recap-aside">(base {{ stat.base }})</span>
+                }
+              </dd>
+            </div>
           }
-        </span>
-      </div>
-      @if (ancestryCard().metadata?.['isMixed'] && ancestryCard().features?.length) {
-        @for (feature of ancestryCard().features; track feature.name) {
-          <div class="review-row review-row--indented">
-            <span class="review-label">{{ feature.name }}</span>
+        </dl>
+      </app-review-panel>
+
+      <app-review-panel title="Traits" [editable]="editable()" (edit)="edit.emit('traits')">
+        <dl class="recap-list">
+          @for (trait of traitList; track trait.key) {
+            <div class="recap-row">
+              <dt class="recap-label">{{ trait.name }}</dt>
+              <dd class="recap-value recap-number">{{ formatModifier(traits()[trait.key]) }}</dd>
+            </div>
+          }
+        </dl>
+      </app-review-panel>
+
+      <app-review-panel title="Starting Weapon" [editable]="editable()" (edit)="edit.emit('starting-weapon')">
+        <dl class="recap-list">
+          <div class="recap-row">
+            <dt class="recap-label">Primary</dt>
+            <dd class="recap-value">{{ primaryWeapon()?.name ?? 'None' }}</dd>
+          </div>
+          @if (secondaryWeapon(); as weapon) {
+            <div class="recap-row">
+              <dt class="recap-label">Secondary</dt>
+              <dd class="recap-value">{{ weapon.name }}</dd>
+            </div>
+          }
+        </dl>
+      </app-review-panel>
+
+      <app-review-panel title="Items &amp; Armor" [editable]="editable()" (edit)="edit.emit('starting-armor')">
+        <dl class="recap-list">
+          <div class="recap-row">
+            <dt class="recap-label">Armor</dt>
+            <dd class="recap-value">{{ armor()?.name ?? 'None' }}</dd>
+          </div>
+          <div class="recap-row">
+            <dt class="recap-label">Items</dt>
+            <dd class="recap-value">
+              <ul class="recap-list">
+                @for (item of startingItems(); track item.name) {
+                  <li>{{ item.name }}@if (isChosenItem(item)) {<span class="recap-soft"> (your choice)</span>}</li>
+                }
+              </ul>
+            </dd>
+          </div>
+          <div class="recap-row">
+            <dt class="recap-label">Gold</dt>
+            <dd class="recap-value">{{ gold() }} {{ gold() === 1 ? 'handful' : 'handfuls' }}</dd>
+          </div>
+        </dl>
+      </app-review-panel>
+
+      <app-review-panel title="Experiences" [editable]="editable()" (edit)="edit.emit('experiences')">
+        <dl class="recap-list">
+          @for (exp of completedExperiences(); track $index) {
+            <div class="recap-row">
+              <dt class="recap-label">{{ exp.name }}</dt>
+              <dd class="recap-value recap-number">{{ formatModifier(exp.modifier) }}</dd>
+            </div>
+          }
+        </dl>
+      </app-review-panel>
+
+      <app-review-panel title="Class and heritage">
+        <dl class="recap-list">
+          @for (row of heritage(); track row.step) {
+            <div class="recap-row recap-row--edit">
+              <dt class="recap-label">{{ row.label }}</dt>
+              <dd class="recap-value">
+                {{ row.name }}
+                @for (detail of row.details; track detail) {
+                  <span class="recap-detail">{{ detail }}</span>
+                }
+              </dd>
+              @if (editable()) {
+                <dd class="recap-action">
+                  <button type="button" class="recap-edit" (click)="edit.emit(row.step)">Edit<span class="sr-only"> {{ row.label }}</span></button>
+                </dd>
+              }
+            </div>
+          }
+        </dl>
+      </app-review-panel>
+
+      @if (martialStances().length > 0) {
+        <app-review-panel title="Martial Stances" [editable]="editable()" (edit)="edit.emit('martial-stances')">
+          <ul class="recap-list">
+            @for (stance of martialStances(); track stance.id) {
+              <li class="recap-item">{{ stance.name }}</li>
+            }
+          </ul>
+        </app-review-panel>
+      }
+
+      @if (showCompanion()) {
+        <app-review-panel title="Companion" [editable]="editable()" (edit)="edit.emit('companion')">
+          @if (readyCompanion(); as companion) {
+            <dl class="recap-list">
+              <div class="recap-row">
+                <dt class="recap-label">Name</dt>
+                <dd class="recap-value">{{ companion.payload.name }}</dd>
+              </div>
+              <div class="recap-row">
+                <dt class="recap-label">Evasion</dt>
+                <dd class="recap-value recap-number">{{ companion.payload.evasion }}</dd>
+              </div>
+              <div class="recap-row">
+                <dt class="recap-label">Attack</dt>
+                <dd class="recap-value">
+                  {{ companion.payload.attackName }}
+                  <span class="recap-detail">{{ attackLine(companion) }}</span>
+                </dd>
+              </div>
+              <div class="recap-row">
+                <dt class="recap-label">Stress</dt>
+                <dd class="recap-value recap-number">0 / {{ companion.payload.stressMax }}</dd>
+              </div>
+              @for (exp of companionExperiences(); track $index) {
+                <div class="recap-row">
+                  <dt class="recap-label">{{ exp.name }}</dt>
+                  <dd class="recap-value recap-number">{{ formatModifier(exp.modifier) }}</dd>
+                </div>
+              }
+            </dl>
+          } @else {
+            <p class="recap-note">No companion. You can add one later from the character sheet.</p>
+          }
+        </app-review-panel>
+      }
+
+      <app-review-panel title="Domain Cards" [editable]="editable()" (edit)="edit.emit('domain-cards')">
+        <ul class="recap-list">
+          @for (card of domainCards(); track card.id) {
+            <li class="recap-item">{{ card.name }}@if (card.subtitle) {<span class="recap-soft">, {{ card.subtitle }}</span>}</li>
+          }
+        </ul>
+      </app-review-panel>
+    </div>
+  } @else {
+    <div class="review-grid">
+
+      <section class="review-card">
+        <h3 class="review-card-title">Class &amp; Subclass</h3>
+        <div class="review-row">
+          <span class="review-label">Class</span>
+          <span class="review-value">{{ classCard().name }}</span>
+        </div>
+        <div class="review-row">
+          <span class="review-label">Subclass</span>
+          <span class="review-value">{{ subclassCard().name }}</span>
+        </div>
+        @if (subclassCard().subtitleSecondary) {
+          <div class="review-row">
+            <span class="review-label">Domains</span>
+            <span class="review-value">{{ subclassCard().subtitleSecondary }}</span>
           </div>
         }
-      }
-      <div class="review-row">
-        <span class="review-label">Community</span>
-        <span class="review-value">{{ communityCard().name }}</span>
-      </div>
-    </section>
+      </section>
 
-    <section class="review-card">
-      <h3 class="review-card-title">Core Stats</h3>
-      @for (stat of coreStats(); track stat.label) {
+      <section class="review-card">
+        <h3 class="review-card-title">Ancestry &amp; Community</h3>
         <div class="review-row">
-          <span class="review-label">{{ stat.label }}</span>
+          <span class="review-label">Ancestry</span>
           <span class="review-value">
-            {{ stat.value }}
-            @if (stat.base !== null) {
-              <span class="review-modifier">(base {{ stat.base }})</span>
+            {{ ancestryCard().name }}
+            @if (ancestryCard().metadata?.['isMixed']) {
+              <span class="review-badge">Mixed</span>
             }
           </span>
         </div>
-      }
-    </section>
-
-    <section class="review-card">
-      <h3 class="review-card-title">Traits</h3>
-      @for (trait of traitList; track trait.key) {
-        <div class="review-row">
-          <span class="review-label">{{ trait.name }}</span>
-          <span class="review-value review-trait-value">{{ formatModifier(traits()[trait.key]) }}</span>
-        </div>
-      }
-    </section>
-
-    <section class="review-card">
-      <h3 class="review-card-title">Equipment</h3>
-      @if (primaryWeapon()) {
-        <div class="review-row">
-          <span class="review-label">Primary Weapon</span>
-          <span class="review-value">{{ primaryWeapon()!.name }}</span>
-        </div>
-      }
-      @if (secondaryWeapon()) {
-        <div class="review-row">
-          <span class="review-label">Secondary Weapon</span>
-          <span class="review-value">{{ secondaryWeapon()!.name }}</span>
-        </div>
-      }
-      @if (!primaryWeapon() && !secondaryWeapon()) {
-        <p class="review-empty">No weapons selected</p>
-      }
-      @if (armor()) {
-        <div class="review-row">
-          <span class="review-label">Armor</span>
-          <span class="review-value">{{ armor()!.name }}</span>
-        </div>
-      } @else {
-        <div class="review-row">
-          <span class="review-label">Armor</span>
-          <span class="review-value review-empty-inline">None</span>
-        </div>
-      }
-    </section>
-
-    <section class="review-card">
-      <h3 class="review-card-title">Inventory</h3>
-      @for (item of startingItems(); track item.name) {
-        <div class="review-row">
-          <span class="review-value">{{ item.name }}</span>
-        </div>
-      }
-      <div class="review-row">
-        <span class="review-label">Gold</span>
-        <span class="review-value">{{ gold() }} {{ gold() === 1 ? 'handful' : 'handfuls' }}</span>
-      </div>
-    </section>
-
-    <section class="review-card">
-      <h3 class="review-card-title">Experiences</h3>
-      @for (exp of completedExperiences(); track $index) {
-        <div class="review-row">
-          <span class="review-label">{{ exp.name }}</span>
-          <span class="review-value review-trait-value">{{ formatModifier(exp.modifier) }}</span>
-        </div>
-      }
-      @if (completedExperiences().length === 0) {
-        <p class="review-empty">No experiences added</p>
-      }
-    </section>
-
-@if (showCompanion()) {
-      <section class="review-card">
-        <h3 class="review-card-title">Companion</h3>
-        @if (readyCompanion(); as companion) {
-          <div class="review-row">
-            <span class="review-label">Name</span>
-            <span class="review-value">{{ companion.payload.name }}</span>
-          </div>
-          <div class="review-row">
-            <span class="review-label">Evasion</span>
-            <span class="review-value">{{ companion.payload.evasion }}</span>
-          </div>
-          <div class="review-row">
-            <span class="review-label">Attack</span>
-            <span class="review-value">
-              {{ companion.payload.attackName }} ({{ formatCompanionDice(companion.payload.damageDice) }}@if (companion.payload.damageType; as damageType) { {{ formatEnumLabel(damageType) }}}, {{ formatEnumLabel(companion.payload.attackRange) }})
-            </span>
-          </div>
-          <div class="review-row">
-            <span class="review-label">Stress</span>
-            <span class="review-value">0 / {{ companion.payload.stressMax }}</span>
-          </div>
-          @for (exp of companionExperiences(); track $index) {
+        @if (ancestryCard().metadata?.['isMixed'] && ancestryCard().features?.length) {
+          @for (feature of ancestryCard().features; track feature.name) {
             <div class="review-row review-row--indented">
-              <span class="review-label">{{ exp.name }}</span>
-              <span class="review-value review-trait-value">{{ formatModifier(exp.modifier) }}</span>
+              <span class="review-label">{{ feature.name }}</span>
             </div>
           }
-        } @else {
-          <p class="review-empty">No companion. You can add one later from the character sheet.</p>
         }
+        <div class="review-row">
+          <span class="review-label">Community</span>
+          <span class="review-value">{{ communityCard().name }}</span>
+        </div>
       </section>
-    }
 
-    <section class="review-card review-card--full">
-      <h3 class="review-card-title">Domain Cards</h3>
-      <div class="review-domain-cards">
-        @for (card of domainCards(); track card.id) {
-          <div class="review-domain-card" [attr.data-card-type]="card.cardType">
-            <span class="review-domain-name">{{ card.name }}</span>
-            @if (card.subtitle) {
-              <span class="review-domain-domain">{{ card.subtitle }}</span>
-            }
+      <section class="review-card">
+        <h3 class="review-card-title">Core Stats</h3>
+        @for (stat of coreStats(); track stat.label) {
+          <div class="review-row">
+            <span class="review-label">{{ stat.label }}</span>
+            <span class="review-value">
+              {{ stat.value }}
+              @if (stat.base !== null) {
+                <span class="review-modifier">(base {{ stat.base }})</span>
+              }
+            </span>
           </div>
         }
-        @if (domainCards().length === 0) {
-          <p class="review-empty">No domain cards selected</p>
-        }
-      </div>
-    </section>
+      </section>
 
-  </div>
+      <section class="review-card">
+        <h3 class="review-card-title">Traits</h3>
+        @for (trait of traitList; track trait.key) {
+          <div class="review-row">
+            <span class="review-label">{{ trait.name }}</span>
+            <span class="review-value review-trait-value">{{ formatModifier(traits()[trait.key]) }}</span>
+          </div>
+        }
+      </section>
+
+      <section class="review-card">
+        <h3 class="review-card-title">Equipment</h3>
+        @if (primaryWeapon()) {
+          <div class="review-row">
+            <span class="review-label">Primary Weapon</span>
+            <span class="review-value">{{ primaryWeapon()!.name }}</span>
+          </div>
+        }
+        @if (secondaryWeapon()) {
+          <div class="review-row">
+            <span class="review-label">Secondary Weapon</span>
+            <span class="review-value">{{ secondaryWeapon()!.name }}</span>
+          </div>
+        }
+        @if (!primaryWeapon() && !secondaryWeapon()) {
+          <p class="review-empty">No weapons selected</p>
+        }
+        @if (armor()) {
+          <div class="review-row">
+            <span class="review-label">Armor</span>
+            <span class="review-value">{{ armor()!.name }}</span>
+          </div>
+        } @else {
+          <div class="review-row">
+            <span class="review-label">Armor</span>
+            <span class="review-value review-empty-inline">None</span>
+          </div>
+        }
+      </section>
+
+      <section class="review-card">
+        <h3 class="review-card-title">Inventory</h3>
+        @for (item of startingItems(); track item.name) {
+          <div class="review-row">
+            <span class="review-value">{{ item.name }}</span>
+          </div>
+        }
+        <div class="review-row">
+          <span class="review-label">Gold</span>
+          <span class="review-value">{{ gold() }} {{ gold() === 1 ? 'handful' : 'handfuls' }}</span>
+        </div>
+      </section>
+
+      <section class="review-card">
+        <h3 class="review-card-title">Experiences</h3>
+        @for (exp of completedExperiences(); track $index) {
+          <div class="review-row">
+            <span class="review-label">{{ exp.name }}</span>
+            <span class="review-value review-trait-value">{{ formatModifier(exp.modifier) }}</span>
+          </div>
+        }
+        @if (completedExperiences().length === 0) {
+          <p class="review-empty">No experiences added</p>
+        }
+      </section>
+
+  @if (showCompanion()) {
+        <section class="review-card">
+          <h3 class="review-card-title">Companion</h3>
+          @if (readyCompanion(); as companion) {
+            <div class="review-row">
+              <span class="review-label">Name</span>
+              <span class="review-value">{{ companion.payload.name }}</span>
+            </div>
+            <div class="review-row">
+              <span class="review-label">Evasion</span>
+              <span class="review-value">{{ companion.payload.evasion }}</span>
+            </div>
+            <div class="review-row">
+              <span class="review-label">Attack</span>
+              <span class="review-value">
+                {{ companion.payload.attackName }} ({{ formatCompanionDice(companion.payload.damageDice) }}@if (companion.payload.damageType; as damageType) { {{ formatEnumLabel(damageType) }}}, {{ formatEnumLabel(companion.payload.attackRange) }})
+              </span>
+            </div>
+            <div class="review-row">
+              <span class="review-label">Stress</span>
+              <span class="review-value">0 / {{ companion.payload.stressMax }}</span>
+            </div>
+            @for (exp of companionExperiences(); track $index) {
+              <div class="review-row review-row--indented">
+                <span class="review-label">{{ exp.name }}</span>
+                <span class="review-value review-trait-value">{{ formatModifier(exp.modifier) }}</span>
+              </div>
+            }
+          } @else {
+            <p class="review-empty">No companion. You can add one later from the character sheet.</p>
+          }
+        </section>
+      }
+
+      <section class="review-card review-card--full">
+        <h3 class="review-card-title">Domain Cards</h3>
+        <div class="review-domain-cards">
+          @for (card of domainCards(); track card.id) {
+            <div class="review-domain-card" [attr.data-card-type]="card.cardType">
+              <span class="review-domain-name">{{ card.name }}</span>
+              @if (card.subtitle) {
+                <span class="review-domain-domain">{{ card.subtitle }}</span>
+              }
+            </div>
+          }
+          @if (domainCards().length === 0) {
+            <p class="review-empty">No domain cards selected</p>
+          }
+        </div>
+      </section>
+
+    </div>
+  }
 
   <div class="submit-section">
     @if (submitError(); as error) {

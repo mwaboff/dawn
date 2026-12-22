@@ -186,3 +186,44 @@
   --color-secondary-hover-wash: var(--flow-hover-bg, color-mix(in srgb, var(--color-accent-ink) 10%, transparent));
   --color-focus-ring: var(--flow-accent-ink, var(--color-accent-ink));
 }
+
+/* These rows come from four different steps, so each carries its own link. */
+.recap-row--edit {
+  grid-template-columns: 9rem minmax(0, 1fr) auto;
+}
+
+@media (max-width: 480px) {
+  .recap-row--edit {
+    grid-template-columns: 5.5rem minmax(0, 1fr) auto;
+  }
+}
+
+.recap-action {
+  margin: 0;
+}
+
+/* Beta: the error is the one thing to read on this page, so it takes the full width, in sentences. */
+.review-section--beta {
+  padding: 0;
+}
+
+.review-section--beta .submit-section {
+  align-items: stretch;
+  /* The last panel's own margin is lost at the foot of a column. */
+  margin-top: var(--space-9);
+}
+
+.review-section--beta .submit-error-banner {
+  max-width: none;
+}
+
+.review-section--beta .submit-error-title {
+  font-family: var(--font-body);
+  font-size: var(--text-base);
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.review-section--beta .submit-section .btn--secondary {
+  align-self: flex-start;
+}

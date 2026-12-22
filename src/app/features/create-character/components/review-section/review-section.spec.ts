@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Component } from '@angular/core';
+import { provideRouter } from '@angular/router';
 import { describe, it, expect, beforeEach } from 'vitest';
 
 import { ReviewSection } from './review-section';
@@ -8,6 +9,8 @@ import { TraitAssignments } from '../../models/trait.model';
 import { Experience } from '../../../../shared/models/experience.model';
 import { SubmitError } from '../../models/submit-error.model';
 import { CompanionDraft } from '../../models/companion-draft.model';
+import { CHARACTER_TABS } from '../../models/create-character.model';
+import { MixedAncestrySelection } from '../ancestry-selector/ancestry-selector';
 
 function makeCard(overrides: Partial<CardData> = {}): CardData {
   return {
@@ -437,5 +440,105 @@ describe('ReviewSection', () => {
       expect(fixture.nativeElement.textContent as string).not.toContain('Companion');
     });
 
+  });
+});
+
+describe('ReviewSection in beta', () => {
+  let fixture: ComponentFixture<ReviewSection>;
+  let el: HTMLElement;
+
+  const STANCE = makeCard({ id: 30, name: 'Favored' });
+  const DRAFT: CompanionDraft = {
+    payload: { name: 'Rufus', evasion: 10, attackName: 'Bite', attackRange: 'MELEE', damageDice: 'D6', damageType: 'PHYSICAL', stressMax: 3 },
+    experiences: [{ name: 'Tracker', modifier: 2 }, { name: 'Loyal', modifier: 2 }],
+  };
+
+  function render(inputs: Record<string, unknown> = {}): void {
+    TestBed.configureTestingModule({ providers: [provideRouter([])] });
+    fixture = TestBed.createComponent(ReviewSection);
+    const all = {
+      cardFormat: 'beta',
+      showSubmit: false,
+      classCard: makeClassCard(),
+      subclassCard: makeCard({ name: 'Shadow', subtitleSecondary: 'Midnight · Bone' }),
+      ancestryCard: makeCard({ name: 'Elf' }),
+      communityCard: makeCard({ name: 'Nomadic' }),
+      traits: makeTraits(),
+      experiences: [{ name: 'Acrobatics', modifier: 2 }],
+      domainCards: [makeCard({ id: 10, name: 'Shadow Step', subtitle: 'Midnight' })],
+      startingItems: [{ name: 'Torch', isConsumable: false }, { name: 'Minor Health Potion', isConsumable: true }],
+      ...inputs,
+    };
+    Object.entries(all).forEach(([name, value]) => fixture.componentRef.setInput(name, value));
+    fixture.detectChanges();
+    el = fixture.nativeElement;
+  }
+
+  /** The text a reader sees, with a space between neighbouring elements. */
+  function clean(node: Element): string {
+    const walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);
+    const parts: string[] = [];
+    while (walker.nextNode()) parts.push(walker.currentNode.textContent!.replace(/\s+/g, ' ').trim());
+    return parts.filter(Boolean).join(' ');
+  }
+  const panel = (title: string) => [...el.querySelectorAll('app-review-panel')].find(p => clean(p.querySelector('h3')!) === title)!;
+  const rows = (title: string) => [...panel(title).querySelectorAll('.recap-row, .recap-item, .recap-note')].map(clean);
+
+  it('opens the step behind every section, and offers no link for the calculated stats', () => {
+    render({ editable: true, showCompanion: true, companionDraft: DRAFT, martialStances: [STANCE] });
+    const opened: string[] = [];
+    fixture.componentInstance.edit.subscribe(step => opened.push(step));
+
+    el.querySelectorAll<HTMLButtonElement>('.recap-edit').forEach(link => link.click());
+
+    // Bonuses belong to Experiences, whose total Review shows.
+    const steps = CHARACTER_TABS.map(tab => tab.id).filter(id => id !== 'review' && id !== 'bonuses');
+    expect([...opened].sort()).toEqual([...steps].sort());
+    expect(panel('Starting stats').querySelector('button')).toBeNull();
+  });
+
+  it('has no Edit links while the steps are locked', () => {
+    render({ editable: false, showCompanion: true });
+    expect(el.querySelector('.recap-edit')).toBeNull();
+  });
+
+  it('lists each feature of a mixed ancestry with where it came from', () => {
+    const feature = (name: string) => ({ name, description: '' });
+    render({
+      ancestryCard: makeCard({ name: 'Elf / Dwarf' }),
+      ancestryMix: {
+        ancestry1: makeCard({ name: 'Elf' }), ancestry2: makeCard({ id: 2, name: 'Dwarf' }),
+        feature1: feature('Darkvision'), feature2: feature('Tough'), expansionId: 1,
+      } satisfies MixedAncestrySelection,
+    });
+
+    expect(rows('Class and heritage')).toContain('Ancestry Elf / Dwarf Darkvision, from Elf Tough, from Dwarf');
+  });
+
+  it('marks the items the player chose, and puts gold last', () => {
+    render();
+    const items = rows('Items & Armor');
+
+    expect(items[1]).toContain('Minor Health Potion (your choice)');
+    expect(items[1]).not.toContain('Torch (your choice)');
+    expect(items.at(-1)).toBe('Gold 1 handful');
+  });
+
+  it('shows stances and the companion that will be created', () => {
+    render({ martialStances: [STANCE], showCompanion: true, companionDraft: DRAFT });
+
+    expect(rows('Martial Stances')).toEqual(['Favored']);
+    expect(rows('Companion')).toEqual(['Name Rufus', 'Evasion 10', 'Attack Bite d6 Physical, Melee', 'Stress 0 / 3', 'Tracker +2', 'Loyal +2']);
+  });
+
+  it('keeps the unsaved details and the way out after a partial save', () => {
+    render({
+      createdSheetId: 12,
+      submitError: { message: 'Your character was created, but these details were not saved.', unsaved: ['Experience: Acrobatics'] },
+    });
+    const error = el.querySelector('[role="alert"]')!;
+
+    expect(clean(error)).toContain('Experience: Acrobatics');
+    expect(el.querySelector('a.btn')?.getAttribute('href')).toBe('/character/12');
   });
 });
