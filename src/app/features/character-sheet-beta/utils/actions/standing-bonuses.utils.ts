@@ -34,6 +34,18 @@ function asDifference(bonus: SourcedModifier, sheet: ActionSheet): SourcedModifi
   return { ...bonus, operation: 'ADD', value: bonus.value - sheet.traits[bonus.target as WeaponTrait] };
 }
 
+/** The bonuses to attack and damage rolls, labelled with their card for the dice tray. */
+export function rollBonuses(
+  equipped: readonly ActionSource[],
+  sheet: ActionSheet,
+): Pick<ActionSheet, 'attackBonuses' | 'damageBonuses'> {
+  const all = [...fixedBonuses(equipped, sheet), ...calculatedBonuses(equipped, sheet)];
+  const addedTo = (target: string) => all
+    .filter(bonus => bonus.target === target && bonus.operation === 'ADD')
+    .map(({ sourceName, value }) => ({ label: sourceName, value }));
+  return { attackBonuses: addedTo('ATTACK_ROLL'), damageBonuses: addedTo('DAMAGE_ROLL') };
+}
+
 function bonuses(
   equipped: readonly ActionSource[],
   sheet: ActionSheet,

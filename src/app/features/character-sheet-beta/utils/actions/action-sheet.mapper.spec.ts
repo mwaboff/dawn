@@ -7,7 +7,7 @@ import {
   WeaponDisplay,
 } from '../../../character-sheet/models/character-sheet-view.model';
 import { ActionSheetSources, toActionSheet, toActionSources } from './action-sheet.mapper';
-import { action, saved, spend } from './testing/action-fixtures';
+import { action, modify, saved, spend } from './testing/action-fixtures';
 
 const stat = (modified: number): DisplayStat => ({ base: 0, modified, hasModifier: true, modifierSources: [] });
 const card = (extra: Partial<DomainCardSummary>): DomainCardSummary => ({ id: 7, name: 'Lantern Wall', features: [], ...extra });
@@ -66,6 +66,23 @@ describe('toActionSheet', () => {
     const raw = { subclassCards: [spellcasting('PRESENCE'), spellcasting('AGILITY')] } as CharacterSheetResponse;
 
     expect(toActionSheet({ ...sources(), raw })?.spellcastTrait).toBe(3);
+  });
+
+  it('collects attack and damage bonuses from equipped cards only', () => {
+    const giving = (target: string, value: number) => card({
+      name: target,
+      features: [{
+        name: '', description: '', tags: [], modifiers: [],
+        actions: [action([modify({ target, operation: 'ADD', value })], { actionType: 'PASSIVE' })],
+      }],
+    });
+
+    const sheet = toActionSheet(sources({
+      equippedDomainCards: [giving('ATTACK_ROLL', 2)],
+      vaultDomainCards: [giving('DAMAGE_ROLL', 10)],
+    }));
+
+    expect(sheet).toMatchObject({ attackBonuses: [{ label: 'ATTACK_ROLL', value: 2 }], damageBonuses: [] });
   });
 
   it('offers the trait of each equipped weapon', () => {

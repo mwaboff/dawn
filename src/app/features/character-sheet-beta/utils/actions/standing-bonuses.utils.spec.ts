@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { FeatureActionResponse, StepModifierResponse } from '../../../../shared/models/feature-action-api.model';
 import { ActionSheet, ActionSource } from '../../models/card-action.model';
 import { applyModifiers } from '../../../character-sheet/utils/modifier-calculator.utils';
-import { calculatedBonuses, fixedBonuses } from './standing-bonuses.utils';
+import { calculatedBonuses, fixedBonuses, rollBonuses } from './standing-bonuses.utils';
 import { action, modify, saved, sheet, source } from './testing/action-fixtures';
 
 const evasion: StepModifierResponse = { target: 'EVASION', operation: 'ADD', value: 2 };
@@ -55,6 +55,22 @@ describe('fixedBonuses', () => {
     { stat: 'EQUIPPED_ARMOR' as const, comparator: 'NEQ' as const, value: 1, met: false },
   ])('checks $stat $comparator $value', ({ met, ...condition }) => {
     expect(fixedOf(passive({ ...evasion, condition }))).toHaveLength(met ? 1 : 0);
+  });
+});
+
+describe('rollBonuses', () => {
+  it('labels attack and damage bonuses with their card, and leaves out the rest', () => {
+    const cards = [
+      source(passive({ target: 'ATTACK_ROLL', operation: 'ADD', value: 2 }), { name: 'Keen Edge' }),
+      source(passive({ target: 'DAMAGE_ROLL', operation: 'ADD', value: 10 }), { name: 'Bonfire' }),
+      source(passive({ target: 'DAMAGE_ROLL', operation: 'ADD', valueSource: 'STRESS_MARKED' }), { name: 'Grit' }),
+      source(passive(evasion)),
+    ];
+
+    expect(rollBonuses(cards, sheet())).toEqual({
+      attackBonuses: [{ label: 'Keen Edge', value: 2 }],
+      damageBonuses: [{ label: 'Bonfire', value: 10 }, { label: 'Grit', value: 2 }],
+    });
   });
 });
 

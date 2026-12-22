@@ -172,6 +172,52 @@ describe('rollRequest', () => {
   });
 });
 
+describe('attack and damage bonuses', () => {
+  const stats = {
+    attackBonuses: [{ label: 'Keen Edge', value: 2 }],
+    damageBonuses: [{ label: 'Bonfire', value: 10 }],
+  };
+  /** The bonuses added to the first roll of a feature. */
+  const bonusesOn = (...actions: FeatureActionResponse[]) => {
+    const from = source(actions);
+    const [button] = actionGroups(from, sheet(stats))[0].buttons;
+    return rollRequest(button, from, sheet(stats))?.modifiers?.slice(1).map(({ label }) => label);
+  };
+  const hit = action([damage({ diceCount: 2, diceType: 'D8', modifier: 1, damageType: 'MAGIC' })]);
+  const extraDie = action([damage({ diceCount: 1, diceType: 'D8' })]);
+
+  it.each([
+    { name: 'an attack', actions: [action([roll('ATTACK')])], bonuses: ['Keen Edge'] },
+    { name: 'a Spellcast Roll that can damage', actions: [action([roll('SPELLCAST')]), hit], bonuses: ['Keen Edge'] },
+    {
+      name: 'a trait roll that can damage',
+      actions: [action([roll('TRAIT', { trait: 'STRENGTH' })]), hit],
+      bonuses: ['Keen Edge'],
+    },
+    { name: 'a Spellcast Roll that only does something else', actions: [action([roll('SPELLCAST')])], bonuses: [] },
+    {
+      name: 'a roll whose damage belongs to a later roll',
+      actions: [action([roll('SPELLCAST')]), action([roll('SPELLCAST')]), hit],
+      bonuses: [],
+    },
+    { name: 'a roll followed by an extra die only', actions: [action([roll('SPELLCAST')]), extraDie], bonuses: [] },
+    { name: 'a reaction roll', actions: [action([roll('REACTION')]), hit], bonuses: [] },
+    { name: 'damage', actions: [hit], bonuses: ['Bonfire'] },
+  ])('for $name are $bonuses', ({ actions, bonuses }) => {
+    expect(bonusesOn(...actions)).toEqual(bonuses);
+  });
+
+  it('leave out an extra die, because the damage roll it adds to has them', () => {
+    expect(press(extraDie, { stats }).roll?.modifiers).toEqual([]);
+  });
+
+  it('leave out plain dice pools', () => {
+    const pool = action([roll('FLAT', { damage: { diceCount: 1, diceType: 'D6', modifier: 1 } })]);
+
+    expect(press(pool, { stats }).roll?.modifiers).toEqual([{ label: 'Lantern Wall', value: 1 }]);
+  });
+});
+
 describe('switchUpdate', () => {
   const blaze = action(
     [modify({ target: 'EVASION', operation: 'ADD', value: 1 })],
