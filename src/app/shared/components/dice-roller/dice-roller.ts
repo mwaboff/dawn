@@ -15,14 +15,12 @@ import { isPlatformBrowser } from '@angular/common';
 import { DiceRollerService } from '../../../core/services/dice-roller.service';
 import { PreferencesService } from '../../../core/services/preferences.service';
 import {
-  AdvantageState,
-  DICE_SIDES,
   DICE_TYPES,
   DiceType,
-  RollModifier,
   RollRequest,
   RollResult,
 } from '../../models/dice-roller.model';
+import { rollRange } from '../../utils/dice-roll.utils';
 import { DieShape } from './components/die-shape/die-shape';
 
 @Component({
@@ -63,13 +61,11 @@ export class DiceRoller implements OnDestroy {
 
   private readonly includeDuality = signal(false);
 
-  // A pre-filled request's modifiers/advantage/label ride along on these signals until
-  // onRoll() folds them back into the RollRequest it sends to the service. Any manual
-  // edit to dice/duality (adjustCount, toggleDuality, resetCounts) clears them, since at
-  // that point the roll is the user's own rather than the pre-filled one.
-  private readonly pendingModifiers = signal<RollModifier[]>([]);
-  private readonly pendingAdvantage = signal<AdvantageState | null>(null);
-  private readonly pendingLabel = signal<string | undefined>(undefined);
+  // Everything a pre-filled request carries besides its dice (modifiers, advantage, label, how to
+  // read the result) waits here until onRoll() folds it back into the RollRequest it sends to the
+  // service. Any manual edit to dice/duality (adjustCount, toggleDuality, resetCounts) clears it,
+  // since at that point the roll is the user's own rather than the pre-filled one.
+  private readonly prefill = signal<Partial<RollRequest>>({});
 
   readonly recent = computed<RollResult | null>(() => this.service.history()[0] ?? null);
   readonly isDualityChecked = computed(() => this.includeDuality());
@@ -104,9 +100,7 @@ export class DiceRoller implements OnDestroy {
     }
     this.counts.set(newCounts);
     this.includeDuality.set(pending.includeDuality);
-    this.pendingModifiers.set(pending.modifiers ?? []);
-    this.pendingAdvantage.set(pending.advantage ?? null);
-    this.pendingLabel.set(pending.label);
+    this.prefill.set(pending);
   }
 
   getCount(type: DiceType): number {
@@ -115,24 +109,18 @@ export class DiceRoller implements OnDestroy {
 
   adjustCount(type: DiceType, delta: number): void {
     this.counts.update(c => ({ ...c, [type]: c[type] + delta }));
-    this.clearPendingExtras();
+    this.prefill.set({});
   }
 
   toggleDuality(checked: boolean): void {
     this.includeDuality.set(checked);
-    this.clearPendingExtras();
+    this.prefill.set({});
   }
 
   resetCounts(): void {
     this.counts.set({ d4: 0, d6: 0, d8: 0, d10: 0, d12: 0, d20: 0, d100: 0 });
     this.includeDuality.set(false);
-    this.clearPendingExtras();
-  }
-
-  private clearPendingExtras(): void {
-    this.pendingModifiers.set([]);
-    this.pendingAdvantage.set(null);
-    this.pendingLabel.set(undefined);
+    this.prefill.set({});
   }
 
   onRoll(): void {
@@ -141,15 +129,12 @@ export class DiceRoller implements OnDestroy {
     const dice = this.diceTypes
       .map(type => ({ type, count: this.counts()[type] }))
       .filter(sel => sel.count !== 0);
-    const modifiers = this.pendingModifiers();
-    const advantage = this.pendingAdvantage();
 
     const request: RollRequest = {
+      modifiers: [],
+      ...this.prefill(),
       dice,
       includeDuality: this.includeDuality(),
-      modifiers,
-      advantage: advantage ?? undefined,
-      label: this.pendingLabel(),
     };
     this.service.roll(request);
 
@@ -166,25 +151,8 @@ export class DiceRoller implements OnDestroy {
       return;
     }
 
-    const includeDuality = this.includeDuality();
-    const modifierTotal = modifiers.reduce((sum, mod) => sum + mod.value, 0);
-    let minRoll = dice.reduce((sum, sel) => {
-      const faces = DICE_SIDES[sel.type];
-      return sel.count > 0 ? sum + sel.count : sum - Math.abs(sel.count) * faces;
-    }, 0) + (includeDuality ? 2 : 0) + modifierTotal;
-    let maxRoll = dice.reduce((sum, sel) => {
-      const faces = DICE_SIDES[sel.type];
-      return sel.count > 0 ? sum + sel.count * faces : sum - Math.abs(sel.count);
-    }, 0) + (includeDuality ? 24 : 0) + modifierTotal;
-    if (advantage === 'advantage') {
-      minRoll += 1;
-      maxRoll += 6;
-    } else if (advantage === 'disadvantage') {
-      minRoll -= 6;
-      maxRoll -= 1;
-    }
-    const range = maxRoll - minRoll;
-    const randomInRange = () => Math.floor(Math.random() * (range + 1)) + minRoll;
+    const [minRoll, maxRoll] = rollRange(request);
+    const randomInRange = () => Math.floor(Math.random() * (maxRoll - minRoll + 1)) + minRoll;
 
     this._isRolling.set(true);
     this._displayTotal.set(randomInRange());
@@ -227,7 +195,7 @@ export class DiceRoller implements OnDestroy {
   }
 
   outcomeLabel(result: RollResult): string {
-    if (!result.duality) return '';
+    if (!result.duality?.outcome) return '';
     if (result.duality.outcome === 'crit') return 'Critical Success!';
     if (result.duality.outcome === 'hope') return 'with Hope';
     return 'with Fear';
