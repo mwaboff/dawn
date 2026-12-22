@@ -6,13 +6,15 @@ import { RollOptionsDirective, RollOption } from './roll-options.directive';
 
 @Component({
   template: `
-    <button appRollOptions (rollOptionSelected)="record($event)">Roll Agility</button>
+    <button appRollOptions (click)="clicks = clicks + 1" (rollOptionSelected)="record($event)">Roll Agility</button>
+    <button id="plain" [appRollOptions]="false">Roll damage</button>
     <input id="outside-input" />
   `,
   imports: [RollOptionsDirective],
 })
 class TestHost {
   readonly selections: RollOption[] = [];
+  clicks = 0;
 
   record(option: RollOption): void {
     this.selections.push(option);
@@ -149,6 +151,20 @@ describe('RollOptionsDirective', () => {
     const notPrevented = button.dispatchEvent(click);
 
     expect(notPrevented).toBe(false); // dispatchEvent returns false when preventDefault() was called
+    expect(host.clicks).toBe(0);
+  });
+
+  it('lets the next tap through when the long-press ended without a click', () => {
+    vi.useFakeTimers();
+    button.dispatchEvent(pointerEvent('pointerdown'));
+    vi.advanceTimersByTime(500);
+    button.dispatchEvent(pointerEvent('pointerup'));
+
+    button.dispatchEvent(pointerEvent('pointerdown'));
+    button.dispatchEvent(pointerEvent('pointerup'));
+    button.click();
+
+    expect(host.clicks).toBe(1);
   });
 
   it('does not suppress an ordinary click that was not preceded by a long-press', () => {
@@ -156,6 +172,21 @@ describe('RollOptionsDirective', () => {
     const notPrevented = button.dispatchEvent(click);
 
     expect(notPrevented).toBe(true);
+    expect(host.clicks).toBe(1);
+  });
+
+  it('is a plain button when switched off', () => {
+    vi.useFakeTimers();
+    const plain: HTMLButtonElement = fixture.nativeElement.querySelector('#plain');
+
+    plain.dispatchEvent(contextMenuEvent());
+    plain.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }));
+    plain.dispatchEvent(pointerEvent('pointerdown'));
+    vi.advanceTimersByTime(500);
+
+    expect(menuItems().length).toBe(0);
+    expect(plain.hasAttribute('aria-haspopup')).toBe(false);
+    expect(plain.hasAttribute('aria-expanded')).toBe(false);
   });
 
   it('opens the menu via the keyboard Menu/Apps key', () => {
