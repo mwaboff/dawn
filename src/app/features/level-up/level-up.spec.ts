@@ -936,6 +936,23 @@ describe('LevelUp', () => {
       expect(document.activeElement === el.querySelector('.review-error')).toBe(focused);
     });
 
+    it('previews the choices so far in beta, with everything that modifies a stat loaded', () => {
+      render('beta');
+      component.onAdvancementsChanged([{ type: 'BOOST_EVASION' }]);
+
+      expect(component.preview()?.stats).toContainEqual({ label: 'Evasion', before: 10, after: 11 });
+      expect(mockCharacterSheetService.getCharacterSheet.mock.calls[0][1]).toEqual(
+        expect.arrayContaining(['ancestryCards', 'communityCards', 'inventoryWeapons', 'inventoryArmors', 'modifiers']));
+    });
+
+    it('loads and previews nothing extra in classic', () => {
+      render('classic');
+
+      expect(component.preview()).toBeNull();
+      expect(mockCharacterSheetService.getCharacterSheet.mock.calls[0][1])
+        .toEqual(['experiences', 'subclassCards', 'domainCards', 'features', 'costTags']);
+    });
+
     it('lets the step say what is missing in the beta footer', () => {
       const el = render('beta');
 
