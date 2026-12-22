@@ -109,8 +109,44 @@ describe('CompanionCreator', () => {
       attackName: 'Bite',
       attackRange: 'MELEE',
       damageDice: 'D6',
+      damageType: 'PHYSICAL',
       stressMax: 3,
     });
+  });
+
+  it.each([
+    ['evasion', '50', '51'],
+    ['stressMax', '20', '21'],
+  ])('flags a %s above what can be saved', (field, allowed, tooHigh) => {
+    toggleOn();
+
+    setInput(field, allowed);
+    expect(host.lastDraft?.hasInvalidValues).toBe(false);
+
+    setInput(field, tooHigh);
+    expect(host.lastDraft?.hasInvalidValues).toBe(true);
+    expect(el.querySelector('.field-error')?.textContent).toContain(`must be at most ${allowed}`);
+  });
+
+  it('flags a description longer than can be saved', () => {
+    toggleOn();
+    setInput('description', 'x'.repeat(5001));
+    expect(host.lastDraft?.hasInvalidValues).toBe(true);
+  });
+
+  it('does not flag fields that are merely still blank', () => {
+    toggleOn();
+    setInput('name', 'Rufus');
+    expect(host.lastDraft?.hasInvalidValues).toBe(false);
+  });
+
+  it('reports the chosen damage type', () => {
+    toggleOn();
+    const select = el.querySelector<HTMLSelectElement>('#damageType')!;
+    select.value = 'MAGIC';
+    select.dispatchEvent(new Event('change'));
+
+    expect(host.lastDraft?.payload.damageType).toBe('MAGIC');
   });
 
   it('starts with two empty, fixed-+2 experience rows and reports them on change', () => {
@@ -165,6 +201,7 @@ describe('CompanionCreator', () => {
         attackName: '',
         attackRange: 'MELEE',
         damageDice: 'D6',
+        damageType: 'MAGIC',
         stressMax: 3,
       },
       experiences: [{ name: 'Tracker', modifier: 2 }, { name: '', modifier: 2 }],
@@ -176,6 +213,7 @@ describe('CompanionCreator', () => {
     const attackNameInput = restoredEl.querySelector<HTMLInputElement>('#attackName')!;
     expect(nameInput.value).toBe('Rufus');
     expect(attackNameInput.value).toBe('');
+    expect(restoredEl.querySelector<HTMLSelectElement>('#damageType')!.value).toBe('MAGIC');
 
     const expInputs = restoredEl.querySelectorAll<HTMLInputElement>('.companion-experience-row input');
     expect(expInputs[0].value).toBe('Tracker');

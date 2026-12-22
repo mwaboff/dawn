@@ -1,5 +1,5 @@
 import { DisplayStat, ModifierSource } from '../models/character-sheet-view.model';
-import { CharacterSheetResponse, FeatureResponse, ModifierResponse } from '../../create-character/models/character-sheet-api.model';
+import { AncestryCardResponse, CharacterSheetResponse, FeatureResponse, ModifierResponse } from '../../create-character/models/character-sheet-api.model';
 
 export interface SourcedModifier {
   target: string;
@@ -81,6 +81,36 @@ export function collectAllModifiers(sheet: CharacterSheetResponse): SourcedModif
   collectCardModifiers(sheet.communityCards, modifiers);
 
   return modifiers;
+}
+
+/** Name of the Galapa ancestry feature that adds Proficiency to both damage thresholds. */
+const SHELL_FEATURE_NAME = 'shell';
+const DAMAGE_THRESHOLD_TARGETS = ['MAJOR_DAMAGE_THRESHOLD', 'SEVERE_DAMAGE_THRESHOLD'];
+
+/**
+ * The threshold bonus from an ancestry's Shell feature. A stored modifier holds a fixed value, so
+ * it cannot express a bonus that grows with Proficiency. Matched by feature name so a mixed
+ * ancestry that took Shell gets it too. Yields nothing if the stored data already carries a
+ * threshold modifier on the feature, so the bonus is never counted twice.
+ *
+ * @param proficiency The character's Proficiency after modifiers.
+ */
+export function collectShellModifiers(
+  ancestryCards: AncestryCardResponse[] | undefined,
+  proficiency: number,
+): SourcedModifier[] {
+  for (const card of ancestryCards ?? []) {
+    const shell = card.features?.find(feature => feature.name?.trim().toLowerCase() === SHELL_FEATURE_NAME);
+    if (!shell) continue;
+    if (shell.modifiers?.some(m => DAMAGE_THRESHOLD_TARGETS.includes(m.target))) return [];
+    return DAMAGE_THRESHOLD_TARGETS.map(target => ({
+      target,
+      operation: 'ADD',
+      value: proficiency,
+      sourceName: card.name,
+    }));
+  }
+  return [];
 }
 
 function collectCardModifiers(

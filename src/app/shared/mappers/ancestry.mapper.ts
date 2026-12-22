@@ -29,6 +29,7 @@ export function mapAncestryResponseToCardData(response: AncestryCardResponse): C
     metadata: {
       expansionId: response.expansionId,
       srd: response.srd,
+      isOfficial: response.isOfficial,
       features: response.features ?? [],
     },
   };

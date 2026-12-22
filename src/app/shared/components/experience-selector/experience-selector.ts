@@ -21,6 +21,8 @@ import {
 })
 export class ExperienceSelector {
   readonly initialExperiences = input<Experience[]>();
+  /** How many complete Experiences the caller needs before the player can move on. */
+  readonly minimumComplete = input(1);
   readonly experiencesChanged = output<Experience[]>();
 
   private readonly experiences = signal<Experience[]>(createDefaultExperiences());
@@ -36,9 +38,7 @@ export class ExperienceSelector {
 
   readonly experienceList = this.experiences.asReadonly();
 
-  readonly isComplete = computed(() =>
-    this.experiences().some(exp => isExperienceComplete(exp)),
-  );
+  readonly isComplete = computed(() => this.completeCount() >= this.minimumComplete());
 
   readonly canAddMore = computed(() =>
     this.experiences().length < MAX_EXPERIENCE_COUNT,

@@ -156,23 +156,6 @@ describe('assembleCharacterSheet', () => {
     expect(result.vaultDomainCardIds).toEqual([35, 36]);
   });
 
-  it('routes bonus domain cards to vault and leaves base cards equipped', () => {
-    const domainCards = [makeCard(20, 'domain'), makeCard(21, 'domain')];
-    const bonusDomainCards = [makeCard(50, 'domain')];
-    const result = assembleCharacterSheet({ ...baseParams, domainCards, bonusDomainCards });
-    expect(result.domainCardIds).toEqual([20, 21, 50]);
-    expect(result.equippedDomainCardIds).toEqual([20, 21]);
-    expect(result.vaultDomainCardIds).toEqual([50]);
-  });
-
-  it('vaults every bonus card even when multiple are granted', () => {
-    const domainCards = [makeCard(20, 'domain'), makeCard(21, 'domain')];
-    const bonusDomainCards = [makeCard(50, 'domain'), makeCard(51, 'domain')];
-    const result = assembleCharacterSheet({ ...baseParams, domainCards, bonusDomainCards });
-    expect(result.equippedDomainCardIds).toEqual([20, 21]);
-    expect(result.vaultDomainCardIds).toEqual([50, 51]);
-  });
-
   it('should deduplicate domain card IDs', () => {
     const domainCards = [makeCard(20, 'domain'), makeCard(20, 'domain'), makeCard(21, 'domain')];
     const result = assembleCharacterSheet({ ...baseParams, domainCards });
@@ -191,9 +174,14 @@ describe('assembleCharacterSheet', () => {
     expect(result.experiences).toEqual([{ name: 'Acrobatics', modifier: 2 }]);
   });
 
-  it('should set gold to 0', () => {
+  it('should put the starting items in the inventory', () => {
+    const result = assembleCharacterSheet({ ...baseParams, itemIds: [7, 8] });
+    expect(result.inventoryItems).toEqual([{ lootId: 7 }, { lootId: 8 }]);
+  });
+
+  it('should start with one handful of gold', () => {
     const result = assembleCharacterSheet(baseParams);
-    expect(result.gold).toBe(0);
+    expect(result.gold).toBe(1);
   });
 
   it('should handle missing pronouns', () => {

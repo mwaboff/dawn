@@ -46,6 +46,7 @@ export function mapClassResponseToCardData(response: ClassResponse): CardData {
       srd: response.srd,
       startingEvasion: response.startingEvasion,
       startingHitPoints: response.startingHitPoints,
+      startingClassItems: response.startingClassItems,
     },
   };
 }

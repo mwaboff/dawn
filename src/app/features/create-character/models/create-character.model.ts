@@ -41,7 +41,7 @@ export const CHARACTER_TABS: Tab[] = [
   { id: 'community', label: 'Community' },
   { id: 'traits', label: 'Traits' },
   { id: 'starting-weapon', label: 'Starting Weapon' },
-  { id: 'starting-armor', label: 'Starting Armor' },
+  { id: 'starting-armor', label: 'Items & Armor' },
   { id: 'experiences', label: 'Experiences' },
   { id: 'domain-cards', label: 'Domain Cards' },
   { id: 'bonuses', label: 'Bonuses' },

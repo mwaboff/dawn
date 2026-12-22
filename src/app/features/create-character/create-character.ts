@@ -1,6 +1,6 @@
 import { Component, signal, computed, ChangeDetectionStrategy, inject, OnInit } from '@angular/core';
 import { Router } from '@angular/router';
-import { switchMap, forkJoin, of, map, tap, Observable } from 'rxjs';
+import { switchMap, of, map, tap, Observable } from 'rxjs';
 
 import { TabNav } from './components/tab-nav/tab-nav';
 import { CharacterForm } from './components/character-form/character-form';
@@ -24,34 +24,49 @@ import { PreferencesService } from '../../core/services/preferences.service';
 import { mapMartialStanceToCardData } from '../../shared/mappers/martial-stance.mapper';
 import { hasMartialStances } from '../character-sheet/utils/martial-stance-access.utils';
 import { hasCompanionFeature } from '../character-sheet/utils/companion-access.utils';
+import { hasWarlockResources } from '../character-sheet/utils/hf-class-resource-access.utils';
 import { TraitSelector } from './components/trait-selector/trait-selector';
 import { WeaponSection } from './components/equipment-selector/components/weapon-section/weapon-section';
 import { ArmorSection } from './components/equipment-selector/components/armor-section/armor-section';
 import { ExperienceSelector } from '../../shared/components/experience-selector/experience-selector';
 import { ExperienceBonusAllocator } from './components/experience-bonus-allocator/experience-bonus-allocator';
+import { StartingItems } from './components/starting-items/starting-items';
 import { ReviewSection } from './components/review-section/review-section';
 import { CompanionCreator } from './components/companion-creator/companion-creator';
 import { TraitAssignments, TraitKey } from './models/trait.model';
-import { Experience, isExperienceComplete } from '../../shared/models/experience.model';
+import { DEFAULT_EXPERIENCE_COUNT, Experience, isExperienceComplete } from '../../shared/models/experience.model';
 import { CharacterSheetService } from '../../core/services/character-sheet.service';
 import { CompanionService } from '../../shared/services/companion.service';
-import { CharacterSheetResponse, ModifierResponse } from './models/character-sheet-api.model';
-import { CharacterSheetData } from './models/character-sheet.model';
+import { CharacterSheetResponse, ModifierResponse, UpdateCharacterSheetRequest } from './models/character-sheet-api.model';
 import { CompanionDraft } from './models/companion-draft.model';
 import { assembleCharacterSheet } from './utils/character-sheet-assembler.utils';
 import { toCreateCharacterSheetRequest } from './utils/character-sheet-submission.utils';
 import { isCompanionDraftReady } from './utils/companion-draft.utils';
-import { SubmitError, parseSubmitError } from './models/submit-error.model';
+import { StartingItem, areStartingItemsChosen, collectStartingItems, splitClassItems } from './utils/starting-items.utils';
+import { StartingItemLootService } from './services/starting-item-loot.service';
+import { stepsInvalidatedBy } from './utils/step-dependencies.utils';
+import { SubmissionProgress, settleAll, settleInOrder } from './utils/submission-progress.utils';
+import { SubmitError, parseSubmitError, partialSubmitError } from './models/submit-error.model';
 import { SubclassFeatureResponse } from '../../shared/models/subclass-api.model';
 import { sumFeatureModifier } from '../../shared/utils/feature-modifier.utils';
+
+/** Favor held by a new character whose class grants the Favor economy. */
+const STARTING_FAVOR = 3;
 
 interface FeatureWithModifiers {
   modifiers?: readonly ModifierResponse[];
 }
 
+/** The Experiences worth saving, in the shape the API takes them. */
+function namedExperiences(experiences: Experience[]): { description: string; modifier: number }[] {
+  return experiences
+    .filter(isExperienceComplete)
+    .map(exp => ({ description: exp.name.trim(), modifier: exp.modifier! }));
+}
+
 @Component({
   selector: 'app-create-character',
-  imports: [TabNav, CharacterForm, SubclassPathSelector, CardSelectionGrid, EntitySelectionGrid, CardSurfaceDirective, CardSkeleton, CardError, AncestrySelector, MartialStanceSelector, TraitSelector, WeaponSection, ArmorSection, ExperienceSelector, ExperienceBonusAllocator, ReviewSection, CompanionCreator],
+  imports: [TabNav, CharacterForm, SubclassPathSelector, CardSelectionGrid, EntitySelectionGrid, CardSurfaceDirective, CardSkeleton, CardError, AncestrySelector, MartialStanceSelector, TraitSelector, WeaponSection, ArmorSection, ExperienceSelector, ExperienceBonusAllocator, StartingItems, ReviewSection, CompanionCreator],
   templateUrl: './create-character.html',
   styleUrl: './create-character.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -65,6 +80,7 @@ export class CreateCharacter implements OnInit {
   private readonly martialStanceService = inject(MartialStanceService);
   private readonly characterSheetService = inject(CharacterSheetService);
   private readonly companionService = inject(CompanionService);
+  private readonly startingItemLoot = inject(StartingItemLootService);
   private readonly router = inject(Router);
   private readonly preferences = inject(PreferencesService);
 
@@ -107,26 +123,37 @@ export class CreateCharacter implements OnInit {
   readonly selectedMartialStances = signal<CardData[]>([]);
 
   readonly traitAssignments = signal<TraitAssignments | null>(null);
+  readonly requiredExperienceCount = DEFAULT_EXPERIENCE_COUNT;
   readonly experienceAssignments = signal<Experience[]>([]);
   readonly selectedPrimaryWeapon = signal<CardData | null>(null);
   readonly selectedSecondaryWeapon = signal<CardData | null>(null);
   readonly selectedArmor = signal<CardData | null>(null);
+  readonly startingPotion = signal<StartingItem | null>(null);
+  readonly startingClassItem = signal<string | null>(null);
 
   readonly characterName = signal('');
   readonly characterPronouns = signal('');
   readonly submitting = signal(false);
   readonly submitError = signal<SubmitError | null>(null);
+  /** Creating a character takes several calls; a retry must resume, not create a second one. */
+  private readonly submission = new SubmissionProgress();
+  readonly createdSheetId = signal<number | null>(null);
   /**
-   * The sheet returned by a successful create. Guards the two-phase submit: if the follow-up
-   * stance PUT fails, resubmitting must NOT create a second character.
+   * Holds the player on Review while saving, and once the character exists: from then on only the
+   * remaining details can be saved, so changing another step would look like it worked.
    */
-  private readonly createdSheet = signal<CharacterSheetResponse | null>(null);
+  readonly stepsLocked = computed(() => this.submitting() || this.createdSheetId() !== null);
   readonly mixedAncestrySelection = signal<MixedAncestrySelection | null>(null);
 
   readonly selectedClassCard = computed(() => this.selectedCards()['class']);
   readonly selectedSubclassCard = computed(() => this.selectedCards()['subclass']);
   readonly selectedAncestryCard = computed(() => this.selectedCards()['ancestry']);
   readonly selectedCommunityCard = computed(() => this.selectedCards()['community']);
+
+  readonly classItemOptions = computed(() =>
+    splitClassItems(this.selectedClassCard()?.metadata?.['startingClassItems'] as string | undefined),
+  );
+  readonly startingItems = computed(() => collectStartingItems(this.startingPotion(), this.startingClassItem()));
 
   readonly subclassHasMagicAccess = computed(() =>
     this.selectedSubclassCard()?.metadata?.['spellcastingTrait'] != null,
@@ -239,6 +266,7 @@ export class CreateCharacter implements OnInit {
   }
 
   onTabSelected(tabId: TabId): void {
+    if (this.stepsLocked()) return;
     if (this.isTabReachable(tabId)) {
       this.activeTab.set(tabId);
       if (tabId === 'subclass') {
@@ -254,17 +282,13 @@ export class CreateCharacter implements OnInit {
         this.loadCommunityCards();
       }
       if (tabId === 'companion') {
-        // The Companion step is always skippable (companions plan §1/§6.5, "at the GM's
-        // discretion") -- mark it complete the moment it's visited, the same way
-        // starting-weapon/starting-armor below are marked complete regardless of whether the
-        // player actually picks anything, rather than gating on `companionDraft` being non-null.
-        this.markStepComplete('companion');
+        this.updateCompanionStep();
       }
       if (tabId === 'starting-weapon') {
         this.markStepComplete('starting-weapon');
       }
       if (tabId === 'starting-armor') {
-        this.markStepComplete('starting-armor');
+        this.updateItemsStep();
       }
       if (tabId === 'domain-cards') {
         this.loadDomainCards();
@@ -277,28 +301,21 @@ export class CreateCharacter implements OnInit {
 
   onCardClicked(card: CardData): void {
     const currentTab = this.activeTab();
-    const cards = this.selectedCards();
-    const isDeselecting = cards[currentTab]?.id === card.id;
+    const isDeselecting = this.selectedCards()[currentTab]?.id === card.id;
 
     if (isDeselecting) {
-      const updated = { ...cards };
-      delete updated[currentTab];
-      this.selectedCards.set(updated);
-      this.invalidateSteps(currentTab, true);
+      this.clearStep(currentTab);
     } else {
-      const previousCard = cards[currentTab];
-      this.selectedCards.set({ ...cards, [currentTab]: card });
+      if (currentTab === 'ancestry') this.mixedAncestrySelection.set(null);
+      this.selectedCards.update(cards => ({ ...cards, [currentTab]: card }));
       this.markStepComplete(currentTab);
+    }
 
-      if (currentTab === 'class' && previousCard && previousCard.id !== card.id) {
-        this.invalidateSteps(currentTab, false);
-      }
-
-      if (currentTab === 'subclass' && previousCard && previousCard.id !== card.id) {
-        this.clearDomainCardSelections();
-        this.clearMartialStanceSelections();
-        this.clearCompanionDraft();
-      }
+    this.clearDependentSteps(currentTab);
+    if (currentTab === 'subclass' && !isDeselecting) this.dropUnusableWeapons();
+    if (currentTab === 'class') {
+      this.startingClassItem.set(null);
+      if (this.completedStepsSignal().has('starting-armor')) this.updateItemsStep();
     }
   }
 
@@ -317,14 +334,12 @@ export class CreateCharacter implements OnInit {
     };
     this.selectedCards.set({ ...this.selectedCards(), ancestry: tempCard });
     this.markStepComplete('ancestry');
+    this.clearDependentSteps('ancestry');
   }
 
   onAncestryDeselected(): void {
-    const updated = { ...this.selectedCards() };
-    delete updated['ancestry'];
-    this.selectedCards.set(updated);
-    this.mixedAncestrySelection.set(null);
-    this.invalidateSteps('ancestry', true);
+    this.clearStep('ancestry');
+    this.clearDependentSteps('ancestry');
   }
 
   loadSubclassCards(): void {
@@ -334,6 +349,9 @@ export class CreateCharacter implements OnInit {
     const classId = classCard.id;
 
     if (classId === this.lastLoadedClassId && this.subclassCards().length > 0) {
+      // Another class's request may have set these; its response is ignored once it is deselected.
+      this.subclassCardsLoading.set(false);
+      this.subclassCardsError.set(false);
       return;
     }
 
@@ -342,11 +360,13 @@ export class CreateCharacter implements OnInit {
 
     this.subclassService.getSubclasses(classId).subscribe({
       next: (cards) => {
+        if (this.selectedClassCard()?.id !== classId) return;
         this.subclassCards.set(cards);
         this.subclassCardsLoading.set(false);
         this.lastLoadedClassId = classId;
       },
       error: () => {
+        if (this.selectedClassCard()?.id !== classId) return;
         this.subclassCardsError.set(true);
         this.subclassCardsLoading.set(false);
       },
@@ -410,11 +430,13 @@ export class CreateCharacter implements OnInit {
 
     this.domainService.getDomainCardsForNames(domainNames, [1]).subscribe({
       next: (cards) => {
+        if (this.selectedSubclassCard()?.id !== subclassId) return;
         this.domainCards.set(cards);
         this.domainCardsLoading.set(false);
         this.lastLoadedDomainSubclassId = subclassId;
       },
       error: () => {
+        if (this.selectedSubclassCard()?.id !== subclassId) return;
         this.domainCardsError.set(true);
         this.domainCardsLoading.set(false);
       },
@@ -443,52 +465,23 @@ export class CreateCharacter implements OnInit {
 
   onMartialStancesSelected(cards: CardData[]): void {
     this.selectedMartialStances.set(cards);
-    if (cards.length === REQUIRED_STANCE_COUNT) {
-      this.markStepComplete('martial-stances');
-    } else {
-      const updated = new Set(this.completedStepsSignal());
-      updated.delete('martial-stances');
-      this.completedStepsSignal.set(updated);
-    }
-  }
-
-  private clearMartialStanceSelections(): void {
-    this.selectedMartialStances.set([]);
-    const updated = new Set(this.completedStepsSignal());
-    updated.delete('martial-stances');
-    this.completedStepsSignal.set(updated);
+    this.setStepComplete('martial-stances', cards.length === REQUIRED_STANCE_COUNT);
   }
 
   onCompanionDraftChanged(draft: CompanionDraft | null): void {
     this.companionDraft.set(draft);
+    this.updateCompanionStep();
   }
 
-  /** A player who picks Beastbound, drafts a companion, then switches to a different subclass
-   * must not carry a phantom companion into submission -- mirrors `clearMartialStanceSelections`. */
-  private clearCompanionDraft(): void {
-    this.companionDraft.set(null);
+  /** The step is skippable, so visiting it is enough unless a value in it could not be saved. */
+  private updateCompanionStep(): void {
+    this.setStepComplete('companion', !this.companionDraft()?.hasInvalidValues);
   }
 
   onDomainCardsSelected(cards: CardData[]): void {
     this.selectedDomainCards.set(cards);
-    this.experienceBonusAllocations.set([]);
-    const completed = new Set(this.completedStepsSignal());
-    completed.delete('bonuses');
-    if (cards.length === this.domainCardMaxSelections()) {
-      completed.add('domain-cards');
-    } else {
-      completed.delete('domain-cards');
-    }
-    this.completedStepsSignal.set(completed);
-  }
-
-  private clearDomainCardSelections(): void {
-    this.selectedDomainCards.set([]);
-    this.domainCards.set([]);
-    this.lastLoadedDomainSubclassId = null;
-    const updated = new Set(this.completedStepsSignal());
-    updated.delete('domain-cards');
-    this.completedStepsSignal.set(updated);
+    this.setStepComplete('domain-cards', cards.length === this.domainCardMaxSelections());
+    this.clearDependentSteps('domain-cards');
   }
 
   onWeaponSelected(selection: { primary: CardData | null; secondary: CardData | null }): void {
@@ -499,43 +492,49 @@ export class CreateCharacter implements OnInit {
 
   onArmorSelected(armor: CardData | null): void {
     this.selectedArmor.set(armor);
-    this.markStepComplete('starting-armor');
+    this.updateItemsStep();
+  }
+
+  onStartingPotionSelected(potion: StartingItem): void {
+    this.startingPotion.set(potion);
+    this.updateItemsStep();
+  }
+
+  onStartingClassItemSelected(item: string | null): void {
+    this.startingClassItem.set(item);
+    this.updateItemsStep();
+  }
+
+  /** Armor is optional, so only the potion and class item decide whether the step is done. */
+  private updateItemsStep(): void {
+    this.setStepComplete(
+      'starting-armor',
+      areStartingItemsChosen(this.startingPotion(), this.startingClassItem(), this.classItemOptions()),
+    );
   }
 
   onExperienceBonusesChanged(allocations: number[]): void {
     this.experienceBonusAllocations.set(allocations);
     const used = allocations.reduce((s, n) => s + n, 0);
-    if (used === this.experienceBonusPoints() && used > 0) {
-      this.markStepComplete('bonuses');
-    } else {
-      const updated = new Set(this.completedStepsSignal());
-      updated.delete('bonuses');
-      this.completedStepsSignal.set(updated);
-    }
+    this.setStepComplete('bonuses', used === this.experienceBonusPoints() && used > 0);
   }
 
   onExperiencesChanged(experiences: Experience[]): void {
+    const previous = this.experienceAssignments();
     this.experienceAssignments.set(experiences);
-    const hasComplete = experiences.some(exp => isExperienceComplete(exp));
-    if (hasComplete) {
-      this.markStepComplete('experiences');
-    } else {
-      const updated = new Set(this.completedStepsSignal());
-      updated.delete('experiences');
-      this.completedStepsSignal.set(updated);
-    }
+    this.setStepComplete('experiences', experiences.filter(isExperienceComplete).length >= DEFAULT_EXPERIENCE_COUNT);
+
+    // Bonuses are allocated by position, so they survive a rename but not a row being added,
+    // removed, completed or emptied.
+    const sameRows =
+      previous.length === experiences.length &&
+      experiences.every((exp, i) => isExperienceComplete(exp) === isExperienceComplete(previous[i]));
+    if (!sameRows) this.clearDependentSteps('experiences');
   }
 
   onTraitsChanged(assignments: TraitAssignments): void {
     this.traitAssignments.set(assignments);
-    const isComplete = Object.values(assignments).every((v) => v !== null);
-    if (isComplete) {
-      this.markStepComplete('traits');
-    } else {
-      const updated = new Set(this.completedStepsSignal());
-      updated.delete('traits');
-      this.completedStepsSignal.set(updated);
-    }
+    this.setStepComplete('traits', Object.values(assignments).every((v) => v !== null));
   }
 
   private formatTraitSummary(): string | undefined {
@@ -574,54 +573,20 @@ export class CreateCharacter implements OnInit {
   }
 
   onSubmitCharacter(): void {
+    if (this.submitting()) return;
     this.submitting.set(true);
     this.submitError.set(null);
 
-    const mixedSelection = this.mixedAncestrySelection();
-
-    const ancestryCard$ = mixedSelection
-      ? this.ancestryService.createMixedAncestry({
-          name: `${mixedSelection.ancestry1.name} / ${mixedSelection.ancestry2.name}`,
-          description: `A blend of ${mixedSelection.ancestry1.name} and ${mixedSelection.ancestry2.name} heritage.`,
-          expansionId: mixedSelection.expansionId,
-          featureIds: [mixedSelection.feature1.id!, mixedSelection.feature2.id!],
-        })
-      : of(this.selectedAncestryCard()!);
-
-    const allCards = this.selectedDomainCards();
-    const baseCount = CreateCharacter.CREATION_BASE_DOMAIN_CARDS;
-    const effectiveExperiences = this.effectiveExperiences();
-
-    // Creation and the stance attach are two calls. If creation lands but the stance PUT fails,
-    // the sheet ALREADY exists -- resubmitting would create a duplicate character. So remember the
-    // created sheet and, on retry, resume from the stance PUT instead of creating again.
-    const alreadyCreated = this.createdSheet();
-    const creation$ = alreadyCreated
-      ? of(alreadyCreated)
-      : ancestryCard$.pipe(
-      switchMap(ancestryCard => {
-        const characterData = assembleCharacterSheet({
-          name: this.characterName(),
-          pronouns: this.characterPronouns(),
-          classCard: this.selectedClassCard()!,
-          subclassCard: this.selectedSubclassCard()!,
-          ancestryCard,
-          communityCard: this.selectedCommunityCard()!,
-          traits: this.traitAssignments()!,
-          primaryWeapon: this.selectedPrimaryWeapon(),
-          secondaryWeapon: this.selectedSecondaryWeapon(),
-          armor: this.selectedArmor(),
-          experiences: effectiveExperiences,
-          domainCards: allCards.slice(0, baseCount),
-          bonusDomainCards: allCards.slice(baseCount),
-        });
-        return this.submitCharacterSheet(characterData);
-      }),
-      tap(sheet => this.createdSheet.set(sheet)),
-    );
-
-    creation$.pipe(
-      switchMap(sheet => this.attachMartialStances(sheet)),
+    this.resolveAncestryCard().pipe(
+      switchMap(ancestryCard => this.submission.once('sheet', () =>
+        this.resolveStartingItems().pipe(switchMap(itemIds => this.createSheet(ancestryCard, itemIds))),
+      )),
+      tap(sheet => this.createdSheetId.set(sheet.id)),
+      switchMap(sheet => settleInOrder([
+        this.createExperiences(sheet),
+        this.createCompanionFromDraft(sheet),
+        this.applyStartingResources(sheet),
+      ]).pipe(map(() => sheet))),
     ).subscribe({
       next: (sheet) => {
         this.submitting.set(false);
@@ -630,88 +595,136 @@ export class CreateCharacter implements OnInit {
       error: (err: unknown) => {
         this.submitting.set(false);
         this.submitError.set(
-          this.createdSheet()
-            ? { message: 'Your character was created, but the martial stances could not be saved. Submit again to retry saving them.' }
-            : parseSubmitError(err),
+          this.createdSheetId() === null ? parseSubmitError(err) : partialSubmitError(err, this.unsavedDetails()),
         );
       },
     });
   }
 
-  private submitCharacterSheet(data: CharacterSheetData): Observable<CharacterSheetResponse> {
-    const request = toCreateCharacterSheetRequest(data);
+  private unsavedDetails(): string[] {
+    const unsaved = namedExperiences(this.effectiveExperiences())
+      .filter((_, i) => !this.submission.has(`experience:${i}`))
+      .map(exp => `Experience: ${exp.description}`);
 
-    return this.characterSheetService.createCharacterSheet(request).pipe(
-      switchMap(sheet => {
-        if (data.experiences.length === 0) {
-          return of(sheet);
-        }
-
-        const experienceRequests = data.experiences.map(exp =>
-          this.characterSheetService.createExperience({
-            characterSheetId: sheet.id,
-            description: exp.name,
-            modifier: exp.modifier,
-          }),
-        );
-
-        return forkJoin(experienceRequests).pipe(map(() => sheet));
-      }),
-      switchMap(sheet => this.createCompanionFromDraft(sheet)),
-    );
-  }
-
-  /**
-   * Creates the companion drafted in the (skippable) Companion step, plus its starting
-   * Experiences, using the just-created sheet's id. Folded into `submitCharacterSheet` -- not a
-   * separate pipeline stage -- specifically so it is covered by the same `createdSheet`
-   * re-submit guard as sheet/experience creation (see the comment on `alreadyCreated` in
-   * `onSubmitCharacter`): if a *later* step (attaching martial stances) fails and the player
-   * resubmits, `submitCharacterSheet` -- and this method with it -- never runs again, so the
-   * companion is never created twice.
-   */
-  private createCompanionFromDraft(sheet: CharacterSheetResponse): Observable<CharacterSheetResponse> {
     const draft = this.companionDraft();
-    if (!isCompanionDraftReady(draft)) {
-      return of(sheet);
+    if (isCompanionDraftReady(draft)) {
+      const { name } = draft.payload;
+      if (!this.submission.has('companion')) {
+        unsaved.push(`Companion: ${name}`);
+      } else {
+        unsaved.push(
+          ...namedExperiences(draft.experiences)
+            .filter((_, i) => !this.submission.has(`companion-experience:${i}`))
+            .map(exp => `Experience for ${name}: ${exp.description}`),
+        );
+      }
     }
 
-    return this.companionService.createCompanion({
-      ...draft.payload,
-      characterSheetId: sheet.id,
-    }).pipe(
-      switchMap(companion => {
-        const completeExperiences = draft.experiences.filter(isExperienceComplete);
-        if (completeExperiences.length === 0) {
-          return of(sheet);
-        }
+    if (!this.submission.has('resources')) {
+      const { knownMartialStanceIds, favor } = this.startingResources();
+      if (knownMartialStanceIds) unsaved.push('Martial stances');
+      if (favor !== undefined) unsaved.push(`Starting Favor: ${favor}`);
+    }
+    return unsaved;
+  }
 
-        const experienceRequests = completeExperiences.map(exp =>
-          this.characterSheetService.createExperience({
-            companionId: companion.id,
-            description: exp.name,
-            modifier: exp.modifier!,
-          }),
-        );
+  private resolveAncestryCard(): Observable<CardData> {
+    const mixed = this.mixedAncestrySelection();
+    if (!mixed) return of(this.selectedAncestryCard()!);
 
-        return forkJoin(experienceRequests).pipe(map(() => sheet));
+    const featureIds: [number, number] = [mixed.feature1.id!, mixed.feature2.id!];
+    // Keyed by its features: the player may forge a different mix before retrying.
+    return this.submission.once(`ancestry:${featureIds.join('-')}`, () =>
+      this.ancestryService.createMixedAncestry({
+        name: `${mixed.ancestry1.name} / ${mixed.ancestry2.name}`,
+        description: `A blend of ${mixed.ancestry1.name} and ${mixed.ancestry2.name} heritage.`,
+        expansionId: mixed.expansionId,
+        featureIds,
       }),
     );
   }
 
-  /**
-   * `CreateCharacterSheetRequest` has no field for known martial stances -- per the backend
-   * contract, stances are set via a follow-up `PUT /character-sheets/{id}` with
-   * `knownMartialStanceIds`, the same endpoint level-up uses to add one at a time.
-   */
-  private attachMartialStances(sheet: CharacterSheetResponse): Observable<CharacterSheetResponse> {
-    const stances = this.selectedMartialStances();
-    if (stances.length !== REQUIRED_STANCE_COUNT) {
-      return of(sheet);
-    }
-    return this.characterSheetService.updateCharacterSheet(sheet.id, {
-      knownMartialStanceIds: stances.map(c => c.id),
+  /** Resolved before the sheet exists so the create request carries the whole inventory at once. */
+  private resolveStartingItems(): Observable<number[]> {
+    return settleAll(
+      this.startingItems().map(item =>
+        this.submission.once(`item:${item.name}`, () => this.startingItemLoot.resolveLootId(item)),
+      ),
+    );
+  }
+
+  private createSheet(ancestryCard: CardData, itemIds: number[]): Observable<CharacterSheetResponse> {
+    const characterData = assembleCharacterSheet({
+      name: this.characterName(),
+      pronouns: this.characterPronouns(),
+      classCard: this.selectedClassCard()!,
+      subclassCard: this.selectedSubclassCard()!,
+      ancestryCard,
+      communityCard: this.selectedCommunityCard()!,
+      traits: this.traitAssignments()!,
+      primaryWeapon: this.selectedPrimaryWeapon(),
+      secondaryWeapon: this.selectedSecondaryWeapon(),
+      armor: this.selectedArmor(),
+      experiences: this.effectiveExperiences(),
+      domainCards: this.selectedDomainCards(),
+      itemIds,
     });
+    return this.characterSheetService.createCharacterSheet(toCreateCharacterSheetRequest(characterData));
+  }
+
+  private createExperiences(sheet: CharacterSheetResponse): Observable<unknown> {
+    return settleAll(
+      namedExperiences(this.effectiveExperiences()).map((exp, i) =>
+        this.submission.once(`experience:${i}`, () =>
+          this.characterSheetService.createExperience({ characterSheetId: sheet.id, ...exp }),
+        ),
+      ),
+    );
+  }
+
+  /** Creates the companion drafted in the (skippable) Companion step, plus its Experiences. */
+  private createCompanionFromDraft(sheet: CharacterSheetResponse): Observable<unknown> {
+    const draft = this.companionDraft();
+    if (!isCompanionDraftReady(draft)) return of(undefined);
+
+    return this.submission.once('companion', () =>
+      this.companionService.createCompanion({ ...draft.payload, characterSheetId: sheet.id }),
+    ).pipe(
+      switchMap(companion =>
+        settleAll(
+          namedExperiences(draft.experiences).map((exp, i) =>
+            this.submission.once(`companion-experience:${i}`, () =>
+              this.characterSheetService.createExperience({ companionId: companion.id, ...exp }),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /**
+   * `CreateCharacterSheetRequest` has no field for known martial stances or Favor, so both are set
+   * through a follow-up sheet update.
+   */
+  private applyStartingResources(sheet: CharacterSheetResponse): Observable<unknown> {
+    const update = this.startingResources();
+    if (Object.keys(update).length === 0) return of(undefined);
+    return this.submission.once('resources', () => this.characterSheetService.updateCharacterSheet(sheet.id, update));
+  }
+
+  private startingResources(): Pick<UpdateCharacterSheetRequest, 'knownMartialStanceIds' | 'favor'> {
+    const update: UpdateCharacterSheetRequest = {};
+
+    const stances = this.selectedMartialStances();
+    if (stances.length === REQUIRED_STANCE_COUNT) {
+      update.knownMartialStanceIds = stances.map(c => c.id);
+    }
+
+    const { id, name, features } = this.selectedClassCard()!;
+    if (hasWarlockResources([{ id, name, classFeatures: features }])) {
+      update.favor = STARTING_FAVOR;
+    }
+    return update;
   }
 
   private loadClassCards(): void {
@@ -731,28 +744,72 @@ export class CreateCharacter implements OnInit {
   }
 
   private markStepComplete(tabId: TabId): void {
+    this.setStepComplete(tabId, true);
+  }
+
+  private setStepComplete(tabId: TabId, complete: boolean): void {
     const updated = new Set(this.completedStepsSignal());
-    updated.add(tabId);
+    if (complete) {
+      updated.add(tabId);
+    } else {
+      updated.delete(tabId);
+    }
     this.completedStepsSignal.set(updated);
   }
 
-  private invalidateSteps(fromTabId: TabId, inclusive: boolean): void {
-    const tabs = this.tabs();
-    const tabIndex = tabs.findIndex((t) => t.id === fromTabId);
-    const startIndex = inclusive ? tabIndex : tabIndex + 1;
-    const updatedSteps = new Set(this.completedStepsSignal());
-    const updatedCards = { ...this.selectedCards() };
+  private clearDependentSteps(changed: TabId): void {
+    stepsInvalidatedBy(changed).forEach(step => this.clearStep(step));
+  }
 
-    for (let i = startIndex; i < tabs.length; i++) {
-      updatedSteps.delete(tabs[i].id);
-      delete updatedCards[tabs[i].id];
+  private clearStep(step: TabId): void {
+    this.setStepComplete(step, false);
+    this.selectedCards.update(cards => {
+      const remaining = { ...cards };
+      delete remaining[step];
+      return remaining;
+    });
+
+    switch (step) {
+      case 'ancestry':
+        this.mixedAncestrySelection.set(null);
+        break;
+      case 'companion':
+        this.companionDraft.set(null);
+        break;
+      case 'martial-stances':
+        this.selectedMartialStances.set([]);
+        break;
+      case 'domain-cards':
+        this.selectedDomainCards.set([]);
+        this.domainCards.set([]);
+        this.domainCardsLoading.set(false);
+        this.domainCardsError.set(false);
+        this.lastLoadedDomainSubclassId = null;
+        break;
+      case 'bonuses':
+        this.experienceBonusAllocations.set([]);
+        break;
     }
+  }
 
-    this.completedStepsSignal.set(updatedSteps);
-    this.selectedCards.set(updatedCards);
-    this.experienceBonusAllocations.set([]);
-    this.clearMartialStanceSelections();
-    this.clearCompanionDraft();
+  /**
+   * Magic weapons need a Spellcast trait. Reopens the weapon step when one is dropped, so the
+   * player chooses a replacement instead of silently starting without a weapon.
+   */
+  private dropUnusableWeapons(): void {
+    if (this.subclassHasMagicAccess()) return;
+
+    const isMagic = (weapon: CardData | null) => weapon?.metadata?.['damageType'] === 'MAGIC';
+    if (isMagic(this.selectedPrimaryWeapon())) {
+      // The weapon step only offers a secondary alongside a primary, so they go together.
+      this.selectedPrimaryWeapon.set(null);
+      this.selectedSecondaryWeapon.set(null);
+    } else if (isMagic(this.selectedSecondaryWeapon())) {
+      this.selectedSecondaryWeapon.set(null);
+    } else {
+      return;
+    }
+    this.setStepComplete('starting-weapon', false);
   }
 
   private isTabReachable(tabId: TabId): boolean {

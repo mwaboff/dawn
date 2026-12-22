@@ -100,6 +100,18 @@ describe('buildFormFromSchema', () => {
     expect(nameControl.hasError('maxlength')).toBe(true);
   });
 
+  it('attaches max validator', () => {
+    const schema: EntityFormSchema = {
+      cardType: 'test',
+      sections: [{ title: 'Stats', fields: [{ name: 'score', label: 'Score', kind: 'number', max: 5 }] }],
+    };
+    const control = buildFormFromSchema(schema, { score: 5 }, new FormBuilder()).get('score')!;
+    expect(control.valid).toBe(true);
+
+    control.setValue(6);
+    expect(control.hasError('max')).toBe(true);
+  });
+
   it('attaches min validator', () => {
     const form = buildFormFromSchema(domainCardSchema, rawCard, fb);
     const recallControl = form.get('recallCost')!;

@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, OnInit, inject, input, output, signal } from '@angular/core';
-import { FormBuilder, FormGroup, ReactiveFormsModule } from '@angular/forms';
+import { AbstractControl, FormBuilder, FormGroup, ReactiveFormsModule } from '@angular/forms';
 
 import { EntityFormField } from '../../../../shared/components/entity-form/entity-form-field/entity-form-field';
 import { buildFormFromSchema } from '../../../../shared/components/entity-form/entity-form.utils';
@@ -9,7 +9,7 @@ import {
   STARTING_COMPANION_EXPERIENCE_COUNT,
 } from '../../../../shared/components/companion-experience-rows/companion-experience-rows';
 import { DEFAULT_EXPERIENCE_MODIFIER, Experience } from '../../../../shared/models/experience.model';
-import { CompanionDiceType, CompanionRange } from '../../../../shared/models/companion-api.model';
+import { CompanionDamageType, CompanionDiceType, CompanionRange } from '../../../../shared/models/companion-api.model';
 import {
   COMPANION_FORM_DEFAULTS,
   COMPANION_FORM_SCHEMA,
@@ -70,6 +70,8 @@ export class CompanionCreator implements OnInit {
     if (draft) {
       this.wantsCompanion.set(true);
       this.experienceNames.set(this.toExperienceNames(draft.experiences));
+      // A restored form is untouched, which would hide the reason the step is still open.
+      this.invalidControls().forEach(control => control.markAsTouched());
     }
 
     this.form.valueChanges.subscribe(() => this.emitChange());
@@ -104,12 +106,19 @@ export class CompanionCreator implements OnInit {
         attackName: raw['attackName'],
         attackRange: raw['attackRange'] as CompanionRange,
         damageDice: raw['damageDice'] as CompanionDiceType,
+        damageType: raw['damageType'] as CompanionDamageType,
         stressMax: raw['stressMax'],
       },
       experiences: this.experienceNames().map(
         (name): Experience => ({ name, modifier: DEFAULT_EXPERIENCE_MODIFIER }),
       ),
+      hasInvalidValues: this.invalidControls().length > 0,
     });
+  }
+
+  /** Controls whose value breaks a limit, leaving out required ones that are only blank. */
+  private invalidControls(): AbstractControl[] {
+    return Object.values(this.form.controls).filter(control => control.invalid && !control.hasError('required'));
   }
 
   private toRawValues(draft: CompanionDraft): Record<string, unknown> {
@@ -120,6 +129,7 @@ export class CompanionCreator implements OnInit {
       attackName: draft.payload.attackName,
       attackRange: draft.payload.attackRange,
       damageDice: draft.payload.damageDice,
+      damageType: draft.payload.damageType,
       stressMax: draft.payload.stressMax,
     };
   }

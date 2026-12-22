@@ -37,6 +37,7 @@ export interface CharacterSheetData {
 
   inventoryWeapons: { weaponId: number; equipped: boolean; slot?: 'PRIMARY' | 'SECONDARY' }[];
   inventoryArmors: { armorId: number; equipped: boolean }[];
+  inventoryItems: { lootId: number }[];
 
   communityCardIds: number[];
   ancestryCardIds: number[];

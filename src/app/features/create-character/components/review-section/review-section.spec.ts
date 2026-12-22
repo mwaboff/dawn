@@ -48,6 +48,7 @@ function makeTraits(overrides: Partial<TraitAssignments> = {}): TraitAssignments
       [communityCard]="communityCard"
       [traits]="traits"
       [armor]="armor"
+      [startingItems]="startingItems"
       [experiences]="experiences"
       [domainCards]="domainCards"
       [companionDraft]="companionDraft"
@@ -71,6 +72,7 @@ class TestHost {
   communityCard = makeCard({ cardType: 'community', name: 'Nomadic' });
   traits = makeTraits();
   armor: CardData | null = null;
+  startingItems = [{ name: 'Torch', isConsumable: false }];
   experiences: Experience[] = [{ name: 'Acrobatics', modifier: 2 }];
   domainCards: CardData[] = [
     makeCard({ id: 10, cardType: 'domain', name: 'Shadow Step', subtitle: 'Midnight' }),
@@ -166,7 +168,13 @@ describe('ReviewSection', () => {
     expect(text).toContain('Bone Cage');
   });
 
-  it('should show evasion with equipment modifier when different', () => {
+  function statValue(label: string): string {
+    const rows = [...fixture.nativeElement.querySelectorAll('.review-row')] as HTMLElement[];
+    const row = rows.find(r => r.querySelector('.review-label')?.textContent?.trim() === label);
+    return row?.querySelector('.review-value')?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
+  }
+
+  it('should show total evasion alongside its base when equipment changes it', () => {
     host.armor = makeCard({
       cardType: 'armor',
       name: 'Light Armor',
@@ -176,7 +184,7 @@ describe('ReviewSection', () => {
       },
     });
     fixture.detectChanges();
-    expect((fixture.nativeElement.textContent as string)).toContain('with equipment');
+    expect(statValue('Evasion')).toBe('9 (base 8)');
   });
 
   it('should display default armor score 0 when no armor selected', () => {
@@ -184,14 +192,41 @@ describe('ReviewSection', () => {
     expect((fixture.nativeElement.textContent as string)).toContain('0');
   });
 
-  it('should display default major threshold 3 when no armor', () => {
+  it('should display the unarmored major threshold as the character level', () => {
     fixture.detectChanges();
-    expect((fixture.nativeElement.textContent as string)).toContain('3+');
+    expect(statValue('Major Threshold')).toBe('1+');
   });
 
-  it('should display default severe threshold 6 when no armor', () => {
+  it('should display the unarmored severe threshold as twice the character level', () => {
     fixture.detectChanges();
-    expect((fixture.nativeElement.textContent as string)).toContain('6+');
+    expect(statValue('Severe Threshold')).toBe('2+');
+  });
+
+  it('should list the starting items and gold', () => {
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent as string).toContain('Torch');
+    expect(statValue('Gold')).toBe('1 handful');
+  });
+
+  it('should add the character level to armor thresholds', () => {
+    host.armor = makeCard({
+      cardType: 'armor',
+      metadata: { baseScore: 3, baseMajorThreshold: 6, baseSevereThreshold: 13 },
+    });
+    fixture.detectChanges();
+    expect(statValue('Major Threshold')).toBe('7+');
+    expect(statValue('Severe Threshold')).toBe('14+');
+  });
+
+  it('should include ancestry and subclass bonuses in the totals', () => {
+    const granting = (target: string) => ({
+      features: [{ name: 'Feature', description: '', modifiers: [{ target, operation: 'ADD', value: 1 }] }],
+    });
+    host.ancestryCard = makeCard({ cardType: 'ancestry', metadata: granting('STRESS_MAX') });
+    host.subclassCard = makeCard({ cardType: 'subclass', metadata: granting('HIT_POINT_MAX') });
+    fixture.detectChanges();
+    expect(statValue('Stress')).toBe('0 / 7 (base 6)');
+    expect(statValue('Hit Points')).toBe('7 (base 6)');
   });
 
   describe('Mixed Ancestry', () => {
@@ -333,6 +368,7 @@ describe('ReviewSection', () => {
           attackName: 'Bite',
           attackRange: 'MELEE',
           damageDice: 'D6',
+          damageType: 'MAGIC',
           stressMax: 3,
           ...overrides,
         },
@@ -355,6 +391,7 @@ describe('ReviewSection', () => {
       expect(text).toContain('Bite');
       expect(text).toContain('d6');
       expect(text).toContain('Melee');
+      expect(statValue('Attack')).toBe('Bite (d6 Magic, Melee)');
       expect(text).toContain('10');
     });
 
