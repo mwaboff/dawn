@@ -945,6 +945,19 @@ describe('LevelUp', () => {
         expect.arrayContaining(['ancestryCards', 'communityCards', 'inventoryWeapons', 'inventoryArmors', 'modifiers']));
     });
 
+    it('writes the choices so far on the character header in beta', () => {
+      const el = render('beta');
+      component.onAdvancementsChanged([{ type: 'BOOST_EVASION' }]);
+      fixture.detectChanges();
+      const read = (selector: string) => el.querySelector(selector)?.textContent?.replace(/\s+/g, ' ').trim();
+
+      expect(read('app-flow-header h1')).toBe('Kael');
+      expect(read('app-flow-header .level-badge__value')).toBe('4→ becomes 5');
+      expect(read('app-flow-header .shield__value')).toBe('10→ becomes 11');
+      expect(read('app-flow-header .flow-header__line--note')).toBe('Entering Tier 3');
+      expect(el.querySelector('.level-up-header')).toBeNull();
+    });
+
     it('loads and previews nothing extra in classic', () => {
       render('classic');
 

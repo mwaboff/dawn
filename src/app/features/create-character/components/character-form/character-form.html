@@ -9,7 +9,7 @@
         id="character-name"
         type="text"
         formControlName="name"
-        class="form-input"
+        class="form-input form-input--name"
         aria-required="true"
         [class.invalid]="isFieldInvalid('name')"
         [attr.aria-invalid]="isFieldInvalid('name')"
@@ -36,5 +36,7 @@
     </div>
   </div>
 
-  <app-selections-summary [selections]="selections()" />
+  @if (layout() === 'classic') {
+    <app-selections-summary [selections]="selections()" />
+  }
 </form>

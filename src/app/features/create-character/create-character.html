@@ -1,3 +1,13 @@
+<ng-template #characterForm>
+  <app-character-form
+    [layout]="sheetLayout()"
+    [selections]="characterSelections()"
+    [locked]="stepsLocked()"
+    (nameChanged)="onCharacterNameChanged($event)"
+    (pronounsChanged)="onCharacterPronounsChanged($event)"
+  />
+</ng-template>
+
 <div class="create-character-container" [class.flow--sheet]="isBeta()">
   @if (!isBeta()) {
     <div class="grain-overlay page-grain" aria-hidden="true"></div>
@@ -6,12 +16,18 @@
   <div class="content-area page-shell" [class.page-shell--page]="isBeta()">
     <h1 class="sr-only">Create a Character</h1>
     <div [class.parchment-container]="!isBeta()">
-      <app-character-form
-        [selections]="characterSelections()"
-        [locked]="stepsLocked()"
-        (nameChanged)="onCharacterNameChanged($event)"
-        (pronounsChanged)="onCharacterPronounsChanged($event)"
-      />
+      @if (isBeta()) {
+        <app-flow-header
+          [level]="{ value: 1 }"
+          [stats]="headerStats()"
+          [classes]="headerClasses()"
+          [lineage]="headerLineage()"
+        >
+          <ng-container [ngTemplateOutlet]="characterForm" />
+        </app-flow-header>
+      } @else {
+        <ng-container [ngTemplateOutlet]="characterForm" />
+      }
 
       <app-step-nav
         ariaLabel="Character creation steps"

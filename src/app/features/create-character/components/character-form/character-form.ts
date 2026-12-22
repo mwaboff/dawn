@@ -3,6 +3,7 @@ import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import { CharacterFormField, CharacterSelections } from '../../models/create-character.model';
+import { SheetLayout } from '../../../../shared/models/preferences.model';
 import { SelectionsSummary } from './components/selections-summary/selections-summary';
 
 @Component({
@@ -11,10 +12,13 @@ import { SelectionsSummary } from './components/selections-summary/selections-su
   templateUrl: './character-form.html',
   styleUrl: './character-form.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { '[class.character-form--beta]': "layout() === 'beta'" },
 })
 export class CharacterForm {
   private readonly fb = inject(FormBuilder);
 
+  /** Beta puts these fields in the character header, which already shows the choices made. */
+  readonly layout = input<SheetLayout>('classic');
   readonly selections = input<CharacterSelections>({});
 
   readonly locked = input<boolean>(false);

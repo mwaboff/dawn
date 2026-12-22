@@ -1,4 +1,5 @@
-import { Component, computed, input, output, signal, OnInit, ChangeDetectionStrategy } from '@angular/core';
+import { Component, computed, inject, input, output, signal, OnInit, ChangeDetectionStrategy } from '@angular/core';
+import { PreferencesService } from '../../../../core/services/preferences.service';
 import { CompanionExperienceGrant } from '../../models/level-up-api.model';
 import { FlowStep, provideFlowStep } from '../../../../shared/models/flow-step.model';
 
@@ -16,6 +17,9 @@ export interface CompanionExperienceTarget {
   providers: [provideFlowStep(() => TierAchievementsStep)],
 })
 export class TierAchievementsStep implements OnInit, FlowStep {
+  /** Beta says which tier this is in the page header. */
+  readonly sheetLayout = inject(PreferencesService).sheetLayout;
+
   readonly nextLevel = input.required<number>();
   readonly currentTier = input.required<number>();
   readonly nextTier = input.required<number>();

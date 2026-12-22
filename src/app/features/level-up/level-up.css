@@ -37,18 +37,18 @@
 .level-up-header {
   display: flex; justify-content: space-between; align-items: center;
   padding-bottom: 1rem; margin-bottom: .5rem;
-  border-bottom: 1px solid var(--flow-page, rgba(212,160,86,.3));
+  border-bottom: 1px solid rgba(212,160,86,.3);
 }
 .level-up-header__info { display: flex; flex-direction: column; gap: .15rem; }
 .level-up-header__name {
-  font-family: 'Cinzel', serif; font-size: 1.5rem; font-weight: 700; color: var(--flow-ink, #3e2723); margin: 0;
+  font-family: 'Cinzel', serif; font-size: 1.5rem; font-weight: 700; color: #3e2723; margin: 0;
 }
 .level-up-header__transition {
-  font-family: 'Lora', serif; font-size: .9rem; color: var(--flow-ink-soft, #7a5c46); margin: 0;
+  font-family: 'Lora', serif; font-size: .9rem; color: #7a5c46; margin: 0;
 }
 .tier-badge {
   display: inline-block; padding: .1rem .5rem; background: rgba(212,160,86,.15);
-  border-radius: 3px; font-size: .8rem; font-weight: 600; color: var(--flow-accent-ink, #8b5e34); margin-left: .375rem;
+  border-radius: 3px; font-size: .8rem; font-weight: 600; color: #8b5e34; margin-left: .375rem;
 }
 
 .level-down-btn {

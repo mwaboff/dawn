@@ -1,0 +1,57 @@
+<ng-template #number let-stat>
+  @if (stat.value === null) {
+    <span class="sr-only">Not known yet</span>
+  } @else {
+    <span>{{ stat.value }}</span>
+    @if (stat.next !== undefined && stat.next !== stat.value) {
+      <span class="flow-header__arrow" aria-hidden="true">→</span><span class="sr-only"> becomes </span><span>{{ stat.next }}</span>
+    }
+  }
+</ng-template>
+
+<header class="sheet-header">
+  <div class="sheet-header__identity">
+    @if (name(); as characterName) {
+      <div class="sheet-header__name-row">
+        <h1 class="sheet-name">{{ characterName }}</h1>
+        @if (pronouns()) {
+          <span class="sheet-pronouns">{{ pronouns() }}</span>
+        }
+      </div>
+    }
+    <ng-content />
+    @if (classes().length > 0) {
+      <p class="sheet-class">
+        @for (entry of classes(); track $index; let last = $last) {
+          {{ entry.className }}
+          @if (entry.subclassName) {
+            <span class="sheet-class__sep" aria-hidden="true"> · </span>
+            <span class="sheet-class__subclass">{{ entry.subclassName }}</span>
+          }
+          @if (!last) {
+            <span class="sheet-class__divider" aria-hidden="true"> / </span>
+          }
+        }
+      </p>
+    }
+    @if (lineage()) {
+      <p class="flow-header__line">{{ lineage() }}</p>
+    }
+    @if (note()) {
+      <p class="flow-header__line flow-header__line--note">{{ note() }}</p>
+    }
+  </div>
+
+  <dl class="sheet-header__stats" [style.--columns]="stats().length > 3 ? 3 : stats().length + 1">
+    <div class="level-badge">
+      <dt class="level-badge__label">Lvl</dt>
+      <dd class="level-badge__value"><ng-container [ngTemplateOutlet]="number" [ngTemplateOutletContext]="{ $implicit: level() }" /></dd>
+    </div>
+    @for (stat of stats(); track stat.label) {
+      <div class="shield" [class.shield--empty]="stat.value === null">
+        <dt class="shield__label">{{ stat.label }}</dt>
+        <dd class="shield__value"><ng-container [ngTemplateOutlet]="number" [ngTemplateOutletContext]="{ $implicit: stat }" /></dd>
+      </div>
+    }
+  </dl>
+</header>

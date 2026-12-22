@@ -20,20 +20,32 @@
   } @else if (characterSheet(); as sheet) {
     <div class="content-area page-shell" [class.page-shell--page]="isBeta()">
       <div [class.parchment-container]="!isBeta()">
-        <header class="level-up-header">
-          <div class="level-up-header__info">
-            <h1 class="level-up-header__name">{{ sheet.name }}</h1>
-            <p class="level-up-header__transition">
-              Lvl {{ levelUpOptions()!.currentLevel }} → Lvl {{ levelUpOptions()!.nextLevel }}
-              @if (levelUpOptions()!.tierTransition) {
-                <span class="tier-badge">Tier {{ levelUpOptions()!.nextTier }}</span>
-              }
-            </p>
-          </div>
-          @if (!isBeta() && !isMinLevel()) {
-            <ng-container [ngTemplateOutlet]="levelDownButton" />
-          }
-        </header>
+        @if (preview(); as change) {
+          <app-flow-header
+            [name]="sheet.name"
+            [pronouns]="sheet.pronouns"
+            [level]="{ value: levelUpOptions()!.currentLevel, next: levelUpOptions()!.nextLevel }"
+            [stats]="headerStats(change)"
+            [classes]="change.after.classEntries"
+            [lineage]="lineageOf(change.before)"
+            [note]="isTierTransition() ? 'Entering Tier ' + levelUpOptions()!.nextTier : null"
+          />
+        } @else {
+          <header class="level-up-header">
+            <div class="level-up-header__info">
+              <h1 class="level-up-header__name">{{ sheet.name }}</h1>
+              <p class="level-up-header__transition">
+                Lvl {{ levelUpOptions()!.currentLevel }} → Lvl {{ levelUpOptions()!.nextLevel }}
+                @if (levelUpOptions()!.tierTransition) {
+                  <span class="tier-badge">Tier {{ levelUpOptions()!.nextTier }}</span>
+                }
+              </p>
+            </div>
+            @if (!isMinLevel()) {
+              <ng-container [ngTemplateOutlet]="levelDownButton" />
+            }
+          </header>
+        }
 
         <app-step-nav
           ariaLabel="Level-up steps"

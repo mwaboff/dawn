@@ -2233,6 +2233,22 @@ describe('CreateCharacter', () => {
       expect(component.activeTab()).toBe('class');
     });
 
+    it('fills in the character header as choices are made', () => {
+      setBetaLayout();
+      fixture.detectChanges();
+      flushClassCards();
+      const header = () => (fixture.nativeElement as HTMLElement).querySelector('app-flow-header')!;
+      expect(header().querySelector('#character-name')).toBeTruthy();
+      expect(header().querySelectorAll('.shield--empty')).toHaveLength(3);
+
+      component.onCardClicked(component.classCards()[0]);
+      fixture.detectChanges();
+
+      expect(header().querySelector('.sheet-class')?.textContent).toContain('Warrior');
+      expect(header().querySelector('.shield__value')?.textContent?.trim()).toBe('8');
+      expect(header().querySelectorAll('.shield--empty')).toHaveLength(1);
+    });
+
     it('has no footer in classic, which keeps its arrows', () => {
       fixture.detectChanges();
       flushClassCards();
