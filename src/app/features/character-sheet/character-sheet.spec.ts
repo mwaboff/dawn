@@ -1558,6 +1558,154 @@ describe('CharacterSheet', () => {
     }
   });
 
+  describe('changes made while a save is in flight', () => {
+    const untouchedSheet: CharacterSheetResponse = {
+      ...mockResponse,
+      gold: 0,
+      focusMax: 3,
+      focusMarked: 0,
+      favor: 0,
+      prayerDice: [{ value: 3, spent: false }, { value: 1, spent: false }],
+    };
+
+    beforeEach(() => {
+      vi.useFakeTimers();
+      createComponent('1', of(untouchedSheet));
+      fixture.detectChanges();
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    function typeNotes(value: string): void {
+      component.onNotesInput({ target: { value } } as unknown as Event);
+    }
+
+    /** Every debounced value as a number that loads as 0, with how to set it and read it back. */
+    const savedValues: [string, (value: number) => void, () => number][] = [
+      ['HP', v => component.setResourceMarked('hp', v), () => component.markedHp()],
+      ['Armor', v => component.setResourceMarked('armor', v), () => component.markedArmor()],
+      ['Hope', v => component.setResourceMarked('hope', v), () => component.markedHope()],
+      ['Stress', v => component.setResourceMarked('stress', v), () => component.markedStress()],
+      ['Focus', v => component.setResourceMarked('focus', v), () => component.markedFocus()],
+      ['Favor', v => component.adjustFavor(v - component.currentFavor()), () => component.currentFavor()],
+      ['gold', v => component.adjustGold(v - component.currentGold()), () => component.currentGold()],
+      ['Prayer Dice', v => component.onTogglePrayerDie(v - 1), () => component.prayerDice().filter(d => d.spent).length],
+      ['notes', v => typeNotes(`${v}`), () => Number(component.currentNotes())],
+    ];
+
+    /** Waits out the debounce and leaves the save it sends unanswered until the test settles it. */
+    function sendSave(): { succeed: () => void; fail: () => void } {
+      const response$ = new Subject<CharacterSheetResponse>();
+      const notes = component.currentNotes();
+      mockService.updateCharacterSheet.mockReturnValue(response$);
+      mockService.updateCharacterSheetNotes.mockReturnValue(response$);
+      vi.advanceTimersByTime(800);
+      return {
+        succeed: () => {
+          response$.next({ ...untouchedSheet, notes });
+          response$.complete();
+        },
+        fail: () => response$.error(new Error('fail')),
+      };
+    }
+
+    it.each(savedValues)('keeps a second %s change when the first save succeeds', (_name, change, shown) => {
+      change(1);
+      const first = sendSave();
+      change(2);
+
+      first.succeed();
+
+      expect(shown()).toBe(2);
+    });
+
+    it.each(savedValues)('keeps a second %s change when the first save fails', (_name, change, shown) => {
+      change(1);
+      const first = sendSave();
+      change(2);
+
+      first.fail();
+
+      expect(shown()).toBe(2);
+    });
+
+    it.each(savedValues)('shows the saved %s when the first save succeeds and the second fails', (_name, change, shown) => {
+      change(1);
+      const first = sendSave();
+      change(2);
+      first.succeed();
+
+      sendSave().fail();
+
+      expect(shown()).toBe(1);
+    });
+
+    it.each(savedValues)('shows the loaded %s when its only save fails', (_name, change, shown) => {
+      change(1);
+
+      sendSave().fail();
+
+      expect(shown()).toBe(0);
+    });
+
+    it('saves the newer notes, not the ones already sent', () => {
+      typeNotes('first');
+      const first = sendSave();
+      typeNotes('first and second');
+      first.succeed();
+
+      sendSave();
+
+      expect(mockService.updateCharacterSheetNotes).toHaveBeenLastCalledWith(1, { notes: 'first and second' });
+    });
+
+    it('does not report notes as saved while newer text is unsaved', () => {
+      typeNotes('first');
+      const first = sendSave();
+      typeNotes('first and second');
+
+      first.succeed();
+
+      expect(component.notesSavedAt()).toBeNull();
+    });
+
+    it('waits for a slow save to finish before sending the next one', () => {
+      component.setResourceMarked('hope', 1);
+      sendSave();
+      component.setResourceMarked('hope', 2);
+
+      vi.advanceTimersByTime(800);
+
+      expect(mockService.updateCharacterSheet).toHaveBeenCalledTimes(1);
+    });
+
+    it('shows the saved Focus when a stance change made during that save fails', () => {
+      component.setResourceMarked('focus', 2);
+      const focus = sendSave();
+      const stance$ = new Subject<CharacterSheetResponse>();
+      mockService.updateCharacterSheet.mockReturnValue(stance$);
+      component.onActivateMartialStance(7);
+      focus.succeed();
+
+      stance$.error(new Error('fail'));
+
+      expect(component.markedFocus()).toBe(2);
+    });
+
+    it('ignores a Focus save that is answered after a later stance change', () => {
+      component.setResourceMarked('focus', 2);
+      const focus = sendSave();
+      mockService.updateCharacterSheet.mockReturnValue(of(untouchedSheet));
+      component.onActivateMartialStance(7);
+
+      focus.succeed();
+
+      expect(component.markedFocus()).toBe(1);
+    });
+  });
+
   describe('weapon equip validation', () => {
     const oneHandedWeapon = (id: number, name: string) => ({
       id,
@@ -2805,6 +2953,21 @@ describe('CharacterSheet', () => {
           vi.advanceTimersByTime(800);
 
           expect(component.lastPrayerDiceRoll()).toBeNull();
+        });
+
+        it('keeps the caption of a newer roll when an earlier save fails', () => {
+          createComponent('1', of(seraphSheet()));
+          fixture.detectChanges();
+          rollFaces([3, 1]);
+          const save$ = new Subject<CharacterSheetResponse>();
+          mockService.updateCharacterSheet.mockReturnValue(save$);
+          component.onRollPrayerDice();
+          vi.advanceTimersByTime(800);
+          component.onRollPrayerDice();
+
+          save$.error(new Error('fail'));
+
+          expect(component.lastPrayerDiceRoll()).not.toBeNull();
         });
 
         it('clears the saving indicator after a failed save', () => {

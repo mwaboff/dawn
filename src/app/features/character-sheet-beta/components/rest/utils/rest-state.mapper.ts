@@ -84,10 +84,16 @@ export function toRestCharacterState(sources: RestStateSources): RestCharacterSt
   };
 }
 
+/** The sheet fields a rest can move, named the same on the request and the response. */
+type RestUpdate = Pick<
+  UpdateCharacterSheetRequest,
+  'hitPointMarked' | 'stressMarked' | 'armorMarked' | 'hopeMarked' | 'focusMarked' | 'favor' | 'wolfFormActive'
+>;
+
 /** Maps each field a rest can move to the request field that carries it. */
 const REST_REQUEST_FIELDS: readonly {
   readonly from: keyof RestResourceChanges;
-  readonly to: keyof UpdateCharacterSheetRequest;
+  readonly to: keyof RestUpdate;
 }[] = [
   { from: 'hitPointMarked', to: 'hitPointMarked' },
   { from: 'stressMarked', to: 'stressMarked' },
@@ -110,8 +116,8 @@ const REST_REQUEST_FIELDS: readonly {
 export function restUpdateRequest(
   changes: RestResourceChanges,
   previous: RestResourceChanges,
-): UpdateCharacterSheetRequest {
-  const request: UpdateCharacterSheetRequest = {};
+): RestUpdate {
+  const request: RestUpdate = {};
   for (const { from, to } of REST_REQUEST_FIELDS) {
     if (changes[from] === previous[from]) continue;
     // Each pair above maps a field to the request field of the same type; the assignment is
@@ -119,20 +125,4 @@ export function restUpdateRequest(
     (request as Record<string, unknown>)[to] = changes[from];
   }
   return request;
-}
-
-export function applyRestToRaw(
-  raw: CharacterSheetResponse,
-  changes: RestResourceChanges,
-): CharacterSheetResponse {
-  return {
-    ...raw,
-    hitPointMarked: changes.hitPointMarked,
-    stressMarked: changes.stressMarked,
-    armorMarked: changes.armorMarked,
-    hopeMarked: changes.hopeHeld,
-    focusMarked: changes.focusHeld,
-    favor: changes.favor,
-    wolfFormActive: changes.wolfFormActive,
-  };
 }

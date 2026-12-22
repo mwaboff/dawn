@@ -1,6 +1,5 @@
 import { describe, it, expect } from 'vitest';
 import {
-  applyRestToRaw,
   restUpdateRequest,
   RestStateSources,
   toRestCharacterState,
@@ -274,22 +273,5 @@ describe('restUpdateRequest', () => {
 
   it('should send nothing when nothing moved', () => {
     expect(restUpdateRequest(CHANGES, CHANGES)).toEqual({});
-  });
-});
-
-describe('applyRestToRaw', () => {
-  it('should write every changed field', () => {
-    expect(applyRestToRaw(raw(), CHANGES)).toMatchObject({
-      hitPointMarked: 1,
-      stressMarked: 2,
-      armorMarked: 3,
-      hopeMarked: 4,
-      focusMarked: 5,
-      favor: 6,
-    });
-  });
-
-  it('should leave unrelated fields alone', () => {
-    expect(applyRestToRaw(raw({ gold: 12 }), CHANGES).gold).toBe(12);
   });
 });

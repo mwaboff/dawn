@@ -903,6 +903,22 @@ describe('CharacterSheetBeta', () => {
       expect(component.currentGold()).toBe(60);
     });
 
+    it('shows the Hit Points saved while the rest was in flight when the rest fails', () => {
+      vi.useFakeTimers();
+      createDamagedComponent();
+      const save$ = new Subject<CharacterSheetResponse>();
+      const rest$ = new Subject<CharacterSheetResponse>();
+      sheetService().updateCharacterSheet.mockReturnValueOnce(save$).mockReturnValueOnce(rest$);
+      component.setResourceMarked('hp', 3);
+      vi.advanceTimersByTime(800);
+      component.onRestSubmitted(OUTCOME);
+      save$.next(mockResponse);
+
+      rest$.error(new Error('nope'));
+
+      expect(component.markedHp()).toBe(3);
+    });
+
     it('reports a failed save so the modal can offer a retry', () => {
       createDamagedComponent();
       sheetService().updateCharacterSheet.mockReturnValue(throwError(() => new Error('nope')));
