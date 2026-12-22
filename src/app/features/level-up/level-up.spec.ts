@@ -543,6 +543,7 @@ describe('LevelUp', () => {
       component.onTabSelected('advancements');
 
       expect(component.activeTab()).toBe('review');
+      expect(component.submitLabel()).toBe('Finish saving');
     });
   });
 

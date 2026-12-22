@@ -307,7 +307,7 @@ export class LevelUp implements OnInit {
   /** Classic names the unfinished step. The beta footer lets the step say it in its own words. */
   readonly blockedText = computed(() => blockedReason(this.position()));
   readonly footerText = computed(() => blockedReason(this.position(), this.missingText()));
-  readonly submitLabel = computed(() => submitLabel(this.submitting()));
+  readonly submitLabel = computed(() => submitLabel(this.submitting(), this.levelUpCompleted()));
 
   readonly tradeReviewPairs = computed<TradeReviewPair[]>(() =>
     this.tradeDisplayPairs().map(pair => ({
