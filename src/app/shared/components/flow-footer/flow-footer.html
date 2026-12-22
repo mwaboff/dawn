@@ -6,7 +6,12 @@
       Back
     </button>
   }
-  <p id="flow-footer-missing" class="flow-footer__missing" role="status">{{ missing() }}</p>
+  <div class="flow-footer__reason">
+    <p id="flow-footer-missing" class="flow-footer__missing" role="status">{{ missing() }}</p>
+    @if (missing() && fixLabel()) {
+      <button type="button" class="flow-footer__fix" (click)="fix.emit()">{{ fixLabel() }}</button>
+    }
+  </div>
   <button type="button" class="btn btn--primary flow-footer__next" [attr.aria-disabled]="blocked() || null"
     [attr.aria-label]="nextLabel() ? 'Go to next step: ' + nextLabel() : null"
     [attr.aria-describedby]="missing() ? 'flow-footer-missing' : null" (click)="onPrimary()">

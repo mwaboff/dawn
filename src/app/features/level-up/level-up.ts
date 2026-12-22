@@ -6,6 +6,7 @@ import { catchError, concat, forkJoin, of, switchMap, tap, throwError, map, toAr
 
 import { CharacterSheetService } from '../../core/services/character-sheet.service';
 import { AuthService } from '../../core/services/auth.service';
+import { OpenCutCard } from '../../shared/directives/open-cut-card.directive';
 import { PreferencesService } from '../../core/services/preferences.service';
 import { CompanionService } from '../../shared/services/companion.service';
 import { CharacterSheetResponse } from '../create-character/models/character-sheet-api.model';
@@ -31,6 +32,7 @@ import { assignDomainCards, extraCardCapNotice } from './utils/domain-card-assig
 import { canEquipTradeIn, loadoutFit } from './utils/loadout-limit.utils';
 import { submitLabel } from './utils/submit-label.utils';
 import { LevelUpPreview, previewLevelUp } from './utils/level-up-preview.utils';
+import { levelUpHeaderStats, lineageOf } from './utils/level-up-header.utils';
 import { countBonusSlotsFromAdvancements } from './utils/bonus-domain-card.utils';
 import { acquiresMartialStances } from './utils/acquires-martial-stances.utils';
 import { acquiresCompanionFeature } from './utils/acquires-companion-feature.utils';
@@ -50,6 +52,7 @@ import { COMPANION_TRAINING_LABELS } from '../character-sheet/components/compani
 
 import { StepNav } from '../../shared/components/step-nav/step-nav';
 import { FlowFooter } from '../../shared/components/flow-footer/flow-footer';
+import { FlowHeader } from '../../shared/components/flow-header/flow-header';
 import { blockedReason, flowPosition } from '../../shared/utils/flow-steps.utils';
 import { ConfirmDialog } from '../../shared/components/confirm-dialog/confirm-dialog';
 import { TierAchievementsStep, CompanionExperienceTarget } from './components/tier-achievements-step/tier-achievements-step';
@@ -72,7 +75,8 @@ interface SavedCompanion {
 @Component({
   selector: 'app-level-up',
   imports: [
-    StepNav, FlowFooter, ConfirmDialog, TierAchievementsStep, AdvancementsStep, CompanionStep, MartialStanceStep,
+    OpenCutCard,
+    FlowHeader, StepNav, FlowFooter, ConfirmDialog, TierAchievementsStep, AdvancementsStep, CompanionStep, MartialStanceStep,
     TrainingStep, DomainCardStep, DomainTradeStep, LevelUpReview, NgTemplateOutlet,
   ],
   templateUrl: './level-up.html',
@@ -220,6 +224,9 @@ export class LevelUp implements OnInit {
     });
   });
 
+  readonly headerStats = levelUpHeaderStats;
+  readonly lineageOf = lineageOf;
+
   readonly bonusDomainCardSlots = computed<number>(() =>
     countBonusSlotsFromAdvancements(
       this.selectedAdvancements(),
@@ -300,7 +307,7 @@ export class LevelUp implements OnInit {
   /** Classic names the unfinished step. The beta footer lets the step say it in its own words. */
   readonly blockedText = computed(() => blockedReason(this.position()));
   readonly footerText = computed(() => blockedReason(this.position(), this.missingText()));
-  readonly submitLabel = computed(() => submitLabel(this.submitting()));
+  readonly submitLabel = computed(() => submitLabel(this.submitting(), this.levelUpCompleted()));
 
   readonly tradeReviewPairs = computed<TradeReviewPair[]>(() =>
     this.tradeDisplayPairs().map(pair => ({
