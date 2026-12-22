@@ -13,9 +13,10 @@
 .class-pill.active { background: var(--flow-selected-bg, var(--color-accent)); color: var(--flow-accent-ink, var(--color-bg-dark)); border-color: var(--color-accent); }
 
 /* Pinned to the bottom of the viewport while the class list scrolls, so choosing a card high in a
-   long list still puts the domain question in front of the player. */
+   long list still puts the domain question in front of the player. Above `DaggerheartCard`'s own
+   layers (5 at most), or a covered card's tick shows on top of a domain. */
 .domain-choice {
-  position: sticky; bottom: 0; z-index: 2;
+  position: sticky; bottom: 0; z-index: 6;
   display: flex; flex-direction: column; gap: .5rem; padding: .875rem 1rem;
   background: var(--flow-bar, #faf7f2); backdrop-filter: blur(3px); border: 1px solid var(--flow-rule, #d8c8a8); border-top: 2px solid var(--color-accent); border-radius: 4px;
 }
@@ -36,14 +37,16 @@
 
 /* Beta: one row above the page's own sticky footer, so it hides as little of the list as it can.
    Solid, and carried on down behind the footer: on a phone the footer loses a line once nothing is
-   missing, and the list would show in the gap it leaves. */
+   missing, and the list would show in the gap it leaves. That puts it below the footer (3). */
 .domain-choice--bar {
-  bottom: var(--flow-footer-height, 0px); padding: var(--space-3) var(--space-5);
+  z-index: 2; bottom: var(--flow-footer-height, 0px);
+  /* Wider than the cards by .5rem a side, to cover a chosen card's outline. */
+  margin-inline: -.5rem; padding: var(--space-3) calc(var(--space-5) + .5rem);
   background: var(--flow-well); backdrop-filter: none; box-shadow: 0 2.25rem 0 var(--flow-well);
   border-bottom: 0; border-radius: 4px 4px 0 0;
 }
-/* Stops that at the panel's edge once the list has scrolled to its end. The sides leave room for
-   focus rings. */
+/* Stops that at the panel's edge once the list has scrolled to its end. The sides leave room for the
+   bar. */
 .config-section:has(> .domain-choice--bar) { clip-path: inset(-.5rem -.5rem 0); }
 .domain-choice--bar .domain-choice__options { align-items: center; }
 /* Floating takes the legend out of its special place on the fieldset's edge and into the row. */
