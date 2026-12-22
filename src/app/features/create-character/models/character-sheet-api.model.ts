@@ -2,6 +2,12 @@ import { LootApiResponse } from '../../../shared/models/loot-api.model';
 import { TransformationCardResponse } from '../../../shared/models/transformation-card-api.model';
 import { MartialStanceResponse } from '../../../shared/models/martial-stance-api.model';
 import { SpellcastingTraitResponse } from '../../../shared/models/subclass-api.model';
+import {
+  CardTokens,
+  FeatureActionResponse,
+  FeatureActionState,
+  FeatureActionStateUpdate,
+} from '../../../shared/models/feature-action-api.model';
 
 /** Dice size for the Brawler's stored Combo Die, serialized uppercase by the backend's `DiceType` enum. */
 export type ComboDieType = 'D4' | 'D6' | 'D8' | 'D10' | 'D12' | 'D20';
@@ -120,6 +126,10 @@ export interface UpdateCharacterSheetRequest {
   inventoryWeapons?: InventoryWeaponRequest[];
   inventoryArmors?: InventoryArmorRequest[];
   inventoryItems?: InventoryLootRequest[];
+  /** Adds or updates each entry. An entry left out is unchanged. */
+  featureActionStates?: FeatureActionStateUpdate[];
+  /** Adds or updates each entry. An entry left out is unchanged. */
+  cardTokens?: CardTokens[];
 }
 
 /** Exactly one of `characterSheetId` or `companionId` must be set -- the backend enforces this
@@ -148,6 +158,8 @@ export interface FeatureResponse {
   featureType?: string;
   modifiers?: ModifierResponse[];
   costTags?: CostTagResponse[];
+  /** In display order. Included only when `expand` has `actions`. */
+  actions?: FeatureActionResponse[];
 }
 
 export interface ModifierResponse {
@@ -457,6 +469,10 @@ export interface CharacterSheetResponse {
    * {@link companionsEnabled}; treat a missing value as `0`.
    */
   companionGrantedHopeSlots?: number;
+  /** Uses spent and effects switched on. Included only when `expand` has `actions`. */
+  featureActionStates?: FeatureActionState[];
+  /** Tokens on the character's cards. Included only when `expand` has `actions`. */
+  cardTokens?: CardTokens[];
 }
 
 export interface UpdateCharacterSheetNotesRequest {

@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { mapToCharacterSheetView } from './character-sheet-view.mapper';
 import { CharacterSheetResponse } from '../../create-character/models/character-sheet-api.model';
 import { FeatureModifierDisplay } from '../models/character-sheet-view.model';
+import { FeatureActionResponse } from '../../../shared/models/feature-action-api.model';
 
 function makeSheet(overrides: Partial<CharacterSheetResponse> = {}): CharacterSheetResponse {
   return {
@@ -734,6 +735,55 @@ describe('mapToCharacterSheetView', () => {
       expect(result.ancestryCards).toEqual([]);
       expect(result.communityCards).toEqual([]);
       expect(result.domainCards).toEqual([]);
+    });
+  });
+
+  describe('domain card actions', () => {
+    const strike: FeatureActionResponse = {
+      id: 41,
+      actionType: 'ACTIVE',
+      usesMax: 1,
+      steps: [{ id: 90, stepType: 'SPEND_RESOURCE', rendersChip: true, resource: 'HOPE', amount: 1, payer: 'SELF' }],
+    };
+    const sheetWithCards = (overrides: Partial<CharacterSheetResponse> = {}) => makeSheet({
+      equippedDomainCardIds: [7],
+      vaultDomainCardIds: [8],
+      domainCards: [
+        { id: 7, name: 'Lantern Wall', features: [{ description: 'Raise a wall.', actions: [strike] }] },
+        { id: 8, name: 'Quiet Step', features: [] },
+      ],
+      ...overrides,
+    });
+
+    it('keeps the actions of each feature', () => {
+      const view = mapToCharacterSheetView(sheetWithCards());
+
+      expect(view.equippedDomainCards[0].features[0].actions).toEqual([strike]);
+    });
+
+    it('gives each card its own saved state and tokens', () => {
+      const onSeven = { cardId: 7, actionId: 41, used: 1, active: false };
+      const onEight = { cardId: 8, actionId: 52, used: 0, active: true };
+
+      const view = mapToCharacterSheetView(sheetWithCards({
+        featureActionStates: [onSeven, onEight],
+        cardTokens: [{ cardId: 7, tokens: 3 }],
+      }));
+
+      expect(view.equippedDomainCards[0]).toMatchObject({ actionStates: [onSeven], tokens: 3 });
+      expect(view.vaultDomainCards[0].actionStates).toEqual([onEight]);
+      expect(view.vaultDomainCards[0].tokens).toBeUndefined();
+    });
+
+    it('drops the actions and state of a restricted card', () => {
+      const view = mapToCharacterSheetView(makeSheet({
+        equippedDomainCardIds: [7],
+        domainCards: [{ id: 7, name: 'ignored', restricted: true }],
+        cardTokens: [{ cardId: 7, tokens: 3 }],
+      }));
+
+      expect(view.equippedDomainCards[0].tokens).toBeUndefined();
+      expect(view.equippedDomainCards[0].features).toEqual([]);
     });
   });
 

@@ -160,6 +160,10 @@ export class CharacterSheetBeta extends CharacterSheet {
    */
   readonly itemModalRequest = signal<{ kind: ItemKind; itemId: number | null } | null>(null);
 
+  protected override expandFields(): string[] {
+    return [...super.expandFields(), 'actions'];
+  }
+
   override setCreatingItemKind(kind: ItemKind | null): void {
     this.itemModalRequest.set(kind ? { kind, itemId: null } : null);
   }

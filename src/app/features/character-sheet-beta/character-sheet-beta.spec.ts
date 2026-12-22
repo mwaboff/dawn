@@ -144,6 +144,13 @@ describe('CharacterSheetBeta', () => {
     expect(text).toContain('5');
   });
 
+  it('asks for card actions on top of what the classic sheet asks for', () => {
+    createComponent();
+
+    const { getCharacterSheet } = TestBed.inject(CharacterSheetService);
+    expect(getCharacterSheet).toHaveBeenCalledWith(1, expect.arrayContaining(['domainCards', 'features', 'actions']));
+  });
+
   it('starts in loading state before the first detectChanges runs ngOnInit', () => {
     configure('1');
     const freshFixture = TestBed.createComponent(CharacterSheetBeta);

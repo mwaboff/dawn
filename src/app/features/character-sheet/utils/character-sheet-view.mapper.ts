@@ -225,7 +225,7 @@ export function mapToCharacterSheetView(sheet: CharacterSheetResponse): Characte
     subclassCards: (sheet.subclassCards ?? []).map(c => mapSubclassCardSummary(c)),
     ancestryCards: (sheet.ancestryCards ?? []).map(c => mapCardSummary(c)),
     communityCards: (sheet.communityCards ?? []).map(c => mapCardSummary(c)),
-    domainCards: (sheet.domainCards ?? []).map(c => mapDomainCardSummary(c)),
+    domainCards: (sheet.domainCards ?? []).map(c => mapDomainCardSummary(c, sheet)),
     ...splitDomainCards(sheet),
     maxEquippedDomainCards: 5,
     inventoryWeapons: (sheet.inventoryWeapons ?? []).map(w => mapInventoryWeapon(w, proficiency)),
@@ -305,6 +305,7 @@ function mapFeature(feature: FeatureResponse): FeatureDisplay {
       operation: m.operation as FeatureModifierDisplay['operation'],
       target: m.target,
     })),
+    actions: feature.actions,
   };
 }
 
@@ -346,7 +347,7 @@ function mapSubclassCardSummary(card: SubclassCardResponse): SubclassCardSummary
   };
 }
 
-function mapDomainCardSummary(card: DomainCardResponse): DomainCardSummary {
+function mapDomainCardSummary(card: DomainCardResponse, sheet: CharacterSheetResponse): DomainCardSummary {
   if (card.restricted) return buildRestrictedCardSummary(card.id, card.expansionName);
   return {
     id: card.id,
@@ -357,6 +358,8 @@ function mapDomainCardSummary(card: DomainCardResponse): DomainCardSummary {
     level: card.level,
     recallCost: card.recallCost,
     type: card.type,
+    actionStates: sheet.featureActionStates?.filter(state => state.cardId === card.id),
+    tokens: sheet.cardTokens?.find(entry => entry.cardId === card.id)?.tokens,
   };
 }
 
@@ -383,7 +386,7 @@ function mapExperience(exp: ExperienceResponse): ExperienceDisplay {
 }
 
 function splitDomainCards(sheet: CharacterSheetResponse): { equippedDomainCards: DomainCardSummary[]; vaultDomainCards: DomainCardSummary[] } {
-  const allCards = (sheet.domainCards ?? []).map(c => mapDomainCardSummary(c));
+  const allCards = (sheet.domainCards ?? []).map(c => mapDomainCardSummary(c, sheet));
   // In id-list order, so a card that was just swapped lands at the end of its new group.
   const cardsFor = (ids: number[] | undefined) => (ids ?? []).flatMap(id => allCards.find(c => c.id === id) ?? []);
 

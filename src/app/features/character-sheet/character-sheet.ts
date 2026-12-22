@@ -393,8 +393,9 @@ export class CharacterSheet implements OnInit {
     this.initSavePipelines();
   }
 
-  protected loadCharacterSheet(id: number): void {
-    const expandFields = [
+  /** What to ask for with the sheet. `CharacterSheetBeta` adds to it. */
+  protected expandFields(): string[] {
+    return [
       'experiences',
       'communityCards',
       'ancestryCards',
@@ -412,9 +413,11 @@ export class CharacterSheet implements OnInit {
       'knownMartialStances',
       'activeMartialStance',
     ];
+  }
 
+  protected loadCharacterSheet(id: number): void {
     this.characterSheetService
-      .getCharacterSheet(id, expandFields)
+      .getCharacterSheet(id, this.expandFields())
       .subscribe({
         next: (response) => {
           this.rawSheet.set(response);
