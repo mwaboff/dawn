@@ -123,6 +123,10 @@
   .flow--sheet app-entity-card .entity-card__stat { padding-inline-start: var(--space-3); }
 }
 
+/* The component sets the colour; the fade is here so that classic keeps the global opacity, which
+   rises for people who ask for more contrast. */
+.flow--sheet .form-input::placeholder { opacity: var(--flow-faded); }
+
 /* The step prints this itself in classic. In beta the footer says it, so it is not shown twice. */
 .flow--sheet .flow-missing { display: none; }
 
