@@ -176,3 +176,13 @@
 .review-row--indented {
   padding-left: 1rem;
 }
+
+/* `.btn--secondary` is cream, for dark pages, so "Open character" disappeared on the classic
+   parchment. Same re-binding as companion-step.css, on the button itself: text at least 10:1 there and
+   border 3.5:1, and the dark-page values in beta. */
+.submit-section .btn--secondary {
+  --color-control-text: var(--flow-ink, var(--color-wood));
+  --color-secondary-border: var(--flow-control-border, color-mix(in srgb, var(--color-accent-ink) 85%, transparent));
+  --color-secondary-hover-wash: var(--flow-hover-bg, color-mix(in srgb, var(--color-accent-ink) 10%, transparent));
+  --color-focus-ring: var(--flow-accent-ink, var(--color-accent-ink));
+}
