@@ -266,6 +266,8 @@
           [nextLabel]="position().next?.label"
           [submitLabel]="submitLabel()"
           [missing]="footerText()"
+          [fixLabel]="nameMissing() ? 'Go to the name' : null"
+          (fix)="goToName()"
           [locked]="stepsLocked()"
           [busy]="submitting()"
           (previous)="onTabSelected(position().previous!.id)"

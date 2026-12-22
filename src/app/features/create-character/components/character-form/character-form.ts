@@ -1,4 +1,4 @@
-import { Component, ChangeDetectionStrategy, effect, inject, input, output } from '@angular/core';
+import { Component, ChangeDetectionStrategy, ElementRef, effect, inject, input, output, viewChild } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
@@ -16,6 +16,7 @@ import { SelectionsSummary } from './components/selections-summary/selections-su
 })
 export class CharacterForm {
   private readonly fb = inject(FormBuilder);
+  private readonly nameInput = viewChild.required<ElementRef<HTMLInputElement>>('nameInput');
 
   /** Beta puts these fields in the character header, which already shows the choices made. */
   readonly layout = input<SheetLayout>('classic');
@@ -47,6 +48,10 @@ export class CharacterForm {
     this.characterForm.controls.pronouns.valueChanges
       .pipe(takeUntilDestroyed())
       .subscribe(pronouns => this.pronounsChanged.emit(pronouns));
+  }
+
+  focusName(): void {
+    this.nameInput().nativeElement.focus();
   }
 
   isFieldInvalid(fieldName: CharacterFormField): boolean {

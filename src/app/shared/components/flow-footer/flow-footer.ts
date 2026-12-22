@@ -20,11 +20,14 @@ export class FlowFooter {
   readonly submitLabel = input.required<string>();
   /** Why the player cannot go on yet, or null when they can. */
   readonly missing = input<string | null>(null);
+  /** A button beside the reason that takes the player to where they can fix it. */
+  readonly fixLabel = input<string | null>(null);
   /** Holds the player on this step. */
   readonly locked = input(false);
   /** A save is running. */
   readonly busy = input(false);
 
+  readonly fix = output<void>();
   readonly previous = output<void>();
   readonly next = output<void>();
   readonly submitted = output<void>();

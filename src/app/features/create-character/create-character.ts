@@ -270,7 +270,16 @@ export class CreateCharacter implements OnInit {
     if (this.completedSteps().has(this.activeTab())) return null;
     return cardStepPrompt(this.activeTab(), this.selectedDomainCards().length, this.domainCardMaxSelections());
   });
-  readonly footerText = computed(() => blockedReason(this.position(), this.missingText()));
+  /** Beta asks for a name on Review instead of letting the server refuse a blank one. Not once the
+   * character exists: the name is locked by then, and only the remaining details are left to save. */
+  readonly nameMissing = computed(() =>
+    this.activeTab() === 'review' && this.createdSheetId() === null && this.characterName().trim() === '',
+  );
+  readonly footerText = computed(() =>
+    blockedReason(this.position(), this.missingText())
+      ?? (this.nameMissing() ? 'Give your character a name to create it.' : null),
+  );
+  private readonly characterForm = viewChild(CharacterForm);
   readonly submitLabel = computed(() => submitLabel(this.submitting(), this.createdSheetId()));
 
   readonly headerStats = computed(() => startingHeaderStats({
@@ -606,6 +615,10 @@ export class CreateCharacter implements OnInit {
     const secondary = this.selectedSecondaryWeapon();
     if (secondary) weapons.push(secondary.name);
     return weapons.join(' + ');
+  }
+
+  goToName(): void {
+    this.characterForm()?.focusName();
   }
 
   onCharacterNameChanged(name: string): void {

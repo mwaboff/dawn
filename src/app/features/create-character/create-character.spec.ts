@@ -2013,6 +2013,36 @@ describe('CreateCharacter', () => {
         expect(httpTesting.match(isExperiencePost)).toHaveLength(1);
       });
 
+      it.each(['', '   '])('asks for a name on Review in beta instead of sending %j to the server', (name) => {
+        TestBed.inject(PreferencesService).setSheetLayout('beta');
+        document.body.appendChild(fixture.nativeElement);
+        prepare();
+        component.activeTab.set('review');
+        component.onCharacterNameChanged(name);
+        fixture.detectChanges();
+        const button = el().querySelector<HTMLButtonElement>('.flow-footer__next')!;
+        button.click();
+        httpTesting.expectNone(isSheetPost);
+        expect(button.getAttribute('aria-disabled')).toBe('true');
+        expect(el().querySelector('.flow-footer__missing')?.textContent).toBe('Give your character a name to create it.');
+
+        el().querySelector<HTMLButtonElement>('.flow-footer__fix')!.click();
+        expect(document.activeElement).toBe(nameInput());
+
+        component.onCharacterNameChanged('Wren');
+        fixture.detectChanges();
+        expect(button.getAttribute('aria-disabled')).toBeNull();
+      });
+
+      it('leaves a blank name to the server in classic', () => {
+        prepare();
+        reviewAndSubmit();
+
+        httpTesting.expectOne(isSheetPost).flush({ id: 42 });
+        httpTesting.match(isExperiencePost).forEach(r => r.flush({}));
+        expect(el().querySelector('app-flow-footer')).toBeNull();
+      });
+
       it('brings the player to the message in beta, where the button is in the footer', () => {
         TestBed.inject(PreferencesService).setSheetLayout('beta');
         document.body.appendChild(fixture.nativeElement);

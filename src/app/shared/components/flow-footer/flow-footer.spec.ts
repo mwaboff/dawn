@@ -10,11 +10,12 @@ describe('FlowFooter', () => {
   const primary = () => el().querySelector<HTMLButtonElement>('.flow-footer__next')!;
   const back = () => el().querySelector<HTMLButtonElement>('.flow-footer__back');
 
-  function render(inputs: Partial<Record<'previousLabel' | 'nextLabel' | 'missing' | 'locked' | 'busy', unknown>>): void {
+  function render(inputs: Partial<Record<'previousLabel' | 'nextLabel' | 'missing' | 'fixLabel' | 'locked' | 'busy', unknown>>): void {
     fixture = TestBed.createComponent(FlowFooter);
     fixture.componentRef.setInput('submitLabel', 'Create Character');
     for (const [name, value] of Object.entries(inputs)) fixture.componentRef.setInput(name, value);
     events = [];
+    fixture.componentInstance.fix.subscribe(() => events.push('fix'));
     fixture.componentInstance.previous.subscribe(() => events.push('previous'));
     fixture.componentInstance.next.subscribe(() => events.push('next'));
     fixture.componentInstance.submitted.subscribe(() => events.push('submitted'));
@@ -54,6 +55,15 @@ describe('FlowFooter', () => {
     expect(primary().getAttribute('aria-disabled')).toBe('true');
     const reason = el().querySelector(`#${primary().getAttribute('aria-describedby')}`);
     expect(reason?.textContent).toBe('Choose a community to continue.');
+  });
+
+  it('offers a way to fix what is missing, only while something is', () => {
+    render({ missing: 'Give your character a name to create it.', fixLabel: 'Go to the name' });
+    el().querySelector<HTMLButtonElement>('.flow-footer__fix')!.click();
+    expect(events).toEqual(['fix']);
+
+    render({ fixLabel: 'Go to the name' });
+    expect(el().querySelector('.flow-footer__fix')).toBeNull();
   });
 
   it('does not submit again while a save is running', () => {
