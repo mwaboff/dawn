@@ -1907,6 +1907,20 @@ describe('CreateCharacter', () => {
       update.flush({ id: 42 });
     });
 
+    it.each([
+      ['Warlock', "Patron's Pact", true],
+      ['Warrior', 'Attack of Opportunity', false],
+    ])('on the beta Review of a %s, starting Favor is shown: %s', (name, feature, shown) => {
+      prepare({ name, features: [{ name: feature, description: '' }] });
+      TestBed.inject(PreferencesService).setSheetLayout('beta');
+      component['activeTab'].set('review');
+      fixture.detectChanges();
+
+      const rows = [...(fixture.nativeElement as HTMLElement).querySelectorAll('app-review-section .recap-row')];
+      const favor = rows.find(row => row.querySelector('dt')?.textContent === 'Favor');
+      expect(favor?.querySelector('dd')?.textContent?.trim()).toBe(shown ? '3' : undefined);
+    });
+
     it('puts the standard items and both choices in the inventory', () => {
       prepare({ metadata: { startingClassItems: 'A red hat or a blue scarf' } });
       component.onStartingPotionSelected(STARTING_POTIONS[1]);

@@ -515,6 +515,18 @@ describe('ReviewSection in beta', () => {
     expect(rows('Class and heritage')).toContain('Ancestry Elf / Dwarf Darkvision, from Elf Tough, from Dwarf');
   });
 
+  it('shows each trait as the sheet will, with the assigned value where gear changes it', () => {
+    const modifier = (target: string) => ({ target, operation: 'ADD', value: -1 });
+    render({
+      armor: makeCard({ id: 5, name: 'Full Plate', metadata: { baseScore: 4, modifiers: [modifier('AGILITY')] } }),
+      primaryWeapon: makeCard({ id: 6, name: 'Longbow', metadata: { modifiers: [modifier('FINESSE')] } }),
+    });
+
+    expect(rows('Traits')).toEqual([
+      'Agility +1 (base +2)', 'Strength +1', 'Finesse +0 (base +1)', 'Instinct +0', 'Presence +0', 'Knowledge -1',
+    ]);
+  });
+
   it('marks the items the player chose, and puts gold last', () => {
     render();
     const items = rows('Items & Armor');
@@ -529,6 +541,12 @@ describe('ReviewSection in beta', () => {
 
     expect(rows('Martial Stances')).toEqual(['Favored']);
     expect(rows('Companion')).toEqual(['Name Rufus', 'Evasion 10', 'Attack Bite d6 Physical, Melee', 'Stress 0 / 3', 'Tracker +2', 'Loyal +2']);
+  });
+
+  it('includes a companion description when there is one', () => {
+    render({ showCompanion: true, companionDraft: { ...DRAFT, payload: { ...DRAFT.payload, description: 'A grey wolf' } } });
+
+    expect(rows('Companion')).toContain('Description A grey wolf');
   });
 
   it('keeps the unsaved details and the way out after a partial save', () => {

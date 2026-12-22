@@ -282,6 +282,14 @@ export class CreateCharacter implements OnInit {
   private readonly characterForm = viewChild(CharacterForm);
   readonly submitLabel = computed(() => submitLabel(this.submitting(), this.createdSheetId()));
 
+  /** Null for a class without the Favor economy. */
+  readonly startingFavor = computed(() => {
+    const classCard = this.selectedClassCard();
+    if (!classCard) return null;
+    const { id, name, features } = classCard;
+    return hasWarlockResources([{ id, name, classFeatures: features }]) ? STARTING_FAVOR : null;
+  });
+
   readonly headerStats = computed(() => startingHeaderStats({
     classCard: this.selectedClassCard(),
     subclassCard: this.selectedSubclassCard(),
@@ -777,10 +785,8 @@ export class CreateCharacter implements OnInit {
       update.knownMartialStanceIds = stances.map(c => c.id);
     }
 
-    const { id, name, features } = this.selectedClassCard()!;
-    if (hasWarlockResources([{ id, name, classFeatures: features }])) {
-      update.favor = STARTING_FAVOR;
-    }
+    const favor = this.startingFavor();
+    if (favor !== null) update.favor = favor;
     return update;
   }
 

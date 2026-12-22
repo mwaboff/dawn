@@ -14,15 +14,26 @@
               </dd>
             </div>
           }
+          @if (favor() !== null) {
+            <div class="recap-row">
+              <dt class="recap-label">Favor</dt>
+              <dd class="recap-value recap-number">{{ favor() }}</dd>
+            </div>
+          }
         </dl>
       </app-review-panel>
 
       <app-review-panel title="Traits" [editable]="editable()" (edit)="edit.emit('traits')">
         <dl class="recap-list">
-          @for (trait of traitList; track trait.key) {
+          @for (trait of traitRows(); track trait.name) {
             <div class="recap-row">
               <dt class="recap-label">{{ trait.name }}</dt>
-              <dd class="recap-value recap-number">{{ formatModifier(traits()[trait.key]) }}</dd>
+              <dd class="recap-value recap-number">
+                {{ trait.value }}
+                @if (trait.base !== null) {
+                  <span class="recap-aside">(base {{ trait.base }})</span>
+                }
+              </dd>
             </div>
           }
         </dl>
@@ -111,33 +122,7 @@
       @if (showCompanion()) {
         <app-review-panel title="Companion" [editable]="editable()" (edit)="edit.emit('companion')">
           @if (readyCompanion(); as companion) {
-            <dl class="recap-list">
-              <div class="recap-row">
-                <dt class="recap-label">Name</dt>
-                <dd class="recap-value">{{ companion.payload.name }}</dd>
-              </div>
-              <div class="recap-row">
-                <dt class="recap-label">Evasion</dt>
-                <dd class="recap-value recap-number">{{ companion.payload.evasion }}</dd>
-              </div>
-              <div class="recap-row">
-                <dt class="recap-label">Attack</dt>
-                <dd class="recap-value">
-                  {{ companion.payload.attackName }}
-                  <span class="recap-detail">{{ attackLine(companion) }}</span>
-                </dd>
-              </div>
-              <div class="recap-row">
-                <dt class="recap-label">Stress</dt>
-                <dd class="recap-value recap-number">0 / {{ companion.payload.stressMax }}</dd>
-              </div>
-              @for (exp of companionExperiences(); track $index) {
-                <div class="recap-row">
-                  <dt class="recap-label">{{ exp.name }}</dt>
-                  <dd class="recap-value recap-number">{{ formatModifier(exp.modifier) }}</dd>
-                </div>
-              }
-            </dl>
+            <app-companion-recap [companion]="companion" />
           } @else {
             <p class="recap-note">No companion. You can add one later from the character sheet.</p>
           }

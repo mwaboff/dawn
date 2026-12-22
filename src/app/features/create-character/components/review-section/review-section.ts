@@ -6,6 +6,7 @@ import { CardData } from '../../../../shared/components/daggerheart-card/daggerh
 import { TraitAssignments, TRAITS } from '../../models/trait.model';
 import { Experience, isExperienceComplete } from '../../../../shared/models/experience.model';
 import { ReviewPanel } from '../../../../shared/components/review-panel/review-panel';
+import { CompanionRecap } from '../../../character-sheet/components/companion-panel/components/companion-recap/companion-recap';
 import { DisplayStat } from '../../../character-sheet/models/character-sheet-view.model';
 import { STANDARD_STARTING_ITEMS, StartingItem } from '../../utils/starting-items.utils';
 import { previewCharacterSheet } from '../../utils/starting-stats.utils';
@@ -29,7 +30,7 @@ function coreStat(label: string, stat: DisplayStat, format = (total: number) => 
 
 @Component({
   selector: 'app-review-section',
-  imports: [KeyValuePipe, RouterLink, ReviewPanel],
+  imports: [KeyValuePipe, RouterLink, ReviewPanel, CompanionRecap],
   templateUrl: './review-section.html',
   styleUrls: ['../../../../shared/styles/review-recap.css', './review-section.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -56,6 +57,8 @@ export class ReviewSection {
   /** Which ancestry each feature of a mix came from. */
   readonly ancestryMix = input<MixedAncestrySelection | null>(null);
   readonly martialStances = input<CardData[]>([]);
+  /** The Favor a new character starts with, for a class that has any. */
+  readonly favor = input<number | null>(null);
   /** Off while the steps are locked, when an Edit link would go nowhere. */
   readonly editable = input(false);
   readonly edit = output<TabId>();
@@ -71,6 +74,15 @@ export class ReviewSection {
   readonly traitList = TRAITS;
   readonly submitLabel = submitLabel;
   readonly isBeta = computed(() => this.cardFormat() === 'beta');
+
+  /** The traits as the sheet will show them: equipment can change what was assigned. */
+  readonly traitRows = computed(() =>
+    this.sheet().traits.map(({ name, modifier }) => ({
+      name,
+      value: this.formatModifier(modifier.modified),
+      base: modifier.hasModifier ? this.formatModifier(modifier.base) : null,
+    })),
+  );
 
   readonly mixedFeatures = computed(() => {
     const mix = this.ancestryMix();
@@ -151,12 +163,6 @@ export class ReviewSection {
   readonly companionExperiences = computed(() =>
     (this.readyCompanion()?.experiences ?? []).filter((exp) => isExperienceComplete(exp)),
   );
-
-  /** For example "d6 Physical, Melee". */
-  attackLine({ payload }: CompanionDraft): string {
-    const damage = [this.formatCompanionDice(payload.damageDice), payload.damageType && this.formatEnumLabel(payload.damageType)];
-    return `${damage.filter(Boolean).join(' ')}, ${this.formatEnumLabel(payload.attackRange)}`;
-  }
 
   formatModifier(value: number | null): string {
     if (value === null) return 'Not set';

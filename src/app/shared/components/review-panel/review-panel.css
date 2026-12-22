@@ -3,6 +3,8 @@
   display: block;
   break-inside: avoid;
   margin-bottom: var(--space-9);
+  /* For everything inside: names the player typed can be one long word. */
+  overflow-wrap: anywhere;
 }
 
 .review-panel__head {
@@ -17,6 +19,7 @@
 
 .review-panel__head .panel__title {
   flex: 1;
+  min-width: 0;
   margin: 0;
   padding: 0;
   border: 0;
