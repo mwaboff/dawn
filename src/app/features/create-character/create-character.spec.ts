@@ -1177,6 +1177,24 @@ describe('CreateCharacter', () => {
       const compiled = fixture.nativeElement as HTMLElement;
       expect(compiled.querySelector('app-experience-selector')).toBeTruthy();
     });
+
+    it('takes what is still missing from the step on screen, until the step completes', () => {
+      fixture.detectChanges();
+      flushClassCards();
+      component.activeTab.set('experiences');
+      fixture.detectChanges();
+      expect(component.missingText()).toBe('Fill in at least 2 Experiences to continue (0 of 2 done).');
+
+      const names = (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLInputElement>('.exp-name');
+      ['Blacksmith', 'Sailor'].forEach((name, i) => {
+        names[i].value = name;
+        names[i].dispatchEvent(new Event('input'));
+      });
+      fixture.detectChanges();
+
+      expect(component.missingText()).toBeNull();
+      expect(component.completedSteps().has('experiences')).toBe(true);
+    });
   });
 
   describe('Martial Stances', () => {

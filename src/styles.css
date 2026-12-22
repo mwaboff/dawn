@@ -23,6 +23,7 @@
 @import "./app/shared/styles/entity-card-actions.css";
 @import "./app/shared/styles/entity-select-control.css";
 @import "./app/shared/styles/flow-surface.css";
+@import "./app/shared/styles/flow-tray.css";
 
 :root {
   /* Warm Tavern Color Palette */

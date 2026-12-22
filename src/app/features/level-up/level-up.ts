@@ -1,4 +1,4 @@
-import { Component, OnInit, ChangeDetectionStrategy, inject, signal, computed } from '@angular/core';
+import { Component, OnInit, ChangeDetectionStrategy, inject, signal, computed, viewChild } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -43,6 +43,7 @@ import { tierForLevel } from '../../shared/utils/tier.utils';
 import { CompanionApiResponse, CreateCompanionRequest, UpdateCompanionRequest } from '../../shared/models/companion-api.model';
 import { Experience, isExperienceComplete } from '../../shared/models/experience.model';
 import { COMPANION_FORM_DEFAULTS } from '../character-sheet/components/companion-panel/components/companion-form-modal/companion-form.schema';
+import { FLOW_STEP } from '../../shared/models/flow-step.model';
 import { COMPANION_TRAINING_LABELS } from '../character-sheet/components/companion-panel/components/companion-training-list/companion-training-list.model';
 
 import { LevelUpTabNav } from './components/level-up-tab-nav/level-up-tab-nav';
@@ -95,6 +96,9 @@ export class LevelUp implements OnInit {
   private readonly activeCompanions = signal<CompanionApiResponse[]>([]);
 
   readonly activeTab = signal<LevelUpTabId>('advancements');
+  private readonly activeStep = viewChild(FLOW_STEP);
+  /** What the step on screen still needs, in its own words. Null once it is complete. */
+  readonly missingText = computed(() => this.activeStep()?.missing() ?? null);
   private readonly completedStepsSignal = signal<Set<LevelUpTabId>>(new Set());
   readonly completedSteps = this.completedStepsSignal.asReadonly();
 

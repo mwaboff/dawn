@@ -1,4 +1,4 @@
-import { Component, signal, computed, ChangeDetectionStrategy, inject, OnInit } from '@angular/core';
+import { Component, signal, computed, ChangeDetectionStrategy, inject, OnInit, viewChild } from '@angular/core';
 import { Router } from '@angular/router';
 import { switchMap, of, map, tap, Observable } from 'rxjs';
 
@@ -36,6 +36,7 @@ import { ReviewSection } from './components/review-section/review-section';
 import { CompanionCreator } from './components/companion-creator/companion-creator';
 import { TraitAssignments, TraitKey } from './models/trait.model';
 import { DEFAULT_EXPERIENCE_COUNT, Experience, isExperienceComplete } from '../../shared/models/experience.model';
+import { FLOW_STEP } from '../../shared/models/flow-step.model';
 import { CharacterSheetService } from '../../core/services/character-sheet.service';
 import { CompanionService } from '../../shared/services/companion.service';
 import { CharacterSheetResponse, ModifierResponse, UpdateCharacterSheetRequest } from './models/character-sheet-api.model';
@@ -92,6 +93,9 @@ export class CreateCharacter implements OnInit {
   readonly isBeta = computed(() => this.sheetLayout() === 'beta');
 
   readonly activeTab = signal<TabId>('class');
+  private readonly activeStep = viewChild(FLOW_STEP);
+  /** What the step on screen still needs, in its own words. Null once it is complete. */
+  readonly missingText = computed(() => this.activeStep()?.missing() ?? null);
   private readonly selectedCards = signal<Partial<Record<TabId, CardData>>>({});
   private readonly completedStepsSignal = signal<Set<TabId>>(new Set());
 

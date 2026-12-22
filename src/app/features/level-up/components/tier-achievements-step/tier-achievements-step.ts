@@ -1,5 +1,6 @@
-import { Component, input, output, signal, OnInit, ChangeDetectionStrategy } from '@angular/core';
+import { Component, computed, input, output, signal, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { CompanionExperienceGrant } from '../../models/level-up-api.model';
+import { FlowStep, provideFlowStep } from '../../../../shared/models/flow-step.model';
 
 /** A companion eligible for this level-up's automatic Experience grant -- see `TierAchievementsStep`. */
 export interface CompanionExperienceTarget {
@@ -12,8 +13,9 @@ export interface CompanionExperienceTarget {
   templateUrl: './tier-achievements-step.html',
   styleUrl: './tier-achievements-step.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  providers: [provideFlowStep(() => TierAchievementsStep)],
 })
-export class TierAchievementsStep implements OnInit {
+export class TierAchievementsStep implements OnInit, FlowStep {
   readonly nextLevel = input.required<number>();
   readonly currentTier = input.required<number>();
   readonly nextTier = input.required<number>();
@@ -29,6 +31,12 @@ export class TierAchievementsStep implements OnInit {
 
   readonly description = signal('');
   readonly companionDescriptions = signal<Record<number, string>>({});
+
+  readonly missing = computed(() => {
+    if (!this.description().trim()) return 'Describe your new Experience to continue.';
+    const companion = this.companionExperienceTargets().find(t => !this.companionDescriptionFor(t.companionId).trim());
+    return companion ? `Describe ${companion.name}'s new Experience to continue.` : null;
+  });
 
   ngOnInit(): void {
     if (this.initialDescription()) {

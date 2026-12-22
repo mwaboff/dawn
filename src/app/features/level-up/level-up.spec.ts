@@ -384,6 +384,31 @@ describe('LevelUp', () => {
     });
   });
 
+  describe('what the step on screen still needs', () => {
+    it('comes from the step itself and clears when the step completes', () => {
+      createComponent('1');
+      fixture.detectChanges();
+      expect(component.missingText()).toBe('Describe your new Experience to continue.');
+
+      const input = (fixture.nativeElement as HTMLElement).querySelector('#new-experience') as HTMLInputElement;
+      input.value = 'Saved the village';
+      input.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+
+      expect(component.missingText()).toBeNull();
+      expect(component.completedSteps().has('tier-achievements')).toBe(true);
+    });
+
+    it('is null on a step that has nothing to say', () => {
+      createComponent('1');
+      fixture.detectChanges();
+      component.activeTab.set('review');
+      fixture.detectChanges();
+
+      expect(component.missingText()).toBeNull();
+    });
+  });
+
   describe('step completion', () => {
     it('experience description marks tier-achievements complete', () => {
       createComponent('1');
