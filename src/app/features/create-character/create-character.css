@@ -22,6 +22,9 @@
   z-index: 1;
 }
 
+/* Lets anything a beta step opens sit above the navbar, as on the level-up page. */
+.flow--sheet .content-area { z-index: auto; }
+
 .parchment-container {
   position: relative;
   background: linear-gradient(170deg, #faf7f2 0%, #f5ede0 100%);

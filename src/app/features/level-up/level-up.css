@@ -14,7 +14,8 @@
 
 .page-grain { opacity: 0.12; mix-blend-mode: multiply; }
 
-.content-area { position: relative; z-index: 1; }
+/* No z-index: it would trap the dialogs opened inside it below the navbar. */
+.content-area { position: relative; }
 
 .parchment-container {
   position: relative;
