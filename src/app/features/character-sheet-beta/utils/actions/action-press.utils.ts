@@ -1,0 +1,143 @@
+import { FeatureActionResponse, FeatureActionStepResponse } from '../../../../shared/models/feature-action-api.model';
+import { RollModifier } from '../../../../shared/models/dice-roller.model';
+import { titleCase } from '../../../../shared/utils/text.utils';
+import {
+  ActionButton,
+  ActionSheet,
+  ActionSource,
+  ActionSwitch,
+  CardRollRequest,
+  PressChoice,
+  SheetUpdate,
+} from '../../models/card-action.model';
+import { amountMeaning, dicePool, isDualityRoll, isPayment, isResourceStep, knownAmount } from './action-steps.utils';
+import { savedState, stateUpdate, tokensUpdate } from './action-state.utils';
+import { PoolLevels, levelsOf, pay, restore } from './pool.utils';
+
+/** What pressing the button rolls, or null when it rolls nothing. */
+export function rollRequest(
+  button: ActionButton,
+  source: ActionSource,
+  sheet: ActionSheet,
+  choice: PressChoice = {},
+): CardRollRequest | null {
+  const [step] = button.steps;
+  if (isDualityRoll(step)) return dualityRollRequest(button, source, sheet, choice);
+
+  const meaning = amountMeaning(step);
+  if (meaning?.kind === 'dice') {
+    return {
+      dice: [meaning.dice],
+      includeDuality: false,
+      showDice: true,
+      autoRoll: true,
+      label: `${source.name} Roll`,
+    };
+  }
+  const rolled = button.steps.find(({ damage }) => damage);
+  return rolled ? diceRollRequest(rolled, amountOf(rolled, button, source, sheet, choice), source) : null;
+}
+
+function dualityRollRequest(
+  { steps: [step], attackTraits }: ActionButton,
+  source: ActionSource,
+  sheet: ActionSheet,
+  choice: PressChoice,
+): CardRollRequest {
+  const trait = step.rollType === 'ATTACK' ? (choice.trait ?? attackTraits[0]?.trait) : step.trait;
+  const modifier: RollModifier = trait
+    ? { label: titleCase(trait), value: sheet.traits[trait] }
+    : { label: 'Spellcast', value: sheet.spellcastTrait ?? 0 };
+  return {
+    dice: [],
+    includeDuality: true,
+    modifiers: [modifier],
+    advantage: choice.advantage,
+    reaction: step.rollType === 'REACTION',
+    autoRoll: true,
+    label: `${source.name} ${dualityRollName(step)}${step.difficulty ? ` (${step.difficulty})` : ''}`,
+  };
+}
+
+function dualityRollName({ rollType, trait }: FeatureActionStepResponse): string {
+  return `${titleCase(rollType === 'TRAIT' ? trait : rollType)} Roll`;
+}
+
+function diceRollRequest(step: FeatureActionStepResponse, amount: number, source: ActionSource): CardRollRequest {
+  const { type, count, modifier } = dicePool(step.damage!, amount);
+  const damageType = step.damage!.damageType;
+  return {
+    dice: [{ type, count }],
+    includeDuality: false,
+    modifiers: modifier ? [{ label: source.name, value: modifier }] : [],
+    takeHighest: step.aggregation === 'MAX',
+    showDice: true,
+    // An either/or type is the player's to name, so the tray names neither.
+    damageType: damageType === 'PHYSICAL_AND_MAGIC' ? undefined : damageType,
+    autoRoll: true,
+    label: `${source.name} ${step.stepType === 'DAMAGE' ? 'Damage' : 'Roll'}`,
+  };
+}
+
+/** What pressing the button changes on the sheet, ready to save. */
+export function pressUpdate(
+  button: ActionButton,
+  source: ActionSource,
+  sheet: ActionSheet,
+  choice: PressChoice = {},
+): SheetUpdate {
+  const before = levelsOf(source, sheet);
+  const after = button.steps.filter(isResourceStep).reduce((levels, step) => {
+    const amount = amountOf(step, button, source, sheet, choice);
+    return (isPayment(step) ? pay : restore)(levels, step.resource, amount, sheet);
+  }, before);
+  return {
+    ...levelsUpdate(before, after, source),
+    ...useUpdate(button.action, source, button.marksUse, button.switchesOn ? true : undefined),
+  };
+}
+
+/** What flipping the "Active" switch changes. */
+export function switchUpdate(
+  action: FeatureActionResponse,
+  { marksUse }: ActionSwitch,
+  source: ActionSource,
+  on: boolean,
+): SheetUpdate {
+  return useUpdate(action, source, on && marksUse, on);
+}
+
+function useUpdate(
+  action: FeatureActionResponse,
+  source: ActionSource,
+  marksUse: boolean,
+  active?: boolean,
+): SheetUpdate {
+  const { used } = savedState(action, source);
+  return stateUpdate(action, source, {
+    ...(marksUse && { used: Math.min(action.usesMax ?? 0, used + 1) }),
+    ...(active !== undefined && { active }),
+  });
+}
+
+/** The step's own number, or the one the player or the dice settled. */
+function amountOf(
+  step: FeatureActionStepResponse,
+  button: ActionButton,
+  source: ActionSource,
+  sheet: ActionSheet,
+  choice: PressChoice,
+): number {
+  return knownAmount(step, source, sheet)
+    ?? (button.needsRollTotal ? (choice.rollTotal ?? 0) : (choice.amount ?? 1));
+}
+
+/** Only the values that moved. Restating the others could overwrite something saved meanwhile. */
+function levelsUpdate(before: PoolLevels, after: PoolLevels, source: ActionSource): SheetUpdate {
+  const { tokens, ...resources } = after;
+  const moved = Object.entries(resources).filter(([key, value]) => before[key as keyof PoolLevels] !== value);
+  return {
+    ...Object.fromEntries(moved),
+    ...(tokens !== before.tokens && tokensUpdate(source, tokens)),
+  };
+}
