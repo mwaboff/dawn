@@ -176,6 +176,28 @@ describe('ExperienceSelector', () => {
     });
   });
 
+  describe('when more than one Experience is needed', () => {
+    beforeEach(() => {
+      fixture.componentRef.setInput('minimumComplete', 2);
+      fillExperience(0, 'Blacksmith', '2');
+      fixture.detectChanges();
+    });
+
+    it('says how many are still needed instead of showing the complete badge', () => {
+      const el = fixture.nativeElement as HTMLElement;
+      expect(el.querySelector('.missing-hint')?.textContent).toContain('at least 2 Experiences to continue (1 of 2 done)');
+      expect(el.querySelector('.complete-badge')).toBeNull();
+    });
+
+    it('shows the complete badge once there are enough', () => {
+      fillExperience(1, 'Sailor', '2');
+      fixture.detectChanges();
+      const el = fixture.nativeElement as HTMLElement;
+      expect(el.querySelector('.missing-hint')).toBeNull();
+      expect(el.querySelector('.complete-badge')).toBeTruthy();
+    });
+  });
+
   describe('completeCount', () => {
     it('should be 0 when no experiences are complete', () => {
       expect(component.completeCount()).toBe(0);

@@ -1,6 +1,6 @@
 import { Component, ChangeDetectionStrategy, computed, effect, input, output, signal } from '@angular/core';
 
-import { Experience } from '../../../../shared/models/experience.model';
+import { Experience, isExperienceComplete } from '../../../../shared/models/experience.model';
 
 @Component({
   selector: 'app-experience-bonus-allocator',
@@ -31,6 +31,12 @@ export class ExperienceBonusAllocator {
       const next = exps.map((_, i) => initial?.[i] ?? 0);
       this.allocations.set(next);
     });
+  }
+
+  /** An incomplete Experience is not saved, so a point spent on it would be lost. Rows are hidden
+   * rather than filtered out because allocations are matched to Experiences by position. */
+  canReceiveBonus(experience: Experience): boolean {
+    return isExperienceComplete(experience);
   }
 
   effectiveModifier(index: number): number {

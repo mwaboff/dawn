@@ -861,6 +861,55 @@ describe('mapToCharacterSheetView', () => {
       expect(result.majorDamageThreshold.modified).toBe(10);
     });
 
+    describe('with an ancestry whose Shell adds Proficiency to damage thresholds', () => {
+      const galapa = (modifiers?: { target: string; operation: string; value: number }[]) =>
+        ({ id: 1, name: 'Galapa', features: [{ name: 'Shell', description: '', modifiers }] });
+      const thresholds = (overrides: Partial<CharacterSheetResponse>) => {
+        const view = mapToCharacterSheetView(makeSheet({ inventoryArmors: [], ...overrides }));
+        return [view.majorDamageThreshold.modified, view.severeDamageThreshold.modified];
+      };
+
+      it('adds 1 to both at level 1', () => {
+        expect(thresholds({ level: 1, proficiency: 1, ancestryCards: [galapa()] })).toEqual([2, 3]);
+      });
+
+      it('follows Proficiency as it rises, including bonuses to it', () => {
+        const subclassCards = [{
+          id: 2,
+          name: 'Path',
+          features: [{ description: '', modifiers: [{ target: 'PROFICIENCY', operation: 'ADD', value: 1 }] }],
+        }];
+        expect(thresholds({ level: 5, proficiency: 3, ancestryCards: [galapa()], subclassCards })).toEqual([9, 14]);
+      });
+
+      it('applies to a mixed ancestry that took the feature', () => {
+        const mixed = {
+          id: 3,
+          name: 'Galapa / Orc',
+          features: [{ name: 'Shell', description: '' }, { name: 'Tusks', description: '' }],
+        };
+        expect(thresholds({ level: 1, proficiency: 1, ancestryCards: [mixed] })).toEqual([2, 3]);
+      });
+
+      it('leaves other ancestries alone', () => {
+        const orc = { id: 4, name: 'Orc', features: [{ name: 'Tusks', description: '' }] };
+        expect(thresholds({ level: 1, proficiency: 2, ancestryCards: [orc] })).toEqual([1, 2]);
+      });
+
+      it('does not count twice when the feature already carries threshold modifiers', () => {
+        const withData = galapa([
+          { target: 'MAJOR_DAMAGE_THRESHOLD', operation: 'ADD', value: 1 },
+          { target: 'SEVERE_DAMAGE_THRESHOLD', operation: 'ADD', value: 1 },
+        ]);
+        expect(thresholds({ level: 1, proficiency: 1, ancestryCards: [withData] })).toEqual([2, 3]);
+      });
+
+      it('names the ancestry as the source of the bonus', () => {
+        const view = mapToCharacterSheetView(makeSheet({ ancestryCards: [galapa()], proficiency: 1 }));
+        expect(view.majorDamageThreshold.modifierSources).toContainEqual({ sourceName: 'Galapa', operation: 'ADD', value: 1 });
+      });
+    });
+
     it('ArmorDisplay carries the equipped armor base thresholds independent of level', () => {
       const sheet = makeSheet({
         level: 5,

@@ -6,6 +6,7 @@
     <div class="parchment-container">
       <app-character-form
         [selections]="characterSelections()"
+        [locked]="stepsLocked()"
         (nameChanged)="onCharacterNameChanged($event)"
         (pronounsChanged)="onCharacterPronounsChanged($event)"
       />
@@ -14,6 +15,7 @@
         [tabs]="tabs()"
         [activeTab]="activeTab()"
         [completedSteps]="completedSteps()"
+        [locked]="stepsLocked()"
         (tabSelected)="onTabSelected($event)"
       />
 
@@ -94,6 +96,7 @@
               [loading]="ancestryCardsLoading()"
               [error]="ancestryCardsError()"
               [selectedCard]="selectedAncestryCard()"
+              [forgedMix]="mixedAncestrySelection()"
               (ancestrySelected)="onCardClicked($event)"
               (mixedAncestrySelected)="onMixedAncestrySelected($event)"
               (ancestryDeselected)="onAncestryDeselected()"
@@ -145,6 +148,14 @@
           }
           @case ('starting-armor') {
             <div class="equipment-vault">
+              <app-starting-items
+                [potion]="startingPotion()"
+                [classItem]="startingClassItem()"
+                [classItemOptions]="classItemOptions()"
+                (potionSelected)="onStartingPotionSelected($event)"
+                (classItemSelected)="onStartingClassItemSelected($event)"
+              />
+              <h3 class="equipment-vault__title">Armor</h3>
               <app-armor-section
                 [cardFormat]="sheetLayout()"
                 [initialArmor]="selectedArmor()"
@@ -155,6 +166,7 @@
           @case ('experiences') {
             <app-experience-selector
               [initialExperiences]="experienceAssignments()"
+              [minimumComplete]="requiredExperienceCount"
               (experiencesChanged)="onExperiencesChanged($event)"
             />
           }
@@ -208,11 +220,13 @@
               [primaryWeapon]="selectedPrimaryWeapon()"
               [secondaryWeapon]="selectedSecondaryWeapon()"
               [armor]="selectedArmor()"
+              [startingItems]="startingItems()"
               [experiences]="effectiveExperiences()"
               [domainCards]="selectedDomainCards()"
               [companionDraft]="companionDraft()"
               [showCompanion]="showCompanionStep()"
               [submitting]="submitting()"
+              [createdSheetId]="createdSheetId()"
               [submitError]="submitError()"
               (submitClicked)="onSubmitCharacter()"
             />

@@ -17,6 +17,8 @@ export interface ClassResponse {
   description: string;
   startingEvasion: number;
   startingHitPoints: number;
+  /** Free text naming the class's starting item choices, usually "A or B". */
+  startingClassItems?: string | null;
   hopeFeatures: ClassFeatureResponse[];
   classFeatures: ClassFeatureResponse[];
   expansionId?: number;

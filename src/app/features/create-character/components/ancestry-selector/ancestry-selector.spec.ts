@@ -27,6 +27,7 @@ function makeAncestryCard(overrides: Partial<CardData> = {}): CardData {
       [error]="error"
       [selectedCard]="selectedCard"
       [cardFormat]="cardFormat()"
+      [forgedMix]="forgedMix"
       (ancestrySelected)="onAncestrySelected($event)"
       (mixedAncestrySelected)="onMixedSelected($event)"
       (ancestryDeselected)="onDeselected()"
@@ -52,6 +53,7 @@ class TestHost {
   loading = false;
   error = false;
   selectedCard: CardData | undefined;
+  forgedMix: MixedAncestrySelection | null = null;
 
   selectedAncestry: CardData | undefined;
   mixedSelection: MixedAncestrySelection | undefined;
@@ -244,6 +246,118 @@ describe('AncestrySelector', () => {
       backLink.click();
       fixture.detectChanges();
       expect(fixture.nativeElement.textContent).toContain('Choose two ancestries to blend');
+    });
+  });
+
+  describe('with a mix already forged', () => {
+    let component: AncestrySelector;
+
+    beforeEach(() => {
+      const [ancestry1, ancestry2] = host.cards;
+      host.forgedMix = {
+        ancestry1, ancestry2, feature1: ancestry1.features![0], feature2: ancestry2.features![1], expansionId: 1,
+      };
+      fixture.detectChanges();
+      component = fixture.debugElement.children[0].componentInstance as AncestrySelector;
+    });
+
+    it('shows the forged mix with its features selected', () => {
+      const selected = [...fixture.nativeElement.querySelectorAll('.forge-feature--selected .forge-feature__name')];
+      expect(selected.map(n => (n as HTMLElement).textContent)).toEqual(['Darkvision', 'Tough']);
+      expect(host.deselectedCount).toBe(0);
+    });
+
+    it.each([
+      ['a feature is changed', () => component.toggleFeature(1, host.cards[0].features![0])],
+      ['the ancestries are changed', () => component.backToAncestries()],
+      ['Pure Lineage is chosen', () => component.setMode('single')],
+    ])('discards the forged mix when %s', (_label, edit) => {
+      edit();
+      expect(host.deselectedCount).toBe(1);
+    });
+  });
+
+  describe('One feature from each position', () => {
+    let component: AncestrySelector;
+
+    /** `ids` in the order the API happens to return them; the lower id is the ancestry's first feature. */
+    function ancestry(id: number, ids: number[], isOfficial = true): CardData {
+      return makeAncestryCard({
+        id,
+        name: `Ancestry ${id}`,
+        features: ids.map(featureId => ({ id: featureId, name: `Feature ${featureId}`, description: '' })),
+        metadata: { expansionId: 1, isOfficial },
+      });
+    }
+
+    function forge(...cards: CardData[]): void {
+      fixture.detectChanges();
+      component = fixture.debugElement.children[0].componentInstance as AncestrySelector;
+      component.setMode('mixed');
+      component.onAncestriesSelected(cards);
+      component.proceedToFeatures();
+      fixture.detectChanges();
+    }
+
+    function option(featureId: number): HTMLButtonElement {
+      const options = fixture.nativeElement.querySelectorAll('.forge-feature') as NodeListOf<HTMLButtonElement>;
+      return [...options].find(o => o.textContent?.includes(`Feature ${featureId}`))!;
+    }
+
+    function choose(featureId: number): void {
+      option(featureId).click();
+      fixture.detectChanges();
+    }
+
+    it('blocks the same position on the other ancestry, whatever order the features arrive in', () => {
+      forge(ancestry(1, [10, 11]), ancestry(2, [21, 20]));
+
+      choose(10);
+
+      expect(option(20).disabled).toBe(true);
+      expect(option(21).disabled).toBe(false);
+    });
+
+    it('frees the other ancestry again once the choice is undone', () => {
+      forge(ancestry(1, [10, 11]), ancestry(2, [20, 21]));
+
+      choose(10);
+      choose(10);
+
+      expect(option(20).disabled).toBe(false);
+    });
+
+    it('lists features in position order', () => {
+      forge(ancestry(1, [11, 10]), ancestry(2, [20, 21]));
+
+      const names = [...fixture.nativeElement.querySelectorAll('.forge-feature__name')].map(n => (n as HTMLElement).textContent);
+      expect(names).toEqual(['Feature 10', 'Feature 11', 'Feature 20', 'Feature 21']);
+    });
+
+    it('does not restrict a homebrew ancestry', () => {
+      forge(ancestry(1, [10, 11]), ancestry(2, [20, 21], false));
+
+      choose(10);
+      choose(20);
+
+      expect(component.mixedSelectionComplete()).toBe(true);
+    });
+
+    it('does not restrict an ancestry without exactly two features', () => {
+      forge(ancestry(1, [10, 11]), ancestry(2, [20]));
+
+      choose(10);
+
+      expect(option(20).disabled).toBe(false);
+    });
+
+    it('explains the restriction only when it applies', () => {
+      forge(ancestry(1, [10, 11]), ancestry(2, [20, 21]));
+      expect(fixture.nativeElement.querySelector('.step-instruction')).toBeTruthy();
+
+      component.backToAncestries();
+      forge(ancestry(1, [10, 11]), ancestry(2, [20]));
+      expect(fixture.nativeElement.querySelector('.step-instruction')).toBeNull();
     });
   });
 

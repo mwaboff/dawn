@@ -134,6 +134,13 @@
   letter-spacing: 0.05em;
 }
 
+.missing-hint {
+  font-family: var(--font-body);
+  font-size: var(--text-sm, 0.875rem);
+  font-style: italic;
+  color: var(--color-wood);
+}
+
 @media (max-width: 480px) {
   .experience-row { flex-wrap: wrap; }
   .exp-name { flex-basis: 100%; order: 1; }

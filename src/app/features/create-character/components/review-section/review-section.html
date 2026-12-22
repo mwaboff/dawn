@@ -45,39 +45,17 @@
 
     <section class="review-card">
       <h3 class="review-card-title">Core Stats</h3>
-      <div class="review-row">
-        <span class="review-label">Evasion</span>
-        <span class="review-value">
-          {{ baseEvasion() }}
-          @if (displayEvasion() !== baseEvasion()) {
-            <span class="review-modifier">({{ displayEvasion() }} with equipment)</span>
-          }
-        </span>
-      </div>
-      <div class="review-row">
-        <span class="review-label">Hit Points</span>
-        <span class="review-value">{{ hitPointMax() }}</span>
-      </div>
-      <div class="review-row">
-        <span class="review-label">Hope</span>
-        <span class="review-value">2 / 6</span>
-      </div>
-      <div class="review-row">
-        <span class="review-label">Stress</span>
-        <span class="review-value">0 / 6</span>
-      </div>
-      <div class="review-row">
-        <span class="review-label">Armor Score</span>
-        <span class="review-value">{{ armorMax() }}</span>
-      </div>
-      <div class="review-row">
-        <span class="review-label">Major Threshold</span>
-        <span class="review-value">{{ majorDamageThreshold() }}+</span>
-      </div>
-      <div class="review-row">
-        <span class="review-label">Severe Threshold</span>
-        <span class="review-value">{{ severeDamageThreshold() }}+</span>
-      </div>
+      @for (stat of coreStats(); track stat.label) {
+        <div class="review-row">
+          <span class="review-label">{{ stat.label }}</span>
+          <span class="review-value">
+            {{ stat.value }}
+            @if (stat.base !== null) {
+              <span class="review-modifier">(base {{ stat.base }})</span>
+            }
+          </span>
+        </div>
+      }
     </section>
 
     <section class="review-card">
@@ -121,6 +99,19 @@
     </section>
 
     <section class="review-card">
+      <h3 class="review-card-title">Inventory</h3>
+      @for (item of startingItems(); track item.name) {
+        <div class="review-row">
+          <span class="review-value">{{ item.name }}</span>
+        </div>
+      }
+      <div class="review-row">
+        <span class="review-label">Gold</span>
+        <span class="review-value">{{ gold() }} {{ gold() === 1 ? 'handful' : 'handfuls' }}</span>
+      </div>
+    </section>
+
+    <section class="review-card">
       <h3 class="review-card-title">Experiences</h3>
       @for (exp of completedExperiences(); track $index) {
         <div class="review-row">
@@ -148,7 +139,7 @@
           <div class="review-row">
             <span class="review-label">Attack</span>
             <span class="review-value">
-              {{ companion.payload.attackName }} ({{ formatCompanionDice(companion.payload.damageDice) }}, {{ formatCompanionRange(companion.payload.attackRange) }})
+              {{ companion.payload.attackName }} ({{ formatCompanionDice(companion.payload.damageDice) }}@if (companion.payload.damageType; as damageType) { {{ formatEnumLabel(damageType) }}}, {{ formatEnumLabel(companion.payload.attackRange) }})
             </span>
           </div>
           <div class="review-row">
@@ -190,6 +181,16 @@
     @if (submitError(); as error) {
       <div class="submit-error-banner" role="alert">
         <p class="submit-error-title">{{ error.message }}</p>
+        @if (error.unsaved?.length) {
+          <ul class="submit-error-list">
+            @for (detail of error.unsaved; track detail) {
+              <li class="submit-error-item">{{ detail }}</li>
+            }
+          </ul>
+        }
+        @if (error.reason) {
+          <p class="submit-error-item">Reason: {{ error.reason }}</p>
+        }
         @if (error.fieldErrors) {
           <ul class="submit-error-list">
             @for (entry of error.fieldErrors | keyvalue; track entry.key) {
@@ -199,6 +200,9 @@
             }
           </ul>
         }
+        @if (createdSheetId() !== null) {
+          <p class="submit-error-item">Try saving them again, or open your character and add them there.</p>
+        }
       </div>
     }
     <button
@@ -207,10 +211,13 @@
       (click)="submitClicked.emit()"
     >
       @if (submitting()) {
-        Creating Character...
+        {{ createdSheetId() === null ? 'Creating Character...' : 'Saving...' }}
       } @else {
-        Create Character
+        {{ createdSheetId() === null ? 'Create Character' : 'Finish saving' }}
       }
     </button>
+    @if (createdSheetId() !== null && !submitting()) {
+      <a class="btn btn--secondary" [routerLink]="['/character', createdSheetId()]">Open character</a>
+    }
   </div>
 </div>

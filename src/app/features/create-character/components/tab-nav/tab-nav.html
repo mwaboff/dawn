@@ -35,7 +35,7 @@
   <button
     type="button"
     class="arrow-button arrow-prev"
-    [disabled]="isFirstStep()"
+    [disabled]="isFirstStep() || locked()"
     [attr.aria-label]="'Go to previous step: ' + prevLabel()"
     (click)="goToPrevious()"
   >

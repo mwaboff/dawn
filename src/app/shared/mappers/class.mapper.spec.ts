@@ -38,6 +38,12 @@ describe('mapClassResponseToCardData', () => {
     expect(result.tags).toEqual(['Evasion: 10', 'Hit Points: 8']);
   });
 
+  it('should store the starting class items text in metadata', () => {
+    const result = mapClassResponseToCardData(buildClassResponse({ startingClassItems: 'A hat or a scarf' }));
+
+    expect(result.metadata?.['startingClassItems']).toBe('A hat or a scarf');
+  });
+
   it('should store startingEvasion and startingHitPoints in metadata', () => {
     const response = buildClassResponse({ startingEvasion: 10, startingHitPoints: 8 });
     const result = mapClassResponseToCardData(response);

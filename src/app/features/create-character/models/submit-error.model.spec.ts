@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { parseSubmitError } from './submit-error.model';
+import { parseSubmitError, partialSubmitError } from './submit-error.model';
 
 describe('parseSubmitError', () => {
   it('should parse field errors from validation response', () => {
@@ -66,5 +66,20 @@ describe('parseSubmitError', () => {
     const result = parseSubmitError(err);
     expect(result.message).toBe('Validation Failed');
     expect(result.fieldErrors).toBeUndefined();
+  });
+});
+
+describe('partialSubmitError', () => {
+  it('keeps the server reason and field errors next to what is unsaved', () => {
+    const err = { error: { error: 'Validation Failed', fieldErrors: { evasion: 'Evasion must not exceed 50' } } };
+    expect(partialSubmitError(err, ['Companion: Rufus'])).toMatchObject({
+      reason: 'Validation Failed',
+      fieldErrors: { evasion: 'Evasion must not exceed 50' },
+      unsaved: ['Companion: Rufus'],
+    });
+  });
+
+  it('gives no reason when the server gave none', () => {
+    expect(partialSubmitError(null, []).reason).toBeUndefined();
   });
 });

@@ -14,6 +14,8 @@ export class TabNav {
   readonly tabs = input.required<Tab[]>();
   readonly activeTab = input.required<TabId>();
   readonly completedSteps = input.required<Set<TabId>>();
+  /** Holds the player on the current step, e.g. while the character is being saved. */
+  readonly locked = input<boolean>(false);
   readonly tabSelected = output<TabId>();
 
   private readonly preferences = inject(PreferencesService);
@@ -42,7 +44,7 @@ export class TabNav {
 
   readonly isNextDisabled = computed(() => {
     const currentTabId = this.activeTab();
-    return this.isLastStep() || !this.completedSteps().has(currentTabId);
+    return this.locked() || this.isLastStep() || !this.completedSteps().has(currentTabId);
   });
 
   readonly activeLabel = computed(() => {
@@ -63,6 +65,7 @@ export class TabNav {
   });
 
   isTabDisabled(tabId: TabId): boolean {
+    if (this.locked()) return tabId !== this.activeTab();
     const targetIndex = this.tabs().findIndex((t) => t.id === tabId);
     const currentIndex = this.activeIndex();
 

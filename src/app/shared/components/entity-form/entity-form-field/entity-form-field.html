@@ -28,7 +28,7 @@
         <textarea [id]="field().name" class="form-textarea" [formControl]="asFormControl()" rows="4"></textarea>
       }
       @case ('number') {
-        <input [id]="field().name" type="number" class="form-input" [formControl]="asFormControl()" [min]="field().min ?? null" />
+        <input [id]="field().name" type="number" class="form-input" [formControl]="asFormControl()" [min]="field().min ?? null" [max]="field().max ?? null" />
       }
       @case ('enum') {
         <select [id]="field().name" class="form-select" [formControl]="asFormControl()">

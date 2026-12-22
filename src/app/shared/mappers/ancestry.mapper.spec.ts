@@ -22,6 +22,12 @@ function buildAncestryCardResponse(overrides: Partial<AncestryCardResponse> = {}
 }
 
 describe('mapAncestryResponseToCardData', () => {
+  it.each([true, false])('should store isOfficial %s in metadata', isOfficial => {
+    const result = mapAncestryResponseToCardData(buildAncestryCardResponse({ isOfficial }));
+
+    expect(result.metadata?.['isOfficial']).toBe(isOfficial);
+  });
+
   it('should map card name and id correctly', () => {
     const response = buildAncestryCardResponse({ id: 42, name: 'Firbolg' });
     const result = mapAncestryResponseToCardData(response);

@@ -1,18 +1,31 @@
 import { Component, ChangeDetectionStrategy, input, output, computed } from '@angular/core';
 import { KeyValuePipe } from '@angular/common';
+import { RouterLink } from '@angular/router';
 
 import { CardData } from '../../../../shared/components/daggerheart-card/daggerheart-card.model';
 import { TraitAssignments, TRAITS } from '../../models/trait.model';
 import { Experience, isExperienceComplete } from '../../../../shared/models/experience.model';
-import { DEFAULT_MAJOR_THRESHOLD, DEFAULT_SEVERE_THRESHOLD } from '../../models/character-sheet.model';
-import { calculateDisplayEvasion } from '../../utils/stat-calculator.utils';
+import { DisplayStat } from '../../../character-sheet/models/character-sheet-view.model';
+import { StartingItem } from '../../utils/starting-items.utils';
+import { previewCharacterSheet } from '../../utils/starting-stats.utils';
 import { SubmitError } from '../../models/submit-error.model';
 import { CompanionDraft } from '../../models/companion-draft.model';
 import { isCompanionDraftReady } from '../../utils/companion-draft.utils';
 
+interface CoreStat {
+  label: string;
+  value: string;
+  /** The value before modifiers, or null when nothing changes it. */
+  base: number | null;
+}
+
+function coreStat(label: string, stat: DisplayStat, format = (total: number) => `${total}`): CoreStat {
+  return { label, value: format(stat.modified), base: stat.hasModifier ? stat.base : null };
+}
+
 @Component({
   selector: 'app-review-section',
-  imports: [KeyValuePipe],
+  imports: [KeyValuePipe, RouterLink],
   templateUrl: './review-section.html',
   styleUrl: './review-section.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -26,6 +39,7 @@ export class ReviewSection {
   readonly primaryWeapon = input<CardData | null>(null);
   readonly secondaryWeapon = input<CardData | null>(null);
   readonly armor = input<CardData | null>(null);
+  readonly startingItems = input<readonly StartingItem[]>([]);
   readonly experiences = input.required<Experience[]>();
   readonly domainCards = input.required<CardData[]>();
   readonly companionDraft = input<CompanionDraft | null>(null);
@@ -35,43 +49,41 @@ export class ReviewSection {
 
   readonly submitClicked = output<void>();
   readonly submitting = input<boolean>(false);
+  /** Set once the character exists, when only the remaining details can still be saved. */
+  readonly createdSheetId = input<number | null>(null);
   readonly submitError = input<SubmitError | null>(null);
 
   readonly traitList = TRAITS;
 
-  readonly baseEvasion = computed(
-    () => (this.classCard().metadata?.['startingEvasion'] as number) ?? 0,
+  private readonly sheet = computed(() =>
+    previewCharacterSheet({
+      name: '',
+      classCard: this.classCard(),
+      subclassCard: this.subclassCard(),
+      ancestryCard: this.ancestryCard(),
+      communityCard: this.communityCard(),
+      traits: this.traits(),
+      primaryWeapon: this.primaryWeapon(),
+      secondaryWeapon: this.secondaryWeapon(),
+      armor: this.armor(),
+      experiences: this.experiences(),
+      domainCards: this.domainCards(),
+    }),
   );
 
-  readonly displayEvasion = computed(() =>
-    calculateDisplayEvasion(
-      this.baseEvasion(),
-      this.armor(),
-      this.primaryWeapon(),
-      this.secondaryWeapon(),
-    ),
-  );
+  readonly gold = computed(() => this.sheet().gold);
 
-  readonly hitPointMax = computed(
-    () => (this.classCard().metadata?.['startingHitPoints'] as number) ?? 0,
-  );
-
-  readonly armorMax = computed(
-    () => (this.armor()?.metadata?.['baseScore'] as number) ?? 0,
-  );
-
-  readonly majorDamageThreshold = computed(() => {
-    const armor = this.armor();
-    return armor
-      ? ((armor.metadata?.['baseMajorThreshold'] as number) ?? DEFAULT_MAJOR_THRESHOLD)
-      : DEFAULT_MAJOR_THRESHOLD;
-  });
-
-  readonly severeDamageThreshold = computed(() => {
-    const armor = this.armor();
-    return armor
-      ? ((armor.metadata?.['baseSevereThreshold'] as number) ?? DEFAULT_SEVERE_THRESHOLD)
-      : DEFAULT_SEVERE_THRESHOLD;
+  readonly coreStats = computed<CoreStat[]>(() => {
+    const sheet = this.sheet();
+    return [
+      coreStat('Evasion', sheet.evasion),
+      coreStat('Hit Points', sheet.hitPointMax),
+      coreStat('Hope', sheet.hopeMax, max => `${sheet.hopeMarked} / ${max}`),
+      coreStat('Stress', sheet.stressMax, max => `${sheet.stressMarked} / ${max}`),
+      coreStat('Armor Score', sheet.armorScore),
+      coreStat('Major Threshold', sheet.majorDamageThreshold, total => `${total}+`),
+      coreStat('Severe Threshold', sheet.severeDamageThreshold, total => `${total}+`),
+    ];
   });
 
   readonly completedExperiences = computed(() =>
@@ -96,8 +108,8 @@ export class ReviewSection {
     return value >= 0 ? `+${value}` : `${value}`;
   }
 
-  formatCompanionRange(range: string): string {
-    return range.replace(/_/g, ' ').toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase());
+  formatEnumLabel(value: string): string {
+    return value.replace(/_/g, ' ').toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase());
   }
 
   formatCompanionDice(dice: string): string {

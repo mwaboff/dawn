@@ -164,7 +164,12 @@
   transition: border-color 0.15s, box-shadow 0.15s;
 }
 
-.forge-feature:hover {
+.forge-feature:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.forge-feature:hover:not(:disabled) {
   border-color: var(--color-gold, #d4a056);
 }
 

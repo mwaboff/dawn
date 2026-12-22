@@ -1,4 +1,4 @@
-import { Component, ChangeDetectionStrategy, inject, input, output } from '@angular/core';
+import { Component, ChangeDetectionStrategy, effect, inject, input, output } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
@@ -17,6 +17,8 @@ export class CharacterForm {
 
   readonly selections = input<CharacterSelections>({});
 
+  readonly locked = input<boolean>(false);
+
   readonly nameChanged = output<string>();
   readonly pronounsChanged = output<string>();
 
@@ -26,6 +28,14 @@ export class CharacterForm {
   });
 
   constructor() {
+    effect(() => {
+      if (this.locked()) {
+        this.characterForm.disable({ emitEvent: false });
+      } else {
+        this.characterForm.enable({ emitEvent: false });
+      }
+    });
+
     this.characterForm.controls.name.valueChanges
       .pipe(takeUntilDestroyed())
       .subscribe(name => this.nameChanged.emit(name));

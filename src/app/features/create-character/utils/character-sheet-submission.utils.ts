@@ -38,6 +38,6 @@ export function toCreateCharacterSheetRequest(data: CharacterSheetData): CreateC
     vaultDomainCardIds: data.vaultDomainCardIds,
     inventoryWeapons: data.inventoryWeapons,
     inventoryArmors: data.inventoryArmors,
-    inventoryItems: [],
+    inventoryItems: data.inventoryItems,
   };
 }
