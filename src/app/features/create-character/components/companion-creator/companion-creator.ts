@@ -15,6 +15,7 @@ import {
   COMPANION_FORM_SCHEMA,
 } from '../../../character-sheet/components/companion-panel/components/companion-form-modal/companion-form.schema';
 import { CompanionDraft } from '../../models/companion-draft.model';
+import { companionStillNeeds } from '../../utils/companion-draft.utils';
 import { FlowStep, provideFlowStep } from '../../../../shared/models/flow-step.model';
 
 /**
@@ -38,10 +39,9 @@ import { FlowStep, provideFlowStep } from '../../../../shared/models/flow-step.m
  * The emitted draft is NOT gated on form validity -- an incomplete draft (e.g. name typed but
  * attack name still blank) is emitted as-is so navigating away and back (which destroys and
  * recreates this component, per the wizard's `@switch`) can restore it via `initialDraft` without
- * losing partially-entered work. `isCompanionDraftReady` (`utils/companion-draft.utils.ts`) is
- * what decides at submit/review time whether a draft is complete enough to actually create --
- * including that BOTH Experience names are filled in, so a companion is never silently created
- * with zero (or one) Experience.
+ * losing partially-entered work. While the box is ticked the step stays open until
+ * `isCompanionDraftReady` (`utils/companion-draft.utils.ts`) accepts the draft, and `missing` says
+ * what it still needs. Otherwise a half-finished companion would be dropped without a word.
  */
 @Component({
   selector: 'app-companion-creator',
@@ -57,9 +57,14 @@ export class CompanionCreator implements OnInit, FlowStep {
   readonly initialDraft = input<CompanionDraft | null>(null);
   readonly draftChanged = output<CompanionDraft | null>();
   /** The page hands the live draft back in, so this follows every edit. */
-  readonly missing = computed(() =>
-    this.initialDraft()?.hasInvalidValues ? 'Fix the companion values that show an error to continue.' : null,
-  );
+  readonly missing = computed(() => {
+    const draft = this.initialDraft();
+    if (!draft) return null;
+    if (draft.hasInvalidValues) return 'Fix the companion values that show an error to continue.';
+
+    const need = companionStillNeeds(draft);
+    return need && `Give your companion ${need}, or untick "Bring a companion" to continue.`;
+  });
 
   readonly schema = COMPANION_FORM_SCHEMA;
   readonly wantsCompanion = signal(false);

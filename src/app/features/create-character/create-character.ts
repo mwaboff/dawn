@@ -534,9 +534,10 @@ export class CreateCharacter implements OnInit {
     this.updateCompanionStep();
   }
 
-  /** The step is skippable, so visiting it is enough unless a value in it could not be saved. */
+  /** Skipping is fine, so without a draft a visit is enough. A started companion has to be finished. */
   private updateCompanionStep(): void {
-    this.setStepComplete('companion', !this.companionDraft()?.hasInvalidValues);
+    const draft = this.companionDraft();
+    this.setStepComplete('companion', !draft || (isCompanionDraftReady(draft) && !draft.hasInvalidValues));
   }
 
   onDomainCardsSelected(cards: CardData[]): void {

@@ -1370,7 +1370,7 @@ describe('CreateCharacter', () => {
       experiences,
     });
 
-    /** Visiting the (skippable) companion tab marks it complete regardless of the draft, so
+    /** Visiting the (skippable) companion tab completes it unless a companion is half-finished, so
      * later tabs stay reachable -- mirrors visiting starting-weapon/starting-armor. */
     function completeToReview(): void {
       component.onTabSelected('companion');
@@ -1407,7 +1407,32 @@ describe('CreateCharacter', () => {
       expect(component.tabs().map(t => t.id)).toContain('companion');
     });
 
-    it('marks the companion step complete on visit regardless of whether a draft exists', () => {
+    it.each([
+      ['no attack name', () => companionDraft('')],
+      ['only one named Experience', () => companionDraft('Bite', [{ name: 'Tracker', modifier: 2 }, { name: '', modifier: 2 }])],
+    ])('keeps the step open for a companion with %s, until it is finished or unticked', (_, unfinished) => {
+      selectBeastboundSubclass();
+      component.onTabSelected('companion');
+      component.onCompanionDraftChanged(unfinished());
+
+      expect(component.completedSteps().has('companion')).toBe(false);
+      component.onTabSelected('ancestry');
+      expect(component.activeTab()).toBe('companion');
+
+      component.onCompanionDraftChanged(companionDraft());
+      expect(component.completedSteps().has('companion')).toBe(true);
+
+      component.onCompanionDraftChanged(unfinished());
+      expect(component.completedSteps().has('companion')).toBe(false);
+
+      component.onCompanionDraftChanged(null);
+      expect(component.completedSteps().has('companion')).toBe(true);
+      component.onTabSelected('ancestry');
+      flushAncestryCards();
+      expect(component.activeTab()).toBe('ancestry');
+    });
+
+    it('marks the companion step complete on visit when the player skips it', () => {
       selectBeastboundSubclass();
 
       component.onTabSelected('companion');
@@ -1464,10 +1489,10 @@ describe('CreateCharacter', () => {
 
     it('does not create a companion when only one starting experience is named', () => {
       selectBeastboundSubclass();
+      completeToReview();
       component.onCompanionDraftChanged(
         companionDraft('Bite', [{ name: 'Tracker', modifier: 2 }, { name: '', modifier: 2 }]),
       );
-      completeToReview();
 
       submit();
 
@@ -1479,8 +1504,8 @@ describe('CreateCharacter', () => {
 
     it('does not create a companion when the draft is missing its required attack name', () => {
       selectBeastboundSubclass();
-      component.onCompanionDraftChanged(companionDraft(''));
       completeToReview();
+      component.onCompanionDraftChanged(companionDraft(''));
 
       submit();
 

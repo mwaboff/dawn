@@ -243,6 +243,50 @@ describe('CompanionCreator', () => {
     setInput('evasion', '50');
     host.initialDraft.set(host.lastDraft!);
     fixture.detectChanges();
+    expect(creator.missing()).not.toContain('show an error');
+  });
+
+  it('says what an unfinished companion still needs, in the step itself, until it is finished or unticked', () => {
+    const creator = fixture.debugElement.children[0].componentInstance as CompanionCreator;
+    const handBack = () => {
+      host.initialDraft.set(host.lastDraft!);
+      fixture.detectChanges();
+    };
+    const status = () => el.querySelector('.companion-step__status')!.textContent;
+    const nameExperience = (index: number, name: string) => {
+      const input = el.querySelectorAll<HTMLInputElement>('.companion-experience-row input')[index];
+      input.value = name;
+      input.dispatchEvent(new Event('input'));
+      handBack();
+    };
+    expect(creator.missing()).toBeNull();
+
+    toggleOn();
+    handBack();
+    expect(status()).toBe('Give your companion a name, or untick "Bring a companion" to continue.');
+
+    setInput('name', 'Rufus');
+    handBack();
+    expect(status()).toBe('Give your companion an attack name, or untick "Bring a companion" to continue.');
+
+    setInput('attackName', 'Bite');
+    handBack();
+    expect(status()).toBe('Give your companion two Experiences, or untick "Bring a companion" to continue.');
+
+    nameExperience(0, 'Tracker');
+    expect(status()).toBe('Give your companion a second Experience, or untick "Bring a companion" to continue.');
+
+    nameExperience(1, 'Loyal Guardian');
+    expect(creator.missing()).toBeNull();
+    expect(status()).toBe('');
+
+    nameExperience(1, '');
+    expect(creator.missing()).not.toBeNull();
+
+    const checkbox = el.querySelector<HTMLInputElement>('.companion-toggle input[type="checkbox"]')!;
+    checkbox.checked = false;
+    checkbox.dispatchEvent(new Event('change'));
+    handBack();
     expect(creator.missing()).toBeNull();
   });
 });

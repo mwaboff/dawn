@@ -44,6 +44,16 @@
   color: var(--flow-ink-soft, #7a5c46);
 }
 
+/* Holds its line when empty, so the form does not jump while the player types. */
+.companion-step__status {
+  min-height: 1.5rem;
+  margin: 0;
+  font-family: var(--font-body);
+  font-size: var(--text-sm, 0.875rem);
+  font-style: italic;
+  color: var(--flow-ink, var(--color-wood));
+}
+
 .companion-step__empty {
   font-family: var(--font-body);
   font-size: var(--text-sm, 0.875rem);
