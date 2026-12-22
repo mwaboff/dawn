@@ -1,4 +1,4 @@
-<div class="trait-selector">
+<div class="trait-selector" [class.trait-selector--beta]="cardFormat() === 'beta'">
   <div class="stepper-grid">
     @for (trait of traits; track trait.key) {
       <div class="stepper-card" [class.stepper-card--assigned]="getAssignment(trait.key) !== null">
@@ -10,7 +10,7 @@
           (change)="onSelectChange($event, trait.key)"
         >
           <option value="" [selected]="getAssignment(trait.key) === null">Choose...</option>
-          @for (val of getSelectableValues(trait.key); track $index) {
+          @for (val of getSelectableValues(trait.key); track val) {
             <option [value]="val" [selected]="getAssignment(trait.key) === val">{{ formatValue(val) }}</option>
           }
         </select>

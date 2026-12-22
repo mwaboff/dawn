@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { TraitSelector } from './trait-selector';
+import { FLOW_STEP } from '../../../../shared/models/flow-step.model';
 import { SUGGESTED_TRAITS, TRAITS } from '../../models/trait.model';
 
 describe('TraitSelector', () => {
@@ -100,8 +101,8 @@ describe('TraitSelector', () => {
   });
 
   describe('getSelectableValues', () => {
-    it('should return all pool values when nothing is assigned', () => {
-      expect(component.getSelectableValues('agility')).toEqual([2, 1, 1, 0, 0, -1]);
+    it('should return each pool value once when nothing is assigned', () => {
+      expect(component.getSelectableValues('agility')).toEqual([2, 1, 0, -1]);
     });
 
     it('should include current assignment in selectable values', () => {
@@ -126,7 +127,7 @@ describe('TraitSelector', () => {
     it('should restore all pool values after clearing', () => {
       assignViaSelect('agility', '2');
       component.clearAll();
-      expect(component.getSelectableValues('agility')).toEqual([2, 1, 1, 0, 0, -1]);
+      expect(component.getSelectableValues('agility')).toEqual([2, 1, 0, -1]);
     });
   });
 
@@ -147,6 +148,25 @@ describe('TraitSelector', () => {
       assignAllTraits();
       assignViaSelect('agility', '');
       expect(component.isComplete()).toBe(false);
+    });
+  });
+
+  describe('missing', () => {
+    const missing = () => fixture.debugElement.injector.get(FLOW_STEP).missing();
+
+    it('counts the traits still without a value', () => {
+      expect(missing()).toBe('Give all 6 traits a value to continue.');
+
+      assignViaSelect('agility', '2');
+      expect(missing()).toBe('Give the other 5 traits a value to continue.');
+    });
+
+    it('names the last trait, then clears', () => {
+      assignAllTraits();
+      expect(missing()).toBeNull();
+
+      assignViaSelect('presence', '');
+      expect(missing()).toBe('Give Presence a value to continue.');
     });
   });
 
@@ -209,6 +229,15 @@ describe('TraitSelector', () => {
   });
 
   describe('rendering', () => {
+    it('should use the sheet badge look in beta only', () => {
+      const el = fixture.nativeElement as HTMLElement;
+      expect(el.querySelector('.trait-selector--beta')).toBeNull();
+
+      fixture.componentRef.setInput('cardFormat', 'beta');
+      fixture.detectChanges();
+      expect(el.querySelector('.trait-selector--beta')).toBeTruthy();
+    });
+
     it('should render the stepper grid', () => {
       const el = fixture.nativeElement as HTMLElement;
       expect(el.querySelector('.stepper-grid')).toBeTruthy();
@@ -279,6 +308,34 @@ describe('TraitSelector', () => {
       fixture.detectChanges();
       const agility = el.querySelector<HTMLSelectElement>('.stepper-select');
       expect(agility?.value).toBe('-1');
+    });
+
+    describe('each menu against its number', () => {
+      const select = (index: number) =>
+        (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLSelectElement>('.stepper-select')[index];
+      const values = () => TRAITS.map((_, i) => select(i).value);
+
+      function pick(index: number, value: string): void {
+        select(index).value = value;
+        select(index).dispatchEvent(new Event('change'));
+        fixture.detectChanges();
+      }
+
+      it('should agree after two traits take the same value', () => {
+        pick(1, '1');
+        pick(2, '1');
+
+        expect(values()).toEqual(['', '1', '1', '', '', '']);
+      });
+
+      it('should agree after every assignment, and after clearing one of a pair', () => {
+        ['0', '1', '1', '2', '0', '-1'].forEach((value, i) => pick(i, value));
+        expect(values()).toEqual(['0', '1', '1', '2', '0', '-1']);
+
+        pick(1, '');
+        expect(component.getAssignment('strength')).toBeNull();
+        expect(values()).toEqual(['0', '', '1', '2', '0', '-1']);
+      });
     });
 
     it('should show complete badge when all traits assigned', () => {

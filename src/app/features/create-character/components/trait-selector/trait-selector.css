@@ -128,3 +128,56 @@
 @media (max-width: 640px) {
   .stepper-grid { grid-template-columns: repeat(2, 1fr); }
 }
+
+/* The sheet's trait badge, with its menu as the bottom edge of the same tile. The order puts the
+   actions above the menu, as on the sheet, without moving them in classic. */
+.trait-selector--beta .stepper-grid {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+.trait-selector--beta .stepper-card {
+  gap: var(--space-1);
+  padding: var(--space-3) 0 0;
+  background: color-mix(in srgb, var(--color-accent) 5%, transparent);
+  border-color: var(--flow-control-border);
+  border-radius: 4px;
+}
+
+.trait-selector--beta .stepper-name {
+  color: var(--flow-accent-ink);
+}
+
+.trait-selector--beta .stepper-value {
+  min-height: 2.25rem;
+  font-size: 1.5rem;
+  color: var(--flow-ink);
+}
+
+.trait-selector--beta .stepper-value:empty {
+  width: 2.25rem;
+}
+
+.trait-selector--beta .stepper-actions {
+  flex: 1;
+  padding: 0 var(--space-2);
+}
+
+.trait-selector--beta .stepper-select {
+  order: 1;
+  text-align-last: center;
+  min-height: 2.75rem;
+  border-width: 1px 0 0;
+  border-radius: 0 0 3px 3px;
+}
+
+@media (max-width: 768px) {
+  .trait-selector--beta .stepper-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .trait-selector--beta .stepper-name {
+    font-size: var(--text-xs);
+    letter-spacing: 0.05em;
+  }
+}

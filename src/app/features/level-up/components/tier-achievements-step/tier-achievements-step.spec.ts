@@ -4,6 +4,7 @@ import { By } from '@angular/platform-browser';
 
 import { CompanionExperienceTarget, TierAchievementsStep } from './tier-achievements-step';
 import { CompanionExperienceGrant } from '../../models/level-up-api.model';
+import { PreferencesService } from '../../../../core/services/preferences.service';
 
 @Component({
   template: `
@@ -58,7 +59,16 @@ describe('TierAchievementsStep', () => {
     expect(el).toBeTruthy();
   });
 
-  it('should render tier info in the banner', () => {
+  it('should leave the tier to the page header in beta', () => {
+    TestBed.inject(PreferencesService).setSheetLayout('beta');
+    hostFixture.detectChanges();
+
+    expect((hostFixture.nativeElement as HTMLElement).querySelector('.info-banner')).toBeNull();
+  });
+
+  it('should render tier info in the banner in classic', () => {
+    TestBed.inject(PreferencesService).setSheetLayout('classic');
+    hostFixture.detectChanges();
     const compiled = hostFixture.nativeElement as HTMLElement;
     const title = compiled.querySelector('.info-banner__title');
     const subtitle = compiled.querySelector('.info-banner__subtitle');

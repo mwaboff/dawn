@@ -1,9 +1,11 @@
 import { Component, signal, computed, ChangeDetectionStrategy, inject, OnInit, viewChild } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { Router } from '@angular/router';
 import { switchMap, of, map, tap, Observable } from 'rxjs';
 
 import { StepNav } from '../../shared/components/step-nav/step-nav';
 import { FlowFooter } from '../../shared/components/flow-footer/flow-footer';
+import { FlowHeader } from '../../shared/components/flow-header/flow-header';
 import { blockedReason, flowPosition } from '../../shared/utils/flow-steps.utils';
 import { CharacterForm } from './components/character-form/character-form';
 import { SubclassPathSelector } from '../../shared/components/subclass-path-selector/subclass-path-selector';
@@ -23,6 +25,7 @@ import { AncestryService } from '../../shared/services/ancestry.service';
 import { CommunityService } from '../../shared/services/community.service';
 import { DomainService } from '../../shared/services/domain.service';
 import { MartialStanceService } from '../../shared/services/martial-stance.service';
+import { OpenCutCard } from '../../shared/directives/open-cut-card.directive';
 import { PreferencesService } from '../../core/services/preferences.service';
 import { mapMartialStanceToCardData } from '../../shared/mappers/martial-stance.mapper';
 import { hasMartialStances } from '../character-sheet/utils/martial-stance-access.utils';
@@ -47,6 +50,7 @@ import { assembleCharacterSheet } from './utils/character-sheet-assembler.utils'
 import { toCreateCharacterSheetRequest } from './utils/character-sheet-submission.utils';
 import { isCompanionDraftReady } from './utils/companion-draft.utils';
 import { submitLabel } from './utils/submit-label.utils';
+import { startingHeaderClasses, startingHeaderStats } from './utils/starting-header.utils';
 import { cardStepPrompt } from './utils/card-step-prompt.utils';
 import { StartingItem, areStartingItemsChosen, collectStartingItems, splitClassItems } from './utils/starting-items.utils';
 import { StartingItemLootService } from './services/starting-item-loot.service';
@@ -72,7 +76,7 @@ function namedExperiences(experiences: Experience[]): { description: string; mod
 
 @Component({
   selector: 'app-create-character',
-  imports: [StepNav, FlowFooter, CharacterForm, SubclassPathSelector, CardSelectionGrid, EntitySelectionGrid, CardSurfaceDirective, CardSkeleton, EntitySkeleton, CardError, AncestrySelector, MartialStanceSelector, TraitSelector, WeaponSection, ArmorSection, ExperienceSelector, ExperienceBonusAllocator, StartingItems, ReviewSection, CompanionCreator],
+  imports: [OpenCutCard, NgTemplateOutlet, FlowHeader, StepNav, FlowFooter, CharacterForm, SubclassPathSelector, CardSelectionGrid, EntitySelectionGrid, CardSurfaceDirective, CardSkeleton, EntitySkeleton, CardError, AncestrySelector, MartialStanceSelector, TraitSelector, WeaponSection, ArmorSection, ExperienceSelector, ExperienceBonusAllocator, StartingItems, ReviewSection, CompanionCreator],
   templateUrl: './create-character.html',
   styleUrl: './create-character.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -266,8 +270,33 @@ export class CreateCharacter implements OnInit {
     if (this.completedSteps().has(this.activeTab())) return null;
     return cardStepPrompt(this.activeTab(), this.selectedDomainCards().length, this.domainCardMaxSelections());
   });
-  readonly footerText = computed(() => blockedReason(this.position(), this.missingText()));
+  /** Beta asks for a name on Review instead of letting the server refuse a blank one. Not once the
+   * character exists: the name is locked by then, and only the remaining details are left to save. */
+  readonly nameMissing = computed(() =>
+    this.activeTab() === 'review' && this.createdSheetId() === null && this.characterName().trim() === '',
+  );
+  readonly footerText = computed(() =>
+    blockedReason(this.position(), this.missingText())
+      ?? (this.nameMissing() ? 'Give your character a name to create it.' : null),
+  );
+  private readonly characterForm = viewChild(CharacterForm);
   readonly submitLabel = computed(() => submitLabel(this.submitting(), this.createdSheetId()));
+
+  readonly headerStats = computed(() => startingHeaderStats({
+    classCard: this.selectedClassCard(),
+    subclassCard: this.selectedSubclassCard(),
+    ancestryCard: this.selectedAncestryCard(),
+    communityCard: this.selectedCommunityCard(),
+    traits: this.traitAssignments(),
+    primaryWeapon: this.selectedPrimaryWeapon(),
+    secondaryWeapon: this.selectedSecondaryWeapon(),
+    armor: this.selectedArmor(),
+    armorSettled: this.completedSteps().has('starting-armor'),
+  }));
+  readonly headerClasses = computed(() => startingHeaderClasses(this.selectedClassCard(), this.selectedSubclassCard()));
+  readonly headerLineage = computed(() =>
+    [this.selectedAncestryCard()?.name, this.selectedCommunityCard()?.name].filter(Boolean).join(', '),
+  );
 
   readonly characterSelections = computed<CharacterSelections>(() => {
     const cards = this.selectedCards();
@@ -586,6 +615,10 @@ export class CreateCharacter implements OnInit {
     const secondary = this.selectedSecondaryWeapon();
     if (secondary) weapons.push(secondary.name);
     return weapons.join(' + ');
+  }
+
+  goToName(): void {
+    this.characterForm()?.focusName();
   }
 
   onCharacterNameChanged(name: string): void {

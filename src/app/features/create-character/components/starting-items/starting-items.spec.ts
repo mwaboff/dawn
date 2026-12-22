@@ -1,13 +1,14 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { StartingItems } from './starting-items';
+import { FLOW_STEP } from '../../../../shared/models/flow-step.model';
 import { STARTING_POTIONS, StartingItem } from '../../utils/starting-items.utils';
 
 describe('StartingItems', () => {
   let fixture: ComponentFixture<StartingItems>;
   let el: HTMLElement;
 
-  function render(inputs: { potion?: StartingItem; classItem?: string; classItemOptions?: string[] } = {}): void {
+  function render(inputs: { potion?: StartingItem; classItem?: string; classItemOptions?: string[]; cardFormat?: 'beta' } = {}): void {
     fixture = TestBed.createComponent(StartingItems);
     Object.entries(inputs).forEach(([name, value]) => fixture.componentRef.setInput(name, value));
     fixture.detectChanges();
@@ -58,5 +59,25 @@ describe('StartingItems', () => {
 
     expect(el.querySelectorAll('fieldset').length).toBe(1);
     expect(status()).toBe('Choose a potion to continue.');
+  });
+
+  it('tells the page the same sentence it prints', () => {
+    render({ potion: STARTING_POTIONS[0], classItemOptions: ['A red hat', 'A blue scarf'] });
+
+    const step = fixture.debugElement.injector.get(FLOW_STEP);
+    expect(step.missing()).toBe('Choose a class item to continue.');
+    expect(el.querySelector('.flow-missing')!.textContent).toBe(step.missing());
+
+    fixture.componentRef.setInput('classItem', 'A red hat');
+    expect(step.missing()).toBeNull();
+  });
+
+  it('is a sheet panel in beta only', () => {
+    render();
+    expect(el.querySelector('.panel')).toBeNull();
+
+    render({ cardFormat: 'beta', classItemOptions: ['A red hat', 'A blue scarf'] });
+    expect(el.querySelector('.panel .panel__title')!.textContent).toBe('Starting items');
+    expect(el.querySelectorAll('input[type="radio"]').length).toBe(4);
   });
 });

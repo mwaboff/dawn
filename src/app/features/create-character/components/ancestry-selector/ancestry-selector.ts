@@ -1,10 +1,13 @@
-import { Component, ChangeDetectionStrategy, OnInit, input, output, signal, computed } from '@angular/core';
+import {
+  Component, ChangeDetectionStrategy, ElementRef, Injector, OnInit, afterNextRender, inject, input, output, signal, computed, viewChild,
+} from '@angular/core';
 import { CardSelectionGrid } from '../../../../shared/components/card-selection-grid/card-selection-grid';
 import { EntitySelectionGrid } from '../../../../shared/components/entity-selection-grid/entity-selection-grid';
 import { CardSurfaceDirective } from '../../../../shared/directives/card-surface.directive';
 import { FormatTextPipe } from '../../../../shared/pipes/format-text.pipe';
 import { CardData, CardFeature } from '../../../../shared/components/daggerheart-card/daggerheart-card.model';
 import { AncestryFeatureResponse } from '../../../../shared/models/ancestry-api.model';
+import { FlowStep, provideFlowStep } from '../../../../shared/models/flow-step.model';
 import { featureSlot, hasFeatureSlots, orderedFeatures } from '../../utils/ancestry-feature-slot.utils';
 
 export interface MixedAncestrySelection {
@@ -23,8 +26,12 @@ export interface MixedAncestrySelection {
   templateUrl: './ancestry-selector.html',
   styleUrl: './ancestry-selector.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  providers: [provideFlowStep(() => AncestrySelector)],
 })
-export class AncestrySelector implements OnInit {
+export class AncestrySelector implements OnInit, FlowStep {
+  private readonly injector = inject(Injector);
+  private readonly backLink = viewChild<ElementRef<HTMLElement>>('backLink');
+
   readonly cards = input.required<CardData[]>();
   readonly loading = input<boolean>(false);
   readonly error = input<boolean>(false);
@@ -39,6 +46,7 @@ export class AncestrySelector implements OnInit {
   readonly mixedAncestrySelected = output<MixedAncestrySelection>();
   readonly ancestryDeselected = output<void>();
 
+  readonly isBeta = computed(() => this.cardFormat() === 'beta');
   readonly mode = signal<'single' | 'mixed'>('single');
   readonly mixedStep = signal<'pick-ancestries' | 'pick-features'>('pick-ancestries');
   readonly selectedAncestries = signal<CardData[]>([]);
@@ -51,10 +59,26 @@ export class AncestrySelector implements OnInit {
     return a.length === 2 ? `${a[0].name} / ${a[1].name}` : '';
   });
 
+  readonly missing = computed<string | null>(() => {
+    if (this.selectedCard()) return null;
+    if (this.mode() === 'single') return 'Choose an ancestry to continue.';
+
+    const ancestries = this.selectedAncestries();
+    if (ancestries.length === 0) return 'Choose 2 ancestries to continue.';
+    if (ancestries.length === 1) return 'Choose 1 more ancestry to continue.';
+    if (this.mixedStep() === 'pick-ancestries') return 'Choose features to continue.';
+
+    const features = this.selectedFeaturesMap();
+    if (features.size === 0) return 'Choose a feature from each ancestry to continue.';
+    const without = ancestries.find(ancestry => !features.has(ancestry.id));
+    return without ? `Choose a feature from ${without.name} to continue.` : 'Select "Use this ancestry" to continue.';
+  });
+
   /** The first/second restriction only means something when both ancestries have those positions. */
   readonly hasSlotRestriction = computed(() => this.selectedAncestries().every(hasFeatureSlots));
 
   readonly featuresOf = orderedFeatures;
+  readonly slotOf = featureSlot;
 
   ngOnInit(): void {
     const mix = this.forgedMix();
@@ -96,6 +120,11 @@ export class AncestrySelector implements OnInit {
 
   proceedToFeatures(): void {
     this.mixedStep.set('pick-features');
+    // The button just used is gone and the page is now far shorter, so without this the player
+    // lands at the bottom of the features with nothing focused.
+    if (this.isBeta()) {
+      afterNextRender(() => this.backLink()?.nativeElement.focus(), { injector: this.injector });
+    }
   }
 
   backToAncestries(): void {
@@ -109,15 +138,20 @@ export class AncestrySelector implements OnInit {
     return selected?.name === feature.name;
   }
 
-  /** True when the other ancestry already supplies the feature in this position. */
-  isFeatureBlocked(ancestry: CardData, feature: CardFeature): boolean {
+  /** Why a feature cannot be chosen: the other ancestry already supplies the one in this position. */
+  blockedReason(ancestry: CardData, feature: CardFeature): string | null {
     const slot = featureSlot(ancestry, feature);
-    if (slot === null) return false;
+    if (slot === null) return null;
 
-    return this.selectedAncestries().some(other => {
+    const supplier = this.selectedAncestries().find(other => {
       const picked = this.selectedFeaturesMap().get(other.id);
       return other.id !== ancestry.id && picked !== undefined && featureSlot(other, picked) === slot;
     });
+    return supplier ? `${supplier.name} already gives its ${slot} feature.` : null;
+  }
+
+  onFeatureClicked(ancestry: CardData, feature: CardFeature): void {
+    if (this.blockedReason(ancestry, feature) === null) this.toggleFeature(ancestry.id, feature);
   }
 
   toggleFeature(ancestryId: number, feature: CardFeature): void {
@@ -129,6 +163,11 @@ export class AncestrySelector implements OnInit {
     }
     this.selectedFeaturesMap.set(current);
     this.discardForgedMix();
+  }
+
+  /** The button stays in place once used, so a keyboard user keeps their position. */
+  useMix(): void {
+    if (!this.forgedMix()) this.confirmMixedSelection();
   }
 
   confirmMixedSelection(): void {

@@ -196,6 +196,13 @@ describe('CharacterForm', () => {
       expect(summary).toBeTruthy();
     });
 
+    it('should leave the summary to the page header in beta', () => {
+      fixture.componentRef.setInput('layout', 'beta');
+      fixture.detectChanges();
+
+      expect((fixture.nativeElement as HTMLElement).querySelector('app-selections-summary')).toBeNull();
+    });
+
     it('should pass selections input to child component', () => {
       fixture.componentRef.setInput('selections', { class: 'Warrior' });
       fixture.detectChanges();

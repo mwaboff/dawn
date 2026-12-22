@@ -1,4 +1,14 @@
-<div class="create-character-container" [class.flow--sheet]="isBeta()">
+<ng-template #characterForm>
+  <app-character-form
+    [layout]="sheetLayout()"
+    [selections]="characterSelections()"
+    [locked]="stepsLocked()"
+    (nameChanged)="onCharacterNameChanged($event)"
+    (pronounsChanged)="onCharacterPronounsChanged($event)"
+  />
+</ng-template>
+
+<div class="create-character-container" [class.flow--sheet]="isBeta()" appOpenCutCard>
   @if (!isBeta()) {
     <div class="grain-overlay page-grain" aria-hidden="true"></div>
   }
@@ -6,12 +16,18 @@
   <div class="content-area page-shell" [class.page-shell--page]="isBeta()">
     <h1 class="sr-only">Create a Character</h1>
     <div [class.parchment-container]="!isBeta()">
-      <app-character-form
-        [selections]="characterSelections()"
-        [locked]="stepsLocked()"
-        (nameChanged)="onCharacterNameChanged($event)"
-        (pronounsChanged)="onCharacterPronounsChanged($event)"
-      />
+      @if (isBeta()) {
+        <app-flow-header
+          [level]="{ value: 1 }"
+          [stats]="headerStats()"
+          [classes]="headerClasses()"
+          [lineage]="headerLineage()"
+        >
+          <ng-container [ngTemplateOutlet]="characterForm" />
+        </app-flow-header>
+      } @else {
+        <ng-container [ngTemplateOutlet]="characterForm" />
+      }
 
       <app-step-nav
         ariaLabel="Character creation steps"
@@ -139,6 +155,7 @@
           }
           @case ('traits') {
             <app-trait-selector
+              [cardFormat]="sheetLayout()"
               [initialAssignments]="traitAssignments()"
               [selectedClassName]="selectedClassCard()?.name ?? null"
               (traitsChanged)="onTraitsChanged($event)"
@@ -158,13 +175,13 @@
           @case ('starting-armor') {
             <div class="equipment-vault">
               <app-starting-items
+                [cardFormat]="sheetLayout()"
                 [potion]="startingPotion()"
                 [classItem]="startingClassItem()"
                 [classItemOptions]="classItemOptions()"
                 (potionSelected)="onStartingPotionSelected($event)"
                 (classItemSelected)="onStartingClassItemSelected($event)"
               />
-              <h3 class="equipment-vault__title">Armor</h3>
               <app-armor-section
                 [cardFormat]="sheetLayout()"
                 [initialArmor]="selectedArmor()"
@@ -249,6 +266,8 @@
           [nextLabel]="position().next?.label"
           [submitLabel]="submitLabel()"
           [missing]="footerText()"
+          [fixLabel]="nameMissing() ? 'Go to the name' : null"
+          (fix)="goToName()"
           [locked]="stepsLocked()"
           [busy]="submitting()"
           (previous)="onTabSelected(position().previous!.id)"
