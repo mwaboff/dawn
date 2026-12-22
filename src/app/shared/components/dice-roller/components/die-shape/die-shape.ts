@@ -26,7 +26,7 @@ const SILHOUETTES: Readonly<Record<DiceType, Silhouette>> = {
 };
 
 /**
- * A die drawn as its silhouette, with its size ("d8") on its face.
+ * A die drawn as its silhouette, with its size ("d8") on its face, or the number it rolled.
  *
  * Decorative: callers say what the die means in text. They also size it, by giving
  * `<app-die-shape>` a width in their own stylesheet.
@@ -39,6 +39,8 @@ const SILHOUETTES: Readonly<Record<DiceType, Silhouette>> = {
 })
 export class DieShape {
   readonly type = input.required<DiceType>();
+  /** The rolled number. Null leaves the face blank, for a die still rolling. */
+  readonly value = input<number | null>();
 
   protected readonly silhouette = computed(() => SILHOUETTES[this.type()]);
 }

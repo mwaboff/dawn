@@ -93,7 +93,8 @@
         <output class="ts-result-panel" [attr.aria-live]="isRolling() ? 'off' : 'polite'" aria-atomic="true">
           @if (recent()) {
             <div class="ts-result-total">{{ isRolling() ? displayTotal() : recent()!.total }}</div>
-            @if (!isRolling() && recent()!.duality) {
+            <app-roll-details [result]="recent()!" [rolling]="isRolling()" />
+            @if (!isRolling() && recent()!.duality?.outcome) {
               <div class="ts-result-outcome"
                 [class.ts-outcome--hope]="recent()!.duality!.outcome === 'hope'"
                 [class.ts-outcome--fear]="recent()!.duality!.outcome === 'fear'"
@@ -129,7 +130,7 @@
                   }
                   <div class="ts-history-main">
                     <span class="ts-history-dice">
-                      {{ historyDiceStr(entry) }} = <strong>{{ masked ? displayTotal() : entry.total }}</strong>
+                      {{ historyDiceStr(entry) }}{{ entry.takeHighest ? ', highest' : ' =' }} <strong>{{ masked ? displayTotal() : entry.total }}</strong>
                     </span>
                     <span class="ts-history-badges">
                       @for (mod of entry.modifiers; track mod.label) {
@@ -144,12 +145,18 @@
                           [attr.aria-label]="entry.advantage === 'advantage' ? 'Advantage' : 'Disadvantage'"
                         >{{ entry.advantage === 'advantage' ? 'A' : 'D' }}</span>
                       }
-                      @if (entry.duality && !masked) {
+                      @if (entry.damageType) {
+                        <span class="ts-badge ts-badge--note">{{ entry.damageType.toLowerCase() }} damage</span>
+                      }
+                      @if (entry.reaction) {
+                        <span class="ts-badge ts-badge--note">reaction</span>
+                      }
+                      @if (!masked && entry.duality?.outcome; as outcome) {
                         <span class="ts-history-outcome"
-                          [class.ts-outcome--hope]="entry.duality.outcome === 'hope'"
-                          [class.ts-outcome--fear]="entry.duality.outcome === 'fear'"
-                          [class.ts-outcome--crit]="entry.duality.outcome === 'crit'"
-                        >{{ entry.duality.outcome === 'crit' ? 'CRIT!' : entry.duality.outcome === 'hope' ? 'Hope' : 'Fear' }}</span>
+                          [class.ts-outcome--hope]="outcome === 'hope'"
+                          [class.ts-outcome--fear]="outcome === 'fear'"
+                          [class.ts-outcome--crit]="outcome === 'crit'"
+                        >{{ outcome === 'crit' ? 'CRIT!' : outcome === 'hope' ? 'Hope' : 'Fear' }}</span>
                       }
                     </span>
                   </div>

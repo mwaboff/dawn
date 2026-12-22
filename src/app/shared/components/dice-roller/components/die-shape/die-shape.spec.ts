@@ -17,6 +17,22 @@ describe('DieShape', () => {
     expect(fixture.nativeElement.querySelector('text').textContent).toBe('d8');
   });
 
+  it('shows the rolled number instead of the size', () => {
+    fixture.componentRef.setInput('type', 'd8');
+    fixture.componentRef.setInput('value', 5);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('text').textContent).toBe('5');
+  });
+
+  it('leaves the face blank for a null value', () => {
+    fixture.componentRef.setInput('type', 'd8');
+    fixture.componentRef.setInput('value', null);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('text').textContent).toBe('');
+  });
+
   it('draws a different silhouette for every die size', () => {
     const paths = DICE_TYPES.map(type => {
       fixture.componentRef.setInput('type', type);

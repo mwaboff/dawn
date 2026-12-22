@@ -22,10 +22,11 @@ import {
 } from '../../models/dice-roller.model';
 import { rollRange } from '../../utils/dice-roll.utils';
 import { DieShape } from './components/die-shape/die-shape';
+import { RollDetails } from './components/roll-details/roll-details';
 
 @Component({
   selector: 'app-dice-roller',
-  imports: [DieShape],
+  imports: [DieShape, RollDetails],
   templateUrl: './dice-roller.html',
   styleUrl: './dice-roller.css',
   changeDetection: ChangeDetectionStrategy.OnPush,

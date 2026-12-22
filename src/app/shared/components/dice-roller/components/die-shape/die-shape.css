@@ -2,6 +2,8 @@
 
 svg { display: block; width: 100%; }
 
-path { fill: #f7eccd; stroke: #2b1a0c; stroke-width: 1.25; }
+path { fill: var(--die-face, #f7eccd); stroke: #2b1a0c; stroke-width: 1.25; }
 
-text { fill: #2b1a0c; font-family: Cinzel, serif; text-anchor: middle; }
+text { fill: var(--die-ink, #2b1a0c); font-family: Cinzel, serif; text-anchor: middle; }
+
+.value { font-family: Lora, Georgia, serif; font-size: 19px; font-weight: 700; }
