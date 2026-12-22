@@ -86,8 +86,8 @@ const mockResponse: CharacterSheetResponse = {
   ancestryCards: [{ id: 3, name: 'Elf', description: 'Keen senses.', features: [] }],
   communityCards: [{ id: 4, name: 'Highborne', description: 'Raised in privilege.', features: [] }],
   domainCards: [
-    { id: 101, name: 'Rock Barrage', description: 'Hurl stone.', associatedDomainName: 'Valor', level: 3, recallCost: 2, features: [] },
-    { id: 102, name: 'Rune Ward', description: 'A shimmering ward.', associatedDomainName: 'Sage', level: 1, features: [] },
+    { id: 101, name: 'Rock Barrage', description: 'Hurl stone.', associatedDomain: { id: 9, name: 'Valor' }, level: 3, recallCost: 2, features: [] },
+    { id: 102, name: 'Rune Ward', description: 'A shimmering ward.', associatedDomain: { id: 7, name: 'Sage' }, level: 1, features: [] },
   ],
   inventoryWeapons: [],
   inventoryArmors: [],
@@ -144,11 +144,11 @@ describe('CharacterSheetBeta', () => {
     expect(text).toContain('5');
   });
 
-  it('asks for card actions on top of what the classic sheet asks for', () => {
+  it('asks for card actions and domains on top of what the classic sheet asks for', () => {
     createComponent();
 
     const { getCharacterSheet } = TestBed.inject(CharacterSheetService);
-    expect(getCharacterSheet).toHaveBeenCalledWith(1, expect.arrayContaining(['domainCards', 'features', 'actions']));
+    expect(getCharacterSheet).toHaveBeenCalledWith(1, expect.arrayContaining(['domainCards', 'features', 'actions', 'associatedDomain']));
   });
 
   it('starts in loading state before the first detectChanges runs ngOnInit', () => {

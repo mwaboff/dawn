@@ -354,7 +354,7 @@ function mapDomainCardSummary(card: DomainCardResponse, sheet: CharacterSheetRes
     name: card.name,
     description: card.description,
     features: (card.features ?? []).map(mapFeature),
-    domainName: card.associatedDomainName,
+    domainName: card.associatedDomain?.name,
     level: card.level,
     recallCost: card.recallCost,
     type: card.type,

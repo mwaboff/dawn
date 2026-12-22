@@ -676,7 +676,7 @@ describe('mapToCharacterSheetView', () => {
             name: 'Shadowstep',
             features: [],
             description: 'Slip between shadows',
-            associatedDomainName: 'Midnight',
+            associatedDomain: { id: 6, name: 'Midnight' },
             level: 2,
             recallCost: 1,
             type: 'Ability',

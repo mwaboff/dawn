@@ -330,7 +330,8 @@ export interface DomainCardResponse {
   name: string;
   description?: string;
   associatedDomainId?: number;
-  associatedDomainName?: string;
+  /** Included only when `expand` has `associatedDomain`. */
+  associatedDomain?: { id: number; name: string };
   level?: number;
   recallCost?: number;
   type?: string;
