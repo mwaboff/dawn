@@ -45,6 +45,11 @@
   border-color: var(--color-accent);
 }
 
+/* The hover rule above outranks this one, and its gold text vanishes on the gold button. */
+.filter-btn--active:not(:disabled):hover {
+  color: var(--flow-on-accent, var(--color-accent-ink, #8b5e34));
+}
+
 .filter-btn:disabled {
   opacity: 0.35;
   cursor: not-allowed;

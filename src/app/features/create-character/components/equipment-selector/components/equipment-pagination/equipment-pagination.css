@@ -38,6 +38,11 @@
   font-weight: 700;
 }
 
+/* The hover rule above outranks this one, and its gold text vanishes on the gold button. */
+.pagination__btn--active:hover {
+  color: var(--flow-on-accent, #8b5e34);
+}
+
 .pagination__btn:disabled {
   opacity: 0.4;
   cursor: default;
