@@ -125,6 +125,7 @@ describe('what the character can afford', () => {
   it.each([
     { name: 'Hope', step: spend('HOPE', 5), blocked: 'Needs 5 Hope' },
     { name: 'tokens', step: spend('TOKEN', 1), blocked: 'Needs 1 token' },
+    { name: 'the least a card allows', step: spend('HOPE', '5 or more Hope'), blocked: 'Needs 5 Hope' },
     { name: 'a chosen number of tokens', step: spend('TOKEN', 'any number of tokens'), blocked: 'Needs 1 token' },
     { name: 'Armor', step: spend('ARMOR_SLOT', 4), blocked: 'Needs 4 free Armor' },
     { name: 'enough Hope', step: spend('HOPE', 4), blocked: null },
@@ -139,6 +140,20 @@ describe('what the character can afford', () => {
     { step: gain('HOPE', 3), extra: { hopeMarked: 5 }, blocked: null },
   ])('says "$blocked" when there is nothing to restore', ({ step, extra, blocked }) => {
     expect(firstOf(action([step]), {}, extra).blocked).toBe(blocked);
+  });
+
+  it.each([
+    { name: 'tokens', step: gain('TOKEN', 'equal to your Spellcast trait'), blocked: 'Your Spellcast trait is 0' },
+    { name: 'tokens "up to"', step: gain('TOKEN', 'up to your Spellcast trait'), blocked: 'Your Spellcast trait is 0' },
+    {
+      name: 'damage dice',
+      step: damage({ diceType: 'D8', diceCountExpression: 'your Spellcast trait' }),
+      blocked: 'Your Spellcast trait is 0',
+    },
+    { name: 'cards of a domain', step: gain('TOKEN', 'the number of Moss domain cards'), blocked: 'You have 0 Moss cards' },
+    { name: 'a printed minimum', step: gain('TOKEN', 'equal to your Spellcast trait (minimum 1)'), blocked: null },
+  ])('checks that $name come to something', ({ step, blocked }) => {
+    expect(firstOf(action([step]), {}, { spellcastTrait: 0 }).blocked).toBe(blocked);
   });
 
   it('stops a card filling past "up to your Spellcast trait"', () => {
@@ -197,6 +212,18 @@ describe('limited uses', () => {
     const limited = action([roll('SPELLCAST'), spend('HOPE')], { usesMax: 1, consumesUseOn: 'SUCCESS' });
 
     expect(marks(limited)).toEqual([{ marksUse: false, blocked: null }, { marksUse: true, blocked: null }]);
+  });
+
+  it('does not spend that use on a cost paid before the roll', () => {
+    const limited = action([spend('HOPE'), roll('ATTACK'), clear('STRESS')], { usesMax: 1, consumesUseOn: 'SUCCESS' });
+
+    expect(marks(limited).map(({ marksUse }) => marksUse)).toEqual([false, false, true]);
+  });
+
+  it('spends the use with the first button when the roll belongs to another action', () => {
+    const limited = action([spend('STRESS'), clear('HIT_POINT')], { usesMax: 1, consumesUseOn: 'SUCCESS' });
+
+    expect(marks(limited).map(({ marksUse }) => marksUse)).toEqual([true, false]);
   });
 
   it('leaves the use to the player when nothing follows the roll', () => {

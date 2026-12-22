@@ -9,7 +9,17 @@ import {
   PressChoice,
   SheetUpdate,
 } from '../../models/card-action.model';
-import { amountMeaning, dicePool, isDualityRoll, isPayment, isResourceStep, knownAmount } from './action-steps.utils';
+import {
+  amountMeaning,
+  dicePool,
+  isAttackRoll,
+  isDamageRoll,
+  isDualityRoll,
+  isPayment,
+  isResourceStep,
+  knownAmount,
+  leastAmount,
+} from './action-steps.utils';
 import { savedState, stateUpdate, tokensUpdate } from './action-state.utils';
 import { PoolLevels, levelsOf, pay, restore } from './pool.utils';
 
@@ -34,7 +44,7 @@ export function rollRequest(
     };
   }
   const rolled = button.steps.find(({ damage }) => damage);
-  return rolled ? diceRollRequest(rolled, amountOf(rolled, button, source, sheet, choice), source) : null;
+  return rolled ? diceRollRequest(rolled, amountOf(rolled, button, source, sheet, choice), source, sheet) : null;
 }
 
 function dualityRollRequest(
@@ -50,7 +60,7 @@ function dualityRollRequest(
   return {
     dice: [],
     includeDuality: true,
-    modifiers: [modifier],
+    modifiers: [modifier, ...(isAttackRoll(step, source) ? sheet.attackBonuses : [])],
     advantage: choice.advantage,
     reaction: step.rollType === 'REACTION',
     autoRoll: true,
@@ -62,13 +72,21 @@ function dualityRollName({ rollType, trait }: FeatureActionStepResponse): string
   return `${titleCase(rollType === 'TRAIT' ? trait : rollType)} Roll`;
 }
 
-function diceRollRequest(step: FeatureActionStepResponse, amount: number, source: ActionSource): RollRequest {
+function diceRollRequest(
+  step: FeatureActionStepResponse,
+  amount: number,
+  source: ActionSource,
+  sheet: ActionSheet,
+): RollRequest {
   const { type, count, modifier } = dicePool(step.damage!, amount);
   const damageType = step.damage!.damageType;
   return {
     dice: [{ type, count }],
     includeDuality: false,
-    modifiers: modifier ? [{ label: source.name, value: modifier }] : [],
+    modifiers: [
+      ...(modifier ? [{ label: source.name, value: modifier }] : []),
+      ...(isDamageRoll(step) ? sheet.damageBonuses : []),
+    ],
     takeHighest: step.aggregation === 'MAX',
     showDice: true,
     // An either/or type is the player's to name, so the tray names neither.
@@ -128,7 +146,7 @@ function amountOf(
   choice: PressChoice,
 ): number {
   return knownAmount(step, source, sheet)
-    ?? (button.needsRollTotal ? (choice.rollTotal ?? 0) : (choice.amount ?? 1));
+    ?? (button.needsRollTotal ? (choice.rollTotal ?? 0) : (choice.amount ?? leastAmount(step)));
 }
 
 /** Only the values that moved. Restating the others could overwrite something saved meanwhile. */

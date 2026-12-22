@@ -11,7 +11,7 @@ describe('vaultUpdate', () => {
     const toggle = action([spend('HOPE')], { actionType: 'TOGGLE', usesMax: 1 });
     const card = source(toggle, { states: [saved({ used: 1, active: true })], tokens: 2 });
 
-    expect(vaultUpdate([card])).toEqual({ featureActionStates: [entry({ used: 1, active: false })] });
+    expect(vaultUpdate([card])).toEqual({ featureActionStates: [entry({ active: false })] });
   });
 
   it('changes nothing when no effect is on', () => {
@@ -61,6 +61,20 @@ describe('takeBreak', () => {
       summary: [{ title: 'Lantern Wall', detail: 'effect ends, loses 3 tokens, can be used again' }],
       stillActive: [],
     });
+  });
+
+  it('ends an effect without sending back more uses than an edited card now allows', () => {
+    const toggle = action([], { actionType: 'TOGGLE', usesMax: 1, resetCadence: 'LONG_REST', endsOn: 'ANY_REST' });
+    const card = source(toggle, { states: [saved({ used: 3, active: true })] });
+
+    expect(takeBreak('short', [card]).update).toEqual({ featureActionStates: [entry({ active: false })] });
+  });
+
+  it('ignores state that an edited card no longer has', () => {
+    const plain = action([spend('HOPE')], { resetCadence: 'ANY_REST', endsOn: 'ANY_REST' });
+    const card = source(plain, { states: [saved({ used: 1, active: true })] });
+
+    expect(takeBreak('short', [card])).toEqual({ update: {}, summary: [], stillActive: [] });
   });
 
   it('keeps tokens when only another action on the card ends', () => {

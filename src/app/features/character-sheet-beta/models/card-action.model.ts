@@ -3,7 +3,7 @@ import {
   FeatureActionState,
   FeatureActionStepResponse,
 } from '../../../shared/models/feature-action-api.model';
-import { AdvantageState } from '../../../shared/models/dice-roller.model';
+import { AdvantageState, RollModifier } from '../../../shared/models/dice-roller.model';
 import { WeaponTrait } from '../../../shared/models/weapon-api.model';
 import { UpdateCharacterSheetRequest } from '../../create-character/models/character-sheet-api.model';
 
@@ -37,10 +37,13 @@ export interface ActionSheet {
   readonly armorEquipped: boolean;
   readonly proficiency: number;
   readonly traits: Readonly<Record<WeaponTrait, number>>;
-  /** Null when no subclass card names one. */
+  /** The higher one when the character has two. Null when no subclass card names one. */
   readonly spellcastTrait: number | null;
   /** What an attack can roll with: one entry per equipped weapon. */
   readonly attackTraits: readonly AttackTrait[];
+  /** Bonuses from equipped cards, labelled for the dice tray. `rollRequest` already adds them. */
+  readonly attackBonuses: readonly RollModifier[];
+  readonly damageBonuses: readonly RollModifier[];
   /** The domain of each equipped card. */
   readonly loadoutDomains: readonly string[];
   readonly vaultDomains: readonly string[];

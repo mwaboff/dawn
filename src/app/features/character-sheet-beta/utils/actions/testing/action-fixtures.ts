@@ -68,6 +68,8 @@ export function sheet(extra: Partial<ActionSheet> = {}): ActionSheet {
     traits: { AGILITY: 3, STRENGTH: 1, FINESSE: 0, INSTINCT: 2, PRESENCE: 2, KNOWLEDGE: -1 },
     spellcastTrait: 3,
     attackTraits: [{ label: 'Oak Club (Strength)', trait: 'STRENGTH' }],
+    attackBonuses: [],
+    damageBonuses: [],
     loadoutDomains: ['Ember', 'Ember', 'Tide'],
     vaultDomains: ['Ember'],
     ...extra,

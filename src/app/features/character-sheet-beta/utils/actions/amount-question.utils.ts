@@ -1,6 +1,6 @@
 import { FeatureActionStepResponse } from '../../../../shared/models/feature-action-api.model';
 import { ActionSheet, ActionSource, AmountQuestion } from '../../models/card-action.model';
-import { ButtonSteps, amountMeaning, isPayment, isResourceStep } from './action-steps.utils';
+import { ButtonSteps, amountMeaning, isPayment, isResourceStep, leastAmount } from './action-steps.utils';
 import { availableText, chosenText } from './action-text.utils';
 import { AmountMeaning } from './amount-text.utils';
 import { countDomain } from './loadout.utils';
@@ -13,14 +13,15 @@ const MOST_OFFERED = 12;
 export function amountQuestion(steps: ButtonSteps, source: ActionSource, sheet: ActionSheet): AmountQuestion | null {
   const [step] = steps;
   const meaning = askedMeaning(step);
+  const min = leastAmount(step);
   const max = mostToChoose(step, source, sheet);
-  if (!meaning || !max) return null;
+  if (!meaning || max === null || max < min) return null;
 
   const value = referredValue(meaning, source, sheet);
   return {
-    min: 1,
+    min,
     max,
-    suggested: Math.min(max, Math.max(1, value ?? 1)),
+    suggested: Math.min(max, Math.max(min, value ?? min)),
     available: availableText(step, meaning, value, amountHeld(step, source, sheet)),
     confirmLabel: amount => chosenText(steps, amount),
   };
@@ -34,6 +35,7 @@ export function mostToChoose(
 ): number | null {
   const meaning = askedMeaning(step);
   if (!meaning) return null;
+  if (comesToNothingText(step, source, sheet)) return 0;
 
   const value = referredValue(meaning, source, sheet);
   const unlimited = Math.max(MOST_OFFERED, value ?? 0);
@@ -47,6 +49,18 @@ export function mostToChoose(
   // "Up to your Spellcast trait" is how many the card may hold, not how many to add.
   if (meaning.kind === 'trait' && meaning.upTo && value !== null) return Math.max(0, value - source.tokens);
   return Math.min(unlimited, restorable(step.resource, levels, sheet));
+}
+
+/** Why the amount comes to nothing, such as a trait of 0, or null when it doesn't. */
+export function comesToNothingText(
+  step: FeatureActionStepResponse,
+  source: ActionSource,
+  sheet: ActionSheet,
+): string | null {
+  const meaning = askedMeaning(step);
+  if (meaning?.kind !== 'domainCards' && (meaning?.kind !== 'trait' || meaning.least)) return null;
+  const value = referredValue(meaning, source, sheet);
+  return value !== null && value < 1 ? availableText(step, meaning, value, 0) : null;
 }
 
 /** What the printed amount means, if the player is the one who settles it. */
