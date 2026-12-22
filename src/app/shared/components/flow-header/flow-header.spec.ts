@@ -44,9 +44,9 @@ describe('FlowHeader', () => {
     expect(text('.sheet-pronouns')).toBe('they/them');
   });
 
-  it('shows an empty shield for a number that is not known yet', () => {
+  it('shows an empty shield for a number that is not known', () => {
     expect(el().querySelector('.shield--empty')).toBeTruthy();
-    expect(text('.shield__value')).toBe('Not known yet');
+    expect(text('.shield__value')).toBe('Not known');
   });
 
   it('writes a change as before and after, in words for screen readers', () => {

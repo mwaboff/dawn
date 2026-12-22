@@ -1,6 +1,6 @@
 <ng-template #number let-stat>
   @if (stat.value === null) {
-    <span class="sr-only">Not known yet</span>
+    <span class="sr-only">Not known</span>
   } @else {
     <span>{{ stat.value }}</span>
     @if (stat.next !== undefined && stat.next !== stat.value) {
