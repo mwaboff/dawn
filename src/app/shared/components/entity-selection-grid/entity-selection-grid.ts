@@ -105,6 +105,9 @@ export class EntitySelectionGrid {
    */
   readonly cardMapper = input<(card: CardData) => EntityCardData>(cardDataToEntityCard);
 
+  /** Off for a caller that already prints its own count of what is chosen. */
+  readonly showCounter = input<boolean>(true);
+
   readonly cardSelected = output<CardData>();
   readonly cardsSelected = output<CardData[]>();
 

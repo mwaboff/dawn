@@ -7,7 +7,9 @@
   text-align: center;
   border-radius: 12px;
   border: 1px solid rgba(212, 160, 86, 0.15);
-  background: rgba(30, 20, 12, 0.6);
+  /* Opaque: this box is drawn on dark pages and on light parchment, and a translucent fill turns
+     mid grey on the latter, where its text cannot be read. */
+  background: #1e140c;
 }
 
 .error-icon {
