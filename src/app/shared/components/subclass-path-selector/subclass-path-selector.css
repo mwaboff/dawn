@@ -84,6 +84,12 @@
 }
 .tab-badge--owned { color: var(--tab-badge-owned); }
 
+/* The outline `EntitySelectionGrid` gives a chosen card: only a flow page defines the token. */
+.subclass-card--selected {
+  outline: 2px solid var(--flow-accent-ink, transparent);
+  outline-offset: 3px;
+}
+
 .card-state-wrapper {
   position: relative;
   transition: opacity 0.2s ease, filter 0.2s ease;
