@@ -1,0 +1,39 @@
+:host { display: flex; align-items: center; gap: var(--space-2); }
+
+.token-counter__label {
+  margin-right: var(--space-2);
+  color: var(--color-parchment-a85);
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+}
+
+.token-counter__step {
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  border: 1px solid color-mix(in srgb, var(--color-accent-text) 55%, transparent);
+  border-radius: 4px;
+  background: transparent;
+  color: var(--color-control-text);
+  font-size: var(--text-md);
+  line-height: 1;
+  cursor: pointer;
+}
+
+.token-counter__step:hover { background: color-mix(in srgb, var(--color-accent-text) 26%, transparent); }
+.token-counter__step[aria-disabled='true'] { background: transparent; opacity: .5; cursor: not-allowed; }
+
+/* Two digits wide, so the buttons don't move at 10. */
+.token-counter__count {
+  min-width: 2.2ch;
+  color: var(--color-control-text);
+  font-family: var(--font-display);
+  font-size: var(--text-lg);
+  font-weight: 700;
+  line-height: 1;
+  text-align: center;
+}
+
+@media (pointer: coarse) {
+  .token-counter__step { width: 2.75rem; height: 2.75rem; }
+}

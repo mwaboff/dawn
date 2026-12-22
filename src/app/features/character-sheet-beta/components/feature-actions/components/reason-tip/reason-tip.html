@@ -1,0 +1,15 @@
+<ng-content />
+@if (text(); as reason) {
+  <span class="sr-only" [id]="textId">{{ reason }}</span>
+}
+<ng-template
+  cdkConnectedOverlay
+  [cdkConnectedOverlayOrigin]="origin"
+  [cdkConnectedOverlayOpen]="open()"
+  [cdkConnectedOverlayPositions]="positions"
+  [cdkConnectedOverlayViewportMargin]="8"
+  [cdkConnectedOverlayPush]="true"
+  (overlayOutsideClick)="hide()"
+>
+  <span class="reason-tip" aria-hidden="true">{{ text() }}</span>
+</ng-template>
