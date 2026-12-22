@@ -493,6 +493,27 @@ describe('LevelUp', () => {
   });
 
   describe('unfinished steps', () => {
+    it('names the step holding up Next, even when it is an earlier one', () => {
+      createComponent('1');
+      fixture.detectChanges();
+      component.onExperienceDescriptionChanged('Defeated the dragon');
+      component.activeTab.set('domain-trades');
+      fixture.detectChanges();
+
+      expect(component.blockedText()).toBe('Finish Advancements to continue.');
+      expect((fixture.nativeElement as HTMLElement).querySelector('.blocking-step')?.textContent)
+        .toBe('Finish Advancements to continue.');
+    });
+
+    it('says nothing once Next is open', () => {
+      createComponent('1');
+      fixture.detectChanges();
+      component.onExperienceDescriptionChanged('Defeated the dragon');
+      fixture.detectChanges();
+
+      expect(component.blockedText()).toBeNull();
+    });
+
     it('does not submit and names the unfinished step', () => {
       createComponent('1');
       fixture.detectChanges();

@@ -1,4 +1,4 @@
-<nav class="chapter-trail" role="tablist" aria-label="Level-up steps">
+<nav class="chapter-trail" role="tablist" [attr.aria-label]="ariaLabel()">
   <div class="trail-scroll" #trailScroll>
     <div class="trail-line" #trailLine aria-hidden="true"></div>
     @for (tab of tabs(); track tab.id; let i = $index) {
@@ -12,9 +12,9 @@
         [attr.aria-selected]="activeTab() === tab.id"
         [attr.aria-disabled]="isTabDisabled(tab.id)"
         [attr.aria-label]="'Step ' + (i + 1) + ': ' + tab.label + (isTabCompleted(tab.id) ? ', completed' : '')"
-        [attr.tabindex]="getTabIndex(tab.id)"
-        [id]="'lu-tab-' + tab.id"
-        [attr.aria-controls]="'lu-panel-' + tab.id"
+        [attr.tabindex]="activeTab() === tab.id ? 0 : -1"
+        [id]="idPrefix() + 'tab-' + tab.id"
+        [attr.aria-controls]="idPrefix() + 'panel-' + tab.id"
         (click)="selectTab(tab.id)"
         (keydown)="onTabKeydown($event, i)"
       >
@@ -32,20 +32,18 @@
 </nav>
 
 <div class="step-arrows">
-  <button type="button" class="arrow-button arrow-prev" [disabled]="isFirstStep() || locked()"
-    [attr.aria-label]="'Go to previous step: ' + prevLabel()" (click)="goToPrevious()">
+  <button type="button" class="arrow-button arrow-prev" [disabled]="!position().previous || locked()"
+    [attr.aria-label]="'Go to previous step: ' + (position().previous?.label ?? '')" (click)="goToPrevious()">
     <svg class="arrow-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6" /></svg>
-    <span class="arrow-text">{{ prevLabel() }}</span>
+    <span class="arrow-text">{{ position().previous?.label }}</span>
   </button>
-  <span class="step-indicator">{{ activeLabel() }}</span>
+  <span class="step-indicator">{{ position().active?.label }}</span>
   <button type="button" class="arrow-button arrow-next" [disabled]="isNextDisabled()"
-    [attr.aria-label]="'Go to next step: ' + nextLabel()" (click)="goToNext()">
-    <span class="arrow-text">{{ nextLabel() }}</span>
+    [attr.aria-label]="'Go to next step: ' + (position().next?.label ?? '')" (click)="goToNext()">
+    <span class="arrow-text">{{ position().next?.label }}</span>
     <svg class="arrow-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18l6-6-6-6" /></svg>
   </button>
 </div>
-<p class="blocking-step" aria-live="polite">
-  @if (blockingStep(); as step) {
-    Finish {{ step }} to continue.
-  }
-</p>
+@if (blockedText() !== undefined) {
+  <p class="blocking-step" aria-live="polite">{{ blockedText() }}</p>
+}

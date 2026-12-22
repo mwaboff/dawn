@@ -46,7 +46,8 @@ import { COMPANION_FORM_DEFAULTS } from '../character-sheet/components/companion
 import { FLOW_STEP } from '../../shared/models/flow-step.model';
 import { COMPANION_TRAINING_LABELS } from '../character-sheet/components/companion-panel/components/companion-training-list/companion-training-list.model';
 
-import { LevelUpTabNav } from './components/level-up-tab-nav/level-up-tab-nav';
+import { StepNav } from '../../shared/components/step-nav/step-nav';
+import { flowPosition } from '../../shared/utils/flow-steps.utils';
 import { ConfirmDialog } from '../../shared/components/confirm-dialog/confirm-dialog';
 import { TierAchievementsStep, CompanionExperienceTarget } from './components/tier-achievements-step/tier-achievements-step';
 import { AdvancementsStep } from './components/advancements-step/advancements-step';
@@ -68,7 +69,7 @@ interface SavedCompanion {
 @Component({
   selector: 'app-level-up',
   imports: [
-    LevelUpTabNav, ConfirmDialog, TierAchievementsStep, AdvancementsStep, CompanionStep, MartialStanceStep,
+    StepNav, ConfirmDialog, TierAchievementsStep, AdvancementsStep, CompanionStep, MartialStanceStep,
     TrainingStep, DomainCardStep, DomainTradeStep, LevelUpReview, NgTemplateOutlet,
   ],
   templateUrl: './level-up.html',
@@ -271,6 +272,19 @@ export class LevelUp implements OnInit {
   readonly tradeUnfinished = computed(() =>
     (this.tradeDropped() || this.tradeHalfDone()) && !this.completedSteps().has('domain-trades')
   );
+
+  readonly unfinishedStepIds = computed(() =>
+    new Set(unfinishedSteps(this.visibleTabs(), this.completedSteps(), this.tradeUnfinished()).map(t => t.id))
+  );
+
+  private readonly position = computed(() =>
+    flowPosition(this.visibleTabs(), this.activeTab(), this.unfinishedStepIds())
+  );
+
+  readonly blockedText = computed(() => {
+    const step = this.position().blockedBy;
+    return step ? `Finish ${step.label} to continue.` : null;
+  });
 
   readonly tradeReviewPairs = computed<TradeReviewPair[]>(() =>
     this.tradeDisplayPairs().map(pair => ({

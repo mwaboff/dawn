@@ -13,10 +13,12 @@
         (pronounsChanged)="onCharacterPronounsChanged($event)"
       />
 
-      <app-tab-nav
+      <app-step-nav
+        ariaLabel="Character creation steps"
         [tabs]="tabs()"
         [activeTab]="activeTab()"
         [completedSteps]="completedSteps()"
+        [unfinishedSteps]="unfinishedStepIds()"
         [locked]="stepsLocked()"
         (tabSelected)="onTabSelected($event)"
       />

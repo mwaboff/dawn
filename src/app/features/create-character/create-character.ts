@@ -2,7 +2,7 @@ import { Component, signal, computed, ChangeDetectionStrategy, inject, OnInit, v
 import { Router } from '@angular/router';
 import { switchMap, of, map, tap, Observable } from 'rxjs';
 
-import { TabNav } from './components/tab-nav/tab-nav';
+import { StepNav } from '../../shared/components/step-nav/step-nav';
 import { CharacterForm } from './components/character-form/character-form';
 import { SubclassPathSelector } from '../../shared/components/subclass-path-selector/subclass-path-selector';
 import { CardSelectionGrid } from '../../shared/components/card-selection-grid/card-selection-grid';
@@ -68,7 +68,7 @@ function namedExperiences(experiences: Experience[]): { description: string; mod
 
 @Component({
   selector: 'app-create-character',
-  imports: [TabNav, CharacterForm, SubclassPathSelector, CardSelectionGrid, EntitySelectionGrid, CardSurfaceDirective, CardSkeleton, EntitySkeleton, CardError, AncestrySelector, MartialStanceSelector, TraitSelector, WeaponSection, ArmorSection, ExperienceSelector, ExperienceBonusAllocator, StartingItems, ReviewSection, CompanionCreator],
+  imports: [StepNav, CharacterForm, SubclassPathSelector, CardSelectionGrid, EntitySelectionGrid, CardSurfaceDirective, CardSkeleton, EntitySkeleton, CardError, AncestrySelector, MartialStanceSelector, TraitSelector, WeaponSection, ArmorSection, ExperienceSelector, ExperienceBonusAllocator, StartingItems, ReviewSection, CompanionCreator],
   templateUrl: './create-character.html',
   styleUrl: './create-character.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -251,6 +251,10 @@ export class CreateCharacter implements OnInit {
       (showCompanion || t.id !== 'companion'),
     );
   });
+
+  readonly unfinishedStepIds = computed(() =>
+    new Set<string>(this.tabs().filter(t => !this.completedSteps().has(t.id)).map(t => t.id)),
+  );
 
   readonly characterSelections = computed<CharacterSelections>(() => {
     const cards = this.selectedCards();

@@ -35,11 +35,14 @@
           }
         </header>
 
-        <app-level-up-tab-nav
+        <app-step-nav
+          ariaLabel="Level-up steps"
+          idPrefix="lu-"
           [tabs]="visibleTabs()"
           [activeTab]="activeTab()"
           [completedSteps]="completedSteps()"
-          [tradeUnfinished]="tradeUnfinished()"
+          [unfinishedSteps]="unfinishedStepIds()"
+          [blockedText]="blockedText()"
           [locked]="stepsLocked()"
           (tabSelected)="onTabSelected($event)"
         />

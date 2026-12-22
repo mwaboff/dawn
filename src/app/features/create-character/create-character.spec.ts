@@ -542,11 +542,11 @@ describe('CreateCharacter', () => {
   });
 
   describe('Template Integration', () => {
-    it('should render the TabNav component', () => {
+    it('should render the step list', () => {
       fixture.detectChanges();
       flushClassCards();
       const compiled = fixture.nativeElement as HTMLElement;
-      expect(compiled.querySelector('app-tab-nav')).toBeTruthy();
+      expect(compiled.querySelector('app-step-nav')).toBeTruthy();
     });
 
     it('should render the CharacterForm component', () => {

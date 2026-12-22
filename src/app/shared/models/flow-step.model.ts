@@ -23,3 +23,9 @@ export const FLOW_STEP = new InjectionToken<FlowStep>('FLOW_STEP');
 export function provideFlowStep(step: () => Type<FlowStep>): Provider {
   return { provide: FLOW_STEP, useExisting: forwardRef(step) };
 }
+
+/** One entry in a flow's step list. */
+export interface FlowTab<Id extends string = string> {
+  id: Id;
+  label: string;
+}
