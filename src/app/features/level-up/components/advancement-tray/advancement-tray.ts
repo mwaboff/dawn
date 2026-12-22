@@ -142,7 +142,8 @@ export class AdvancementTray {
   /**
    * Adding or removing a pick moves the page under the pointer, so the second half of a double-click
    * would land on something the player never aimed at. Judged by time and place, so it doesn't depend
-   * on how a browser counts clicks and taps. A click from the keyboard has a count of 0.
+   * on how a browser counts clicks and taps. A click from the keyboard has a count of 0. An ignored
+   * click does not start the wait again, so pressing steadily still gets through.
    */
   private dropSecondClick(event: MouseEvent): void {
     const last = this.lastMove;
@@ -152,7 +153,6 @@ export class AdvancementTray {
     if (!soon || !near) return;
     event.preventDefault();
     event.stopPropagation();
-    this.lastMove = event;
   }
 
   private entryDetail(option: AvailableAdvancement, taken: number): string {

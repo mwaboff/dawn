@@ -1040,6 +1040,15 @@ describe('AdvancementsStep in the beta layout', () => {
       expect(types()).toEqual(['GAIN_HP', 'GAIN_HP']);
     });
 
+    it('lets steady presses through, because an ignored one does not restart the wait', () => {
+      press(addButton('Boost HP Max'), { x: 900, y: 500, ms: 1000 });
+      press(addButton('Boost HP Max'), { x: 900, y: 500, ms: 1400 });
+      expect(types()).toEqual(['GAIN_HP']);
+
+      press(addButton('Boost HP Max'), { x: 900, y: 500, ms: 1800 });
+      expect(types()).toEqual(['GAIN_HP', 'GAIN_HP']);
+    });
+
     it('leaves the keyboard alone', () => {
       press(addButton('Boost HP Max'), { x: 0, y: 0, ms: 1000, detail: 0 });
       press(addButton('Boost HP Max'), { x: 0, y: 0, ms: 1050, detail: 0 });
