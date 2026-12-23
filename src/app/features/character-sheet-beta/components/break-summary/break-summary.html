@@ -1,0 +1,13 @@
+@if (lines().length > 0) {
+  <ul class="break-summary">
+    @for (line of lines(); track $index) {
+      <li class="break-summary__line" [class.break-summary__line--no-change]="line.noChange">
+        <span class="break-summary__title">{{ line.title }}</span>
+        <span class="break-summary__detail">{{ line.detail }}</span>
+      </li>
+    }
+  </ul>
+}
+@if (stillActive().length > 0) {
+  <p class="break-summary__still-active">Still switched on: {{ stillActive().join(', ') }}</p>
+}

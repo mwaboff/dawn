@@ -4,8 +4,12 @@ import {
   URL_REGEX,
   applyBackendErrors,
   buildFormFromSchema,
+  buildFullPayload,
   buildPayloadFromSchema,
+  clearServerError,
+  disableHiddenFields,
   positiveValidator,
+  setServerError,
 } from './entity-form.utils';
 import { EntityFormSchema } from './entity-form.types';
 import { FormControl } from '@angular/forms';
@@ -459,5 +463,90 @@ describe('URL_REGEX', () => {
 
   it('rejects ftp urls', () => {
     expect(URL_REGEX.test('ftp://example.com')).toBe(false);
+  });
+});
+
+describe('fields that show only for some values', () => {
+  const lanternSchema: EntityFormSchema = {
+    cardType: 'lantern',
+    sections: [
+      {
+        title: 'Lantern',
+        fields: [
+          { name: 'fuel', label: 'Fuel', kind: 'enum', formOnly: true, options: [
+            { value: 'NONE', label: 'None' },
+            { value: 'OIL', label: 'Oil' },
+          ]},
+          {
+            name: 'flasks', label: 'Flasks', kind: 'number', required: true, integer: true,
+            path: ['oil', 'flasks'], showWhen: v => v['fuel'] === 'OIL',
+          },
+          { name: 'note', label: 'Note', kind: 'text' },
+          { name: 'lit', label: 'Lit', kind: 'checkbox' },
+        ],
+      },
+    ],
+  };
+
+  function lanternForm(raw: Record<string, unknown>) {
+    const form = buildFormFromSchema(lanternSchema, raw, new FormBuilder());
+    disableHiddenFields(lanternSchema, form);
+    return form;
+  }
+
+  it('leaves a hidden field out of validation and the payload', () => {
+    const form = lanternForm({ fuel: 'NONE', oil: { flasks: 1.5 } });
+
+    expect(form.valid).toBe(true);
+    expect(buildFullPayload(lanternSchema, form)).toEqual({ lit: false });
+  });
+
+  it('brings the field back when the value it depends on changes', () => {
+    const form = lanternForm({ fuel: 'NONE', oil: { flasks: 3 } });
+
+    form.get('fuel')!.setValue('OIL');
+    disableHiddenFields(lanternSchema, form);
+
+    expect(buildFullPayload(lanternSchema, form)).toEqual({ oil: { flasks: 3 }, lit: false });
+  });
+
+  it('leaves blank fields out and trims text', () => {
+    const form = lanternForm({ fuel: 'NONE', note: '  hangs low ', lit: true });
+    expect(buildFullPayload(lanternSchema, form)).toEqual({ note: 'hangs low', lit: true });
+
+    form.get('note')!.setValue('   ');
+    expect(buildFullPayload(lanternSchema, form)).toEqual({ lit: true });
+  });
+
+  it('keeps a zero', () => {
+    const form = lanternForm({ fuel: 'OIL', oil: { flasks: 0 } });
+    expect(buildFullPayload(lanternSchema, form)).toEqual({ oil: { flasks: 0 }, lit: false });
+  });
+
+  it('rejects decimals in a whole-number field', () => {
+    const form = lanternForm({ fuel: 'OIL', oil: { flasks: 1.5 } });
+    expect(form.get('flasks')!.errors).toEqual({ integer: true });
+  });
+});
+
+describe('setServerError', () => {
+  it('lasts until the value changes, even when the control is checked again', () => {
+    const control = new FormControl('fog');
+    setServerError(control, 'No fog.');
+    control.updateValueAndValidity();
+    expect(control.errors).toEqual({ backend: 'No fog.' });
+
+    control.setValue('mist');
+    expect(control.valid).toBe(true);
+  });
+
+  it('replaces the error before it, and can be taken back', () => {
+    const control = new FormControl('fog');
+    setServerError(control, 'No fog.');
+    setServerError(control, 'Still no fog.');
+    expect(control.errors).toEqual({ backend: 'Still no fog.' });
+
+    clearServerError(control);
+    expect(control.errors).toBeNull();
   });
 });

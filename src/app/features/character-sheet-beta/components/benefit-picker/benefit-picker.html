@@ -1,0 +1,33 @@
+<app-modal-shell [title]="cardName()" surface="sheet" (dismissed)="cancelled.emit()">
+  <div modal-body class="benefit-picker">
+    <p class="benefit-picker__wording" [innerHTML]="wording() | formatText"></p>
+
+    <app-pick-list
+      [heading]="question().picks === 1 ? 'Choose a benefit' : 'Choose ' + question().picks + ' benefits'"
+      [items]="optionItems()"
+      [picks]="question().picks"
+      [picked]="options()"
+      (pickedChange)="pickOptions($event)"
+    />
+
+    @if (forExperiences(); as option) {
+      <app-pick-list
+        [heading]="option.experienceCount === 1 ? 'Choose an Experience' : 'Choose ' + option.experienceCount + ' Experiences'"
+        [items]="experienceItems()"
+        [picks]="option.experienceCount"
+        [picked]="experienceIds()"
+        (pickedChange)="pickExperiences($event)"
+      />
+    }
+  </div>
+
+  <ng-container modal-actions>
+    <button type="button" class="dialog-btn dialog-btn--cancel" (click)="cancelled.emit()">Cancel</button>
+    <button
+      type="button"
+      class="dialog-btn dialog-btn--submit"
+      [attr.aria-disabled]="missing() > 0 ? true : null"
+      (click)="save()"
+    >{{ missing() > 0 ? 'Choose ' + missing() + ' more' : 'Save choice' }}</button>
+  </ng-container>
+</app-modal-shell>

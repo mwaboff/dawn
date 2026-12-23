@@ -1,5 +1,14 @@
 @let name = press().source.name;
 @switch (question()) {
+  @case ('benefits') {
+    <app-benefit-picker
+      [cardName]="name"
+      [wording]="press().source.description"
+      [question]="press().button.benefits!"
+      (chosen)="answer({ benefits: $event })"
+      (cancelled)="cancelled.emit()"
+    />
+  }
   @case ('amount') {
     @let amount = press().button.question!;
     <app-amount-picker
@@ -19,7 +28,7 @@
       <div modal-body class="press-question__options" role="group" aria-label="Attack with">
         <p class="press-question__prompt" aria-hidden="true">Attack with</p>
         @for (option of press().button.attackTraits; track $index) {
-          <button type="button" class="press-question__option" (click)="answer({ trait: option.trait })">{{ option.label }}</button>
+          <button type="button" class="press-question__option" (click)="answer({ attackTrait: option })">{{ option.label }}</button>
         }
       </div>
       <button modal-actions type="button" class="dialog-btn dialog-btn--cancel" (click)="cancelled.emit()">Cancel</button>

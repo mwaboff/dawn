@@ -7,6 +7,7 @@ import {
   ActionSheet,
   ActionSource,
   ActionSwitch,
+  AttackTrait,
   PressChoice,
   PressQuestionKind,
   SheetUpdate,
@@ -23,14 +24,21 @@ import {
   leastAmount,
 } from './action-steps.utils';
 import { savedState, stateUpdate, tokensUpdate } from './action-state.utils';
+import { benefitsUpdate } from './one-time-choice.utils';
 import { PoolLevels, levelsOf, pay, restore } from './pool.utils';
 
 /** What to ask before the press is carried out, or null when everything is answered. */
 export function openQuestion({ button, choice }: ActionPress): PressQuestionKind | null {
+  if (button.benefits && !choice.benefits) return 'benefits';
   if (button.question && choice.amount === undefined) return 'amount';
-  if (choice.trait === undefined && new Set(button.attackTraits.map(({ trait }) => trait)).size > 1) return 'attack';
+  if (!choice.attackTrait && rollDifferently(button.attackTraits)) return 'attack';
   if (button.needsHitPoint && !choice.hitPointAllowed) return 'hitPoint';
   return null;
+}
+
+function rollDifferently([first, ...others]: readonly AttackTrait[]): boolean {
+  const total = ({ bonuses }: AttackTrait) => bonuses.reduce((sum, { value }) => sum + value, 0);
+  return others.some(other => other.trait !== first.trait || total(other) !== total(first));
 }
 
 /** What pressing the button rolls, or null when it rolls nothing. */
@@ -70,14 +78,15 @@ function dualityRollRequest(
   sheet: ActionSheet,
   choice: PressChoice,
 ): RollRequest {
-  const trait = step.rollType === 'ATTACK' ? (choice.trait ?? attackTraits[0]?.trait) : step.trait;
+  const attack = choice.attackTrait ?? attackTraits[0];
+  const trait = attack?.trait ?? step.trait;
   const modifier: RollModifier = trait
     ? { label: titleCase(trait), value: sheet.traits[trait] }
     : { label: 'Spellcast', value: sheet.spellcastTrait ?? 0 };
   return {
     dice: [],
     includeDuality: true,
-    modifiers: [modifier, ...(isAttackRoll(step, source) ? sheet.attackBonuses : [])],
+    modifiers: [modifier, ...(attack?.bonuses ?? []), ...(isAttackRoll(step, source) ? sheet.attackBonuses : [])],
     advantage: choice.advantage,
     reaction: step.rollType === 'REACTION',
     autoRoll: true,
@@ -120,6 +129,8 @@ export function pressUpdate(
   sheet: ActionSheet,
   choice: PressChoice = {},
 ): SheetUpdate {
+  if (choice.benefits) return benefitsUpdate(button.action, source, choice.benefits);
+
   const before = levelsOf(source, sheet);
   const after = button.steps.filter(isResourceStep).reduce((levels, step) => {
     const amount = amountOf(step, button, source, sheet, choice);

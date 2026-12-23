@@ -1,0 +1,25 @@
+<fieldset class="pick-list">
+  <legend class="pick-list__head">
+    <span class="flow-tray__title">{{ heading() }}</span>
+    @if (picks() > 1) {
+      <span class="flow-tray__count">{{ picked().length }} of {{ picks() }} chosen</span>
+    }
+  </legend>
+  @for (item of items(); track item.key) {
+    @let isPicked = picked().includes(item.key);
+    <label class="pick-list__item" [class.pick-list__item--picked]="isPicked" [class.pick-list__item--blocked]="full() && !isPicked">
+      <input
+        [type]="picks() === 1 ? 'radio' : 'checkbox'"
+        [class]="picks() === 1 ? 'form-radio' : 'form-checkbox'"
+        [name]="groupName"
+        [checked]="isPicked"
+        [disabled]="full() && !isPicked"
+        (change)="toggle(item.key)"
+      />
+      <span class="pick-list__text">{{ item.text }}</span>
+      @if (item.detail) {
+        <span class="pick-list__detail">{{ item.detail }}</span>
+      }
+    </label>
+  }
+</fieldset>

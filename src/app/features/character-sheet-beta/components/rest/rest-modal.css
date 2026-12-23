@@ -8,6 +8,10 @@
   --dialog-max-w: 30rem;
 }
 
+.rest-body {
+  padding-bottom: var(--space-7);
+}
+
 .rest-body__error {
   margin: 0 0 var(--space-5);
   padding: var(--space-3) var(--space-5);

@@ -564,6 +564,21 @@ describe('CharacterSheetBeta', () => {
       });
     });
 
+    // On a phone there are three tiles to a row. That a tile's diamond isn't covered by its roll
+    // button can only be checked in a browser, because jsdom has no layout.
+    it('opens the box of a changed trait away from the sides of the screen', () => {
+      const modifiers = ['AGILITY', 'STRENGTH', 'FINESSE', 'INSTINCT', 'PRESENCE', 'KNOWLEDGE']
+        .map(target => ({ target, operation: 'ADD', value: 1 }));
+      const armor = { id: 20, name: 'Chainmail', features: [{ name: 'Light', description: 'Light.', modifiers }] };
+      createComponent(of({ ...mockResponse, inventoryArmors: [{ id: 200, armorId: 20, equipped: true, armor }] } as unknown as CharacterSheetResponse));
+
+      const boxes = Array.from<HTMLElement>(fixture.nativeElement.querySelectorAll('.trait-badge .mod-indicator__tooltip'));
+      const sides = boxes.map(({ classList }) =>
+        ['start', 'end'].find(side => classList.contains(`mod-indicator__tooltip--${side}`)) ?? 'center');
+
+      expect(sides).toEqual(['start', 'center', 'end', 'start', 'center', 'end']);
+    });
+
     it('is a native <button>, so Enter/Space (which the browser turns into a click) activates it -- no bespoke keyboard handler needed', () => {
       createComponent();
       expect(traitButton('Agility').tagName).toBe('BUTTON');
@@ -600,35 +615,13 @@ describe('CharacterSheetBeta', () => {
       },
     };
 
-    it('rolls proficiency-many damage dice with the flat modifier added once when the weapon damage chip is clicked', () => {
+    it('gives the equipped weapon’s rolls the character’s Proficiency', () => {
       createComponent(of({ ...mockResponse, proficiency: 3, inventoryWeapons: [weaponWithDamage] }));
-      const service = TestBed.inject(DiceRollerService);
-      const spy = vi.spyOn(service, 'externalTrigger');
+      const spy = vi.spyOn(TestBed.inject(DiceRollerService), 'externalTrigger');
 
-      (fixture.nativeElement.querySelector('.equip-stat--roll') as HTMLButtonElement).click();
+      (fixture.nativeElement.querySelector('app-weapon-rolls button') as HTMLButtonElement).click();
 
-      expect(spy).toHaveBeenCalledWith({
-        dice: [{ type: 'd8', count: 3 }],
-        includeDuality: false,
-        modifiers: [{ label: 'Longsword', value: 3 }],
-        autoRoll: true,
-        label: 'Longsword Damage',
-      });
-    });
-
-    it('hides the roll button and shows plain text for a weapon whose damage does not resolve to a known dice type', () => {
-      const unrollableWeapon = {
-        ...weaponWithDamage,
-        weapon: {
-          ...weaponWithDamage.weapon,
-          damage: { diceCount: 1, diceType: 'not-a-die', modifier: 0, damageType: 'PHYSICAL', notation: '' },
-        },
-      };
-      createComponent(of({ ...mockResponse, inventoryWeapons: [unrollableWeapon] }));
-
-      expect(fixture.nativeElement.querySelector('.equip-stat--roll')).toBeNull();
-      const stats = fixture.nativeElement.querySelector('.equipment-card__stats') as HTMLElement;
-      expect(stats.textContent).toContain('Phy');
+      expect(spy).toHaveBeenCalledWith(expect.objectContaining({ dice: [{ type: 'd8', count: 3 }], label: 'Longsword Damage' }));
     });
   });
 
@@ -661,7 +654,9 @@ describe('CharacterSheetBeta', () => {
         wolfFormActive: false,
       },
       companionChanges: [],
+      cardUpdate: {},
       summary: [],
+      stillActive: [],
       unchanged: false,
     };
 
@@ -671,6 +666,7 @@ describe('CharacterSheetBeta', () => {
 
     function sheetService() {
       return TestBed.inject(CharacterSheetService) as unknown as {
+        getCharacterSheet: ReturnType<typeof vi.fn>;
         updateCharacterSheet: ReturnType<typeof vi.fn>;
       };
     }
@@ -679,7 +675,7 @@ describe('CharacterSheetBeta', () => {
       createComponent();
 
       const aside = fixture.nativeElement.querySelector('.sheet-header__aside');
-      expect(aside.querySelector('.sheet-header__stats + app-rest-control')).not.toBeNull();
+      expect(aside.querySelector('.sheet-header__stats + .sheet-header__breaks app-rest-control')).not.toBeNull();
     });
 
     it('hides the rest control from someone else’s sheet', () => {
@@ -921,6 +917,7 @@ describe('CharacterSheetBeta', () => {
       component.onRestSubmitted(OUTCOME);
       save$.next(mockResponse);
       save$.complete();
+      sheetService().getCharacterSheet.mockReturnValue(of({ ...mockResponse, hitPointMarked: 3 }));
 
       rest$.error(new Error('nope'));
 
@@ -970,6 +967,17 @@ describe('CharacterSheetBeta', () => {
       createComponent();
 
       expect(component.restState()?.tier).toBe(3);
+    });
+
+    it('starts the rest from a pip marked just now, and counts the Hope slots a companion gives', () => {
+      configure('1', of({ ...mockResponse, companionGrantedHopeSlots: 2 }), { id: 1 });
+      fixture = TestBed.createComponent(CharacterSheetBeta);
+      component = fixture.componentInstance;
+      fixture.detectChanges();
+
+      component.setResourceMarked('stress', 3);
+
+      expect(component.restState()).toMatchObject({ stressMarked: 3, hopeCap: mockResponse.hopeMax + 2 });
     });
   });
 

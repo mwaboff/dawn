@@ -1,8 +1,22 @@
 import { describe, expect, it } from 'vitest';
-import { FeatureActionResponse } from '../../../../shared/models/feature-action-api.model';
+import { FeatureActionResponse, FeatureActionState } from '../../../../shared/models/feature-action-api.model';
 import { ActionSheet, ActionSource } from '../../models/card-action.model';
 import { actionGroups, hasControls, shownGroups } from './action-buttons.utils';
-import { action, clear, damage, gain, modify, roll, saved, sheet, source, spend } from './testing/action-fixtures';
+import {
+  action,
+  clear,
+  damage,
+  gain,
+  giftChoice,
+  modify,
+  oakClub,
+  roll,
+  saved,
+  sheet,
+  sling,
+  source,
+  spend,
+} from './testing/action-fixtures';
 
 /** The buttons of the first action. */
 const buttonsOf = (
@@ -294,19 +308,16 @@ describe('effects', () => {
     expect(actionGroups(source(effect, { states: [saved({ active })] }), sheet())[0].advantage).toBe(advantage);
   });
 
-  it.each([{ used: 0, open: true }, { used: 1, open: false }])(
-    'offers a one-time choice only until it is made ($used used)',
-    ({ used, open }) => {
-      const choice = action(
-        [modify({ target: 'STRESS_MAX', operation: 'ADD', value: 1 })],
-        { actionType: 'ONE_TIME_CHOICE', usesMax: 1, resetCadence: 'PERMANENT' },
-      );
+  it('offers a one-time choice, then shows what was chosen and offers to change it', () => {
+    const groupOf = (states: FeatureActionState[]) =>
+      actionGroups(source({ ...giftChoice, usesMax: 1 }, { states }), sheet())[0];
 
-      const groups = actionGroups(source(choice, { states: [saved({ used })] }), sheet());
+    const open = groupOf([]);
+    const made = groupOf([saved({ chosenOptions: ['calm', 'health'] })]);
 
-      expect(groups.map(group => group.choiceOpen)).toEqual(open ? [true] : []);
-    },
-  );
+    expect(open).toMatchObject({ label: null, uses: null, buttons: [{ kind: 'choice', text: 'Choose 2 benefits…' }] });
+    expect(made).toMatchObject({ label: '+1 Stress slot, +1 Hit Point slot', buttons: [{ text: 'Change…' }] });
+  });
 });
 
 describe('a use that only a success spends', () => {
@@ -325,8 +336,15 @@ describe('a use that only a success spends', () => {
 
 describe('attacks', () => {
   it('offer the traits of the equipped weapons', () => {
-    expect(firstOf(action([roll('ATTACK')])).attackTraits)
-      .toEqual([{ label: 'Oak Club (Strength)', trait: 'STRENGTH' }]);
+    expect(firstOf(action([roll('ATTACK')]), {}, { attackTraits: [oakClub, sling] }).attackTraits)
+      .toEqual([oakClub, sling]);
+  });
+
+  it('use only the primary weapon when the card says so', () => {
+    const description = 'Make an attack with your primary weapon and step back.';
+
+    expect(firstOf(action([roll('ATTACK')]), { description }, { attackTraits: [oakClub, sling] }).attackTraits)
+      .toEqual([oakClub]);
   });
 });
 
@@ -393,14 +411,13 @@ describe('shownGroups', () => {
 
 describe('hasControls', () => {
   const gate = { domainId: 2, domain: 'Ember', minCount: 9 };
-  const oneTime = action([], { actionType: 'ONE_TIME_CHOICE', usesMax: 1 });
 
   it.each([
     { name: 'a cost', card: source(action([spend('HOPE')])), owner: true, viewer: false },
     { name: 'a roll', card: source(action([roll('SPELLCAST')])), owner: true, viewer: true },
     { name: 'tokens left on it', card: source(action([]), { tokens: 2 }), owner: true, viewer: false },
     { name: 'a loadout condition', card: source(action([], { synergyGate: gate })), owner: true, viewer: false },
-    { name: 'an open one-time choice', card: source(oneTime), owner: false, viewer: false },
+    { name: 'a one-time choice', card: source(giftChoice), owner: true, viewer: false },
     { name: 'nothing', card: source(action([])), owner: false, viewer: false },
   ])('for $name: owner $owner, viewer $viewer', ({ card, owner, viewer }) => {
     expect(hasControls(card, sheet(), true)).toBe(owner);

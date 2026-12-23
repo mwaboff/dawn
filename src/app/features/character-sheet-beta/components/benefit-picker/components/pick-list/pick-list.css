@@ -1,0 +1,34 @@
+:host { display: block; }
+
+.pick-list { min-width: 0; margin: 0; padding: 0; border: 0; color-scheme: dark; }
+
+.pick-list__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+  width: 100%;
+  padding: 0 0 var(--space-3);
+}
+
+/* The rows the level-up steps use to pick from what the character has. */
+.pick-list__item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-5);
+  min-height: 2.75rem;
+  padding: var(--space-3);
+  border-top: 1px solid var(--color-accent-a30);
+  color: var(--color-parchment);
+  cursor: pointer;
+}
+.pick-list__item:hover:not(.pick-list__item--blocked) { background: var(--color-secondary-hover-wash); }
+.pick-list__item--picked { background: color-mix(in srgb, var(--color-accent) 12%, transparent); }
+.pick-list__item--blocked, .pick-list__item--blocked > input { cursor: not-allowed; }
+.pick-list__item--blocked { color: var(--color-parchment-a65); }
+
+.pick-list__text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+
+.pick-list__head > .flow-tray__count { white-space: nowrap; }
+
+.pick-list__detail { font-variant-numeric: tabular-nums; white-space: nowrap; }

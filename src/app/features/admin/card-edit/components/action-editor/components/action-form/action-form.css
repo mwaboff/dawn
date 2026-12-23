@@ -1,0 +1,42 @@
+.preview {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+
+/* Reads as the button players press, without being one. */
+.preview__button {
+  padding: 0.1rem var(--space-3);
+  border: 1px solid var(--color-accent);
+  border-radius: 4px;
+  color: var(--color-accent-bright);
+}
+
+.steps__title {
+  margin-top: var(--space-9);
+  color: var(--color-accent);
+  font-family: var(--font-display);
+  font-size: var(--text-base);
+  font-weight: 600;
+}
+
+.steps__hint {
+  margin-bottom: var(--space-3);
+  color: var(--color-parchment-a70);
+  font-size: var(--text-sm);
+}
+
+.steps {
+  margin: 0 0 var(--space-5);
+  padding: 0;
+  list-style: none;
+}
+
+.steps__item {
+  border-top: 1px solid var(--color-accent-a30);
+}
+
+.steps__item:last-child {
+  border-bottom: 1px solid var(--color-accent-a30);
+}

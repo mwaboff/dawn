@@ -73,6 +73,11 @@ export function mergeUpdates(updates: readonly SheetUpdate[]): SheetUpdate {
   };
 }
 
+/** The sheet as if the player had switched every effect off. Only for working out numbers, never for saving. */
+export function withEffectsPaused(raw: CharacterSheetResponse): CharacterSheetResponse {
+  return { ...raw, featureActionStates: raw.featureActionStates?.map(state => ({ ...state, active: false })) };
+}
+
 /** What the sheet shows for `update`: the values it changes, with each list complete again. */
 export function shownValues(raw: CharacterSheetResponse, update: SheetUpdate): Partial<CharacterSheetResponse> {
   const { featureActionStates, cardTokens, ...resources } = update;

@@ -110,7 +110,7 @@ export function buttonText([step, next]: ButtonSteps, source: ActionSource, shee
 }
 
 /** What pressing a button does once the player has chosen `amount`. */
-export function chosenText(steps: ButtonSteps, amount: number): string {
+export function confirmText(steps: ButtonSteps, amount: number): string {
   return steps
     .map(step => (isResourceStep(step) ? resourceText(step, amount) : diceStepText(step, amount)))
     .map((text, index) => (index === 0 ? text : lowerFirst(text)))
