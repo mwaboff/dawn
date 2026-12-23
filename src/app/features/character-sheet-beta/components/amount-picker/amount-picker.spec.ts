@@ -85,7 +85,8 @@ describe('AmountPicker', () => {
     open({ max: 6 });
 
     expect(el.querySelector('.dialog-title')?.textContent).toBe('Falling Lanterns');
-    expect(el.querySelector('q')?.textContent).toBe('Mark any number of Stress to drop that many lanterns.');
+    // Not in quotation marks, because it isn't always the printed text.
+    expect(el.querySelector('.amount-picker__wording')?.innerHTML).toBe('Mark any number of Stress to drop that many lanterns.');
     expect(el.querySelector('.amount-picker__available')?.textContent).toBe('You have some free Stress slots');
   });
 

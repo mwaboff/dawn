@@ -426,7 +426,10 @@ export class CharacterSheet implements OnInit {
     ];
   }
 
-  /** What the sheet shows for a response. `CharacterSheetBeta` adds the bonuses from domain cards. */
+  /**
+   * What the sheet shows for a response. `CharacterSheetBeta` adds the bonuses from domain cards, and
+   * keeps cards and Experiences in a fixed order.
+   */
   protected toView(raw: CharacterSheetResponse): CharacterSheetView {
     return mapToCharacterSheetView(raw);
   }

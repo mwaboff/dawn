@@ -174,6 +174,23 @@ describe('RestModal', () => {
     );
   });
 
+  it('should offer to close the dialog and look at the sheet only while it says so', () => {
+    let dismissals = 0;
+    fixture.componentInstance.dismissed.subscribe(() => (dismissals += 1));
+    chooseShortRest();
+    expect(actionButton('Check sheet')).toBeUndefined();
+
+    fixture.componentRef.setInput('applyResult', { status: 'error' });
+    fixture.detectChanges();
+    expect(actionButton('Back')).toBeUndefined();
+    actionButton('Check sheet')!.click();
+    expect(dismissals).toBe(1);
+
+    fixture.componentRef.setInput('applyResult', null);
+    fixture.detectChanges();
+    expect(actionButton('Back')).toBeDefined();
+  });
+
   /* aria-disabled, not the disabled attribute: a submit that disables itself mid-request would be
      blurred by the browser, dropping focus to <body> outside the dialog's trap. */
   it('should mark submitting unavailable while a save is in flight', () => {
