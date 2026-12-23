@@ -26,7 +26,9 @@ export class FeatureDraft {
 
   readonly keptActions = computed(() => keptRows(this.actions()));
   readonly request = computed(() => this.keptActions().map(action => action.request()));
-  readonly dirty = computed(() => JSON.stringify(this.request()) !== this.unchanged());
+  /** An empty field isn't sent, so an action that isn't finished may look unchanged. */
+  readonly dirty = computed(() =>
+    JSON.stringify(this.request()) !== this.unchanged() || this.keptActions().some(action => !action.complete()));
 
   /** How many saved actions the next save deletes, with what players have saved for them. */
   readonly deletions = computed(() => {
@@ -66,10 +68,7 @@ export class FeatureDraft {
   /** Takes over the IDs the server gave, and leaves the open rows as they are. */
   markSaved(actions: AdminFeatureAction[]): void {
     this.actions.set(this.keptActions());
-    this.actions().forEach((action, index) => {
-      action.id.set(actions[index].id);
-      action.steps.set(action.keptSteps());
-    });
+    this.actions().forEach((action, index) => action.markSaved(actions[index].id));
     this.saved.set(actions);
     this.unchanged.set(JSON.stringify(this.request()));
     this.problems.set([]);

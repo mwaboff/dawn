@@ -63,6 +63,11 @@ export class StepDraft extends RowDraft {
     return valid;
   }
 
+  /** From here on, only the next try to save marks fields that aren't filled in. */
+  markSaved(): void {
+    this.forms.forEach(form => form.submitted.set(false));
+  }
+
   /** A kind that is new to this step starts with what it has in common with the one before it. */
   private changeKind(kind: FeatureStepType | null): void {
     if (kind && !this.forms.has(kind)) {
@@ -80,6 +85,7 @@ export class ActionDraft extends RowDraft {
   readonly steps: WritableSignal<StepDraft[]>;
   readonly problem = signal('');
   readonly keptSteps = computed(() => keptRows(this.steps()));
+  readonly complete = computed(() => this.fields.complete() && this.keptSteps().every(step => step.complete()));
   readonly preview = computed(() => previewAction(this.request(), this.keptSteps().map(step => step.complete())));
 
   readonly request = computed<AdminFeatureAction>(() => ({
@@ -119,6 +125,13 @@ export class ActionDraft extends RowDraft {
     if (!valid) this.open.set(true);
     return valid;
   }
+
+  markSaved(id: number | undefined): void {
+    this.id.set(id);
+    this.steps.set(this.keptSteps());
+    this.fields.submitted.set(false);
+    this.steps().forEach(step => step.markSaved());
+  }
 }
 
 export function keptRows<T extends RowDraft>(rows: readonly T[]): T[] {
@@ -146,7 +159,7 @@ function stepForm(kind: FeatureStepType, step: Partial<AdminActionStep>, unshown
     conditionApplied: titleCase(step.conditionApplied),
     amountKind: step.amountExpression ? 'WORDS' : 'NUMBER',
     diceCountKind: damage?.diceCountExpression ? 'WORDS' : damage?.diceCount ? 'NUMBER' : 'PROFICIENCY',
-    bonusKind: damage?.modifierExpression ? 'WORDS' : damage?.modifier ? 'NUMBER' : 'NONE',
+    bonusKind: damage?.modifierExpression ? 'WORDS' : damage?.modifier === undefined ? 'NONE' : 'NUMBER',
     picksKind: step.choicePicksExpression ? 'WORDS' : step.choicePicks ? 'NUMBER' : '',
   }, unshown);
 }

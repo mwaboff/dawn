@@ -42,6 +42,17 @@ describe('FeatureDraft', () => {
     expect(draft.dirty()).toBe(false);
   });
 
+  it('is dirty while a field that was just asked for is still empty', () => {
+    const draft = loaded(LAMP);
+    const { fields } = draft.actions()[0];
+    const limit = fields.control(getAllFields(fields.schema).find(({ name }) => name === 'limit')!);
+
+    limit.setValue('NUMBER');
+    expect(draft.dirty()).toBe(true);
+    limit.setValue('NONE');
+    expect(draft.dirty()).toBe(false);
+  });
+
   it('counts the saved actions a save would delete', () => {
     const draft = loaded(LAMP, WICK);
     draft.addAction().removed.set(true);
@@ -69,6 +80,9 @@ describe('FeatureDraft', () => {
     const draft = loaded(LAMP);
     const added = draft.addAction();
     rename(added, 'Glass');
+    const [step] = added.steps();
+    step.kindControl.setValue('NARRATIVE');
+    step.fields()!.control(getAllFields(step.fields()!.schema).find(({ name }) => name === 'text')!).setValue('Glass text');
     draft.actions()[0].removed.set(true);
 
     draft.markSaved([{ ...action(9, 'Glass') }]);
@@ -77,6 +91,14 @@ describe('FeatureDraft', () => {
     expect(added.id()).toBe(9);
     expect(added.open()).toBe(true);
     expect([draft.dirty(), draft.deletions()]).toEqual([false, 0]);
+  });
+
+  it('waits for the next save before it marks fields that only now show', () => {
+    const draft = loaded(LAMP);
+    draft.validate();
+    draft.markSaved([LAMP]);
+    const [lamp] = draft.actions();
+    expect([lamp.fields.submitted(), lamp.steps()[0].fields()!.submitted()]).toEqual([false, false]);
   });
 
   describe('when someone else changed the actions', () => {

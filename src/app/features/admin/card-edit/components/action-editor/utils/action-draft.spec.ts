@@ -171,6 +171,12 @@ describe('StepDraft', () => {
     expect(step.request().damage).toEqual({ diceType: 'D6' });
   });
 
+  it('keeps a bonus of 0', () => {
+    const dice = { diceType: 'D6', diceCount: 2, modifier: 0 } as const;
+    const step = new StepDraft({ stepType: 'DAMAGE', rendersChip: true, roller: 'SELF', payer: 'TARGET', damage: dice });
+    expect(step.request().damage).toEqual(dice);
+  });
+
   it('shows a condition as words and sends its code', () => {
     const step = new StepDraft({ stepType: 'APPLY_CONDITION', rendersChip: true, payer: 'SELF', conditionApplied: 'ON_FIRE' });
     const field = getAllFields(step.fields()!.schema).find(({ name }) => name === 'conditionApplied')!;
