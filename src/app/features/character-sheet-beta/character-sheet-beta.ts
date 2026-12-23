@@ -256,10 +256,7 @@ export class CharacterSheetBeta extends CharacterSheet {
     martialStances: this.showMartialStances(),
   }));
 
-  /**
-   * What the rest and the card buttons start from. Read from the optimistic computeds rather than
-   * the raw response, so a pip toggled within the last 800ms counts.
-   */
+  /** What the rest and the card buttons start from. */
   private readonly liveValues = computed(() => ({
     view: this.characterSheet(),
     raw: this.rawSheet(),
@@ -361,8 +358,8 @@ export class CharacterSheetBeta extends CharacterSheet {
   }
 
   /**
-   * The rest's one write. `save` replaces any pip toggled in the last 800ms on a track the rest
-   * moved, so the debounced save still due for it sends the post-rest value.
+   * The rest's one write. `save` takes over any pip still waiting to be saved on a track the rest
+   * moved, so it isn't sent again.
    */
   onRestSubmitted(outcome: RestOutcome): void {
     if (!this.isOwner() || this.hfActionInFlight()) return;
