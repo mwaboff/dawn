@@ -9,6 +9,7 @@ import { EncounterRunService } from '../../shared/services/encounter-run.service
 import { EncounterResponse } from '../../shared/models/encounter-api.model';
 import { EncounterRunResponse } from '../../shared/models/encounter-run-api.model';
 import { tierRangeLabel } from '../../shared/utils/encounter-tier.utils';
+import { fightName } from '../../shared/utils/fight-name.utils';
 import { ConfirmDialog } from '../../shared/components/confirm-dialog/confirm-dialog';
 import { InlineDeleteConfirm } from '../../shared/components/inline-delete-confirm/inline-delete-confirm';
 import { ENCOUNTER_NEW_PATH, encounterEditPath, encounterRunPath } from './encounter-routes';
@@ -55,14 +56,8 @@ export class Encounters implements OnInit {
 
   readonly activeRuns = signal<EncounterRunResponse[]>([]);
   readonly activeRunsLoading = signal(true);
-  /** Pairs each run with its encounter's name for display -- the run list endpoint only carries
-   * `encounterId`. Falls back to a placeholder if the source encounter isn't in `encounters()`
-   * (e.g. it belongs to another user, out of scope for this campaign-free page). */
   readonly activeRunEntries = computed<ActiveRunEntry[]>(() =>
-    this.activeRuns().map(run => ({
-      run,
-      encounterName: this.encounters().find(e => e.id === run.encounterId)?.name ?? 'Unknown Encounter',
-    })),
+    this.activeRuns().map(run => ({ run, encounterName: fightName(run) })),
   );
 
   readonly pendingDiscardId = signal<number | null>(null);
@@ -113,7 +108,7 @@ export class Encounters implements OnInit {
   }
 
   onResume(run: EncounterRunResponse): void {
-    this.router.navigate([encounterRunPath(run.encounterId)]);
+    this.router.navigate([encounterRunPath(run.encounterId)], { queryParams: { fight: run.id } });
   }
 
   onCopy(id: number): void {

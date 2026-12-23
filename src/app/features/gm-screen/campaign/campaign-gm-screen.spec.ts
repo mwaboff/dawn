@@ -228,7 +228,7 @@ describe('CampaignGmScreen', () => {
         const fight = TestBed.inject(Fights).get(5);
         fight.load();
         httpTesting.expectOne(r => r.url.endsWith('/encounter-runs/5')).flush({
-          id: 5, encounterId: 1, startedById: 1, status: 'ACTIVE', startedAt: '', createdAt: '', lastModifiedAt: '',
+          id: 5, encounterId: 1, encounterName: 'Mill cellar', startedById: 1, status: 'ACTIVE', startedAt: '', createdAt: '', lastModifiedAt: '',
           adversaries: [{
             id: 50, adversaryId: 1, label: 'Grub', hitPointsMarked: 0, hitPointMax: 6, stressMarked: 0, stressMax: 3,
             tokens: 0, isDefeated: false, displayOrder: 0,
@@ -256,7 +256,7 @@ describe('CampaignGmScreen', () => {
 
         const answer = component.canLeave();
         fixture.detectChanges();
-        expect(question()).toContain('Grub (Tokens)');
+        expect(question()).toContain('Grub (Tokens) in Mill cellar');
         expect(question()).not.toContain('notes');
         component.onLeavingAnswered(true);
 
@@ -272,7 +272,7 @@ describe('CampaignGmScreen', () => {
         component.onLeavingAnswered(false);
 
         expect(await answer).toBe(false);
-        expect(TestBed.inject(Fights).failedNames()).toEqual(['Grub (Tokens)']);
+        expect(TestBed.inject(Fights).failedText()).toBe('Grub (Tokens) in Mill cellar');
       });
 
       it('does not ask after signing out, and keeps notes and marks for the next time', () => {
@@ -293,7 +293,7 @@ describe('CampaignGmScreen', () => {
         fixture.detectChanges();
 
         expect(fixture.nativeElement.querySelector('#gm-notes-textarea').value).toBe('typed');
-        expect(TestBed.inject(Fights).failedNames()).toEqual(['Grub (Tokens)']);
+        expect(TestBed.inject(Fights).failedText()).toBe('Grub (Tokens) in Mill cellar');
       });
 
       it('names both in one question', () => {
@@ -305,7 +305,7 @@ describe('CampaignGmScreen', () => {
         fixture.detectChanges();
 
         expect(question()).toContain('Your last notes');
-        expect(question()).toContain('Grub (Tokens)');
+        expect(question()).toContain('Grub (Tokens) in Mill cellar');
         expect(el.querySelectorAll('app-confirm-dialog')).toHaveLength(1);
       });
 
@@ -331,7 +331,7 @@ describe('CampaignGmScreen', () => {
         component.canLeave();
         fixture.detectChanges();
 
-        expect(question()).toContain('Grub (Tokens)');
+        expect(question()).toContain('Grub (Tokens) in Mill cellar');
       });
     });
 

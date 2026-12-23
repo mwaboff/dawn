@@ -14,6 +14,7 @@ function buildRun(id: number, hitPointsMarked = 0): EncounterRunResponse {
   return {
     id,
     encounterId: 1,
+    encounterName: 'Mill cellar',
     startedById: 1,
     status: 'ACTIVE',
     startedAt: '2026-01-01T00:00:00Z',
@@ -81,12 +82,12 @@ describe('Fights', () => {
 
     expect(fights.get(5).run()?.adversaries[0].hitPointsMarked).toBe(3);
     expect(fights.get(5).failedLabels().get(50)).toEqual(['HP']);
-    expect(fights.failedNames()).toEqual(['Adversary (HP)']);
+    expect(fights.failedText()).toBe('Adversary (HP) in Mill cellar');
   });
 
   it('names what failed in every fight, each in the order on screen', () => {
     const [row] = buildRun(6).adversaries;
-    open(6, { ...buildRun(6), adversaries: [
+    open(6, { ...buildRun(6), encounterName: 'Bridge', adversaries: [
       { ...row, id: 61, label: 'Second', displayOrder: 1 },
       { ...row, id: 60, label: 'First', displayOrder: 0 },
     ] });
@@ -97,7 +98,7 @@ describe('Fights', () => {
     fights.get(6).change(60, () => ({ tokens: 2 }));
     http.expectOne(`${runsUrl}/6/adversaries/60`).flush('no', { status: 500, statusText: 'Server Error' });
 
-    expect(fights.failedNames()).toEqual(['Adversary (HP)', 'First (Tokens)', 'Second (Stress)']);
+    expect(fights.failedText()).toBe('Adversary (HP) in Mill cellar; First (Tokens), Second (Stress) in Bridge');
   });
 
   it('lets go of what failed in any fight, and of nothing else', () => {
@@ -108,7 +109,7 @@ describe('Fights', () => {
 
     fights.giveUpFailedChanges();
 
-    expect(fights.failedNames()).toEqual([]);
+    expect(fights.failedText()).toBe('');
     expect(fights.get(5).run()?.adversaries[0].hitPointsMarked).toBe(0);
     expect(fights.get(6).run()?.adversaries[0].hitPointsMarked).toBe(3);
     expectSave(6).flush(buildRun(6, 3));
@@ -133,7 +134,7 @@ describe('Fights', () => {
     user.set({ id: 1 });
     TestBed.tick();
 
-    expect(fights.failedNames()).toEqual(['Adversary (HP)']);
+    expect(fights.failedText()).toBe('Adversary (HP) in Mill cellar');
   });
 
   it('keeps nothing for another user', () => {
@@ -143,7 +144,7 @@ describe('Fights', () => {
     user.set({ id: 2 });
     TestBed.tick();
 
-    expect(fights.failedNames()).toEqual([]);
+    expect(fights.failedText()).toBe('');
     expect(fights.get(5).run()).toBeNull();
   });
 });

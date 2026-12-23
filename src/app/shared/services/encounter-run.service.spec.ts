@@ -235,6 +235,17 @@ describe('EncounterRunService', () => {
     });
   });
 
+  it.each([
+    { name: 'reopen', call: () => service.reopenRun(1) },
+    { name: 'reset', call: () => service.resetRun(1) },
+  ])('should POST to the $name endpoint', ({ name, call }) => {
+    call().subscribe();
+
+    const req = httpTesting.expectOne(`${runsBaseUrl}/1/${name}`);
+    expect(req.request.method).toBe('POST');
+    req.flush(buildRunResponse());
+  });
+
   describe('deleteRun', () => {
     it('should DELETE a run and emit null on a 204 flush', () => {
       let result: void | null | undefined;

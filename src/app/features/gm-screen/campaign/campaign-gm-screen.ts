@@ -76,10 +76,10 @@ export class CampaignGmScreen implements OnInit, HoldsChanges {
    * A method, because a `computed` wouldn't notice a fight that is opened later.
    */
   leavingWarning(): string {
-    const failedNames = this.fights.failedNames();
+    const failed = this.fights.failedText();
     return [
       this.gmNotes.wouldBeLost() ? NOTES_WARNING : '',
-      failedNames.length > 0 ? losingChangesText(failedNames) : '',
+      failed ? losingChangesText(failed) : '',
     ].filter(Boolean).join(' ');
   }
 

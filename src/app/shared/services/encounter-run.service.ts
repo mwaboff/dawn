@@ -61,6 +61,16 @@ export class EncounterRunService {
     return this.http.post<EncounterRunResponse>(`${this.runsBaseUrl}/${runId}/complete`, {}, { withCredentials: true });
   }
 
+  /** Makes a completed run active again, with everything as it was left. */
+  reopenRun(runId: number): Observable<EncounterRunResponse> {
+    return this.http.post<EncounterRunResponse>(`${this.runsBaseUrl}/${runId}/reopen`, {}, { withCredentials: true });
+  }
+
+  /** Starts an active run over in place, from the encounter as it is saved now. */
+  resetRun(runId: number): Observable<EncounterRunResponse> {
+    return this.http.post<EncounterRunResponse>(`${this.runsBaseUrl}/${runId}/reset`, {}, { withCredentials: true });
+  }
+
   /** Hard delete -- discarding a run permanently removes it. */
   deleteRun(runId: number): Observable<void> {
     return this.http.delete<void>(`${this.runsBaseUrl}/${runId}`, { withCredentials: true });

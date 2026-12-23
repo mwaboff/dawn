@@ -3,8 +3,10 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { provideRouter } from '@angular/router';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
+import { signal } from '@angular/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { AuthService } from '../../../../../core/services/auth.service';
 import { CampaignResponse } from '../../../../../shared/models/campaign-api.model';
 import { EncounterResponse } from '../../../../../shared/models/encounter-api.model';
 import { EncounterRunResponse } from '../../../../../shared/models/encounter-run-api.model';
@@ -67,6 +69,7 @@ function run(overrides: Partial<EncounterRunResponse> = {}): EncounterRunRespons
   return {
     id: 42,
     encounterId: 10,
+    encounterName: 'Ambush at the Ford',
     campaignId: 7,
     startedById: 1,
     status: 'ACTIVE',
@@ -79,6 +82,7 @@ function run(overrides: Partial<EncounterRunResponse> = {}): EncounterRunRespons
 }
 
 describe('EncounterBuilderPanel', () => {
+  const user = signal({ id: 1 });
   let fixture: ComponentFixture<EncounterBuilderPanel>;
   let component: EncounterBuilderPanel;
   let context: GmScreenContext;
@@ -87,7 +91,7 @@ describe('EncounterBuilderPanel', () => {
   function setUp(seedCampaign = true): void {
     TestBed.configureTestingModule({
       imports: [EncounterBuilderPanel],
-      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([]), GmScreenContext],
+      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([]), GmScreenContext, { provide: AuthService, useValue: { user } }],
     });
     context = TestBed.inject(GmScreenContext);
     if (seedCampaign) context.setCampaign(campaign());
@@ -103,7 +107,19 @@ describe('EncounterBuilderPanel', () => {
     fixture.detectChanges();
   }
 
-  beforeEach(() => TestBed.resetTestingModule());
+  /** The panel goes straight to a fight in progress, so this goes back to the list first. */
+  function flushListAndGoBack(runs: EncounterRunResponse[]): void {
+    flushList([encounter()], runs);
+    httpMock.expectOne(runUrl(runs[0].id)).flush(runs[0]);
+    component.onBackToList();
+    httpMock.expectOne(RUNS_URL).flush(runs);
+    fixture.detectChanges();
+  }
+
+  beforeEach(() => {
+    localStorage.clear();
+    TestBed.resetTestingModule();
+  });
   afterEach(() => httpMock.verify());
 
   it('loads the full visible encounter list and this campaign\'s active runs on init', () => {
@@ -288,16 +304,13 @@ describe('EncounterBuilderPanel', () => {
     expect(runView.componentInstance.runId()).toBe(42);
     expect(runView.componentInstance.density()).toBe('compact');
     expect(runView.componentInstance.showHeader()).toBe(false);
-    // `showHeader=false` hides the run view's own title, but its Delete-Encounter control still
-    // reads `title()` for its accessible name -- so the host must supply the real encounter name
-    // even with the header hidden.
-    expect(runView.componentInstance.title()).toBe('Ambush at the Ford');
+    expect(fixture.nativeElement.querySelector('.eb__run-name').textContent).toBe('Ambush at the Ford');
     // `EncounterRunView` can't import the route itself (`shared/` never imports from `features/`),
     // so this panel resolves it and passes a plain string -- the Edit control depends on it.
     expect(runView.componentInstance.editHref()).toBe(encounterEditPath(10));
 
     // `showHeader=false` only hides EncounterRunView's title/standing -- its own
-    // RunLifecycleActions (Complete/Discard) still renders, so this panel must not render a
+    // RunLifecycleActions still renders, so this panel must not render a
     // second copy alongside it.
     expect(fixture.nativeElement.querySelectorAll('app-run-lifecycle-actions').length).toBe(1);
   });
@@ -318,7 +331,7 @@ describe('EncounterBuilderPanel', () => {
 
   it('resumes an existing ACTIVE run instead of starting a second one', () => {
     setUp();
-    flushList([encounter()], [run()]);
+    flushListAndGoBack([run()]);
 
     fixture.nativeElement.querySelector('app-panel-encounter-row button').click();
     fixture.detectChanges();
@@ -332,7 +345,7 @@ describe('EncounterBuilderPanel', () => {
 
   it('labels an already-active encounter "Resume" instead of "Run"', () => {
     setUp();
-    flushList([encounter()], [run()]);
+    flushListAndGoBack([run()]);
 
     expect(fixture.nativeElement.querySelector('app-panel-encounter-row button').textContent.trim()).toBe(
       'Resume',
@@ -354,8 +367,6 @@ describe('EncounterBuilderPanel', () => {
   it('returns to the list without ending the run when "Back to list" is clicked', () => {
     setUp();
     flushList([encounter()], [run()]);
-    fixture.nativeElement.querySelector('app-panel-encounter-row button').click();
-    fixture.detectChanges();
     httpMock.expectOne(runUrl(42)).flush(run());
     fixture.detectChanges();
 
@@ -370,8 +381,6 @@ describe('EncounterBuilderPanel', () => {
   it.each([false, true])('leaves a fight with unsaved changes only if the GM agrees (%s)', async agrees => {
     setUp();
     flushList([encounter()], [run()]);
-    fixture.nativeElement.querySelector('app-panel-encounter-row button').click();
-    fixture.detectChanges();
     httpMock.expectOne(runUrl(42)).flush(run());
     fixture.detectChanges();
     const runView = fixture.debugElement.query(By.directive(EncounterRunView)).componentInstance;
@@ -386,8 +395,6 @@ describe('EncounterBuilderPanel', () => {
   it('moves focus to the list heading when "Back to list" is clicked', async () => {
     setUp();
     flushList([encounter()], [run()]);
-    fixture.nativeElement.querySelector('app-panel-encounter-row button').click();
-    fixture.detectChanges();
     httpMock.expectOne(runUrl(42)).flush(run());
     fixture.detectChanges();
 
@@ -400,14 +407,10 @@ describe('EncounterBuilderPanel', () => {
   });
 
   it('refreshes the active-run list on "Back to list" so a later Resume targets the current run', () => {
-    // `RunLifecycleActions`' Reset deletes the old run and starts a new one server-side without
-    // telling `EncounterRunView`'s host (it has no output for it) -- so the run id this panel
-    // cached at the last full load (42) can go stale while the GM is looking at the run view.
-    // Refreshing on the way back to the list is what a later Resume should target instead (99).
+    // The run this panel knew at the last full load (42) can end while it is on screen, and another
+    // GM can start a new one (99).
     setUp();
     flushList([encounter()], [run({ id: 42 })]);
-    fixture.nativeElement.querySelector('app-panel-encounter-row button').click();
-    fixture.detectChanges();
     httpMock.expectOne(runUrl(42)).flush(run({ id: 42 }));
     fixture.detectChanges();
 
@@ -431,8 +434,6 @@ describe('EncounterBuilderPanel', () => {
     // Resume in the instant before the fresh list lands.
     setUp();
     flushList([encounter()], [run({ id: 42 })]);
-    fixture.nativeElement.querySelector('app-panel-encounter-row button').click();
-    fixture.detectChanges();
     httpMock.expectOne(runUrl(42)).flush(run({ id: 42 }));
     fixture.detectChanges();
 
@@ -452,8 +453,6 @@ describe('EncounterBuilderPanel', () => {
   it('falls back to a full reload (never a stale, still-clickable list) when the post-Back refresh fails', () => {
     setUp();
     flushList([encounter()], [run({ id: 42 })]);
-    fixture.nativeElement.querySelector('app-panel-encounter-row button').click();
-    fixture.detectChanges();
     httpMock.expectOne(runUrl(42)).flush(run({ id: 42 }));
     fixture.detectChanges();
 
@@ -479,74 +478,103 @@ describe('EncounterBuilderPanel', () => {
     expect(runView.componentInstance.runId()).toBe(99);
   });
 
-  it('falls back to the list when the encounter itself is deleted from the run view', () => {
-    // Deleting an encounter cascades to its ACTIVE run server-side, so there is genuinely nothing
-    // left to show -- this must behave like `completed`, not linger on a run that's gone.
+  it('carries no open question over from one running fight to another', () => {
+    const other = run({ id: 50, encounterId: 11, encounterName: 'Second Wave' });
     setUp();
-    flushList([encounter()], [run()]);
-    fixture.nativeElement.querySelector('app-panel-encounter-row button').click();
+    flushList([encounter()], [run(), other]);
+    httpMock.expectOne(runUrl(42)).flush(run());
+    component.openFight(other);
+    fixture.detectChanges();
+    httpMock.expectOne(runUrl(50)).flush(other);
+    component.openFight(run());
     fixture.detectChanges();
     httpMock.expectOne(runUrl(42)).flush(run());
     fixture.detectChanges();
 
-    fixture.debugElement.query(By.directive(EncounterRunView)).componentInstance.encounterDeleted.emit();
-
-    httpMock.expectOne(ENCOUNTERS_URL).flush(encountersPage([]));
-    httpMock.expectOne(RUNS_URL).flush([]);
+    const buttons: HTMLButtonElement[] = [...fixture.nativeElement.querySelectorAll('app-run-lifecycle-actions button')];
+    buttons.find(({ textContent }) => textContent.trim() === 'Restart')!.click();
     fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('app-confirm-dialog').textContent).toContain('Restart Ambush at the Ford?');
 
-    expect(fixture.debugElement.query(By.directive(EncounterRunView))).toBeFalsy();
-    expect(fixture.nativeElement.querySelector('app-panel-encounter-row')).toBeFalsy();
+    component.openFight(other);
+    fixture.detectChanges();
+    httpMock.expectOne(runUrl(50)).flush(other);
+
+    expect(fixture.nativeElement.querySelector('app-confirm-dialog')).toBeNull();
   });
 
-  it('moves focus to the list heading after the encounter is deleted from the run view', async () => {
-    setUp();
-    flushList([encounter()], [run()]);
-    fixture.nativeElement.querySelector('app-panel-encounter-row button').click();
-    fixture.detectChanges();
-    httpMock.expectOne(runUrl(42)).flush(run());
-    fixture.detectChanges();
+  describe('when the GM screen opens', () => {
+    const newest = run({ id: 50, encounterId: 11, encounterName: 'Second Wave' });
+    const shownName = () => fixture.nativeElement.querySelector('.eb__run-name')?.textContent;
+    const expectFight = (shown: EncounterRunResponse) => {
+      httpMock.expectOne(runUrl(shown.id)).flush(shown);
+      expect(shownName()).toBe(shown.encounterName);
+    };
 
-    fixture.debugElement.query(By.directive(EncounterRunView)).componentInstance.encounterDeleted.emit();
-    httpMock.expectOne(ENCOUNTERS_URL).flush(encountersPage([]));
-    httpMock.expectOne(RUNS_URL).flush([]);
-    fixture.detectChanges();
-    await fixture.whenStable();
+    /** Opens the fight with id 42 and loads the page again. */
+    function openOlderFightAndReload(): void {
+      setUp();
+      flushList([encounter()], [newest, run()]);
+      expectFight(newest);
+      component.openFight(run());
+      fixture.detectChanges();
+      expectFight(run());
 
-    expect(fixture.nativeElement.querySelector('.eb__search-label')).toBe(document.activeElement);
-  });
+      TestBed.resetTestingModule();
+      setUp();
+    }
 
-  it('reloads the list once the run ends', () => {
-    setUp();
-    flushList([encounter()], [run()]);
-    fixture.nativeElement.querySelector('app-panel-encounter-row button').click();
-    fixture.detectChanges();
-    httpMock.expectOne(runUrl(42)).flush(run());
-    fixture.detectChanges();
+    afterEach(() => user.set({ id: 1 }));
 
-    component.onRunEnded();
+    it('opens the newest fight in progress, without taking the focus', async () => {
+      setUp();
+      flushList([encounter()], [newest, run()]);
+      await fixture.whenStable();
 
-    httpMock.expectOne(ENCOUNTERS_URL).flush(encountersPage([encounter()]));
-    httpMock.expectOne(RUNS_URL).flush([]);
-    fixture.detectChanges();
+      expectFight(newest);
+      expect(document.activeElement).toBe(document.body);
+    });
 
-    expect(fixture.debugElement.query(By.directive(EncounterRunView))).toBeFalsy();
-  });
+    it('comes back to the fight last open on this device', () => {
+      openOlderFightAndReload();
+      flushList([encounter()], [newest, run()]);
 
-  it('moves focus to the list heading once the run completes', async () => {
-    setUp();
-    flushList([encounter()], [run()]);
-    fixture.nativeElement.querySelector('app-panel-encounter-row button').click();
-    fixture.detectChanges();
-    httpMock.expectOne(runUrl(42)).flush(run());
-    fixture.detectChanges();
+      expectFight(run());
+    });
 
-    fixture.debugElement.query(By.directive(EncounterRunView)).componentInstance.completed.emit();
-    httpMock.expectOne(ENCOUNTERS_URL).flush(encountersPage([encounter()]));
-    httpMock.expectOne(RUNS_URL).flush([]);
-    fixture.detectChanges();
-    await fixture.whenStable();
+    it('takes the newest instead when that one was ended or deleted', () => {
+      openOlderFightAndReload();
+      flushList([encounter()], [newest]);
 
-    expect(fixture.nativeElement.querySelector('.eb__search-label')).toBe(document.activeElement);
+      expectFight(newest);
+    });
+
+    it('shows the list, and no error, when nothing is in progress', () => {
+      openOlderFightAndReload();
+      flushList([encounter()], []);
+
+      expect(shownName()).toBeUndefined();
+      expect(fixture.nativeElement.querySelector('app-panel-encounter-row')).toBeTruthy();
+      expect(fixture.nativeElement.querySelector('[role="alert"]')).toBeNull();
+    });
+
+    it("does not follow another user's choice", () => {
+      openOlderFightAndReload();
+      TestBed.resetTestingModule();
+      httpMock.match(() => true);
+      user.set({ id: 2 });
+      setUp();
+      flushList([encounter()], [newest, run()]);
+
+      expectFight(newest);
+    });
+
+    it("has no Edit link for another GM's encounter", () => {
+      setUp();
+      flushList([encounter({ creatorId: 2 })], [run()]);
+
+      expectFight(run());
+      expect(component.editHref()).toBeUndefined();
+    });
   });
 });

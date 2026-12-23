@@ -16,6 +16,8 @@ import { RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { EMPTY, catchError, forkJoin, tap } from 'rxjs';
 
+import { AuthService } from '../../../../../core/services/auth.service';
+import { fightName } from '../../../../../shared/utils/fight-name.utils';
 import { EncounterResponse } from '../../../../../shared/models/encounter-api.model';
 import { EncounterRunResponse } from '../../../../../shared/models/encounter-run-api.model';
 import { EncounterService } from '../../../../../shared/services/encounter.service';
@@ -24,13 +26,8 @@ import { EncounterRunView } from '../../../../../shared/components/encounter-run
 import { CardError } from '../../../../../shared/components/card-error/card-error';
 import { GmScreenContext } from '../../gm-screen-context.service';
 import { PanelEncounterRow } from './components/panel-encounter-row/panel-encounter-row';
+import { LastFight } from './last-fight.service';
 import { ENCOUNTER_NEW_PATH, encounterEditPath } from '../../../../encounters/encounter-routes';
-
-interface ActiveRunView {
-  readonly runId: number;
-  readonly encounterId: number;
-  readonly encounterName: string;
-}
 
 /** The page-0 request size below -- kept alongside the note that warns the GM the list may be
  * truncated at it. */
@@ -48,11 +45,13 @@ const FETCH_SIZE = 100;
  * server's ACTIVE-run list directly -- every row that already has a run shows "Resume" for every
  * GM, with no per-browser state to go stale or disagree between them.
  *
+ * When the GM screen opens, it goes straight to the fight last open on this device, or else to the
+ * newest one in progress.
+ *
  * `EncounterRunView` is hosted at `density="compact"` with `[showHeader]="false"`, which hides
- * only its title/standing block -- `RunLifecycleActions` (Complete/Discard) always renders inside
- * it, so this panel doesn't duplicate it. This panel's own compact header supplies just the run
- * name plus a "Back to list" escape that returns to the list without ending the run (it stays
- * resumable for any GM in the campaign).
+ * only its title/standing block. This panel's own compact header supplies just the run name plus a
+ * "Back to list" escape that returns to the list without ending the run (it stays resumable for any
+ * GM in the campaign).
  */
 @Component({
   selector: 'app-encounter-builder-panel',
@@ -65,14 +64,13 @@ export class EncounterBuilderPanel {
   private readonly context = inject(GmScreenContext);
   private readonly encounterService = inject(EncounterService);
   private readonly runService = inject(EncounterRunService);
+  private readonly authService = inject(AuthService);
+  private readonly lastFight = inject(LastFight);
   private readonly destroyRef = inject(DestroyRef);
   private readonly injector = inject(Injector);
 
   readonly newEncounterPath = ENCOUNTER_NEW_PATH;
-  /** Exposed so the template can resolve the running encounter's edit URL -- `EncounterRunView`
-   * takes it as a plain `editHref` string rather than importing the route itself, since
-   * `shared/` code must never import from `features/`. */
-  readonly encounterEditPath = encounterEditPath;
+  readonly fightName = fightName;
 
   private readonly encounterList = signal<readonly EncounterResponse[]>([]);
   readonly encounters = this.encounterList.asReadonly();
@@ -82,7 +80,15 @@ export class EncounterBuilderPanel {
   readonly loadFailed = signal(false);
   readonly startingEncounterId = signal<number | null>(null);
   readonly startError = signal<string | null>(null);
-  readonly activeRun = signal<ActiveRunView | null>(null);
+  /** The fight on screen. */
+  readonly activeRun = signal<EncounterRunResponse | null>(null);
+  private hasRestoredFight = false;
+
+  /** Only the GM who made an encounter can edit it. */
+  readonly editHref = computed(() => {
+    const encounter = this.encounterList().find(({ id }) => id === this.activeRun()?.encounterId);
+    return encounter && encounter.creatorId === this.authService.user()?.id ? encounterEditPath(encounter.id) : undefined;
+  });
 
   /** True while `refreshActiveRuns()` is in flight, so a Resume click can't act on the
    * about-to-be-replaced `activeRunList` before the fresh data lands -- see `onRun()`. */
@@ -124,8 +130,7 @@ export class EncounterBuilderPanel {
 
     const existing = this.findActiveRun(encounter.id);
     if (existing) {
-      this.activeRun.set({ runId: existing.id, encounterId: encounter.id, encounterName: encounter.name });
-      this.focusAfterRender(() => this.runHeadingRef()?.nativeElement.focus());
+      this.openFight(existing);
       return;
     }
 
@@ -138,8 +143,7 @@ export class EncounterBuilderPanel {
         tap(run => {
           this.startingEncounterId.set(null);
           this.activeRunList.update(current => [...current, run]);
-          this.activeRun.set({ runId: run.id, encounterId: encounter.id, encounterName: encounter.name });
-          this.focusAfterRender(() => this.runHeadingRef()?.nativeElement.focus());
+          this.openFight(run);
         }),
         catchError(() => {
           this.startingEncounterId.set(null);
@@ -151,12 +155,14 @@ export class EncounterBuilderPanel {
       .subscribe();
   }
 
+  openFight(run: EncounterRunResponse): void {
+    this.showFight(run);
+    this.focusAfterRender(() => this.runHeadingRef()?.nativeElement.focus());
+  }
+
   /**
-   * Back is non-destructive -- the run keeps going -- but a Reset while viewing swaps the run
-   * out for a new one server-side without telling this host (`EncounterRunView` has no output for
-   * it; see its `onReset` doc comment). Refreshing `activeRunList` here, rather than trusting the
-   * id cached from the last full `load()`, is what keeps a later Resume pointed at the run that
-   * actually still exists instead of the one Reset just deleted.
+   * Back is non-destructive -- the run keeps going. It may have been ended while it was on screen,
+   * here or by another GM, so the list of runs in progress is loaded again.
    */
   async onBackToList(): Promise<void> {
     const canLeave = this.runView()?.canLeave() ?? true;
@@ -164,39 +170,33 @@ export class EncounterBuilderPanel {
 
     this.activeRun.set(null);
     this.refreshActiveRuns();
-    this.focusListHeading();
+    this.focusAfterRender(() => this.listHeadingRef()?.nativeElement.focus());
   }
 
   retryLoad(): void {
     this.load(this.context.campaignId());
   }
 
-  /**
-   * Wired to both `(completed)` and `(encounterDeleted)` -- either way the run is gone, so a full
-   * `load()` is the right recovery (an encounter deletion cascades to its ACTIVE run server-side,
-   * so `activeRunList` needs refreshing here too, not just `encounterList`).
-   *
-   * Unlike `onBackToList()`, focus can't be scheduled immediately: `load()` gates the whole list
-   * -- including the heading `focusListHeading()` targets -- behind `loading`, so scheduling the
-   * focus call before that resolves would fire against a DOM that doesn't have the target mounted
-   * yet. `load()`'s own `onLoaded` hook runs after `loading` flips back to `false`, once the
-   * heading is actually there to receive it. `EncounterRunPage`'s equivalent doesn't need any of
-   * this -- it does a full `router.navigate()`, so the router handles focus -- but this panel
-   * swaps components in place, so nothing else will.
-   */
-  onRunEnded(): void {
-    this.activeRun.set(null);
-    this.load(this.context.campaignId(), () => this.focusListHeading());
+  private showFight(run: EncounterRunResponse): void {
+    const campaignId = this.context.campaignId();
+    if (campaignId !== null) this.lastFight.remember(campaignId, run.id);
+    this.activeRun.set(run);
+  }
+
+  /** Runs come newest first. One that was ended or deleted meanwhile is not among them. */
+  private restoreFight(campaignId: number, runs: readonly EncounterRunResponse[]): void {
+    if (this.hasRestoredFight) return;
+    this.hasRestoredFight = true;
+
+    const lastId = this.lastFight.read(campaignId);
+    const run = runs.find(({ id }) => id === lastId) ?? runs[0];
+    if (run) this.showFight(run);
   }
 
   /** Schedules DOM work (focus) for after Angular has rendered the resulting state change --
    * the framework's actual contract for this, rather than a `queueMicrotask` racing zoneless CD. */
   private focusAfterRender(fn: () => void): void {
     afterNextRender(fn, { injector: this.injector });
-  }
-
-  private focusListHeading(): void {
-    this.focusAfterRender(() => this.listHeadingRef()?.nativeElement.focus());
   }
 
   private findActiveRun(encounterId: number): EncounterRunResponse | undefined {
@@ -206,11 +206,11 @@ export class EncounterBuilderPanel {
   /**
    * `refreshingRuns` closes the window between "Back was clicked" and "the fresh list landed" --
    * `onRun()` refuses to act on `activeRunList` while it's set, so a Resume click can't open a run
-   * Reset already deleted just because this GET hadn't resolved yet.
+   * that has ended just because this GET hadn't resolved yet.
    *
    * A failed refresh must not leave `activeRunList` stale forever (a GM would be stuck retrying a
    * dead run indefinitely with no recovery path), so failure falls back to the same full `load()`
-   * that `retryLoad()`/`onRunEnded()` already use -- its existing loading/error UI is the recovery
+   * that `retryLoad()` already uses -- its existing loading/error UI is the recovery
    * path here too, rather than a second bespoke error surface for this one call site. `load()`
    * flips `loading` to `true` in the same synchronous tick this clears `refreshingRuns`, so the
    * list is never rendered clickable in between with data that's still stale.
@@ -238,9 +238,7 @@ export class EncounterBuilderPanel {
       .subscribe();
   }
 
-  /** `onLoaded` runs only after a successful load actually lands -- callers that need to touch
-   * the now-refreshed DOM (see `onRunEnded()`) hook in here rather than racing the fetch. */
-  private load(campaignId: number | null, onLoaded?: () => void): void {
+  private load(campaignId: number | null): void {
     if (campaignId === null) return;
 
     this.loading.set(true);
@@ -255,7 +253,7 @@ export class EncounterBuilderPanel {
           this.encounterList.set(encounters.content);
           this.activeRunList.set(runs);
           this.loading.set(false);
-          onLoaded?.();
+          this.restoreFight(campaignId, runs);
         }),
         catchError(() => {
           this.loadFailed.set(true);
