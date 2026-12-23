@@ -5,6 +5,7 @@
   [class.adversary-card--restricted]="adversary().restricted"
   [attr.aria-label]="adversary().restricted ? restrictedTitle + ', restricted adversary' : adversary().name + ', ' + typeLabel + ' adversary'"
 >
+  @if (!detailsOnly()) {
   <div class="adversary-card__header">
     <div class="adversary-card__header-main">
       @if (collapsible()) {
@@ -44,6 +45,7 @@
          live HP/Stress on collapsed rows, which is the entire point of collapsing them. -->
     <ng-content select="[card-counters]" />
   </div>
+  }
 
   @if (isExpanded()) {
     @if (adversary().restricted) {
@@ -53,7 +55,7 @@
       </div>
     } @else {
     <div class="adversary-card__body" [id]="bodyId">
-      @if (adversary().hitPointMax !== undefined || adversary().stressMax !== undefined || adversary().evasion !== undefined || adversary().difficulty !== undefined) {
+      @if (!detailsOnly() && (adversary().hitPointMax !== undefined || adversary().stressMax !== undefined || adversary().evasion !== undefined || adversary().difficulty !== undefined)) {
         <div class="adversary-card__stats">
           @if (adversary().hitPointMax !== undefined) {
             <div class="adversary-card__stat">
@@ -80,7 +82,7 @@
         </div>
       }
 
-      @if (adversary().majorThreshold !== undefined || adversary().severeThreshold !== undefined) {
+      @if (!detailsOnly() && (adversary().majorThreshold !== undefined || adversary().severeThreshold !== undefined)) {
         <div class="adversary-card__thresholds">
           <div class="adversary-card__threshold">
             <span class="adversary-card__threshold-label">Major</span>

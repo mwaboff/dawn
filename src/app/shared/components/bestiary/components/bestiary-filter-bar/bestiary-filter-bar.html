@@ -1,0 +1,49 @@
+<input
+  #searchInput
+  type="search"
+  class="form-input filters__search"
+  autocomplete="off"
+  aria-label="Search adversaries by name"
+  placeholder="Search adversaries"
+  [value]="filters().search"
+  (input)="onSearchInput($event)"
+  (keydown)="onSearchKeydown($event)"
+/>
+
+<div class="filters__group" role="group" aria-label="Tier">
+  <span class="filters__title" aria-hidden="true">Tier</span>
+  @for (tier of tiers; track tier) {
+    <button
+      type="button"
+      class="filters__toggle"
+      [attr.aria-label]="'Tier ' + tier"
+      [attr.aria-pressed]="filters().tiers.includes(tier)"
+      (click)="toggleTier(tier)"
+    >{{ tier }}</button>
+  }
+</div>
+
+@if (pointsLeft() !== undefined) {
+  <button type="button" class="filters__toggle" [attr.aria-pressed]="filters().affordable" (click)="toggleAffordable()">
+    Fits what is left
+  </button>
+}
+
+<select class="form-select filters__range" aria-label="Attack range" [value]="filters().range ?? ''" (change)="onRangeChange($event)">
+  <option value="">Any range</option>
+  @for (range of ranges; track range.value) {
+    <option [value]="range.value">{{ range.label }}</option>
+  }
+</select>
+
+<div class="filters__group filters__types" role="group" aria-label="Type and point cost">
+  <span class="filters__title" aria-hidden="true">Type</span>
+  @for (type of types; track type.value) {
+    <button
+      type="button"
+      class="filters__toggle"
+      [attr.aria-pressed]="filters().types.includes(type.value)"
+      (click)="toggleType(type.value)"
+    >{{ type.label }} <small>{{ type.points }}</small></button>
+  }
+</div>

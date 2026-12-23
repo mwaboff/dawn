@@ -1,0 +1,58 @@
+/* `overflow-anchor` off: `toggleRow` keeps the row in place itself, in every browser. */
+:host {
+  --bestiary-fact-columns: 4.5rem 2.25rem 3rem 5.25rem 11rem 4.75rem;
+  --bestiary-column-gap: var(--space-6);
+  --bestiary-head: 2.25rem;
+  display: block;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-anchor: none;
+  scroll-padding-top: calc(var(--bestiary-head) + var(--space-3));
+  scrollbar-width: thin;
+}
+
+.list__head {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  min-height: var(--bestiary-head);
+  padding-inline: var(--space-3);
+  background: var(--color-bg-dark);
+  border-bottom: 1px solid var(--color-accent-a30);
+  font-size: .8125rem;
+  color: var(--color-parchment-a70);
+}
+
+.list__sorts { display: flex; gap: var(--space-6); }
+
+.list__sort {
+  min-height: var(--bestiary-head);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.list__sort:hover { color: var(--color-parchment); }
+.list__sort:focus-visible { outline-offset: -2px; }
+.list__sort[aria-pressed='true'] { color: var(--color-accent-bright); font-weight: 600; text-decoration: underline; text-underline-offset: .3em; }
+
+.list__column { display: none; }
+
+.list__rows { margin: 0; padding: 0; list-style: none; }
+.list__row { border-bottom: 1px solid color-mix(in srgb, var(--color-accent) 15%, transparent); }
+
+/* Reaches up from the end of the list, so that more rows are there before the end is in view. */
+.list__end { height: 60rem; margin-top: -60rem; pointer-events: none; }
+
+@container bestiary (min-width: 46rem) {
+  .list__head { display: grid; grid-template-columns: auto minmax(0, 1fr) var(--bestiary-fact-columns); gap: var(--bestiary-column-gap); }
+  .list__sorts { display: contents; }
+  .list__sort { justify-self: end; }
+  .list__sort:nth-child(-n + 2) { justify-self: start; }
+  .list__column { display: block; }
+}

@@ -1,0 +1,31 @@
+<div class="list__head">
+  <div class="list__sorts" role="group" aria-label="Sort by">
+    @for (option of sorts; track option.value) {
+      <button
+        type="button"
+        class="list__sort"
+        [attr.aria-pressed]="sort() === option.value"
+        (click)="onSort(option.value)"
+      >{{ option.label }}</button>
+    }
+  </div>
+  <span class="list__column" aria-hidden="true">Thresholds</span>
+  <span class="list__column" aria-hidden="true">Attack</span>
+</div>
+
+<ul class="list__rows" role="list" aria-label="Adversaries" (pointerleave)="previewed.emit(null)">
+  @for (entry of rows(); track entry.adversary.id) {
+    <li class="list__row" (pointerenter)="previewed.emit(entry)" (focusin)="onRowFocus(entry)">
+      <app-bestiary-row
+        [entry]="entry"
+        [open]="openId() === entry.adversary.id"
+        [tabbable]="tabbableId() === entry.adversary.id"
+        [inFight]="inFight().get(entry.adversary.id) ?? 0"
+        [pointsLeft]="pointsLeft()"
+        (toggled)="toggleRow(entry.adversary.id, $event)"
+        (added)="picked.emit(entry)"
+      />
+    </li>
+  }
+</ul>
+<div #end class="list__end"></div>

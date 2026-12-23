@@ -1,0 +1,126 @@
+import {
+  ChangeDetectionStrategy, Component, DestroyRef, ElementRef, Injector, afterNextRender, computed, inject, input, output, signal, viewChild,
+} from '@angular/core';
+import { rxResource } from '@angular/core/rxjs-interop';
+
+import { AuthService } from '../../../core/services/auth.service';
+import { AdversaryService } from '../../services/adversary.service';
+import { focusAfterRender } from '../../utils/focus.utils';
+import { SaveProblem } from '../save-problem/save-problem';
+import { BestiaryFilters, BestiaryPick, BestiarySort, NO_FILTERS } from './bestiary.model';
+import { describeFilters, filterEntries, sortEntries, toBestiaryEntries } from './bestiary.utils';
+import { BestiaryFilterBar } from './components/bestiary-filter-bar/bestiary-filter-bar';
+import { BestiaryList } from './components/bestiary-list/bestiary-list';
+
+const TYPING_PAUSE_MS = 150;
+
+/**
+ * Every adversary in one list to search, compare and pick from. It lays itself out by its own width.
+ * Give it a height and only the list scrolls; without one it is as long as the list.
+ */
+@Component({
+  selector: 'app-bestiary',
+  templateUrl: './bestiary.html',
+  styleUrl: './bestiary.css',
+  imports: [BestiaryFilterBar, BestiaryList, SaveProblem],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class Bestiary {
+  private readonly adversaryService = inject(AdversaryService);
+  private readonly authService = inject(AuthService);
+  private readonly injector = inject(Injector);
+
+  /** Minions are added in groups of this size. */
+  readonly partySize = input(1);
+  /** How many of each adversary the fight holds, by adversary id. */
+  readonly inFight = input<ReadonlyMap<number, number>>(new Map());
+  /** Battle Points left to spend. Leave it out where there is no budget. */
+  readonly pointsLeft = input<number>();
+
+  readonly picked = output<BestiaryPick>();
+  /** What "Add" would add in the row that is pointed at or has focus; null when there is none. */
+  readonly previewed = output<BestiaryPick | null>();
+
+  private readonly summaryText = viewChild.required<ElementRef<HTMLElement>>('summaryText');
+  private readonly list = viewChild(BestiaryList);
+
+  /** Follows the user, so the list is loaded again when someone else signs in. */
+  readonly adversaries = rxResource({
+    params: () => this.authService.user()?.id,
+    stream: () => this.adversaryService.getAllAdversaries(),
+  });
+
+  readonly sort = signal<BestiarySort>('name');
+  readonly filters = signal(NO_FILTERS);
+  /** `filters` after a pause in typing, so the list is not redrawn and read out at every letter. */
+  private readonly appliedFilters = signal(NO_FILTERS);
+  private typingTimeout?: ReturnType<typeof setTimeout>;
+
+  private readonly entries = computed(() =>
+    toBestiaryEntries(this.adversaries.hasValue() ? this.adversaries.value() : [], this.partySize()));
+  private readonly sorted = computed(() => sortEntries(this.entries(), this.sort()));
+  readonly visible = computed(() => filterEntries(this.sorted(), this.appliedFilters(), this.pointsLeft()));
+
+  readonly searchedName = computed(() => this.appliedFilters().search.trim());
+  readonly filterDescription = computed(() => describeFilters(this.appliedFilters(), this.pointsLeft()));
+  readonly summary = computed(() => {
+    if (this.adversaries.error()) return '';
+    if (!this.adversaries.hasValue()) return 'Loading adversaries…';
+    const total = this.entries().length;
+    const noun = total === 1 ? 'adversary' : 'adversaries';
+    const description = this.filterDescription();
+    return description ? `${this.visible().length} of ${total} ${noun}: ${description}` : `${total} ${noun}`;
+  });
+
+  /** How many the name alone finds, for when all filters together find nothing. */
+  readonly hiddenMatches = computed(() => {
+    const search = this.searchedName();
+    if (this.visible().length || !search) return 0;
+    return filterEntries(this.entries(), { ...NO_FILTERS, search }, undefined).length;
+  });
+
+  constructor() {
+    inject(DestroyRef).onDestroy(() => clearTimeout(this.typingTimeout));
+  }
+
+  onFiltersChange(filters: BestiaryFilters): void {
+    const typing = filters.search !== '' && filters.search !== this.filters().search;
+    this.filters.set(filters);
+    clearTimeout(this.typingTimeout);
+    if (typing) this.typingTimeout = setTimeout(() => this.applyFilters(), TYPING_PAUSE_MS);
+    else this.applyFilters();
+  }
+
+  /** The button that was pressed goes away, so focus moves to the line that says what is shown now. */
+  clearFilters(keep: Partial<BestiaryFilters> = {}): void {
+    this.onFiltersChange({ ...NO_FILTERS, ...keep });
+    focusAfterRender(this.summaryText, this.injector);
+  }
+
+  retry(): void {
+    this.adversaries.reload();
+    focusAfterRender(this.summaryText, this.injector);
+  }
+
+  onListEntered(): void {
+    clearTimeout(this.typingTimeout);
+    this.applyFilters();
+    afterNextRender(() => this.list()?.focusFirst(), { injector: this.injector });
+  }
+
+  onPicked(pick: BestiaryPick): void {
+    this.picked.emit(pick);
+
+    // With only what is affordable shown, the row can go away under the button that was pressed.
+    afterNextRender(() => {
+      if (this.visible().some(({ adversary }) => adversary.id === pick.adversary.id)) return;
+      this.previewed.emit(null);
+      this.summaryText().nativeElement.focus({ preventScroll: true });
+    }, { injector: this.injector });
+  }
+
+  private applyFilters(): void {
+    this.appliedFilters.set(this.filters());
+    this.list()?.startAtTop();
+  }
+}

@@ -46,6 +46,9 @@ const TYPE_COSTS: Record<AdversaryTypeKey, number> = {
   SOLO: 5,
 };
 
+/** Every type, the cheapest first. */
+export const ADVERSARY_TYPES = Object.keys(TYPE_COSTS) as readonly AdversaryTypeKey[];
+
 const ADJUSTMENT_DELTAS: Record<keyof BattlePointAdjustments, number> = {
   easier: -1,
   twoPlusSolos: -2,
