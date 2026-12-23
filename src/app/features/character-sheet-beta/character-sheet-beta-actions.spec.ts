@@ -167,10 +167,10 @@ describe('CharacterSheetBeta card actions', () => {
       open([action([modify({ target: 'EVASION', operation: 'ADD', value: 2 })], { actionType: 'TOGGLE' })], { evasion: 10 });
       expect(stat('Evasion')).toBe('10');
 
-      press('Active');
+      press('Off');
       expect(stat('Evasion')).toBe('12');
 
-      press('Active');
+      press('On');
       expect(stat('Evasion')).toBe('10');
     });
 
