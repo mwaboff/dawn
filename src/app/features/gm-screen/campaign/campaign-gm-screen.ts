@@ -1,4 +1,4 @@
-import { Component, ChangeDetectionStrategy, OnInit, inject, signal, computed } from '@angular/core';
+import { Component, ChangeDetectionStrategy, OnInit, inject, signal, computed, effect, untracked } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
 import { catchError, of } from 'rxjs';
@@ -41,11 +41,30 @@ export class CampaignGmScreen implements OnInit, HoldsChanges {
   /** Set while the GM is asked whether to leave without saving. */
   readonly answerLeaving = signal<((leave: boolean) => void) | null>(null);
 
+  /**
+   * What leaving now could lose, or null when nothing would be. Whatever else needs a warning joins the
+   * text here, so that the GM is asked only once.
+   *
+   * Unsaved notes normally stay on the device. This is for when it couldn't keep them.
+   */
+  readonly leavingWarning = computed(() =>
+    this.gmNotes.wouldBeLost()
+      ? 'Your last notes are not saved yet, and this device could not keep a copy. They could be lost.'
+      : null,
+  );
+
   readonly canManage = computed(() =>
     isCampaignGameMaster(this.campaign(), this.authService.user()?.id) || this.authService.isAdmin(),
   );
 
   protected readonly panels = computed(() => [...CAMPAIGN_GM_PANELS, ...STATIC_GM_PANELS]);
+
+  constructor() {
+    effect(() => {
+      // Nothing is left to lose, so go where the GM was heading.
+      if (this.leavingWarning() === null) untracked(() => this.onLeavingAnswered(true));
+    });
+  }
 
   ngOnInit(): void {
     const id = Number(this.route.snapshot.paramMap.get('id'));
@@ -57,9 +76,8 @@ export class CampaignGmScreen implements OnInit, HoldsChanges {
     this.loadCampaign(id);
   }
 
-  /** Unsaved notes normally stay on the device. This is for when it couldn't keep them. */
   canLeave(): boolean | Promise<boolean> {
-    if (!this.gmNotes.wouldBeLost()) return true;
+    if (this.leavingWarning() === null) return true;
     return new Promise(resolve => this.answerLeaving.set(resolve));
   }
 
@@ -69,7 +87,7 @@ export class CampaignGmScreen implements OnInit, HoldsChanges {
   }
 
   onBeforeUnload(event: BeforeUnloadEvent): void {
-    if (this.gmNotes.wouldBeLost()) event.preventDefault();
+    if (this.leavingWarning() !== null) event.preventDefault();
   }
 
   private loadCampaign(id: number): void {

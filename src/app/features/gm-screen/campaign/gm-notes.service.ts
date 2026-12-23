@@ -8,7 +8,7 @@ import { AuthService } from '../../../core/services/auth.service';
 import { CampaignResponse } from '../../../shared/models/campaign-api.model';
 import { CampaignService } from '../../../shared/services/campaign.service';
 import { GmScreenContext } from './gm-screen-context.service';
-import { NotesCopies } from './notes-copies';
+import { NotesCopies, NotesMemory, StoredNotes } from './notes-copies';
 
 export const NOTES_MAX = 50_000;
 
@@ -25,11 +25,6 @@ const REFUSALS: Partial<Record<number, string>> = {
 /** `changed`: the stored notes were changed somewhere else, and nothing is saved until the GM chooses. */
 export type NotesStatus = 'saved' | 'saving' | 'failed' | 'changed';
 
-interface StoredNotes {
-  readonly text: string;
-  readonly version: number;
-}
-
 /**
  * The campaign's notes while a GM edits them. Provided by the campaign page, like {@link GmScreenContext}.
  *
@@ -38,13 +33,17 @@ interface StoredNotes {
  *
  * A save without an answer may have worked. So the same text goes out again before anything newer: the
  * server accepts text it already has, whatever the version. After that, a refusal can only mean that
- * someone else changed the notes, and this page needs no knowledge of how the server tidies text.
+ * another page changed the notes, and this one needs no knowledge of how the server tidies text.
+ *
+ * A page the GM left goes on saving, until the GM comes back: the new page takes over its copy, and
+ * the old one stops. Two pages saving the same text would refuse each other.
  */
 @Injectable()
 export class GmNotes implements OnDestroy {
   private readonly context = inject(GmScreenContext);
   private readonly campaignService = inject(CampaignService);
   private readonly authService = inject(AuthService);
+  private readonly memory = inject(NotesMemory);
 
   readonly text = signal('');
   readonly status = signal<NotesStatus>('saved');
@@ -63,7 +62,11 @@ export class GmNotes implements OnDestroy {
   private campaignId = 0;
   private version = 0;
   private unanswered: string | null = null;
+  private copiedText = '';
+  /** What this page had typed when another tab took over its copy, and probably saved it. */
+  private passedOnText: string | null = null;
   private isSending = false;
+  private isLeft = false;
   private copies: NotesCopies | null = null;
   private readonly typed = new Subject<void>();
 
@@ -79,21 +82,24 @@ export class GmNotes implements OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.isLeft = true;
     this.save();
   }
 
   /** Shows the campaign's notes, or what this GM typed on this device and the server never confirmed. */
   open(campaign: CampaignResponse): void {
-    const stored = storedNotes(campaign);
-    this.campaignId = campaign.id;
-    this.version = stored.version;
-    this.savedText = stored.text;
-    this.text.set(stored.text);
-
     const userId = this.authService.user()?.id;
-    if (userId === undefined) return;
-    this.copies = new NotesCopies(userId, campaign.id);
-    const found = this.copies.takeOver().filter(copy => copy.text !== stored.text);
+    this.copies = userId === undefined ? null : new NotesCopies(userId, campaign.id, this.memory);
+    const loaded = storedNotes(campaign);
+    const lastSaved = this.copies?.lastSaved;
+    // A page the GM just left can have saved something newer while this campaign was loading.
+    const stored = lastSaved && lastSaved.version > loaded.version ? lastSaved : loaded;
+
+    this.campaignId = campaign.id;
+    this.startFrom(stored);
+    this.text.set(stored.text);
+    const found = this.copies?.takeOver()
+      .filter(({ text, unanswered }) => text !== stored.text || (unanswered ?? text) !== stored.text) ?? [];
     if (found.length > 0) {
       this.text.set([...new Set(found.map(copy => copy.text))].join(BETWEEN_TEXTS));
       this.version = Math.min(...found.map(copy => copy.version));
@@ -137,15 +143,16 @@ export class GmNotes implements OnDestroy {
   /** Puts the GM's own text below the other one. */
   keepBoth(): void {
     const theirs = this.theirs();
-    if (theirs) this.resolve(theirs, [theirs.text, this.text()].filter(Boolean).join(BETWEEN_TEXTS));
+    if (theirs) this.choose(theirs, [theirs.text, this.text()].filter(Boolean).join(BETWEEN_TEXTS));
   }
 
   useTheirs(): void {
     const theirs = this.theirs();
-    if (theirs) this.resolve(theirs, theirs.text);
+    if (theirs) this.choose(theirs, theirs.text);
   }
 
   private send(): Observable<CampaignResponse> {
+    if (this.isHandedOver()) throw new Error('Another page saves these notes now');
     const text = this.unanswered ?? this.text();
     this.unanswered = text;
     this.isSending = true;
@@ -154,11 +161,12 @@ export class GmNotes implements OnDestroy {
   }
 
   private onSaved(campaign: CampaignResponse): void {
+    const saved = { text: this.unanswered ?? '', version: storedNotes(campaign).version };
     this.isSending = false;
-    this.savedText = this.unanswered ?? '';
     this.unanswered = null;
-    this.version = storedNotes(campaign).version;
+    this.copies?.rememberSaved(saved);
     this.context.patchCampaign(campaign);
+    this.startFrom(saved);
     this.settle();
   }
 
@@ -184,7 +192,7 @@ export class GmNotes implements OnDestroy {
     this.context.saves.add(this.campaignService.getCampaign(this.campaignId)).subscribe({
       next: campaign => {
         this.context.patchCampaign(campaign);
-        this.theirs.set(storedNotes(campaign));
+        this.onOtherText(storedNotes(campaign));
       },
       error: () => {
         this.refusedBecause.set(null);
@@ -193,17 +201,36 @@ export class GmNotes implements OnDestroy {
     });
   }
 
-  private resolve(theirs: StoredNotes, text: string): void {
+  /** There is only something to choose if the other text isn't the GM's own, saved from another page. */
+  private onOtherText(stored: StoredNotes): void {
+    if (isSameText(stored.text, this.text())) {
+      this.startFrom({ text: this.text(), version: stored.version });
+    } else if (this.passedOnText !== null && isSameText(stored.text, this.passedOnText)) {
+      this.startFrom(stored);
+    } else {
+      this.theirs.set(stored);
+      return;
+    }
+    this.settle();
+  }
+
+  private choose(theirs: StoredNotes, text: string): void {
     this.theirs.set(null);
-    this.version = theirs.version;
-    this.savedText = theirs.text;
+    this.passedOnText = null;
+    this.startFrom(theirs);
     this.text.set(text);
     this.settle();
   }
 
+  private startFrom({ text, version }: StoredNotes): void {
+    this.savedText = text;
+    this.version = version;
+  }
+
   /** Once it is known what the server has: either everything is saved, or the rest has to go out. */
   private settle(): void {
-    if (this.text() === this.savedText) {
+    if (this.isHandedOver()) return;
+    if (this.unanswered === null && this.text() === this.savedText) {
       this.status.set('saved');
       this.copies?.clear();
       return;
@@ -213,7 +240,14 @@ export class GmNotes implements OnDestroy {
     this.save();
   }
 
+  /** The GM came back, and the page they are on now looks after the text. */
+  private isHandedOver(): boolean {
+    return this.isLeft && (this.copies?.isTakenOver() ?? false);
+  }
+
   private keepCopy(): void {
+    if (this.copies?.isTakenOver()) this.passedOnText = this.copiedText;
+    this.copiedText = this.text();
     const copy = { text: this.text(), version: this.version, unanswered: this.unanswered };
     this.keptOnDevice.set(this.copies?.write(copy) ?? false);
   }
@@ -221,4 +255,10 @@ export class GmNotes implements OnDestroy {
 
 function storedNotes(campaign: CampaignResponse): StoredNotes {
   return { text: campaign.gmNotes ?? '', version: campaign.gmNotesVersion ?? 0 };
+}
+
+/** Apart from line endings and spaces at the end of a line, which nobody should have to choose between. */
+function isSameText(one: string, other: string): boolean {
+  const tidy = (text: string) => text.split(/\r\n?|\n/).map(line => line.trimEnd()).join('\n').trimEnd();
+  return tidy(one) === tidy(other);
 }

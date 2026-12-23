@@ -80,6 +80,12 @@ describe('App Routes', () => {
     expect(characterRoutes[0]?.canMatch).toContain(classicSheetGuard);
   });
 
+  it('should ask before unsaved notes on the campaign gm-screen are lost', () => {
+    const children = routes.find(r => r.path === '' && r.canActivateChild)?.children ?? [];
+
+    expect(children.find(r => r.path === 'campaign/:id/gm-screen')?.canDeactivate).toContain(unsavedChangesGuard);
+  });
+
   it('should have campaign/:id/gm-screen route declared before campaign/:id', () => {
     const guardedRoute = routes.find(r => r.path === '' && r.canActivateChild);
     const children = guardedRoute?.children ?? [];

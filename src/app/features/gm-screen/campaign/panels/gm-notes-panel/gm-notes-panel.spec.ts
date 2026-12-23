@@ -104,6 +104,13 @@ describe('GmNotesPanel', () => {
       expect(element.querySelector('.notes__theirs')?.textContent).toBe('the door is a <door>');
     });
 
+    it('asks to keep the page open when there is no copy on the device', () => {
+      notes.keptOnDevice.set(false);
+      fixture.detectChanges();
+
+      expect(alert()).toContain('Keep this page open.');
+    });
+
     it('offers both choices', () => {
       button('Keep both')?.click();
       button('Use theirs')?.click();

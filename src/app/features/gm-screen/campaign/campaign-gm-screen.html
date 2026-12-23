@@ -44,7 +44,7 @@
     @if (answerLeaving()) {
       <app-confirm-dialog
         title="Leave without saving?"
-        message="Your last notes are not saved, and this device could not keep a copy. They will be lost."
+        [message]="leavingWarning() ?? ''"
         confirmLabel="Leave"
         cancelLabel="Stay"
         surface="sheet"

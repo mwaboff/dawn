@@ -151,6 +151,20 @@ describe('CampaignGmScreen', () => {
     expect(el.querySelector('app-gm-panel-grid')).toBeTruthy();
   });
 
+  it('leaves a copy of notes on the device alone when the user is no longer a game master', () => {
+    localStorage.setItem('gm-notes:2:1:0', JSON.stringify({ text: 'typed', version: 0, unanswered: null }));
+    setup();
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    (TestBed.inject(AuthService) as any)['currentUser'].set({ id: 2, username: 'player1', email: '', role: 'USER', createdAt: '', lastModifiedAt: '' });
+    fixture.detectChanges();
+    httpTesting.expectOne(r => r.url.includes('/campaigns/1')).flush(buildCampaign());
+    fixture.detectChanges();
+
+    httpTesting.expectNone(r => r.url.includes('/gm-notes'));
+    expect(localStorage.getItem('gm-notes:2:1:0')).toContain('typed');
+    localStorage.clear();
+  });
+
   describe('leaving with unsaved notes', () => {
     function typeNotes(): void {
       setup();
@@ -188,6 +202,18 @@ describe('CampaignGmScreen', () => {
       fixture.detectChanges();
 
       expect(await answer).toBe(false);
+      expect(el.querySelector('app-confirm-dialog')).toBeNull();
+    });
+
+    it('goes on by itself once the notes are saved while it asks', async () => {
+      vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('full'); });
+      typeNotes();
+      const answer = component.canLeave();
+      el.querySelector('#gm-notes-textarea')!.dispatchEvent(new Event('blur'));
+      httpTesting.expectOne(r => r.url.includes('/gm-notes')).flush(buildCampaign({ gmNotes: 'typed', gmNotesVersion: 1 }));
+      fixture.detectChanges();
+
+      expect(await answer).toBe(true);
       expect(el.querySelector('app-confirm-dialog')).toBeNull();
     });
 

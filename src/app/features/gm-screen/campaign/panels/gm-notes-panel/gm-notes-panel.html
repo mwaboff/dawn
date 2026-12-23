@@ -6,7 +6,7 @@
   } @else if (notes.status() === 'failed') {
     <app-save-problem [message]="failure()" retryLabel="Try again to save the notes" (retry)="onRetry()" />
   } @else if (notes.status() === 'changed') {
-    <p class="notes__alert" role="alert">Not saved. Changed somewhere else, see below.</p>
+    <p class="notes__alert" role="alert">Not saved. Changed somewhere else, see below.{{ notes.keptOnDevice() ? '' : ' Keep this page open.' }}</p>
   }
   <span class="notes__status" role="status">
     @if (!notes.tooLongBy()) {

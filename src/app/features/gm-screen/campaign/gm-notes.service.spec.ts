@@ -1,6 +1,6 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, TestRequest, provideHttpClientTesting } from '@angular/common/http/testing';
-import { signal } from '@angular/core';
+import { EnvironmentInjector, createEnvironmentInjector, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -125,6 +125,16 @@ describe('GmNotes', () => {
       document.dispatchEvent(new Event('visibilitychange'));
 
       sent().flush(campaign('ab', 4));
+    });
+
+    it('saves when the GM leaves right after typing', () => {
+      notes.type('typed');
+      notes.ngOnDestroy();
+
+      const request = sent();
+      expect(request.request.body).toEqual({ gmNotes: 'typed', gmNotesVersion: 3 });
+      request.flush(campaign('typed', 4));
+      expect(localStorage.length).toBe(0);
     });
 
     it('saves everything when the GM leaves with a save on its way', () => {
@@ -272,6 +282,31 @@ describe('GmNotes', () => {
       expect(localStorage.length).toBe(0);
     });
 
+    it('asks nothing when the other text is the one on screen, apart from how lines end', () => {
+      changeElsewhere('one\ntwo', 'one  \r\ntwo\n');
+
+      expect(notes.status()).toBe('saved');
+      expect(notes.theirs()).toBeNull();
+      expect(notes.text()).toBe('one\ntwo');
+      typeAndPause('one\ntwo\nthree');
+      const request = sent();
+      expect(request.request.body.gmNotesVersion).toBe(5);
+      request.flush(campaign('one\ntwo\nthree', 6));
+    });
+
+    it('asks nothing when another tab saved the text from here, and saves what was typed since', () => {
+      typeAndPause('one');
+      refuse(sent(), 401);
+      // The GM signs in in another tab, which takes over the copy.
+      localStorage.clear();
+      changeElsewhere('one two', 'one');
+
+      const request = sent();
+      expect(request.request.body).toEqual({ gmNotes: 'one two', gmNotesVersion: 5 });
+      request.flush(campaign('one two', 6));
+      expect(notes.status()).toBe('saved');
+    });
+
     it('can be tried again when the other text did not load', () => {
       typeAndPause('mine');
       refuse(sent(), 409);
@@ -282,6 +317,134 @@ describe('GmNotes', () => {
       refuse(sent(), 409);
       httpMock.expectOne(CAMPAIGN_URL).flush(campaign('theirs', 5));
       expect(notes.status()).toBe('changed');
+    });
+  });
+
+  describe('leaving and coming back in the same tab', () => {
+    /** The page that is left goes on saving. Coming back makes a new page beside it. */
+    function leave(): void {
+      notes.ngOnDestroy();
+    }
+
+    function comeBack(stored: CampaignResponse): void {
+      const page = createEnvironmentInjector([GmScreenContext, GmNotes], TestBed.inject(EnvironmentInjector));
+      notes = page.get(GmNotes);
+      page.get(GmScreenContext).setCampaign(stored);
+      notes.open(stored);
+    }
+
+    const bothSent = () => httpMock.match(NOTES_URL).filter(request => !request.cancelled);
+
+    function leaveWithOneOnItsWay(): TestRequest {
+      typeAndPause('one');
+      const onItsWay = sent();
+      notes.type('one two');
+      leave();
+      return onItsWay;
+    }
+
+    it('lets the new page save, and the old one stops when its answer comes last', () => {
+      const old = leaveWithOneOnItsWay();
+      comeBack(campaign('start', 3));
+      expect(notes.text()).toBe('one two');
+      typeAndPause('one two three');
+
+      const repeat = sent();
+      expect(repeat.request.body).toEqual({ gmNotes: 'one', gmNotesVersion: 3 });
+      repeat.flush(campaign('one', 4));
+      sent().flush(campaign('one two three', 5));
+      old.flush(campaign('one', 4));
+
+      expect(bothSent()).toEqual([]);
+      expect(notes.status()).toBe('saved');
+      expect(localStorage.length).toBe(0);
+    });
+
+    it('does the same when the old answer comes first', () => {
+      const old = leaveWithOneOnItsWay();
+      comeBack(campaign('start', 3));
+      old.flush(campaign('one', 4));
+
+      const repeat = sent();
+      repeat.flush(campaign('one', 4));
+      const rest = sent();
+      expect(rest.request.body).toEqual({ gmNotes: 'one two', gmNotesVersion: 4 });
+      rest.flush(campaign('one two', 5));
+      expect(localStorage.length).toBe(0);
+    });
+
+    it('sends nothing that still waited on the old page', () => {
+      typeAndPause('one');
+      const onItsWay = sent();
+      typeAndPause('one two');
+      leave();
+      comeBack(campaign('start', 3));
+      onItsWay.flush(campaign('one', 4));
+
+      sent().flush(campaign('one', 4));
+      sent().flush(campaign('one two', 5));
+      expect(bothSent()).toEqual([]);
+    });
+
+    it('leaves no question and no copy when the old save is refused', () => {
+      const old = leaveWithOneOnItsWay();
+      comeBack(campaign('start', 3));
+      sent().flush(campaign('one', 4));
+      sent().flush(campaign('one two', 5));
+      refuse(old, 409);
+      httpMock.expectOne(CAMPAIGN_URL).flush(campaign('one two', 5));
+
+      expect(notes.status()).toBe('saved');
+      expect(localStorage.length).toBe(0);
+    });
+
+    it('does not go back to older notes when the campaign was read before the last save', () => {
+      typeAndPause('one');
+      leave();
+      sent().flush(campaign('one', 4));
+      comeBack(campaign('start', 3));
+
+      expect(notes.text()).toBe('one');
+      typeAndPause('one two');
+      const request = sent();
+      expect(request.request.body.gmNotesVersion).toBe(4);
+      request.flush(campaign('one two', 5));
+    });
+
+    it('shows what another GM saved after that', () => {
+      typeAndPause('one');
+      leave();
+      sent().flush(campaign('one', 4));
+      comeBack(campaign('theirs', 5));
+
+      expect(notes.text()).toBe('theirs');
+    });
+
+    it('still undoes a save that was on its way when the GM typed the old text back', () => {
+      typeAndPause('one');
+      const old = sent();
+      notes.type('start');
+      leave();
+      comeBack(campaign('start', 3));
+      old.flush(campaign('one', 4));
+
+      sent().flush(campaign('one', 4));
+      const undo = sent();
+      expect(undo.request.body).toEqual({ gmNotes: 'start', gmNotesVersion: 4 });
+      undo.flush(campaign('start', 5));
+    });
+
+    it('works the same when the device cannot keep a copy', () => {
+      vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('full'); });
+      const old = leaveWithOneOnItsWay();
+      comeBack(campaign('start', 3));
+      expect(notes.text()).toBe('one two');
+      old.flush(campaign('one', 4));
+
+      sent().flush(campaign('one', 4));
+      sent().flush(campaign('one two', 5));
+      expect(bothSent()).toEqual([]);
+      expect(notes.status()).toBe('saved');
     });
   });
 
