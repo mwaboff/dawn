@@ -142,7 +142,8 @@ function stepsOf({ steps }: FeatureActionResponse, option: string): BenefitStep[
   return steps.filter(isBenefit).filter(({ choiceOption }) => choiceOption === option);
 }
 
-function isBenefit(step: FeatureActionStepResponse): step is BenefitStep {
+/** A one-time choice can only offer steps that add a set number. */
+export function isBenefit(step: FeatureActionStepResponse): step is BenefitStep {
   return step.modifier?.value !== undefined && step.modifier.operation === 'ADD';
 }
 
