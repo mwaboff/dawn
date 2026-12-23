@@ -8,6 +8,7 @@ import {
   linkedSignal,
   output,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
@@ -164,7 +165,11 @@ export class EntityCard {
     effect((onCleanup) => {
       const el = this.clip()?.nativeElement;
       if (!el || typeof ResizeObserver === 'undefined') return;
-      const measure = () => this.overflows.set(el.scrollHeight - el.clientHeight > 1);
+      // An open card shows everything, so only a closed one can tell. Keeping the last answer keeps
+      // the header a button while the card closes, and with it the keyboard focus.
+      const measure = () => {
+        if (!untracked(this.isExpanded)) this.overflows.set(el.scrollHeight - el.clientHeight > 1);
+      };
       // Observes the scrolling box and its content: the box for viewport/density changes, the
       // content because feature text arrives after the first paint on a lazily-loaded catalog.
       const observer = new ResizeObserver(measure);
