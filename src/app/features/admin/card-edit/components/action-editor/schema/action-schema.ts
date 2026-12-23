@@ -78,7 +78,7 @@ export function actionSchema(domains: readonly string[]): EntityFormSchema {
         fields: [
           {
             name: 'vaultOnUse', label: 'Goes to the vault for good', kind: 'checkbox', column: 'full',
-            helpText: 'Using this action takes the card out of play.',
+            helpText: 'The sheet doesn\'t do this. Players move the card to the vault themselves.',
           },
           { name: 'requiresGm', label: 'The GM settles the result', kind: 'checkbox', column: 'full' },
           textField('trigger', 'When it can be used', { column: 'full' }),
