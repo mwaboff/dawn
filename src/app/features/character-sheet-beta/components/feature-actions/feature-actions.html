@@ -17,11 +17,11 @@
     }
     @if (group.switch; as toggle) {
       <app-reason-tip #tip [text]="toggle.blocked">
-        <!-- Its name stays the same, because a screen reader already adds "on" or "off". -->
+        <!-- Named after what it switches. A screen reader adds "on" or "off" itself. -->
         <button
           type="button"
           role="switch"
-          aria-label="Active"
+          [attr.aria-label]="group.label ?? source().name"
           class="feature-actions__switch"
           [attr.aria-checked]="toggle.on"
           [attr.aria-disabled]="toggle.blocked ? true : null"
