@@ -58,7 +58,7 @@ describe('previewAction', () => {
       stepType: 'DAMAGE', rendersChip: true, roller: 'SELF', payer: 'TARGET', damage: { diceType: 'D6', diceCount: 1, ...extra },
     });
     expect(preview([damage({}), damage({ modifier: 0 }), damage({ damageType: 'MAGIC' })]).steps).toEqual([
-      'Button: Damage (1d6), as extra dice for another damage roll. For a roll of its own, choose a damage type or set a bonus of 0.',
+      'Button: Bonus damage (1d6), as extra dice for another damage roll. For a roll of its own, choose a damage type or set a bonus of 0.',
       'Button: Damage (1d6)',
       'Button: Damage (1d6 mag)',
     ]);
