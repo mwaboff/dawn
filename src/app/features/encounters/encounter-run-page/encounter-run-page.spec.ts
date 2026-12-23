@@ -124,7 +124,79 @@ describe('EncounterRunPage', () => {
     });
   });
 
+  describe('with two fights that are both loaded', () => {
+    const adversary = { id: 1, adversaryId: 10, adversary: { id: 10, name: 'Ogre' }, hitPointsMarked: 0, hitPointMax: 3, stressMarked: 0, stressMax: 2, tokens: 0, isDefeated: false, displayOrder: 0 };
+    const ended = buildRun({ id: 41, status: 'COMPLETED' });
+    const running = buildRun({ adversaries: [adversary] } as Partial<EncounterRunResponse>);
+
+    /** Shows a fight. It was open before, so its last known values are on screen at once. */
+    async function show(run: EncounterRunResponse): Promise<void> {
+      await harness.navigateByUrl(`/encounters/1/run?fight=${run.id}`);
+      await answer(`${api}/encounter-runs/${run.id}`, run);
+    }
+
+    async function openBoth(last: EncounterRunResponse): Promise<void> {
+      const first = last === running ? ended : running;
+      await open(`/encounters/1/run?fight=${first.id}`);
+      http.expectOne(`${api}/encounter-runs/${first.id}`).flush(first);
+      await answer(encounterUrl, ENCOUNTER);
+      await show(last);
+    }
+
+    it('leaves the message about a refused reopen behind', async () => {
+      await openBoth(ended);
+      button('Reopen')!.click();
+      await refuse(`${api}/encounter-runs/41/reopen`, 400);
+      await answer(`${api}/encounter-runs/41`, ended);
+      await answer(activeRunsUrl, [running]);
+
+      button('Open that fight')!.click();
+      await settle();
+      await answer(`${api}/encounter-runs/42`, running);
+
+      expect(button('End fight')).toBeTruthy();
+      expect(button('Open that fight')).toBeUndefined();
+    });
+
+    it('takes an open question as answered with no', async () => {
+      await openBoth(running);
+      button('Restart')!.click();
+      await settle();
+      expect(element().querySelector('app-confirm-dialog')).toBeTruthy();
+
+      await show(ended);
+
+      expect(element().querySelector('app-confirm-dialog')).toBeNull();
+      http.expectNone(`${api}/encounter-runs/42/reset`);
+    });
+
+    it('does not end a fight when a mark fails after the GM went to the other one', async () => {
+      await openBoth(running);
+      element().querySelectorAll<HTMLButtonElement>('.resource-box')[1].click();
+      const mark = http.expectOne(`${api}/encounter-runs/42/adversaries/1`);
+      button('End fight')!.click();
+      await show(ended);
+
+      mark.flush('no', { status: 500, statusText: 'Refused' });
+      await settle();
+      http.expectNone(`${api}/encounter-runs/42/complete`);
+
+      await show(running);
+      expect(element().textContent).toContain('Not saved: HP');
+      expect(element().querySelectorAll('.resource-box--marked').length).toBe(2);
+    });
+  });
+
   describe('with a fight in the address', () => {
+    it('has no Edit link when the address names another encounter than the fight', async () => {
+      await open('/encounters/1/run?fight=42');
+      http.expectOne(`${api}/encounter-runs/42`).flush(buildRun({ encounterId: 6 }));
+      await answer(encounterUrl, ENCOUNTER);
+
+      expect(button('End fight')).toBeTruthy();
+      expect(element().querySelector('app-run-lifecycle-actions a')).toBeNull();
+    });
+
     it('opens that fight, also when it has ended, and starts nothing', async () => {
       await open('/encounters/1/run?fight=42');
       http.expectOne(`${api}/encounter-runs/42`).flush(buildRun({ status: 'COMPLETED' }));

@@ -6,14 +6,18 @@
   @if (loadFailed()) {
     <div class="run-page-error">
       <app-card-error />
-      <button type="button" class="btn btn--secondary" (click)="load()">Try Again</button>
+      @if (id()) {
+        <button type="button" class="btn btn--secondary" (click)="load()">Try Again</button>
+      }
     </div>
-  } @else if (fight(); as runId) {
-    <app-encounter-run-view
-      [runId]="runId"
-      [editHref]="editHref()"
-      (otherFightOpened)="openFight($event)"
-    />
+  } @else if (fight(); as shownId) {
+    @for (runId of [shownId]; track runId) {
+      <app-encounter-run-view
+        [runId]="runId"
+        [editHref]="editHref()"
+        (otherFightOpened)="openFight($event)"
+      />
+    }
   } @else if (encounter(); as encounter) {
     <section class="run-page-start">
       <h2 class="run-page-start-title">{{ encounter.name }}</h2>

@@ -11,13 +11,15 @@
     </div>
   </div>
 
-  <app-encounter-run-view
-    [runId]="active.id"
-    [editHref]="editHref()"
-    density="compact"
-    [showHeader]="false"
-    (otherFightOpened)="openFight($event)"
-  />
+  @for (runId of [active.id]; track runId) {
+    <app-encounter-run-view
+      [runId]="runId"
+      [editHref]="editHref()"
+      density="compact"
+      [showHeader]="false"
+      (otherFightOpened)="openFight($event)"
+    />
+  }
 } @else {
   @if (loading()) {
     <p class="gm-panel__note">Loading encounters…</p>

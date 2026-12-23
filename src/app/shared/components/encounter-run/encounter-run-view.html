@@ -76,7 +76,7 @@
     @if (fight().signedOut()) {
       <app-save-problem message="You are signed out. Sign in again in another tab, then try again here." />
     }
-    @if (fight().outOfDate()) {
+    @if (fight().outOfDate() && !fight().unconfirmed()) {
       <app-save-problem
         message="Couldn't refresh this fight, so it may be out of date."
         retryLabel="Try again to refresh this fight"

@@ -45,6 +45,10 @@ export class EncounterRunView implements HoldsChanges {
   private readonly fights = inject(Fights);
   private isDestroyed = false;
 
+  /**
+   * One view shows one fight. A host that can switch has to build it anew for each fight, with
+   * `@for (id of [runId]; track id)`, so that no question or message carries over to the next one.
+   */
   readonly runId = input.required<number>();
   readonly density = input<'comfortable' | 'compact'>('comfortable');
   /** Gates the title and standing count only -- `RunLifecycleActions` always renders, since it's the
@@ -103,13 +107,18 @@ export class EncounterRunView implements HoldsChanges {
 
   /** Changes that are only waiting are still saved after the GM has left. */
   canLeave(): boolean | Promise<boolean> {
-    return this.canLoseFailedChanges('Leave without saving?', 'Leave');
+    const answer = this.canLoseFailedChanges('Leave without saving?', 'Leave');
+    if (typeof answer === 'boolean') return answer;
+    return answer.then(yes => {
+      if (yes) this.fight().giveUpFailedChanges();
+      return yes;
+    });
   }
 
   readonly mayEnd = () => this.canLoseFailedChanges('End this fight without saving?', 'End fight');
 
   readonly mayRestart = () => this.ask({
-    title: 'Restart this fight?',
+    title: `Restart ${this.title()}?`,
     message: 'This clears all HP, Stress, tokens and notes, and brings back everyone who was defeated. '
       + 'Adversaries added during the fight are taken out. Changes saved to the encounter since then come in. '
       + "You can't undo this.",
@@ -152,13 +161,8 @@ export class EncounterRunView implements HoldsChanges {
   }
 
   private canLoseFailedChanges(title: string, confirmLabel: string): boolean | Promise<boolean> {
-    const fight = this.fight();
-    if (!fight.hasFailedChanges()) return true;
-
-    return this.ask({ title, message: this.failedChangesText(), confirmLabel, cancelLabel: 'Stay' }).then(yes => {
-      if (yes) fight.giveUpFailedChanges();
-      return yes;
-    });
+    if (!this.fight().hasFailedChanges()) return true;
+    return this.ask({ title, message: this.failedChangesText(), confirmLabel, cancelLabel: 'Stay' });
   }
 
   private failedChangesText(): string {

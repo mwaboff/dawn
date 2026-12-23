@@ -67,6 +67,8 @@ export class FightState {
   readonly notice = signal<FightNotice | null>(null);
   /** What is happening to the fight as a whole. Until it is done, it takes no other changes. */
   readonly underway = signal<FightChange | null>(null);
+  /** The server can't be reached, so it is not known whether this has happened. */
+  readonly unconfirmed = signal<FightChange | null>(null);
 
   /** What could not be saved, by adversary, such as "Stress" and "Note". */
   readonly failedLabels = computed(() => {
@@ -156,13 +158,15 @@ export class FightState {
         return typeof answer === 'boolean' ? of(answer) : answer;
       }),
       filter(yes => yes),
-      switchMap(() => this.request(this.runService.completeRun(this.runId), run => run.status === 'COMPLETED')),
+      switchMap(() => this.request('ending', this.runService.completeRun(this.runId), run => run.status === 'COMPLETED')),
+      // Not before: if the fight goes on, so do the changes that were not saved.
+      tap(() => this.giveUpFailedChanges()),
     ));
   }
 
   /** Takes up a fight that has ended, with every mark it had. */
   reopen(): Observable<EncounterRunResponse> {
-    const reopened$ = this.request(this.runService.reopenRun(this.runId), run => run.status === 'ACTIVE');
+    const reopened$ = this.request('reopening', this.runService.reopenRun(this.runId), run => run.status === 'ACTIVE');
     return this.changeFight('reopening', reopened$.pipe(tap(() => this.notice.set(null))));
   }
 
@@ -170,6 +174,7 @@ export class FightState {
   restart(): Observable<EncounterRunResponse> {
     const before = this.answer();
     const restarted$ = this.request(
+      'restarting',
       this.runService.resetRun(this.runId),
       run => run.status === 'ACTIVE' && before !== null && isRestarted(before, run),
     );
@@ -197,28 +202,33 @@ export class FightState {
   private changeFight(underway: FightChange, changed$: Observable<EncounterRunResponse>): Observable<EncounterRunResponse> {
     const result = new AsyncSubject<EncounterRunResponse>();
     this.underway.set(underway);
+    this.unconfirmed.set(null);
     changed$.pipe(
-      tap(run => this.answer.set(run)),
+      tap(run => this.show(run)),
       finalize(() => this.underway.set(null)),
     ).subscribe(result);
     return result;
   }
 
   /**
-   * Sends a request about the whole fight. When it is refused or gets no answer, the fight is loaded
-   * again: it may have happened all the same, or another GM may have done it first.
+   * Sends a request about the whole fight. When it fails, the fight is loaded again: it may have
+   * happened all the same, or another GM may have done it first.
    */
   private request(
+    change: FightChange,
     request$: Observable<EncounterRunResponse>,
     hasHappened: (run: EncounterRunResponse) => boolean,
   ): Observable<EncounterRunResponse> {
     return this.saves.add(request$).pipe(catchError((error: unknown) => {
-      if (isSignedOut(error)) this.signedOut.set(true);
-      if (!mayHaveChangedElsewhere(error)) return throwError(() => error);
+      if (isSignedOut(error)) {
+        this.signedOut.set(true);
+        return throwError(() => error);
+      }
 
       return this.saves.add(this.runService.getRun(this.runId)).pipe(
         catchError((loadError: unknown) => {
           this.onLoadFailed(loadError);
+          if (this.answer()) this.unconfirmed.set(change);
           return throwError(() => error);
         }),
         tap(run => {
@@ -257,10 +267,15 @@ export class FightState {
     this.giveUp(this.failedChanges().filter(({ rowId, field, value }) =>
       answer.adversaries.some(row => row.id === rowId && (row[field] ?? '') === value),
     ));
+    this.show(answer);
+  }
+
+  private show(answer: EncounterRunResponse): void {
     this.answer.set(answer);
     this.loading.set(false);
     this.outOfDate.set(false);
     this.signedOut.set(false);
+    this.unconfirmed.set(null);
   }
 
   /** The server takes no marks in a fight that has ended. */
@@ -273,10 +288,11 @@ export class FightState {
       gone.some(row => row.id === rowId) || (hasEnded && field !== 'note'),
     );
 
+    const by = (change: FightChange) => (this.unconfirmed() === change ? '' : ' somewhere else');
     let text = '';
-    if (hasEnded && before.status === 'ACTIVE') text = 'This fight was ended somewhere else.';
+    if (hasEnded && before.status === 'ACTIVE') text = `This fight was ended${by('ending')}.`;
     else if (hasEnded && lost.length > 0) text = 'This fight has ended.';
-    else if (isRestarted(before, answer)) text = 'This fight was restarted somewhere else.';
+    else if (isRestarted(before, answer)) text = `This fight was restarted${by('restarting')}.`;
     else if (gone.length > 0) text = 'An adversary was removed somewhere else.';
 
     if (text) this.notice.set(this.noticeAbout(text, lost));

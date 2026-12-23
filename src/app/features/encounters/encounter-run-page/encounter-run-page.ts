@@ -10,6 +10,7 @@ import { EncounterRunResponse } from '../../../shared/models/encounter-run-api.m
 import { EncounterRunService } from '../../../shared/services/encounter-run.service';
 import { EncounterService } from '../../../shared/services/encounter.service';
 import { EncounterRunView } from '../../../shared/components/encounter-run/encounter-run-view';
+import { Fights } from '../../../shared/components/encounter-run/fights';
 import { CardError } from '../../../shared/components/card-error/card-error';
 import { SaveProblem } from '../../../shared/components/save-problem/save-problem';
 import { ENCOUNTERS_LIST_PATH, encounterEditPath, encounterRunPath } from '../encounter-routes';
@@ -38,6 +39,7 @@ export class EncounterRunPage implements HoldsChanges {
   private readonly authService = inject(AuthService);
   private readonly runService = inject(EncounterRunService);
   private readonly encounterService = inject(EncounterService);
+  private readonly fights = inject(Fights);
   private readonly destroyRef = inject(DestroyRef);
 
   /** From the address: the encounter, and the fight. Null when it is not a usable id. */
@@ -54,9 +56,11 @@ export class EncounterRunPage implements HoldsChanges {
   readonly starting = signal(false);
   readonly startFailed = signal(false);
 
-  /** Only the GM who made an encounter can edit it. */
+  /** Only the GM who made an encounter can edit it. The address may name another one than the fight's. */
   readonly editHref = computed(() => {
     const encounter = this.encounter();
+    const runId = this.fight();
+    if (runId !== null && this.fights.get(runId).run()?.encounterId !== encounter?.id) return undefined;
     return encounter && encounter.creatorId === this.authService.user()?.id ? encounterEditPath(encounter.id) : undefined;
   });
 

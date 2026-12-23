@@ -478,6 +478,31 @@ describe('EncounterBuilderPanel', () => {
     expect(runView.componentInstance.runId()).toBe(99);
   });
 
+  it('carries no open question over from one running fight to another', () => {
+    const other = run({ id: 50, encounterId: 11, encounterName: 'Second Wave' });
+    setUp();
+    flushList([encounter()], [run(), other]);
+    httpMock.expectOne(runUrl(42)).flush(run());
+    component.openFight(other);
+    fixture.detectChanges();
+    httpMock.expectOne(runUrl(50)).flush(other);
+    component.openFight(run());
+    fixture.detectChanges();
+    httpMock.expectOne(runUrl(42)).flush(run());
+    fixture.detectChanges();
+
+    const buttons: HTMLButtonElement[] = [...fixture.nativeElement.querySelectorAll('app-run-lifecycle-actions button')];
+    buttons.find(({ textContent }) => textContent.trim() === 'Restart')!.click();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('app-confirm-dialog').textContent).toContain('Restart Ambush at the Ford?');
+
+    component.openFight(other);
+    fixture.detectChanges();
+    httpMock.expectOne(runUrl(50)).flush(other);
+
+    expect(fixture.nativeElement.querySelector('app-confirm-dialog')).toBeNull();
+  });
+
   describe('when the GM screen opens', () => {
     const newest = run({ id: 50, encounterId: 11, encounterName: 'Second Wave' });
     const shownName = () => fixture.nativeElement.querySelector('.eb__run-name')?.textContent;

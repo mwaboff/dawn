@@ -444,13 +444,14 @@ describe('EncounterRunView', () => {
 
   it('should say what a restart loses, outside the sticky header, and keep it all on Cancel', async () => {
     setup();
-    flushRun();
+    flushRun(buildRun({ encounterName: 'Ambush at the Ford' }));
 
     const [, restart] = fixture.nativeElement.querySelectorAll('app-run-lifecycle-actions button');
     restart.click();
     fixture.detectChanges();
     const dialog = fixture.nativeElement.querySelector('app-confirm-dialog');
     expect(dialog.closest('.run-view')).toBeNull();
+    expect(dialog.textContent).toContain('Restart Ambush at the Ford?');
     expect(dialog.textContent).toContain('Adversaries added during the fight are taken out');
     dialog.querySelector('.dialog-btn--cancel').click();
     await fixture.whenStable();

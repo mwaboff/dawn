@@ -109,9 +109,38 @@ describe('RunLifecycleActions', () => {
     press(label);
     await Promise.resolve();
     refuse(url, 500);
+    answer(`${runsUrl}/5`, run);
 
     expect(fixture.nativeElement.querySelector('[role="alert"]').textContent).toBe(message);
     expect(button(label).disabled).toBe(false);
+  });
+
+  it.each([
+    { label: 'End fight', url: `${runsUrl}/5/complete`, reason: 'because its campaign has ended' },
+    { label: 'Restart', url: `${runsUrl}/5/reset`, reason: 'Its encounter was deleted, or its campaign has ended' },
+  ])('says why the server refuses "$label"', async ({ label, url, reason }) => {
+    setup();
+    press(label);
+    await Promise.resolve();
+    refuse(url);
+    answer(`${runsUrl}/5`, buildRun());
+
+    expect(text()).toContain(reason);
+  });
+
+  it('says that nobody knows whether it worked while the server cannot be reached', () => {
+    setup();
+    press('End fight');
+    http.expectOne(`${runsUrl}/5/complete`).error(new ProgressEvent('error'));
+    http.expectOne(`${runsUrl}/5`).error(new ProgressEvent('error'));
+    fixture.detectChanges();
+    expect(text()).toContain("it isn't known whether the fight ended");
+    expect(text()).not.toContain("Couldn't end the fight");
+
+    press('Try again');
+    answer(`${runsUrl}/5`, ENDED);
+    expect(text()).not.toContain("isn't known");
+    expect(button('Reopen')).toBeTruthy();
   });
 
   it('restarts only when the GM agrees', async () => {

@@ -40,6 +40,13 @@
     }
   }
 
+  @if (fight().unconfirmed(); as change) {
+    <app-save-problem
+      [message]="unconfirmedText[change]"
+      retryLabel="Try again to load this fight"
+      (retry)="fight().load()"
+    />
+  }
   @if (error(); as message) {
     <app-save-problem [message]="message" />
   }

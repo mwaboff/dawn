@@ -442,6 +442,51 @@ describe('FightState', () => {
       expect(fight.underway()).toBeNull();
     });
 
+    it.each([
+      { name: 'keeps what was not saved when the fight goes on', status: 'ACTIVE' as const, kept: ['HP'] },
+      { name: 'gives it up when the fight has ended', status: 'COMPLETED' as const, kept: undefined },
+    ])('$name', async ({ status, kept }) => {
+      open(buildRow());
+      markHp(3);
+      fail(expectSave(), 503);
+
+      fight.end(() => true).subscribe({ error: () => undefined });
+      await settle();
+      fail(http.expectOne(completeUrl), 503);
+      expectLoad().flush(buildRun([buildRow()], { status }));
+
+      expect(failed()).toEqual(kept);
+      expect(shown().hitPointsMarked).toBe(kept ? 3 : 0);
+    });
+
+    it('is not known to have happened while the server cannot be reached, and is explained later', async () => {
+      open(buildRow());
+      fight.end(() => true).subscribe({ error: () => undefined });
+      await settle();
+      http.expectOne(completeUrl).error(new ProgressEvent('error'));
+      expectLoad().error(new ProgressEvent('error'));
+      expect(fight.unconfirmed()).toBe('ending');
+
+      fight.load();
+      expectLoad().flush(buildRun([buildRow()], { status: 'COMPLETED' }));
+
+      expect(fight.unconfirmed()).toBeNull();
+      expect(fight.notice()?.text).toBe('This fight was ended.');
+    });
+
+    it('takes back that the fight may be out of date', async () => {
+      open(buildRow());
+      fight.load();
+      fail(expectLoad(), 500);
+      expect(fight.outOfDate()).toBe(true);
+
+      fight.end(() => true).subscribe();
+      await settle();
+      http.expectOne(completeUrl).flush(buildRun([buildRow()], { status: 'COMPLETED' }));
+
+      expect(fight.outOfDate()).toBe(false);
+    });
+
     it('is not told as news from somewhere else when the answer got lost', async () => {
       open(buildRow());
       const done = vi.fn();
@@ -528,6 +573,7 @@ describe('FightState', () => {
 
       fight.restart().subscribe({ error: onError });
       fail(http.expectOne(resetUrl), 500);
+      expectLoad().flush(buildRun([buildRow()]));
 
       expect(onError).toHaveBeenCalled();
       expect(shown().hitPointsMarked).toBe(3);
