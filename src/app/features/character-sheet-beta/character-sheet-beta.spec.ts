@@ -1,10 +1,10 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { ActivatedRoute, Router, provideRouter } from '@angular/router';
-import { of, throwError } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, afterEach } from 'vitest';
 
 import { CharacterSheetBeta } from './character-sheet-beta';
 import { CharacterSheetService } from '../../core/services/character-sheet.service';
@@ -242,6 +242,25 @@ describe('CharacterSheetBeta', () => {
       ).not.toThrow();
       expect(cardNamesIn('Class & Subclass')).toEqual(['Sorcerer', 'Elemental Origin']);
     });
+  });
+
+  it.each([
+    ['ADD', 2, '+2 Evasion'],
+    ['ADD', -1, '-1 Evasion'],
+    ['MULTIPLY', 2, '×2 Evasion'],
+    ['SET', 12, 'Evasion 12'],
+  ])('prints a feature\'s %s %i modifier once', (operation, value, printed) => {
+    createComponent(of({
+      ...mockResponse,
+      ancestryCards: [{
+        id: 3,
+        name: 'Elf',
+        features: [{ name: 'Nimble', description: 'Quick.', modifiers: [{ target: 'EVASION', operation, value }] }],
+      }],
+    }));
+
+    const tags = cardGroup('Ancestry & Community')!.querySelectorAll('.entity-card__feature-tags .entity-card__tag');
+    expect(Array.from(tags).map(tag => tag.textContent?.trim())).toEqual([printed]);
   });
 
   describe('combined Ancestry & Community group', () => {
@@ -639,6 +658,10 @@ describe('CharacterSheetBeta', () => {
       unchanged: false,
     };
 
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
     function sheetService() {
       return TestBed.inject(CharacterSheetService) as unknown as {
         updateCharacterSheet: ReturnType<typeof vi.fn>;
@@ -864,6 +887,46 @@ describe('CharacterSheetBeta', () => {
       component.onRestSubmitted(OUTCOME);
 
       expect(component.markedHp()).toBe(4);
+    });
+
+    it('keeps gold saved while the rest was in flight when the rest fails', () => {
+      vi.useFakeTimers();
+      createDamagedComponent();
+      const rest$ = new Subject<CharacterSheetResponse>();
+      sheetService().updateCharacterSheet.mockReturnValueOnce(rest$);
+      component.onRestSubmitted(OUTCOME);
+      component.adjustGold(10);
+      vi.advanceTimersByTime(800);
+
+      rest$.error(new Error('nope'));
+
+      expect(component.currentGold()).toBe(60);
+    });
+
+    it('shows the Hit Points saved while the rest was in flight when the rest fails', () => {
+      vi.useFakeTimers();
+      createDamagedComponent();
+      const save$ = new Subject<CharacterSheetResponse>();
+      const rest$ = new Subject<CharacterSheetResponse>();
+      sheetService().updateCharacterSheet.mockReturnValueOnce(save$).mockReturnValueOnce(rest$);
+      component.setResourceMarked('hp', 3);
+      vi.advanceTimersByTime(800);
+      component.onRestSubmitted(OUTCOME);
+      save$.next(mockResponse);
+
+      rest$.error(new Error('nope'));
+
+      expect(component.markedHp()).toBe(3);
+    });
+
+    it('shows a waiting pip change again when the rest fails', () => {
+      createDamagedComponent();
+      sheetService().updateCharacterSheet.mockReturnValue(throwError(() => new Error('nope')));
+      component.setResourceMarked('hp', 3);
+
+      component.onRestSubmitted(OUTCOME);
+
+      expect(component.markedHp()).toBe(3);
     });
 
     it('reports a failed save so the modal can offer a retry', () => {
