@@ -949,6 +949,17 @@ describe('CharacterSheetBeta', () => {
 
       expect(component.restState()?.tier).toBe(3);
     });
+
+    it('starts the rest from a pip marked just now, and counts the Hope slots a companion gives', () => {
+      configure('1', of({ ...mockResponse, companionGrantedHopeSlots: 2 }), { id: 1 });
+      fixture = TestBed.createComponent(CharacterSheetBeta);
+      component = fixture.componentInstance;
+      fixture.detectChanges();
+
+      component.setResourceMarked('stress', 3);
+
+      expect(component.restState()).toMatchObject({ stressMarked: 3, hopeCap: mockResponse.hopeMax + 2 });
+    });
   });
 
   describe('Prayer Dice panel', () => {

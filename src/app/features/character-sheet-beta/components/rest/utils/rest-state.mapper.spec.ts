@@ -8,6 +8,7 @@ import { RestResourceChanges } from '../models/rest.model';
 import { CharacterSheetView, DisplayStat, TraitDisplay } from '../../../../character-sheet/models/character-sheet-view.model';
 import { CharacterSheetResponse } from '../../../../create-character/models/character-sheet-api.model';
 import { CompanionApiResponse } from '../../../../../shared/models/companion-api.model';
+import { sheet } from '../../../utils/actions/testing/action-fixtures';
 
 function stat(value: number): DisplayStat {
   return { base: value, modified: value, hasModifier: false, modifierSources: [] };
@@ -72,11 +73,7 @@ function sources(overrides: Partial<RestStateSources> = {}): RestStateSources {
   return {
     view: view(),
     raw: raw(),
-    hitPointMarked: 4,
-    stressMarked: 3,
-    armorMarked: 2,
-    hopeHeld: 1,
-    hopeCap: 6,
+    sheet: sheet(),
     focusHeld: 0,
     focusMax: 6,
     favor: 3,
@@ -98,8 +95,16 @@ describe('toRestCharacterState', () => {
     expect(toRestCharacterState(sources({ view: view({ level: 8 }) }))?.tier).toBe(4);
   });
 
-  it('should carry the live marked values through', () => {
-    expect(toRestCharacterState(sources({ hitPointMarked: 7 }))?.hitPointMarked).toBe(7);
+  it('should carry the marked values and the Hope limit through', () => {
+    const marked = { hitPointMarked: 7, stressMarked: 5, armorMarked: 3, hopeMarked: 2, hopeMax: 8 };
+
+    expect(toRestCharacterState(sources({ sheet: sheet(marked) }))).toMatchObject({
+      hitPointMarked: 7,
+      stressMarked: 5,
+      armorMarked: 3,
+      hopeHeld: 2,
+      hopeCap: 8,
+    });
   });
 
   it('should read Instinct from the raw column, matching refreshFocus', () => {

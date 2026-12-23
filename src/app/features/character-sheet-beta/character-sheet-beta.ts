@@ -249,20 +249,11 @@ export class CharacterSheetBeta extends CharacterSheet {
     martialStances: this.showMartialStances(),
   }));
 
-  /** What the rest starts from. */
-  private readonly liveValues = computed(() => ({
-    view: this.characterSheet(),
-    raw: this.rawSheet(),
-    hitPointMarked: this.markedHp(),
-    stressMarked: this.markedStress(),
-    armorMarked: this.markedArmor(),
-    hopeHeld: this.markedHope(),
-    hopeCap: (this.characterSheet()?.hopeMax.modified ?? 0) + this.companionGrantedHopeSlots(),
-  }));
-
   readonly restState = computed(() =>
     toRestCharacterState({
-      ...this.liveValues(),
+      view: this.characterSheet(),
+      raw: this.rawSheet(),
+      sheet: this.actionSheet(),
       focusHeld: this.markedFocus(),
       focusMax: this.focusMax(),
       favor: this.currentFavor(),
@@ -270,7 +261,7 @@ export class CharacterSheetBeta extends CharacterSheet {
     }),
   );
 
-  /** What the card buttons start from. */
+  /** What a rest and the card buttons start from. */
   readonly actionSheet = computed(() => {
     const raw = this.rawSheet();
     const view = this.characterSheet();
