@@ -218,9 +218,10 @@ describe('AdversaryBrowser', () => {
       spy.mockReturnValue(page('Newer'));
 
       component.toggleTier(3);
-      render();
+      fixture.detectChanges();
 
       expect(older.observed).toBe(false);
+      render();
       expect(component.adversaries().map(a => a.name)).toEqual(['Newer']);
     });
 

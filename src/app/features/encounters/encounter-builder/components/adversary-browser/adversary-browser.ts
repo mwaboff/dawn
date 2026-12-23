@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, output, signal } from '@angular/core';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { NgTemplateOutlet } from '@angular/common';
-import { catchError, debounceTime, distinctUntilChanged, of, switchMap, tap } from 'rxjs';
+import { catchError, distinctUntilChanged, of, switchMap, tap, timer } from 'rxjs';
 
 import { AdversaryCard } from '../../../../../shared/components/adversary-card/adversary-card';
 import { AdversaryData } from '../../../../../shared/components/adversary-card/adversary-card.model';
@@ -89,19 +89,22 @@ export class AdversaryBrowser {
 
     toObservable(this.query)
       .pipe(
-        debounceTime(250),
         distinctUntilChanged((a, b) => JSON.stringify(a) === JSON.stringify(b)),
-        tap(() => {
-          this.loading.set(true);
-          this.error.set(false);
-        }),
-        // switchMap drops the older request, so a slow answer cannot overwrite a newer one.
+        // A newer filter or search drops the older request at once, then waits for typing to pause.
         switchMap(query =>
-          this.adversaryService.getAdversaries(query).pipe(
-            catchError(() => {
-              this.error.set(true);
-              return of(null);
+          timer(250).pipe(
+            tap(() => {
+              this.loading.set(true);
+              this.error.set(false);
             }),
+            switchMap(() =>
+              this.adversaryService.getAdversaries(query).pipe(
+                catchError(() => {
+                  this.error.set(true);
+                  return of(null);
+                }),
+              ),
+            ),
           ),
         ),
         takeUntilDestroyed(),

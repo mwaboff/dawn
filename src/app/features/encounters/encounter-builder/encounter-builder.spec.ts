@@ -403,6 +403,18 @@ describe('EncounterBuilder', () => {
     });
   });
 
+  it('saves once when Save is pressed twice before the screen redraws', () => {
+    const { fixture, component, encounterService } = setup(null);
+    fixture.detectChanges();
+    const create = vi.spyOn(encounterService, 'createEncounter').mockReturnValue(new Subject<EncounterResponse>());
+    component.name.set('Ambush');
+
+    component.onSave();
+    component.onSave();
+
+    expect(create).toHaveBeenCalledTimes(1);
+  });
+
   describe('leaving', () => {
     const unload = () => {
       const event = new Event('beforeunload', { cancelable: true });

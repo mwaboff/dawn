@@ -9,7 +9,6 @@ import { EncounterRoster, LabelChangeEvent, RetierEvent } from './components/enc
 import { EnvironmentPicker } from './components/environment-picker/environment-picker';
 import { ConfirmDialog } from '../../../shared/components/confirm-dialog/confirm-dialog';
 import { SavingSpinner } from '../../../shared/components/saving-spinner/saving-spinner';
-import { HoldsChanges } from '../../../core/guards/unsaved-changes.guard';
 import { EncounterService } from '../../../shared/services/encounter.service';
 import { AdversaryData } from '../../../shared/components/adversary-card/adversary-card.model';
 import { CardData } from '../../../shared/components/daggerheart-card/daggerheart-card.model';
@@ -109,7 +108,7 @@ const ADD_FEEDBACK_MS = 1200;
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '(window:beforeunload)': 'onBeforeUnload($event)' },
 })
-export class EncounterBuilder implements OnInit, HoldsChanges {
+export class EncounterBuilder implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly encounterService = inject(EncounterService);
@@ -267,7 +266,8 @@ export class EncounterBuilder implements OnInit, HoldsChanges {
   }
 
   onSave(): void {
-    if (!this.name().trim()) return;
+    // The disabled button is not enough: two clicks can land before it redraws.
+    if (this.saving() || !this.name().trim()) return;
 
     this.saving.set(true);
     this.onScreenAtFailure.set(null);
@@ -297,8 +297,8 @@ export class EncounterBuilder implements OnInit, HoldsChanges {
   }
 
   /**
-   * A new encounter moves to its edit address only once the server has everything on screen,
-   * because that reloads the page from the server.
+   * A new encounter takes its edit address once nothing is waiting to be saved, so the move asks
+   * nothing. The form stays as it is: see `EncounterBuilderPage`.
    */
   private onSaved(id: number): void {
     if (this.destroyRef.destroyed || this.hasUnsavedChanges()) return;
