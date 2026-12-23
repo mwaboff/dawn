@@ -34,12 +34,9 @@ import {
   subclassCardToEntity,
 } from './utils/entity-card.mapper';
 import { orderClassGroupCards } from './utils/card-group-order.utils';
-import { CharacterSheetService } from '../../core/services/character-sheet.service';
 import { RestControl } from './components/rest/rest-control';
 import { RestApplyResult, RestMoveAccess, RestOutcome } from './components/rest/models/rest.model';
 import {
-  applyRestToRaw,
-  applyRestToView,
   restUpdateRequest,
   toRestCharacterState,
 } from './components/rest/utils/rest-state.mapper';
@@ -109,9 +106,6 @@ export class CharacterSheetBeta extends CharacterSheet {
    * into classic.
    */
   private readonly diceRoller = inject(DiceRollerService);
-
-  /** Same story as `diceRoller`: the base class holds this singleton privately. */
-  private readonly sheets = inject(CharacterSheetService);
 
   /** Class cards then their subclass cards, one combined "Class & Subclass" group -- ordering
    * rules and the class-to-subclass linkage live in `orderClassGroupCards`. */
@@ -245,18 +239,11 @@ export class CharacterSheetBeta extends CharacterSheet {
   );
 
   /**
-   * The rest's one write. Follows `onActivateMartialStance`'s immediate-write shape: guard on
-   * owner and in-flight, set both state signals optimistically, PUT, roll both back on error.
-   *
-   * Nulling the six overrides is not optional. A pip toggled in the last 800ms leaves an override
-   * that `markedHp()` and friends still read and that the pending debounced pipeline will PUT when
-   * it fires -- silently reverting the whole rest. Cleared, any pipeline that fires afterwards
-   * re-sends the post-rest values instead, which is a no-op.
+   * The rest's one write. `save` replaces any pip toggled in the last 800ms on a track the rest
+   * moved, so the debounced save still due for it sends the post-rest value.
    */
   onRestSubmitted(outcome: RestOutcome): void {
-    const raw = this.rawSheet();
-    const view = this.characterSheet();
-    if (!raw || !view || !this.isOwner() || this.hfActionInFlight()) return;
+    if (!this.isOwner() || this.hfActionInFlight()) return;
 
     // Cleared up front, not inside `saveRestCompanions`, so that whatever `restCompanionSaveFailed`
     // reports on the summary belongs to THIS rest -- including the rest that writes no companion at
@@ -277,26 +264,16 @@ export class CharacterSheetBeta extends CharacterSheet {
       return;
     }
 
-    this.rawSheet.set(applyRestToRaw(raw, outcome.changes));
-    this.characterSheet.set(applyRestToView(view, outcome.changes));
-    this.localHpMarked.set(null);
-    this.localStressMarked.set(null);
-    this.localHopeMarked.set(null);
-    this.localArmorMarked.set(null);
-    this.localFocusMarked.set(null);
-    this.localFavor.set(null);
     this.hfActionInFlight.set(true);
     this.restApply.set(null);
 
-    this.sheets.updateCharacterSheet(raw.id, request).subscribe({
+    this.save(request).subscribe({
       next: () => {
         this.saveRestCompanions(outcome);
         this.hfActionInFlight.set(false);
         this.restApply.set({ status: 'saved' });
       },
       error: () => {
-        this.rawSheet.set(raw);
-        this.characterSheet.set(view);
         this.hfActionInFlight.set(false);
         this.restApply.set({ status: 'error' });
       },

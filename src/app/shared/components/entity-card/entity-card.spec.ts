@@ -25,7 +25,7 @@ function buildCard(overrides: Partial<EntityCardData> = {}): EntityCardData {
         name: 'Elemental Dominion',
         description: 'You further embody your element.',
         tags: ['Spell'],
-        modifiers: [{ label: 'Evasion', value: 2 }],
+        modifiers: ['+2 Evasion'],
       },
     ],
     ...overrides,

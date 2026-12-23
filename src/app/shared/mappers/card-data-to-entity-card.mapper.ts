@@ -45,7 +45,7 @@ import { CUSTOM_CONTENT_TAG, CUSTOM_ITEM_BADGE } from './custom-content.util';
  * - `metadata` -> dropped. It is bookkeeping (ids, raw enums, unformatted modifier objects,
  *   `accentColor`) for callers that already hold the original `CardData`, not display data -- see
  *   e.g. `weapon.mapper.ts`'s `metadata.modifiers` (`{ target, operation, value }`, unformatted) vs
- *   `EntityCardFeature.modifiers` (`{ label, value }`, display-ready). Formatting one into the
+ *   `EntityCardFeature.modifiers` (display-ready strings). Formatting one into the
  *   other needs the same target/operation vocabulary knowledge the sheet's own mapper carries, so
  *   it stays there rather than being half-reimplemented here. A caller that needs `metadata` (e.g.
  *   `card-selection-grid.ts`'s `cardAccentColor`) reads it off the source `CardData` directly.
@@ -125,8 +125,7 @@ function buildBadges(display: CardEntityDisplay, tags: string[] | undefined): En
  *
  * `modifiers` is left unset for the same reason `metadata` is dropped above: `CardFeature` carries
  * no per-feature modifiers at all (they live in `CardData.metadata.modifiers`, in the raw
- * `{ target, operation, value }` shape, not the display-ready `{ label, value }` `EntityCardData`
- * expects).
+ * `{ target, operation, value }` shape, not the display-ready strings `EntityCardData` expects).
  */
 function mapFeature(feature: CardFeature): EntityCardFeature {
   return {

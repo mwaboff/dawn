@@ -9,6 +9,7 @@ import {
   RollRequest,
   RollResult,
 } from '../../shared/models/dice-roller.model';
+import { highestDie } from '../../shared/utils/dice-roll.utils';
 
 @Injectable({ providedIn: 'root' })
 export class DiceRollerService {
@@ -47,7 +48,7 @@ export class DiceRollerService {
       duality = {
         hope,
         fear,
-        outcome: hope === fear ? 'crit' : hope > fear ? 'hope' : 'fear',
+        outcome: this.dualityOutcome(hope, fear, request.reaction),
       };
     }
     const advantage = request.advantage ?? null;
@@ -59,8 +60,12 @@ export class DiceRollerService {
     const modifiers = request.modifiers ?? [];
     const modifierTotal = modifiers.reduce((s, m) => s + m.value, 0);
 
+    const diceTotal = request.takeHighest
+      ? (highestDie(diceResults)?.value ?? 0)
+      : diceResults.reduce((s, d) => s + d.value, 0);
+
     const total =
-      diceResults.reduce((s, d) => s + d.value, 0) +
+      diceTotal +
       (duality ? duality.hope + duality.fear : 0) +
       modifierTotal;
 
@@ -74,6 +79,10 @@ export class DiceRollerService {
       advantage,
       total,
       label: request.label,
+      takeHighest: request.takeHighest,
+      showDice: request.showDice,
+      damageType: request.damageType,
+      reaction: request.reaction,
     };
     this.history.update(h => [result, ...h]);
     return result;
@@ -97,6 +106,12 @@ export class DiceRollerService {
   private nextId(): string {
     this.idCounter += 1;
     return `${Date.now()}-${this.idCounter}`;
+  }
+
+  private dualityOutcome(hope: number, fear: number, reaction = false): DualityResult['outcome'] {
+    if (hope === fear) return 'crit';
+    if (reaction) return null;
+    return hope > fear ? 'hope' : 'fear';
   }
 
   private rollOne(sides: number): number {
