@@ -1321,7 +1321,6 @@ describe('CharacterSheet', () => {
       vi.advanceTimersByTime(800);
       expect(mockService.updateCharacterSheet).toHaveBeenCalledWith(1, {
         hitPointMarked: 3,
-        armorMarked: 0,
       });
     });
 
@@ -1339,7 +1338,6 @@ describe('CharacterSheet', () => {
       expect(mockService.updateCharacterSheet).toHaveBeenCalledTimes(1);
       expect(mockService.updateCharacterSheet).toHaveBeenCalledWith(1, {
         hitPointMarked: 7,
-        armorMarked: 0,
       });
     });
 
@@ -1396,7 +1394,6 @@ describe('CharacterSheet', () => {
 
       expect(mockService.updateCharacterSheet).toHaveBeenCalledWith(1, {
         hopeMarked: 2,
-        stressMarked: 0,
       });
     });
   });
@@ -1455,13 +1452,13 @@ describe('CharacterSheet', () => {
       expect(marked()).toBe(2);
     });
 
-    it('sends the saved hope, not the loaded one, with the next stress save after equipping', () => {
+    it('leaves hope out of the next stress save after equipping', () => {
       saveResource('hope', 2);
       equipWeapon();
 
       saveResource('stress', 1);
 
-      expect(mockService.updateCharacterSheet).toHaveBeenLastCalledWith(1, { hopeMarked: 2, stressMarked: 1 });
+      expect(mockService.updateCharacterSheet).toHaveBeenLastCalledWith(1, { stressMarked: 1 });
     });
 
     it('keeps saved gold after equipping a weapon', () => {
@@ -1487,7 +1484,7 @@ describe('CharacterSheet', () => {
 
       vi.advanceTimersByTime(800);
 
-      expect(mockService.updateCharacterSheet).toHaveBeenLastCalledWith(1, { hopeMarked: 2, stressMarked: 0 });
+      expect(mockService.updateCharacterSheet).toHaveBeenLastCalledWith(1, { hopeMarked: 2 });
     });
 
     it('shows the last saved hope after a failed save and a weapon equip', () => {
@@ -1556,6 +1553,276 @@ describe('CharacterSheet', () => {
       createComponent('1', of({ ...loadedSheet, focusMax: 3, focusMarked: 3, activeMartialStanceId: 7 }));
       fixture.detectChanges();
     }
+  });
+
+  describe('changes made while a save is in flight', () => {
+    const untouchedSheet: CharacterSheetResponse = {
+      ...mockResponse,
+      gold: 0,
+      focusMax: 3,
+      focusMarked: 0,
+      favor: 0,
+      prayerDice: [{ value: 3, spent: false }, { value: 1, spent: false }],
+    };
+
+    beforeEach(() => {
+      vi.useFakeTimers();
+      createComponent('1', of(untouchedSheet));
+      fixture.detectChanges();
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    function typeNotes(value: string): void {
+      component.onNotesInput({ target: { value } } as unknown as Event);
+    }
+
+    /** Every debounced value as a number that loads as 0, with how to set it and read it back. */
+    const savedValues: [string, (value: number) => void, () => number][] = [
+      ['HP', v => component.setResourceMarked('hp', v), () => component.markedHp()],
+      ['Armor', v => component.setResourceMarked('armor', v), () => component.markedArmor()],
+      ['Hope', v => component.setResourceMarked('hope', v), () => component.markedHope()],
+      ['Stress', v => component.setResourceMarked('stress', v), () => component.markedStress()],
+      ['Focus', v => component.setResourceMarked('focus', v), () => component.markedFocus()],
+      ['Favor', v => component.adjustFavor(v - component.currentFavor()), () => component.currentFavor()],
+      ['gold', v => component.adjustGold(v - component.currentGold()), () => component.currentGold()],
+      ['Prayer Dice', v => component.onTogglePrayerDie(v - 1), () => component.prayerDice().filter(d => d.spent).length],
+      ['notes', v => typeNotes(`${v}`), () => Number(component.currentNotes())],
+    ];
+
+    /** Waits out the debounce and leaves the save it sends unanswered until the test settles it. */
+    function sendSave(): { succeed: () => void; fail: () => void } {
+      const response$ = new Subject<CharacterSheetResponse>();
+      const notes = component.currentNotes();
+      mockService.updateCharacterSheet.mockReturnValue(response$);
+      mockService.updateCharacterSheetNotes.mockReturnValue(response$);
+      vi.advanceTimersByTime(800);
+      return {
+        succeed: () => {
+          response$.next({ ...untouchedSheet, notes });
+          response$.complete();
+        },
+        fail: () => response$.error(new Error('fail')),
+      };
+    }
+
+    it.each(savedValues)('keeps a second %s change when the first save succeeds', (_name, change, shown) => {
+      change(1);
+      const first = sendSave();
+      change(2);
+
+      first.succeed();
+
+      expect(shown()).toBe(2);
+    });
+
+    it.each(savedValues)('keeps a second %s change when the first save fails', (_name, change, shown) => {
+      change(1);
+      const first = sendSave();
+      change(2);
+
+      first.fail();
+
+      expect(shown()).toBe(2);
+    });
+
+    it.each(savedValues)('shows the saved %s when the first save succeeds and the second fails', (_name, change, shown) => {
+      change(1);
+      const first = sendSave();
+      change(2);
+      first.succeed();
+
+      sendSave().fail();
+
+      expect(shown()).toBe(1);
+    });
+
+    it.each(savedValues)('shows the loaded %s when its only save fails', (_name, change, shown) => {
+      change(1);
+
+      sendSave().fail();
+
+      expect(shown()).toBe(0);
+    });
+
+    it('saves the newer notes, not the ones already sent', () => {
+      typeNotes('first');
+      const first = sendSave();
+      typeNotes('first and second');
+      first.succeed();
+
+      sendSave();
+
+      expect(mockService.updateCharacterSheetNotes).toHaveBeenLastCalledWith(1, { notes: 'first and second' });
+    });
+
+    it('does not report notes as saved while newer text is unsaved', () => {
+      typeNotes('first');
+      const first = sendSave();
+      typeNotes('first and second');
+
+      first.succeed();
+
+      expect(component.notesSavedAt()).toBeNull();
+    });
+
+    it('waits for a slow save to finish before sending the next one', () => {
+      component.setResourceMarked('hope', 1);
+      sendSave();
+      component.setResourceMarked('hope', 2);
+
+      vi.advanceTimersByTime(800);
+
+      expect(mockService.updateCharacterSheet).toHaveBeenCalledTimes(1);
+    });
+
+    it.each(['succeed', 'fail'] as const)('sends the waiting change once a slow save answers (%s)', answer => {
+      component.setResourceMarked('hope', 1);
+      const first = sendSave();
+      component.setResourceMarked('hope', 2);
+      vi.advanceTimersByTime(800);
+
+      first[answer]();
+
+      expect(mockService.updateCharacterSheet).toHaveBeenLastCalledWith(1, { hopeMarked: 2 });
+    });
+
+    function saveCount(): number {
+      return mockService.updateCharacterSheet.mock.calls.length + mockService.updateCharacterSheetNotes.mock.calls.length;
+    }
+
+    it.each(savedValues)('sends a waiting %s change when the player leaves the sheet', (_name, change) => {
+      change(1);
+
+      fixture.destroy();
+
+      expect(saveCount()).toBe(1);
+    });
+
+    it.each(savedValues)('sends a %s change queued behind a slow save after the player leaves', (_name, change) => {
+      change(1);
+      const first = sendSave();
+      change(2);
+      fixture.destroy();
+
+      first.succeed();
+
+      expect(saveCount()).toBe(2);
+    });
+
+    it('sends nothing on leaving when everything is saved', () => {
+      component.setResourceMarked('hope', 1);
+      sendSave().succeed();
+
+      fixture.destroy();
+
+      expect(saveCount()).toBe(1);
+    });
+
+    describe('when an action changes the same value', () => {
+      let stance$: Subject<CharacterSheetResponse>;
+
+      /** Marks 2 Focus, then changes stance (which spends 1) before that edit's save is due. */
+      function changeStanceWithFocusWaiting(): void {
+        component.setResourceMarked('focus', 2);
+        vi.advanceTimersByTime(400);
+        stance$ = new Subject<CharacterSheetResponse>();
+        mockService.updateCharacterSheet.mockReturnValueOnce(stance$);
+        component.onActivateMartialStance(7);
+      }
+
+      it('does not send the action\'s cost again in the delayed save', () => {
+        changeStanceWithFocusWaiting();
+
+        vi.advanceTimersByTime(800);
+
+        expect(mockService.updateCharacterSheet.mock.calls).toEqual([[1, { activeMartialStanceId: 7, focusMarked: 1 }]]);
+      });
+
+      it('shows the waiting edit again when the action fails', () => {
+        changeStanceWithFocusWaiting();
+
+        stance$.error(new Error('fail'));
+
+        expect(component.markedFocus()).toBe(2);
+      });
+
+      it('saves the waiting edit, without the cost, when the action fails', () => {
+        changeStanceWithFocusWaiting();
+        stance$.error(new Error('fail'));
+
+        vi.advanceTimersByTime(800);
+
+        expect(mockService.updateCharacterSheet).toHaveBeenLastCalledWith(1, { focusMarked: 2 });
+      });
+
+      it('keeps an edit made during the action when the action fails', () => {
+        changeStanceWithFocusWaiting();
+        component.setResourceMarked('focus', 3);
+
+        stance$.error(new Error('fail'));
+
+        expect(component.markedFocus()).toBe(3);
+      });
+
+      it('leaves an action\'s Hope cost out of a Stress save made during it', () => {
+        mockService.updateCharacterSheet.mockReturnValueOnce(new Subject<CharacterSheetResponse>());
+        component['save']({ hopeMarked: 1 }).subscribe();
+        component.setResourceMarked('stress', 1);
+
+        vi.advanceTimersByTime(800);
+
+        expect(mockService.updateCharacterSheet).toHaveBeenLastCalledWith(1, { stressMarked: 1 });
+      });
+    });
+
+    it('shows an equip that succeeds after a later inventory change failed', () => {
+      TestBed.resetTestingModule();
+      createComponent('1', of({
+        ...untouchedSheet,
+        inventoryWeapons: [
+          { id: 100, weaponId: 100, equipped: false, weapon: { id: 100, name: 'Longsword', features: [] } },
+          { id: 101, weaponId: 101, equipped: false, weapon: { id: 101, name: 'Shortbow', features: [] } },
+        ],
+      }));
+      fixture.detectChanges();
+      const equip$ = new Subject<CharacterSheetResponse>();
+      const remove$ = new Subject<CharacterSheetResponse>();
+      mockService.updateCharacterSheet.mockReturnValueOnce(equip$).mockReturnValueOnce(remove$);
+      component.onEquipWeapon({ weaponId: 100, inventoryEntryId: 100, slot: 'primary' });
+      component.onRemoveInventoryItem({ type: 'weapon', inventoryEntryId: 101 });
+      remove$.error(new Error('fail'));
+
+      equip$.next(untouchedSheet);
+
+      expect(component.isWeaponEquipped(100)).toBe('primary');
+    });
+
+    it('shows the saved Focus when a stance change made during that save fails', () => {
+      component.setResourceMarked('focus', 2);
+      const focus = sendSave();
+      const stance$ = new Subject<CharacterSheetResponse>();
+      mockService.updateCharacterSheet.mockReturnValue(stance$);
+      component.onActivateMartialStance(7);
+      focus.succeed();
+
+      stance$.error(new Error('fail'));
+
+      expect(component.markedFocus()).toBe(2);
+    });
+
+    it('ignores a Focus save that is answered after a later stance change', () => {
+      component.setResourceMarked('focus', 2);
+      const focus = sendSave();
+      mockService.updateCharacterSheet.mockReturnValue(of(untouchedSheet));
+      component.onActivateMartialStance(7);
+
+      focus.succeed();
+
+      expect(component.markedFocus()).toBe(1);
+    });
   });
 
   describe('weapon equip validation', () => {
@@ -2805,6 +3072,21 @@ describe('CharacterSheet', () => {
           vi.advanceTimersByTime(800);
 
           expect(component.lastPrayerDiceRoll()).toBeNull();
+        });
+
+        it('keeps the caption of a newer roll when an earlier save fails', () => {
+          createComponent('1', of(seraphSheet()));
+          fixture.detectChanges();
+          rollFaces([3, 1]);
+          const save$ = new Subject<CharacterSheetResponse>();
+          mockService.updateCharacterSheet.mockReturnValue(save$);
+          component.onRollPrayerDice();
+          vi.advanceTimersByTime(800);
+          component.onRollPrayerDice();
+
+          save$.error(new Error('fail'));
+
+          expect(component.lastPrayerDiceRoll()).not.toBeNull();
         });
 
         it('clears the saving indicator after a failed save', () => {

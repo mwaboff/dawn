@@ -1,7 +1,7 @@
 import { Component, OnInit, ChangeDetectionStrategy, DestroyRef, inject, signal, computed } from '@angular/core';
 import { DecimalPipe, LowerCasePipe } from '@angular/common';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { Subject, EMPTY, switchMap, debounceTime, tap, catchError } from 'rxjs';
+import { Observable, Subject, EMPTY, catchError, concatMap, debounceTime, filter, finalize, tap } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CharacterSheetService } from '../../core/services/character-sheet.service';
 import { AuthService } from '../../core/services/auth.service';
@@ -63,6 +63,26 @@ import {
   InventoryEditEvent,
 } from './components/inventory-section/inventory-section';
 
+type SheetField = keyof CharacterSheetResponse;
+type SheetValues = Partial<CharacterSheetResponse>;
+type InventoryValues = Pick<SheetValues, 'inventoryWeapons' | 'inventoryArmors' | 'inventoryItems'>;
+
+/** Fields edited in quick succession that share one delayed save and one saving indicator. */
+const SECTION_FIELDS = {
+  health: ['hitPointMarked', 'armorMarked'],
+  hopeStress: ['hopeMarked', 'stressMarked'],
+  gold: ['gold'],
+  focus: ['focusMarked'],
+  favor: ['favor'],
+  prayerDice: ['prayerDice'],
+  notes: ['notes'],
+} satisfies Record<string, SheetField[]>;
+type SaveSection = keyof typeof SECTION_FIELDS;
+
+function pickFields(values: SheetValues, keep: (field: SheetField) => boolean): SheetValues {
+  return Object.fromEntries(Object.entries(values).filter(([field]) => keep(field as SheetField)));
+}
+
 @Component({
   selector: 'app-character-sheet',
   templateUrl: './character-sheet.html',
@@ -81,7 +101,7 @@ export class CharacterSheet implements OnInit {
 
   readonly loading = signal(true);
   readonly error = signal(false);
-  /** Always derived from `rawSheet`, so a saved value written there can't go stale here. */
+  /** Always derived from `rawSheet`, so it can't show an older value than the rest of the page. */
   readonly characterSheet = computed<CharacterSheetView | null>(() => {
     const raw = this.rawSheet();
     return raw ? mapToCharacterSheetView(raw) : null;
@@ -89,30 +109,27 @@ export class CharacterSheet implements OnInit {
   readonly inventoryError = signal<string | null>(null);
   /** Non-null while the create-item modal is open; the kind it is locked to. */
   readonly creatingItemKind = signal<ItemKind | null>(null);
-  /** `protected` so `CharacterSheetBeta` can read it for a beta-only action, the same reason
-   * `loadCharacterSheet` and `applyOptimistic` are protected. Classic never reaches for it from
-   * outside this class. */
-  protected readonly rawSheet = signal<CharacterSheetResponse | null>(null);
+  /** The sheet as the server last confirmed it. */
+  private readonly savedSheet = signal<CharacterSheetResponse | null>(null);
+  /** Values on screen that the server hasn't confirmed. A failed save drops them, so what shows
+   * again is the saved value. */
+  private readonly unsavedValues = signal<SheetValues>({});
+  /** The sheet as shown. Change it through `edit` or `save`. `protected` so
+   * `CharacterSheetBeta` can read it for a beta-only action, the same reason `loadCharacterSheet`
+   * and `save` are protected. Classic never reaches for it from outside this class. */
+  protected readonly rawSheet = computed<CharacterSheetResponse | null>(() => {
+    const saved = this.savedSheet();
+    return saved && { ...saved, ...this.unsavedValues() };
+  });
   private readonly expandedCardIds = signal<Set<number>>(new Set());
   private nextTempInventoryId = -1;
 
-  /** The `local*` overrides are `protected` for the same reason as `rawSheet`: an immediate write
-   * from a subclass has to null them, or the debounced pipeline that still reads them fires 800ms
-   * later and silently reverts the write. See `onActivateMartialStance` for the same hazard. */
-  protected readonly localHpMarked = signal<number | null>(null);
-  protected readonly localStressMarked = signal<number | null>(null);
-  protected readonly localHopeMarked = signal<number | null>(null);
-  protected readonly localArmorMarked = signal<number | null>(null);
-  private readonly localGoldAdjustment = signal(0);
   private readonly swapInFlight = signal(false);
   /** True while a Hope & Fear stance/transformation PUT is in flight; disables the panel controls. */
   readonly hfActionInFlight = signal(false);
 
-  protected readonly localFocusMarked = signal<number | null>(null);
-  protected readonly localFavor = signal<number | null>(null);
   readonly lastFocusRoll = signal<number | null>(null);
 
-  protected readonly localPrayerDice = signal<readonly PrayerDie[] | null>(null);
   readonly lastPrayerDiceRoll = signal<PrayerDiceRollSummary | null>(null);
   /**
    * Whether to apply Devout's extra die. Defaults on because rolling one more d4 and dropping the
@@ -124,15 +141,15 @@ export class CharacterSheet implements OnInit {
 
   private readonly destroyRef = inject(DestroyRef);
 
-  private readonly healthSave$ = new Subject<void>();
-  private readonly hopeStressSave$ = new Subject<void>();
-  private readonly goldSave$ = new Subject<void>();
-  private readonly notesSave$ = new Subject<void>();
-  private readonly focusSave$ = new Subject<void>();
-  private readonly favorSave$ = new Subject<void>();
-  private readonly prayerDiceSave$ = new Subject<void>();
+  private readonly edited$ = new Subject<SheetValues>();
+  /** Edits whose delayed save hasn't been sent. Kept apart from the values shown, which can also
+   * include the cost of an action the server may still reject. */
+  private waitingEdits: SheetValues = {};
+  private lastSaveNumber = 0;
+  /** The newest save of each field that the server accepted. */
+  private readonly acceptedSaves = new Map<SheetField, number>();
 
-  private readonly savingSections = signal<Set<string>>(new Set());
+  private readonly savingSections = signal<ReadonlySet<SaveSection>>(new Set());
   readonly isSavingHealth = computed(() => this.savingSections().has('health'));
   readonly isSavingHopeStress = computed(() => this.savingSections().has('hopeStress'));
   readonly isSavingGold = computed(() => this.savingSections().has('gold'));
@@ -140,19 +157,18 @@ export class CharacterSheet implements OnInit {
   readonly isSavingFavor = computed(() => this.savingSections().has('favor'));
   readonly isSavingPrayerDice = computed(() => this.savingSections().has('prayerDice'));
 
-  readonly markedHp = computed(() => this.localHpMarked() ?? (this.characterSheet()?.hitPointMarked ?? 0));
-  readonly markedStress = computed(() => this.localStressMarked() ?? (this.characterSheet()?.stressMarked ?? 0));
+  readonly markedHp = computed(() => this.rawSheet()?.hitPointMarked ?? 0);
+  readonly markedStress = computed(() => this.rawSheet()?.stressMarked ?? 0);
   /** Clamped against `hopeMax + companionGrantedHopeSlots`, not just `hopeMax` -- if a companion
    * carrying `LIGHT_IN_THE_DARK` is deleted (or that Training is removed) while a bonus slot was
    * marked, the derived total shrinks and a stale `hopeMarked` must not exceed it. Do not route
    * this through the `HOPE_MAX` modifier system -- see companions plan §6.4. */
   readonly markedHope = computed(() => {
-    const raw = this.localHopeMarked() ?? (this.characterSheet()?.hopeMarked ?? 0);
     const total = (this.characterSheet()?.hopeMax.modified ?? 0) + this.companionGrantedHopeSlots();
-    return Math.min(raw, total);
+    return Math.min(this.rawSheet()?.hopeMarked ?? 0, total);
   });
-  readonly markedArmor = computed(() => this.localArmorMarked() ?? (this.characterSheet()?.armorMarked ?? 0));
-  readonly currentGold = computed(() => (this.characterSheet()?.gold ?? 0) + this.localGoldAdjustment());
+  readonly markedArmor = computed(() => this.rawSheet()?.armorMarked ?? 0);
+  readonly currentGold = computed(() => this.rawSheet()?.gold ?? 0);
 
   /**
    * Armor score, Major Damage Threshold and Severe Damage Threshold are all derived from the
@@ -167,8 +183,8 @@ export class CharacterSheet implements OnInit {
   readonly armorRestricted = computed(() => this.characterSheet()?.armorRestricted === true);
 
   readonly focusMax = computed(() => this.rawSheet()?.focusMax ?? 0);
-  readonly markedFocus = computed(() => this.localFocusMarked() ?? (this.rawSheet()?.focusMarked ?? 0));
-  readonly currentFavor = computed(() => this.localFavor() ?? (this.rawSheet()?.favor ?? 0));
+  readonly markedFocus = computed(() => this.rawSheet()?.focusMarked ?? 0);
+  readonly currentFavor = computed(() => this.rawSheet()?.favor ?? 0);
 
   /**
    * Martial Stances are granted by the Martial Artist subclass foundation feature "Stance
@@ -188,9 +204,7 @@ export class CharacterSheet implements OnInit {
   /** Divine Wielder's "Devout", which lets a Prayer Dice roll drop its lowest die. */
   readonly showDevoutToggle = computed(() => hasDevout(this.rawSheet()?.subclassCards));
 
-  readonly prayerDice = computed<readonly PrayerDie[]>(
-    () => this.localPrayerDice() ?? this.rawSheet()?.prayerDice ?? [],
-  );
+  readonly prayerDice = computed<readonly PrayerDie[]>(() => this.rawSheet()?.prayerDice ?? []);
 
   /**
    * The Spellcast trait that sets how many Prayer Dice a roll produces. Null until both the raw
@@ -312,16 +326,10 @@ export class CharacterSheet implements OnInit {
     this.armorRestricted() ? this.lockedStatLabel('Mark Armor Instead') : null,
   );
 
-  private readonly localNotes = signal<string | null>(null);
   readonly notesExpanded = signal(false);
   readonly notesSavedAt = signal<number | null>(null);
 
-  readonly currentNotes = computed(() => {
-    const local = this.localNotes();
-    if (local !== null) return local;
-    const sheet = this.characterSheet();
-    return sheet?.notes ?? '';
-  });
+  readonly currentNotes = computed(() => this.rawSheet()?.notes ?? '');
   readonly notesCharCount = computed(() => this.currentNotes().length);
   readonly isSavingNotes = computed(() => this.savingSections().has('notes'));
 
@@ -420,7 +428,7 @@ export class CharacterSheet implements OnInit {
       .getCharacterSheet(id, this.expandFields())
       .subscribe({
         next: (response) => {
-          this.rawSheet.set(response);
+          this.savedSheet.set(response);
           this.loading.set(false);
           this.loadTransformationCatalog();
           this.loadCompanions(id);
@@ -448,18 +456,11 @@ export class CharacterSheet implements OnInit {
   /** Applies a `ResourceTracker`'s already-resolved `markedChange` value and queues the save. */
   setResourceMarked(resource: 'hp' | 'stress' | 'hope' | 'armor' | 'focus', newValue: number): void {
     switch (resource) {
-      case 'hp': this.localHpMarked.set(newValue); break;
-      case 'stress': this.localStressMarked.set(newValue); break;
-      case 'hope': this.localHopeMarked.set(newValue); break;
-      case 'armor': this.localArmorMarked.set(newValue); break;
-      case 'focus': this.localFocusMarked.set(newValue); break;
-    }
-    if (resource === 'hp' || resource === 'armor') {
-      this.healthSave$.next();
-    } else if (resource === 'focus') {
-      this.focusSave$.next();
-    } else {
-      this.hopeStressSave$.next();
+      case 'hp': this.edit({ hitPointMarked: newValue }); break;
+      case 'stress': this.edit({ stressMarked: newValue }); break;
+      case 'hope': this.edit({ hopeMarked: newValue }); break;
+      case 'armor': this.edit({ armorMarked: newValue }); break;
+      case 'focus': this.edit({ focusMarked: newValue }); break;
     }
   }
 
@@ -496,8 +497,7 @@ export class CharacterSheet implements OnInit {
       (sides, count) => this.rollFaces(sides, count),
     );
     this.lastFocusRoll.set(result.highest);
-    this.localFocusMarked.set(result.focus);
-    this.focusSave$.next();
+    this.edit({ focusMarked: result.focus });
   }
 
   /** Adapts the dice service to the plain `(sides, count) => faces` shape the pure utils want,
@@ -530,8 +530,7 @@ export class CharacterSheet implements OnInit {
       rolledCount: result.rolled.length,
       dropped: result.dropped,
     });
-    this.localPrayerDice.set(result.dice);
-    this.prayerDiceSave$.next();
+    this.edit({ prayerDice: [...result.dice] });
   }
 
   /** Marks a Prayer Die spent, or puts a mistakenly-spent one back. */
@@ -540,8 +539,7 @@ export class CharacterSheet implements OnInit {
     // Drop the roll report: it describes the roll, not the spend, and leaving it set would make the
     // panel's live region re-announce the whole roll every time a die is toggled.
     this.lastPrayerDiceRoll.set(null);
-    this.localPrayerDice.set(togglePrayerDieSpent(this.prayerDice(), index));
-    this.prayerDiceSave$.next();
+    this.edit({ prayerDice: [...togglePrayerDieSpent(this.prayerDice(), index)] });
   }
 
   setUseDevout(use: boolean): void {
@@ -549,8 +547,7 @@ export class CharacterSheet implements OnInit {
   }
 
   adjustFavor(amount: number): void {
-    this.localFavor.update(current => (current ?? this.rawSheet()?.favor ?? 0) + amount);
-    this.favorSave$.next();
+    this.edit({ favor: this.currentFavor() + amount });
   }
 
   onActivateMartialStance(stanceId: number): void {
@@ -563,77 +560,54 @@ export class CharacterSheet implements OnInit {
     const newFocus = focusBefore - 1;
     const activeStance = this.knownMartialStances().find(s => s.id === stanceId) ?? null;
 
-    const undo = this.applyOptimistic({ ...raw, activeMartialStanceId: stanceId, activeMartialStance: activeStance ?? undefined, focusMarked: newFocus });
-    // Clear the pip-toggle override so `markedFocus()` reads the post-activation value from
-    // rawSheet. Without this, a Focus pip toggled within the last 800ms leaves a stale local
-    // override that both hides the spent Focus and gets PUT by the debounced focusSave$ pipeline
-    // when it fires, silently refunding the Focus this stance shift just cost.
-    this.localFocusMarked.set(null);
     this.hfActionInFlight.set(true);
 
-    this.characterSheetService
-      .updateCharacterSheet(raw.id, { activeMartialStanceId: stanceId, focusMarked: newFocus })
-      .subscribe({
-        next: () => this.hfActionInFlight.set(false),
-        error: () => {
-          undo();
-          this.hfActionInFlight.set(false);
-        },
-      });
+    this.save(
+      { activeMartialStanceId: stanceId, activeMartialStance: activeStance ?? undefined, focusMarked: newFocus },
+      { activeMartialStanceId: stanceId, focusMarked: newFocus },
+    ).subscribe({
+      next: () => this.hfActionInFlight.set(false),
+      error: () => this.hfActionInFlight.set(false),
+    });
   }
 
   onClearMartialStance(): void {
     const raw = this.rawSheet();
     if (!raw || !this.isOwner() || this.hfActionInFlight()) return;
 
-    const undo = this.applyOptimistic({ ...raw, activeMartialStanceId: undefined, activeMartialStance: undefined });
     this.hfActionInFlight.set(true);
 
-    this.characterSheetService
-      .updateCharacterSheet(raw.id, { clearActiveMartialStance: true })
-      .subscribe({
-        next: () => this.hfActionInFlight.set(false),
-        error: () => {
-          undo();
-          this.hfActionInFlight.set(false);
-        },
-      });
+    this.save(
+      { activeMartialStanceId: undefined, activeMartialStance: undefined },
+      { clearActiveMartialStance: true },
+    ).subscribe({
+      next: () => this.hfActionInFlight.set(false),
+      error: () => this.hfActionInFlight.set(false),
+    });
   }
 
   onTransformationTokensChange(newTokens: number): void {
     const raw = this.rawSheet();
     if (!raw || !this.isOwner() || this.hfActionInFlight()) return;
 
-    const undo = this.applyOptimistic({ ...raw, transformationTokens: newTokens });
     this.hfActionInFlight.set(true);
 
-    this.characterSheetService
-      .updateCharacterSheet(raw.id, { transformationTokens: newTokens })
-      .subscribe({
-        next: () => this.hfActionInFlight.set(false),
-        error: () => {
-          undo();
-          this.hfActionInFlight.set(false);
-        },
-      });
+    this.save({ transformationTokens: newTokens }).subscribe({
+      next: () => this.hfActionInFlight.set(false),
+      error: () => this.hfActionInFlight.set(false),
+    });
   }
 
   onWolfFormToggle(active: boolean): void {
     const raw = this.rawSheet();
     if (!raw || !this.isOwner() || this.hfActionInFlight()) return;
 
-    const undo = this.applyOptimistic({ ...raw, wolfFormActive: active });
     this.hfActionInFlight.set(true);
 
-    this.characterSheetService
-      .updateCharacterSheet(raw.id, { wolfFormActive: active })
-      .subscribe({
-        next: () => this.hfActionInFlight.set(false),
-        error: () => {
-          undo();
-          this.hfActionInFlight.set(false);
-        },
-      });
+    this.save({ wolfFormActive: active }).subscribe({
+      next: () => this.hfActionInFlight.set(false),
+      error: () => this.hfActionInFlight.set(false),
+    });
   }
 
   /**
@@ -647,18 +621,15 @@ export class CharacterSheet implements OnInit {
     if (!raw || !this.isOwner() || this.hfActionInFlight()) return;
     if (raw.transformationCardId === cardId) return;
 
-    const undo = this.applyOptimistic({ ...raw, transformationCardId: cardId, transformationCard: undefined });
     this.hfActionInFlight.set(true);
 
-    this.characterSheetService
-      .updateCharacterSheet(raw.id, { transformationCardId: cardId })
-      .subscribe({
-        next: () => this.hfActionInFlight.set(false),
-        error: () => {
-          undo();
-          this.hfActionInFlight.set(false);
-        },
-      });
+    this.save(
+      { transformationCardId: cardId, transformationCard: undefined },
+      { transformationCardId: cardId },
+    ).subscribe({
+      next: () => this.hfActionInFlight.set(false),
+      error: () => this.hfActionInFlight.set(false),
+    });
   }
 
   onTransformationRemoved(): void {
@@ -666,18 +637,15 @@ export class CharacterSheet implements OnInit {
     if (!raw || !this.isOwner() || this.hfActionInFlight()) return;
     if (raw.transformationCardId == null) return;
 
-    const undo = this.applyOptimistic({ ...raw, transformationCardId: undefined, transformationCard: undefined });
     this.hfActionInFlight.set(true);
 
-    this.characterSheetService
-      .updateCharacterSheet(raw.id, { clearTransformationCard: true })
-      .subscribe({
-        next: () => this.hfActionInFlight.set(false),
-        error: () => {
-          undo();
-          this.hfActionInFlight.set(false);
-        },
-      });
+    this.save(
+      { transformationCardId: undefined, transformationCard: undefined },
+      { clearTransformationCard: true },
+    ).subscribe({
+      next: () => this.hfActionInFlight.set(false),
+      error: () => this.hfActionInFlight.set(false),
+    });
   }
 
   formatModifier(value: number): string {
@@ -711,17 +679,15 @@ export class CharacterSheet implements OnInit {
   }
 
   adjustGold(amount: number): void {
-    this.localGoldAdjustment.update(current => current + amount);
-    this.goldSave$.next();
+    this.edit({ gold: this.currentGold() + amount });
   }
 
   onNotesInput(event: Event): void {
     if (!this.canAccessNotes()) return;
     const value = (event.target as HTMLTextAreaElement).value;
     const capped = value.length > 10000 ? value.slice(0, 10000) : value;
-    this.localNotes.set(capped);
     this.notesSavedAt.set(null);
-    this.notesSave$.next();
+    this.edit({ notes: capped });
   }
 
   toggleNotesExpanded(): void {
@@ -789,19 +755,16 @@ export class CharacterSheet implements OnInit {
       return w;
     });
 
-    const updatedRaw = { ...raw, inventoryWeapons: updatedWeapons };
-    const undo = this.applyOptimistic(updatedRaw);
     this.swapInFlight.set(true);
 
-    this.characterSheetService
-      .updateCharacterSheet(raw.id, { inventoryWeapons: this.serializeInventory(updatedRaw).inventoryWeapons })
+    this.saveInventory({ inventoryWeapons: updatedWeapons })
       .subscribe({
         next: () => {
           this.inventoryError.set(null);
           this.swapInFlight.set(false);
         },
         error: () => {
-          this.handleInventoryError('Could not equip weapon. Please try again.', undo);
+          this.inventoryError.set('Could not equip weapon. Please try again.');
           this.swapInFlight.set(false);
         },
       });
@@ -819,19 +782,16 @@ export class CharacterSheet implements OnInit {
       return w;
     });
 
-    const updatedRaw = { ...raw, inventoryWeapons: updatedWeapons };
-    const undo = this.applyOptimistic(updatedRaw);
     this.swapInFlight.set(true);
 
-    this.characterSheetService
-      .updateCharacterSheet(raw.id, { inventoryWeapons: this.serializeInventory(updatedRaw).inventoryWeapons })
+    this.saveInventory({ inventoryWeapons: updatedWeapons })
       .subscribe({
         next: () => {
           this.inventoryError.set(null);
           this.swapInFlight.set(false);
         },
         error: () => {
-          this.handleInventoryError('Could not unequip weapon. Please try again.', undo);
+          this.inventoryError.set('Could not unequip weapon. Please try again.');
           this.swapInFlight.set(false);
         },
       });
@@ -848,19 +808,16 @@ export class CharacterSheet implements OnInit {
       return a;
     });
 
-    const updatedRaw = { ...raw, inventoryArmors: updatedArmors };
-    const undo = this.applyOptimistic(updatedRaw);
     this.swapInFlight.set(true);
 
-    this.characterSheetService
-      .updateCharacterSheet(raw.id, { inventoryArmors: this.serializeInventory(updatedRaw).inventoryArmors })
+    this.saveInventory({ inventoryArmors: updatedArmors })
       .subscribe({
         next: () => {
           this.inventoryError.set(null);
           this.swapInFlight.set(false);
         },
         error: () => {
-          this.handleInventoryError('Could not equip armor. Please try again.', undo);
+          this.inventoryError.set('Could not equip armor. Please try again.');
           this.swapInFlight.set(false);
         },
       });
@@ -875,19 +832,16 @@ export class CharacterSheet implements OnInit {
       equipped: false,
     }));
 
-    const updatedRaw = { ...raw, inventoryArmors: updatedArmors };
-    const undo = this.applyOptimistic(updatedRaw);
     this.swapInFlight.set(true);
 
-    this.characterSheetService
-      .updateCharacterSheet(raw.id, { inventoryArmors: this.serializeInventory(updatedRaw).inventoryArmors })
+    this.saveInventory({ inventoryArmors: updatedArmors })
       .subscribe({
         next: () => {
           this.inventoryError.set(null);
           this.swapInFlight.set(false);
         },
         error: () => {
-          this.handleInventoryError('Could not unequip armor. Please try again.', undo);
+          this.inventoryError.set('Could not unequip armor. Please try again.');
           this.swapInFlight.set(false);
         },
       });
@@ -898,8 +852,7 @@ export class CharacterSheet implements OnInit {
     if (!raw) return;
 
     const tempEntryId = this.nextTempInventoryId--;
-    let updatedRaw: CharacterSheetResponse;
-    let payload: UpdateCharacterSheetRequest;
+    let changed: InventoryValues;
 
     if (event.type === 'weapon') {
       const weapon = event.item as WeaponResponse;
@@ -910,8 +863,7 @@ export class CharacterSheet implements OnInit {
         weapon: weapon as unknown as CsWeaponResponse,
       };
       const updatedWeapons = [...(raw.inventoryWeapons ?? []), newEntry];
-      updatedRaw = { ...raw, inventoryWeapons: updatedWeapons };
-      payload = { inventoryWeapons: this.serializeInventory(updatedRaw).inventoryWeapons };
+      changed = { inventoryWeapons: updatedWeapons };
     } else if (event.type === 'armor') {
       const armor = event.item as ArmorResponse;
       const newEntry: InventoryArmorResponse = {
@@ -921,25 +873,21 @@ export class CharacterSheet implements OnInit {
         armor: armor as unknown as CsArmorResponse,
       };
       const updatedArmors = [...(raw.inventoryArmors ?? []), newEntry];
-      updatedRaw = { ...raw, inventoryArmors: updatedArmors };
-      payload = { inventoryArmors: this.serializeInventory(updatedRaw).inventoryArmors };
+      changed = { inventoryArmors: updatedArmors };
     } else {
       const loot = event.item as LootApiResponse;
       const newEntry: InventoryLootResponse = { id: tempEntryId, lootId: loot.id, loot };
       const updatedItems = [...(raw.inventoryItems ?? []), newEntry];
-      updatedRaw = { ...raw, inventoryItems: updatedItems };
-      payload = { inventoryItems: this.serializeInventory(updatedRaw).inventoryItems };
+      changed = { inventoryItems: updatedItems };
     }
 
-    const undo = this.applyOptimistic(updatedRaw);
-
-    this.characterSheetService.updateCharacterSheet(raw.id, payload).subscribe({
+    this.saveInventory(changed).subscribe({
       next: () => {
         this.inventoryError.set(null);
         this.loadCharacterSheet(raw.id);
       },
       error: () => {
-        this.handleInventoryError(`Could not add ${event.type}. Please try again.`, undo);
+        this.inventoryError.set(`Could not add ${event.type}. Please try again.`);
       },
     });
   }
@@ -971,68 +919,43 @@ export class CharacterSheet implements OnInit {
     const raw = this.rawSheet();
     if (!raw) return;
 
-    let updatedRaw: CharacterSheetResponse;
-    let payload: UpdateCharacterSheetRequest;
+    let changed: InventoryValues;
 
     if (event.type === 'weapon') {
       const updatedWeapons = (raw.inventoryWeapons ?? []).filter(w => w.id !== event.inventoryEntryId);
-      updatedRaw = { ...raw, inventoryWeapons: updatedWeapons };
-      payload = { inventoryWeapons: this.serializeInventory(updatedRaw).inventoryWeapons };
+      changed = { inventoryWeapons: updatedWeapons };
     } else if (event.type === 'armor') {
       const updatedArmors = (raw.inventoryArmors ?? []).filter(a => a.id !== event.inventoryEntryId);
-      updatedRaw = { ...raw, inventoryArmors: updatedArmors };
-      payload = { inventoryArmors: this.serializeInventory(updatedRaw).inventoryArmors };
+      changed = { inventoryArmors: updatedArmors };
     } else {
       const updatedItems = (raw.inventoryItems ?? []).filter(i => i.id !== event.inventoryEntryId);
-      updatedRaw = { ...raw, inventoryItems: updatedItems };
-      payload = { inventoryItems: this.serializeInventory(updatedRaw).inventoryItems };
+      changed = { inventoryItems: updatedItems };
     }
 
-    const undo = this.applyOptimistic(updatedRaw);
-
-    this.characterSheetService.updateCharacterSheet(raw.id, payload).subscribe({
+    this.saveInventory(changed).subscribe({
       next: () => {
         this.inventoryError.set(null);
         this.loadCharacterSheet(raw.id);
       },
       error: () => {
-        this.handleInventoryError(`Could not remove ${event.type}. Please try again.`, undo);
+        this.inventoryError.set(`Could not remove ${event.type}. Please try again.`);
       },
     });
   }
 
-  private serializeInventory(raw: CharacterSheetResponse): Pick<UpdateCharacterSheetRequest, 'inventoryWeapons' | 'inventoryArmors' | 'inventoryItems'> {
-    return {
-      inventoryWeapons: (raw.inventoryWeapons ?? []).map(w => ({
+  private saveInventory(changed: InventoryValues): Observable<unknown> {
+    return this.save(changed, {
+      inventoryWeapons: changed.inventoryWeapons?.map(w => ({
         weaponId: w.weaponId,
         equipped: w.equipped,
         ...(w.slot ? { slot: w.slot } : {}),
       })),
-      inventoryArmors: (raw.inventoryArmors ?? []).map(a => ({
+      inventoryArmors: changed.inventoryArmors?.map(a => ({
         armorId: a.armorId,
         equipped: a.equipped,
       })),
-      inventoryItems: (raw.inventoryItems ?? []).map(i => ({ lootId: i.lootId })),
-    };
-  }
-
-  /**
-   * Shows `next` before the server has confirmed it. The returned undo puts back only what `next`
-   * changed and nothing has replaced since, so a failure can't discard another value saved meanwhile.
-   */
-  protected applyOptimistic(next: CharacterSheetResponse): () => void {
-    const previous = this.rawSheet();
-    this.rawSheet.set(next);
-    const changed = (Object.keys(next) as (keyof CharacterSheetResponse)[]).filter(key => next[key] !== previous?.[key]);
-    return () => this.rawSheet.update(current => current && {
-      ...current,
-      ...Object.fromEntries(changed.filter(key => current[key] === next[key]).map(key => [key, previous?.[key]])),
+      inventoryItems: changed.inventoryItems?.map(i => ({ lootId: i.lootId })),
     });
-  }
-
-  private handleInventoryError(message: string, undo: () => void): void {
-    undo();
-    this.inventoryError.set(message);
   }
 
   onDismissInventoryError(): void {
@@ -1040,9 +963,8 @@ export class CharacterSheet implements OnInit {
   }
 
   private swapDomainCard(cardId: number, direction: 'to-vault' | 'to-equipped'): void {
-    const raw = this.rawSheet();
     const sheet = this.characterSheet();
-    if (!raw || !sheet || this.swapInFlight()) return;
+    if (!sheet || this.swapInFlight()) return;
 
     const equipped = [...sheet.equippedDomainCards];
     const vault = [...sheet.vaultDomainCards];
@@ -1060,22 +982,15 @@ export class CharacterSheet implements OnInit {
       equipped.push(card);
     }
 
-    const cardIds = {
-      equippedDomainCardIds: equipped.map(c => c.id),
-      vaultDomainCardIds: vault.map(c => c.id),
-    };
-    const undo = this.applyOptimistic({ ...raw, ...cardIds });
     this.swapInFlight.set(true);
 
-    this.characterSheetService
-      .updateCharacterSheet(sheet.id, cardIds)
-      .subscribe({
-        next: () => this.swapInFlight.set(false),
-        error: () => {
-          undo();
-          this.swapInFlight.set(false);
-        },
-      });
+    this.save({
+      equippedDomainCardIds: equipped.map(c => c.id),
+      vaultDomainCardIds: vault.map(c => c.id),
+    }).subscribe({
+      next: () => this.swapInFlight.set(false),
+      error: () => this.swapInFlight.set(false),
+    });
   }
 
   /**
@@ -1188,208 +1103,113 @@ export class CharacterSheet implements OnInit {
     this.companionError.set(null);
   }
 
-  private initSavePipelines(): void {
-    this.healthSave$.pipe(
-      debounceTime(800),
-      switchMap(() => {
-        if (!this.isOwner()) return EMPTY;
-        const sheet = this.characterSheet()!;
-        const snapshot = { hp: sheet.hitPointMarked, armor: sheet.armorMarked };
-        this.markSaving('health');
-        return this.characterSheetService.updateCharacterSheet(sheet.id, {
-          hitPointMarked: this.markedHp(),
-          armorMarked: this.markedArmor(),
-        }).pipe(
-          tap(() => {
-            this.rawSheet.update(s => s ? { ...s, hitPointMarked: this.markedHp(), armorMarked: this.markedArmor() } : s);
-            this.localHpMarked.set(null);
-            this.localArmorMarked.set(null);
-            this.clearSaving('health');
-          }),
-          catchError(() => {
-            this.localHpMarked.set(snapshot.hp);
-            this.localArmorMarked.set(snapshot.armor);
-            this.clearSaving('health');
-            return EMPTY;
-          }),
-        );
-      }),
-      takeUntilDestroyed(this.destroyRef),
-    ).subscribe();
-
-    this.hopeStressSave$.pipe(
-      debounceTime(800),
-      switchMap(() => {
-        if (!this.isOwner()) return EMPTY;
-        const sheet = this.characterSheet()!;
-        const snapshot = { hope: sheet.hopeMarked, stress: sheet.stressMarked };
-        this.markSaving('hopeStress');
-        return this.characterSheetService.updateCharacterSheet(sheet.id, {
-          hopeMarked: this.markedHope(),
-          stressMarked: this.markedStress(),
-        }).pipe(
-          tap(() => {
-            this.rawSheet.update(s => s ? { ...s, hopeMarked: this.markedHope(), stressMarked: this.markedStress() } : s);
-            this.localHopeMarked.set(null);
-            this.localStressMarked.set(null);
-            this.clearSaving('hopeStress');
-          }),
-          catchError(() => {
-            this.localHopeMarked.set(snapshot.hope);
-            this.localStressMarked.set(snapshot.stress);
-            this.clearSaving('hopeStress');
-            return EMPTY;
-          }),
-        );
-      }),
-      takeUntilDestroyed(this.destroyRef),
-    ).subscribe();
-
-    this.goldSave$.pipe(
-      debounceTime(800),
-      switchMap(() => {
-        if (!this.isOwner()) return EMPTY;
-        const sheet = this.characterSheet()!;
-        const goldSnapshot = this.localGoldAdjustment();
-        this.markSaving('gold');
-        return this.characterSheetService.updateCharacterSheet(sheet.id, {
-          gold: this.currentGold(),
-        }).pipe(
-          tap(() => {
-            this.rawSheet.update(s => s ? { ...s, gold: this.currentGold() } : s);
-            this.localGoldAdjustment.set(0);
-            this.clearSaving('gold');
-          }),
-          catchError(() => {
-            this.localGoldAdjustment.set(goldSnapshot);
-            this.clearSaving('gold');
-            return EMPTY;
-          }),
-        );
-      }),
-      takeUntilDestroyed(this.destroyRef),
-    ).subscribe();
-
-    this.focusSave$.pipe(
-      debounceTime(800),
-      switchMap(() => {
-        if (!this.isOwner()) return EMPTY;
-        const raw = this.rawSheet();
-        if (!raw) return EMPTY;
-        const snapshot = raw.focusMarked;
-        const newFocus = this.markedFocus();
-        this.markSaving('focus');
-        return this.characterSheetService.updateCharacterSheet(raw.id, {
-          focusMarked: newFocus,
-        }).pipe(
-          tap(() => {
-            this.rawSheet.update(s => s ? { ...s, focusMarked: newFocus } : s);
-            this.localFocusMarked.set(null);
-            this.clearSaving('focus');
-          }),
-          catchError(() => {
-            this.localFocusMarked.set(snapshot ?? null);
-            this.clearSaving('focus');
-            return EMPTY;
-          }),
-        );
-      }),
-      takeUntilDestroyed(this.destroyRef),
-    ).subscribe();
-
-    this.favorSave$.pipe(
-      debounceTime(800),
-      switchMap(() => {
-        if (!this.isOwner()) return EMPTY;
-        const raw = this.rawSheet();
-        if (!raw) return EMPTY;
-        const snapshot = this.localFavor();
-        const newFavor = this.currentFavor();
-        this.markSaving('favor');
-        return this.characterSheetService.updateCharacterSheet(raw.id, {
-          favor: newFavor,
-        }).pipe(
-          tap(() => {
-            this.rawSheet.update(s => s ? { ...s, favor: newFavor } : s);
-            this.localFavor.set(null);
-            this.clearSaving('favor');
-          }),
-          catchError(() => {
-            this.localFavor.set(snapshot);
-            this.clearSaving('favor');
-            return EMPTY;
-          }),
-        );
-      }),
-      takeUntilDestroyed(this.destroyRef),
-    ).subscribe();
-
-    this.prayerDiceSave$.pipe(
-      debounceTime(800),
-      switchMap(() => {
-        if (!this.isOwner()) return EMPTY;
-        const raw = this.rawSheet();
-        if (!raw) return EMPTY;
-        const newDice = this.prayerDice();
-        this.markSaving('prayerDice');
-        return this.characterSheetService.updateCharacterSheet(raw.id, {
-          prayerDice: [...newDice],
-        }).pipe(
-          tap(() => {
-            this.rawSheet.update(s => s ? { ...s, prayerDice: [...newDice] } : s);
-            this.localPrayerDice.set(null);
-            this.clearSaving('prayerDice');
-          }),
-          catchError(() => {
-            // Drop the optimistic override so the panel falls back to the last state the server
-            // confirmed. Snapshotting the local signal here would capture the value being sent,
-            // not the one before the change, and would leave unsaved dice looking persisted.
-            this.localPrayerDice.set(null);
-            this.lastPrayerDiceRoll.set(null);
-            this.clearSaving('prayerDice');
-            return EMPTY;
-          }),
-        );
-      }),
-      takeUntilDestroyed(this.destroyRef),
-    ).subscribe();
-
-    this.notesSave$.pipe(
-      debounceTime(800),
-      switchMap(() => {
-        if (!this.canAccessNotes()) return EMPTY;
-        const raw = this.rawSheet();
-        if (!raw) return EMPTY;
-        const snapshot = raw.notes ?? '';
-        const pending = this.currentNotes();
-        this.markSaving('notes');
-        return this.characterSheetService
-          .updateCharacterSheetNotes(raw.id, { notes: pending })
-          .pipe(
-            tap(response => {
-              const newNotes = response.notes ?? '';
-              this.rawSheet.update(s => s ? { ...s, notes: newNotes } : s);
-              this.localNotes.set(null);
-              this.clearSaving('notes');
-              this.notesSavedAt.set(Date.now());
-            }),
-            catchError(() => {
-              this.localNotes.set(snapshot);
-              this.clearSaving('notes');
-              this.notesSavedAt.set(null);
-              return EMPTY;
-            }),
-          );
-      }),
-      takeUntilDestroyed(this.destroyRef),
-    ).subscribe();
+  /**
+   * Shows `values` at once and saves them together in one request. If the save fails they go back
+   * to the last saved values. `request` is only needed where the endpoint wants something other
+   * than the values shown.
+   *
+   * An edit still waiting to be saved is already part of the values shown, so this save carries it.
+   * If the save fails, the edit is shown and queued again on its own.
+   */
+  protected save(values: SheetValues, request: UpdateCharacterSheetRequest = values): Observable<unknown> {
+    const carriedEdits = this.takeWaitingEdits(Object.keys(values) as SheetField[]);
+    return this.showUntilSettled(
+      values,
+      this.characterSheetService.updateCharacterSheet(this.rawSheet()!.id, request),
+      () => values,
+    ).pipe(tap({ error: () => this.edit(pickFields(carriedEdits, field => !this.isUnsaved(field))) }));
   }
 
-  private markSaving(section: string): void {
+  private saveNotes(notes: string): Observable<unknown> {
+    return this.showUntilSettled(
+      { notes },
+      this.characterSheetService.updateCharacterSheetNotes(this.rawSheet()!.id, { notes }),
+      response => ({ notes: response.notes ?? '' }),
+    );
+  }
+
+  private showUntilSettled(
+    sent: SheetValues,
+    request$: Observable<CharacterSheetResponse>,
+    confirmed: (response: CharacterSheetResponse) => SheetValues,
+  ): Observable<unknown> {
+    const saveNumber = ++this.lastSaveNumber;
+    this.unsavedValues.update(unsaved => ({ ...unsaved, ...sent }));
+    return request$.pipe(tap({
+      next: response => {
+        this.accept(confirmed(response), saveNumber);
+        this.stopShowing(sent);
+      },
+      error: () => this.stopShowing(sent),
+    }));
+  }
+
+  /** Answers can arrive out of order, so a value is ignored if a newer save of it was accepted. */
+  private accept(values: SheetValues, saveNumber: number): void {
+    const newest = pickFields(values, field => saveNumber > (this.acceptedSaves.get(field) ?? 0));
+    (Object.keys(newest) as SheetField[]).forEach(field => this.acceptedSaves.set(field, saveNumber));
+    this.savedSheet.update(sheet => sheet && { ...sheet, ...newest });
+  }
+
+  /** Goes back to showing the saved value of each field, unless it has changed since it was sent. */
+  private stopShowing(sent: SheetValues): void {
+    this.unsavedValues.update(unsaved =>
+      pickFields(unsaved, field => !(field in sent) || unsaved[field] !== sent[field]));
+  }
+
+  /** Shows `values` at once and saves them after a pause in editing. */
+  private edit(values: SheetValues): void {
+    this.unsavedValues.update(unsaved => ({ ...unsaved, ...values }));
+    this.waitingEdits = { ...this.waitingEdits, ...values };
+    this.edited$.next(values);
+  }
+
+  private takeWaitingEdits(fields: readonly SheetField[]): SheetValues {
+    const taken = pickFields(this.waitingEdits, field => fields.includes(field));
+    this.waitingEdits = pickFields(this.waitingEdits, field => !fields.includes(field));
+    return taken;
+  }
+
+  private initSavePipelines(): void {
+    for (const section of Object.keys(SECTION_FIELDS) as SaveSection[]) {
+      this.edited$.pipe(
+        filter(values => SECTION_FIELDS[section].some(field => field in values)),
+        // Must come before `debounceTime`: ending the source there sends a waiting edit at once, so
+        // leaving the sheet doesn't lose it. Saves already queued or in flight still finish.
+        takeUntilDestroyed(this.destroyRef),
+        debounceTime(800),
+        // Not `switchMap`: cancelling a request doesn't stop the server from applying it.
+        concatMap(() => this.saveSection(section)),
+      ).subscribe();
+    }
+  }
+
+  private saveSection(section: SaveSection): Observable<unknown> {
+    if (!(section === 'notes' ? this.canAccessNotes() : this.isOwner())) return EMPTY;
+    const edits = this.takeWaitingEdits(SECTION_FIELDS[section]);
+    if (Object.keys(edits).length === 0) return EMPTY;
+
+    this.markSaving(section);
+    return (edits.notes === undefined ? this.save(edits) : this.saveNotes(edits.notes)).pipe(
+      tap({
+        next: () => { if (section === 'notes' && !this.isUnsaved('notes')) this.notesSavedAt.set(Date.now()); },
+        // The caption describes a roll that is no longer on the sheet, unless a newer one is.
+        error: () => { if (section === 'prayerDice' && !this.isUnsaved('prayerDice')) this.lastPrayerDiceRoll.set(null); },
+      }),
+      catchError(() => EMPTY),
+      finalize(() => this.clearSaving(section)),
+    );
+  }
+
+  private isUnsaved(field: SheetField): boolean {
+    return field in this.unsavedValues();
+  }
+
+  private markSaving(section: SaveSection): void {
     this.savingSections.update(s => { const n = new Set(s); n.add(section); return n; });
   }
 
-  private clearSaving(section: string): void {
+  private clearSaving(section: SaveSection): void {
     this.savingSections.update(s => { const n = new Set(s); n.delete(section); return n; });
   }
 }

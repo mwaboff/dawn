@@ -1,0 +1,94 @@
+<app-modal-shell [title]="cardName()" surface="sheet" (dismissed)="cancelled.emit()">
+  <div modal-body class="amount-picker">
+    <p class="amount-picker__wording"><q>{{ wording() }}</q></p>
+
+    <div class="amount-picker__head">
+      @if (control() === 'buttons' || control() === 'slider') {
+        <span class="flow-tray__title" [id]="questionId">How many?</span>
+      }
+      <span class="amount-picker__available" [id]="availableId">{{ available() }}</span>
+    </div>
+
+    @switch (control()) {
+      @case ('buttons') {
+        <div
+          class="amount-picker__numbers"
+          role="radiogroup"
+          [attr.aria-labelledby]="questionId"
+          [attr.aria-describedby]="availableId"
+          [style.--columns]="columns(6)"
+          [style.--columns-narrow]="columns(5)"
+        >
+          @for (number of numbers(); track number) {
+            <label
+              class="amount-picker__number"
+              [class.amount-picker__number--included]="number < amount()"
+              [class.amount-picker__number--chosen]="number === amount()"
+            >
+              <input
+                type="radio"
+                class="sr-only"
+                [name]="groupName"
+                [value]="number"
+                [checked]="number === amount()"
+                (change)="pick(number)"
+              />
+              {{ number }}
+            </label>
+          }
+        </div>
+      }
+      @case ('slider') {
+        <input
+          #slider
+          type="range"
+          class="amount-picker__slider"
+          [attr.aria-labelledby]="questionId"
+          [attr.aria-describedby]="availableId"
+          [min]="min()"
+          [max]="max()"
+          [value]="amount()"
+          (input)="pick(slider.valueAsNumber)"
+        />
+        <div class="amount-picker__stepper">
+          <button
+            type="button"
+            class="amount-picker__step"
+            aria-label="One fewer"
+            [attr.aria-disabled]="amount() === min() || null"
+            (click)="pick(amount() - 1)"
+          >&minus;</button>
+          <span class="amount-picker__value" aria-hidden="true">{{ amount() }}</span>
+          <button
+            type="button"
+            class="amount-picker__step"
+            aria-label="One more"
+            [attr.aria-disabled]="amount() === max() || null"
+            (click)="pick(amount() + 1)"
+          >+</button>
+        </div>
+      }
+      @case ('none') {
+        <p class="amount-picker__shortfall">That isn’t enough to use this card.</p>
+      }
+    }
+
+    @if (control() !== 'none') {
+      <p class="sr-only" aria-live="polite">{{ label() }}</p>
+    }
+  </div>
+
+  <div modal-actions class="amount-picker__actions">
+    <button type="button" class="dialog-btn dialog-btn--cancel" (click)="cancelled.emit()">
+      {{ control() === 'none' ? 'Close' : 'Cancel' }}
+    </button>
+    @if (control() !== 'none') {
+      <button
+        #confirmButton
+        type="button"
+        class="dialog-btn dialog-btn--submit amount-picker__confirm"
+        (click)="confirm()"
+      >{{ label() }}</button>
+    }
+  </div>
+</app-modal-shell>
