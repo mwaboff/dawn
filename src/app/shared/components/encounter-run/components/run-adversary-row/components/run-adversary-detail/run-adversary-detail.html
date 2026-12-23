@@ -104,11 +104,11 @@
       class="run-detail__notes-input"
       rows="2"
       [attr.maxlength]="noteMaxLength"
-      [value]="noteDraft()"
+      [value]="note()"
       [readonly]="readonly()"
       (input)="onNoteInput($event)"
-      (blur)="saveNote()"
+      (blur)="noteDone.emit()"
     ></textarea>
-    <span class="run-detail__notes-count">{{ noteDraft().length }}/{{ noteMaxLength }}</span>
+    <span class="run-detail__notes-count">{{ note().length }}/{{ noteMaxLength }}</span>
   </div>
 </div>

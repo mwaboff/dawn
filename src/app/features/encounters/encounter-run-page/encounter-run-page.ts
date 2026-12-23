@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, inject, signal, viewChild } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { forkJoin, of, switchMap } from 'rxjs';
@@ -6,6 +6,7 @@ import { forkJoin, of, switchMap } from 'rxjs';
 import { EncounterRunService } from '../../../shared/services/encounter-run.service';
 import { EncounterService } from '../../../shared/services/encounter.service';
 import { EncounterRunView } from '../../../shared/components/encounter-run/encounter-run-view';
+import { HoldsChanges } from '../../../core/guards/unsaved-changes.guard';
 import { CardError } from '../../../shared/components/card-error/card-error';
 import { ENCOUNTERS_LIST_PATH, encounterEditPath } from '../encounter-routes';
 
@@ -26,7 +27,7 @@ import { ENCOUNTERS_LIST_PATH, encounterEditPath } from '../encounter-routes';
   imports: [EncounterRunView, CardError, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class EncounterRunPage implements OnInit {
+export class EncounterRunPage implements OnInit, HoldsChanges {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly runService = inject(EncounterRunService);
@@ -36,6 +37,8 @@ export class EncounterRunPage implements OnInit {
   /** Only this standalone page renders a back link -- the GM panel hosts the same run view with
    * `showHeader="false"` inside a campaign screen, where "back to encounters" would be wrong. */
   readonly encountersListPath = ENCOUNTERS_LIST_PATH;
+
+  private readonly runView = viewChild(EncounterRunView);
 
   readonly loading = signal(true);
   readonly error = signal(false);
@@ -62,6 +65,10 @@ export class EncounterRunPage implements OnInit {
   retryLoad(): void {
     if (this.encounterId === null) return;
     this.resolveRun(this.encounterId);
+  }
+
+  canLeave(): boolean | Promise<boolean> {
+    return this.runView()?.canLeave() ?? true;
   }
 
   onCompleted(): void {

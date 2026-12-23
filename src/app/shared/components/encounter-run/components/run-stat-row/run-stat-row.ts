@@ -23,7 +23,7 @@ import { ChangeDetectionStrategy, Component, ElementRef, input, output, viewChil
  * fragile the way the projected version briefly was.
  *
 
- * `[row-message]` is for a message about the row. It is outside the button, so it can hold one itself.
+ * `[row-message]` takes the place of the second line, as one low line. It can hold a button.
  *
  * Deliberately just a shell: with every interactive control (HP/Stress marking, tokens, defeat)
  * now living in the expanded detail rather than the row, the row itself is pure read-only content

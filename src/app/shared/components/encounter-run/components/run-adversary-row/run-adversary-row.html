@@ -25,7 +25,7 @@
         <span class="stat-row__catalog-name">{{ catalogName }}</span>
       }
     </span>
-    <span row-secondary class="stat-row__secondary">
+    <span row-secondary class="stat-row__secondary" [class.run-adversary__replaced]="notSaved()">
       <span class="stat-row__secondary-type" [class.stat-row__secondary-type--elite]="isEliteType()">{{ typeLabel() }}</span>
       &middot; {{ tierLabel() }}
     </span>
@@ -57,8 +57,8 @@
       <app-save-problem
         row-message
         class="run-adversary__not-saved"
-        [message]="'Not saved: ' + notSaved"
-        [retryLabel]="readonly() ? undefined : 'Try again to save ' + notSaved + ' for ' + rowLabel()"
+        [message]="'Not saved: ' + (notSaved.length === 1 ? notSaved[0] : notSaved.length + ' changes')"
+        [retryLabel]="readonly() ? undefined : 'Try again to save ' + notSaved.join(', ') + ' for ' + rowLabel()"
         (retry)="onRetry()"
       />
     }
@@ -76,6 +76,7 @@
       (tokensAdded)="tokensAdded.emit($event)"
       (defeatedToggle)="defeatedToggle.emit()"
       (noteChange)="noteChange.emit($event)"
+      (noteDone)="noteDone.emit()"
     />
   </app-run-stat-row>
 } @else {

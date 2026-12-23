@@ -27,12 +27,16 @@
 }
 .stat-row__skull-socket { fill: var(--color-bg-darker); }
 
-/* Laid over the row's numbers, so that no circle moves when it appears. The space it leaves on the
-   left is the narrowest the name gets. */
+/* Takes the place of the line with type and tier, the only one that is not needed to mark damage.
+   One low line, so that no circle moves and no number is covered. */
 .run-adversary__not-saved {
-  position: absolute;
-  top: 3px;
-  right: 2.25rem;
-  z-index: 1;
-  max-width: calc(100% - 10.5rem);
+  --control-min-h: 1.5rem;
+  --space-2: 0;
+  flex-wrap: nowrap;
+  gap: .5rem;
+  padding: 0;
+  border: none;
+  background: none;
+  white-space: nowrap;
 }
+.run-adversary__replaced { visibility: hidden; }

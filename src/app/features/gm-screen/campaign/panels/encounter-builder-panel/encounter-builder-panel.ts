@@ -98,6 +98,7 @@ export class EncounterBuilderPanel {
   });
   readonly atFetchCap = computed(() => this.encounterList().length >= FETCH_SIZE);
 
+  private readonly runView = viewChild(EncounterRunView);
   private readonly runHeadingRef = viewChild<ElementRef<HTMLElement>>('runHeading');
   private readonly listHeadingRef = viewChild<ElementRef<HTMLElement>>('listHeading');
 
@@ -157,7 +158,10 @@ export class EncounterBuilderPanel {
    * id cached from the last full `load()`, is what keeps a later Resume pointed at the run that
    * actually still exists instead of the one Reset just deleted.
    */
-  onBackToList(): void {
+  async onBackToList(): Promise<void> {
+    const canLeave = this.runView()?.canLeave() ?? true;
+    if (canLeave !== true && !(await canLeave)) return;
+
     this.activeRun.set(null);
     this.refreshActiveRuns();
     this.focusListHeading();

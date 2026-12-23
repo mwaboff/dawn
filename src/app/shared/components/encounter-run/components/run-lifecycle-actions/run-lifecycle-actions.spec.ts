@@ -6,7 +6,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { provideHttpClient } from '@angular/common/http';
 
 import { RunLifecycleActions } from './run-lifecycle-actions';
-import { FightSaves } from '../../fight-saves';
+import { Fights } from '../../fights';
 import { EncounterRunResponse } from '../../../../models/encounter-run-api.model';
 
 const runsBaseUrl = 'http://localhost:8080/api/dh/encounter-runs';
@@ -44,6 +44,8 @@ describe('RunLifecycleActions', () => {
 
     fixture = TestBed.createComponent(RunLifecycleActions);
     fixture.componentRef.setInput('runId', runId);
+    fixture.componentRef.setInput('fight', TestBed.inject(Fights).get(runId));
+    fixture.componentRef.setInput('canEnd', () => true);
     fixture.componentRef.setInput('encounterId', encounterId);
     if (encounterLabel !== undefined) fixture.componentRef.setInput('encounterLabel', encounterLabel);
     if (campaignId !== undefined) fixture.componentRef.setInput('campaignId', campaignId);
@@ -151,7 +153,7 @@ describe('RunLifecycleActions', () => {
   ])('should not $name the run before the marks clicked just before are saved', ({ press, url }) => {
     setup();
     const mark = new Subject<void>();
-    TestBed.inject(FightSaves).add(mark).subscribe();
+    TestBed.inject(Fights).get(5).saves.add(mark).subscribe();
 
     for (const selector of press) {
       fixture.nativeElement.querySelector(selector).click();

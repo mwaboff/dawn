@@ -58,7 +58,7 @@ class TestHost {
   adversary = signal<EncounterRunAdversaryResponse>(buildRunAdversary());
   density = signal<'comfortable' | 'compact'>('comfortable');
   readonly = signal(false);
-  notSaved = signal<string | null>(null);
+  notSaved = signal<readonly string[] | undefined>(undefined);
   retryCount = signal(0);
   hpMarkedChange = signal<number | null>(null);
   stressMarkedChange = signal<number | null>(null);
@@ -340,20 +340,25 @@ describe('RunAdversaryRow', () => {
     it('is named on the row, also when the row is collapsed', () => {
       expect(problem()).toBeNull();
 
-      host.notSaved.set('Stress, Note');
+      host.notSaved.set(['Stress']);
       fixture.detectChanges();
 
-      expect(problem().textContent).toContain('Not saved: Stress, Note');
+      expect(problem().textContent).toContain('Not saved: Stress');
+
+      host.notSaved.set(['Stress', 'Note']);
+      fixture.detectChanges();
+      expect(problem().textContent).toContain('Not saved: 2 changes');
+      expect(problem().querySelector('button').getAttribute('aria-label')).toBe('Try again to save Stress, Note for Giant Mosquito');
       expect(problem().closest('[hidden]')).toBeNull();
     });
 
     it('can be sent again, and leaves the focus on the row when the button goes', async () => {
       document.body.append(fixture.nativeElement);
-      host.notSaved.set('Stress');
+      host.notSaved.set(['Stress']);
       fixture.detectChanges();
 
       problem().querySelector('button').click();
-      host.notSaved.set(null);
+      host.notSaved.set(undefined);
       await fixture.whenStable();
 
       expect(host.retryCount()).toBe(1);
@@ -362,7 +367,7 @@ describe('RunAdversaryRow', () => {
     });
 
     it('cannot be sent again once the fight has ended', () => {
-      host.notSaved.set('Note');
+      host.notSaved.set(['Note']);
       host.readonly.set(true);
       fixture.detectChanges();
 

@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Component, signal } from '@angular/core';
-import { describe, it, expect, vi, afterEach } from 'vitest';
+import { describe, it, expect } from 'vitest';
 
 import { RunAdversaryDetail } from './run-adversary-detail';
 import { EncounterRunAdversaryResponse } from '../../../../../../models/encounter-run-api.model';
@@ -46,6 +46,7 @@ function buildStatBlock(overrides: Partial<AdversaryData> = {}): AdversaryData {
       (tokensAdded)="tokensAdded.set($event)"
       (defeatedToggle)="defeatedToggleCount.set(defeatedToggleCount() + 1)"
       (noteChange)="noteChange.set($event)"
+      (noteDone)="noteDoneCount.set(noteDoneCount() + 1)"
     />
   `,
 })
@@ -59,6 +60,7 @@ class TestHost {
   tokensAdded = signal<number | null>(null);
   defeatedToggleCount = signal(0);
   noteChange = signal<string | null>(null);
+  noteDoneCount = signal(0);
 }
 
 describe('RunAdversaryDetail', () => {
@@ -70,10 +72,6 @@ describe('RunAdversaryDetail', () => {
     fixture = TestBed.createComponent(TestHost);
     host = fixture.componentInstance;
     fixture.detectChanges();
-  });
-
-  afterEach(() => {
-    vi.useRealTimers();
   });
 
   it('should render the HP and Stress trackers with the current marked values', () => {
@@ -273,60 +271,15 @@ describe('RunAdversaryDetail', () => {
       expect(textarea.maxLength).toBe(2000);
     });
 
-    it('should not emit before the debounce elapses', () => {
-      vi.useFakeTimers();
+    it('should emit every key at once, and that the GM is done when they leave the box', () => {
       const textarea: HTMLTextAreaElement = fixture.nativeElement.querySelector('.run-detail__notes-input');
-      textarea.value = 'Watching the north door';
+      textarea.value = 'W';
       textarea.dispatchEvent(new Event('input'));
-      vi.advanceTimersByTime(100);
+      expect(host.noteChange()).toBe('W');
+      expect(host.noteDoneCount()).toBe(0);
 
-      expect(host.noteChange()).toBeNull();
-    });
-
-    it('should emit the note after the debounce elapses', () => {
-      vi.useFakeTimers();
-      const textarea: HTMLTextAreaElement = fixture.nativeElement.querySelector('.run-detail__notes-input');
-      textarea.value = 'Watching the north door';
-      textarea.dispatchEvent(new Event('input'));
-      vi.advanceTimersByTime(500);
-
-      expect(host.noteChange()).toBe('Watching the north door');
-    });
-
-    it('should emit the note once when the GM leaves the box before the debounce elapses', () => {
-      vi.useFakeTimers();
-      const emitted = vi.spyOn(host.noteChange, 'set');
-      const textarea: HTMLTextAreaElement = fixture.nativeElement.querySelector('.run-detail__notes-input');
-      textarea.value = 'Last words';
-      textarea.dispatchEvent(new Event('input'));
       textarea.dispatchEvent(new Event('blur'));
-      expect(host.noteChange()).toBe('Last words');
-
-      vi.advanceTimersByTime(500);
-      expect(emitted).toHaveBeenCalledTimes(1);
-    });
-
-    it('should flush a pending note to the output when destroyed before the debounce fires', () => {
-      vi.useFakeTimers();
-      const textarea: HTMLTextAreaElement = fixture.nativeElement.querySelector('.run-detail__notes-input');
-      textarea.value = 'Gone to check the door';
-      textarea.dispatchEvent(new Event('input'));
-
-      fixture.destroy();
-
-      expect(host.noteChange()).toBe('Gone to check the door');
-    });
-
-    it('should not clobber an in-progress draft when an unrelated field update replaces the row', () => {
-      vi.useFakeTimers();
-      const textarea: HTMLTextAreaElement = fixture.nativeElement.querySelector('.run-detail__notes-input');
-      textarea.value = 'Still typing';
-      textarea.dispatchEvent(new Event('input'));
-
-      host.adversary.set(buildAdversary({ hitPointsMarked: 2 }));
-      fixture.detectChanges();
-
-      expect(textarea.value).toBe('Still typing');
+      expect(host.noteDoneCount()).toBe(1);
     });
   });
 });

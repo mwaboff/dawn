@@ -7,6 +7,7 @@ import { improvisedTierStats } from '../../../../utils/improvised-tier-stats.uti
 import { titleCase } from '../../../../utils/text.utils';
 import { ELITE_ADVERSARY_TYPES } from '../../../adversary-card/adversary-card';
 import { SaveProblem } from '../../../save-problem/save-problem';
+import { adversaryName } from '../../fight-state';
 import { RunStatRow } from '../run-stat-row/run-stat-row';
 import { RunAdversaryDetail } from './components/run-adversary-detail/run-adversary-detail';
 
@@ -52,8 +53,8 @@ export class RunAdversaryRow {
   readonly density = input<'comfortable' | 'compact'>('comfortable');
   /** The fight has ended: everything can be read, nothing can be marked. */
   readonly readonly = input(false);
-  /** What could not be saved, such as "Stress, Note". */
-  readonly notSaved = input<string | null>(null);
+  /** What could not be saved, such as "Stress" and "Note". */
+  readonly notSaved = input<readonly string[]>();
 
   readonly hpMarkedChange = output<number>();
   readonly stressMarkedChange = output<number>();
@@ -61,6 +62,7 @@ export class RunAdversaryRow {
   readonly tokensAdded = output<number>();
   readonly defeatedToggle = output<void>();
   readonly noteChange = output<string>();
+  readonly noteDone = output<void>();
   readonly retrySave = output<void>();
 
   private readonly expanded = signal(false);
@@ -72,7 +74,7 @@ export class RunAdversaryRow {
   readonly idPrefix = computed(() => `run-adversary-${this.adversary().id}`);
   readonly detailId = computed(() => `${this.idPrefix()}-detail`);
 
-  readonly rowLabel = computed(() => this.adversary().label ?? this.adversary().adversary?.name ?? 'Adversary');
+  readonly rowLabel = computed(() => adversaryName(this.adversary()));
 
   readonly adversaryData = computed(() => {
     const statBlock = this.adversary().adversary;

@@ -1,4 +1,4 @@
-import { describe, it, expect, afterEach } from 'vitest';
+import { describe, it, expect, afterEach, vi } from 'vitest';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
@@ -189,9 +189,11 @@ describe('EncounterRunView', () => {
       const boxes = fixture.nativeElement.querySelectorAll('.resource-box');
       boxes[2].click();
       fixture.detectChanges();
-      httpTesting
-        .expectOne(`${runsBaseUrl}/5/adversaries/1`)
-        .flush(buildRun({ adversaries: [buildRunAdversary({ id: 1, hitPointMax: 3, hitPointsMarked: 3, isDefeated: true })] }));
+      for (const marks of [{ hitPointsMarked: 3 }, { hitPointsMarked: 3, isDefeated: true }]) {
+        httpTesting
+          .expectOne(`${runsBaseUrl}/5/adversaries/1`)
+          .flush(buildRun({ adversaries: [buildRunAdversary({ id: 1, hitPointMax: 3, ...marks })] }));
+      }
       fixture.detectChanges();
 
       expect(fixture.nativeElement.querySelector('.run-view__standing').textContent.trim()).toBe('0 of 1 standing');
@@ -273,22 +275,8 @@ describe('EncounterRunView', () => {
 
       const req = httpTesting.expectOne(`${runsBaseUrl}/5/adversaries/1`);
       expect(req.request.method).toBe('PATCH');
-      expect(req.request.body).toEqual({ hitPointsMarked: 2, isDefeated: false });
+      expect(req.request.body).toEqual({ hitPointsMarked: 2 });
       req.flush(buildRun({ adversaries: [buildRunAdversary({ hitPointsMarked: 2 })] }));
-    });
-
-    it('should send isDefeated: true in the same PATCH when the last HP box is marked', () => {
-      setup();
-      flushRun();
-      expandFirstRow();
-
-      const boxes = fixture.nativeElement.querySelectorAll('.resource-box');
-      boxes[2].click(); // hitPointMax is 3
-      fixture.detectChanges();
-
-      const req = httpTesting.expectOne(`${runsBaseUrl}/5/adversaries/1`);
-      expect(req.request.body).toEqual({ hitPointsMarked: 3, isDefeated: true });
-      req.flush(buildRun({ adversaries: [buildRunAdversary({ hitPointsMarked: 3, isDefeated: true })] }));
     });
 
     it('should let the GM toggle defeat back off via the Revive action in the expanded detail', () => {
@@ -302,7 +290,7 @@ describe('EncounterRunView', () => {
       fixture.detectChanges();
 
       const req = httpTesting.expectOne(`${runsBaseUrl}/5/adversaries/1`);
-      expect(req.request.body).toEqual({ hitPointsMarked: 3, isDefeated: false });
+      expect(req.request.body).toEqual({ isDefeated: false });
       req.flush(buildRun({ adversaries: [buildRunAdversary({ hitPointsMarked: 3, isDefeated: false })] }));
     });
 
@@ -320,8 +308,8 @@ describe('EncounterRunView', () => {
       fixture.detectChanges();
 
       const req = httpTesting.expectOne(`${runsBaseUrl}/5/adversaries/1`);
-      // HP goes along unchanged: the two are always saved together.
-      expect(req.request.body).toEqual({ hitPointsMarked: 1, isDefeated: true });
+      // The PATCH carries only isDefeated -- hitPointsMarked is never touched by this control.
+      expect(req.request.body).toEqual({ isDefeated: true });
       req.flush(buildRun({ adversaries: [buildRunAdversary({ hitPointsMarked: 1, hitPointMax: 5, isDefeated: true })] }));
       fixture.detectChanges();
 
@@ -330,18 +318,21 @@ describe('EncounterRunView', () => {
     });
 
     it.each([
-      { name: 'clears Defeated when the last mark is taken off', marked: 3, click: 3, sent: { hitPointsMarked: 2, isDefeated: false } },
-      { name: "keeps the GM's own Defeated while HP changes below full", marked: 1, click: 2, sent: { hitPointsMarked: 2, isDefeated: true } },
-    ])('$name', ({ marked, click, sent }) => {
+      { name: 'defeats an adversary with the last circle', marked: 2, defeated: false, click: 3, sent: [{ hitPointsMarked: 3 }, { isDefeated: true }] },
+      { name: 'clears Defeated when the last mark is taken off', marked: 3, defeated: true, click: 3, sent: [{ hitPointsMarked: 2 }, { isDefeated: false }] },
+      { name: 'leaves Defeated alone while HP changes below full', marked: 1, defeated: true, click: 2, sent: [{ hitPointsMarked: 2 }] },
+    ])('$name', ({ marked, defeated, click, sent }) => {
       setup();
-      flushRun(buildRun({ adversaries: [buildRunAdversary({ hitPointsMarked: marked, isDefeated: true })] }));
+      flushRun(buildRun({ adversaries: [buildRunAdversary({ hitPointsMarked: marked, isDefeated: defeated })] }));
       expandFirstRow();
 
       fixture.nativeElement.querySelectorAll('.resource-box')[click - 1].click();
 
-      const req = httpTesting.expectOne(`${runsBaseUrl}/5/adversaries/1`);
-      expect(req.request.body).toEqual(sent);
-      req.flush(buildRun());
+      for (const body of sent) {
+        const req = httpTesting.expectOne(`${runsBaseUrl}/5/adversaries/1`);
+        expect(req.request.body).toEqual(body);
+        req.flush(buildRun());
+      }
     });
 
     it('should keep the mark and say on the row that it was not saved, until a retry works', () => {
@@ -355,7 +346,7 @@ describe('EncounterRunView', () => {
 
       const row = fixture.nativeElement.querySelector('app-run-adversary-row');
       expect(row.querySelectorAll('.resource-box--marked').length).toBe(2);
-      expect(row.querySelector('[role="alert"]').textContent).toBe('Not saved: HP and Defeated');
+      expect(row.querySelector('[role="alert"]').textContent).toBe('Not saved: HP');
 
       row.querySelector('.save-problem__retry').click();
       httpTesting.expectOne(`${runsBaseUrl}/5/adversaries/1`).flush(buildRun({ adversaries: [buildRunAdversary({ hitPointsMarked: 2 })] }));
@@ -367,13 +358,22 @@ describe('EncounterRunView', () => {
   });
 
   describe('leaving', () => {
-    const closeTab = () => {
-      const event = new Event('beforeunload', { cancelable: true });
-      window.dispatchEvent(event);
-      return event.defaultPrevented;
+    const save = () => httpTesting.expectOne(`${runsBaseUrl}/5/adversaries/1`);
+    const press = (selector: string) => {
+      fixture.nativeElement.querySelector(selector).click();
+      fixture.detectChanges();
     };
 
+    function failMark(): void {
+      setup();
+      flushRun();
+      fixture.nativeElement.querySelectorAll('.resource-box')[1].click();
+      save().flush('boom', { status: 500, statusText: 'Server Error' });
+      fixture.detectChanges();
+    }
+
     it('should still save the last clicks and a note typed just before', () => {
+      vi.useFakeTimers();
       setup();
       flushRun();
       fixture.nativeElement.querySelectorAll('.resource-box')[1].click();
@@ -381,24 +381,51 @@ describe('EncounterRunView', () => {
       note.value = 'Typed last';
       note.dispatchEvent(new Event('input'));
 
+      expect(fixture.componentInstance.canLeave()).toBe(true);
       fixture.destroy();
+      vi.advanceTimersByTime(500);
+      vi.useRealTimers();
 
-      httpTesting.expectOne(`${runsBaseUrl}/5/adversaries/1`).flush(buildRun());
-      const save = httpTesting.expectOne(`${runsBaseUrl}/5/adversaries/1`);
-      expect(save.request.body).toEqual({ note: 'Typed last' });
-      save.flush(buildRun());
+      save().flush(buildRun());
+      const second = save();
+      expect(second.request.body).toEqual({ note: 'Typed last' });
+      second.flush(buildRun());
     });
 
-    it('should let the browser ask before the tab closes, only while something is unsaved', () => {
-      setup();
-      flushRun();
-      expect(closeTab()).toBe(false);
+    it('should name what could not be saved, and keep it when the GM stays', async () => {
+      failMark();
 
-      fixture.nativeElement.querySelectorAll('.resource-box')[1].click();
-      expect(closeTab()).toBe(true);
+      const canLeave = fixture.componentInstance.canLeave();
+      fixture.detectChanges();
+      expect(fixture.nativeElement.querySelector('.dialog-message').textContent).toContain('Giant Mosquito (HP)');
+      press('.dialog-btn--cancel');
 
-      httpTesting.expectOne(`${runsBaseUrl}/5/adversaries/1`).flush(buildRun());
-      expect(closeTab()).toBe(false);
+      expect(await canLeave).toBe(false);
+      expect(fixture.nativeElement.querySelectorAll('.resource-box--marked').length).toBe(2);
+    });
+
+    it('should take the failed marks off when the GM leaves all the same', async () => {
+      failMark();
+
+      const canLeave = fixture.componentInstance.canLeave();
+      fixture.detectChanges();
+      press('.dialog-btn--confirm');
+
+      expect(await canLeave).toBe(true);
+      expect(fixture.nativeElement.querySelectorAll('.resource-box--marked').length).toBe(0);
+    });
+
+    it('should ask before the fight is ended, and not end it when the GM stays', async () => {
+      failMark();
+
+      press('app-run-lifecycle-actions .btn--primary');
+      await fixture.whenStable();
+      press('.dialog-btn--cancel');
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      httpTesting.expectNone(`${runsBaseUrl}/5/complete`);
+      expect(fixture.nativeElement.querySelector('app-run-lifecycle-actions .btn--primary').disabled).toBe(false);
     });
   });
 

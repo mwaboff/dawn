@@ -1,20 +1,31 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, input, linkedSignal, output, signal, untracked } from '@angular/core';
 
-import { EncounterRunAdversaryResponse } from '../../models/encounter-run-api.model';
+import { HoldsChanges } from '../../../core/guards/unsaved-changes.guard';
+import { EncounterRunResponse } from '../../models/encounter-run-api.model';
 import { CardSkeleton } from '../card-skeleton/card-skeleton';
 import { CardError } from '../card-error/card-error';
+import { ConfirmDialog } from '../confirm-dialog/confirm-dialog';
 import { SaveProblem } from '../save-problem/save-problem';
 import { RunAdversaryRow } from './components/run-adversary-row/run-adversary-row';
 import { RunEnvironmentPanel } from './components/run-environment-panel/run-environment-panel';
 import { RunLifecycleActions } from './components/run-lifecycle-actions/run-lifecycle-actions';
-import { FightState } from './fight-state';
+import { onPageReturn } from '../../utils/page-return.utils';
+import { adversaryName } from './fight-state';
+import { Fights } from './fights';
+
+/** Asked before the GM does something that would lose changes. */
+interface LosingChangesQuestion {
+  readonly title: string;
+  readonly confirmLabel: string;
+  readonly answer: (yes: boolean) => void;
+}
 
 /**
  * The screen a GM actually fights an encounter on: live HP/Stress/Tokens per adversary, the
  * scene's environment stat block, and Complete/Reset/Delete Encounter for the run as a whole.
  *
- * {@link FightState} loads the fight and saves every change to it. The environment stat block and
- * ending the run have a component each.
+ * {@link Fights} holds the fight: `FightState` loads it and saves every change. The environment stat
+ * block and ending the run have a component each.
  *
  * Campaign-free by construction -- no `GmScreenContext`, no `ActivatedRoute` reads here. The campaign
  * GM screen and the `/encounters/:id/run` page both host it, and the host decides what happens after
@@ -24,13 +35,11 @@ import { FightState } from './fight-state';
   selector: 'app-encounter-run-view',
   templateUrl: './encounter-run-view.html',
   styleUrl: './encounter-run-view.css',
-  imports: [CardSkeleton, CardError, SaveProblem, RunAdversaryRow, RunEnvironmentPanel, RunLifecycleActions],
-  providers: [FightState],
+  imports: [CardSkeleton, CardError, ConfirmDialog, SaveProblem, RunAdversaryRow, RunEnvironmentPanel, RunLifecycleActions],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { '(window:beforeunload)': 'onBeforeUnload($event)' },
 })
-export class EncounterRunView {
-  readonly fight = inject(FightState);
+export class EncounterRunView implements HoldsChanges {
+  private readonly fights = inject(Fights);
 
   readonly runId = input.required<number>();
   readonly density = input<'comfortable' | 'compact'>('comfortable');
@@ -52,9 +61,21 @@ export class EncounterRunView {
    * host may reasonably want to react differently (e.g. a toast confirming what's actually gone). */
   readonly encounterDeleted = output<void>();
 
-  readonly run = this.fight.run;
+  /** Reset starts a new run, so this can differ from the input. */
+  private readonly shownRunId = linkedSignal(() => this.runId());
+  readonly fight = computed(() => this.fights.get(this.shownRunId()));
+  readonly run = computed(() => this.fight().run());
   /** The server takes no changes to a fight that has ended. */
   readonly hasEnded = computed(() => this.run()?.status === 'COMPLETED');
+
+  readonly question = signal<LosingChangesQuestion | null>(null);
+  readonly failedChangesText = computed(() => {
+    const failed = this.fight().failedLabels();
+    const names = this.adversaries()
+      .filter(row => failed.has(row.id))
+      .map(row => `${adversaryName(row)} (${failed.get(row.id)?.join(', ')})`);
+    return `These changes are not saved and will be lost: ${names.join('; ')}.`;
+  });
 
   /** Polite live region text -- lets a screen-reader GM hear the result of a click. */
   readonly announcement = signal('');
@@ -74,49 +95,71 @@ export class EncounterRunView {
 
   constructor() {
     effect(() => {
-      const id = this.runId();
-      untracked(() => this.fight.open(id));
+      this.runId();
+      untracked(() => this.fight().load());
+    });
+    onPageReturn(() => {
+      if (this.run()) this.fight().load();
     });
   }
 
-  /** Closing the tab would drop what is still waiting, so the browser asks first. */
-  onBeforeUnload(event: BeforeUnloadEvent): void {
-    if (this.fight.hasUnsavedChanges()) event.preventDefault();
+  /** Changes that are only waiting are still saved after the GM has left. */
+  canLeave(): boolean | Promise<boolean> {
+    return this.canLoseFailedChanges('Leave without saving?', 'Leave');
+  }
+
+  readonly canEnd = () => this.canLoseFailedChanges('End this fight without saving?', 'End fight');
+
+  onAnswered(yes: boolean): void {
+    const question = this.question();
+    this.question.set(null);
+    if (yes) this.fight().giveUpFailedChanges();
+    question?.answer(yes);
+  }
+
+  onReset(newRun: EncounterRunResponse): void {
+    this.fights.forget(this.shownRunId());
+    this.fights.add(newRun);
+    this.shownRunId.set(newRun.id);
+    this.announcement.set('Encounter reset to its starting state.');
+  }
+
+  onEncounterDeleted(): void {
+    this.fights.forget(this.shownRunId());
+    this.encounterDeleted.emit();
   }
 
   onHpChange(rowId: number, value: number): void {
-    const row = this.fight.change(rowId, 'hp', ({ hitPointsMarked, hitPointMax, isDefeated }) => ({
-      hitPointsMarked: value,
-      // The last circle defeats an adversary, and taking that mark off brings it back. Below that,
-      // Defeated is the GM's own choice and stays.
-      isDefeated: value >= hitPointMax || (isDefeated && hitPointsMarked < hitPointMax),
-    }));
+    const row = this.fight().change(rowId, ({ hitPointsMarked, hitPointMax, isDefeated }) => {
+      const wasFull = hitPointsMarked >= hitPointMax;
+      const isFull = value >= hitPointMax;
+      // Below full, Defeated is the GM's own choice and stays.
+      return { hitPointsMarked: value, isDefeated: isFull || (isDefeated && !wasFull) };
+    });
     if (!row) return;
 
     const defeated = row.isDefeated ? ' Defeated.' : '';
-    this.announcement.set(`${this.rowLabel(row)} marked ${value} of ${row.hitPointMax} HP.${defeated}`);
+    this.announcement.set(`${adversaryName(row)} marked ${value} of ${row.hitPointMax} HP.${defeated}`);
   }
 
   onStressChange(rowId: number, value: number): void {
-    const row = this.fight.change(rowId, 'stress', () => ({ stressMarked: value }));
-    if (row) this.announcement.set(`${this.rowLabel(row)} marked ${value} of ${row.stressMax} Stress.`);
+    const row = this.fight().change(rowId, () => ({ stressMarked: value }));
+    if (row) this.announcement.set(`${adversaryName(row)} marked ${value} of ${row.stressMax} Stress.`);
   }
 
   onTokensAdded(rowId: number, count: number): void {
-    const row = this.fight.change(rowId, 'tokens', ({ tokens }) => ({ tokens: Math.max(0, tokens + count) }));
-    if (row) this.announcement.set(`${this.rowLabel(row)} has ${row.tokens} token${row.tokens === 1 ? '' : 's'}.`);
+    const row = this.fight().change(rowId, ({ tokens }) => ({ tokens: Math.max(0, tokens + count) }));
+    if (row) this.announcement.set(`${adversaryName(row)} has ${row.tokens} token${row.tokens === 1 ? '' : 's'}.`);
   }
 
   onDefeatToggle(rowId: number): void {
-    const row = this.fight.change(rowId, 'hp', ({ isDefeated }) => ({ isDefeated: !isDefeated }));
-    if (row) this.announcement.set(`${this.rowLabel(row)} ${row.isDefeated ? 'defeated' : 'revived'}.`);
+    const row = this.fight().change(rowId, ({ isDefeated }) => ({ isDefeated: !isDefeated }));
+    if (row) this.announcement.set(`${adversaryName(row)} ${row.isDefeated ? 'defeated' : 'revived'}.`);
   }
 
-  onNoteChange(rowId: number, note: string): void {
-    this.fight.change(rowId, 'note', () => ({ note }));
-  }
-
-  rowLabel(row: EncounterRunAdversaryResponse): string {
-    return row.label ?? row.adversary?.name ?? 'Adversary';
+  private canLoseFailedChanges(title: string, confirmLabel: string): boolean | Promise<boolean> {
+    if (!this.fight().hasFailedChanges()) return true;
+    this.question()?.answer(false);
+    return new Promise(answer => this.question.set({ title, confirmLabel, answer }));
   }
 }
