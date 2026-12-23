@@ -261,7 +261,7 @@ describe('applyRestMoves', () => {
     it('should name the Spellcast trait in the summary', () => {
       const outcome = applyRestMoves('long', state(), [pick('showTribute')], scriptedRoller());
 
-      expect(outcome.summary[0].detail).toBe('gained 2 Favor (Spellcast: PRESENCE) — Favor is now 5');
+      expect(outcome.summary[0].detail).toBe('gained 2 Favor (Spellcast: PRESENCE), so Favor is now 5');
     });
 
     it('should gain nothing and say so when no Spellcast trait is recorded', () => {
