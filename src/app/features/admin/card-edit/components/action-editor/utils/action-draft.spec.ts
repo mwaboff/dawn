@@ -61,6 +61,25 @@ describe('ActionDraft', () => {
     });
   });
 
+  it('sends back tokens that end with the session, and a one-time choice, as they came', () => {
+    const wick: AdminFeatureAction = {
+      id: 42, actionType: 'ACTIVE', endsOn: 'SESSION', vaultOnUse: false, requiresGm: false,
+      steps: [{ ...spend, stepType: 'GAIN_RESOURCE', resource: 'TOKEN' }],
+    };
+    const option = (target: string, choiceOption: string): AdminActionStep => ({
+      stepType: 'MODIFY_STAT', rendersChip: false, payer: 'SELF', repeatable: false, isTemporary: false,
+      modifier: { target, operation: 'ADD', value: 1 },
+      choiceGroup: 'oils', choiceOption, choicePicks: 2, choiceAllowRepeats: false,
+    });
+    const oils: AdminFeatureAction = {
+      id: 43, actionType: 'ONE_TIME_CHOICE', usesMax: 1, resetCadence: 'PERMANENT', vaultOnUse: true, requiresGm: false,
+      steps: [option('STRESS_MAX', 'clear'), option('HIT_POINT_MAX', 'thick')],
+    };
+    expect(draft(wick).request()).toEqual(wick);
+    expect(draft(oils).request()).toEqual(oils);
+    expect([draft(wick).validate(), draft(oils).validate()]).toEqual([true, true]);
+  });
+
   it('leaves out the limit and all that goes with it when there is none', () => {
     const action = draft();
     fill(action.fields, { limit: 'NONE', gateDomain: '' });
@@ -175,6 +194,8 @@ describe('StepDraft', () => {
     const dice = { diceType: 'D6', diceCount: 2, modifier: 0 } as const;
     const step = new StepDraft({ stepType: 'DAMAGE', rendersChip: true, roller: 'SELF', payer: 'TARGET', damage: dice });
     expect(step.request().damage).toEqual(dice);
+    expect(step.validate()).toBe(true);
+    expect(shown(step.fields()!)).toContain('bonus');
   });
 
   it('shows a condition as words and sends its code', () => {

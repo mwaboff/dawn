@@ -48,6 +48,17 @@ describe('previewAction', () => {
       .toEqual(['No button', 'No button', 'No button: the player doesn\'t do this']);
   });
 
+  it('says when damage counts as extra dice, which a type or a bonus of 0 prevents', () => {
+    const damage = (extra: object): AdminActionStep => ({
+      stepType: 'DAMAGE', rendersChip: true, roller: 'SELF', payer: 'TARGET', damage: { diceType: 'D6', diceCount: 1, ...extra },
+    });
+    expect(preview([damage({}), damage({ modifier: 0 }), damage({ damageType: 'MAGIC' })]).steps).toEqual([
+      'Button: Damage (1d6), as extra dice for another damage roll. For a roll of its own, set a bonus of 0.',
+      'Button: Damage (1d6)',
+      'Button: Damage (1d6 mag)',
+    ]);
+  });
+
   it('leaves out a step that is not finished', () => {
     const { buttons, steps } = preview([{ stepType: 'DAMAGE', rendersChip: true, roller: 'SELF' }, spend], {}, [false, true]);
     expect(buttons.map(button => button.text)).toEqual(['Spend 1 Hope']);
@@ -72,7 +83,11 @@ describe('previewAction', () => {
     [{ value: undefined, valueSource: 'HALF_AGILITY' }, 'half of Agility added to Evasion'],
     [{ operation: 'SET', value: 3 }, 'Evasion becomes 3'],
     [{ operation: 'MULTIPLY', value: 2 }, 'Evasion times 2'],
-    [{ condition: { stat: 'HOPE', comparator: 'GT', value: 2 } }, '+1 to Evasion, under a condition'],
+    [{ condition: { stat: 'EQUIPPED_ARMOR', comparator: 'EQ', value: 1 } }, '+1 to Evasion while wearing armor'],
+    [{ condition: { stat: 'EQUIPPED_ARMOR', comparator: 'EQ', value: 0 } }, '+1 to Evasion while not wearing armor'],
+    [{ condition: { stat: 'EQUIPPED_ARMOR', comparator: 'LT', value: 1 } }, '+1 to Evasion with less than 1 equipped armor'],
+    [{ condition: { stat: 'STRESS_UNMARKED', comparator: 'EQ', value: 0 } }, '+1 to Evasion with exactly 0 free Stress'],
+    [{ condition: { stat: 'HOPE', comparator: 'GTE', value: 2 } }, '+1 to Evasion with at least 2 Hope'],
   ] as [Partial<StepModifierResponse>, string][])('words the bonus of %o', (modifier, expected) => {
     const { notes, steps } = preview([stat(modifier)], { actionType: 'PASSIVE' });
     expect([notes, steps]).toEqual([[expected], [expected]]);

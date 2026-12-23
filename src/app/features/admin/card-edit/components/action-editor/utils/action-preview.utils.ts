@@ -3,10 +3,12 @@ import {
   AdminFeatureAction,
   FeatureActionResponse,
   FeatureActionStepResponse,
+  StepModifierConditionResponse,
   StepModifierResponse,
 } from '../../../../../../shared/models/feature-action-api.model';
 import { titleCase } from '../../../../../../shared/utils/text.utils';
 import { ActionSheet, ActionSource } from '../../../../../character-sheet-beta/models/card-action.model';
+import { isDamageRoll } from '../../../../../character-sheet-beta/utils/actions/action-steps.utils';
 import { actionGroups } from '../../../../../character-sheet-beta/utils/actions/action-buttons.utils';
 import { STAT_LABELS } from '../schema/step-schemas';
 
@@ -42,6 +44,8 @@ const EXAMPLE_SHEET: ActionSheet = {
   traits: { AGILITY: 2, STRENGTH: 2, FINESSE: 2, INSTINCT: 2, PRESENCE: 2, KNOWLEDGE: 2 },
   spellcastTrait: 2,
   attackTraits: [],
+  attackBonuses: [],
+  damageBonuses: [],
   loadoutDomains: [],
   vaultDomains: [],
 };
@@ -75,10 +79,17 @@ export function previewAction(action: AdminFeatureAction, complete: readonly boo
     steps: steps.map(step => {
       if (!complete[step.id]) return 'Not finished';
       const button = buttons.find(({ steps: own }) => own.some(({ id }) => id === step.id));
-      if (button) return button.steps[0].id === step.id ? `Button: ${button.text}` : 'On the button above';
+      if (button) return button.steps[0].id === step.id ? `Button: ${button.text}${diceNote(step)}` : 'On the button above';
       return step.stepType === 'MODIFY_STAT' ? statResult(step, action) : withoutButton(step);
     }),
   };
+}
+
+/** The sheet adds the character's damage bonuses to a damage roll of its own, but not to extra dice. */
+function diceNote(step: FeatureActionStepResponse): string {
+  return step.stepType === 'DAMAGE' && !isDamageRoll(step)
+    ? ', as extra dice for another damage roll. For a roll of its own, set a bonus of 0.'
+    : '';
 }
 
 function statResult(step: FeatureActionStepResponse, action: AdminFeatureAction): string {
@@ -116,10 +127,32 @@ const VALUE_SOURCES: Readonly<Record<NonNullable<StepModifierResponse['valueSour
 function modifierText({ target, operation, value, valueSource, condition }: StepModifierResponse): string {
   const stat = STAT_LABELS[target] ?? titleCase(target);
   const amount = valueSource ? VALUE_SOURCES[valueSource] : String(value);
-  const only = condition ? ', under a condition' : '';
+  const only = condition ? conditionText(condition) : '';
   switch (operation) {
     case 'SET': return `${stat} becomes ${amount}${only}`;
     case 'MULTIPLY': return `${stat} times ${amount}${only}`;
     case 'ADD': return `${valueSource || value! < 0 ? '' : '+'}${amount} ${valueSource ? 'added to' : 'to'} ${stat}${only}`;
+  }
+}
+
+const COMPARATORS: Readonly<Record<StepModifierConditionResponse['comparator'], string>> = {
+  EQ: 'exactly',
+  NEQ: 'any number but',
+  LT: 'less than',
+  LTE: 'at most',
+  GT: 'more than',
+  GTE: 'at least',
+};
+
+function conditionText({ stat, comparator, value }: StepModifierConditionResponse): string {
+  const amount = `${COMPARATORS[comparator]} ${value}`;
+  switch (stat) {
+    case 'EQUIPPED_ARMOR':
+      if (comparator === 'EQ' && value === 1) return ' while wearing armor';
+      if (comparator === 'EQ' && value === 0) return ' while not wearing armor';
+      return ` with ${amount} equipped armor`;
+    case 'STRESS_UNMARKED': return ` with ${amount} free Stress`;
+    case 'HIT_POINTS_UNMARKED': return ` with ${amount} free Hit Points`;
+    case 'HOPE': return ` with ${amount} Hope`;
   }
 }
