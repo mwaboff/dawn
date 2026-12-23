@@ -5,7 +5,7 @@ import {
 } from '../../../../../../shared/components/entity-form/entity-form.types';
 import { FeatureStepType } from '../../../../../../shared/models/feature-action-api.model';
 import { amountWarning, bonusWarning } from '../utils/amount-warnings.utils';
-import { enumField, numberField, options, textField } from './schema-fields';
+import { enumField, numberField, options, textField } from './field-builders';
 
 /** The everyday kinds come first: the ones that make a button, then the stat change. */
 export const STEP_KIND_LABELS: Readonly<Record<FeatureStepType, string>> = {

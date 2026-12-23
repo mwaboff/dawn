@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 import { EntityFormField } from '../../../../../../../shared/components/entity-form/entity-form-field/entity-form-field';
-import { enumField, options } from '../../schema/schema-fields';
+import { enumField, options } from '../../schema/field-builders';
 import { STEP_KIND_LABELS } from '../../schema/step-schemas';
 import { StepDraft } from '../../utils/action-draft';
 import { EditorRow } from '../editor-row/editor-row';

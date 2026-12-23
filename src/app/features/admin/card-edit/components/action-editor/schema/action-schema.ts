@@ -1,6 +1,6 @@
 import { EntityFormSchema } from '../../../../../../shared/components/entity-form/entity-form.types';
 import { FeatureActionType } from '../../../../../../shared/models/feature-action-api.model';
-import { enumField, numberField, options, textField } from './schema-fields';
+import { enumField, numberField, options, textField } from './field-builders';
 
 export const ACTION_TYPE_LABELS: Readonly<Record<FeatureActionType, string>> = {
   ACTIVE: 'Action',
