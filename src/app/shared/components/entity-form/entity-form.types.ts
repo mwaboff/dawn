@@ -44,6 +44,8 @@ export interface BaseField {
   path?: string[];
   /** The field is only shown, checked and sent while this holds for the form's values. */
   showWhen?: (value: Record<string, unknown>) => boolean;
+  /** A remark on what is filled in, or null. Unlike an error, it doesn't stop a save. */
+  warning?: (value: unknown) => string | null;
   /** Decides which other fields show, and is never sent. */
   formOnly?: boolean;
 }

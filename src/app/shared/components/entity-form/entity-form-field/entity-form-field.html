@@ -57,6 +57,9 @@
         />
       }
     }
+    @if (warning(); as text) {
+      <span class="form-warning" role="status" [id]="fieldId() + '-warning'">{{ text }}</span>
+    }
     @if (showError()) {
       <span class="field-error" [id]="fieldId() + '-error'">{{ errorMessage() }}</span>
     }

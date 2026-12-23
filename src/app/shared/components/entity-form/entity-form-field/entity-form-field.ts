@@ -46,7 +46,11 @@ export class EntityFormField {
 
   /** The ids of the help and error text, for screen readers. */
   readonly describedBy = computed(() => {
-    const ids = [this.field().helpText && `${this.fieldId()}-help`, this.showError() && `${this.fieldId()}-error`];
+    const ids = [
+      this.field().helpText && `${this.fieldId()}-help`,
+      this.warning() && `${this.fieldId()}-warning`,
+      this.showError() && `${this.fieldId()}-error`,
+    ];
     return ids.filter(Boolean).join(' ') || null;
   });
 
@@ -76,6 +80,11 @@ export class EntityFormField {
     this.controlEvent();
     const ctrl = this.control();
     return ctrl.invalid && (ctrl.dirty || ctrl.touched || submitted);
+  });
+
+  readonly warning = computed(() => {
+    this.controlEvent();
+    return this.field().warning?.(this.control().value) ?? null;
   });
 
   readonly errorMessage = computed(() => {

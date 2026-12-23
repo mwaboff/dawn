@@ -4,6 +4,7 @@ import {
   FormSection,
 } from '../../../../../../shared/components/entity-form/entity-form.types';
 import { FeatureStepType } from '../../../../../../shared/models/feature-action-api.model';
+import { amountWarning, bonusWarning } from '../utils/amount-warnings.utils';
 import { enumField, numberField, options, textField } from './schema-fields';
 
 /** The everyday kinds come first: the ones that make a button, then the stat change. */
@@ -87,6 +88,7 @@ function resourceFields(resources: Partial<typeof RESOURCES>): FieldDef[] {
       required: true,
       column: 'full',
       showWhen: v => v['amountKind'] === 'WORDS',
+      warning: amountWarning,
       helpText: 'Such as "any number", "up to 3", "1d4" or "equal to your Agility". Three dots on the button mean it asks the player for the number.',
     }),
     BUTTON,
@@ -110,6 +112,7 @@ function diceFields(shown: Condition): FieldDef[] {
       required: true,
       column: 'full',
       showWhen: v => shown(v) && v['diceCountKind'] === 'WORDS',
+      warning: amountWarning,
       helpText: 'Such as "equal to the Hope spent" or "equal to your Spellcast trait".',
     }),
     enumField('diceType', 'Kind of dice', options({ D4: 'd4', D6: 'd6', D8: 'd8', D10: 'd10', D12: 'd12', D20: 'd20' }), {
@@ -128,7 +131,8 @@ function diceFields(shown: Condition): FieldDef[] {
       required: true,
       column: 'full',
       showWhen: v => shown(v) && v['bonusKind'] === 'WORDS',
-      helpText: 'Start with the number and an x, such as "2 x the tokens spent". Other wording adds nothing.',
+      warning: bonusWarning,
+      helpText: 'Such as "2 x the tokens spent".',
     }),
     enumField('damageType', 'Damage type', options({
       PHYSICAL: 'Physical',

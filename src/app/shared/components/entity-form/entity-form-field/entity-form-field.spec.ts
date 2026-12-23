@@ -400,4 +400,21 @@ describe('EntityFormField', () => {
     expect(input.getAttribute('aria-invalid')).toBe('true');
     expect(el.querySelector('#second-uses-error')?.textContent).toContain('Uses is required.');
   });
+
+  it('shows a remark on the value without making the field invalid', async () => {
+    const control = new FormControl('half');
+    const { fixture, el } = await setup(
+      { name: 'amount', label: 'Amount', kind: 'text', warning: value => (value === 'half' ? 'Counts as all.' : null) },
+      control,
+      true,
+    );
+    expect(el.querySelector('.form-warning')?.textContent).toBe('Counts as all.');
+    expect(el.querySelector('input')?.getAttribute('aria-describedby')).toBe('amount-warning');
+    expect(control.valid).toBe(true);
+    expect(el.querySelector('.field-error')).toBeNull();
+
+    control.setValue('all');
+    fixture.detectChanges();
+    expect(el.querySelector('.form-warning')).toBeNull();
+  });
 });
