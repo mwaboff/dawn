@@ -1,0 +1,296 @@
+import { HttpErrorResponse } from '@angular/common/http';
+import { computed, signal } from '@angular/core';
+import { Observable, Subject, TimeoutError, EMPTY, filter, of, switchMap, tap } from 'rxjs';
+
+import { EncounterRunService } from '../../services/encounter-run.service';
+import {
+  EncounterRunAdversaryResponse,
+  EncounterRunResponse,
+  UpdateEncounterRunAdversaryRequest,
+} from '../../models/encounter-run-api.model';
+import { SaveQueue } from '../../utils/save-queue';
+
+type Field = keyof UpdateEncounterRunAdversaryRequest;
+
+/** A value the GM set that the server has not confirmed yet. */
+interface Change {
+  readonly rowId: number;
+  readonly field: Field;
+  readonly value: string | number | boolean;
+  readonly state: 'typing' | 'saving' | 'failed';
+}
+
+/** Something the GM has to know about the fight as a whole. */
+export interface FightNotice {
+  readonly text: string;
+  /** Notes that can no longer be saved, for the GM to copy. */
+  readonly unsavedNotes: readonly { readonly name: string; readonly note: string }[];
+}
+
+const LABELS: Record<Field, string> = {
+  hitPointsMarked: 'HP',
+  isDefeated: 'Defeated',
+  stressMarked: 'Stress',
+  tokens: 'Tokens',
+  note: 'Note',
+};
+const FIELDS = Object.keys(LABELS) as Field[];
+
+const TYPING_PAUSE_MS = 500;
+
+export function adversaryName(row: EncounterRunAdversaryResponse): string {
+  return row.label ?? row.adversary?.name ?? 'Adversary';
+}
+
+/**
+ * One fight: what the server last said, and on top of it the GM's changes that are not saved yet.
+ * An answer always carries the whole fight. A change stays on screen until it is saved or given up,
+ * also when saving fails.
+ *
+ * Each value is saved on its own, so that it never carries another one that is out of date here.
+ */
+export class FightState {
+  private readonly answer = signal<EncounterRunResponse | null>(null);
+  private readonly changes = signal<readonly Change[]>([]);
+
+  readonly run = computed(() => {
+    const answer = this.answer();
+    return answer && { ...answer, adversaries: answer.adversaries.map(row => this.withChanges(row)) };
+  });
+  readonly loading = signal(true);
+  readonly loadFailed = signal(false);
+  /** The fight is on screen, but the last attempt to load it again failed. */
+  readonly outOfDate = signal(false);
+  readonly signedOut = signal(false);
+  readonly notice = signal<FightNotice | null>(null);
+
+  /** What could not be saved, by adversary, such as "Stress" and "Note". */
+  readonly failedLabels = computed(() => {
+    const labels = new Map<number, string[]>();
+    for (const { rowId, field } of this.changes().filter(change => change.state === 'failed')) {
+      labels.set(rowId, [...(labels.get(rowId) ?? []), LABELS[field]]);
+    }
+    return labels;
+  });
+
+  /**
+   * Everything about this fight goes through here, in order. That includes loading it: an answer
+   * from beside the queue could bring values from before the last save.
+   */
+  readonly saves = new SaveQueue(() => EMPTY);
+  private readonly typingTimers = new Map<number, ReturnType<typeof setTimeout>>();
+
+  constructor(
+    private readonly runId: number,
+    private readonly runService: EncounterRunService,
+    run?: EncounterRunResponse,
+  ) {
+    if (run) this.fill(run);
+  }
+
+  load(): void {
+    if (!this.answer()) {
+      this.loading.set(true);
+      this.loadFailed.set(false);
+    }
+    this.saves.addLatest('load', this.runService.getRun(this.runId)).subscribe({
+      next: run => this.fill(run),
+      error: (error: unknown) => this.onLoadFailed(error),
+    });
+  }
+
+  /**
+   * Shows a change and saves it.
+   *
+   * @param values gets the adversary as it is now, which fast clicks may have changed since it was drawn.
+   * @returns the adversary after the change
+   */
+  change(
+    rowId: number,
+    values: (row: EncounterRunAdversaryResponse) => UpdateEncounterRunAdversaryRequest,
+  ): EncounterRunAdversaryResponse | undefined {
+    const row = this.findRow(rowId);
+    if (!row) return undefined;
+
+    const changed = values(row);
+    for (const field of FIELDS) {
+      const value = changed[field];
+      if (value !== undefined && value !== row[field]) this.save({ rowId, field, value, state: 'saving' });
+    }
+    return this.findRow(rowId);
+  }
+
+  /** Keeps a note from the first key on, and saves it when the GM pauses. */
+  typeNote(rowId: number, note: string): void {
+    this.put({ rowId, field: 'note', value: note, state: 'typing' });
+    clearTimeout(this.typingTimers.get(rowId));
+    this.typingTimers.set(rowId, setTimeout(() => this.saveNote(rowId), TYPING_PAUSE_MS));
+  }
+
+  /** Saves a note without waiting for the pause. */
+  saveNote(rowId: number): void {
+    clearTimeout(this.typingTimers.get(rowId));
+    this.changes()
+      .filter(change => change.rowId === rowId && change.state === 'typing')
+      .forEach(change => this.save({ ...change, state: 'saving' }));
+  }
+
+  /** Sends an adversary's failed changes again. */
+  retry(rowId: number): void {
+    this.failedChanges()
+      .filter(change => change.rowId === rowId)
+      .forEach(change => this.save({ ...change, state: 'saving' }));
+  }
+
+  /**
+   * Ends the fight, once every change before it has been saved or has failed.
+   *
+   * @param mayEnd is asked at that moment, because only then it is known what failed.
+   */
+  complete(mayEnd: () => boolean | Promise<boolean>): Observable<EncounterRunResponse> {
+    const result = new Subject<EncounterRunResponse>();
+    this.changes().forEach(change => this.saveNote(change.rowId));
+    this.saves.add(of(null)).pipe(
+      switchMap(() => {
+        const answer = mayEnd();
+        return typeof answer === 'boolean' ? of(answer) : answer;
+      }),
+      filter(yes => yes),
+      switchMap(() => this.saves.add(this.runService.completeRun(this.runId))),
+      tap(run => this.answer.set(run)),
+    ).subscribe(result);
+    return result;
+  }
+
+  hasFailedChanges(): boolean {
+    return this.failedChanges().length > 0;
+  }
+
+  hasUnsavedChanges(): boolean {
+    return this.changes().length > 0;
+  }
+
+  /** For a GM who leaves although something could not be saved. */
+  giveUpFailedChanges(): void {
+    this.giveUp(this.failedChanges());
+  }
+
+  giveUpEverything(): void {
+    this.giveUp(this.changes());
+  }
+
+  private save(change: Change): void {
+    this.put(change);
+    const request: UpdateEncounterRunAdversaryRequest = { [change.field]: change.value };
+
+    this.saves.addLatest(keyOf(change), this.runService.updateAdversary(this.runId, change.rowId, request)).subscribe({
+      next: run => {
+        this.changes.update(changes => changes.filter(other => other !== change));
+        this.fill(run);
+      },
+      error: (error: unknown) => {
+        // A newer change to the same value has its own answer coming.
+        if (!this.changes().includes(change)) return;
+        this.put({ ...change, state: 'failed' });
+        if (isSignedOut(error)) this.signedOut.set(true);
+        if (mayHaveChangedElsewhere(error)) this.load();
+      },
+    });
+  }
+
+  private fill(answer: EncounterRunResponse): void {
+    const before = this.answer();
+    if (before) this.explain(before, answer);
+
+    // A save whose answer got lost may have arrived all the same.
+    this.giveUp(this.failedChanges().filter(({ rowId, field, value }) =>
+      answer.adversaries.some(row => row.id === rowId && (row[field] ?? '') === value),
+    ));
+    this.answer.set(answer);
+    this.loading.set(false);
+    this.outOfDate.set(false);
+    this.signedOut.set(false);
+  }
+
+  /** The server takes no marks in a fight that has ended, and a restart replaces every adversary. */
+  private explain(before: EncounterRunResponse, answer: EncounterRunResponse): void {
+    const gone = before.adversaries.filter(row => !answer.adversaries.some(({ id }) => id === row.id));
+    const hasEnded = answer.status === 'COMPLETED';
+
+    let text = '';
+    if (hasEnded && before.status === 'ACTIVE') text = 'This fight was ended somewhere else.';
+    else if (gone.length > 0 && gone.length === before.adversaries.length) text = 'This fight was restarted somewhere else.';
+    else if (gone.length > 0) text = 'An adversary was removed somewhere else.';
+
+    // After an end, a typed note stays in its box, where the GM can still copy it.
+    const lost = this.changes().filter(({ rowId, field }) =>
+      gone.some(row => row.id === rowId) || (hasEnded && field !== 'note'),
+    );
+    if (text) this.notice.set(this.noticeAbout(text, lost));
+    else if (before.status === 'COMPLETED' && !hasEnded) this.notice.set(null);
+    this.giveUp(lost);
+  }
+
+  private onLoadFailed(error: unknown): void {
+    this.loading.set(false);
+    if (!this.answer()) {
+      this.loadFailed.set(true);
+    } else if (error instanceof HttpErrorResponse && [403, 404].includes(error.status)) {
+      this.notice.set(this.noticeAbout('This fight was deleted, or you can no longer open it.', this.changes()));
+      this.giveUpEverything();
+      this.answer.set(null);
+    } else {
+      this.outOfDate.set(true);
+    }
+  }
+
+  private noticeAbout(text: string, lost: readonly Change[]): FightNotice {
+    return {
+      text: lost.length > 0 ? `${text} What you changed after that was not saved.` : text,
+      unsavedNotes: lost.flatMap(({ rowId, field, value }) => {
+        const row = this.findRow(rowId);
+        return row && field === 'note' && value ? [{ name: adversaryName(row), note: String(value) }] : [];
+      }),
+    };
+  }
+
+  private withChanges(row: EncounterRunAdversaryResponse): EncounterRunAdversaryResponse {
+    const changes = this.changes().filter(change => change.rowId === row.id);
+    return changes.length > 0 ? changes.reduce((shown, { field, value }) => ({ ...shown, [field]: value }), row) : row;
+  }
+
+  private findRow(rowId: number): EncounterRunAdversaryResponse | undefined {
+    return this.run()?.adversaries.find(row => row.id === rowId);
+  }
+
+  private failedChanges(): readonly Change[] {
+    return this.changes().filter(change => change.state === 'failed');
+  }
+
+  /** Lets the server's value show again. A save that is still waiting is not sent. */
+  private giveUp(lost: readonly Change[]): void {
+    for (const change of lost) {
+      this.saves.giveUp(keyOf(change));
+      if (change.state === 'typing') clearTimeout(this.typingTimers.get(change.rowId));
+    }
+    this.changes.update(changes => changes.filter(change => !lost.includes(change)));
+  }
+
+  /** Takes the place of an earlier change to the same value. */
+  private put(change: Change): void {
+    this.changes.update(changes => [...changes.filter(other => keyOf(other) !== keyOf(change)), change]);
+  }
+}
+
+function keyOf({ rowId, field }: Change): string {
+  return `${rowId}-${field}`;
+}
+
+function isSignedOut(error: unknown): boolean {
+  return error instanceof HttpErrorResponse && error.status === 401;
+}
+
+/** Refused, or no answer in time. Loading the fight again shows whether it ended or restarted. */
+function mayHaveChangedElsewhere(error: unknown): boolean {
+  return error instanceof TimeoutError || (error instanceof HttpErrorResponse && [400, 403, 404].includes(error.status));
+}

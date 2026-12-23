@@ -34,6 +34,7 @@ export const routes: Routes = [
       {
         path: 'encounters/:id/run',
         loadComponent: () => import('./features/encounters/encounter-run-page/encounter-run-page').then(m => m.EncounterRunPage),
+        canDeactivate: [unsavedChangesGuard],
         title: 'Run Encounter'
       },
       {

@@ -1,8 +1,8 @@
-@if (loading()) {
+@if (fight().loading()) {
   <app-card-skeleton [count]="3" />
-} @else if (loadFailed()) {
+} @else if (fight().loadFailed()) {
   <app-card-error />
-  <button type="button" class="btn btn--secondary btn--sm" (click)="retryLoad()">Try again</button>
+  <button type="button" class="btn btn--secondary btn--sm" (click)="fight().load()">Try again</button>
 } @else if (run(); as currentRun) {
   <header class="run-view__header">
     @if (showHeader()) {
@@ -15,21 +15,19 @@
     }
     <app-run-lifecycle-actions
       [runId]="currentRun.id"
+      [fight]="fight()"
+      [canEnd]="canEnd"
       [encounterId]="currentRun.encounterId"
       [encounterLabel]="title()"
       [campaignId]="currentRun.campaignId"
       [editHref]="editHref()"
       (completed)="completed.emit()"
       (runReset)="onReset($event)"
-      (encounterDeleted)="encounterDeleted.emit()"
+      (encounterDeleted)="onEncounterDeleted()"
     />
   </header>
 
   <p class="sr-only" aria-live="polite">{{ announcement() }}</p>
-
-  @if (actionError()) {
-    <p class="run-view__error" role="alert">{{ actionError() }}</p>
-  }
 
   @if (currentRun.environmentId === undefined) {
     <p class="run-view__no-environment">No environment set for this encounter.</p>
@@ -49,15 +47,53 @@
         <app-run-adversary-row
           [adversary]="row"
           [density]="density()"
-          (hpMarkedChange)="onHpChange(row, $event)"
-          (stressMarkedChange)="onStressChange(row, $event)"
-          (tokensChange)="onTokensChange(row, $event)"
-          (defeatedToggle)="onDefeatToggle(row)"
-          (noteChange)="onNoteChange(row, $event)"
+          [readonly]="hasEnded()"
+          [notSaved]="fight().failedLabels().get(row.id)"
+          (hpMarkedChange)="onHpChange(row.id, $event)"
+          (stressMarkedChange)="onStressChange(row.id, $event)"
+          (tokensAdded)="onTokensAdded(row.id, $event)"
+          (defeatedToggle)="onDefeatToggle(row.id)"
+          (noteChange)="fight().typeNote(row.id, $event)"
+          (noteDone)="fight().saveNote(row.id)"
+          (retrySave)="fight().retry(row.id)"
         />
       }
     </div>
   } @else {
     <p class="run-view__empty">No adversaries in this encounter.</p>
   }
+}
+
+<!-- Last, and kept in view, so that nothing the GM is clicking on moves when one appears. -->
+<div class="run-view__messages">
+  @if (fight().notice(); as notice) {
+    <app-save-problem [message]="notice.text">
+      @for (unsaved of notice.unsavedNotes; track $index) {
+        <p class="run-view__unsaved-note">Your unsaved note for {{ unsaved.name }}: {{ unsaved.note }}</p>
+      }
+      <button type="button" class="btn btn--secondary btn--sm" (click)="fight().notice.set(null)">Dismiss</button>
+    </app-save-problem>
+  }
+  @if (fight().signedOut()) {
+    <app-save-problem message="You are signed out. Sign in again in another tab, then try again here." />
+  }
+  @if (fight().outOfDate()) {
+    <app-save-problem
+      message="Couldn't refresh this fight, so it may be out of date."
+      retryLabel="Try again to refresh this fight"
+      (retry)="fight().load()"
+    />
+  }
+</div>
+
+@if (question(); as question) {
+  <app-confirm-dialog
+    [title]="question.title"
+    [message]="failedChangesText()"
+    [confirmLabel]="question.confirmLabel"
+    cancelLabel="Stay"
+    surface="sheet"
+    (confirmed)="onAnswered(true)"
+    (cancelled)="onAnswered(false)"
+  />
 }

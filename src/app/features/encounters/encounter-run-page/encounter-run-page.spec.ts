@@ -172,6 +172,20 @@ describe('EncounterRunPage', () => {
     expect(component.runId()).toBe(7);
   });
 
+  it('can be left when there is no fight on it, and otherwise asks the fight', () => {
+    const { fixture, component, runService } = setup('1');
+    const existingRun = buildRun({ id: 42, encounterId: 1 });
+    vi.spyOn(runService, 'getRuns').mockReturnValue(of([existingRun]));
+    vi.spyOn(runService, 'getRun').mockReturnValue(of(existingRun));
+    expect(component.canLeave()).toBe(true);
+
+    fixture.detectChanges();
+    const answer = Promise.resolve(false);
+    vi.spyOn(fixture.debugElement.query(By.directive(EncounterRunView)).componentInstance, 'canLeave').mockReturnValue(answer);
+
+    expect(component.canLeave()).toBe(answer);
+  });
+
   it('renders EncounterRunView with the resolved run id once loaded', () => {
     const { fixture, runService } = setup('1');
     const existingRun = buildRun({ id: 42, encounterId: 1 });

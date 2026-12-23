@@ -1,45 +1,45 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { EMPTY, catchError, tap } from 'rxjs';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, input, linkedSignal, output, signal, untracked } from '@angular/core';
 
-import { EncounterRunService } from '../../services/encounter-run.service';
-import { EncounterRunAdversaryResponse, EncounterRunResponse, UpdateEncounterRunAdversaryRequest } from '../../models/encounter-run-api.model';
+import { HoldsChanges } from '../../../core/guards/unsaved-changes.guard';
+import { EncounterRunResponse } from '../../models/encounter-run-api.model';
 import { CardSkeleton } from '../card-skeleton/card-skeleton';
 import { CardError } from '../card-error/card-error';
+import { ConfirmDialog } from '../confirm-dialog/confirm-dialog';
+import { SaveProblem } from '../save-problem/save-problem';
 import { RunAdversaryRow } from './components/run-adversary-row/run-adversary-row';
 import { RunEnvironmentPanel } from './components/run-environment-panel/run-environment-panel';
 import { RunLifecycleActions } from './components/run-lifecycle-actions/run-lifecycle-actions';
+import { onPageReturn } from '../../utils/page-return.utils';
+import { adversaryName } from './fight-state';
+import { Fights } from './fights';
+
+/** Asked before the GM does something that would lose changes. */
+interface LosingChangesQuestion {
+  readonly title: string;
+  readonly confirmLabel: string;
+  readonly answer: (yes: boolean) => void;
+}
 
 /**
  * The screen a GM actually fights an encounter on: live HP/Stress/Tokens per adversary, the
  * scene's environment stat block, and Complete/Reset/Delete Encounter for the run as a whole.
  *
- * Owns exactly one concern directly -- loading the run and the adversaries' optimistic
- * update/PATCH/rollback, all of it operating on the same owned `runState.adversaries` array
- * through a single `applyUpdate` helper. Two things that would otherwise add independent
- * loading/error/data triples to this file are split out instead: the environment stat block
- * (its own `environmentId`, its own load/error/retry -- {@link RunEnvironmentPanel}) and ending
- * the run (Complete/Reset/Delete touch `runId`/`encounterId` only, never `runState.adversaries`
- * -- {@link RunLifecycleActions}). Reset is the one exception that reaches back in: it replaces
- * `runState` wholesale with the fresh run {@link RunLifecycleActions} emits, rather than doing a
- * second `getRun` round trip for data the child already has in hand.
+ * {@link Fights} holds the fight: `FightState` loads it and saves every change. The environment stat
+ * block and ending the run have a component each.
  *
- * Campaign-free by construction -- no `GmScreenContext`, no `ActivatedRoute` reads read here.
- * `campaignId` is read *off the loaded run* (never injected) purely to hand back to
- * `RunLifecycleActions` so a Reset preserves it -- Phase 6 hosts this same component inside the
- * campaign GM screen; a standalone `/encounters/:id/run` page hosts it first. Either host decides
- * what happens after the run ends -- this component only emits `completed`/`encounterDeleted`.
+ * Campaign-free by construction -- no `GmScreenContext`, no `ActivatedRoute` reads here. The campaign
+ * GM screen and the `/encounters/:id/run` page both host it, and the host decides what happens after
+ * the run ends -- this component only emits `completed`/`encounterDeleted`.
  */
 @Component({
   selector: 'app-encounter-run-view',
   templateUrl: './encounter-run-view.html',
   styleUrl: './encounter-run-view.css',
-  imports: [CardSkeleton, CardError, RunAdversaryRow, RunEnvironmentPanel, RunLifecycleActions],
+  imports: [CardSkeleton, CardError, ConfirmDialog, SaveProblem, RunAdversaryRow, RunEnvironmentPanel, RunLifecycleActions],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class EncounterRunView {
-  private readonly runService = inject(EncounterRunService);
-  private readonly destroyRef = inject(DestroyRef);
+export class EncounterRunView implements HoldsChanges {
+  private readonly fights = inject(Fights);
 
   readonly runId = input.required<number>();
   readonly density = input<'comfortable' | 'compact'>('comfortable');
@@ -61,13 +61,22 @@ export class EncounterRunView {
    * host may reasonably want to react differently (e.g. a toast confirming what's actually gone). */
   readonly encounterDeleted = output<void>();
 
-  private readonly runState = signal<EncounterRunResponse | null>(null);
-  readonly run = this.runState.asReadonly();
-  readonly loading = signal(true);
-  readonly loadFailed = signal(false);
+  /** Reset starts a new run, so this can differ from the input. */
+  private readonly shownRunId = linkedSignal(() => this.runId());
+  readonly fight = computed(() => this.fights.get(this.shownRunId()));
+  readonly run = computed(() => this.fight().run());
+  /** The server takes no changes to a fight that has ended. */
+  readonly hasEnded = computed(() => this.run()?.status === 'COMPLETED');
 
-  /** Most recent failed adversary-row PATCH, cleared on the next successful mutation. */
-  readonly actionError = signal<string | null>(null);
+  readonly question = signal<LosingChangesQuestion | null>(null);
+  readonly failedChangesText = computed(() => {
+    const failed = this.fight().failedLabels();
+    const names = this.adversaries()
+      .filter(row => failed.has(row.id))
+      .map(row => `${adversaryName(row)} (${failed.get(row.id)?.join(', ')})`);
+    return `These changes are not saved and will be lost: ${names.join('; ')}.`;
+  });
+
   /** Polite live region text -- lets a screen-reader GM hear the result of a click. */
   readonly announcement = signal('');
 
@@ -86,122 +95,71 @@ export class EncounterRunView {
 
   constructor() {
     effect(() => {
-      const id = this.runId();
-      untracked(() => this.loadRun(id));
+      this.runId();
+      untracked(() => this.fight().load());
+    });
+    onPageReturn(() => {
+      if (this.run()) this.fight().load();
     });
   }
 
-  retryLoad(): void {
-    this.loadRun(this.runId());
+  /** Changes that are only waiting are still saved after the GM has left. */
+  canLeave(): boolean | Promise<boolean> {
+    return this.canLoseFailedChanges('Leave without saving?', 'Leave');
   }
 
-  /**
-   * `RunLifecycleActions` already deleted the old run and started this new one -- refetching by
-   * `runId` would just be a slower way to arrive at data already in hand, and `runId` itself is
-   * an input this component doesn't own, so there's nothing to redirect it to anyway. The next
-   * full load of this page (a refresh, or a fresh mount) resolves the new run normally since it's
-   * the only ACTIVE run left for this encounter.
-   */
+  readonly canEnd = () => this.canLoseFailedChanges('End this fight without saving?', 'End fight');
+
+  onAnswered(yes: boolean): void {
+    const question = this.question();
+    this.question.set(null);
+    if (yes) this.fight().giveUpFailedChanges();
+    question?.answer(yes);
+  }
+
   onReset(newRun: EncounterRunResponse): void {
-    this.runState.set(newRun);
-    this.actionError.set(null);
+    this.fights.forget(this.shownRunId());
+    this.fights.add(newRun);
+    this.shownRunId.set(newRun.id);
     this.announcement.set('Encounter reset to its starting state.');
   }
 
-  onHpChange(row: EncounterRunAdversaryResponse, value: number): void {
-    const request: UpdateEncounterRunAdversaryRequest = { hitPointsMarked: value };
-    if (value >= row.hitPointMax) request.isDefeated = true;
-
-    const announcement = request.isDefeated
-      ? `${this.rowLabel(row)} marked ${value} of ${row.hitPointMax} HP. Defeated.`
-      : `${this.rowLabel(row)} marked ${value} of ${row.hitPointMax} HP.`;
-    this.applyUpdate(row, request, announcement);
+  onEncounterDeleted(): void {
+    this.fights.forget(this.shownRunId());
+    this.encounterDeleted.emit();
   }
 
-  onStressChange(row: EncounterRunAdversaryResponse, value: number): void {
-    this.applyUpdate(row, { stressMarked: value }, `${this.rowLabel(row)} marked ${value} of ${row.stressMax} Stress.`);
+  onHpChange(rowId: number, value: number): void {
+    const row = this.fight().change(rowId, ({ hitPointsMarked, hitPointMax, isDefeated }) => {
+      const wasFull = hitPointsMarked >= hitPointMax;
+      const isFull = value >= hitPointMax;
+      // Below full, Defeated is the GM's own choice and stays.
+      return { hitPointsMarked: value, isDefeated: isFull || (isDefeated && !wasFull) };
+    });
+    if (!row) return;
+
+    const defeated = row.isDefeated ? ' Defeated.' : '';
+    this.announcement.set(`${adversaryName(row)} marked ${value} of ${row.hitPointMax} HP.${defeated}`);
   }
 
-  onTokensChange(row: EncounterRunAdversaryResponse, value: number): void {
-    this.applyUpdate(row, { tokens: value }, `${this.rowLabel(row)} has ${value} token${value === 1 ? '' : 's'}.`);
+  onStressChange(rowId: number, value: number): void {
+    const row = this.fight().change(rowId, () => ({ stressMarked: value }));
+    if (row) this.announcement.set(`${adversaryName(row)} marked ${value} of ${row.stressMax} Stress.`);
   }
 
-  onDefeatToggle(row: EncounterRunAdversaryResponse): void {
-    const isDefeated = !row.isDefeated;
-    this.applyUpdate(row, { isDefeated }, `${this.rowLabel(row)} ${isDefeated ? 'defeated' : 'revived'}.`);
+  onTokensAdded(rowId: number, count: number): void {
+    const row = this.fight().change(rowId, ({ tokens }) => ({ tokens: Math.max(0, tokens + count) }));
+    if (row) this.announcement.set(`${adversaryName(row)} has ${row.tokens} token${row.tokens === 1 ? '' : 's'}.`);
   }
 
-  onNoteChange(row: EncounterRunAdversaryResponse, note: string): void {
-    this.applyUpdate(row, { note }, `Note updated for ${this.rowLabel(row)}.`);
+  onDefeatToggle(rowId: number): void {
+    const row = this.fight().change(rowId, ({ isDefeated }) => ({ isDefeated: !isDefeated }));
+    if (row) this.announcement.set(`${adversaryName(row)} ${row.isDefeated ? 'defeated' : 'revived'}.`);
   }
 
-  private loadRun(runId: number): void {
-    this.loading.set(true);
-    this.loadFailed.set(false);
-
-    this.runService
-      .getRun(runId)
-      .pipe(
-        tap(run => {
-          this.runState.set(run);
-          this.loading.set(false);
-        }),
-        catchError(() => {
-          this.loadFailed.set(true);
-          this.loading.set(false);
-          return EMPTY;
-        }),
-        takeUntilDestroyed(this.destroyRef),
-      )
-      .subscribe();
-  }
-
-  /**
-   * `request`'s fields are always a same-named, same-typed subset of `EncounterRunAdversaryResponse`
-   * (hitPointsMarked, stressMarked, tokens, isDefeated, note), so it doubles as both the optimistic
-   * local patch and the PATCH body -- one object instead of two near-duplicates per call site.
-   *
-   * Applies it locally first, then sends it. Replaces the row from the server response on success
-   * (the response is authoritative -- e.g. a looped/derived value); rolls back to the pre-click
-   * snapshot on failure. Never sends deltas.
-   */
-  private applyUpdate(
-    row: EncounterRunAdversaryResponse,
-    request: UpdateEncounterRunAdversaryRequest,
-    announcementText: string,
-  ): void {
-    const run = this.run();
-    if (!run) return;
-
-    const snapshot = row;
-    this.replaceAdversary({ ...row, ...request });
-    this.actionError.set(null);
-
-    this.runService
-      .updateAdversary(run.id, row.id, request)
-      .pipe(
-        tap(updated => {
-          const fresh = updated.adversaries.find(a => a.id === row.id);
-          if (fresh) this.replaceAdversary(fresh);
-          this.announcement.set(announcementText);
-        }),
-        catchError(() => {
-          this.replaceAdversary(snapshot);
-          this.actionError.set(`Couldn't update ${this.rowLabel(row)} — try again.`);
-          return EMPTY;
-        }),
-        takeUntilDestroyed(this.destroyRef),
-      )
-      .subscribe();
-  }
-
-  private replaceAdversary(updated: EncounterRunAdversaryResponse): void {
-    const run = this.runState();
-    if (!run) return;
-    this.runState.set({ ...run, adversaries: run.adversaries.map(a => (a.id === updated.id ? updated : a)) });
-  }
-
-  private rowLabel(row: EncounterRunAdversaryResponse): string {
-    return row.label ?? row.adversary?.name ?? 'Adversary';
+  private canLoseFailedChanges(title: string, confirmLabel: string): boolean | Promise<boolean> {
+    if (!this.fight().hasFailedChanges()) return true;
+    this.question()?.answer(false);
+    return new Promise(answer => this.question.set({ title, confirmLabel, answer }));
   }
 }
