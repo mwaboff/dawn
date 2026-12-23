@@ -95,7 +95,9 @@
       </div>
         @if (isOwner()) {
           <div class="sheet-header__breaks">
-            <button type="button" class="new-session-btn" appSinglePress (click)="newSessionStatus.set('asking')">New session</button>
+            @if (showCardActions()) {
+              <button type="button" class="new-session-btn" appSinglePress (click)="newSessionStatus.set('asking')">New session</button>
+            }
             <app-rest-control
               [state]="restState()"
               [access]="restAccess()"

@@ -320,6 +320,16 @@ describe('CharacterSheetBeta card actions', () => {
       expect(root().querySelector('.card-features')).toBeNull();
     });
 
+    it('hides New session, which is there for the cards, but not Rest', () => {
+      open([action([spend('HOPE')])]);
+      expect(root().querySelector('.new-session-btn')).not.toBeNull();
+
+      showCardActions(false);
+
+      expect(root().querySelector('.new-session-btn')).toBeNull();
+      expect(root().querySelector('app-rest-control')).not.toBeNull();
+    });
+
     it('doesn’t ask for a choice in the vault', () => {
       open([giftChoice], { equippedDomainCardIds: [], vaultDomainCardIds: [7] });
 
