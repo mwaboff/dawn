@@ -9,7 +9,7 @@ import {
   hasOpenChoice,
   withOnlyChoices,
 } from './one-time-choice.utils';
-import { action, benefit, giftChoice, saved, sheet, source, spend, studyChoice } from './testing/action-fixtures';
+import { action, benefit, giftChoice, modify, saved, sheet, source, spend, studyChoice } from './testing/action-fixtures';
 
 const withSaved = (only: FeatureActionResponse, values: Partial<FeatureActionState>) =>
   source(only, { states: [saved(values)] });
@@ -44,6 +44,21 @@ describe('benefitQuestion', () => {
   it('ignores more Experiences than the option raises', () => {
     expect(questionFor(studyChoice, { chosenOptions: ['deep'], experienceIds: [12, 11] }).chosen.experienceIds)
       .toEqual([12]);
+  });
+
+  it.each([
+    { name: 'sets a stat', modifier: { target: 'EVASION', operation: 'SET' as const, value: 5 } },
+    { name: 'multiplies a stat', modifier: { target: 'EVASION', operation: 'MULTIPLY' as const, value: 2 } },
+    { name: 'has no set number', modifier: { target: 'EVASION', operation: 'ADD' as const, valueSource: 'PROFICIENCY' as const } },
+  ])('does not offer a step that $name', ({ modifier }) => {
+    const only = action(
+      [benefit('calm', 'STRESS_MAX', 1), modify(modifier, { choiceGroup: 'gift', choiceOption: 'odd' })],
+      { actionType: 'ONE_TIME_CHOICE' },
+    );
+    const { options, chosen } = questionFor(only, { chosenOptions: ['calm', 'odd'] });
+
+    expect(options.map(({ key }) => key)).toEqual(['calm']);
+    expect(chosen.options).toEqual(['calm']);
   });
 
   it('writes several slots in the plural', () => {
