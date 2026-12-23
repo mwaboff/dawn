@@ -178,6 +178,19 @@ describe('EntityCard', () => {
       expect(root.querySelector('.entity-card__header--interactive')).toBe(button);
     });
 
+    it('keeps the header button when a very long card that started open closes', () => {
+      host.size.set('expanded');
+      fixture.detectChanges();
+      setClipDimensions(clip(), 900, 500);
+      stub.triggerAll();
+      const button = root.querySelector<HTMLButtonElement>('.entity-card__header--interactive')!;
+
+      button.click();
+      fixture.detectChanges();
+
+      expect(root.querySelector('.entity-card__header--interactive')).toBe(button);
+    });
+
     it('collapses back to normal and emits sizeChange on a second click', () => {
       makeOverflow();
       root.querySelector<HTMLButtonElement>('.entity-card__header--interactive')!.click();
