@@ -16,7 +16,7 @@ import { InventoryEditEvent } from '../character-sheet/components/inventory-sect
 import { ItemCreatedEvent, ItemFormModal } from '../character-sheet/components/item-form-modal/item-form-modal';
 import { InventorySectionBeta } from './components/inventory-section-beta/inventory-section-beta';
 import { ItemKind } from '../../shared/utils/item-routes.utils';
-import { UpdateCharacterSheetRequest } from '../create-character/models/character-sheet-api.model';
+import { CharacterSheetResponse, UpdateCharacterSheetRequest } from '../create-character/models/character-sheet-api.model';
 import { ModifierIndicator } from '../character-sheet/components/modifier-indicator/modifier-indicator';
 import { RestrictedCardPlaceholder } from '../character-sheet/components/restricted-card-placeholder/restricted-card-placeholder';
 import { PrayerDiceTracker } from '../character-sheet/components/prayer-dice-tracker/prayer-dice-tracker';
@@ -26,7 +26,7 @@ import { CollapsibleCardGroup } from './components/collapsible-card-group/collap
 import { DiceRollerService } from '../../core/services/dice-roller.service';
 import { RollOptionsDirective, RollOption } from '../../shared/components/roll-options/roll-options.directive';
 import { buildTraitRollRequest, buildWeaponDamageRollRequest } from '../character-sheet/utils/roll-request.utils';
-import { TraitDisplay } from '../character-sheet/models/character-sheet-view.model';
+import { CharacterSheetView, TraitDisplay } from '../character-sheet/models/character-sheet-view.model';
 import { RollRequest } from '../../shared/models/dice-roller.model';
 import {
   ancestryCardToEntity,
@@ -36,6 +36,7 @@ import {
   subclassCardToEntity,
 } from './utils/entity-card.mapper';
 import { orderClassGroupCards } from './utils/card-group-order.utils';
+import { inFixedOrder } from './utils/fixed-order.utils';
 import { FeatureActions } from './components/feature-actions/feature-actions';
 import { ChangeNotice } from './components/change-notice/change-notice';
 import { PressQuestion } from './components/press-question/press-question';
@@ -149,6 +150,11 @@ export class CharacterSheetBeta extends CharacterSheet {
       ...(sheet?.communityCards ?? []).map(communityCardToEntity),
     ];
   });
+
+  protected override toView(raw: CharacterSheetResponse): CharacterSheetView {
+    return inFixedOrder(super.toView(raw));
+  }
+
   readonly equippedDomainCardEntries = computed<EquippedCardEntry[]>(() => {
     const sheet = this.actionSheet();
     return (this.characterSheet()?.equippedDomainCards ?? []).map(card => ({

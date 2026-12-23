@@ -384,6 +384,47 @@ describe('CharacterSheetBeta card actions', () => {
     });
   });
 
+  describe('cards and Experiences sent in another order', () => {
+    const cardOf = (id: number, name: string, level: number) => ({ id, name, level, features: [] });
+    const domainCards = [cardOf(5, 'Tidewall', 4), cardOf(8, 'Lantern Wall', 1), cardOf(6, 'Ember Step', 4), cardOf(9, 'Quiet Step', 2)];
+    const experiences = [{ id: 12, description: 'Night Watch', modifier: 2 }, { id: 11, description: 'Sailor', modifier: 2 }];
+    const sheet = { domainCards, experiences, equippedDomainCardIds: [5, 9, 8], vaultDomainCardIds: [6] } as unknown as CharacterSheetResponse;
+    const shownCards = () =>
+      [component.equippedDomainCardEntries(), component.vaultDomainCardEntries()].map(list => list.map(({ card }) => card.name));
+
+    it('stay in the same place after a failed press reloads the sheet', () => {
+      open([], sheet);
+      const order = [['Lantern Wall', 'Quiet Step', 'Tidewall'], ['Ember Step']];
+      expect(shownCards()).toEqual(order);
+
+      service.getCharacterSheet.mockReturnValue(of({
+        ...loaded, ...sheet, equippedDomainCardIds: [9, 8, 5], experiences: [...experiences].reverse(),
+      }));
+      answer = () => throwError(() => new Error('fail'));
+      component.onVaultCard(9);
+      fixture.detectChanges();
+
+      expect(shownCards()).toEqual(order);
+      expect(component.characterSheet()?.experiences.map(({ description }) => description)).toEqual(['Sailor', 'Night Watch']);
+    });
+
+    it('lets a card take its own place when it moves, and sends the same cards', () => {
+      open([], sheet);
+
+      component.onEquipCard(6);
+      expect(shownCards()).toEqual([['Lantern Wall', 'Quiet Step', 'Ember Step', 'Tidewall'], []]);
+
+      component.onVaultCard(9);
+      expect(shownCards()).toEqual([['Lantern Wall', 'Ember Step', 'Tidewall'], ['Quiet Step']]);
+
+      const [equipped, vaulted] = sent as Pick<CharacterSheetResponse, 'equippedDomainCardIds' | 'vaultDomainCardIds'>[];
+      expect([...equipped.equippedDomainCardIds!].sort()).toEqual([5, 6, 8, 9]);
+      expect(equipped.vaultDomainCardIds).toEqual([]);
+      expect([...vaulted.equippedDomainCardIds!].sort()).toEqual([5, 6, 8]);
+      expect(vaulted.vaultDomainCardIds).toEqual([9]);
+    });
+  });
+
   describe('moving a card to the vault', () => {
     const effect = [action([spend('HOPE')], { actionType: 'TOGGLE' })];
 
