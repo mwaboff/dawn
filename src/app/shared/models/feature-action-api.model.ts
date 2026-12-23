@@ -23,9 +23,6 @@ export type FeatureStepType =
   | 'MODIFY_STAT'
   | 'NARRATIVE'
   | 'SUMMON'
-  | 'GRANT_SPOTLIGHT'
-  | 'PLAYER_CHOICE'
-  | 'CRAFT'
   | 'NEGATE_EFFECT'
   | 'RECLASSIFY_OUTCOME';
 
@@ -58,12 +55,6 @@ export interface StepModifierResponse {
   condition?: StepModifierConditionResponse;
 }
 
-export interface StepMaterialResponse {
-  resource?: string;
-  amount: number;
-  text?: string;
-}
-
 export interface FeatureActionStepResponse {
   /** Changes on every admin edit or import, so never save it. The action's ID is stable. */
   id: number;
@@ -79,7 +70,6 @@ export interface FeatureActionStepResponse {
   trait?: WeaponTrait;
   difficulty?: number;
   damage?: StepDamageResponse;
-  damageScale?: 'FULL' | 'HALF';
   aggregation?: 'SUM' | 'MAX';
   conditionApplied?: string;
   isTemporary?: boolean;
@@ -91,7 +81,6 @@ export interface FeatureActionStepResponse {
   choicePicks?: number;
   choicePicksExpression?: string;
   choiceAllowRepeats?: boolean;
-  materials?: StepMaterialResponse[];
 }
 
 export interface FeatureActionResponse {
@@ -100,7 +89,6 @@ export interface FeatureActionResponse {
   label?: string;
   resetCadence?: ResetCadence;
   usesMax?: number;
-  usesMaxExpression?: string;
   /** Set when only that outcome of the roll spends a use. */
   consumesUseOn?: 'SUCCESS' | 'FAILURE';
   /** The rest or new session that ends the effect and clears the tokens this action placed. */

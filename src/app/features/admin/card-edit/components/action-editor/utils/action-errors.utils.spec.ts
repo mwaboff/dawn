@@ -12,7 +12,6 @@ const LANTERN: AdminFeatureAction = {
     { stepType: 'SPEND_RESOURCE', rendersChip: true, resource: 'HOPE', amount: 1, payer: 'SELF' },
     { stepType: 'DAMAGE', rendersChip: true, roller: 'SELF', payer: 'TARGET', damage: { diceType: 'D6', diceCount: 1, modifier: 2 } },
     { stepType: 'MODIFY_STAT', rendersChip: false, payer: 'SELF', modifier: { target: 'EVASION', operation: 'ADD', value: 1 } },
-    { stepType: 'CRAFT', rendersChip: false, materials: [{ text: 'lamp oil', amount: 1 }] },
   ],
 };
 
@@ -27,7 +26,7 @@ describe('placeErrors', () => {
   const action = (changes: Partial<AdminFeatureAction> = {}) => new ActionDraft({ ...LANTERN, ...changes }, ['Ember']);
 
   it.each([
-    ['usesMaxExclusive', 'Number of uses: Give the limit as a number or in words, not both.'],
+    ['usesMax', 'Number of uses: usesMax must be at least 1'],
     ['resetCadenceCapped', 'Uses come back: A limit needs both a number of uses and when they come back.'],
     ['consumesUseOnCapped', 'What spends a use: Only an action with a limit can have this.'],
     ['endsOnAllowed', 'Effect and tokens end on: Only a rest, a long rest or a new session can end it.'],
@@ -37,6 +36,7 @@ describe('placeErrors', () => {
   ])('shows %s beside its field', (path, expected) => {
     const messages: Record<string, string> = {
       label: 'label must be at most 100 characters',
+      usesMax: 'usesMax must be at least 1',
       actionType: 'actionType is required',
       'synergyGate.domain': 'synergyGate.domain \'Fog\' is not a known domain',
     };
@@ -76,18 +76,14 @@ describe('placeErrors', () => {
     expect([...fields.openSections()]).toEqual(['More details']);
   });
 
-  it('shows errors about the kind of a step, its materials and a missing step', () => {
+  it('shows errors about the kind of a step and a missing step', () => {
     const draft = action();
     expect(placeErrors({
       'actions[0].steps[0].stepType': 'stepType is required',
-      'actions[0].steps[3].materials[0].amount': 'material.amount must be at least 1',
-      'actions[0].steps[3].materials': 'materials is required on a CRAFT step',
       'actions[0].steps': 'an action needs at least one step',
     }, [draft])).toEqual([]);
 
     expect(draft.steps()[0].kindControl.errors).toEqual({ backend: 'Fill this in.' });
-    expect(marked(draft.steps()[3].materials()[0])).toEqual(['How many: material.amount must be at least 1']);
-    expect(draft.steps()[3].problem()).toBe('Fill this in.');
     expect(draft.problem()).toBe('Add at least one step.');
   });
 

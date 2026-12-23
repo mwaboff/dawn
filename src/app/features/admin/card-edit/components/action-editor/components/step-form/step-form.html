@@ -13,20 +13,4 @@
   @if (draft.fields(); as fields) {
     <app-schema-fields [form]="fields" [idPrefix]="idPrefix()" />
   }
-
-  @if (draft.kind() === 'CRAFT') {
-    <h6 class="step__materials-title">Materials</h6>
-    @for (material of draft.materials(); track material; let i = $index) {
-      <div class="step__material">
-        <app-schema-fields [form]="material" [idPrefix]="idPrefix() + 'material-' + i + '-'" />
-        <button type="button" class="btn btn--secondary btn--sm" [attr.aria-label]="'Remove material ' + (i + 1)" (click)="draft.removeMaterial(material)">
-          Remove
-        </button>
-      </div>
-    }
-    <button type="button" class="btn btn--secondary btn--sm" (click)="draft.addMaterial()">Add a material</button>
-    @if (draft.problem()) {
-      <p class="field-error" role="alert">{{ draft.problem() }}</p>
-    }
-  }
 </app-editor-row>

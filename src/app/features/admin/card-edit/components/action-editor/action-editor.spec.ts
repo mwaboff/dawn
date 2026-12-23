@@ -116,18 +116,6 @@ describe('ActionEditor', () => {
     expect(text('.row__removed')[0]).not.toContain('players');
   });
 
-  it('edits the materials of a craft step', async () => {
-    getActions.mockReturnValue(of([{ ...LANTERN, steps: [{ stepType: 'CRAFT', rendersChip: false, materials: [] }] }]));
-    const { el, press, draft } = await setup();
-    await press('Action');
-    await press('Craft something');
-    await press('Add a material');
-    expect(el.querySelectorAll('.step__material').length).toBe(1);
-
-    await press('Remove material 1');
-    expect(draft.actions()[0].steps()[0].materials()).toEqual([]);
-  });
-
   it('says there are no actions yet', async () => {
     getActions.mockReturnValue(of([]));
     const { text } = await setup();

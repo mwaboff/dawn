@@ -8,7 +8,7 @@ import {
 import { clearServerError } from '../../../../../../shared/components/entity-form/entity-form.utils';
 import { titleCase } from '../../../../../../shared/utils/text.utils';
 import { actionSchema } from '../schema/action-schema';
-import { MATERIAL_SCHEMA, STEP_SCHEMAS, newStep } from '../schema/step-schemas';
+import { STEP_SCHEMAS, newStep } from '../schema/step-schemas';
 import { previewAction } from './action-preview.utils';
 import { SchemaForm, unshownValues } from './schema-form';
 
@@ -26,11 +26,6 @@ export class StepDraft extends RowDraft {
   readonly kind: WritableSignal<FeatureStepType | null>;
   /** Null until a kind is chosen. */
   readonly fields: WritableSignal<SchemaForm | null>;
-  readonly materials: WritableSignal<SchemaForm[]>;
-  readonly problem = signal('');
-
-  /** Only a craft step has materials. Those of a step that was one are kept in case it is again. */
-  private readonly usedMaterials = computed(() => (this.kind() === 'CRAFT' ? this.materials() : []));
 
   readonly request = computed<AdminActionStep>(() => {
     const { conditionApplied, ...values } = { ...this.fields()?.payload() };
@@ -39,12 +34,10 @@ export class StepDraft extends RowDraft {
       rendersChip: false,
       ...values,
       ...(!!conditionApplied && { conditionApplied: toCode(String(conditionApplied)) }),
-      ...(this.kind() === 'CRAFT' && { materials: this.usedMaterials().map(material => material.payload()) }),
     } as AdminActionStep;
   });
 
-  readonly complete = computed(() =>
-    !!this.fields()?.complete() && this.usedMaterials().every(material => material.complete()));
+  readonly complete = computed(() => !!this.fields()?.complete());
 
   /** The form of each kind tried so far, so that changing the kind and back loses nothing. */
   private readonly forms = new Map<FeatureStepType, SchemaForm>();
@@ -58,27 +51,16 @@ export class StepDraft extends RowDraft {
     this.kind = signal(kind);
     if (saved) this.forms.set(saved.stepType, savedStepForm(saved));
     this.fields = signal(kind && this.forms.get(kind)!);
-    this.materials = signal((saved?.materials ?? []).map(materialForm));
     // Ends with the control, which nothing else holds on to.
     this.kindControl.valueChanges.subscribe(value => this.changeKind(value || null));
-  }
-
-  addMaterial(): void {
-    this.materials.update(materials => [...materials, materialForm({})]);
-  }
-
-  removeMaterial(material: SchemaForm): void {
-    this.materials.update(materials => materials.filter(other => other !== material));
   }
 
   validate(): boolean {
     clearServerError(this.kindControl);
     this.kindControl.markAsTouched();
-    const needsMaterial = this.kind() === 'CRAFT' && this.materials().length === 0;
-    this.problem.set(needsMaterial ? 'Add at least one material.' : '');
-    const valid = [this.fields(), ...this.usedMaterials()].map(form => form?.validate() ?? false).every(Boolean);
-    if (!valid || needsMaterial) this.open.set(true);
-    return valid && !needsMaterial;
+    const valid = this.fields()?.validate() ?? false;
+    if (!valid) this.open.set(true);
+    return valid;
   }
 
   /** A kind that is new to this step starts with what it has in common with the one before it. */
@@ -113,7 +95,7 @@ export class ActionDraft extends RowDraft {
     this.id = signal(saved.id);
     this.fields = new SchemaForm(schema, {
       ...saved,
-      limit: saved.usesMaxExpression ? 'WORDS' : saved.usesMax ? 'NUMBER' : 'NONE',
+      limit: saved.usesMax ? 'NUMBER' : 'NONE',
     }, unshownValues(schema, saved, ['id', 'steps']));
     this.steps = signal(saved.steps.map(step => new StepDraft(step)));
   }
@@ -153,7 +135,7 @@ export function movedRow<T extends RowDraft>(rows: readonly T[], row: T, by: -1 
 }
 
 function savedStepForm(step: AdminActionStep): SchemaForm {
-  return stepForm(step.stepType, step, unshownValues(STEP_SCHEMAS[step.stepType], step, ['id', 'materials']));
+  return stepForm(step.stepType, step, unshownValues(STEP_SCHEMAS[step.stepType], step, ['id']));
 }
 
 function stepForm(kind: FeatureStepType, step: Partial<AdminActionStep>, unshown?: object): SchemaForm {
@@ -167,10 +149,6 @@ function stepForm(kind: FeatureStepType, step: Partial<AdminActionStep>, unshown
     bonusKind: damage?.modifierExpression ? 'WORDS' : damage?.modifier ? 'NUMBER' : 'NONE',
     picksKind: step.choicePicksExpression ? 'WORDS' : step.choicePicks ? 'NUMBER' : '',
   }, unshown);
-}
-
-function materialForm(values: object): SchemaForm {
-  return new SchemaForm(MATERIAL_SCHEMA, values, unshownValues(MATERIAL_SCHEMA, values));
 }
 
 /** Conditions are stored as codes: "On fire" is `ON_FIRE`. */

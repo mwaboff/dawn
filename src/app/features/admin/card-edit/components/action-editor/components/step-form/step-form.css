@@ -2,19 +2,3 @@
   display: block;
   margin-bottom: var(--space-7);
 }
-
-.step__materials-title {
-  margin: var(--space-7) 0 var(--space-3);
-  font-weight: 600;
-}
-
-.step__material {
-  display: flex;
-  align-items: flex-end;
-  gap: var(--space-5);
-  margin-bottom: var(--space-5);
-}
-
-.step__material app-schema-fields {
-  flex: 1;
-}

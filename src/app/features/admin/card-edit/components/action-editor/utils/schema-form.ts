@@ -17,7 +17,7 @@ import {
 } from '../../../../../../shared/components/entity-form/entity-form.utils';
 import { titleCase } from '../../../../../../shared/utils/text.utils';
 
-/** A form drawn from a schema: an action, one step or one material. */
+/** A form drawn from a schema: an action or one step. */
 export class SchemaForm {
   readonly schema: EntityFormSchema;
   /** Set once the admin has tried to save, to show errors on fields they never touched. */
@@ -114,7 +114,7 @@ function withCurrentValues(schema: EntityFormSchema, form: FormGroup): EntityFor
 }
 
 /** The values that no field of the schema shows, apart from the `handled` ones, which something else does. */
-export function unshownValues(schema: EntityFormSchema, values: object, handled: string[] = []): object {
+export function unshownValues(schema: EntityFormSchema, values: object, handled: string[]): object {
   const shown = new Set([...handled, ...getAllFields(schema).map(field => fieldPath(field)[0])]);
   return Object.fromEntries(Object.entries(values).filter(([key]) => !shown.has(key)));
 }

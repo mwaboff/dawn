@@ -20,9 +20,6 @@ export const STEP_KIND_LABELS: Readonly<Record<FeatureStepType, string>> = {
   SUMMON: 'Summon something',
   NEGATE_EFFECT: 'Stop an effect or damage',
   RECLASSIFY_OUTCOME: 'Change a result',
-  GRANT_SPOTLIGHT: 'Give the spotlight',
-  PLAYER_CHOICE: 'Offer a choice',
-  CRAFT: 'Craft something',
 };
 
 const TRAIT_LABELS = {
@@ -287,9 +284,6 @@ export const STEP_SCHEMAS: Readonly<Record<FeatureStepType, EntityFormSchema>> =
     [...diceFields(always), BUTTON],
     ROLLER,
     payer('Who takes the damage'),
-    enumField('damageScale', 'How much they take', options({ FULL: 'All of it', HALF: 'Half of it' }), {
-      emptyLabel: 'Not stated',
-    }),
     CARD_TEXT,
   ),
   MODIFY_STAT: schema(STAT_FIELDS, payer('Whose stat'), CARD_TEXT),
@@ -301,26 +295,10 @@ export const STEP_SCHEMAS: Readonly<Record<FeatureStepType, EntityFormSchema>> =
     ],
     payer('Who gets it'), CARD_TEXT,
   ),
-  CRAFT: schema([], enumField('payer', 'Who crafts it', ACTORS, { emptyLabel: 'Not stated' }), CARD_TEXT),
   NARRATIVE: textSchema(TEXT_HELP),
   SUMMON: textSchema(TEXT_HELP),
   NEGATE_EFFECT: textSchema(TEXT_HELP),
   RECLASSIFY_OUTCOME: textSchema(TEXT_HELP),
-  GRANT_SPOTLIGHT: textSchema(TEXT_HELP),
-  PLAYER_CHOICE: textSchema(TEXT_HELP),
-};
-
-export const MATERIAL_SCHEMA: EntityFormSchema = {
-  cardType: 'material',
-  sections: [
-    {
-      title: 'Material',
-      fields: [
-        textField('text', 'Material', { required: true }),
-        numberField('amount', 'How many', { required: true, min: 1 }),
-      ],
-    },
-  ],
 };
 
 /** What a new step of each kind starts with. Only part of what it needs. */

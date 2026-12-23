@@ -1,7 +1,7 @@
 import { setServerError } from '../../../../../../shared/components/entity-form/entity-form.utils';
 import { ActionDraft } from './action-draft';
 
-const PATH = /^actions\[(\d+)\](?:\.steps\[(\d+)\])?(?:\.materials\[(\d+)\])?\.?(.*)$/;
+const PATH = /^actions\[(\d+)\](?:\.steps\[(\d+)\])?\.?(.*)$/;
 
 /** The server names a rule between fields after the field it belongs beside. */
 const RULE = /(Exclusive|Capped|Allowed)$/;
@@ -12,7 +12,6 @@ const LIMIT_FIELDS = ['usesMax', 'resetCadence', 'consumesUseOn'];
 /** The rules the server words with field names the admin doesn't know. */
 const PLAIN: Readonly<Record<string, string>> = {
   steps: 'Add at least one step.',
-  usesMaxExclusive: 'Give the limit as a number or in words, not both.',
   resetCadenceCapped: 'A limit needs both a number of uses and when they come back.',
   consumesUseOnCapped: 'Only an action with a limit can have this.',
   endsOnAllowed: 'Only a rest, a long rest or a new session can end it.',
@@ -32,15 +31,13 @@ const PLAIN: Readonly<Record<string, string>> = {
  */
 export function placeErrors(errors: Record<string, string>, actions: readonly ActionDraft[]): string[] {
   return Object.entries(errors).flatMap(([path, serverMessage]) => {
-    const [, actionIndex, stepIndex, materialIndex, field = path] = PATH.exec(path) ?? [];
+    const [, actionIndex, stepIndex, field = path] = PATH.exec(path) ?? [];
     const message = plainMessage(field, serverMessage);
     const action = actions[Number(actionIndex)];
     if (!action) return [serverMessage];
 
     const step = action.keptSteps()[Number(stepIndex)];
-    const placed = step
-      ? showOnStep(step, materialIndex, field, message)
-      : showOnAction(action, field, message);
+    const placed = step ? showOnStep(step, field, message) : showOnAction(action, field, message);
     if (!placed) return [`Action ${Number(actionIndex) + 1}${step ? `, step ${Number(stepIndex) + 1}` : ''}: ${serverMessage}`];
 
     action.open.set(true);
@@ -61,7 +58,6 @@ function showOnAction(action: ActionDraft, field: string, message: string): bool
 
 function showOnStep(
   step: ReturnType<ActionDraft['keptSteps']>[number],
-  materialIndex: string | undefined,
   field: string,
   message: string,
 ): boolean {
@@ -70,12 +66,7 @@ function showOnStep(
     step.kindControl.markAsTouched();
     return true;
   }
-  if (field === 'materials') {
-    step.problem.set(message);
-    return true;
-  }
-  const form = materialIndex === undefined ? step.fields() : step.materials()[Number(materialIndex)];
-  return form?.showError(field.replace(RULE, ''), message) ?? false;
+  return step.fields()?.showError(field.replace(RULE, ''), message) ?? false;
 }
 
 function plainMessage(field: string, message: string): string {

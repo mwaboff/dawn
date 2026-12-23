@@ -66,7 +66,6 @@ export function previewAction(action: AdminFeatureAction, complete: readonly boo
     buttons: buttons.map(({ text, orBefore }) => ({ text, orBefore })),
     notes: [
       group?.uses?.label,
-      action.usesMaxExpression && 'Limited uses, which players count themselves',
       group?.switch && 'On/off switch',
       group?.advantage && titleCase(group.advantage),
       group?.choiceOpen && 'Asks for the one-time choice',

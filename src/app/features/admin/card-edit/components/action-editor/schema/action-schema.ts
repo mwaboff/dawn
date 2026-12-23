@@ -20,7 +20,7 @@ const TYPE_OPTIONS = options({
 
 type Values = Record<string, unknown>;
 const canRunOut = (v: Values) => v['actionType'] !== 'PASSIVE';
-const isLimited = (v: Values) => canRunOut(v) && v['limit'] !== 'NONE';
+const isLimited = (v: Values) => canRunOut(v) && v['limit'] === 'NUMBER';
 const canEnd = (v: Values) => v['actionType'] !== 'PASSIVE' && v['actionType'] !== 'ONE_TIME_CHOICE';
 
 /** The fields of an action, apart from its steps. */
@@ -36,16 +36,8 @@ export function actionSchema(domains: readonly string[]): EntityFormSchema {
           enumField('limit', 'How often', options({
             NONE: 'No limit',
             NUMBER: 'A set number of times',
-            WORDS: 'It depends',
           }), { formOnly: true, showWhen: canRunOut }),
-          numberField('usesMax', 'Number of uses', {
-            required: true, min: 1, showWhen: v => canRunOut(v) && v['limit'] === 'NUMBER',
-          }),
-          textField('usesMaxExpression', 'Number of uses, in words', {
-            required: true,
-            showWhen: v => canRunOut(v) && v['limit'] === 'WORDS',
-            helpText: 'The sheet can\'t count these, so players keep track themselves.',
-          }),
+          numberField('usesMax', 'Number of uses', { required: true, min: 1, showWhen: isLimited }),
           enumField('resetCadence', 'Uses come back', options({
             ANY_REST: 'After any rest',
             SHORT_REST: 'After a short rest',

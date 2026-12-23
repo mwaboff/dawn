@@ -55,9 +55,9 @@ describe('ActionDraft', () => {
   });
 
   it('sends back what it has no field for', () => {
-    const action = { ...LANTERN, future: 'kept', steps: [{ ...spend, id: 90, damageScale: 'HALF', other: 1 }] };
+    const action = { ...LANTERN, future: 'kept', steps: [{ ...spend, id: 90, other: 1 }] };
     expect(draft(action as AdminFeatureAction).request()).toEqual({
-      ...LANTERN, future: 'kept', steps: [{ ...spend, damageScale: 'HALF', other: 1 }],
+      ...LANTERN, future: 'kept', steps: [{ ...spend, other: 1 }],
     });
   });
 
@@ -75,14 +75,6 @@ describe('ActionDraft', () => {
     fill(action.fields, { actionType: 'PASSIVE' });
     expect(shown(action.fields)).toEqual(['actionType', 'label', 'gateDomain', 'gateCount', 'vaultOnUse', 'requiresGm', 'trigger', 'expiresOn', 'notes']);
     expect(action.request().usesMax).toBeUndefined();
-  });
-
-  it('asks for a number or for words, never both', () => {
-    const action = draft();
-    fill(action.fields, { limit: 'WORDS', usesMaxExpression: 'as often as it rains' });
-
-    expect(action.request().usesMax).toBeUndefined();
-    expect(action.request().usesMaxExpression).toBe('as often as it rains');
   });
 
   it('keeps a domain that is no longer in the list', () => {
@@ -161,6 +153,16 @@ describe('StepDraft', () => {
     expect(step.request().damage).toBeUndefined();
   });
 
+  it('asks for a number or for words, never both', () => {
+    const step = new StepDraft(spend);
+    fill(step.fields()!, { amountKind: 'WORDS', amountExpression: 'any number' });
+    expect(step.request().amount).toBeUndefined();
+    expect(step.request().amountExpression).toBe('any number');
+
+    fill(step.fields()!, { amountKind: 'NUMBER' });
+    expect(step.request()).toEqual(spend);
+  });
+
   it('counts the dice by Proficiency when no number is given', () => {
     const step = new StepDraft({
       stepType: 'DAMAGE', rendersChip: true, roller: 'SELF', payer: 'TARGET', damage: { diceType: 'D6', diceCount: 2 },
@@ -184,33 +186,6 @@ describe('StepDraft', () => {
     const field = getAllFields(step.fields()!.schema).find(({ name }) => name === 'resource');
     expect(field).toMatchObject({ options: expect.arrayContaining([{ value: 'MOON_DUST', label: 'Moon Dust' }]) });
     expect(step.request().resource).toBe('MOON_DUST');
-  });
-
-  it('needs a material to craft something', () => {
-    const step = new StepDraft();
-    step.kindControl.setValue('CRAFT');
-    expect(step.validate()).toBe(false);
-    expect(step.problem()).toBe('Add at least one material.');
-
-    step.addMaterial();
-    fill(step.materials()[0], { text: 'lamp oil', amount: 2 });
-    expect(step.validate()).toBe(true);
-    expect(step.request().materials).toEqual([{ text: 'lamp oil', amount: 2 }]);
-
-    step.removeMaterial(step.materials()[0]);
-    expect(step.request().materials).toEqual([]);
-  });
-
-  it('does not wait for the materials of a step that no longer crafts', () => {
-    const step = new StepDraft();
-    step.kindControl.setValue('CRAFT');
-    step.addMaterial();
-    step.kindControl.setValue('NARRATIVE');
-    fill(step.fields()!, { text: 'It glows.' });
-
-    expect(step.validate()).toBe(true);
-    expect(step.complete()).toBe(true);
-    expect(step.request().materials).toBeUndefined();
   });
 });
 
