@@ -251,15 +251,19 @@ export class CharacterSheetBeta extends CharacterSheet {
    * What the rest starts from. Read from the optimistic computeds rather than the raw response, so a
    * pip toggled within the last 800ms counts.
    */
+  private readonly liveValues = computed(() => ({
+    view: this.characterSheet(),
+    raw: this.rawSheet(),
+    hitPointMarked: this.markedHp(),
+    stressMarked: this.markedStress(),
+    armorMarked: this.markedArmor(),
+    hopeHeld: this.markedHope(),
+    hopeCap: (this.characterSheet()?.hopeMax.modified ?? 0) + this.companionGrantedHopeSlots(),
+  }));
+
   readonly restState = computed(() =>
     toRestCharacterState({
-      view: this.characterSheet(),
-      raw: this.rawSheet(),
-      hitPointMarked: this.markedHp(),
-      stressMarked: this.markedStress(),
-      armorMarked: this.markedArmor(),
-      hopeHeld: this.markedHope(),
-      hopeCap: (this.characterSheet()?.hopeMax.modified ?? 0) + this.companionGrantedHopeSlots(),
+      ...this.liveValues(),
       focusHeld: this.markedFocus(),
       focusMax: this.focusMax(),
       favor: this.currentFavor(),
