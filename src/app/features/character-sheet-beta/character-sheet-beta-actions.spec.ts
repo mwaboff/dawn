@@ -321,6 +321,18 @@ describe('CharacterSheetBeta card actions', () => {
       expect(component.actionSheet()?.damageBonuses).toEqual([]);
     });
 
+    it('hides the controls on someone else’s sheet, but still counts their effects', () => {
+      const effect = action([roll('SPELLCAST'), adds('EVASION', 2), adds('DAMAGE_ROLL', 10)], { actionType: 'TOGGLE' });
+      open([effect], { evasion: 10, featureActionStates: [saved({ active: true })] }, 2);
+      expect(root().querySelector('.card-features')).not.toBeNull();
+
+      showCardActions(false);
+
+      expect(root().querySelector('.card-features')).toBeNull();
+      expect(stat('Evasion')).toBe('12');
+      expect(component.actionSheet()?.damageBonuses).toHaveLength(1);
+    });
+
     it('still counts passive bonuses and permanent choices', () => {
       const always = action([adds('EVASION', 2)], { id: 42, actionType: 'PASSIVE' });
       open([giftChoice, always], { evasion: 10, featureActionStates: [saved({ chosenOptions: ['calm', 'health'] })] });

@@ -251,8 +251,9 @@ export class CharacterSheet implements OnInit {
   readonly transformationTokens = computed(() => this.rawSheet()?.transformationTokens ?? null);
   readonly wolfFormActive = computed(() => this.rawSheet()?.wolfFormActive ?? false);
 
+  /** Read from the raw sheet, because the beta sheet's view depends on who is looking. */
   readonly isOwner = computed(() => {
-    const sheet = this.characterSheet();
+    const sheet = this.rawSheet();
     const user = this.authService.user();
     return sheet !== null && user !== null && sheet.ownerId === user.id;
   });

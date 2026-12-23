@@ -135,7 +135,10 @@ export class CharacterSheetBeta extends CharacterSheet {
    */
   private readonly diceRoller = inject(DiceRollerService);
 
-  /** When off, cards show nothing to press or count, and effects the player switched on are paused. */
+  /**
+   * When off, cards show nothing to press or count. On the viewer's own sheet that also pauses the
+   * effects they switched on. Someone else's sheet keeps its real numbers.
+   */
   readonly showCardActions = inject(PreferencesService).showCardActions;
 
   /** Class cards then their subclass cards, one combined "Class & Subclass" group -- ordering
@@ -182,7 +185,8 @@ export class CharacterSheetBeta extends CharacterSheet {
   private readonly cardBonuses = computed(() => {
     const raw = this.rawSheet();
     if (!raw) return [];
-    return cardBonuses(this.showCardActions() ? raw : withEffectsPaused(raw));
+    const areEffectsPaused = !this.showCardActions() && this.isOwner();
+    return cardBonuses(areEffectsPaused ? withEffectsPaused(raw) : raw);
   });
   readonly experiences = computed(() => experienceStats(this.characterSheet()?.experiences ?? [], this.cardBonuses()));
 
