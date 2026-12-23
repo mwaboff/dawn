@@ -5,6 +5,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { provideHttpClient } from '@angular/common/http';
 import { CampaignGmScreen } from './campaign-gm-screen';
 import { CampaignResponse } from '../../../shared/models/campaign-api.model';
+import { Fights } from '../../../shared/components/encounter-run/fights';
 import { AuthService } from '../../../core/services/auth.service';
 import { GmPanelGrid } from '../components/gm-panel-grid/gm-panel-grid';
 import { CAMPAIGN_GM_PANELS } from './campaign-panels';
@@ -215,6 +216,96 @@ describe('CampaignGmScreen', () => {
 
       expect(await answer).toBe(true);
       expect(el.querySelector('app-confirm-dialog')).toBeNull();
+    });
+
+    describe('and a fight', () => {
+      /** The page and the fight outlive each other, so any run will do. */
+      function failMark(): void {
+        const fights = TestBed.inject(Fights);
+        fights.add({
+          id: 5, encounterId: 1, startedById: 1, status: 'ACTIVE', startedAt: '', createdAt: '', lastModifiedAt: '',
+          adversaries: [{
+            id: 50, adversaryId: 1, hitPointsMarked: 0, hitPointMax: 6, stressMarked: 0, stressMax: 3, tokens: 0,
+            isDefeated: false, displayOrder: 0,
+          }],
+        });
+        fights.get(5).change(50, () => ({ hitPointsMarked: 2 }));
+      }
+
+      const answerMark = (status: number) =>
+        httpTesting.expectOne(r => r.url.includes('/adversaries/50')).flush('no', { status, statusText: 'Refused' });
+      const question = () => el.querySelector('app-confirm-dialog')?.textContent;
+
+      it('does not ask while a mark is still being saved', () => {
+        typeNotes();
+        failMark();
+
+        expect(component.canLeave()).toBe(true);
+        answerMark(500);
+      });
+
+      it('names the fight when a mark in it failed, and lets go of it when the GM leaves', async () => {
+        typeNotes();
+        failMark();
+        answerMark(500);
+
+        const answer = component.canLeave();
+        fixture.detectChanges();
+        expect(question()).toContain('changes in a fight');
+        expect(question()).not.toContain('notes');
+        component.onLeavingAnswered(true);
+
+        expect(await answer).toBe(true);
+        expect(component.canLeave()).toBe(true);
+      });
+
+      it('keeps the failed mark when the GM stays', async () => {
+        typeNotes();
+        failMark();
+        answerMark(500);
+        const answer = component.canLeave();
+        component.onLeavingAnswered(false);
+
+        expect(await answer).toBe(false);
+        expect(TestBed.inject(Fights).hasFailedChanges()).toBe(true);
+      });
+
+      it('names both in one question', () => {
+        vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('full'); });
+        typeNotes();
+        failMark();
+        answerMark(500);
+        component.canLeave();
+        fixture.detectChanges();
+
+        expect(question()).toContain('Your last notes');
+        expect(question()).toContain('changes in a fight');
+        expect(el.querySelectorAll('app-confirm-dialog')).toHaveLength(1);
+      });
+
+      it('answers an open question with "stay" when the GM tries to leave again', async () => {
+        typeNotes();
+        failMark();
+        answerMark(500);
+        const first = component.canLeave();
+        const second = component.canLeave();
+        component.onLeavingAnswered(true);
+
+        expect(await first).toBe(false);
+        expect(await second).toBe(true);
+      });
+
+      it('can also ask on a page that shows no campaign', () => {
+        setup();
+        failMark();
+        fixture.detectChanges();
+        httpTesting.expectOne(r => r.url.includes('/campaigns/1')).flush('no', { status: 500, statusText: 'Refused' });
+        answerMark(500);
+        component.canLeave();
+        fixture.detectChanges();
+
+        expect(question()).toContain('changes in a fight');
+      });
     });
 
     it('holds up closing the tab when the device could not keep a copy', () => {

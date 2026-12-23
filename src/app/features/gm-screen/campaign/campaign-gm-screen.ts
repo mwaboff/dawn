@@ -1,4 +1,4 @@
-import { Component, ChangeDetectionStrategy, OnInit, inject, signal, computed, effect, untracked } from '@angular/core';
+import { Component, ChangeDetectionStrategy, OnInit, inject, signal, computed, effect } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
 import { catchError, of } from 'rxjs';
@@ -13,9 +13,14 @@ import { GmScreenContext } from './gm-screen-context.service';
 import { GmNotes } from './gm-notes.service';
 import { CampaignCountdowns } from './campaign-countdowns.service';
 import { ConfirmDialog } from '../../../shared/components/confirm-dialog/confirm-dialog';
+import { Fights } from '../../../shared/components/encounter-run/fights';
 import { HoldsChanges } from '../../../core/guards/unsaved-changes.guard';
 import { FearCounterPanel } from './panels/fear-counter-panel/fear-counter-panel';
 import { isCampaignGameMaster } from '../../../shared/utils/campaign-access.utils';
+
+/** Unsaved notes normally stay on the device. This is for when it couldn't keep them. */
+const NOTES_WARNING = 'Your last notes are not saved yet, and this device could not keep a copy. They could be lost.';
+const FIGHT_WARNING = 'Some changes in a fight could not be saved. They will be lost.';
 
 @Component({
   selector: 'app-campaign-gm-screen',
@@ -34,24 +39,13 @@ export class CampaignGmScreen implements OnInit, HoldsChanges {
   private readonly authService = inject(AuthService);
   private readonly gmScreenContext = inject(GmScreenContext);
   private readonly gmNotes = inject(GmNotes);
+  private readonly fights = inject(Fights);
 
   readonly campaign = signal<CampaignResponse | null>(null);
   readonly loading = signal(true);
   readonly errorStatus = signal<number | null>(null);
   /** Set while the GM is asked whether to leave without saving. */
   readonly answerLeaving = signal<((leave: boolean) => void) | null>(null);
-
-  /**
-   * What leaving now could lose, or null when nothing would be. Whatever else needs a warning joins the
-   * text here, so that the GM is asked only once.
-   *
-   * Unsaved notes normally stay on the device. This is for when it couldn't keep them.
-   */
-  readonly leavingWarning = computed(() =>
-    this.gmNotes.wouldBeLost()
-      ? 'Your last notes are not saved yet, and this device could not keep a copy. They could be lost.'
-      : null,
-  );
 
   readonly canManage = computed(() =>
     isCampaignGameMaster(this.campaign(), this.authService.user()?.id) || this.authService.isAdmin(),
@@ -62,7 +56,7 @@ export class CampaignGmScreen implements OnInit, HoldsChanges {
   constructor() {
     effect(() => {
       // Nothing is left to lose, so go where the GM was heading.
-      if (this.leavingWarning() === null) untracked(() => this.onLeavingAnswered(true));
+      if (this.answerLeaving() && !this.leavingWarning()) this.onLeavingAnswered(true);
     });
   }
 
@@ -76,18 +70,32 @@ export class CampaignGmScreen implements OnInit, HoldsChanges {
     this.loadCampaign(id);
   }
 
+  /**
+   * What the GM would lose by leaving now, in one text so that they are asked only once. Empty if nothing.
+   *
+   * A method, because a `computed` wouldn't notice a fight that is opened later.
+   */
+  leavingWarning(): string {
+    return [
+      this.gmNotes.wouldBeLost() ? NOTES_WARNING : '',
+      this.fights.hasFailedChanges() ? FIGHT_WARNING : '',
+    ].filter(Boolean).join(' ');
+  }
+
   canLeave(): boolean | Promise<boolean> {
-    if (this.leavingWarning() === null) return true;
+    this.answerLeaving()?.(false);
+    if (!this.leavingWarning()) return true;
     return new Promise(resolve => this.answerLeaving.set(resolve));
   }
 
   onLeavingAnswered(leave: boolean): void {
+    if (leave) this.fights.giveUpFailedChanges();
     this.answerLeaving()?.(leave);
     this.answerLeaving.set(null);
   }
 
   onBeforeUnload(event: BeforeUnloadEvent): void {
-    if (this.leavingWarning() !== null) event.preventDefault();
+    if (this.leavingWarning()) event.preventDefault();
   }
 
   private loadCampaign(id: number): void {

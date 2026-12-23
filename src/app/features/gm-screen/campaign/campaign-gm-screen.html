@@ -40,17 +40,17 @@
     </app-gm-panel-grid>
 
     <app-dice-roller />
+  }
 
-    @if (answerLeaving()) {
-      <app-confirm-dialog
-        title="Leave without saving?"
-        [message]="leavingWarning() ?? ''"
-        confirmLabel="Leave"
-        cancelLabel="Stay"
-        surface="sheet"
-        (confirmed)="onLeavingAnswered(true)"
-        (cancelled)="onLeavingAnswered(false)"
-      />
-    }
+  @if (answerLeaving()) {
+    <app-confirm-dialog
+      title="Leave without saving?"
+      [message]="leavingWarning()"
+      confirmLabel="Leave"
+      cancelLabel="Stay"
+      surface="sheet"
+      (confirmed)="onLeavingAnswered(true)"
+      (cancelled)="onLeavingAnswered(false)"
+    />
   }
 </div>

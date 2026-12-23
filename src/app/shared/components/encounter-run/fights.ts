@@ -58,6 +58,11 @@ export class Fights {
     return this.all().some(fight => fight.hasFailedChanges());
   }
 
+  /** For a GM who leaves that page although something could not be saved. */
+  giveUpFailedChanges(): void {
+    this.all().forEach(fight => fight.giveUpFailedChanges());
+  }
+
   private all(): FightState[] {
     return [...this.fights.values()];
   }

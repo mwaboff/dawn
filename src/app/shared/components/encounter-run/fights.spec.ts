@@ -82,6 +82,20 @@ describe('Fights', () => {
     expect(fights.hasFailedChanges()).toBe(true);
   });
 
+  it('lets go of what failed in any fight, and of nothing else', () => {
+    fights.add(buildRun(6));
+    mark(5);
+    expectSave(5).flush('no', { status: 500, statusText: 'Server Error' });
+    mark(6);
+
+    fights.giveUpFailedChanges();
+
+    expect(fights.hasFailedChanges()).toBe(false);
+    expect(fights.get(5).run()?.adversaries[0].hitPointsMarked).toBe(0);
+    expect(fights.get(6).run()?.adversaries[0].hitPointsMarked).toBe(3);
+    expectSave(6).flush(buildRun(6, 3));
+  });
+
   it('lets the browser ask before the tab closes, only while a fight has something unsaved', () => {
     expect(closeTab()).toBe(false);
 
