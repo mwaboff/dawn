@@ -8,10 +8,7 @@ import { CompanionApiResponse } from '../../../../../shared/models/companion-api
 import { RestCharacterState, RestCompanionState, RestResourceChanges } from '../models/rest.model';
 import { resolveSpellcastTrait } from '../../../../character-sheet/utils/spellcast-trait.utils';
 
-/**
- * The live values a rest reads. Marked resources come from the sheet's optimistic computeds rather
- * than the raw response, so a pip toggled in the last 800ms is respected.
- */
+/** The live values a rest reads. */
 export interface RestStateSources {
   readonly view: CharacterSheetView | null;
   readonly raw: CharacterSheetResponse | null;

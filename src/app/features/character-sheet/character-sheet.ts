@@ -564,76 +564,50 @@ export class CharacterSheet implements OnInit {
     const newFocus = focusBefore - 1;
     const activeStance = this.knownMartialStances().find(s => s.id === stanceId) ?? null;
 
-    this.hfActionInFlight.set(true);
-
-    this.save(
+    this.savePanelAction(
       { activeMartialStanceId: stanceId, activeMartialStance: activeStance ?? undefined, focusMarked: newFocus },
       { activeMartialStanceId: stanceId, focusMarked: newFocus },
-    ).subscribe({
-      next: () => this.hfActionInFlight.set(false),
-      error: () => this.hfActionInFlight.set(false),
-    });
+    );
   }
 
   onClearMartialStance(): void {
     const raw = this.rawSheet();
     if (!raw || !this.isOwner() || this.hfActionInFlight()) return;
 
-    this.hfActionInFlight.set(true);
-
-    this.save(
+    this.savePanelAction(
       { activeMartialStanceId: undefined, activeMartialStance: undefined },
       { clearActiveMartialStance: true },
-    ).subscribe({
-      next: () => this.hfActionInFlight.set(false),
-      error: () => this.hfActionInFlight.set(false),
-    });
+    );
   }
 
   onTransformationTokensChange(newTokens: number): void {
     const raw = this.rawSheet();
     if (!raw || !this.isOwner() || this.hfActionInFlight()) return;
 
-    this.hfActionInFlight.set(true);
-
-    this.save({ transformationTokens: newTokens }).subscribe({
-      next: () => this.hfActionInFlight.set(false),
-      error: () => this.hfActionInFlight.set(false),
-    });
+    this.savePanelAction({ transformationTokens: newTokens });
   }
 
   onWolfFormToggle(active: boolean): void {
     const raw = this.rawSheet();
     if (!raw || !this.isOwner() || this.hfActionInFlight()) return;
 
-    this.hfActionInFlight.set(true);
-
-    this.save({ wolfFormActive: active }).subscribe({
-      next: () => this.hfActionInFlight.set(false),
-      error: () => this.hfActionInFlight.set(false),
-    });
+    this.savePanelAction({ wolfFormActive: active });
   }
 
   /**
    * Handles both "Choose a transformation" and "Change" -- per "A PC can have only one
    * transformation," a selection always replaces the single FK, it never appends to a
-   * collection. Guarded by `hfActionInFlight` and mirrors the optimistic-update/rollback shape of
-   * `onWolfFormToggle` above.
+   * collection.
    */
   onTransformationSelected(cardId: number): void {
     const raw = this.rawSheet();
     if (!raw || !this.isOwner() || this.hfActionInFlight()) return;
     if (raw.transformationCardId === cardId) return;
 
-    this.hfActionInFlight.set(true);
-
-    this.save(
+    this.savePanelAction(
       { transformationCardId: cardId, transformationCard: undefined },
       { transformationCardId: cardId },
-    ).subscribe({
-      next: () => this.hfActionInFlight.set(false),
-      error: () => this.hfActionInFlight.set(false),
-    });
+    );
   }
 
   onTransformationRemoved(): void {
@@ -641,15 +615,18 @@ export class CharacterSheet implements OnInit {
     if (!raw || !this.isOwner() || this.hfActionInFlight()) return;
     if (raw.transformationCardId == null) return;
 
-    this.hfActionInFlight.set(true);
-
-    this.save(
+    this.savePanelAction(
       { transformationCardId: undefined, transformationCard: undefined },
       { clearTransformationCard: true },
-    ).subscribe({
-      next: () => this.hfActionInFlight.set(false),
-      error: () => this.hfActionInFlight.set(false),
-    });
+    );
+  }
+
+  /** Saves a stance or transformation change, with the panel controls disabled until it settles. */
+  private savePanelAction(values: SheetValues, request?: UpdateCharacterSheetRequest): void {
+    this.hfActionInFlight.set(true);
+    this.save(values, request)
+      .pipe(catchError(() => EMPTY), finalize(() => this.hfActionInFlight.set(false)))
+      .subscribe();
   }
 
   formatModifier(value: number): string {

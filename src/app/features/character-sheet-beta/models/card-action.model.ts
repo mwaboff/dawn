@@ -182,7 +182,7 @@ export interface ActionPress {
 }
 
 /** What a press still has to ask: which benefits, how many, which weapon, or whether a Hit Point may be marked. */
-export type PressQuestion = 'benefits' | 'amount' | 'attack' | 'hitPoint';
+export type PressQuestionKind = 'benefits' | 'amount' | 'attack' | 'hitPoint';
 
 /** Absolute values for the sheet's PUT, holding only what changed. */
 export type SheetUpdate = Pick<
