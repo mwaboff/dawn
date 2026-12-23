@@ -11,18 +11,22 @@
 /* `app-modifier-indicator` renders `role="button"`/`tabindex` of its own (for keyboard access to
    its hover tooltip, not real click behavior), so it stays a DOM sibling of `.trait-badge__roll`
    rather than a child -- nesting it inside a real <button> would be invalid interactive-content
-   nesting. It's positioned absolutely over the roll button's corner; that corner pixel is the
-   only part of the tile that doesn't trigger a roll, which matches its pre-existing behavior. */
-.trait-badge__indicator { position: absolute; top: 3px; left: 5px; font-size: .75rem; line-height: 1; }
+   nesting. It's positioned absolutely over the roll button, right after the number it explains, as
+   on the rest of the sheet. That small spot is the only part of the tile that doesn't trigger a
+   roll, so it doesn't reach over the number. The button must stay unpositioned, or it covers the
+   indicator. A z-index here instead would trap the open box under the next tile's indicator.
+   `top` and `left` follow the padding and font sizes of `.trait-badge__roll`; change them together. */
+.trait-badge__indicator { position: absolute; top: calc(var(--space-3) + 1.8rem); left: calc(50% + .85rem); font-size: .8rem; line-height: 1; --mod-indicator-area: -5px -10px -5px 0; }
 /* Border is `--color-accent-a75`, not the fainter `--cb`/`--color-secondary-border` used elsewhere
    in this file for decorative hairlines -- WCAG 1.4.11 needs 3:1 for a non-text UI boundary, and
    `--cb` (.2 alpha) measures ~1.46:1 against this background. `-a75` measures ~4.7-5:1, so the
    whole tile reads as clickable at rest, not just on hover. */
-.trait-badge__roll { display: flex; flex-direction: column; align-items: center; width: 100%; gap: .15rem; padding: var(--space-3) var(--space-1) .35rem; border: 1px solid var(--color-accent-a75); border-radius: 4px; background: color-mix(in srgb, var(--color-accent) 5%, transparent); font: inherit; cursor: pointer; position: relative; transition: background-color .12s, border-color .12s; }
+.trait-badge__roll { display: flex; flex-direction: column; align-items: center; width: 100%; gap: .15rem; padding: var(--space-3) var(--space-1) .35rem; border: 1px solid var(--color-accent-a75); border-radius: 4px; background: color-mix(in srgb, var(--color-accent) 5%, transparent); font: inherit; cursor: pointer; transition: background-color .12s, border-color .12s; }
 .trait-badge__roll:hover { background: color-mix(in srgb, var(--color-accent) 12%, transparent); border-color: var(--color-accent); }
 .trait-badge__roll:active { background: var(--cb); }
 .trait-badge__modifier { font-size: 1.4rem; font-weight: 700; color: var(--cp); line-height: 1; }
 .trait-badge__modifier--modified { color: var(--ca); }
-.trait-badge__marked-dot { position: absolute; top: 3px; right: 5px; font-size: .75rem; color: var(--ca); }
+/* A tick, not a dot: a second small gold shape would look like the diamond of the tile beside it. */
+.trait-badge__marked { position: absolute; top: 4px; right: 6px; font-size: .75rem; line-height: 1; color: var(--color-parchment-a70); }
 .trait-badge__subskills { display: flex; gap: .25rem; margin-top: .15rem; }
 .trait-badge__subskill { font-family: var(--fb); font-size: .75rem; color: rgba(245,230,211,.65); text-transform: lowercase; }

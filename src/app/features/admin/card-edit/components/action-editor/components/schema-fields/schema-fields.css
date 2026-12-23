@@ -1,0 +1,22 @@
+.extra {
+  margin-top: var(--space-3);
+}
+
+.extra[open] {
+  margin-bottom: var(--space-7);
+}
+
+.extra__title {
+  width: fit-content;
+  padding: var(--space-2) 0;
+  color: var(--color-accent);
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
+.extra__hint {
+  margin: 0 0 var(--space-5);
+  color: var(--color-parchment-a70);
+  font-size: var(--text-sm);
+}

@@ -36,6 +36,21 @@ class TestHost {
 })
 class AutofocusHost {}
 
+@Component({
+  template: `
+    <div class="host-panel" appModalFocus>
+      <input type="radio" name="size" class="small" />
+      <input type="radio" name="size" class="medium" [checked]="mediumChosen()" />
+      <input type="radio" name="size" class="large" />
+      <button class="last-btn">Last</button>
+    </div>
+  `,
+  imports: [ModalFocusDirective],
+})
+class RadioHost {
+  readonly mediumChosen = signal(true);
+}
+
 describe('ModalFocusDirective', () => {
   let fixture: ComponentFixture<TestHost>;
   let host: TestHost;
@@ -231,5 +246,48 @@ describe('ModalFocusDirective with [autofocus]', () => {
     fixture.detectChanges();
 
     expect(document.activeElement).toBe(autofocusBtn);
+  });
+});
+
+describe('ModalFocusDirective with a radio group', () => {
+  function open(mediumChosen = true): HTMLElement {
+    const fixture = TestBed.createComponent(RadioHost);
+    fixture.componentInstance.mediumChosen.set(mediumChosen);
+    fixture.detectChanges();
+    return fixture.nativeElement.querySelector('.host-panel');
+  }
+
+  function pressTab(panel: HTMLElement, shiftKey = false): void {
+    panel.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', shiftKey, bubbles: true, cancelable: true }));
+  }
+
+  it('focuses the chosen radio on open, not the first one', () => {
+    const panel = open();
+
+    expect(document.activeElement).toBe(panel.querySelector('.medium'));
+  });
+
+  it('focuses the first radio on open when none is chosen', () => {
+    const panel = open(false);
+
+    expect(document.activeElement).toBe(panel.querySelector('.small'));
+  });
+
+  it('wraps Shift+Tab from the chosen radio to the last element', () => {
+    const panel = open();
+    panel.querySelector<HTMLElement>('.medium')!.focus();
+
+    pressTab(panel, true);
+
+    expect(document.activeElement).toBe(panel.querySelector('.last-btn'));
+  });
+
+  it('wraps Tab from the last element to the chosen radio', () => {
+    const panel = open();
+    panel.querySelector<HTMLElement>('.last-btn')!.focus();
+
+    pressTab(panel);
+
+    expect(document.activeElement).toBe(panel.querySelector('.medium'));
   });
 });

@@ -1,4 +1,5 @@
 import { DiceRollFn, rollFocusRefresh } from '../../../../character-sheet/utils/focus-refresh.utils';
+import { takeBreak } from '../../../utils/actions/action-breaks.utils';
 import {
   CreatureComfortChoices,
   RestCharacterState,
@@ -64,7 +65,7 @@ const RESOLVERS: Readonly<Record<RestMoveId, RestMoveResolver>> = {
         state,
         title,
         noChange: true,
-        detail: `${prefix}cleared up to ${amount} of an ally’s marked HP — nothing changed here`,
+        detail: `${prefix}cleared up to ${amount} of an ally’s marked HP, and nothing changed here`,
       };
     }
     const { next, cleared } = clearMarked(state.hitPointMarked, amount);
@@ -98,7 +99,7 @@ const RESOLVERS: Readonly<Record<RestMoveId, RestMoveResolver>> = {
         state,
         title,
         noChange: true,
-        detail: `${prefix}cleared up to ${amount} of an ally’s Armor Slots — nothing changed here`,
+        detail: `${prefix}cleared up to ${amount} of an ally’s Armor Slots, and nothing changed here`,
       };
     }
     const { next, cleared } = clearMarked(state.armorMarked, amount);
@@ -113,7 +114,7 @@ const RESOLVERS: Readonly<Record<RestMoveId, RestMoveResolver>> = {
   tendToAllWounds: (state, selection) => {
     const title = 'Tend to All Wounds';
     if (selection.target === 'ally') {
-      return { state, title, noChange: true, detail: 'cleared all of an ally’s Hit Points — nothing changed here' };
+      return { state, title, noChange: true, detail: 'cleared all of an ally’s Hit Points, and nothing changed here' };
     }
     const cleared = state.hitPointMarked;
     return {
@@ -140,7 +141,7 @@ const RESOLVERS: Readonly<Record<RestMoveId, RestMoveResolver>> = {
   repairAllArmor: (state, selection) => {
     const title = 'Repair All Armor';
     if (selection.target === 'ally') {
-      return { state, title, noChange: true, detail: 'cleared all of an ally’s Armor Slots — nothing changed here' };
+      return { state, title, noChange: true, detail: 'cleared all of an ally’s Armor Slots, and nothing changed here' };
     }
     const cleared = state.armorMarked;
     return {
@@ -157,7 +158,7 @@ const RESOLVERS: Readonly<Record<RestMoveId, RestMoveResolver>> = {
     const detail =
       gained === 0
         ? `you were already at your cap of ${state.hopeCap} Hope, so you gained none${how}`
-        : `gained ${gained} Hope${how} — Hope is now ${next} of ${state.hopeCap}`;
+        : `gained ${gained} Hope${how}, so Hope is now ${next} of ${state.hopeCap}`;
     return { state: { ...state, hopeHeld: next }, title: 'Prepare', noChange: gained === 0, detail };
   },
 
@@ -165,7 +166,7 @@ const RESOLVERS: Readonly<Record<RestMoveId, RestMoveResolver>> = {
     state,
     title: 'Work on a Project',
     noChange: true,
-    detail: 'you spent the downtime on your project — nothing on the sheet changed',
+    detail: 'you spent the downtime on your project, and nothing on the sheet changed',
   }),
 
   showTribute: state => {
@@ -184,7 +185,7 @@ const RESOLVERS: Readonly<Record<RestMoveId, RestMoveResolver>> = {
     const detail =
       gained === 0
         ? `your Spellcast trait is ${state.spellcastTrait}${named}, so you gained no Favor`
-        : `gained ${gained} Favor${named} — Favor is now ${next}`;
+        : `gained ${gained} Favor${named}, so Favor is now ${next}`;
     return { state: { ...state, favor: next }, title, noChange: gained === 0, detail };
   },
 
@@ -196,7 +197,7 @@ const RESOLVERS: Readonly<Record<RestMoveId, RestMoveResolver>> = {
       noChange: result.focus === state.focusHeld,
       detail:
         `cleared your Focus, rolled ${result.rolled.join(', ')} on ${result.rolled.length}d6 ` +
-        `and took the highest — Focus is now ${result.focus}`,
+        `and took the highest, so Focus is now ${result.focus}`,
     };
   },
 };
@@ -264,8 +265,6 @@ export function applyRestMoves(
   summary.push(...comforted.lines);
 
   // Automatic bookkeeping: not downtime moves, they just happen when the rest ends.
-  // Expiring conditions and per-rest feature-use refreshes belong here when those are modelled;
-  // both are deliberately unbuilt today, and `moveKey: null` is already the shape they need.
   if (current.wolfFormActive) {
     current = { ...current, wolfFormActive: false };
     summary.push({
@@ -276,12 +275,26 @@ export function applyRestMoves(
     });
   }
 
+  const cards = takeBreak(restType, state.cards);
+  summary.push(...cards.summary.map(line => ({ ...line, moveKey: null })));
+
   const changes = toChanges(current);
   const before = toChanges(state);
   const companionChanges = toCompanionChanges(state.companions, current.companions);
   const unchanged =
     companionChanges.length === 0 &&
+    Object.keys(cards.update).length === 0 &&
     (Object.keys(changes) as (keyof RestResourceChanges)[]).every(key => changes[key] === before[key]);
 
-  return { restType, nextState: current, changes, previous: before, companionChanges, summary, unchanged };
+  return {
+    restType,
+    nextState: current,
+    changes,
+    previous: before,
+    companionChanges,
+    cardUpdate: cards.update,
+    summary,
+    stillActive: cards.stillActive,
+    unchanged,
+  };
 }

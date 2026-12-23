@@ -1,0 +1,25 @@
+@for (section of form().sections(); track section.title) {
+  @if (section.collapsed) {
+    <details class="extra" [open]="form().openSections().has(section.title)" (toggle)="onToggle(section.title, $event)">
+      <summary class="extra__title">{{ section.title }}</summary>
+      <p class="extra__hint">{{ section.hint }}</p>
+      <ng-container [ngTemplateOutlet]="grid" [ngTemplateOutletContext]="{ $implicit: section.fields }" />
+    </details>
+  } @else {
+    <ng-container [ngTemplateOutlet]="grid" [ngTemplateOutletContext]="{ $implicit: section.fields }" />
+  }
+}
+
+<ng-template #grid let-fields>
+  <div class="form-grid">
+    @for (field of asFields(fields); track field.name) {
+      <app-entity-form-field
+        [class.form-field--full]="field.column === 'full'"
+        [field]="field"
+        [control]="form().control(field)"
+        [submitted]="form().submitted()"
+        [idPrefix]="idPrefix()"
+      />
+    }
+  </div>
+</ng-template>

@@ -178,7 +178,9 @@
 .entity-card__chevron { flex-shrink: 0; font-size: 1.15rem; line-height: 1; color: var(--color-card-ink-faint); transition: transform .2s; }
 .entity-card__chevron--open { transform: rotate(180deg); }
 
-.entity-card__clip { position: relative; overflow: hidden; max-height: 15rem; }
+/* Never animated, because the card is measured right after it closes. With reduced motion the site
+   gives every element a very short transition, and the old height would be measured. */
+.entity-card__clip { position: relative; overflow: hidden; max-height: 15rem; transition: none; }
 .entity-card__clip--expanded { max-height: 32rem; overflow-y: auto; }
 
 .entity-card__body { container-type: inline-size; display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-5) var(--space-7); color: var(--color-card-ink-soft); font-family: var(--font-body); font-size: var(--text-sm); line-height: 1.55; }
@@ -305,4 +307,3 @@
   --color-parchment-a25: var(--color-card-ink-soft);
 }
 
-@media (prefers-reduced-motion: reduce) { .entity-card__chevron { transition: none; } }

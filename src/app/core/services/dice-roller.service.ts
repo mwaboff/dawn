@@ -95,6 +95,13 @@ export class DiceRollerService {
     this.open();
   }
 
+  /** Rolls now and shows it in the tray, for a caller that needs the total right away. */
+  rollInTray(request: RollRequest): RollResult {
+    const result = this.roll(request);
+    this.externalTrigger({ ...request, autoRoll: false });
+    return result;
+  }
+
   consumePendingRequest(): RollRequest | null {
     const r = this.pendingRequest();
     this.pendingRequest.set(null);
