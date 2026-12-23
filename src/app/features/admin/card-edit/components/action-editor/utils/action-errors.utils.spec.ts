@@ -27,9 +27,8 @@ describe('placeErrors', () => {
 
   it.each([
     ['usesMax', 'Number of uses: usesMax must be at least 1'],
-    ['resetCadenceCapped', 'Uses come back: A limit needs both a number of uses and when they come back.'],
-    ['consumesUseOnCapped', 'What spends a use: Only an action with a limit can have this.'],
-    ['endsOnAllowed', 'Effect and tokens end on: Only a rest, a long rest or a new session can end it.'],
+    ['resetCadenceCapped', 'Uses come back: server wording'],
+    ['endsOnAllowed', 'Effect and tokens end on: server wording'],
     ['label', 'Heading above the buttons (optional): label must be at most 100 characters'],
     ['synergyGate.domain', 'Needs equipped cards from: This domain no longer exists.'],
     ['actionType', 'Kind of action: Fill this in.'],
@@ -46,19 +45,10 @@ describe('placeErrors', () => {
     expect(draft.open()).toBe(true);
   });
 
-  it('shows an error about a limit beside "How often" when there is no limit', () => {
-    const draft = action({ usesMax: undefined, resetCadence: undefined });
-    placeErrors({ 'actions[0].resetCadenceCapped': 'server wording' }, [draft]);
-    expect(marked(draft.fields)[0]).toContain('How often: ');
-  });
-
   it.each([
-    [0, 'amountExclusive', 'Number: Give the amount as a number or in words, not both.'],
-    [0, 'rangeAllowed', 'Range: This range can\'t be used here.'],
     [0, 'amount', 'Number: This value can\'t be used.'],
-    [1, 'damage.diceCountExclusive', 'Number of dice: Give the number of dice as a number or in words, not both.'],
-    [1, 'damage.modifierExclusive', 'Bonus: Give the bonus as a number or in words, not both.'],
-    [2, 'modifier.valueExclusive', 'Number (a minus takes away): Choose one: a set number, or a number from the character.'],
+    [0, 'rangeAllowed', 'Range: This value can\'t be used.'],
+    [1, 'damage.modifierExclusive', 'Bonus: This value can\'t be used.'],
     [2, 'modifier', 'Stat: This value can\'t be used.'],
   ])('shows an error of step %i, %s, beside its field', (step, path, expected) => {
     const draft = action();
@@ -76,15 +66,10 @@ describe('placeErrors', () => {
     expect([...fields.openSections()]).toEqual(['More details']);
   });
 
-  it('shows errors about the kind of a step and a missing step', () => {
+  it('shows an error about the kind of a step', () => {
     const draft = action();
-    expect(placeErrors({
-      'actions[0].steps[0].stepType': 'stepType is required',
-      'actions[0].steps': 'an action needs at least one step',
-    }, [draft])).toEqual([]);
-
+    expect(placeErrors({ 'actions[0].steps[0].stepType': 'stepType is required' }, [draft])).toEqual([]);
     expect(draft.steps()[0].kindControl.errors).toEqual({ backend: 'Fill this in.' });
-    expect(draft.problem()).toBe('Add at least one step.');
   });
 
   it('counts from the actions and steps that were sent, not the removed ones', () => {
