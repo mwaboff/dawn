@@ -39,7 +39,7 @@ export class SaveQueue {
     });
   }
 
-  /** For a press on a card. */
+  /** For a press on a card, a rest or a new session, which all start from the values on screen. */
   addPress<T>(request$: Observable<T>): Observable<T> {
     return new Observable(caller => {
       this.openPresses.add(caller);

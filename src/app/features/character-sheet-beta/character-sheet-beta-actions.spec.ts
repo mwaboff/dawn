@@ -93,6 +93,17 @@ describe('CharacterSheetBeta card actions', () => {
     fixture.detectChanges();
   }
 
+  /** Leaves every request unanswered until the test settles it. */
+  function holdAnswers(): Subject<unknown>[] {
+    const answers: Subject<unknown>[] = [];
+    answer = () => {
+      const held = new Subject<unknown>();
+      answers.push(held);
+      return held;
+    };
+    return answers;
+  }
+
   /** Waits until a request without an answer counts as failed. The server has `savedMeanwhile` by then. */
   function loseAnswer(savedMeanwhile: Partial<CharacterSheetResponse>): void {
     const before = service.getCharacterSheet.getMockImplementation() as () => Observable<CharacterSheetResponse>;
@@ -234,17 +245,6 @@ describe('CharacterSheetBeta card actions', () => {
 
   describe('saving', () => {
     const cost = [action([spend('HOPE')])];
-
-    /** Leaves every request unanswered until the test settles it. */
-    function holdAnswers(): Subject<unknown>[] {
-      const answers: Subject<unknown>[] = [];
-      answer = () => {
-        const held = new Subject<unknown>();
-        answers.push(held);
-        return held;
-      };
-      return answers;
-    }
 
     it('sends a second press once the first one is saved', () => {
       open(cost);
@@ -436,6 +436,30 @@ describe('CharacterSheetBeta card actions', () => {
       expect(root().querySelector('[role=switch]')?.getAttribute('aria-checked')).toBe('false');
     });
 
+    it('fails with a card press it was waiting for, so the cost of that press isn’t saved', () => {
+      open([limited]);
+      const answers = holdAnswers();
+      press('Spend 1 Hope');
+      press('Rest');
+      root().querySelector<HTMLButtonElement>('.rest-plate')!.click();
+      fixture.detectChanges();
+      root().querySelector<HTMLButtonElement>('[aria-label="Add Prepare"]')!.click();
+      press('Take the rest');
+
+      answers[0].error(new Error('fail'));
+      fixture.detectChanges();
+
+      expect(sent).toHaveLength(1);
+      expect(root().querySelector('.rest-body__error')).not.toBeNull();
+      expect(component.markedHope()).toBe(4);
+      expect(root().querySelector('[role=switch]')?.getAttribute('aria-checked')).toBe('false');
+      answer = () => of({});
+
+      press('Take the rest');
+
+      expect(sent[1]).toEqual({ hopeMarked: 5 });
+    });
+
     it('starts again from the saved sheet when it got no answer', () => {
       open([limited], { ...spent, transformationEnabled: true, wolfFormActive: true });
       answer = () => NEVER;
@@ -553,6 +577,21 @@ describe('CharacterSheetBeta card actions', () => {
 
       loseAnswer({ featureActionStates: [] });
 
+      expect(dialog()?.textContent).toContain('Nothing on your sheet needs to change.');
+    });
+
+    it('fails with a card press it was waiting for', () => {
+      open([limited]);
+      const answers = holdAnswers();
+      press('Spend 1 Hope');
+      press('New session');
+      press('Update sheet');
+
+      answers[0].error(new Error('fail'));
+      fixture.detectChanges();
+
+      expect(sent).toHaveLength(1);
+      expect(component.markedHope()).toBe(4);
       expect(dialog()?.textContent).toContain('Nothing on your sheet needs to change.');
     });
 

@@ -402,7 +402,7 @@ export class CharacterSheetBeta extends CharacterSheet {
     this.hfActionInFlight.set(true);
     this.restApply.set(null);
 
-    this.save(shownValues(raw, request), request).subscribe({
+    this.save(shownValues(raw, request), request, request$ => this.saveQueue.addPress(request$)).subscribe({
       next: () => {
         this.saveRestCompanions(outcome);
         this.hfActionInFlight.set(false);
@@ -469,7 +469,11 @@ export class CharacterSheetBeta extends CharacterSheet {
     const dice = rollPrayerDice ? { prayerDice: this.rollNewPrayerDice() } : {};
     this.newSessionSaved.set('');
     this.newSessionStatus.set('saving');
-    this.save({ ...shownValues(raw, update), ...dice }, { ...update, ...dice }).subscribe({
+    this.save(
+      { ...shownValues(raw, update), ...dice },
+      { ...update, ...dice },
+      request$ => this.saveQueue.addPress(request$),
+    ).subscribe({
       next: () => {
         this.newSessionStatus.set(null);
         this.newSessionSaved.set('Sheet updated.');

@@ -170,7 +170,7 @@ describe('RestModal', () => {
     fixture.detectChanges();
 
     expect(fixture.nativeElement.querySelector('[role="alert"]').textContent).toContain(
-      'Check your sheet, then try again.',
+      'The rest may not have saved. Check your sheet before you try again.',
     );
   });
 

@@ -673,6 +673,7 @@ describe('CharacterSheetBeta', () => {
 
     function sheetService() {
       return TestBed.inject(CharacterSheetService) as unknown as {
+        getCharacterSheet: ReturnType<typeof vi.fn>;
         updateCharacterSheet: ReturnType<typeof vi.fn>;
       };
     }
@@ -923,6 +924,7 @@ describe('CharacterSheetBeta', () => {
       component.onRestSubmitted(OUTCOME);
       save$.next(mockResponse);
       save$.complete();
+      sheetService().getCharacterSheet.mockReturnValue(of({ ...mockResponse, hitPointMarked: 3 }));
 
       rest$.error(new Error('nope'));
 
