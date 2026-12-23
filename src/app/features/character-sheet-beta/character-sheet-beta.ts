@@ -77,8 +77,9 @@ interface DomainCardEntry {
  * on domain cards, and the bonuses those cards give.
  *
  * The six hand-inlined `expandable-card` blocks become four collapsible `EntityCard` grids -- class
- * and subclass share a group, as do ancestry and community; the four Hope & Fear panels swap for their beta siblings;
- * the inventory manager and the Equipped Armor panel stay classic, deferred to a later rework.
+ * and subclass share a group, as do ancestry and community; the four Hope & Fear panels and the
+ * inventory manager swap for their beta siblings; the Equipped Armor panel stays classic, deferred
+ * to a later rework.
  * Equipped Weapons keeps its classic card markup too, except the damage and trait, which are
  * buttons that roll (see `WeaponRolls`) -- inventory/catalogue weapon rows are still deferred.
  */
