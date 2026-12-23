@@ -54,7 +54,8 @@ describe('Fights', () => {
     http = TestBed.inject(HttpTestingController);
     fights = TestBed.inject(Fights);
     TestBed.tick();
-    fights.add(buildRun(5));
+    fights.get(5).load();
+    http.expectOne(`${runsUrl}/5`).flush(buildRun(5));
   });
 
   afterEach(() => http.verify());

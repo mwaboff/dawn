@@ -26,6 +26,7 @@ export const encounterBuilderMatcher: UrlMatcher = segments => {
 export const encounterBuilderTitle: ResolveFn<string> = route =>
   route.paramMap.has('id') ? 'Edit Encounter' : 'Build an Encounter';
 
+/** Add the run's id as the query parameter `fight` to open that fight. Without it, this offers to start one. */
 export function encounterRunPath(id: number): string {
   return `/encounters/${id}/run`;
 }

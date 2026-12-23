@@ -1,8 +1,8 @@
 @if (activeRun(); as active) {
   <div class="eb__run-head">
     <p class="eb__run-title" #runHeading tabindex="-1">
-      <span class="eb__run-label">Running</span>
-      <span class="eb__run-name">{{ active.encounterName }}</span>
+      <span class="eb__run-label">Fight</span>
+      <span class="eb__run-name">{{ fightName(active) }}</span>
     </p>
     <div class="eb__run-actions">
       <button type="button" class="btn btn--secondary btn--sm" (click)="onBackToList()">
@@ -12,13 +12,11 @@
   </div>
 
   <app-encounter-run-view
-    [runId]="active.runId"
-    [title]="active.encounterName"
-    [editHref]="encounterEditPath(active.encounterId)"
+    [runId]="active.id"
+    [editHref]="editHref()"
     density="compact"
     [showHeader]="false"
-    (completed)="onRunEnded()"
-    (encounterDeleted)="onRunEnded()"
+    (otherFightOpened)="openFight($event)"
   />
 } @else {
   @if (loading()) {
