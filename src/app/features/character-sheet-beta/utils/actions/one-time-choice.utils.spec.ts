@@ -4,8 +4,8 @@ import {
   benefitQuestion,
   benefitsUpdate,
   choiceButtonText,
+  chosenBenefitsText,
   chosenBonuses,
-  chosenText,
   hasOpenChoice,
   withOnlyChoices,
 } from './one-time-choice.utils';
@@ -53,15 +53,15 @@ describe('benefitQuestion', () => {
   });
 });
 
-describe('chosenText', () => {
+describe('chosenBenefitsText', () => {
   it('is null while the choice is open', () => {
-    expect(chosenText(studyChoice, questionFor(studyChoice))).toBeNull();
+    expect(chosenBenefitsText(studyChoice, questionFor(studyChoice))).toBeNull();
   });
 
   it('names the Experiences', () => {
     const question = questionFor(studyChoice, { chosenOptions: ['broad'], experienceIds: [11, 12] });
 
-    expect(chosenText(studyChoice, question)).toBe('+2 to Sailor and Night Watch');
+    expect(chosenBenefitsText(studyChoice, question)).toBe('+2 to Sailor and Night Watch');
   });
 });
 
@@ -74,7 +74,7 @@ describe('a choice whose Experience is gone', () => {
     const values = { chosenOptions: options, experienceIds: left };
     const question = questionFor(studyChoice, values);
 
-    expect(chosenText(studyChoice, question)).toBe(text);
+    expect(chosenBenefitsText(studyChoice, question)).toBe(text);
     expect(choiceButtonText(studyChoice, question)).toBe('Choose an Experience…');
     expect(hasOpenChoice(withSaved(studyChoice, values))).toBe(true);
     expect(chosenBonuses([withSaved(studyChoice, values)]).filter(({ experienceId }) => experienceId !== undefined))

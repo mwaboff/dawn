@@ -1,0 +1,6 @@
+/* Shared by the beta sheet's dialogs via `styleUrls`, so that they can't drift apart. */
+
+/* The sheet sets its display face on everything inside it. Dialogs read as text. */
+:host { font-family: var(--font-body); }
+
+.dialog-btn { min-height: 2.75rem; }

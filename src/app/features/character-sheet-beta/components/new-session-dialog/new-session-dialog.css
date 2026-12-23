@@ -1,6 +1,3 @@
-/* The sheet sets its display face on everything inside it. Dialogs read as text. */
-:host { font-family: var(--font-body); }
-
 .new-session {
   display: flex;
   flex-direction: column;
@@ -39,5 +36,3 @@
   border-left: 2px solid var(--color-error-text-on-dark);
   color: var(--color-error-text-on-dark);
 }
-
-.dialog-btn { min-height: 2.75rem; }

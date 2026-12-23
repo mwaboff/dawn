@@ -27,7 +27,7 @@ let nextPickerId = 0;
   selector: 'app-amount-picker',
   imports: [ModalShell],
   templateUrl: './amount-picker.html',
-  styleUrl: './amount-picker.css',
+  styleUrls: ['../beta-dialog.css', './amount-picker.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
     '(keydown.enter)': 'onEnter($event)',

@@ -32,7 +32,7 @@ export interface NewSessionChoice {
   selector: 'app-new-session-dialog',
   imports: [BreakSummary, ModalShell],
   templateUrl: './new-session-dialog.html',
-  styleUrl: './new-session-dialog.css',
+  styleUrls: ['../beta-dialog.css', './new-session-dialog.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
   hostDirectives: [SinglePress],
 })

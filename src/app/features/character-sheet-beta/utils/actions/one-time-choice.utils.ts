@@ -9,6 +9,7 @@ import {
   ChosenBenefits,
   SheetUpdate,
 } from '../../models/card-action.model';
+import { countsOnSheet } from './sheet-stats.utils';
 
 /** A step that gives a fixed bonus, as every step of a one-time choice does. */
 type BenefitStep = FeatureActionStepResponse & { modifier: { value: number } };
@@ -48,6 +49,7 @@ export function chosenBonuses(owned: readonly ActionSource[]): CardBonus[] {
     const { options, experienceIds } = chosenBenefits(action, source);
     const bonuses = options
       .flatMap(option => stepsOf(action, option))
+      .filter(({ modifier }) => countsOnSheet(modifier, action))
       .map(({ modifier: { target, operation, value } }) => ({ target, operation, value, sourceName: source.name }));
     // Each step for an Experience raises the next one picked.
     const forExperiences = bonuses.filter(isForExperience);
@@ -75,7 +77,7 @@ export function choiceButtonText(action: FeatureActionResponse, { picks, chosen 
 }
 
 /** What the player picked, such as "+1 Stress slot, +3 to Sailor", or null while the choice is open. */
-export function chosenText(action: FeatureActionResponse, { chosen, experiences }: BenefitQuestion): string | null {
+export function chosenBenefitsText(action: FeatureActionResponse, { chosen, experiences }: BenefitQuestion): string | null {
   const raised = experiences.filter(({ id }) => chosen.experienceIds.includes(id)).map(({ description }) => description);
   const missing = missingExperiences(action, chosen);
   if (missing > 0) raised.push(experiencesText(missing, raised.length > 0 ? ' more' : ''));
