@@ -116,7 +116,7 @@
           <div class="trait-badge">
             <span class="trait-badge__indicator">
               <!-- On a phone there are three traits to a row. -->
-              <app-modifier-indicator [stat]="trait.modifier" [statLabel]="trait.name" [align]="$index % 3 === 0 ? 'start' : 'center'" />
+              <app-modifier-indicator [stat]="trait.modifier" [statLabel]="trait.name" [align]="$index % 3 === 0 ? 'start' : $index % 3 === 2 ? 'end' : 'center'" />
             </span>
             <button
               type="button"

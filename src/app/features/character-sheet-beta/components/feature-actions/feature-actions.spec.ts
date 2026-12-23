@@ -160,6 +160,26 @@ describe('FeatureActions', () => {
       fixture.detectChanges();
       expect(document.querySelector('.reason-tip')).toBeNull();
     });
+
+    it('shows the reason beside the button even when that scrolls off the screen', () => {
+      const button = vi.spyOn(find('app-reason-tip'), 'getBoundingClientRect');
+      const scrollButtonTo = (top: number) => {
+        button.mockReturnValue(new DOMRect(100, top, 80, 44));
+        document.dispatchEvent(new Event('scroll'));
+      };
+      /** The reason's edge next to the button. The test page has no height, so `bottom` counts up from its top. */
+      const nearEdge = () => {
+        const { top, bottom } = document.querySelector<HTMLElement>('.cdk-overlay-pane')!.style;
+        return top ? parseFloat(top) : -parseFloat(bottom);
+      };
+      scrollButtonTo(300);
+      chips()[0].click();
+      fixture.detectChanges();
+
+      scrollButtonTo(-200);
+
+      expect(nearEdge()).toBe(-200);
+    });
   });
 
   it('does not show a reason right after the press that made it unavailable', () => {
