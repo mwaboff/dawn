@@ -9,7 +9,7 @@ import {
   ActionSwitch,
   AttackTrait,
   PressChoice,
-  PressQuestion,
+  PressQuestionKind,
   SheetUpdate,
 } from '../../models/card-action.model';
 import {
@@ -28,7 +28,7 @@ import { benefitsUpdate } from './one-time-choice.utils';
 import { PoolLevels, levelsOf, pay, restore } from './pool.utils';
 
 /** What to ask before the press is carried out, or null when everything is answered. */
-export function openQuestion({ button, choice }: ActionPress): PressQuestion | null {
+export function openQuestion({ button, choice }: ActionPress): PressQuestionKind | null {
   if (button.benefits && !choice.benefits) return 'benefits';
   if (button.question && choice.amount === undefined) return 'amount';
   if (!choice.attackTrait && rollDifferently(button.attackTraits)) return 'attack';

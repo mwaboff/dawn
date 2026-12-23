@@ -17,7 +17,7 @@ import { BenefitPicker } from '../benefit-picker/benefit-picker';
   selector: 'app-press-question',
   imports: [AmountPicker, BenefitPicker, ConfirmDialog, ModalShell],
   templateUrl: './press-question.html',
-  styleUrl: './press-question.css',
+  styleUrls: ['../beta-dialog.css', './press-question.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
   hostDirectives: [SinglePress],
 })

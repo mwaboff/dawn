@@ -86,6 +86,18 @@ describe('cardBonuses', () => {
     expect(viewOf(raw).evasion.modified).toBe(11);
   });
 
+  it.each(['SET', 'MULTIPLY'] as const)('leaves %s out of attack and damage rolls, which are only added to', operation => {
+    const weapon = { id: 10, name: 'Oak Club', trait: 'AGILITY', damage: { diceCount: 1, diceType: 'D8', modifier: 0 } };
+    const inventoryWeapons = [{ id: 100, weaponId: 10, equipped: true, slot: 'PRIMARY', weapon }];
+    const raw = rawWith(
+      [passive({ target: 'ATTACK_ROLL', operation, value: 5 }, { target: 'DAMAGE_ROLL', operation, value: 5 })],
+      { inventoryWeapons } as Partial<CharacterSheetResponse>,
+    );
+
+    expect(cardBonuses(raw)).toEqual([]);
+    expect(viewOf(raw).activePrimaryWeapon?.damage).toBe('1d8 Mag');
+  });
+
   it('leaves out a bonus that comes to nothing', () => {
     const raw = rawWith([passive(from('MAJOR_DAMAGE_THRESHOLD', 'STRESS_MARKED'))], { stressMarked: 0 });
 

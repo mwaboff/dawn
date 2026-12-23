@@ -27,13 +27,13 @@ describe('BreakSummary', () => {
     expect(lines().map(({ classList }) => classList.contains('break-summary__line--no-change'))).toEqual([false, true]);
   });
 
-  it('names the effects that are still active', () => {
-    expect(fixture.nativeElement.textContent).not.toContain('Still active');
+  it('names the effects that are still switched on', () => {
+    expect(fixture.nativeElement.textContent).not.toContain('Still switched on');
 
     fixture.componentRef.setInput('stillActive', ['Lantern Wall', 'Quiet Step']);
     fixture.detectChanges();
 
-    expect(fixture.nativeElement.textContent).toContain('Still active: Lantern Wall, Quiet Step');
+    expect(fixture.nativeElement.textContent).toContain('Still switched on: Lantern Wall, Quiet Step');
   });
 
   it('shows no empty list', () => {

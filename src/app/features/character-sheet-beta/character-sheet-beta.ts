@@ -78,8 +78,9 @@ interface DomainCardEntry {
  * on domain cards, and the bonuses those cards give.
  *
  * The six hand-inlined `expandable-card` blocks become four collapsible `EntityCard` grids -- class
- * and subclass share a group, as do ancestry and community; the four Hope & Fear panels swap for their beta siblings;
- * the inventory manager and the Equipped Armor panel stay classic, deferred to a later rework.
+ * and subclass share a group, as do ancestry and community; the four Hope & Fear panels and the
+ * inventory manager swap for their beta siblings; the Equipped Armor panel stays classic, deferred
+ * to a later rework.
  * Equipped Weapons keeps its classic card markup too, except the damage and trait, which are
  * buttons that roll (see `WeaponRolls`) -- inventory/catalogue weapon rows are still deferred.
  */
@@ -198,33 +199,8 @@ export class CharacterSheetBeta extends CharacterSheet {
     return mapToCharacterSheetView(raw, this.cardBonuses());
   }
 
-  /**
-   * What the item dialog is doing: building a new item of `kind`, or editing the existing `itemId`.
-   * One signal rather than two so the template mounts the dialog once -- two `@if` blocks over the
-   * same component is the duplicated-branch pattern `.agents/rules/component-design.md` rules out.
-   */
-  readonly itemModalRequest = signal<{ kind: ItemKind; itemId: number | null } | null>(null);
-
   protected override expandFields(): string[] {
     return [...super.expandFields(), 'actions', 'associatedDomain'];
-  }
-
-  override setCreatingItemKind(kind: ItemKind | null): void {
-    this.itemModalRequest.set(kind ? { kind, itemId: null } : null);
-  }
-
-  /**
-   * Homebrew is edited in place here, where `CharacterSheet` navigates to the routed builder.
-   * Staying on the sheet is the point of the card's Edit button -- the warning the builder page
-   * carries in prose (an edit applies everywhere the item is used) moves into the dialog with it.
-   */
-  override onEditInventoryItem(event: InventoryEditEvent): void {
-    this.itemModalRequest.set({ kind: event.type, itemId: event.itemId });
-  }
-
-  onItemModalCreated(event: ItemCreatedEvent): void {
-    this.itemModalRequest.set(null);
-    this.onAddInventoryItem(event);
   }
 
   /**
@@ -238,64 +214,7 @@ export class CharacterSheetBeta extends CharacterSheet {
     this.diceRoller.externalTrigger(buildTraitRollRequest(trait, advantage));
   }
 
-  /**
-   * An edit changes the catalogue item, not the inventory entry pointing at it, so there is nothing
-   * to send -- the sheet just has to re-read what it now says.
-   */
-  onItemModalUpdated(): void {
-    this.itemModalRequest.set(null);
-    const id = this.characterSheet()?.id;
-    if (id !== undefined) this.loadCharacterSheet(id);
-  }
-
-  /** Null while the modal is closed or a rest is in flight; drives its summary-or-retry step. */
-  readonly restApply = signal<RestApplyResult | null>(null);
-
-  /**
-   * True when a companion write from the rest just taken failed. Scoped to this rest by
-   * `onRestSubmitted` clearing `companionError` before it saves anything.
-   */
-  readonly restCompanionSaveFailed = computed(() => this.companionError() !== null);
-
-  /** The two gated downtime moves, reusing the predicates the header shields already run on. */
-  readonly restAccess = computed<RestMoveAccess>(() => ({
-    warlockResources: this.showWarlockResources(),
-    martialStances: this.showMartialStances(),
-  }));
-
-  /**
-   * What the rest starts from. Read from the optimistic computeds rather than the raw response, so a
-   * pip toggled within the last 800ms counts.
-   */
-  private readonly liveValues = computed(() => ({
-    view: this.characterSheet(),
-    raw: this.rawSheet(),
-    hitPointMarked: this.markedHp(),
-    stressMarked: this.markedStress(),
-    armorMarked: this.markedArmor(),
-    hopeHeld: this.markedHope(),
-    hopeCap: (this.characterSheet()?.hopeMax.modified ?? 0) + this.companionGrantedHopeSlots(),
-  }));
-
-  /** A rest and a new session change vaulted cards too, because uses and tokens stay on them. */
-  private readonly cardSources = computed(() => {
-    const sheet = this.characterSheet();
-    return [...(sheet?.equippedDomainCards ?? []), ...(sheet?.vaultDomainCards ?? [])]
-      .flatMap(card => toActionSources(card));
-  });
-
-  readonly restState = computed(() =>
-    toRestCharacterState({
-      ...this.liveValues(),
-      focusHeld: this.markedFocus(),
-      focusMax: this.focusMax(),
-      favor: this.currentFavor(),
-      companions: this.companions(),
-      cards: this.cardSources(),
-    }),
-  );
-
-  /** What the card buttons start from. */
+  /** What a rest and the card buttons start from. */
   readonly actionSheet = computed(() => {
     const raw = this.rawSheet();
     const view = this.characterSheet();
@@ -383,6 +302,13 @@ export class CharacterSheetBeta extends CharacterSheet {
     );
   }
 
+  /** A rest and a new session change vaulted cards too, because uses and tokens stay on them. */
+  private readonly cardSources = computed(() => {
+    const sheet = this.characterSheet();
+    return [...(sheet?.equippedDomainCards ?? []), ...(sheet?.vaultDomainCards ?? [])]
+      .flatMap(card => toActionSources(card));
+  });
+
   /**
    * For a rest and a new session. Their own dialog says when they fail, so a message on the sheet
    * always means that something else was lost.
@@ -390,9 +316,37 @@ export class CharacterSheetBeta extends CharacterSheet {
   private readonly sendBreak: SendRequest = request$ =>
     this.saveQueue.addPress(request$, () => this.reloadAfterFailedSave());
 
+  /** The two gated downtime moves, reusing the predicates the header shields already run on. */
+  readonly restAccess = computed<RestMoveAccess>(() => ({
+    warlockResources: this.showWarlockResources(),
+    martialStances: this.showMartialStances(),
+  }));
+
+  readonly restState = computed(() =>
+    toRestCharacterState({
+      view: this.characterSheet(),
+      raw: this.rawSheet(),
+      sheet: this.actionSheet(),
+      focusHeld: this.markedFocus(),
+      focusMax: this.focusMax(),
+      favor: this.currentFavor(),
+      companions: this.companions(),
+      cards: this.cardSources(),
+    }),
+  );
+
+  /** Null while the modal is closed or a rest is in flight; drives its summary-or-retry step. */
+  readonly restApply = signal<RestApplyResult | null>(null);
+
   /**
-   * The rest's one write. `save` replaces any pip toggled in the last 800ms on a track the rest
-   * moved, so the debounced save still due for it sends the post-rest value.
+   * True when a companion write from the rest just taken failed. Scoped to this rest by
+   * `onRestSubmitted` clearing `companionError` before it saves anything.
+   */
+  readonly restCompanionSaveFailed = computed(() => this.companionError() !== null);
+
+  /**
+   * The rest's one write. `save` takes over any pip still waiting to be saved on a track the rest
+   * moved, so it isn't sent again.
    */
   onRestSubmitted(outcome: RestOutcome): void {
     const raw = this.rawSheet();
@@ -502,5 +456,40 @@ export class CharacterSheetBeta extends CharacterSheet {
         this.newSessionStatus.set('failed');
       },
     });
+  }
+
+  /**
+   * What the item dialog is doing: building a new item of `kind`, or editing the existing `itemId`.
+   * One signal rather than two so the template mounts the dialog once -- two `@if` blocks over the
+   * same component is the duplicated-branch pattern `.agents/rules/component-design.md` rules out.
+   */
+  readonly itemModalRequest = signal<{ kind: ItemKind; itemId: number | null } | null>(null);
+
+  override setCreatingItemKind(kind: ItemKind | null): void {
+    this.itemModalRequest.set(kind ? { kind, itemId: null } : null);
+  }
+
+  /**
+   * Homebrew is edited in place here, where `CharacterSheet` navigates to the routed builder.
+   * Staying on the sheet is the point of the card's Edit button -- the warning the builder page
+   * carries in prose (an edit applies everywhere the item is used) moves into the dialog with it.
+   */
+  override onEditInventoryItem(event: InventoryEditEvent): void {
+    this.itemModalRequest.set({ kind: event.type, itemId: event.itemId });
+  }
+
+  onItemModalCreated(event: ItemCreatedEvent): void {
+    this.itemModalRequest.set(null);
+    this.onAddInventoryItem(event);
+  }
+
+  /**
+   * An edit changes the catalogue item, not the inventory entry pointing at it, so there is nothing
+   * to send -- the sheet just has to re-read what it now says.
+   */
+  onItemModalUpdated(): void {
+    this.itemModalRequest.set(null);
+    const id = this.characterSheet()?.id;
+    if (id !== undefined) this.loadCharacterSheet(id);
   }
 }

@@ -34,11 +34,11 @@ describe('RestSummaryStep', () => {
     fixture.detectChanges();
   });
 
-  it('should list what the rest changed and what is still active', () => {
+  it('should list what the rest changed and what is still switched on', () => {
     const text = fixture.nativeElement.querySelector('app-break-summary').textContent;
 
     expect(text).toContain('Tend to Wounds');
-    expect(text).toContain('Still active: Lantern Wall');
+    expect(text).toContain('Still switched on: Lantern Wall');
   });
 
   it('should mark itself as the third step', () => {

@@ -36,7 +36,7 @@ describe('NewSessionDialog', () => {
     open({ changes: { ...CARD, stillActive: ['Quiet Step'] } });
 
     expect(text()).toContain('can be used again');
-    expect(text()).toContain('Still active: Quiet Step');
+    expect(text()).toContain('Still switched on: Quiet Step');
 
     press('Update sheet');
 

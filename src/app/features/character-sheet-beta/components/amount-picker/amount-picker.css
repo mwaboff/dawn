@@ -129,10 +129,6 @@
   justify-content: flex-end;
 }
 
-.amount-picker__actions .dialog-btn {
-  min-height: 2.75rem;
-}
-
 /* Fills the row, so the buttons hold still while the number in the label changes. */
 .amount-picker__confirm {
   flex: 1;

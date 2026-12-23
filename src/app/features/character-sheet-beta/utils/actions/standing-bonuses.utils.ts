@@ -6,10 +6,10 @@ import { WeaponTrait } from '../../../../shared/models/weapon-api.model';
 import { ActionSheet, ActionSource, CardBonus } from '../../models/card-action.model';
 import { isInEffect } from './action-state.utils';
 import { loadoutMet } from './loadout.utils';
+import { countsOnSheet } from './sheet-stats.utils';
 
 /**
- * Bonuses of a printed size from equipped cards: passive ones, and those switched on. Advantage is
- * a tag on the action rather than a number, so it isn't one of them.
+ * Bonuses of a printed size from equipped cards: passive ones, and those switched on.
  */
 export function fixedBonuses(equipped: readonly ActionSource[], sheet: ActionSheet): CardBonus[] {
   return bonuses(equipped, sheet, modifier => modifier.value ?? null);
@@ -36,7 +36,7 @@ function asDifference(bonus: CardBonus, sheet: ActionSheet): CardBonus {
 /** The bonuses to attack and damage rolls, labelled with their card for the dice tray. */
 export function rollBonuses(bonuses: readonly CardBonus[]): Pick<ActionSheet, 'attackBonuses' | 'damageBonuses'> {
   const addedTo = (target: string) => bonuses
-    .filter(bonus => bonus.target === target && bonus.operation === 'ADD')
+    .filter(bonus => bonus.target === target)
     .map(({ sourceName, value }) => ({ label: sourceName, value }));
   return { attackBonuses: addedTo('ATTACK_ROLL'), damageBonuses: addedTo('DAMAGE_ROLL') };
 }
@@ -48,13 +48,12 @@ function bonuses(
 ): CardBonus[] {
   return equipped.flatMap(source => source.actions
     .filter(action => isInEffect(action, source) && loadoutMet(action, sheet))
-    .flatMap(action => action.steps)
-    .flatMap(({ stepType, payer, modifier }) => {
-      if (stepType !== 'MODIFY_STAT' || payer !== 'SELF' || !modifier || modifier.target === 'ADVANTAGE') return [];
+    .flatMap(action => action.steps.flatMap(({ stepType, payer, modifier }) => {
+      if (stepType !== 'MODIFY_STAT' || payer !== 'SELF' || !modifier || !countsOnSheet(modifier, action)) return [];
       const { target, operation, condition } = modifier;
       const value = conditionMet(condition, sheet) ? valueOf(modifier) : null;
       return value === null ? [] : [{ target, operation, value, sourceName: source.name }];
-    }));
+    })));
 }
 
 function calculatedValue(valueSource: StepModifierResponse['valueSource'], sheet: ActionSheet): number | null {
