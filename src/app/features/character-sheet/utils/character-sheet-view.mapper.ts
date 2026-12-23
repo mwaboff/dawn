@@ -233,7 +233,7 @@ export function mapToCharacterSheetView(
     domainCards: (sheet.domainCards ?? []).map(c => mapDomainCardSummary(c, sheet)),
     ...splitDomainCards(sheet),
     maxEquippedDomainCards: 5,
-    inventoryWeapons: (sheet.inventoryWeapons ?? []).map(w => mapInventoryWeapon(w, proficiency)),
+    inventoryWeapons: (sheet.inventoryWeapons ?? []).map(w => mapInventoryWeapon(w, proficiency, w.equipped ? damageBonus : 0)),
     inventoryArmors: (sheet.inventoryArmors ?? []).map(a => mapInventoryArmor(a)),
     inventoryItems: (sheet.inventoryItems ?? []).map(i => mapInventoryLoot(i)),
 
@@ -435,9 +435,9 @@ function mapFirstEquippedArmor(armors: InventoryArmorResponse[] | undefined): Ar
   return entry?.armor ? buildArmorDisplay(entry.id, entry.armor) : null;
 }
 
-function mapInventoryWeapon(entry: InventoryWeaponResponse, proficiency: number): WeaponDisplay {
+function mapInventoryWeapon(entry: InventoryWeaponResponse, proficiency: number, damageBonus: number): WeaponDisplay {
   if (entry.weapon) {
-    return buildWeaponDisplay(entry.id, entry.weapon, proficiency);
+    return buildWeaponDisplay(entry.id, entry.weapon, proficiency, damageBonus);
   }
   return {
     id: entry.weaponId,
