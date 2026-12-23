@@ -78,6 +78,7 @@ describe('NewSessionDialog', () => {
 
   it('has nothing left to do without the Prayer Dice', () => {
     open({ prayerDice: [] });
+    expect(text()).toContain('None of your cards need to change.');
 
     checkbox()!.click();
     fixture.detectChanges();

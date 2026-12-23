@@ -43,6 +43,10 @@
   color: var(--color-parchment);
 }
 
+@media (pointer: coarse) {
+  .new-session-btn { min-height: 2.75rem; }
+}
+
 /* The header stacks below this, so the control goes full width with everything else. */
 @media (max-width: 768px) {
   .sheet-header__aside {
