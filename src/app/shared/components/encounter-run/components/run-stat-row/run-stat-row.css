@@ -23,21 +23,26 @@
   align-self: end;
   justify-self: start;
   margin: 0 0 .15rem .6rem;
+  /* The dimmed text of a defeated row would lie on top of it and take the clicks. */
+  position: relative;
 }
 
 /* Below this the numbers would leave the second line too short for a message: they go under it. The
-   button uses the rows of the head, so the message still finds the end of the first one. */
+   button uses the rows of the head, so the message still finds the end of the first one. An
+   environment never has a message and keeps its number beside the name. */
 @container run-row (max-width: 680px) {
-  .run-stat-row__head { grid-template-rows: auto auto; }
-  .stat-row__toggle {
-    grid-row: 1 / 3;
-    display: grid;
-    grid-template: subgrid / 1fr auto;
-    row-gap: .45rem;
+  .stat-row__item:not(.stat-row__item--environment) {
+    .run-stat-row__head { grid-template-rows: auto auto; }
+    .stat-row__toggle {
+      grid-row: 1 / 3;
+      display: grid;
+      grid-template: subgrid / 1fr auto;
+      row-gap: .45rem;
+    }
+    .stat-row__vitals { grid-area: 2 / 1 / 3 / 3; }
+    .stat-row__chevron { grid-area: 1 / 2; }
+    .run-stat-row__message { margin-bottom: 0; }
   }
-  .stat-row__vitals { grid-area: 2 / 1 / 3 / 3; }
-  .stat-row__chevron { grid-area: 1 / 2; }
-  .run-stat-row__message { margin-bottom: 0; }
 }
 
 @container run-row (max-width: 360px) {
