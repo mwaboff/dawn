@@ -37,6 +37,8 @@
   --color-text-dark: #2d241f;
   --color-text-darker: #0a0807;
   --color-wood: #3a2817;
+  /* The Fear die and the Game Master's Fear counter. Hope is --color-accent. */
+  --color-fear: #8b7ee8;
 
   /* Card type accents. Single source of truth: the wide cards on the codex and the grouped
      sections on the character sheet both read these, so a type looks the same wherever it appears.

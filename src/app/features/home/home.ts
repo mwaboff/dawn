@@ -1,7 +1,7 @@
 import { Component, ChangeDetectionStrategy, inject } from '@angular/core';
 import { AuthService } from '../../core/services/auth.service';
 import { Dashboard } from '../dashboard/dashboard';
-import { LANDING_STEPS } from './landing.model';
+import { LANDING_CHAPTERS } from './landing.model';
 import { LandingHero } from './components/landing-hero/landing-hero';
 import { LandingShowcase } from './components/landing-showcase/landing-showcase';
 import { LandingFeatures } from './components/landing-features/landing-features';
@@ -17,5 +17,5 @@ import { LandingClosing } from './components/landing-closing/landing-closing';
 export class Home {
   private readonly authService = inject(AuthService);
   readonly isLoggedIn = this.authService.isLoggedIn;
-  readonly steps = LANDING_STEPS;
+  readonly chapters = LANDING_CHAPTERS;
 }

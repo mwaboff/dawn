@@ -11,7 +11,7 @@ describe('LandingClosing', () => {
   }
 
   it('renders the closing heading', () => {
-    expect(setup().querySelector('h2')?.textContent?.trim()).toBe('Your table is waiting');
+    expect(setup().querySelector('h2')?.textContent?.trim()).toBe('Got a character in mind?');
   });
 
   it('renders the calls to action', () => {

@@ -28,8 +28,8 @@ describe('LandingCtaLinks', () => {
     expect(signIn?.classList.contains('btn--primary')).toBe(true);
   });
 
-  it('styles the codex link as a secondary button', () => {
-    const codex = setup().find(a => a.getAttribute('href') === '/reference');
-    expect(codex?.classList.contains('btn--secondary')).toBe(true);
+  it('styles the GM Screen link as a secondary button', () => {
+    const gmScreen = setup().find(a => a.getAttribute('href') === '/gm-screen');
+    expect(gmScreen?.classList.contains('btn--secondary')).toBe(true);
   });
 });

@@ -86,7 +86,7 @@
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: #8b7ee8;
+  background: var(--color-fear);
   opacity: 0;
   transition: opacity .15s ease;
 }
@@ -109,7 +109,7 @@
   transition: background-color .12s ease;
 }
 
-.fear__pip--filled { background: #8b7ee8; border-color: #8b7ee8; }
+.fear__pip--filled { background: var(--color-fear); border-color: var(--color-fear); }
 
 @media (max-width: 860px) {
   .fear__pips { display: none; }

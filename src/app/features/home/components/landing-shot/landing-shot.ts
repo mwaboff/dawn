@@ -22,6 +22,6 @@ export class LandingShot {
   /** Above-the-fold images load eagerly with high fetch priority. */
   readonly priority = input(false);
   /** The `sizes` hint for the desktop shot, so the browser picks the smallest export that fits. */
-  readonly sizes = input('(max-width: 900px) 100vw, 790px');
+  readonly sizes = input('(max-width: 900px) 100vw, (max-width: 1400px) 66vw, 900px');
   readonly srcset = LANDING_SHOT_WIDTHS.map(w => `${w}w`).join(', ');
 }

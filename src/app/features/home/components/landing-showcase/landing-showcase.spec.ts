@@ -1,9 +1,9 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { LandingShowcase } from './landing-showcase';
-import { LANDING_STEPS } from '../../landing.model';
+import { LANDING_CHAPTERS } from '../../landing.model';
 
 describe('LandingShowcase', () => {
-  const step = LANDING_STEPS[0];
+  const step = LANDING_CHAPTERS[0].steps[0];
   let fixture: ComponentFixture<LandingShowcase>;
 
   function setup(reversed?: boolean): HTMLElement {
@@ -15,10 +15,6 @@ describe('LandingShowcase', () => {
     return fixture.nativeElement as HTMLElement;
   }
 
-  it('renders the eyebrow', () => {
-    expect(setup().querySelector('.showcase__eyebrow')?.textContent?.trim()).toBe(step.eyebrow);
-  });
-
   it('renders the title as an h3', () => {
     expect(setup().querySelector('h3')?.textContent?.trim()).toBe(step.title);
   });
@@ -28,7 +24,7 @@ describe('LandingShowcase', () => {
   });
 
   it('renders the step screenshot', () => {
-    expect(setup().querySelector('img')?.getAttribute('src')).toBe(step.shot.src);
+    expect(setup().querySelector('img')?.getAttribute('src')).toBe(`/landing/${step.shot.name}.webp`);
   });
 
   it('is not reversed by default', () => {

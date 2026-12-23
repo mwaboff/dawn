@@ -2,13 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { LandingShot, landingShotLoader } from './landing-shot';
 import { LandingShot as LandingShotData } from '../../landing.model';
 
-const SHOT: LandingShotData = {
-  src: '/landing/test.webp',
-  width: 2160,
-  height: 1350,
-  alt: 'A test screenshot',
-  caption: 'A caption for the test shot.',
-};
+const SHOT: LandingShotData = { name: 'test', alt: 'A test screenshot' };
 
 describe('LandingShot', () => {
   let fixture: ComponentFixture<LandingShot>;
@@ -23,7 +17,7 @@ describe('LandingShot', () => {
   }
 
   it('renders the full-size image as the fallback source', () => {
-    expect(setup().querySelector('img')?.getAttribute('src')).toBe(SHOT.src);
+    expect(setup().querySelector('img')?.getAttribute('src')).toBe('/landing/test.webp');
   });
 
   it('offers the smaller desktop exports through srcset', () => {
@@ -35,13 +29,9 @@ describe('LandingShot', () => {
     expect(setup().querySelector('img')?.getAttribute('alt')).toBe(SHOT.alt);
   });
 
-  it('reserves the intrinsic size to avoid layout shift', () => {
-    const img = setup().querySelector('img');
-    expect([img?.getAttribute('width'), img?.getAttribute('height')]).toEqual(['2160', '1350']);
-  });
-
-  it('renders the caption', () => {
-    expect(setup().querySelector('figcaption')?.textContent?.trim()).toBe(SHOT.caption);
+  it('gives phones their own shot', () => {
+    const source = setup().querySelector('source');
+    expect([source?.media, source?.getAttribute('srcset')]).toEqual(['(max-width: 600px)', '/landing/test-phone.webp']);
   });
 
   it('lazy-loads by default', () => {
