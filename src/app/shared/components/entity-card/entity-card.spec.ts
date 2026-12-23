@@ -164,6 +164,20 @@ describe('EntityCard', () => {
       expect(host.lastSizeChange).toBe('expanded');
     });
 
+    it('keeps the same header button while it opens and closes, so the keyboard focus stays on it', () => {
+      makeOverflow();
+      const button = root.querySelector<HTMLButtonElement>('.entity-card__header--interactive')!;
+      button.click();
+      fixture.detectChanges();
+      setClipDimensions(clip(), 400, 400);
+      stub.triggerAll();
+
+      button.click();
+      fixture.detectChanges();
+
+      expect(root.querySelector('.entity-card__header--interactive')).toBe(button);
+    });
+
     it('collapses back to normal and emits sizeChange on a second click', () => {
       makeOverflow();
       root.querySelector<HTMLButtonElement>('.entity-card__header--interactive')!.click();
