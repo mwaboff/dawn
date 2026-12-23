@@ -349,9 +349,11 @@ export class CharacterSheetBeta extends CharacterSheet {
     this.changes.set([]);
     return this.reloadSaved().pipe(
       timeout({ first: ANSWER_TIMEOUT_MS }),
-      tap(() => this.saveNotice.set('That didn’t save. Your sheet has been reloaded.')),
+      tap(() => this.saveNotice.set(
+        'One of your changes may not have saved. Your sheet has been reloaded, so check it before you try again.',
+      )),
       catchError(() => {
-        this.saveNotice.set('That didn’t save. Check your connection, then try again.');
+        this.saveNotice.set('One of your changes may not have saved. Check your connection, then try again.');
         return EMPTY;
       }),
     );

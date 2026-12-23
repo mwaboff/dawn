@@ -148,7 +148,7 @@ describe('CharacterSheetBeta card actions', () => {
     it('shows a roll in the dice tray and saves nothing', () => {
       open([action([damage({ diceType: 'D8' })])]);
 
-      press('Damage (2d8)');
+      press('Bonus damage (2d8)');
 
       expect(rolls().map(({ label }) => label)).toEqual(['Lantern Wall Damage']);
       expect(sent).toEqual([]);
@@ -208,7 +208,7 @@ describe('CharacterSheetBeta card actions', () => {
       fixture.detectChanges();
       press('Mark 3 Stress');
 
-      press('Damage…');
+      press('Bonus damage…');
       press('Roll 3d6');
 
       expect(rolls()[0].diceResults).toHaveLength(3);
@@ -301,7 +301,7 @@ describe('CharacterSheetBeta card actions', () => {
       vi.advanceTimersByTime(ANSWER_TIMEOUT_MS);
 
       expect(component.markedHope()).toBe(4);
-      expect(component.saveNotice()).toContain('Your sheet has been reloaded.');
+      expect(component.saveNotice()).toContain('Your sheet has been reloaded');
     });
 
     it('goes on saving when the reload gets no answer either', () => {
@@ -311,7 +311,8 @@ describe('CharacterSheetBeta card actions', () => {
       press('Spend 1 Hope');
 
       vi.advanceTimersByTime(2 * ANSWER_TIMEOUT_MS);
-      expect(component.saveNotice()).toContain('Check your connection, then try again.');
+      expect(component.saveNotice())
+        .toBe('One of your changes may not have saved. Check your connection, then try again.');
       press('Spend 1 Hope');
 
       expect(sent).toEqual([{ hopeMarked: 3 }, { hopeMarked: 3 }]);
@@ -328,7 +329,9 @@ describe('CharacterSheetBeta card actions', () => {
       expect(root().querySelector('app-change-notice')?.textContent).not.toContain('Hope');
       expect(root().querySelector('[role=switch]')?.getAttribute('aria-checked')).toBe('false');
       expect(service.getCharacterSheet).toHaveBeenCalledTimes(2);
-      expect(root().querySelector('[role=alert]')?.textContent).toContain('That didn’t save. Your sheet has been reloaded.');
+      expect(root().querySelector('[role=alert]')?.textContent).toContain(
+        'One of your changes may not have saved. Your sheet has been reloaded, so check it before you try again.',
+      );
     });
 
     it('drops the presses made after the one that failed', () => {
