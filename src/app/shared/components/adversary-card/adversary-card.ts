@@ -46,6 +46,8 @@ export class AdversaryCard {
   readonly adversary = input.required<AdversaryData>();
   readonly layout = input<'default' | 'wide'>('default');
   readonly collapsibleFeatures = input<boolean>(false);
+  /** Leaves out the name, type, tier and numbers, for a card that opens under a row showing them. */
+  readonly detailsOnly = input<boolean>(false);
   /**
    * Whole-card collapse, distinct from `collapsibleFeatures` (which only folds the Features
    * list). Used by the encounter builder's browse list and roster so a long list of cards reads
