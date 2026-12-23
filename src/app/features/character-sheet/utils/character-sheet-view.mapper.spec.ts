@@ -397,6 +397,28 @@ describe('mapToCharacterSheetView', () => {
       expect(result.activePrimaryWeapon?.damage).toBe('4d10+3 Phy');
     });
 
+    it('adds card bonuses to the damage text of equipped weapons only, and keeps the weapon’s own modifier', () => {
+      const weapon = {
+        id: 10, name: 'Greatbow', features: [],
+        damage: { diceCount: null, diceType: 'D10', modifier: 3, damageType: 'PHYSICAL', notation: 'ignored' },
+      };
+      const sheet = makeSheet({
+        proficiency: 1,
+        inventoryWeapons: [
+          { id: 100, weaponId: 10, equipped: true, slot: 'PRIMARY', weapon },
+          { id: 101, weaponId: 10, equipped: false, weapon },
+        ],
+      });
+
+      const result = mapToCharacterSheetView(sheet, [
+        { target: 'DAMAGE_ROLL', operation: 'ADD', value: 10, sourceName: 'Bonfire' },
+        { target: 'PROFICIENCY', operation: 'ADD', value: 1, sourceName: 'Focus' },
+      ]);
+
+      expect(result.activePrimaryWeapon).toMatchObject({ damage: '2d10+13 Phy', damageDice: { modifier: 3 } });
+      expect(result.inventoryWeapons.map(({ damage }) => damage)).toEqual(['2d10+3 Phy', '2d10+3 Phy']);
+    });
+
     it('damage omits a modifier suffix when modifier is null (real flat-die weapons, e.g. Broadsword)', () => {
       // Confirmed live via core-postgres-1: weapons.modifier is NULL for 13 real weapon rows.
       const sheet = makeSheet({

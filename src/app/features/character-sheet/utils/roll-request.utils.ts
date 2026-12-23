@@ -1,4 +1,4 @@
-import { AdvantageState, RollRequest } from '../../../shared/models/dice-roller.model';
+import { AdvantageState, RollModifier, RollRequest } from '../../../shared/models/dice-roller.model';
 import { TraitDisplay, WeaponDisplay } from '../models/character-sheet-view.model';
 
 /**
@@ -18,6 +18,30 @@ export function buildTraitRollRequest(trait: TraitDisplay, advantage?: Advantage
 }
 
 /**
+ * Builds the roll request for an attack with an equipped weapon. Its own bonus to attack rolls counts
+ * for this weapon only.
+ *
+ * @param traitValue the wielder's current value of the weapon's trait
+ * @param bonuses bonuses that every attack roll gets
+ */
+export function buildWeaponAttackRollRequest(
+  weapon: WeaponDisplay,
+  traitValue: number,
+  bonuses: readonly RollModifier[],
+): RollRequest {
+  const ownBonuses = weapon.features.flatMap(({ name, modifiers }) => modifiers
+    .filter(({ target, operation }) => target === 'ATTACK_ROLL' && operation === 'ADD')
+    .map(({ value }) => ({ label: name || weapon.name, value })));
+  return {
+    dice: [],
+    includeDuality: true,
+    modifiers: [{ label: weapon.trait, value: traitValue }, ...ownBonuses, ...bonuses],
+    autoRoll: true,
+    label: `${weapon.name} Attack`,
+  };
+}
+
+/**
  * Builds the roll request for an equipped weapon's damage roll. Returns `null` when the weapon
  * has no rollable damage — no damage data, a `diceType` that didn't normalize
  * (see `damageDice` on `WeaponDisplay`), or a resolved dice count of zero — so the template can
@@ -29,8 +53,13 @@ export function buildTraitRollRequest(trait: TraitDisplay, advantage?: Advantage
  *
  * @param proficiency the wielder's current effective Proficiency (`sheet.proficiency.modified`),
  *   used only when the weapon's own damage data omits an explicit dice count.
+ * @param bonuses bonuses that every damage roll gets
  */
-export function buildWeaponDamageRollRequest(weapon: WeaponDisplay, proficiency: number): RollRequest | null {
+export function buildWeaponDamageRollRequest(
+  weapon: WeaponDisplay,
+  proficiency: number,
+  bonuses: readonly RollModifier[] = [],
+): RollRequest | null {
   const dice = weapon.damageDice;
   if (!dice) return null;
 
@@ -40,7 +69,7 @@ export function buildWeaponDamageRollRequest(weapon: WeaponDisplay, proficiency:
   return {
     dice: [{ type: dice.type, count }],
     includeDuality: false,
-    modifiers: [{ label: weapon.name, value: dice.modifier }],
+    modifiers: [{ label: weapon.name, value: dice.modifier }, ...bonuses],
     autoRoll: true,
     label: `${weapon.name} Damage`,
   };
