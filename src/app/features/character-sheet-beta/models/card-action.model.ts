@@ -45,6 +45,8 @@ export interface ActionSheet {
   readonly spellcastTrait: number | null;
   /** What an attack can roll with: one entry per equipped weapon. */
   readonly attackTraits: readonly AttackTrait[];
+  /** The same for an attack that must use the primary weapon. */
+  readonly primaryAttackTraits: readonly AttackTrait[];
   /** Bonuses from equipped cards, labelled for the dice tray. `rollRequest` already adds them. */
   readonly attackBonuses: readonly RollModifier[];
   readonly damageBonuses: readonly RollModifier[];
@@ -64,6 +66,8 @@ export interface AttackTrait {
   /** "Longsword (Strength)", or only the trait when unarmed. */
   readonly label: string;
   readonly trait: WeaponTrait;
+  /** The weapon's own bonuses to attack rolls, labelled for the dice tray. */
+  readonly bonuses: readonly RollModifier[];
 }
 
 /** Everything to draw for one action. */
@@ -162,7 +166,7 @@ export interface ActionSwitch {
 export interface PressChoice {
   readonly benefits?: ChosenBenefits;
   readonly amount?: number;
-  readonly trait?: WeaponTrait;
+  readonly attackTrait?: AttackTrait;
   readonly advantage?: AdvantageState;
   /** The Game Master allows marking a Hit Point in place of Stress. */
   readonly hitPointAllowed?: boolean;

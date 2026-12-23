@@ -3,7 +3,7 @@ import {
   FeatureActionState,
   FeatureActionStepResponse,
 } from '../../../../../shared/models/feature-action-api.model';
-import { ActionSheet, ActionSource } from '../../../models/card-action.model';
+import { ActionSheet, ActionSource, AttackTrait } from '../../../models/card-action.model';
 
 /** Invented steps and cards for the action specs. This repo is public, so no rulebook text. */
 
@@ -85,6 +85,9 @@ export function source(
 export const saved = (values: Partial<FeatureActionState>, actionId = 41): FeatureActionState =>
   ({ cardId: 7, actionId, used: 0, active: false, ...values });
 
+export const oakClub: AttackTrait = { label: 'Oak Club (Strength)', trait: 'STRENGTH', bonuses: [] };
+export const sling: AttackTrait = { label: 'Sling (Agility)', trait: 'AGILITY', bonuses: [] };
+
 export function sheet(extra: Partial<ActionSheet> = {}): ActionSheet {
   return {
     hopeMarked: 4,
@@ -99,7 +102,8 @@ export function sheet(extra: Partial<ActionSheet> = {}): ActionSheet {
     proficiency: 2,
     traits: { AGILITY: 3, STRENGTH: 1, FINESSE: 0, INSTINCT: 2, PRESENCE: 2, KNOWLEDGE: -1 },
     spellcastTrait: 3,
-    attackTraits: [{ label: 'Oak Club (Strength)', trait: 'STRENGTH' }],
+    attackTraits: [oakClub],
+    primaryAttackTraits: [oakClub],
     attackBonuses: [],
     damageBonuses: [],
     loadoutDomains: ['Ember', 'Ember', 'Tide'],

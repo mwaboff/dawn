@@ -1,14 +1,15 @@
 import { WeaponTrait } from '../../../../shared/models/weapon-api.model';
 import { CharacterSheetResponse } from '../../../create-character/models/character-sheet-api.model';
-import { CharacterSheetView, DomainCardSummary } from '../../../character-sheet/models/character-sheet-view.model';
+import { CharacterSheetView, DomainCardSummary, WeaponDisplay } from '../../../character-sheet/models/character-sheet-view.model';
+import { weaponAttackBonuses } from '../../../character-sheet/utils/roll-request.utils';
 import { highestSpellcastTrait } from '../../../character-sheet/utils/spellcast-trait.utils';
 import { ActionSheet, ActionSource, AttackTrait, CardBonus } from '../../models/card-action.model';
 import { rollBonuses } from './standing-bonuses.utils';
 
 /** An attack without a weapon uses Strength or Finesse. */
 const UNARMED: readonly AttackTrait[] = [
-  { label: 'Strength', trait: 'STRENGTH' },
-  { label: 'Finesse', trait: 'FINESSE' },
+  { label: 'Strength', trait: 'STRENGTH', bonuses: [] },
+  { label: 'Finesse', trait: 'FINESSE', bonuses: [] },
 ];
 
 /** @param bonuses the ones `view` was made with, for the rolls */
@@ -32,7 +33,8 @@ export function toActionSheet(
     proficiency: view.proficiency.modified,
     traits: traitValues(view),
     spellcastTrait: highestSpellcastTrait(raw, view),
-    attackTraits: attackTraits(view),
+    attackTraits: attackTraits([view.activePrimaryWeapon, view.activeSecondaryWeapon]),
+    primaryAttackTraits: attackTraits([view.activePrimaryWeapon]),
     ...rollBonuses(bonuses),
     loadoutDomains: domainsOf(view.equippedDomainCards),
     vaultDomains: domainsOf(view.vaultDomainCards),
@@ -45,12 +47,14 @@ function traitValues(view: CharacterSheetView): Record<WeaponTrait, number> {
   return Object.fromEntries(entries) as Record<WeaponTrait, number>;
 }
 
-function attackTraits(view: CharacterSheetView): readonly AttackTrait[] {
-  const armed = [view.activePrimaryWeapon, view.activeSecondaryWeapon]
-    .filter(weapon => !!weapon?.trait)
+function attackTraits(weapons: readonly (WeaponDisplay | null)[]): readonly AttackTrait[] {
+  const armed = weapons
+    .filter(weapon => weapon !== null)
+    .filter(({ trait }) => trait !== '')
     .map(weapon => ({
-      label: `${weapon!.name} (${weapon!.trait})`,
-      trait: weapon!.trait.toUpperCase() as WeaponTrait,
+      label: `${weapon.name} (${weapon.trait})`,
+      trait: weapon.trait.toUpperCase() as WeaponTrait,
+      bonuses: weaponAttackBonuses(weapon),
     }));
   return armed.length > 0 ? armed : UNARMED;
 }

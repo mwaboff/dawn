@@ -17,9 +17,15 @@ export function buildTraitRollRequest(trait: TraitDisplay, advantage?: Advantage
   };
 }
 
+/** The bonuses a weapon's own features give to attack rolls made with it. */
+export function weaponAttackBonuses(weapon: WeaponDisplay): RollModifier[] {
+  return weapon.features.flatMap(({ name, modifiers }) => modifiers
+    .filter(({ target, operation }) => target === 'ATTACK_ROLL' && operation === 'ADD')
+    .map(({ value }) => ({ label: name || weapon.name, value })));
+}
+
 /**
- * Builds the roll request for an attack with an equipped weapon. Its own bonus to attack rolls counts
- * for this weapon only.
+ * Builds the roll request for an attack with an equipped weapon.
  *
  * @param traitValue the wielder's current value of the weapon's trait
  * @param bonuses bonuses that every attack roll gets
@@ -29,13 +35,10 @@ export function buildWeaponAttackRollRequest(
   traitValue: number,
   bonuses: readonly RollModifier[],
 ): RollRequest {
-  const ownBonuses = weapon.features.flatMap(({ name, modifiers }) => modifiers
-    .filter(({ target, operation }) => target === 'ATTACK_ROLL' && operation === 'ADD')
-    .map(({ value }) => ({ label: name || weapon.name, value })));
   return {
     dice: [],
     includeDuality: true,
-    modifiers: [{ label: weapon.trait, value: traitValue }, ...ownBonuses, ...bonuses],
+    modifiers: [{ label: weapon.trait, value: traitValue }, ...weaponAttackBonuses(weapon), ...bonuses],
     autoRoll: true,
     label: `${weapon.name} Attack`,
   };

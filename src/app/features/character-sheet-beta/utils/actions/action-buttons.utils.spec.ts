@@ -9,9 +9,11 @@ import {
   gain,
   giftChoice,
   modify,
+  oakClub,
   roll,
   saved,
   sheet,
+  sling,
   source,
   spend,
 } from './testing/action-fixtures';
@@ -330,8 +332,15 @@ describe('a use that only a success spends', () => {
 
 describe('attacks', () => {
   it('offer the traits of the equipped weapons', () => {
-    expect(firstOf(action([roll('ATTACK')])).attackTraits)
-      .toEqual([{ label: 'Oak Club (Strength)', trait: 'STRENGTH' }]);
+    expect(firstOf(action([roll('ATTACK')]), {}, { attackTraits: [oakClub, sling] }).attackTraits)
+      .toEqual([oakClub, sling]);
+  });
+
+  it('use only the primary weapon when the card says so', () => {
+    const description = 'Make an attack with your primary weapon and step back.';
+
+    expect(firstOf(action([roll('ATTACK')]), { description }, { attackTraits: [oakClub, sling] }).attackTraits)
+      .toEqual([oakClub]);
   });
 });
 

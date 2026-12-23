@@ -4,15 +4,16 @@ import {
   CharacterSheetView,
   DisplayStat,
   DomainCardSummary,
+  FeatureDisplay,
   WeaponDisplay,
 } from '../../../character-sheet/models/character-sheet-view.model';
-import { ActionSheet, CardBonus } from '../../models/card-action.model';
+import { ActionSheet, AttackTrait, CardBonus } from '../../models/card-action.model';
 import { toActionSheet, toActionSources } from './action-sheet.mapper';
 import { action, saved, spend } from './testing/action-fixtures';
 
 const stat = (modified: number): DisplayStat => ({ base: 0, modified, hasModifier: true, modifierSources: [] });
 const card = (extra: Partial<DomainCardSummary>): DomainCardSummary => ({ id: 7, name: 'Lantern Wall', features: [], ...extra });
-const weapon = (name: string, trait: string) => ({ name, trait }) as WeaponDisplay;
+const weapon = (name: string, trait: string) => ({ name, trait, features: [] as FeatureDisplay[] }) as WeaponDisplay;
 
 const spellcasting = (trait: string) =>
   ({ id: 1, name: 'Example', spellcastingTrait: { trait, description: '', examples: '' } });
@@ -83,20 +84,28 @@ describe('toActionSheet', () => {
     expect(sheet).toMatchObject({ attackBonuses: [{ label: 'Keen Edge', value: 2 }], damageBonuses: [] });
   });
 
-  it('offers the trait of each equipped weapon', () => {
+  it('offers the trait and own attack bonus of each equipped weapon', () => {
+    const features = [{
+      name: 'Balanced', description: '', tags: [],
+      modifiers: [{ label: '', target: 'ATTACK_ROLL', operation: 'ADD' as const, value: 1 }],
+    }];
+    const club = { label: 'Oak Club (Strength)', trait: 'STRENGTH', bonuses: [{ label: 'Balanced', value: 1 }] };
+
     const sheet = sheetOf({
-      activePrimaryWeapon: weapon('Oak Club', 'Strength'),
+      activePrimaryWeapon: { ...weapon('Oak Club', 'Strength'), features },
       activeSecondaryWeapon: weapon('Sling', 'Agility'),
     });
 
-    expect(sheet.attackTraits).toEqual([
-      { label: 'Oak Club (Strength)', trait: 'STRENGTH' },
-      { label: 'Sling (Agility)', trait: 'AGILITY' },
-    ]);
+    expect(sheet.attackTraits).toEqual([club, { label: 'Sling (Agility)', trait: 'AGILITY', bonuses: [] }]);
+    expect(sheet.primaryAttackTraits).toEqual([club]);
   });
 
-  it('offers Strength or Finesse without a weapon', () => {
-    expect(sheetOf().attackTraits.map(({ trait }) => trait)).toEqual(['STRENGTH', 'FINESSE']);
+  it('offers Strength or Finesse without a weapon, or without the primary one', () => {
+    const traitsOf = (attacks: readonly AttackTrait[]) => attacks.map(({ trait }) => trait);
+
+    expect(traitsOf(sheetOf().attackTraits)).toEqual(['STRENGTH', 'FINESSE']);
+    expect(traitsOf(sheetOf({ activeSecondaryWeapon: weapon('Sling', 'Agility') }).primaryAttackTraits))
+      .toEqual(['STRENGTH', 'FINESSE']);
   });
 });
 
