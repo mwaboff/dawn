@@ -40,10 +40,14 @@ export class ReasonTip {
   private readonly wanted = signal(false);
   protected readonly open = computed(() => this.wanted() && this.text() !== null);
 
-  protected readonly positions: ConnectedPosition[] = [
-    { originX: 'center', originY: 'top', overlayX: 'center', overlayY: 'bottom', offsetY: -6 },
-    { originX: 'center', originY: 'bottom', overlayX: 'center', overlayY: 'top', offsetY: 6 },
-  ];
+  /**
+   * Above the control or below it, lined up with one of its sides near an edge of the screen. Never
+   * pushed onto the screen, because it would then stay there when its control scrolls away.
+   */
+  protected readonly positions = (['center', 'start', 'end'] as const).flatMap<ConnectedPosition>(side => [
+    { originX: side, originY: 'top', overlayX: side, overlayY: 'bottom', offsetY: -6 },
+    { originX: side, originY: 'bottom', overlayX: side, overlayY: 'top', offsetY: 6 },
+  ]);
 
   /** Only for a control that is already blocked, so the press that uses the last Hope shows nothing. */
   protected show(): void {
