@@ -24,7 +24,7 @@ import { buttonText, needsText, nothingToRestoreText, usedUpText, usesText } fro
 import { amountQuestion, comesToNothingText, mostToChoose } from './amount-question.utils';
 import { isInEffect, isUsedUp, savedState, tracksTokens } from './action-state.utils';
 import { loadoutMet, missingLoadoutText } from './loadout.utils';
-import { benefitQuestion, choiceButtonText, chosenText, isOneTimeChoice } from './one-time-choice.utils';
+import { benefitQuestion, choiceButtonText, chosenBenefitsText, isOneTimeChoice } from './one-time-choice.utils';
 import { levelsOf, payable, restorable } from './pool.utils';
 
 /** What to draw for a feature, one group per action. Actions with nothing to show are left out. */
@@ -88,7 +88,7 @@ function toChoiceGroup(action: FeatureActionResponse, source: ActionSource, shee
     marksUse: false,
     switchesOn: false,
   };
-  return { action, label: chosenText(action, benefits), buttons: [button], uses: null, switch: null, advantage: null };
+  return { action, label: chosenBenefitsText(action, benefits), buttons: [button], uses: null, switch: null, advantage: null };
 }
 
 function toUses(action: FeatureActionResponse, source: ActionSource): ActionUses | null {

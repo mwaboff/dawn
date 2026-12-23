@@ -5,22 +5,15 @@ import {
 import { CharacterSheetView } from '../../../../character-sheet/models/character-sheet-view.model';
 import { tierForLevel } from '../../../../../shared/utils/tier.utils';
 import { CompanionApiResponse } from '../../../../../shared/models/companion-api.model';
-import { ActionSource } from '../../../models/card-action.model';
+import { ActionSheet, ActionSource } from '../../../models/card-action.model';
 import { RestCharacterState, RestCompanionState, RestResourceChanges } from '../models/rest.model';
 import { resolveSpellcastTrait } from '../../../../character-sheet/utils/spellcast-trait.utils';
 
-/**
- * The live values a rest reads. Marked resources come from the sheet's optimistic computeds rather
- * than the raw response, so a pip toggled in the last 800ms is respected.
- */
+/** The live values a rest reads. */
 export interface RestStateSources {
   readonly view: CharacterSheetView | null;
   readonly raw: CharacterSheetResponse | null;
-  readonly hitPointMarked: number;
-  readonly stressMarked: number;
-  readonly armorMarked: number;
-  readonly hopeHeld: number;
-  readonly hopeCap: number;
+  readonly sheet: ActionSheet | null;
   readonly focusHeld: number;
   readonly focusMax: number;
   readonly favor: number;
@@ -53,22 +46,19 @@ function traitModifier(view: CharacterSheetView, name: string): number | null {
   return trait ? trait.modifier.modified : null;
 }
 
-/**
- * Null until both the view and the raw response have loaded, which is also what keeps the Rest
- * button from rendering against a half-loaded sheet.
- */
+/** Null until the sheet has loaded, which is also what keeps the Rest button from rendering before. */
 export function toRestCharacterState(sources: RestStateSources): RestCharacterState | null {
-  const { view, raw } = sources;
-  if (!view || !raw) return null;
+  const { view, raw, sheet } = sources;
+  if (!view || !raw || !sheet) return null;
 
   const spellcast = resolveSpellcastTrait(raw, view);
   return {
     tier: tierForLevel(view.level),
-    hitPointMarked: sources.hitPointMarked,
-    stressMarked: sources.stressMarked,
-    armorMarked: sources.armorMarked,
-    hopeHeld: sources.hopeHeld,
-    hopeCap: sources.hopeCap,
+    hitPointMarked: sheet.hitPointMarked,
+    stressMarked: sheet.stressMarked,
+    armorMarked: sheet.armorMarked,
+    hopeHeld: sheet.hopeMarked,
+    hopeCap: sheet.hopeMax,
     focusHeld: sources.focusHeld,
     focusMax: sources.focusMax,
     favor: sources.favor,
