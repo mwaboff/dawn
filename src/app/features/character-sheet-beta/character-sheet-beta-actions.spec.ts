@@ -13,6 +13,7 @@ import { TransformationCardService } from '../../shared/services/transformation-
 import { CharacterSheetResponse } from '../create-character/models/character-sheet-api.model';
 import { CharacterSheetBeta } from './character-sheet-beta';
 import { action, clear, damage, gain, roll, saved, spend } from './utils/actions/testing/action-fixtures';
+import { ANSWER_TIMEOUT_MS } from './utils/save-queue';
 
 /** How the sheet carries out what the buttons on its cards say. What they say is up to the rules' own specs. */
 describe('CharacterSheetBeta card actions', () => {
@@ -274,6 +275,44 @@ describe('CharacterSheetBeta card actions', () => {
       vi.advanceTimersByTime(800);
 
       expect(sent).toEqual([{ hopeMarked: 2 }, { hopeMarked: 3 }]);
+    });
+
+    it('keeps a pip tapped before two quick presses when the first one fails', () => {
+      open(cost);
+      component.setResourceMarked('hope', 3);
+      const answers = holdAnswers();
+      press('Spend 1 Hope');
+      press('Spend 1 Hope');
+
+      answers[0].error(new Error('fail'));
+
+      expect(component.markedHope()).toBe(3);
+      vi.advanceTimersByTime(800);
+      expect(sent).toEqual([{ hopeMarked: 2 }, { hopeMarked: 3 }]);
+    });
+
+    it('loads the sheet again when a press gets no answer', () => {
+      open(cost);
+      answer = () => NEVER;
+      press('Spend 1 Hope');
+
+      vi.advanceTimersByTime(ANSWER_TIMEOUT_MS);
+
+      expect(component.markedHope()).toBe(4);
+      expect(component.saveNotice()).toContain('Your sheet has been reloaded.');
+    });
+
+    it('goes on saving when the reload gets no answer either', () => {
+      open(cost);
+      answer = () => NEVER;
+      service.getCharacterSheet.mockReturnValue(NEVER);
+      press('Spend 1 Hope');
+
+      vi.advanceTimersByTime(2 * ANSWER_TIMEOUT_MS);
+      expect(component.saveNotice()).toContain('Check your connection, then try again.');
+      press('Spend 1 Hope');
+
+      expect(sent).toEqual([{ hopeMarked: 3 }, { hopeMarked: 3 }]);
     });
 
     it('goes back to the saved sheet when a press fails, and says so', () => {

@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { DecimalPipe, LowerCasePipe } from '@angular/common';
 import { RouterLink } from '@angular/router';
-import { EMPTY, Observable, catchError, tap } from 'rxjs';
+import { EMPTY, Observable, catchError, tap, timeout } from 'rxjs';
 import { CharacterSheet, SendRequest, SheetValues } from '../character-sheet/character-sheet';
 import { SavingSpinner } from '../../shared/components/saving-spinner/saving-spinner';
 import { ResourceTracker } from '../../shared/components/resource-tracker/resource-tracker';
@@ -45,15 +45,15 @@ import { takeBreak, vaultUpdate } from './utils/actions/action-breaks.utils';
 import { shownValues } from './utils/actions/action-state.utils';
 import { LastAmounts, sourceKey, toActionSheet, toActionSources } from './utils/actions/action-sheet.mapper';
 import { newValuesText } from './utils/actions/action-text.utils';
-import { SaveQueue } from './utils/save-queue';
-import { SinglePress } from './directives/single-press.directive';
-import { NewSession, NewSessionChoice, NewSessionDialog } from './components/new-session-dialog/new-session-dialog';
+import { ANSWER_TIMEOUT_MS, SaveQueue } from './utils/save-queue';
 import { RestControl } from './components/rest/rest-control';
 import { RestApplyResult, RestMoveAccess, RestOutcome } from './components/rest/models/rest.model';
 import {
   restUpdateRequest,
   toRestCharacterState,
 } from './components/rest/utils/rest-state.mapper';
+import { SinglePress } from './directives/single-press.directive';
+import { NewSession, NewSessionChoice, NewSessionDialog } from './components/new-session-dialog/new-session-dialog';
 
 /** Pairs a mapped `EntityCardData` with the original numeric id `onVaultCard`/`onEquipCard`
  * (inherited from `CharacterSheet`) need -- `EntityCardData.id` is `string | number` and isn't
@@ -297,10 +297,10 @@ export class CharacterSheetBeta extends CharacterSheet {
   private readonly lastAmounts = signal<LastAmounts>({});
   /** Read out after a press, for a player who can't see the numbers change. */
   readonly announcement = signal('');
-  /** Non-null after what a card did couldn't be saved. */
+  /** Non-null after what a card did couldn't be saved, or a save got no answer. */
   readonly saveNotice = signal<string | null>(null);
 
-  private readonly saveQueue = new SaveQueue(() => this.recoverFromFailedPress());
+  private readonly saveQueue = new SaveQueue(() => this.recoverFromFailedSave());
 
   /** Asks what the press still needs, then carries it out. */
   onActionPress(press: ActionPress): void {
@@ -355,9 +355,10 @@ export class CharacterSheetBeta extends CharacterSheet {
     return super.save(values, request, send);
   }
 
-  private recoverFromFailedPress(): Observable<unknown> {
+  private recoverFromFailedSave(): Observable<unknown> {
     this.askedPress.set(null);
     return this.reloadSaved().pipe(
+      timeout({ first: ANSWER_TIMEOUT_MS }),
       tap(() => this.saveNotice.set('That didn’t save. Your sheet has been reloaded.')),
       catchError(() => {
         this.saveNotice.set('That didn’t save. Check your connection, then try again.');

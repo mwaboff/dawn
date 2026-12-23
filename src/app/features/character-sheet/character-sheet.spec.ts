@@ -1452,6 +1452,46 @@ describe('CharacterSheet', () => {
       expect(marked()).toBe(2);
     });
 
+    describe('by a reload', () => {
+      /** Removes the weapon, and leaves the reload that follows unanswered until the test settles it. */
+      function startReload(): Subject<CharacterSheetResponse> {
+        const reload$ = new Subject<CharacterSheetResponse>();
+        mockService.getCharacterSheet.mockReturnValue(reload$);
+        component.onRemoveInventoryItem({ type: 'weapon', inventoryEntryId: 100 });
+        return reload$;
+      }
+
+      it('keeps a value that was saved during it', () => {
+        const reload$ = startReload();
+        saveResource('hope', 2);
+
+        reload$.next(loadedSheet);
+
+        expect(component.markedHope()).toBe(2);
+      });
+
+      it('keeps a value that was sent before it and accepted during it', () => {
+        const save$ = holdNextUpdate();
+        saveResource('hope', 2);
+        const reload$ = startReload();
+        save$.next(loadedSheet);
+
+        reload$.next(loadedSheet);
+
+        expect(component.markedHope()).toBe(2);
+      });
+
+      it('takes every other value from the server', () => {
+        saveResource('hope', 2);
+        const reload$ = startReload();
+        saveResource('stress', 1);
+
+        reload$.next({ ...loadedSheet, hopeMarked: 1 });
+
+        expect([component.markedHope(), component.markedStress()]).toEqual([1, 1]);
+      });
+    });
+
     it('leaves hope out of the next stress save after equipping', () => {
       saveResource('hope', 2);
       equipWeapon();
