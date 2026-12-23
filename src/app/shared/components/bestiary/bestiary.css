@@ -1,0 +1,41 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  container: bestiary / inline-size;
+  color-scheme: dark;
+  font-family: var(--font-body);
+  color: var(--color-parchment);
+}
+
+.bestiary__summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-5);
+  padding: var(--space-3) 0 var(--space-1);
+  font-size: var(--text-sm);
+  line-height: 1.5rem;
+  color: var(--color-parchment-a70);
+}
+.bestiary__summary p { margin: 0; overflow-wrap: anywhere; }
+
+.bestiary__clear {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-accent-bright);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: .2em;
+  cursor: pointer;
+}
+
+.bestiary__empty { padding: var(--space-10) 0; line-height: 1.6; }
+.bestiary__empty .btn { margin-left: var(--space-3); }
+
+.bestiary__skeleton-row {
+  height: 3.75rem;
+  border-bottom: 1px solid color-mix(in srgb, var(--color-accent) 15%, transparent);
+  background: linear-gradient(var(--color-parchment-a25), var(--color-parchment-a25)) 0 50% / 40% .75rem no-repeat;
+  animation: skeletonPulse 1.6s ease-in-out infinite;
+}

@@ -1,6 +1,8 @@
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
+import { Observable } from 'rxjs';
 import { provideHttpClientTesting, HttpTestingController } from '@angular/common/http/testing';
+import { AdversaryService } from './adversary.service';
 import { FeatureEditService } from './feature-edit.service';
 import { FeatureUpdateRequest } from '../models/feature-api.model';
 
@@ -91,5 +93,17 @@ describe('FeatureEditService', () => {
     expect(req.request.body).toEqual({ actions: [{ actionType: 'PASSIVE', steps: [] }] });
     req.flush({ actions: [{ id: 8, actionType: 'PASSIVE', steps: [] }] });
     expect(received).toHaveBeenCalledWith([{ id: 8, actionType: 'PASSIVE', steps: [] }]);
+  });
+
+  it.each([
+    ['updating', () => service.updateFeature(42, {} as FeatureUpdateRequest)],
+    ['deleting', () => service.deleteFeature(42)],
+  ])('drops the shared list of adversaries after %s a feature', (_, save: () => Observable<unknown>) => {
+    const clearCache = vi.spyOn(TestBed.inject(AdversaryService), 'clearCache');
+    save().subscribe();
+    expect(clearCache).not.toHaveBeenCalled();
+
+    httpMock.expectOne(() => true).flush({});
+    expect(clearCache).toHaveBeenCalled();
   });
 });

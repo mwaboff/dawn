@@ -85,6 +85,8 @@
 .adversary-card--compact .adversary-card__body { padding: .75rem 1rem 1rem; }
 
 .adversary-card__body { padding: 1rem 1.5rem 1.25rem; display: flex; flex-flow: column; gap: .75rem; }
+/* Nothing stands above it when the card shows only the details. */
+.adversary-card__body > :first-child { border-top: 0; padding-top: 0; }
 .adversary-card__stats { display: flex; flex-wrap: wrap; gap: .5rem; }
 
 .adversary-card__stat { display: flex; flex-flow: column; align-items: center; background: rgba(199,64,64,.07); border: 1px solid rgba(199,64,64,.2); border-radius: 6px; padding: .35rem .65rem; min-width: 52px; }

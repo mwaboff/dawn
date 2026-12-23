@@ -1,0 +1,58 @@
+<app-bestiary-filter-bar
+  #filterBar
+  [filters]="filters()"
+  [hasBudget]="!!pointsLeftWith()"
+  (filtersChange)="onFiltersChange($event)"
+  (listEntered)="onListEntered()"
+/>
+
+<div class="bestiary__summary">
+  <p #summaryText role="status" tabindex="-1">{{ summary() }}</p>
+  @if (filterDescription()) {
+    <button type="button" class="bestiary__clear" (click)="clearFilters()">Clear filters</button>
+  }
+</div>
+
+@if (adversaries.error()) {
+  <app-save-problem
+    message="Couldn't load the adversaries."
+    retryLabel="Try again to load the adversaries"
+    (retry)="retry()"
+  />
+} @else if (!adversaries.hasValue()) {
+  <div aria-hidden="true">
+    @for (row of [1, 2, 3, 4, 5, 6, 7, 8]; track row) {
+      <div class="bestiary__skeleton-row"></div>
+    }
+  </div>
+} @else if (visible().length) {
+  <app-bestiary-list
+    [entries]="visible()"
+    [inFight]="inFight()"
+    [pointsLeftWith]="pointsLeftWith()"
+    [justAddedId]="justAddedId()"
+    [(sort)]="sort"
+    (picked)="onPicked($event)"
+    (pointed)="pointedId.set($event)"
+    (searchEntered)="filterBar.focusSearch()"
+  />
+} @else if (hiddenMatches()) {
+  <p class="bestiary__empty">
+    “{{ searchedText() }}” finds {{ hiddenMatches() }} that the other filters hide.
+    <button type="button" class="btn btn--secondary btn--sm" (click)="clearFilters({ search: searchedText() })">
+      Show {{ hiddenMatches() === 1 ? 'it' : 'them' }}
+    </button>
+  </p>
+} @else {
+  <p class="bestiary__empty">
+    @if (searchedText()) {
+      Nothing about any adversary matches “{{ searchedText() }}”. Check the spelling, or try fewer words.
+    } @else if (nothingFits()) {
+      Nothing fits the points that are left.
+    } @else if (filterDescription()) {
+      No adversary matches all of these filters.
+    } @else {
+      There are no adversaries here yet.
+    }
+  </p>
+}

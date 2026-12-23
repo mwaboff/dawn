@@ -57,6 +57,7 @@ const RESTRICTED_ADVERSARY: AdversaryData = {
       [collapsibleFeatures]="collapsibleFeatures()"
       [collapsible]="collapsible()"
       [compact]="compact()"
+      [detailsOnly]="detailsOnly()"
       [effectiveTier]="effectiveTier()"
     >
       @if (showActions()) {
@@ -73,6 +74,7 @@ class TestHost {
   layout = signal<'default' | 'wide'>('default');
   collapsibleFeatures = signal(false);
   collapsible = signal(false);
+  detailsOnly = signal(false);
   compact = signal(false);
   effectiveTier = signal<number | undefined>(undefined);
   showActions = signal(false);
@@ -696,6 +698,26 @@ describe('AdversaryCard', () => {
       // `1.25rem` (comfortable) vs. `.85rem` (compact) top padding -- a real spacing cut, not a
       // font-size-only change that would leave the same amount of chrome around a smaller word.
       expect(getComputedStyle(header).paddingTop).toBe('0.85rem');
+    });
+  });
+
+  describe('Details only', () => {
+    beforeEach(() => {
+      host.detailsOnly.set(true);
+      fixture.detectChanges();
+    });
+
+    it('leaves out the name, type, tier and numbers', () => {
+      for (const part of ['header', 'stats', 'thresholds']) {
+        expect(fixture.nativeElement.querySelector(`.adversary-card__${part}`)).toBeNull();
+      }
+    });
+
+    it('keeps the attack, features, motives and description', () => {
+      const text = fixture.nativeElement.textContent;
+      for (const part of ['Short Bow', 'Sneak Attack', 'Flee when outnumbered.', 'A quick and cowardly goblin.']) {
+        expect(text).toContain(part);
+      }
     });
   });
 
