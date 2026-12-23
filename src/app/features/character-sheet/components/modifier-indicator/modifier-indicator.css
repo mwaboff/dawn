@@ -45,7 +45,7 @@
 /* Narrow enough to open to the left of the Severe threshold, or below Evasion, on a small phone. */
 .mod-indicator__tooltip--end,
 .mod-indicator__tooltip--below,
-.mod-indicator__tooltip--below-end { max-width: 230px; }
+.mod-indicator__tooltip--below-end { max-width: var(--mod-indicator-box, 230px); }
 .mod-indicator__tooltip--end,
 .mod-indicator__tooltip--below-end { left: auto; right: 0; transform: none; }
 .mod-indicator__tooltip--below,

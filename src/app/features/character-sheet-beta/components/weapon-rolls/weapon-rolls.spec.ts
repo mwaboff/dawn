@@ -36,13 +36,15 @@ describe('WeaponRolls', () => {
   }
 
   const buttons = () => Array.from<HTMLButtonElement>(fixture.nativeElement.querySelectorAll('button'));
+  const attack = () => buttons()[0];
+  const damage = () => buttons()[1];
   const indicators = () => Array.from<HTMLElement>(fixture.nativeElement.querySelectorAll('.mod-indicator'))
     .map(element => element.getAttribute('aria-label'));
 
   it('rolls damage with the weapon’s modifier once and each bonus by name', () => {
     draw({}, { damageBonuses: [{ label: 'Bonfire', value: 10 }] });
 
-    buttons()[0].click();
+    damage().click();
 
     expect(trigger).toHaveBeenCalledWith(expect.objectContaining({
       dice: [{ type: 'd8', count: 2 }],
@@ -58,11 +60,11 @@ describe('WeaponRolls', () => {
       modifiers: [{ label: '+1 Attack Roll', target: 'ATTACK_ROLL', operation: 'ADD' as const, value: 1 }],
     }];
     draw({ features }, { attackBonuses: [{ label: 'Keen Edge', value: 2 }] });
-    expect(buttons()[1].textContent).toBe('Attack +4');
-    expect(buttons()[1].getAttribute('aria-label')).toBe('Attack +4 with Oak Club');
+    expect(attack().textContent).toBe('Attack +4');
+    expect(attack().getAttribute('aria-label')).toBe('Attack +4 with Oak Club');
     expect(fixture.nativeElement.querySelector('.weapon-rolls__text').textContent).toBe('Strength');
 
-    buttons()[1].click();
+    attack().click();
 
     expect(trigger).toHaveBeenCalledWith(expect.objectContaining({
       includeDuality: true,
@@ -74,7 +76,7 @@ describe('WeaponRolls', () => {
   it('offers advantage on the attack only', () => {
     draw();
     const menus = fixture.debugElement.queryAll(By.directive(RollOptionsDirective));
-    expect(menus.map(({ nativeElement }) => nativeElement)).toEqual([buttons()[1]]);
+    expect(menus.map(({ nativeElement }) => nativeElement)).toEqual([attack()]);
 
     menus[0].injector.get(RollOptionsDirective).rollOptionSelected.emit('advantage');
 
@@ -84,7 +86,13 @@ describe('WeaponRolls', () => {
   it('writes a negative attack modifier with one sign', () => {
     draw({ trait: 'Knowledge' });
 
-    expect(buttons()[1].textContent).toBe('Attack -1');
+    expect(attack().textContent).toBe('Attack -1');
+  });
+
+  it('puts the attack before the damage, as they are rolled', () => {
+    draw();
+
+    expect(buttons().map(({ textContent }) => textContent)).toEqual(['Attack +1', '2d8+3 Phy']);
   });
 
   it('shows no indicators without bonuses', () => {
