@@ -1,7 +1,10 @@
 import { FeatureActionResponse } from '../../../../shared/models/feature-action-api.model';
 import { SourcedModifier } from '../../../character-sheet/utils/modifier-calculator.utils';
 
-/** The stats that `mapToCharacterSheetView` works out with the character's bonuses. */
+/**
+ * The stats that `mapToCharacterSheetView` works out with the character's bonuses. A stat added there
+ * must be added here too, or cards' bonuses to it are dropped.
+ */
 const SHEET_STATS: ReadonlySet<string> = new Set([
   'AGILITY',
   'STRENGTH',

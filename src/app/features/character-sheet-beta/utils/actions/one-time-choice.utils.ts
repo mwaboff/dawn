@@ -11,7 +11,7 @@ import {
 } from '../../models/card-action.model';
 import { countsOnSheet } from './sheet-stats.utils';
 
-/** A step that gives a fixed bonus, as every step of a one-time choice does. */
+/** The only kind of step a one-time choice offers: it adds a set number to a stat. */
 type BenefitStep = FeatureActionStepResponse & { modifier: { value: number } };
 
 const NUMBER_WORDS = ['no', 'one', 'two', 'three', 'four'];
@@ -135,12 +135,15 @@ function benefitText(steps: readonly BenefitStep[], experiences: string): string
 }
 
 function optionKeys({ steps }: FeatureActionResponse): string[] {
-  return [...new Set(steps.flatMap(({ choiceOption }) => choiceOption ?? []))];
+  return [...new Set(steps.filter(isBenefit).flatMap(({ choiceOption }) => choiceOption ?? []))];
 }
 
 function stepsOf({ steps }: FeatureActionResponse, option: string): BenefitStep[] {
-  return steps.filter((step): step is BenefitStep =>
-    step.choiceOption === option && step.modifier?.value !== undefined);
+  return steps.filter(isBenefit).filter(({ choiceOption }) => choiceOption === option);
+}
+
+function isBenefit(step: FeatureActionStepResponse): step is BenefitStep {
+  return step.modifier?.value !== undefined && step.modifier.operation === 'ADD';
 }
 
 /** How many Experiences the options raise together. */

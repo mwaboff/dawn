@@ -81,7 +81,7 @@ interface DomainCardEntry {
  * and subclass share a group, as do ancestry and community; the four Hope & Fear panels and the
  * inventory manager swap for their beta siblings; the Equipped Armor panel stays classic, deferred
  * to a later rework.
- * Equipped Weapons keeps its classic card markup too, except the damage and trait, which are
+ * Equipped Weapons keeps its classic card markup too, except the damage and attack, which are
  * buttons that roll (see `WeaponRolls`) -- inventory/catalogue weapon rows are still deferred.
  */
 @Component({
