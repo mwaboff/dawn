@@ -416,7 +416,7 @@ describe('FightState', () => {
       const mayEnd = vi.fn(() => !fight.hasFailedChanges());
       let ended = false;
 
-      fight.complete(mayEnd).subscribe(() => (ended = true));
+      fight.end(mayEnd).subscribe(() => (ended = true));
       expectSave().flush(buildRun([buildRow({ hitPointsMarked: 3 })]));
       await settle();
       expect(mayEnd).not.toHaveBeenCalled();
@@ -433,12 +433,177 @@ describe('FightState', () => {
       open(buildRow());
       markHp(3);
 
-      fight.complete(() => !fight.hasFailedChanges()).subscribe();
+      fight.end(() => !fight.hasFailedChanges()).subscribe();
       fail(expectSave(), 500);
       await settle();
 
       http.expectNone(completeUrl);
       expect(failed()).toEqual(['HP']);
+      expect(fight.underway()).toBeNull();
+    });
+
+    it.each([
+      { name: 'keeps what was not saved when the fight goes on', status: 'ACTIVE' as const, kept: ['HP'] },
+      { name: 'gives it up when the fight has ended', status: 'COMPLETED' as const, kept: undefined },
+    ])('$name', async ({ status, kept }) => {
+      open(buildRow());
+      markHp(3);
+      fail(expectSave(), 503);
+
+      fight.end(() => true).subscribe({ error: () => undefined });
+      await settle();
+      fail(http.expectOne(completeUrl), 503);
+      expectLoad().flush(buildRun([buildRow()], { status }));
+
+      expect(failed()).toEqual(kept);
+      expect(shown().hitPointsMarked).toBe(kept ? 3 : 0);
+    });
+
+    it('is not known to have happened while the server cannot be reached, and is explained later', async () => {
+      open(buildRow());
+      fight.end(() => true).subscribe({ error: () => undefined });
+      await settle();
+      http.expectOne(completeUrl).error(new ProgressEvent('error'));
+      expectLoad().error(new ProgressEvent('error'));
+      expect(fight.unconfirmed()).toBe('ending');
+
+      fight.load();
+      expectLoad().flush(buildRun([buildRow()], { status: 'COMPLETED' }));
+
+      expect(fight.unconfirmed()).toBeNull();
+      expect(fight.notice()?.text).toBe('This fight was ended.');
+    });
+
+    it('takes back that the fight may be out of date', async () => {
+      open(buildRow());
+      fight.load();
+      fail(expectLoad(), 500);
+      expect(fight.outOfDate()).toBe(true);
+
+      fight.end(() => true).subscribe();
+      await settle();
+      http.expectOne(completeUrl).flush(buildRun([buildRow()], { status: 'COMPLETED' }));
+
+      expect(fight.outOfDate()).toBe(false);
+    });
+
+    it('is not told as news from somewhere else when the answer got lost', async () => {
+      open(buildRow());
+      const done = vi.fn();
+
+      fight.end(() => true).subscribe(done);
+      await settle();
+      fail(http.expectOne(completeUrl), 400);
+      expectLoad().flush(buildRun([buildRow()], { status: 'COMPLETED' }));
+
+      expect(done).toHaveBeenCalled();
+      expect(fight.run()!.status).toBe('COMPLETED');
+      expect(fight.notice()).toBeNull();
+    });
+
+    it('goes on when nobody is watching, so the fight is up to date when it is opened again', async () => {
+      open(buildRow());
+
+      fight.end(() => true).subscribe().unsubscribe();
+      await settle();
+      http.expectOne(completeUrl).flush(buildRun([buildRow()], { status: 'COMPLETED' }));
+
+      expect(fight.run()!.status).toBe('COMPLETED');
+      expect(fight.underway()).toBeNull();
+    });
+
+    it('says so when a mark arrives after the end', async () => {
+      open(buildRow());
+      fight.end(() => true).subscribe();
+      markHp(2);
+      await settle();
+      const [complete, mark] = [http.expectOne(completeUrl), () => expectSave()];
+      complete.flush(buildRun([buildRow()], { status: 'COMPLETED' }));
+      fail(mark(), 400);
+      expectLoad().flush(buildRun([buildRow()], { status: 'COMPLETED' }));
+
+      expect(shown().hitPointsMarked).toBe(0);
+      expect(fight.notice()?.text).toBe('This fight has ended. What you changed after that was not saved.');
+    });
+  });
+
+  describe('reopening the fight', () => {
+    const reopenUrl = `${runsUrl}/5/reopen`;
+
+    it('brings back every mark and drops the message about the end', () => {
+      open(buildRow({ hitPointsMarked: 4, note: 'Limping' }));
+      fight.load();
+      expectLoad().flush(buildRun([buildRow({ hitPointsMarked: 4, note: 'Limping' })], { status: 'COMPLETED' }));
+      expect(fight.notice()).not.toBeNull();
+
+      fight.reopen().subscribe();
+      http.expectOne(reopenUrl).flush(buildRun([buildRow({ hitPointsMarked: 4, note: 'Limping' })]));
+
+      expect(shown()).toMatchObject({ hitPointsMarked: 4, note: 'Limping' });
+      expect(fight.run()!.status).toBe('ACTIVE');
+      expect(fight.notice()).toBeNull();
+    });
+  });
+
+  describe('restarting the fight', () => {
+    const resetUrl = `${runsUrl}/5/reset`;
+
+    it('waits for the marks before it, then shows the new adversaries without anything left over', () => {
+      open(buildRow());
+      markStress(1);
+      fail(expectSave(), 500);
+      markHp(3);
+
+      fight.restart().subscribe();
+      http.expectNone(resetUrl);
+      expectSave().flush(buildRun([buildRow({ hitPointsMarked: 3 })]));
+      fight.typeNote(1, 'Typed just now');
+      http.expectOne(resetUrl).flush(buildRun([buildRow({ id: 2 })]));
+
+      expect(fight.run()!.adversaries.map(({ id }) => id)).toEqual([2]);
+      expect(fight.hasUnsavedChanges()).toBe(false);
+      expect(fight.notice()).toBeNull();
+    });
+
+    it('keeps everything when it fails', () => {
+      open(buildRow());
+      markHp(3);
+      fail(expectSave(), 500);
+      const onError = vi.fn();
+
+      fight.restart().subscribe({ error: onError });
+      fail(http.expectOne(resetUrl), 500);
+      expectLoad().flush(buildRun([buildRow()]));
+
+      expect(onError).toHaveBeenCalled();
+      expect(shown().hitPointsMarked).toBe(3);
+      expect(failed()).toEqual(['HP']);
+    });
+
+    it('is done when the answer is missing but the adversaries are new', () => {
+      vi.useFakeTimers();
+      open(buildRow());
+      const done = vi.fn();
+
+      fight.restart().subscribe(done);
+      http.expectOne(resetUrl);
+      vi.advanceTimersByTime(ANSWER_TIMEOUT_MS);
+      expectLoad().flush(buildRun([buildRow({ id: 2 })]));
+
+      expect(done).toHaveBeenCalled();
+      expect(fight.notice()).toBeNull();
+    });
+
+    it('says that the fight was ended when another GM was first', () => {
+      open(buildRow());
+      const onError = vi.fn();
+
+      fight.restart().subscribe({ error: onError });
+      fail(http.expectOne(resetUrl), 400);
+      expectLoad().flush(buildRun([buildRow()], { status: 'COMPLETED' }));
+
+      expect(onError).toHaveBeenCalled();
+      expect(fight.notice()?.text).toBe('This fight was ended somewhere else.');
     });
   });
 
@@ -449,6 +614,14 @@ describe('FightState', () => {
 
       expect(fight.loading()).toBe(false);
       expect(fight.loadFailed()).toBe(true);
+    });
+
+    it('says when it is not there any more', () => {
+      fight.load();
+      fail(expectLoad(), 404);
+
+      expect(fight.loadFailed()).toBe(false);
+      expect(fight.notice()?.text).toBe('This fight was deleted, or you can no longer open it.');
     });
   });
 });

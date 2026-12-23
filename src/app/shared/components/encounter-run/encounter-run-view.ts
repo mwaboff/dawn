@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, input, linkedSignal, output, signal, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
 
 import { HoldsChanges } from '../../../core/guards/unsaved-changes.guard';
 import { EncounterRunResponse } from '../../models/encounter-run-api.model';
@@ -9,27 +9,30 @@ import { SaveProblem } from '../save-problem/save-problem';
 import { RunAdversaryRow } from './components/run-adversary-row/run-adversary-row';
 import { RunEnvironmentPanel } from './components/run-environment-panel/run-environment-panel';
 import { RunLifecycleActions } from './components/run-lifecycle-actions/run-lifecycle-actions';
+import { fightName } from '../../utils/fight-name.utils';
 import { onPageReturn } from '../../utils/page-return.utils';
 import { adversaryName } from './fight-state';
 import { Fights } from './fights';
 
-/** Asked before the GM does something that would lose changes. */
-interface LosingChangesQuestion {
+/** Asked before something that loses what the GM entered. */
+interface Question {
   readonly title: string;
+  readonly message: string;
   readonly confirmLabel: string;
+  readonly cancelLabel: string;
   readonly answer: (yes: boolean) => void;
 }
 
 /**
  * The screen a GM actually fights an encounter on: live HP/Stress/Tokens per adversary, the
- * scene's environment stat block, and Complete/Reset/Delete Encounter for the run as a whole.
+ * scene's environment stat block, and ending, reopening and restarting the run as a whole.
  *
  * {@link Fights} holds the fight: `FightState` loads it and saves every change. The environment stat
- * block and ending the run have a component each.
+ * block and the controls for the run as a whole have a component each.
  *
  * Campaign-free by construction -- no `GmScreenContext`, no `ActivatedRoute` reads here. The campaign
- * GM screen and the `/encounters/:id/run` page both host it, and the host decides what happens after
- * the run ends -- this component only emits `completed`/`encounterDeleted`.
+ * GM screen and the `/encounters/:id/run` page both host it. A fight that has ended stays on screen,
+ * where it can be read and reopened, until the GM leaves it.
  */
 @Component({
   selector: 'app-encounter-run-view',
@@ -40,42 +43,36 @@ interface LosingChangesQuestion {
 })
 export class EncounterRunView implements HoldsChanges {
   private readonly fights = inject(Fights);
+  private isDestroyed = false;
 
+  /**
+   * One view shows one fight. A host that can switch has to build it anew for each fight, with
+   * `@for (id of [runId]; track id)`, so that no question or message carries over to the next one.
+   */
   readonly runId = input.required<number>();
   readonly density = input<'comfortable' | 'compact'>('comfortable');
-  /** Gates the title and standing count only -- `RunLifecycleActions` (Complete/Discard) always
-   * renders, since it's the only way to end a run and no host may lose it. */
+  /** Gates the title and standing count only -- `RunLifecycleActions` always renders, since it's the
+   * only way to end a run and no host may lose it. */
   readonly showHeader = input<boolean>(true);
-  /** Heading text for `showHeader`'s `<h2>`. The GM panel host supplies its own chrome (and
-   * hides this title/standing block), so only the standalone run page -- the one place that
-   * knows which encounter this is -- has a reason to override the generic default. */
-  readonly title = input<string>('Running Encounter');
   /** The encounter editor's URL, opened in a new tab from `RunLifecycleActions`'s Edit control.
    * Optional and passed straight through with no fallback: this component can't import
    * `encounterEditPath()` itself (`shared/` must never import from `features/`), so a host that
    * doesn't supply one simply doesn't get an Edit control, rather than this component inventing a
    * hand-typed URL that could drift from the real route. */
   readonly editHref = input<string>();
-  readonly completed = output<void>();
-  /** The encounter itself was deleted (not just this run) -- distinct from `completed` since a
-   * host may reasonably want to react differently (e.g. a toast confirming what's actually gone). */
-  readonly encounterDeleted = output<void>();
+  /** The GM wants another fight of the same encounter instead of this one. */
+  readonly otherFightOpened = output<EncounterRunResponse>();
 
-  /** Reset starts a new run, so this can differ from the input. */
-  private readonly shownRunId = linkedSignal(() => this.runId());
-  readonly fight = computed(() => this.fights.get(this.shownRunId()));
+  readonly fight = computed(() => this.fights.get(this.runId()));
   readonly run = computed(() => this.fight().run());
-  /** The server takes no changes to a fight that has ended. */
-  readonly hasEnded = computed(() => this.run()?.status === 'COMPLETED');
-
-  readonly question = signal<LosingChangesQuestion | null>(null);
-  readonly failedChangesText = computed(() => {
-    const failed = this.fight().failedLabels();
-    const names = this.adversaries()
-      .filter(row => failed.has(row.id))
-      .map(row => `${adversaryName(row)} (${failed.get(row.id)?.join(', ')})`);
-    return `These changes are not saved and will be lost: ${names.join('; ')}.`;
+  readonly title = computed(() => {
+    const run = this.run();
+    return run ? fightName(run) : '';
   });
+  /** The server takes no changes to a fight that has ended. */
+  readonly isReadonly = computed(() => this.run()?.status === 'COMPLETED' || this.fight().underway() !== null);
+
+  readonly question = signal<Question | null>(null);
 
   /** Polite live region text -- lets a screen-reader GM hear the result of a click. */
   readonly announcement = signal('');
@@ -101,32 +98,38 @@ export class EncounterRunView implements HoldsChanges {
     onPageReturn(() => {
       if (this.run()) this.fight().load();
     });
+    // Nobody is left to answer, so whatever was asked doesn't happen.
+    inject(DestroyRef).onDestroy(() => {
+      this.isDestroyed = true;
+      this.question()?.answer(false);
+    });
   }
 
   /** Changes that are only waiting are still saved after the GM has left. */
   canLeave(): boolean | Promise<boolean> {
-    return this.canLoseFailedChanges('Leave without saving?', 'Leave');
+    const answer = this.canLoseFailedChanges('Leave without saving?', 'Leave');
+    if (typeof answer === 'boolean') return answer;
+    return answer.then(yes => {
+      if (yes) this.fight().giveUpFailedChanges();
+      return yes;
+    });
   }
 
-  readonly canEnd = () => this.canLoseFailedChanges('End this fight without saving?', 'End fight');
+  readonly mayEnd = () => this.canLoseFailedChanges('End this fight without saving?', 'End fight');
+
+  readonly mayRestart = () => this.ask({
+    title: `Restart ${this.title()}?`,
+    message: 'This clears all HP, Stress, tokens and notes, and brings back everyone who was defeated. '
+      + 'Adversaries added during the fight are taken out. Changes saved to the encounter since then come in. '
+      + "You can't undo this.",
+    confirmLabel: 'Restart',
+    cancelLabel: 'Cancel',
+  });
 
   onAnswered(yes: boolean): void {
     const question = this.question();
     this.question.set(null);
-    if (yes) this.fight().giveUpFailedChanges();
     question?.answer(yes);
-  }
-
-  onReset(newRun: EncounterRunResponse): void {
-    this.fights.forget(this.shownRunId());
-    this.fights.add(newRun);
-    this.shownRunId.set(newRun.id);
-    this.announcement.set('Encounter reset to its starting state.');
-  }
-
-  onEncounterDeleted(): void {
-    this.fights.forget(this.shownRunId());
-    this.encounterDeleted.emit();
   }
 
   onHpChange(rowId: number, value: number): void {
@@ -159,7 +162,20 @@ export class EncounterRunView implements HoldsChanges {
 
   private canLoseFailedChanges(title: string, confirmLabel: string): boolean | Promise<boolean> {
     if (!this.fight().hasFailedChanges()) return true;
+    return this.ask({ title, message: this.failedChangesText(), confirmLabel, cancelLabel: 'Stay' });
+  }
+
+  private failedChangesText(): string {
+    const failed = this.fight().failedLabels();
+    const names = this.adversaries()
+      .filter(row => failed.has(row.id))
+      .map(row => `${adversaryName(row)} (${failed.get(row.id)?.join(', ')})`);
+    return `These changes are not saved and will be lost: ${names.join('; ')}.`;
+  }
+
+  private ask(question: Omit<Question, 'answer'>): Promise<boolean> {
     this.question()?.answer(false);
-    return new Promise(answer => this.question.set({ title, confirmLabel, answer }));
+    if (this.isDestroyed) return Promise.resolve(false);
+    return new Promise(answer => this.question.set({ ...question, answer }));
   }
 }

@@ -133,7 +133,7 @@ describe('EncounterRunView', () => {
       expect(fixture.nativeElement.querySelector('.run-view__heading')).toBeTruthy();
     });
 
-    it('should hide the title and standing count when showHeader is false, but keep Complete/Discard', () => {
+    it('should hide the title and standing count when showHeader is false, but keep the controls', () => {
       setup();
       fixture.componentRef.setInput('showHeader', false);
       flushRun();
@@ -144,19 +144,14 @@ describe('EncounterRunView', () => {
   });
 
   describe('title', () => {
-    it('defaults to "Running Encounter" when no title is supplied', () => {
+    it.each([
+      { encounterName: 'Ambush at the Ford', title: 'Ambush at the Ford' },
+      { encounterName: undefined, title: 'Unnamed encounter' },
+    ])('names the fight "$title" when the encounter name is $encounterName', ({ encounterName, title }) => {
       setup();
-      flushRun();
+      flushRun(buildRun({ encounterName }));
 
-      expect(fixture.nativeElement.querySelector('.run-view__title').textContent.trim()).toBe('Running Encounter');
-    });
-
-    it('renders a caller-supplied title instead', () => {
-      setup();
-      fixture.componentRef.setInput('title', 'Ambush at the Ford');
-      flushRun();
-
-      expect(fixture.nativeElement.querySelector('.run-view__title').textContent.trim()).toBe('Ambush at the Ford');
+      expect(fixture.nativeElement.querySelector('.run-view__title').textContent.trim()).toBe(title);
     });
   });
 
@@ -412,21 +407,65 @@ describe('EncounterRunView', () => {
       press('.dialog-btn--confirm');
 
       expect(await canLeave).toBe(true);
+      fixture.detectChanges();
       expect(fixture.nativeElement.querySelectorAll('.resource-box--marked').length).toBe(0);
     });
 
     it('should ask before the fight is ended, and not end it when the GM stays', async () => {
       failMark();
 
-      press('app-run-lifecycle-actions .btn--primary');
+      press('app-run-lifecycle-actions button');
       await fixture.whenStable();
       press('.dialog-btn--cancel');
-      await fixture.whenStable();
+      await new Promise(resolve => setTimeout(resolve));
       fixture.detectChanges();
 
       httpTesting.expectNone(`${runsBaseUrl}/5/complete`);
-      expect(fixture.nativeElement.querySelector('app-run-lifecycle-actions .btn--primary').disabled).toBe(false);
+      expect(fixture.nativeElement.querySelector('app-run-lifecycle-actions button').disabled).toBe(false);
     });
+
+    it('should not end the fight when the GM has left before a mark turns out to have failed', async () => {
+      setup();
+      flushRun();
+      fixture.nativeElement.querySelectorAll('.resource-box')[1].click();
+      const mark = save();
+      press('app-run-lifecycle-actions button');
+      const fight = fixture.componentInstance.fight();
+      fixture.destroy();
+
+      mark.flush('boom', { status: 500, statusText: 'Server Error' });
+      await new Promise(resolve => setTimeout(resolve));
+
+      httpTesting.expectNone(`${runsBaseUrl}/5/complete`);
+      expect(fight.underway()).toBeNull();
+      expect(fight.hasFailedChanges()).toBe(true);
+    });
+  });
+
+  it('should say what a restart loses, outside the sticky header, and keep it all on Cancel', async () => {
+    setup();
+    flushRun(buildRun({ encounterName: 'Ambush at the Ford' }));
+
+    const [, restart] = fixture.nativeElement.querySelectorAll('app-run-lifecycle-actions button');
+    restart.click();
+    fixture.detectChanges();
+    const dialog = fixture.nativeElement.querySelector('app-confirm-dialog');
+    expect(dialog.closest('.run-view')).toBeNull();
+    expect(dialog.textContent).toContain('Restart Ambush at the Ford?');
+    expect(dialog.textContent).toContain('Adversaries added during the fight are taken out');
+    dialog.querySelector('.dialog-btn--cancel').click();
+    await fixture.whenStable();
+
+    httpTesting.expectNone(`${runsBaseUrl}/5/reset`);
+  });
+
+  it('should show a fight that has ended with its marks, which cannot be changed', () => {
+    setup();
+    flushRun(buildRun({ status: 'COMPLETED', adversaries: [buildRunAdversary({ hitPointsMarked: 2 })] }));
+
+    expect(fixture.nativeElement.querySelectorAll('.resource-box--marked').length).toBe(2);
+    expect(fixture.nativeElement.querySelector('.resource-box').disabled).toBe(true);
+    expect(fixture.nativeElement.querySelector('app-run-lifecycle-actions').textContent).toContain('Reopen');
   });
 
   it('should say that the fight was ended somewhere else, and take no more marks', () => {
@@ -464,68 +503,15 @@ describe('EncounterRunView', () => {
     });
   });
 
-  // Complete/Reset/Delete Encounter's own behaviour (POST/DELETE/start, rollback-free error
-  // handling, the confirm dialog and inline trashcan) is `RunLifecycleActions`'s own concern and
-  // is covered in its spec. This just checks the parent wires it up: the right ids go in, and its
-  // outputs reach the parent's own outputs/state correctly.
-  describe('RunLifecycleActions wiring', () => {
-    it('should pass runId, encounterId, encounterLabel, campaignId, and editHref to the lifecycle actions', () => {
-      setup();
-      fixture.componentRef.setInput('title', 'Ambush at the Ford');
-      fixture.componentRef.setInput('editHref', '/encounters/12/edit');
-      flushRun(buildRun({ encounterId: 12, campaignId: 42 }));
+  it('should pass on that the GM wants the other fight of this encounter', () => {
+    setup();
+    flushRun();
+    const opened = vi.fn();
+    fixture.componentInstance.otherFightOpened.subscribe(opened);
 
-      const actions = fixture.debugElement.query(By.directive(RunLifecycleActions));
-      expect(actions).toBeTruthy();
-      expect(actions.componentInstance.runId()).toBe(5);
-      expect(actions.componentInstance.encounterId()).toBe(12);
-      expect(actions.componentInstance.encounterLabel()).toBe('Ambush at the Ford');
-      expect(actions.componentInstance.campaignId()).toBe(42);
-      expect(actions.componentInstance.editHref()).toBe('/encounters/12/edit');
-    });
+    fixture.debugElement.query(By.directive(RunLifecycleActions)).componentInstance.otherFightOpened.emit(buildRun({ id: 9 }));
 
-    it('should forward the completed event', () => {
-      setup();
-      flushRun();
-
-      let completedCount = 0;
-      fixture.componentInstance.completed.subscribe(() => completedCount++);
-
-      const actions = fixture.debugElement.query(By.directive(RunLifecycleActions));
-
-      // Triggers the child's own output directly rather than driving its full click/HTTP flow --
-      // that flow is RunLifecycleActions's own spec's concern; this only checks the binding.
-      actions.componentInstance.completed.emit();
-      expect(completedCount).toBe(1);
-    });
-
-    it('should forward the encounterDeleted event', () => {
-      setup();
-      flushRun();
-
-      let deletedCount = 0;
-      fixture.componentInstance.encounterDeleted.subscribe(() => deletedCount++);
-
-      const actions = fixture.debugElement.query(By.directive(RunLifecycleActions));
-      actions.componentInstance.encounterDeleted.emit();
-      expect(deletedCount).toBe(1);
-    });
-
-    it('should swap in the fresh run when reset emits, without a second getRun round trip', () => {
-      setup();
-      flushRun(buildRun({ adversaries: [buildRunAdversary({ id: 1, hitPointsMarked: 2, isDefeated: true })] }));
-
-      const actions = fixture.debugElement.query(By.directive(RunLifecycleActions));
-      const freshRun = buildRun({
-        id: 20,
-        adversaries: [buildRunAdversary({ id: 1, hitPointsMarked: 0, isDefeated: false })],
-      });
-      actions.componentInstance.runReset.emit(freshRun);
-      fixture.detectChanges();
-
-      expect(fixture.componentInstance.run()).toEqual(freshRun);
-      expect(fixture.nativeElement.querySelector('.run-view__standing').textContent.trim()).toBe('1 of 1 standing');
-    });
+    expect(opened).toHaveBeenCalledWith(buildRun({ id: 9 }));
   });
 
   // The environment fetch/render/error/retry behaviour is `RunEnvironmentPanel`'s own concern and

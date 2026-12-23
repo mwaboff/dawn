@@ -1,97 +1,98 @@
-@if (fight().loading()) {
-  <app-card-skeleton [count]="3" />
-} @else if (fight().loadFailed()) {
-  <app-card-error />
-  <button type="button" class="btn btn--secondary btn--sm" (click)="fight().load()">Try again</button>
-} @else if (run(); as currentRun) {
-  <header class="run-view__header">
-    @if (showHeader()) {
-      <div class="run-view__heading">
-        <h2 class="run-view__title">{{ title() }}</h2>
-        @if (standingCount(); as standing) {
-          <p class="run-view__standing">{{ standing }}</p>
+<div class="run-view">
+  @if (fight().loading()) {
+    <app-card-skeleton [count]="3" />
+  } @else if (fight().loadFailed()) {
+    <app-card-error />
+    <button type="button" class="btn btn--secondary btn--sm" (click)="fight().load()">Try again</button>
+  } @else if (run(); as currentRun) {
+    <header class="run-view__header">
+      @if (showHeader()) {
+        <div class="run-view__heading">
+          <h2 class="run-view__title">{{ title() }}</h2>
+          @if (standingCount(); as standing) {
+            <p class="run-view__standing">{{ standing }}</p>
+          }
+        </div>
+      }
+      <app-run-lifecycle-actions
+        [fight]="fight()"
+        [mayEnd]="mayEnd"
+        [mayRestart]="mayRestart"
+        [encounterLabel]="title()"
+        [editHref]="editHref()"
+        (otherFightOpened)="otherFightOpened.emit($event)"
+      />
+    </header>
+
+    <p class="sr-only" aria-live="polite">{{ announcement() }}</p>
+
+    @if (currentRun.environmentId === undefined) {
+      <p class="run-view__no-environment">No environment set for this encounter.</p>
+    }
+
+    @if (currentRun.environmentId !== undefined || adversaries().length > 0) {
+      <!-- A plain div with an explicit role, not a <ul> -- a native <ul> may only contain <li>
+           children, and its direct children here are component selectors
+           (<app-run-environment-panel>, <app-run-adversary-row>), not <li> elements. role="list" +
+           role="listitem" (set on those two components' own hosts) expresses the same semantics
+           without the invalid content model. -->
+      <div class="run-view__adversaries" role="list" [class.run-view__adversaries--compact]="density() === 'compact'">
+        @if (currentRun.environmentId !== undefined) {
+          <app-run-environment-panel [environmentId]="currentRun.environmentId" [density]="density()" />
+        }
+        @for (row of adversaries(); track row.id) {
+          <app-run-adversary-row
+            [adversary]="row"
+            [density]="density()"
+            [readonly]="isReadonly()"
+            [notSaved]="fight().failedLabels().get(row.id)"
+            (hpMarkedChange)="onHpChange(row.id, $event)"
+            (stressMarkedChange)="onStressChange(row.id, $event)"
+            (tokensAdded)="onTokensAdded(row.id, $event)"
+            (defeatedToggle)="onDefeatToggle(row.id)"
+            (noteChange)="fight().typeNote(row.id, $event)"
+            (noteDone)="fight().saveNote(row.id)"
+            (retrySave)="fight().retry(row.id)"
+          />
         }
       </div>
+    } @else {
+      <p class="run-view__empty">No adversaries in this encounter.</p>
     }
-    <app-run-lifecycle-actions
-      [runId]="currentRun.id"
-      [fight]="fight()"
-      [canEnd]="canEnd"
-      [encounterId]="currentRun.encounterId"
-      [encounterLabel]="title()"
-      [campaignId]="currentRun.campaignId"
-      [editHref]="editHref()"
-      (completed)="completed.emit()"
-      (runReset)="onReset($event)"
-      (encounterDeleted)="onEncounterDeleted()"
-    />
-  </header>
-
-  <p class="sr-only" aria-live="polite">{{ announcement() }}</p>
-
-  @if (currentRun.environmentId === undefined) {
-    <p class="run-view__no-environment">No environment set for this encounter.</p>
   }
 
-  @if (currentRun.environmentId !== undefined || adversaries().length > 0) {
-    <!-- A plain div with an explicit role, not a <ul> -- a native <ul> may only contain <li>
-         children, and its direct children here are component selectors
-         (<app-run-environment-panel>, <app-run-adversary-row>), not <li> elements. role="list" +
-         role="listitem" (set on those two components' own hosts) expresses the same semantics
-         without the invalid content model. -->
-    <div class="run-view__adversaries" role="list" [class.run-view__adversaries--compact]="density() === 'compact'">
-      @if (currentRun.environmentId !== undefined) {
-        <app-run-environment-panel [environmentId]="currentRun.environmentId" [density]="density()" />
-      }
-      @for (row of adversaries(); track row.id) {
-        <app-run-adversary-row
-          [adversary]="row"
-          [density]="density()"
-          [readonly]="hasEnded()"
-          [notSaved]="fight().failedLabels().get(row.id)"
-          (hpMarkedChange)="onHpChange(row.id, $event)"
-          (stressMarkedChange)="onStressChange(row.id, $event)"
-          (tokensAdded)="onTokensAdded(row.id, $event)"
-          (defeatedToggle)="onDefeatToggle(row.id)"
-          (noteChange)="fight().typeNote(row.id, $event)"
-          (noteDone)="fight().saveNote(row.id)"
-          (retrySave)="fight().retry(row.id)"
-        />
-      }
-    </div>
-  } @else {
-    <p class="run-view__empty">No adversaries in this encounter.</p>
-  }
-}
-
-<!-- Last, and kept in view, so that nothing the GM is clicking on moves when one appears. -->
-<div class="run-view__messages">
-  @if (fight().notice(); as notice) {
-    <app-save-problem [message]="notice.text">
-      @for (unsaved of notice.unsavedNotes; track $index) {
-        <p class="run-view__unsaved-note">Your unsaved note for {{ unsaved.name }}: {{ unsaved.note }}</p>
-      }
-      <button type="button" class="btn btn--secondary btn--sm" (click)="fight().notice.set(null)">Dismiss</button>
-    </app-save-problem>
-  }
-  @if (fight().signedOut()) {
-    <app-save-problem message="You are signed out. Sign in again in another tab, then try again here." />
-  }
-  @if (fight().outOfDate()) {
-    <app-save-problem
-      message="Couldn't refresh this fight, so it may be out of date."
-      retryLabel="Try again to refresh this fight"
-      (retry)="fight().load()"
-    />
-  }
+  <!-- Last, and kept in view, so that nothing the GM is clicking on moves when one appears. -->
+  <div class="run-view__messages">
+    @if (fight().notice(); as notice) {
+      <app-save-problem [message]="notice.text">
+        @for (unsaved of notice.unsavedNotes; track $index) {
+          <p class="run-view__unsaved-note">Your unsaved note for {{ unsaved.name }}: {{ unsaved.note }}</p>
+        }
+        @if (run()) {
+          <button type="button" class="btn btn--secondary btn--sm" (click)="fight().notice.set(null)">Dismiss</button>
+        }
+      </app-save-problem>
+    }
+    @if (fight().signedOut()) {
+      <app-save-problem message="You are signed out. Sign in again in another tab, then try again here." />
+    }
+    @if (fight().outOfDate() && !fight().unconfirmed()) {
+      <app-save-problem
+        message="Couldn't refresh this fight, so it may be out of date."
+        retryLabel="Try again to refresh this fight"
+        (retry)="fight().load()"
+      />
+    }
+  </div>
 </div>
 
+<!-- Outside the size container, which in some browsers would hold a fixed dialog inside the fight. -->
 @if (question(); as question) {
   <app-confirm-dialog
     [title]="question.title"
-    [message]="failedChangesText()"
+    [message]="question.message"
     [confirmLabel]="question.confirmLabel"
-    cancelLabel="Stay"
+    [cancelLabel]="question.cancelLabel"
     surface="sheet"
     (confirmed)="onAnswered(true)"
     (cancelled)="onAnswered(false)"

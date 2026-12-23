@@ -4,7 +4,6 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { fromEvent } from 'rxjs';
 
 import { AuthService } from '../../../core/services/auth.service';
-import { EncounterRunResponse } from '../../models/encounter-run-api.model';
 import { EncounterRunService } from '../../services/encounter-run.service';
 import { FightState } from './fight-state';
 
@@ -31,7 +30,7 @@ export class Fights {
       const userId = this.authService.user()?.id;
       if (userId === undefined || userId === this.userId) return;
       // Kept for someone who signs in again after their session ended, not for the next user.
-      if (this.userId !== undefined) untracked(() => this.fights.forEach((_, runId) => this.forget(runId)));
+      if (this.userId !== undefined) untracked(() => this.forgetAll());
       this.userId = userId;
     });
   }
@@ -42,20 +41,14 @@ export class Fights {
     return fight;
   }
 
-  /** Adds a fight that was just started, without loading it again. */
-  add(run: EncounterRunResponse): void {
-    this.fights.set(run.id, new FightState(run.id, this.runService, run));
-  }
-
-  /** For a fight that no longer exists: nothing of it can still be saved. */
-  forget(runId: number): void {
-    this.fights.get(runId)?.giveUpEverything();
-    this.fights.delete(runId);
-  }
-
   /** For a page that shows fights, to ask before it is left. */
   hasFailedChanges(): boolean {
     return this.all().some(fight => fight.hasFailedChanges());
+  }
+
+  private forgetAll(): void {
+    this.all().forEach(fight => fight.giveUpEverything());
+    this.fights.clear();
   }
 
   private all(): FightState[] {
