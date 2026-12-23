@@ -176,7 +176,7 @@ export interface FeatureDisplay {
   description: string;
   tags: string[];
   modifiers: FeatureModifierDisplay[];
-  /** What the feature lets the character do. Only the beta sheet asks for these. */
+  /** What the feature lets the character do. Only there if the sheet was requested with `actions`. */
   actions?: readonly FeatureActionResponse[];
 }
 

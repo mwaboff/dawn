@@ -1,14 +1,22 @@
+/* Stays in view, because a card with many actions is several screens long. */
 .card-edit-toolbar {
+  position: sticky;
+  top: var(--nav-height);
+  z-index: 10;
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
+  gap: var(--space-3);
   margin-bottom: var(--space-11);
-  padding-bottom: var(--space-7);
+  padding-block: var(--space-3);
+  background: var(--color-bg-dark);
   border-bottom: 1px solid rgba(212, 160, 86, 0.2);
 }
 
 .toolbar-actions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-7);
 }
@@ -36,4 +44,26 @@
   font-family: var(--font-body);
   font-size: var(--text-sm);
   font-weight: 600;
+}
+
+/* On a phone the three buttons share one line, and any message goes under them. */
+@media (max-width: 640px) {
+  .toolbar-actions {
+    display: contents;
+  }
+
+  .save-success,
+  .save-error {
+    flex-basis: 100%;
+    order: 1;
+  }
+
+  .card-edit-toolbar .btn--danger-ghost {
+    margin-left: auto;
+  }
+
+  .card-edit-toolbar .btn {
+    padding-inline: var(--space-4);
+    font-size: var(--text-xs);
+  }
 }

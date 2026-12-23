@@ -1,4 +1,4 @@
-:host { display: flex; flex-direction: column; gap: var(--space-4); }
+:host { display: flex; flex-direction: column; gap: var(--space-4); --switch-surface: var(--color-card-face-lift); }
 
 /* The colours are tokens that EntityCard sets for each card face, so both themes work. */
 
@@ -50,30 +50,7 @@
 .feature-actions__state { min-width: 1.6em; text-align: left; }
 .feature-actions__switch[aria-disabled='true'] { cursor: not-allowed; }
 /* The word stays readable, because it says that the effect is off. */
-.feature-actions__switch[aria-disabled='true'] .feature-actions__track { opacity: .5; }
-
-.feature-actions__track {
-  position: relative;
-  flex-shrink: 0;
-  width: 2rem;
-  height: 1.125rem;
-  border: 1px solid var(--color-parchment-a85);
-  border-radius: 1rem;
-}
-.feature-actions__track::after {
-  content: '';
-  position: absolute;
-  top: 50%;
-  left: .1875rem;
-  width: .625rem;
-  height: .625rem;
-  border-radius: 50%;
-  background: var(--color-parchment-a85);
-  transform: translateY(-50%);
-  transition: left .15s;
-}
-[aria-checked='true'] > .feature-actions__track { border-color: var(--color-accent-text); background: var(--color-accent-text); }
-[aria-checked='true'] > .feature-actions__track::after { left: 1.0625rem; background: var(--color-card-face-lift); }
+.feature-actions__switch[aria-disabled='true'] .switch-track { opacity: .5; }
 
 @media (pointer: coarse) {
   .feature-actions__switch { min-height: 2.75rem; }

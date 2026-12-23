@@ -18,11 +18,12 @@ const FIELD_ERROR_MESSAGES: Record<string, (field: FieldDef, err: unknown) => st
   min: (f, err) => `${f.label} must be at least ${(err as { min: number }).min}.`,
   max: (f, err) => `${f.label} must be at most ${(err as { max: number }).max}.`,
   pattern: (f) => `${f.label} must be a valid URL.`,
+  integer: (f) => `${f.label} must be a whole number.`,
   positive: (f) => `${f.label} must be greater than 0.`,
   backend: (_f, err) => String(err),
 };
 
-const ERROR_PRIORITY = ['required', 'maxlength', 'min', 'max', 'pattern', 'positive', 'backend'];
+const ERROR_PRIORITY = ['required', 'maxlength', 'integer', 'min', 'max', 'pattern', 'positive', 'backend'];
 
 @Component({
   selector: 'app-entity-form-field',
@@ -36,8 +37,22 @@ export class EntityFormField {
   readonly control = input.required<AbstractControl>();
   readonly submitted = input<boolean>(false);
   readonly dependsOnControl = input<FormControl<number | null> | undefined>(undefined);
+  /** Keeps ids unique when a page draws the same field more than once. */
+  readonly idPrefix = input('');
 
   readonly createRequested = output<void>();
+
+  readonly fieldId = computed(() => this.idPrefix() + this.field().name);
+
+  /** The ids of the help and error text, for screen readers. */
+  readonly describedBy = computed(() => {
+    const ids = [
+      this.field().helpText && `${this.fieldId()}-help`,
+      this.warning() && `${this.fieldId()}-warning`,
+      this.showError() && `${this.fieldId()}-error`,
+    ];
+    return ids.filter(Boolean).join(' ') || null;
+  });
 
   readonly columnClass = computed(() => {
     const col = this.field().column;
@@ -67,6 +82,11 @@ export class EntityFormField {
     return ctrl.invalid && (ctrl.dirty || ctrl.touched || submitted);
   });
 
+  readonly warning = computed(() => {
+    this.controlEvent();
+    return this.field().warning?.(this.control().value) ?? null;
+  });
+
   readonly errorMessage = computed(() => {
     this.controlEvent();
     const ctrl = this.control();
@@ -84,6 +104,11 @@ export class EntityFormField {
     const f = this.field();
     if (f.kind === 'enum') return (f as EnumField).options;
     return [];
+  });
+
+  readonly emptyLabel = computed(() => {
+    const f = this.field();
+    return f.kind === 'enum' ? (f as EnumField).emptyLabel : undefined;
   });
 
   readonly entityLookup = computed(() => {
