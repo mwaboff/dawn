@@ -5,6 +5,7 @@ import {
   AdminFeatureAction,
   FeatureStepType,
 } from '../../../../../../shared/models/feature-action-api.model';
+import { clearServerError } from '../../../../../../shared/components/entity-form/entity-form.utils';
 import { titleCase } from '../../../../../../shared/utils/text.utils';
 import { actionSchema } from '../schema/action-schema';
 import { MATERIAL_SCHEMA, STEP_SCHEMAS, newStep } from '../schema/step-schemas';
@@ -71,7 +72,7 @@ export class StepDraft extends RowDraft {
   }
 
   validate(): boolean {
-    this.kindControl.updateValueAndValidity({ emitEvent: false });
+    clearServerError(this.kindControl);
     this.kindControl.markAsTouched();
     const needsMaterial = this.kind() === 'CRAFT' && this.materials().length === 0;
     this.problem.set(needsMaterial ? 'Add at least one material.' : '');

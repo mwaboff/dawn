@@ -9,9 +9,11 @@ import {
 import {
   buildFormFromSchema,
   buildFullPayload,
+  clearServerError,
   disableHiddenFields,
   fieldPath,
   getAllFields,
+  setServerError,
 } from '../../../../../../shared/components/entity-form/entity-form.utils';
 import { titleCase } from '../../../../../../shared/utils/text.utils';
 
@@ -69,11 +71,10 @@ export class SchemaForm {
     this.submitted.set(true);
     for (const section of this.sections()) {
       for (const field of section.fields) {
-        this.control(field).updateValueAndValidity({ emitEvent: false });
+        clearServerError(this.control(field));
         if (this.control(field).invalid) this.reveal(section);
       }
     }
-    this.changes.update(n => n + 1);
     return this.group.valid;
   }
 
@@ -85,9 +86,8 @@ export class SchemaForm {
       const field = section?.fields.find(matches);
       if (section && field) {
         this.submitted.set(true);
-        this.control(field).setErrors({ backend: message });
+        setServerError(this.control(field), message);
         this.reveal(section);
-        this.changes.update(n => n + 1);
         return true;
       }
     }

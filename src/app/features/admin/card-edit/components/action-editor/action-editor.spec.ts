@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { Subject, of, throwError } from 'rxjs';
 import { AdminFeatureAction } from '../../../../../shared/models/feature-action-api.model';
@@ -158,6 +159,19 @@ describe('ActionEditor', () => {
     expect(text('.notice')).toEqual(['Nothing was saved yet. Finish the marked fields first.']);
     expect(document.activeElement?.id).toMatch(/^step-\d+-stepType$/);
     expect(document.activeElement?.getAttribute('aria-invalid')).toBe('true');
+  });
+
+  it('keeps a server error beside its field when the row was closed, and while tabbing past', async () => {
+    const { el, text, press, settle, draft } = await setup();
+    draft.showError(new HttpErrorResponse({ status: 400, error: { fieldErrors: { 'actions[0].label': 'too odd' } } }));
+    await settle();
+    el.querySelector<HTMLInputElement>('input[id$="-label"]')!.dispatchEvent(new Event('blur'));
+    await settle();
+    expect(text('.field-error')).toEqual(['too odd']);
+
+    await press('Spend 1 Hope');
+    await press('Spend 1 Hope');
+    expect(text('.field-error')).toEqual(['too odd']);
   });
 
   it('moves focus to the reason when no field is marked', async () => {

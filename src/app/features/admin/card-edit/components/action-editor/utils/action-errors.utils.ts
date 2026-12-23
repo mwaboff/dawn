@@ -1,3 +1,4 @@
+import { setServerError } from '../../../../../../shared/components/entity-form/entity-form.utils';
 import { ActionDraft } from './action-draft';
 
 const PATH = /^actions\[(\d+)\](?:\.steps\[(\d+)\])?(?:\.materials\[(\d+)\])?\.?(.*)$/;
@@ -65,7 +66,7 @@ function showOnStep(
   message: string,
 ): boolean {
   if (field === 'stepType') {
-    step.kindControl.setErrors({ backend: message });
+    setServerError(step.kindControl, message);
     step.kindControl.markAsTouched();
     return true;
   }

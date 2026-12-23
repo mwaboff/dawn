@@ -1,4 +1,4 @@
-import { FormBuilder, FormControl, FormGroup, ValidatorFn, Validators } from '@angular/forms';
+import { AbstractControl, FormBuilder, FormControl, FormGroup, ValidatorFn, Validators } from '@angular/forms';
 import { EntityFormSchema, FieldDef } from './entity-form.types';
 
 export const URL_REGEX = /^(https?:\/\/.+)$/;
@@ -183,6 +183,29 @@ export function buildFullPayload(schema: EntityFormSchema, form: FormGroup): Rec
   return payload;
 }
 
+const serverErrors = new WeakMap<AbstractControl, ValidatorFn>();
+
+/**
+ * Marks the value the server refused, until it changes. A validator does this rather than
+ * `setErrors`, whose errors are lost as soon as the field is drawn again.
+ */
+export function setServerError(control: AbstractControl, message: string): void {
+  clearServerError(control);
+  const refused: unknown = control.value;
+  const validator: ValidatorFn = ({ value }) => (value === refused ? { backend: message } : null);
+  serverErrors.set(control, validator);
+  control.addValidators(validator);
+  control.updateValueAndValidity();
+}
+
+export function clearServerError(control: AbstractControl): void {
+  const validator = serverErrors.get(control);
+  if (!validator) return;
+  serverErrors.delete(control);
+  control.removeValidators(validator);
+  control.updateValueAndValidity();
+}
+
 /**
  * Applies backend validation errors to the card-edit form, returning a banner message when
  * something couldn't be attached to a specific field control (or null when field-level errors
@@ -241,7 +264,7 @@ export function applyBackendErrors(
         const fieldName = pathToFieldName.get(path) ?? path;
         const control = form.get(fieldName);
         if (control) {
-          control.setErrors({ backend: message ?? 'Invalid value' });
+          setServerError(control, message ?? 'Invalid value');
         } else {
           unmatched.push(`${path}: ${message}`);
         }

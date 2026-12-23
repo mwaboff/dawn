@@ -6,8 +6,10 @@ import {
   buildFormFromSchema,
   buildFullPayload,
   buildPayloadFromSchema,
+  clearServerError,
   disableHiddenFields,
   positiveValidator,
+  setServerError,
 } from './entity-form.utils';
 import { EntityFormSchema } from './entity-form.types';
 import { FormControl } from '@angular/forms';
@@ -524,5 +526,27 @@ describe('fields that show only for some values', () => {
   it('rejects decimals in a whole-number field', () => {
     const form = lanternForm({ fuel: 'OIL', oil: { flasks: 1.5 } });
     expect(form.get('flasks')!.errors).toEqual({ integer: true });
+  });
+});
+
+describe('setServerError', () => {
+  it('lasts until the value changes, even when the control is checked again', () => {
+    const control = new FormControl('fog');
+    setServerError(control, 'No fog.');
+    control.updateValueAndValidity();
+    expect(control.errors).toEqual({ backend: 'No fog.' });
+
+    control.setValue('mist');
+    expect(control.valid).toBe(true);
+  });
+
+  it('replaces the error before it, and can be taken back', () => {
+    const control = new FormControl('fog');
+    setServerError(control, 'No fog.');
+    setServerError(control, 'Still no fog.');
+    expect(control.errors).toEqual({ backend: 'Still no fog.' });
+
+    clearServerError(control);
+    expect(control.errors).toBeNull();
   });
 });
