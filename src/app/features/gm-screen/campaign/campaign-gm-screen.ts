@@ -10,6 +10,10 @@ import { STATIC_GM_PANELS } from '../content/panel-registry';
 import { CAMPAIGN_GM_PANELS } from './campaign-panels';
 import { DiceRoller } from '../../../shared/components/dice-roller/dice-roller';
 import { GmScreenContext } from './gm-screen-context.service';
+import { GmNotes } from './gm-notes.service';
+import { CampaignCountdowns } from './campaign-countdowns.service';
+import { ConfirmDialog } from '../../../shared/components/confirm-dialog/confirm-dialog';
+import { HoldsChanges } from '../../../core/guards/unsaved-changes.guard';
 import { FearCounterPanel } from './panels/fear-counter-panel/fear-counter-panel';
 import { isCampaignGameMaster } from '../../../shared/utils/campaign-access.utils';
 
@@ -18,21 +22,24 @@ import { isCampaignGameMaster } from '../../../shared/utils/campaign-access.util
   templateUrl: './campaign-gm-screen.html',
   styleUrl: './campaign-gm-screen.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, GmPanelGrid, FearCounterPanel, DiceRoller],
-  host: { class: 'gm-screen-shell' },
+  imports: [RouterLink, GmPanelGrid, FearCounterPanel, DiceRoller, ConfirmDialog],
+  host: { class: 'gm-screen-shell', '(window:beforeunload)': 'onBeforeUnload($event)' },
   // Component-scoped so each campaign page gets its own context; the public
-  // /gm-screen page never provides this token at all.
-  providers: [GmScreenContext],
+  // /gm-screen page never provides these tokens at all.
+  providers: [GmScreenContext, GmNotes, CampaignCountdowns],
 })
-export class CampaignGmScreen implements OnInit {
+export class CampaignGmScreen implements OnInit, HoldsChanges {
   private readonly route = inject(ActivatedRoute);
   private readonly campaignService = inject(CampaignService);
   private readonly authService = inject(AuthService);
   private readonly gmScreenContext = inject(GmScreenContext);
+  private readonly gmNotes = inject(GmNotes);
 
   readonly campaign = signal<CampaignResponse | null>(null);
   readonly loading = signal(true);
   readonly errorStatus = signal<number | null>(null);
+  /** Set while the GM is asked whether to leave without saving. */
+  readonly answerLeaving = signal<((leave: boolean) => void) | null>(null);
 
   readonly canManage = computed(() =>
     isCampaignGameMaster(this.campaign(), this.authService.user()?.id) || this.authService.isAdmin(),
@@ -50,6 +57,21 @@ export class CampaignGmScreen implements OnInit {
     this.loadCampaign(id);
   }
 
+  /** Unsaved notes normally stay on the device. This is for when it couldn't keep them. */
+  canLeave(): boolean | Promise<boolean> {
+    if (!this.gmNotes.wouldBeLost()) return true;
+    return new Promise(resolve => this.answerLeaving.set(resolve));
+  }
+
+  onLeavingAnswered(leave: boolean): void {
+    this.answerLeaving()?.(leave);
+    this.answerLeaving.set(null);
+  }
+
+  onBeforeUnload(event: BeforeUnloadEvent): void {
+    if (this.gmNotes.wouldBeLost()) event.preventDefault();
+  }
+
   private loadCampaign(id: number): void {
     this.campaignService
       .getCampaign(id, 'playerCharacters,nonPlayerCharacters,characterSummaries')
@@ -64,6 +86,7 @@ export class CampaignGmScreen implements OnInit {
         if (campaign) {
           this.campaign.set(campaign);
           this.gmScreenContext.setCampaign(campaign);
+          if (this.canManage()) this.gmNotes.open(campaign);
         }
         this.loading.set(false);
       });

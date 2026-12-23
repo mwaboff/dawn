@@ -2,6 +2,7 @@ import { Routes } from '@angular/router';
 import { authSessionGuard } from './core/guards/auth-session.guard';
 import { adminGuard } from './core/guards/admin.guard';
 import { classicSheetGuard } from './core/guards/sheet-layout.guard';
+import { unsavedChangesGuard } from './core/guards/unsaved-changes.guard';
 
 export const routes: Routes = [
   {
@@ -141,6 +142,7 @@ export const routes: Routes = [
         // a 3-segment URL -- but this order is verified by app.routes.spec.ts, not assumed.
         path: 'campaign/:id/gm-screen',
         loadComponent: () => import('./features/gm-screen/campaign/campaign-gm-screen').then(m => m.CampaignGmScreen),
+        canDeactivate: [unsavedChangesGuard],
         title: 'Campaign GM Screen'
       },
       {

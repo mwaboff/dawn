@@ -1,20 +1,48 @@
-<label class="notes__label" for="gm-notes-textarea">Private to game masters</label>
+<div class="notes__head">
+  <label class="notes__label" for="gm-notes-textarea">Private to game masters</label>
+
+  @if (notes.tooLongBy(); as extra) {
+    <p class="notes__alert" role="alert">Too long to save. Take out at least {{ extra }} characters.</p>
+  } @else if (notes.status() === 'failed') {
+    <app-save-problem [message]="failure()" retryLabel="Try again to save the notes" (retry)="onRetry()" />
+  } @else if (notes.status() === 'changed') {
+    <p class="notes__alert" role="alert">Not saved. Changed somewhere else, see below.</p>
+  }
+  <span class="notes__status" role="status">
+    @if (!notes.tooLongBy()) {
+      @switch (notes.status()) {
+        @case ('saving') { Saving }
+        @case ('saved') { Saved }
+      }
+    }
+  </span>
+</div>
 
 <textarea
+  #input
   id="gm-notes-textarea"
   class="notes__input"
   [rows]="rows()"
-  [attr.maxlength]="maxLength"
-  [value]="notes()"
-  (input)="onInput($any($event.target).value)"
+  [value]="notes.text()"
+  (input)="notes.type(input.value)"
+  (blur)="notes.save()"
   placeholder="Session prep, secrets, NPC threads&hellip;"
 ></textarea>
 
-<div class="notes__footer">
-  <span class="notes__count">{{ charCount() }} / {{ maxLength }}</span>
-  @if (saving()) {
-    <app-saving-spinner />
-  } @else if (savedAt()) {
-    <span class="notes__saved">Saved</span>
-  }
-</div>
+<span class="notes__count">{{ charCount() }} / {{ maxLength }}</span>
+
+@if (notes.status() === 'changed') {
+  <section class="notes__changed" aria-labelledby="gm-notes-changed">
+    <h4 id="gm-notes-changed" class="notes__changed-title">These notes were changed somewhere else.</h4>
+
+    @if (notes.theirs(); as theirs) {
+      <p class="notes__hint">Your text above is not saved yet. This is the other version:</p>
+      <div class="notes__theirs" tabindex="0" role="region" aria-label="The other version">{{ theirs.text || 'It is empty.' }}</div>
+      <p class="notes__hint">Keep both puts your text below theirs. Use theirs drops what you typed.</p>
+      <div class="notes__choices">
+        <button type="button" class="btn btn--primary btn--sm" (click)="onKeepBoth()">Keep both</button>
+        <button type="button" class="btn btn--secondary btn--sm" (click)="onUseTheirs()">Use theirs</button>
+      </div>
+    }
+  </section>
+}

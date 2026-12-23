@@ -40,5 +40,17 @@
     </app-gm-panel-grid>
 
     <app-dice-roller />
+
+    @if (answerLeaving()) {
+      <app-confirm-dialog
+        title="Leave without saving?"
+        message="Your last notes are not saved, and this device could not keep a copy. They will be lost."
+        confirmLabel="Leave"
+        cancelLabel="Stay"
+        surface="sheet"
+        (confirmed)="onLeavingAnswered(true)"
+        (cancelled)="onLeavingAnswered(false)"
+      />
+    }
   }
 </div>

@@ -207,6 +207,32 @@ describe('SheetViewerPanel', () => {
     httpMock.expectOne(r => r.url === MARROW_URL).flush(sheet(43, 'Old Marrow'));
   });
 
+  it('keeps the old vitals on screen during a refresh', () => {
+    flushAll();
+    component.refresh();
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('.stat-row__vitals').textContent).toContain('2/7');
+    httpMock.expectOne(r => r.url === BRENNA_URL).flush({ ...sheet(), hitPointMarked: 5 });
+    httpMock.expectOne(r => r.url === MARROW_URL).flush(sheet(43, 'Old Marrow'));
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.stat-row__vitals').textContent).toContain('5/7');
+  });
+
+  it('keeps the old vitals when a refresh fails, and says so until one works', () => {
+    flushAll();
+    component.refresh();
+    httpMock.expectOne(r => r.url === BRENNA_URL).flush('boom', { status: 500, statusText: 'Server Error' });
+    httpMock.expectOne(r => r.url === MARROW_URL).flush(sheet(43, 'Old Marrow'));
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.stat-row__vitals').textContent).toContain('2/7');
+    expect(fixture.nativeElement.textContent).toContain("Couldn't refresh");
+
+    component.refresh();
+    flushAll();
+    expect(fixture.nativeElement.textContent).not.toContain("Couldn't refresh");
+  });
+
   it('marks only the failed member unavailable and leaves the rest usable', () => {
     httpMock
       .expectOne(r => r.url === BRENNA_URL)

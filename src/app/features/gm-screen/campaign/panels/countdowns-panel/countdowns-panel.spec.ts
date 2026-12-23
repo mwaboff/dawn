@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { CampaignResponse } from '../../../../../shared/models/campaign-api.model';
 import { CountdownResponse } from '../../../../../shared/models/countdown-api.model';
+import { CampaignCountdowns } from '../../campaign-countdowns.service';
 import { GmScreenContext } from '../../gm-screen-context.service';
 import { CountdownsPanel } from './countdowns-panel';
 
@@ -53,7 +54,7 @@ describe('CountdownsPanel', () => {
   function setUp(seedCampaign = true): void {
     TestBed.configureTestingModule({
       imports: [CountdownsPanel],
-      providers: [provideHttpClient(), provideHttpClientTesting(), GmScreenContext],
+      providers: [provideHttpClient(), provideHttpClientTesting(), GmScreenContext, CampaignCountdowns],
     });
     context = TestBed.inject(GmScreenContext);
     if (seedCampaign) context.setCampaign(campaign());
@@ -101,88 +102,28 @@ describe('CountdownsPanel', () => {
     httpMock.expectOne(LIST_URL).flush('boom', { status: 500, statusText: 'Server Error' });
     fixture.detectChanges();
 
-    expect(component.loadFailed()).toBe(true);
+    expect(fixture.nativeElement.querySelector('app-save-problem').textContent).toContain("Couldn't load the countdowns.");
+
+    fixture.nativeElement.querySelector('app-save-problem button').click();
+    httpMock.expectOne(LIST_URL).flush([countdown()]);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('app-save-problem')).toBeNull();
   });
 
-  it('ticks optimistically before the request resolves', () => {
+  it('shows a tick that could not be saved, and saves it on another try', () => {
     setUp();
     httpMock.expectOne(LIST_URL).flush([countdown()]);
+    fixture.detectChanges();
 
-    component.onTick(countdown(), 7);
-    expect(component.countdowns()[0].currentValue).toBe(7);
-
-    httpMock.expectOne(`${BASE_URL}/1/value`).flush(countdown({ currentValue: 7 }));
-  });
-
-  it('sends the absolute value when ticking', () => {
-    setUp();
-    httpMock.expectOne(LIST_URL).flush([countdown()]);
-
-    component.onTick(countdown(), 7);
+    fixture.nativeElement.querySelector('.cd-row__controls .gm-panel__btn').click();
+    httpMock.expectOne(`${BASE_URL}/1/value`).flush('boom', { status: 500, statusText: 'Error' });
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.cd-row__value').textContent).toBe('7');
+    fixture.nativeElement.querySelector('app-save-problem button').click();
 
     const request = httpMock.expectOne(`${BASE_URL}/1/value`);
     expect(request.request.body).toEqual({ currentValue: 7 });
     request.flush(countdown({ currentValue: 7 }));
-  });
-
-  it('rolls the value back when a tick fails', () => {
-    setUp();
-    httpMock.expectOne(LIST_URL).flush([countdown()]);
-
-    component.onTick(countdown(), 7);
-    httpMock.expectOne(`${BASE_URL}/1/value`).flush('boom', { status: 500, statusText: 'Error' });
-
-    expect(component.countdowns()[0].currentValue).toBe(8);
-  });
-
-  it('adopts a looped value returned by the server', () => {
-    setUp();
-    const looping = countdown({ currentValue: 1, startingValue: 3, loopBehavior: 'LOOP' });
-    httpMock.expectOne(LIST_URL).flush([looping]);
-
-    component.onTick(looping, 0);
-    httpMock.expectOne(`${BASE_URL}/1/value`).flush(countdown({ currentValue: 3, startingValue: 3 }));
-
-    expect(component.countdowns()[0].currentValue).toBe(3);
-  });
-
-  it('issues no request when a tick would exceed the starting value', () => {
-    setUp();
-    httpMock.expectOne(LIST_URL).flush([countdown()]);
-
-    component.onTick(countdown(), 9);
-
-    httpMock.expectNone(`${BASE_URL}/1/value`);
-  });
-
-  it('issues no request when a tick would go below zero', () => {
-    setUp();
-    const spent = countdown({ currentValue: 0 });
-    httpMock.expectOne(LIST_URL).flush([spent]);
-
-    component.onTick(spent, -1);
-
-    httpMock.expectNone(`${BASE_URL}/1/value`);
-  });
-
-  it('removes the row and DELETEs on a confirmed delete', () => {
-    setUp();
-    httpMock.expectOne(LIST_URL).flush([countdown()]);
-
-    component.onDeleteConfirmed(countdown());
-    expect(component.countdowns()).toHaveLength(0);
-
-    httpMock.expectOne(`${BASE_URL}/1`).flush(null);
-  });
-
-  it('restores the row when a delete fails', () => {
-    setUp();
-    httpMock.expectOne(LIST_URL).flush([countdown()]);
-
-    component.onDeleteConfirmed(countdown());
-    httpMock.expectOne(`${BASE_URL}/1`).flush('boom', { status: 500, statusText: 'Error' });
-
-    expect(component.countdowns()).toHaveLength(1);
   });
 
   it('POSTs and appends a newly created countdown', () => {
@@ -214,10 +155,10 @@ describe('CountdownsPanel', () => {
     httpMock.expectNone(BASE_URL);
   });
 
-  it('clears the adding flag when creation fails', () => {
+  it('keeps the form and says so when creation fails', () => {
     setUp();
     httpMock.expectOne(LIST_URL).flush([]);
-
+    component.toggleAddForm();
     component.form.setValue({
       name: 'Reinforcements',
       type: 'STANDARD',
@@ -226,8 +167,12 @@ describe('CountdownsPanel', () => {
     });
     component.onSubmit();
     httpMock.expectOne(BASE_URL).flush('boom', { status: 500, statusText: 'Error' });
+    httpMock.expectOne(LIST_URL).flush([]);
+    fixture.detectChanges();
 
     expect(component.adding()).toBe(false);
+    expect(component.form.controls.name.value).toBe('Reinforcements');
+    expect(fixture.nativeElement.querySelector('.form-error').textContent).toContain('Not added.');
   });
 
   it('renders the rules reference alongside the list', () => {

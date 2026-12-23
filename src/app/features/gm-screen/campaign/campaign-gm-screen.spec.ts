@@ -1,4 +1,4 @@
-import { describe, it, expect, afterEach } from 'vitest';
+import { describe, it, expect, afterEach, vi } from 'vitest';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, ActivatedRoute } from '@angular/router';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
@@ -149,6 +149,57 @@ describe('CampaignGmScreen', () => {
     fixture.detectChanges();
 
     expect(el.querySelector('app-gm-panel-grid')).toBeTruthy();
+  });
+
+  describe('leaving with unsaved notes', () => {
+    function typeNotes(): void {
+      setup();
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      (TestBed.inject(AuthService) as any)['currentUser'].set({ id: 1, username: 'gm_user', email: '', role: 'USER', createdAt: '', lastModifiedAt: '' });
+      fixture.detectChanges();
+      httpTesting.expectOne(r => r.url.includes('/campaigns/1')).flush(buildCampaign());
+      fixture.detectChanges();
+      const input: HTMLTextAreaElement = el.querySelector('#gm-notes-textarea')!;
+      input.value = 'typed';
+      input.dispatchEvent(new Event('input'));
+    }
+
+    afterEach(() => {
+      vi.restoreAllMocks();
+      fixture.destroy();
+      httpTesting.match(r => r.url.includes('/gm-notes')).forEach(request => request.flush(buildCampaign()));
+      localStorage.clear();
+    });
+
+    it('does not ask when the device keeps a copy', () => {
+      typeNotes();
+
+      expect(component.canLeave()).toBe(true);
+    });
+
+    it('asks when the device could not keep a copy', async () => {
+      vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('full'); });
+      typeNotes();
+
+      const answer = component.canLeave();
+      fixture.detectChanges();
+      expect(el.querySelector('app-confirm-dialog')).toBeTruthy();
+      component.onLeavingAnswered(false);
+      fixture.detectChanges();
+
+      expect(await answer).toBe(false);
+      expect(el.querySelector('app-confirm-dialog')).toBeNull();
+    });
+
+    it('holds up closing the tab when the device could not keep a copy', () => {
+      vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('full'); });
+      typeNotes();
+      const event = new Event('beforeunload', { cancelable: true });
+
+      window.dispatchEvent(event);
+
+      expect(event.defaultPrevented).toBe(true);
+    });
   });
 
   it('should show a load-error state when the campaign fails to load', () => {
