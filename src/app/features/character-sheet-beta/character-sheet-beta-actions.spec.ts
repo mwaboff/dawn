@@ -336,7 +336,7 @@ describe('CharacterSheetBeta card actions', () => {
       expect(root().querySelector('app-change-notice')?.textContent).not.toContain('Hope');
       expect(root().querySelector('[role=switch]')?.getAttribute('aria-checked')).toBe('false');
       expect(service.getCharacterSheet).toHaveBeenCalledTimes(2);
-      expect(root().querySelector('[role=alert]')?.textContent).toContain('That may not have saved. Your sheet has been reloaded.');
+      expect(root().querySelector('[role=alert]')?.textContent).toContain('An earlier change may not have saved. Your sheet has been reloaded.');
     });
 
     it('drops the presses made after the one that failed', () => {
@@ -460,29 +460,41 @@ describe('CharacterSheetBeta card actions', () => {
       expect(sent[1]).toEqual({ hopeMarked: 5 });
     });
 
-    it('takes the message about a failed rest away once the next one is sent', () => {
+    it('says only in its own dialog that it failed', () => {
       open([limited], spent);
       answer = () => throwError(() => new Error('fail'));
+
       rest();
-      expect(component.saveNotice()).not.toBeNull();
-      answer = () => of({});
 
-      press('Take the rest');
-
+      expect(root().querySelector('.rest-body__error')).not.toBeNull();
       expect(component.saveNotice()).toBeNull();
     });
 
-    it('takes the message away when the lost rest turns out to be saved', () => {
+    it('says only in its own dialog that it got no answer', () => {
       open([limited], spent);
       answer = () => NEVER;
       rest();
-      loseAnswer({ featureActionStates: [] });
-      expect(component.saveNotice()).not.toBeNull();
 
+      loseAnswer({ featureActionStates: [] });
+
+      expect(root().querySelector('.rest-body__error')).not.toBeNull();
+      expect(component.saveNotice()).toBeNull();
+    });
+
+    it('keeps the message about a card change that failed while the dialog was open', () => {
+      open([limited], spent);
+      const answers = holdAnswers();
+      component.onVaultCard(7);
+      press('Rest');
+      answers[0].error(new Error('fail'));
+      answer = () => of({});
+
+      root().querySelector<HTMLButtonElement>('.rest-plate')!.click();
+      fixture.detectChanges();
       press('Take the rest');
 
-      expect(sent).toHaveLength(1);
-      expect(component.saveNotice()).toBeNull();
+      expect(component.restApply()).toEqual({ status: 'saved' });
+      expect(component.saveNotice()).toContain('An earlier change may not have saved.');
     });
 
     it('starts again from the saved sheet when it got no answer', () => {
@@ -583,16 +595,14 @@ describe('CharacterSheetBeta card actions', () => {
       expect(dialog()).toBeNull();
     });
 
-    it('takes the message about a failed save away once the next one is sent', () => {
+    it('says only in its own dialog that it failed', () => {
       open([limited], spent);
       answer = () => throwError(() => new Error('fail'));
       press('New session');
-      press('Update sheet');
-      expect(component.saveNotice()).not.toBeNull();
-      answer = () => of({});
 
       press('Update sheet');
 
+      expect(dialog()?.querySelector('[role=alert]')).not.toBeNull();
       expect(component.saveNotice()).toBeNull();
     });
 

@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, linkedSignal, signal } from '@angular/core';
 import { DecimalPipe, LowerCasePipe } from '@angular/common';
 import { RouterLink } from '@angular/router';
-import { EMPTY, Observable, catchError, tap, timeout } from 'rxjs';
+import { EMPTY, Observable, catchError, map, of, tap, timeout } from 'rxjs';
 import { CharacterSheet, SendRequest, SheetValues } from '../character-sheet/character-sheet';
 import { SavingSpinner } from '../../shared/components/saving-spinner/saving-spinner';
 import { ResourceTracker } from '../../shared/components/resource-tracker/resource-tracker';
@@ -359,18 +359,28 @@ export class CharacterSheetBeta extends CharacterSheet {
     return super.save(values, request, send);
   }
 
+  /** Says on the sheet that a change was lost. */
   private recoverFromFailedSave(): Observable<unknown> {
+    return this.reloadAfterFailedSave().pipe(tap(notice => this.saveNotice.set(notice)));
+  }
+
+  /** Loads the saved sheet again. Returns what to say about it, for a caller that shows a message. */
+  private reloadAfterFailedSave(): Observable<string> {
     this.askedPress.set(null);
     this.changes.set([]);
     return this.reloadSaved().pipe(
       timeout({ first: ANSWER_TIMEOUT_MS }),
-      tap(() => this.saveNotice.set('That may not have saved. Your sheet has been reloaded.')),
-      catchError(() => {
-        this.saveNotice.set('That may not have saved. Check your connection, then try again.');
-        return EMPTY;
-      }),
+      map(() => 'An earlier change may not have saved. Your sheet has been reloaded.'),
+      catchError(() => of('An earlier change may not have saved. Check your connection, then try again.')),
     );
   }
+
+  /**
+   * For a rest and a new session. Their own dialog says when they fail, so a message on the sheet
+   * always means that something else was lost.
+   */
+  private readonly sendBreak: SendRequest = request$ =>
+    this.saveQueue.addPress(request$, () => this.reloadAfterFailedSave());
 
   /**
    * The rest's one write. `save` replaces any pip toggled in the last 800ms on a track the rest
@@ -380,7 +390,6 @@ export class CharacterSheetBeta extends CharacterSheet {
     const raw = this.rawSheet();
     if (!raw || !this.isOwner() || this.hfActionInFlight()) return;
 
-    this.saveNotice.set(null);
     // Cleared up front, not inside `saveRestCompanions`, so that whatever `restCompanionSaveFailed`
     // reports on the summary belongs to THIS rest -- including the rest that writes no companion at
     // all, which must not inherit the banner from an earlier companion edit that failed.
@@ -403,7 +412,7 @@ export class CharacterSheetBeta extends CharacterSheet {
     this.hfActionInFlight.set(true);
     this.restApply.set(null);
 
-    this.save(shownValues(raw, request), request, request$ => this.saveQueue.addPress(request$)).subscribe({
+    this.save(shownValues(raw, request), request, this.sendBreak).subscribe({
       next: () => {
         this.saveRestCompanions(outcome);
         this.hfActionInFlight.set(false);
@@ -466,7 +475,6 @@ export class CharacterSheetBeta extends CharacterSheet {
     const session = this.newSession();
     if (!raw || !session || !this.isOwner()) return;
 
-    this.saveNotice.set(null);
     const update = session.changes.update;
     const dice = rollPrayerDice ? { prayerDice: this.rollNewPrayerDice() } : {};
     this.newSessionSaved.set('');
@@ -474,7 +482,7 @@ export class CharacterSheetBeta extends CharacterSheet {
     this.save(
       { ...shownValues(raw, update), ...dice },
       { ...update, ...dice },
-      request$ => this.saveQueue.addPress(request$),
+      this.sendBreak,
     ).subscribe({
       next: () => {
         this.newSessionStatus.set(null);

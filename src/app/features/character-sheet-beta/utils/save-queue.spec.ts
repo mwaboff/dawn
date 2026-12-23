@@ -57,6 +57,19 @@ describe('SaveQueue', () => {
     expect(heard).toEqual([1]);
   });
 
+  it('recovers from a failed press in the way that press asks for', () => {
+    const answer = new Subject();
+    queue.addPress(answer, () => defer(() => {
+      log.push('own recovery');
+      return EMPTY;
+    })).subscribe({ error: () => log.push('failed') });
+    change('b');
+
+    answer.error(new Error('fail'));
+
+    expect(log).toEqual(['failed', 'own recovery', 'send b']);
+  });
+
   it('fails the presses waiting behind a failed one at once, newest first, before it recovers', () => {
     press('a');
     press('b');

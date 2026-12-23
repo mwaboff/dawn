@@ -39,8 +39,12 @@ export class SaveQueue {
     });
   }
 
-  /** For a press on a card, a rest or a new session, which all start from the values on screen. */
-  addPress<T>(request$: Observable<T>): Observable<T> {
+  /**
+   * For a press on a card, a rest or a new session, which all start from the values on screen.
+   *
+   * @param recover runs instead of the usual one when this request is the one that failed.
+   */
+  addPress<T>(request$: Observable<T>, recover = this.recover): Observable<T> {
     return new Observable(caller => {
       this.openPresses.add(caller);
       caller.add(() => this.openPresses.delete(caller));
@@ -51,7 +55,7 @@ export class SaveQueue {
           // Newest first. Each one takes its own values off the screen, back to those of the press
           // before it, and the oldest can then put back a value the player had set just before.
           [...this.openPresses].reverse().forEach(press => press.error(error));
-          return this.recover();
+          return recover();
         }),
       )));
     });
