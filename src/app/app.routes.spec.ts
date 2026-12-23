@@ -64,6 +64,12 @@ describe('App Routes', () => {
     expect(builder?.canDeactivate).toContain(unsavedChangesGuard);
   });
 
+  it('should ask before leaving a fight with unsaved changes', () => {
+    const guardedRoute = routes.find(r => r.path === '' && r.canActivateChild);
+    const runRoute = guardedRoute?.children?.find(r => r.path === 'encounters/:id/run');
+    expect(runRoute?.canDeactivate).toContain(unsavedChangesGuard);
+  });
+
   it('should have preferences route as child', () => {
     const guardedRoute = routes.find(r => r.path === '' && r.canActivateChild);
     const preferencesRoute = guardedRoute?.children?.find(r => r.path === 'preferences');

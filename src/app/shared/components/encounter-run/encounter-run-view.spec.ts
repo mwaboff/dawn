@@ -1,4 +1,4 @@
-import { describe, it, expect, afterEach } from 'vitest';
+import { describe, it, expect, afterEach, vi } from 'vitest';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
@@ -189,9 +189,11 @@ describe('EncounterRunView', () => {
       const boxes = fixture.nativeElement.querySelectorAll('.resource-box');
       boxes[2].click();
       fixture.detectChanges();
-      httpTesting
-        .expectOne(`${runsBaseUrl}/5/adversaries/1`)
-        .flush(buildRun({ adversaries: [buildRunAdversary({ id: 1, hitPointMax: 3, hitPointsMarked: 3, isDefeated: true })] }));
+      for (const marks of [{ hitPointsMarked: 3 }, { hitPointsMarked: 3, isDefeated: true }]) {
+        httpTesting
+          .expectOne(`${runsBaseUrl}/5/adversaries/1`)
+          .flush(buildRun({ adversaries: [buildRunAdversary({ id: 1, hitPointMax: 3, ...marks })] }));
+      }
       fixture.detectChanges();
 
       expect(fixture.nativeElement.querySelector('.run-view__standing').textContent.trim()).toBe('0 of 1 standing');
@@ -277,20 +279,6 @@ describe('EncounterRunView', () => {
       req.flush(buildRun({ adversaries: [buildRunAdversary({ hitPointsMarked: 2 })] }));
     });
 
-    it('should send isDefeated: true in the same PATCH when the last HP box is marked', () => {
-      setup();
-      flushRun();
-      expandFirstRow();
-
-      const boxes = fixture.nativeElement.querySelectorAll('.resource-box');
-      boxes[2].click(); // hitPointMax is 3
-      fixture.detectChanges();
-
-      const req = httpTesting.expectOne(`${runsBaseUrl}/5/adversaries/1`);
-      expect(req.request.body).toEqual({ hitPointsMarked: 3, isDefeated: true });
-      req.flush(buildRun({ adversaries: [buildRunAdversary({ hitPointsMarked: 3, isDefeated: true })] }));
-    });
-
     it('should let the GM toggle defeat back off via the Revive action in the expanded detail', () => {
       setup();
       flushRun(buildRun({ adversaries: [buildRunAdversary({ hitPointsMarked: 3, isDefeated: true })] }));
@@ -329,26 +317,133 @@ describe('EncounterRunView', () => {
       expect(fixture.nativeElement.querySelectorAll('.resource-box--marked').length).toBe(1);
     });
 
-    it('should roll back and surface an error when the PATCH fails', () => {
+    it.each([
+      { name: 'defeats an adversary with the last circle', marked: 2, defeated: false, click: 3, sent: [{ hitPointsMarked: 3 }, { isDefeated: true }] },
+      { name: 'clears Defeated when the last mark is taken off', marked: 3, defeated: true, click: 3, sent: [{ hitPointsMarked: 2 }, { isDefeated: false }] },
+      { name: 'leaves Defeated alone while HP changes below full', marked: 1, defeated: true, click: 2, sent: [{ hitPointsMarked: 2 }] },
+    ])('$name', ({ marked, defeated, click, sent }) => {
+      setup();
+      flushRun(buildRun({ adversaries: [buildRunAdversary({ hitPointsMarked: marked, isDefeated: defeated })] }));
+      expandFirstRow();
+
+      fixture.nativeElement.querySelectorAll('.resource-box')[click - 1].click();
+
+      for (const body of sent) {
+        const req = httpTesting.expectOne(`${runsBaseUrl}/5/adversaries/1`);
+        expect(req.request.body).toEqual(body);
+        req.flush(buildRun());
+      }
+    });
+
+    it('should keep the mark and say on the row that it was not saved, until a retry works', () => {
       setup();
       flushRun();
       expandFirstRow();
-
       const boxes = fixture.nativeElement.querySelectorAll('.resource-box');
       boxes[1].click();
-      fixture.detectChanges();
-
-      // Optimistic update applied before the server responds.
-      expect(fixture.nativeElement.querySelectorAll('.resource-box--marked').length).toBeGreaterThan(0);
-
       httpTesting.expectOne(`${runsBaseUrl}/5/adversaries/1`).flush('boom', { status: 500, statusText: 'Server Error' });
       fixture.detectChanges();
 
-      expect(fixture.nativeElement.querySelectorAll('.resource-box--marked').length).toBe(0);
-      const error = fixture.nativeElement.querySelector('.run-view__error');
-      expect(error).toBeTruthy();
-      expect(error.getAttribute('role')).toBe('alert');
+      const row = fixture.nativeElement.querySelector('app-run-adversary-row');
+      expect(row.querySelectorAll('.resource-box--marked').length).toBe(2);
+      expect(row.querySelector('[role="alert"]').textContent).toBe('Not saved: HP');
+
+      row.querySelector('.save-problem__retry').click();
+      httpTesting.expectOne(`${runsBaseUrl}/5/adversaries/1`).flush(buildRun({ adversaries: [buildRunAdversary({ hitPointsMarked: 2 })] }));
+      fixture.detectChanges();
+
+      expect(row.querySelectorAll('.resource-box--marked').length).toBe(2);
+      expect(row.querySelector('[role="alert"]')).toBeNull();
     });
+  });
+
+  describe('leaving', () => {
+    const save = () => httpTesting.expectOne(`${runsBaseUrl}/5/adversaries/1`);
+    const press = (selector: string) => {
+      fixture.nativeElement.querySelector(selector).click();
+      fixture.detectChanges();
+    };
+
+    function failMark(): void {
+      setup();
+      flushRun();
+      fixture.nativeElement.querySelectorAll('.resource-box')[1].click();
+      save().flush('boom', { status: 500, statusText: 'Server Error' });
+      fixture.detectChanges();
+    }
+
+    it('should still save the last clicks and a note typed just before', () => {
+      vi.useFakeTimers();
+      setup();
+      flushRun();
+      fixture.nativeElement.querySelectorAll('.resource-box')[1].click();
+      const note: HTMLTextAreaElement = fixture.nativeElement.querySelector('textarea');
+      note.value = 'Typed last';
+      note.dispatchEvent(new Event('input'));
+
+      expect(fixture.componentInstance.canLeave()).toBe(true);
+      fixture.destroy();
+      vi.advanceTimersByTime(500);
+      vi.useRealTimers();
+
+      save().flush(buildRun());
+      const second = save();
+      expect(second.request.body).toEqual({ note: 'Typed last' });
+      second.flush(buildRun());
+    });
+
+    it('should name what could not be saved, and keep it when the GM stays', async () => {
+      failMark();
+
+      const canLeave = fixture.componentInstance.canLeave();
+      fixture.detectChanges();
+      expect(fixture.nativeElement.querySelector('.dialog-message').textContent).toContain('Giant Mosquito (HP)');
+      press('.dialog-btn--cancel');
+
+      expect(await canLeave).toBe(false);
+      expect(fixture.nativeElement.querySelectorAll('.resource-box--marked').length).toBe(2);
+    });
+
+    it('should take the failed marks off when the GM leaves all the same', async () => {
+      failMark();
+
+      const canLeave = fixture.componentInstance.canLeave();
+      fixture.detectChanges();
+      press('.dialog-btn--confirm');
+
+      expect(await canLeave).toBe(true);
+      expect(fixture.nativeElement.querySelectorAll('.resource-box--marked').length).toBe(0);
+    });
+
+    it('should ask before the fight is ended, and not end it when the GM stays', async () => {
+      failMark();
+
+      press('app-run-lifecycle-actions .btn--primary');
+      await fixture.whenStable();
+      press('.dialog-btn--cancel');
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      httpTesting.expectNone(`${runsBaseUrl}/5/complete`);
+      expect(fixture.nativeElement.querySelector('app-run-lifecycle-actions .btn--primary').disabled).toBe(false);
+    });
+  });
+
+  it('should say that the fight was ended somewhere else, and take no more marks', () => {
+    setup();
+    flushRun();
+    window.dispatchEvent(new Event('blur'));
+    window.dispatchEvent(new Event('focus'));
+    httpTesting.expectOne(`${runsBaseUrl}/5`).flush(buildRun({ status: 'COMPLETED' }));
+    fixture.detectChanges();
+
+    const messages = fixture.nativeElement.querySelector('.run-view__messages');
+    expect(messages.textContent).toContain('This fight was ended somewhere else.');
+    expect(fixture.nativeElement.querySelector('.resource-box').disabled).toBe(true);
+
+    messages.querySelector('button').click();
+    fixture.detectChanges();
+    expect(messages.textContent.trim()).toBe('');
   });
 
   describe('tokens', () => {

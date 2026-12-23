@@ -56,15 +56,20 @@
   color: var(--color-accent-bright);
 }
 
-.run-view__error {
-  margin: 0 0 1rem;
-  padding: var(--space-6) var(--space-8);
-  background: rgba(220, 38, 38, .12);
-  border: 1px solid rgba(220, 38, 38, .35);
-  border-radius: 3px;
-  color: var(--color-parchment);
-  font-family: var(--font-body);
+.run-view__messages {
+  position: sticky;
+  bottom: .5rem;
+  z-index: 3;
+  display: flex;
+  flex-flow: column;
+  align-items: flex-start;
+  gap: .5rem;
+  margin-top: .5rem;
+  max-height: 50vh;
+  overflow-y: auto;
 }
+
+.run-view__unsaved-note { flex-basis: 100%; margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 
 .run-view__no-environment {
   margin: 0 0 1.25rem;

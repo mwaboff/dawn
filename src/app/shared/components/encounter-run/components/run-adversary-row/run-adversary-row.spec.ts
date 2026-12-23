@@ -43,20 +43,26 @@ function buildRunAdversary(overrides: Partial<EncounterRunAdversaryResponse> = {
     <app-run-adversary-row
       [adversary]="adversary()"
       [density]="density()"
+      [readonly]="readonly()"
+      [notSaved]="notSaved()"
       (hpMarkedChange)="hpMarkedChange.set($event)"
       (stressMarkedChange)="stressMarkedChange.set($event)"
-      (tokensChange)="tokensChange.set($event)"
+      (tokensAdded)="tokensAdded.set($event)"
       (defeatedToggle)="defeatedToggleCount.set(defeatedToggleCount() + 1)"
       (noteChange)="noteChange.set($event)"
+      (retrySave)="retryCount.set(retryCount() + 1)"
     />
   `,
 })
 class TestHost {
   adversary = signal<EncounterRunAdversaryResponse>(buildRunAdversary());
   density = signal<'comfortable' | 'compact'>('comfortable');
+  readonly = signal(false);
+  notSaved = signal<readonly string[] | undefined>(undefined);
+  retryCount = signal(0);
   hpMarkedChange = signal<number | null>(null);
   stressMarkedChange = signal<number | null>(null);
-  tokensChange = signal<number | null>(null);
+  tokensAdded = signal<number | null>(null);
   defeatedToggleCount = signal(0);
   noteChange = signal<string | null>(null);
 }
@@ -309,22 +315,63 @@ describe('RunAdversaryRow', () => {
     // The detail child's own control behaviour (HP/Stress boxes, tokens, Mark Defeated/Revive,
     // notes debounce) is covered in its own spec; this only checks the row forwards its outputs
     // unchanged.
-    it('forwards hpMarkedChange, stressMarkedChange, tokensChange, defeatedToggle, and noteChange', () => {
+    it('forwards hpMarkedChange, stressMarkedChange, tokensAdded, defeatedToggle, and noteChange', () => {
       toggle().click();
       fixture.detectChanges();
 
       const detail = fixture.debugElement.query(By.directive(RunAdversaryDetail)).componentInstance;
       detail.hpMarkedChange.emit(3);
       detail.stressMarkedChange.emit(1);
-      detail.tokensChange.emit(2);
+      detail.tokensAdded.emit(2);
       detail.defeatedToggle.emit();
       detail.noteChange.emit('Watching the door');
 
       expect(host.hpMarkedChange()).toBe(3);
       expect(host.stressMarkedChange()).toBe(1);
-      expect(host.tokensChange()).toBe(2);
+      expect(host.tokensAdded()).toBe(2);
       expect(host.defeatedToggleCount()).toBe(1);
       expect(host.noteChange()).toBe('Watching the door');
+    });
+  });
+
+  describe('A change that was not saved', () => {
+    const problem = () => fixture.nativeElement.querySelector('app-save-problem');
+
+    it('is named on the row, also when the row is collapsed', () => {
+      expect(problem()).toBeNull();
+
+      host.notSaved.set(['Stress']);
+      fixture.detectChanges();
+
+      expect(problem().textContent).toContain('Not saved: Stress');
+
+      host.notSaved.set(['Stress', 'Note']);
+      fixture.detectChanges();
+      expect(problem().textContent).toContain('Not saved: 2 changes');
+      expect(problem().querySelector('button').getAttribute('aria-label')).toBe('Try again to save Stress, Note for Giant Mosquito');
+      expect(problem().closest('[hidden]')).toBeNull();
+    });
+
+    it('can be sent again, and leaves the focus on the row when the button goes', async () => {
+      document.body.append(fixture.nativeElement);
+      host.notSaved.set(['Stress']);
+      fixture.detectChanges();
+
+      problem().querySelector('button').click();
+      host.notSaved.set(undefined);
+      await fixture.whenStable();
+
+      expect(host.retryCount()).toBe(1);
+      expect(document.activeElement).toBe(toggle());
+      fixture.nativeElement.remove();
+    });
+
+    it('cannot be sent again once the fight has ended', () => {
+      host.notSaved.set(['Note']);
+      host.readonly.set(true);
+      fixture.detectChanges();
+
+      expect(problem().querySelector('button')).toBeNull();
     });
   });
 
