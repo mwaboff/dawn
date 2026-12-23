@@ -6,6 +6,12 @@
    (48rem). */
 :host {
   --dialog-max-w: 30rem;
+  /* The sheet sets its display face on everything inside it. Dialogs read as text. */
+  font-family: var(--font-body);
+}
+
+.rest-body {
+  padding-bottom: var(--space-7);
 }
 
 .rest-body__error {

@@ -30,6 +30,21 @@ describe('ModifierIndicator', () => {
     fixture.detectChanges();
   });
 
+  it.each([
+    { align: undefined, added: [] },
+    { align: 'start', added: ['mod-indicator__tooltip--start'] },
+    { align: 'end', added: ['mod-indicator__tooltip--end'] },
+  ])('lines its box up with $align, or centers it when nothing is asked', ({ align, added }) => {
+    const indicator = TestBed.createComponent(ModifierIndicator);
+    indicator.componentRef.setInput('stat', { base: 1, modified: 2, hasModifier: true, modifierSources: [] });
+    indicator.componentRef.setInput('statLabel', 'Stress max');
+    if (align) indicator.componentRef.setInput('align', align);
+    indicator.detectChanges();
+
+    const box = (indicator.nativeElement as HTMLElement).querySelector('.mod-indicator__tooltip')!;
+    expect(Array.from(box.classList)).toEqual(['mod-indicator__tooltip', ...added]);
+  });
+
   it('renders nothing when hasModifier is false', () => {
     const el = fixture.nativeElement as HTMLElement;
     expect(el.querySelector('.mod-indicator')).toBeNull();

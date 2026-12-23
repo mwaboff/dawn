@@ -7,7 +7,7 @@ import {
   StepModifierResponse,
 } from '../../../../../../shared/models/feature-action-api.model';
 import { titleCase } from '../../../../../../shared/utils/text.utils';
-import { ActionSheet, ActionSource } from '../../../../../character-sheet-beta/models/card-action.model';
+import { ActionSheet, ActionSource, BenefitQuestion } from '../../../../../character-sheet-beta/models/card-action.model';
 import { isDamageRoll } from '../../../../../character-sheet-beta/utils/actions/action-steps.utils';
 import { actionGroups } from '../../../../../character-sheet-beta/utils/actions/action-buttons.utils';
 import { STAT_LABELS } from '../schema/step-schemas';
@@ -44,10 +44,12 @@ const EXAMPLE_SHEET: ActionSheet = {
   traits: { AGILITY: 2, STRENGTH: 2, FINESSE: 2, INSTINCT: 2, PRESENCE: 2, KNOWLEDGE: 2 },
   spellcastTrait: 2,
   attackTraits: [],
+  primaryAttackTraits: [],
   attackBonuses: [],
   damageBonuses: [],
   loadoutDomains: [],
   vaultDomains: [],
+  experiences: [],
 };
 
 /** @param complete whether each step is filled in far enough to be worded */
@@ -60,6 +62,8 @@ export function previewAction(action: AdminFeatureAction, complete: readonly boo
   const source: ActionSource = {
     cardId: 1,
     name: '',
+    // Only decides which weapon an attack offers, and the preview doesn't show that.
+    description: '',
     actions: [response],
     states: [{ cardId: 1, actionId: ACTION_ID, used: 0, active: true }],
     tokens: 2,
@@ -72,13 +76,13 @@ export function previewAction(action: AdminFeatureAction, complete: readonly boo
       group?.uses?.label,
       group?.switch && 'On/off switch',
       group?.advantage && titleCase(group.advantage),
-      group?.choiceOpen && 'Asks for the one-time choice',
       gate && `Needs ${gate.minCount ?? '?'} ${gate.domain} cards equipped`,
       ...finished.map(step => bonusText(step, action)),
     ].filter(note => !!note) as string[],
     steps: steps.map(step => {
       if (!complete[step.id]) return 'Not finished';
       const button = buttons.find(({ steps: own }) => own.some(({ id }) => id === step.id));
+      if (button?.benefits) return benefitResult(step, button.benefits);
       if (button) {
         const place = button.steps[0].id === step.id ? `Button: ${button.text}` : 'On the button above';
         return place + diceNote(step);
@@ -95,8 +99,17 @@ function diceNote(step: FeatureActionStepResponse): string {
     : '';
 }
 
+/** The sheet offers a one-time choice by option, and only fixed bonuses count towards one. */
+function benefitResult(step: FeatureActionStepResponse, { options }: BenefitQuestion): string {
+  if (step.stepType !== 'MODIFY_STAT') return withoutButton(step);
+  if (step.modifier?.value === undefined) return 'Not offered: a one-time choice needs a set number';
+  const option = options.find(({ key }) => key === step.choiceOption);
+  return option
+    ? `To choose: ${option.text}`
+    : 'Not offered: under "Choice between steps", name the option it belongs to';
+}
+
 function statResult(step: FeatureActionStepResponse, action: AdminFeatureAction): string {
-  if (action.actionType === 'ONE_TIME_CHOICE') return `To choose: ${modifierText(step.modifier!)}`;
   if (step.payer !== 'SELF') return 'Not on the sheet: it isn\'t the player\'s stat';
   if (!isStanding(action)) return 'Not on the sheet: only a switched or always-on effect changes stats';
   return bonusText(step, action) ?? 'Shown as a tag';

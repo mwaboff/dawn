@@ -3,15 +3,17 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { RestSummaryStep } from './rest-summary-step';
 import { RestOutcome, RestSummaryLine } from '../../models/rest.model';
 
-function outcome(summary: RestSummaryLine[], restType: RestOutcome['restType'] = 'short'): RestOutcome {
+function outcome(summary: RestSummaryLine[], stillActive: string[] = []): RestOutcome {
   return {
-    restType,
+    restType: 'short',
     summary,
+    stillActive,
     unchanged: summary.length === 0,
     nextState: {} as RestOutcome['nextState'],
     changes: {} as RestOutcome['changes'],
     previous: {} as RestOutcome['previous'],
     companionChanges: [],
+    cardUpdate: {},
   };
 }
 
@@ -22,41 +24,21 @@ const CLEARED: RestSummaryLine = {
   noChange: false,
 };
 
-const SPENT_FOR_NOTHING: RestSummaryLine = {
-  moveKey: 'k2',
-  title: 'Work on a Project',
-  detail: 'you spent the downtime on your project — nothing on the sheet changed',
-  noChange: true,
-};
-
 describe('RestSummaryStep', () => {
   let fixture: ComponentFixture<RestSummaryStep>;
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({ imports: [RestSummaryStep] }).compileComponents();
     fixture = TestBed.createComponent(RestSummaryStep);
-    fixture.componentRef.setInput('outcome', outcome([CLEARED, SPENT_FOR_NOTHING]));
+    fixture.componentRef.setInput('outcome', outcome([CLEARED], ['Lantern Wall']));
     fixture.detectChanges();
   });
 
-  function lines(): HTMLElement[] {
-    return Array.from(fixture.nativeElement.querySelectorAll('.rest-summary__line'));
-  }
+  it('should list what the rest changed and what is still active', () => {
+    const text = fixture.nativeElement.querySelector('app-break-summary').textContent;
 
-  it('should render one row per summary line', () => {
-    expect(lines()).toHaveLength(2);
-  });
-
-  it('should print the plain-language detail', () => {
-    expect(lines()[0].textContent).toContain('rolled 3 + tier 2 = 5, cleared all 4 of your marked HP');
-  });
-
-  it('should mark a line that moved nothing', () => {
-    expect(lines()[1].classList).toContain('rest-summary__line--no-change');
-  });
-
-  it('should not mark a line that moved something', () => {
-    expect(lines()[0].classList).not.toContain('rest-summary__line--no-change');
+    expect(text).toContain('Tend to Wounds');
+    expect(text).toContain('Still active: Lantern Wall');
   });
 
   it('should mark itself as the third step', () => {

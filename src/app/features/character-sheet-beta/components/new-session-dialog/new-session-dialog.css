@@ -1,0 +1,43 @@
+/* The sheet sets its display face on everything inside it. Dialogs read as text. */
+:host { font-family: var(--font-body); }
+
+.new-session {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-9);
+  padding-bottom: var(--space-9);
+  color: var(--color-parchment);
+}
+
+.new-session__intro,
+.new-session__text,
+.new-session__help,
+.new-session__error { margin: 0; line-height: 1.6; text-wrap: pretty; }
+
+.new-session__intro { color: var(--color-parchment-a85); }
+
+/* Inside the paragraph, because the scrolling dialog body would clip a ring drawn around it. */
+.new-session__intro:focus-visible { outline-offset: -2px; }
+
+.new-session__option {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  min-height: 2.75rem;
+  cursor: pointer;
+}
+
+/* Lines up with the label's text, past the checkbox. */
+.new-session__help {
+  padding-left: calc(1.5rem + var(--space-4));
+  color: var(--color-parchment-a70);
+  font-size: var(--text-sm);
+}
+
+.new-session__error {
+  padding-left: var(--space-5);
+  border-left: 2px solid var(--color-error-text-on-dark);
+  color: var(--color-error-text-on-dark);
+}
+
+.dialog-btn { min-height: 2.75rem; }

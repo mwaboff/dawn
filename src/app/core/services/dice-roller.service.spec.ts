@@ -414,6 +414,18 @@ describe('DiceRollerService', () => {
       expect(service.pendingRequest()).toBeNull();
     });
 
+    it('rollInTray returns the roll and opens the tray without rolling again', () => {
+      const result = service.rollInTray({
+        dice: [{ type: 'd4', count: 2 }],
+        includeDuality: false,
+        autoRoll: true,
+      });
+
+      expect(service.history()).toEqual([result]);
+      expect(service.pendingRequest()?.autoRoll).toBe(false);
+      expect(service.isOpen()).toBe(true);
+    });
+
     it('consumePendingRequest returns null when no pending request', () => {
       expect(service.consumePendingRequest()).toBeNull();
     });

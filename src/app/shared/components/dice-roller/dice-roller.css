@@ -107,6 +107,10 @@
   line-height: 1;
 }
 .ts-close-btn:hover { background: #3d2a10; color: #f0c878; }
+/* The margin takes back the extra size, so nothing in the tray moves. */
+@media (pointer: coarse) {
+  .ts-close-btn { width: 2.75rem; height: 2.75rem; margin: -9px; }
+}
 
 .ts-tray {
   display: grid;

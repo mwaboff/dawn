@@ -1,0 +1,53 @@
+:host { display: flex; flex-direction: column; gap: var(--space-4); --switch-surface: var(--color-card-face-lift); }
+
+/* The colours are tokens that EntityCard sets for each card face, so both themes work. */
+
+/* The same look as the feature's name in the card's text, so the eye can match them up. */
+.feature-actions__name {
+  color: var(--color-accent-text);
+  font-family: var(--font-display);
+  font-size: var(--text-xs);
+  font-weight: 700;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  /* Closer to its own buttons than the groups are to each other. */
+  margin-bottom: calc(-1 * var(--space-1));
+}
+
+.feature-actions__group { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
+
+.feature-actions__text, .feature-actions__notice {
+  margin: 0;
+  color: var(--color-parchment-a85);
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+}
+
+.feature-actions__tag {
+  padding: .1rem .45rem;
+  border: 1px solid var(--color-card-rule);
+  border-radius: 2px;
+  color: var(--color-parchment-a85);
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+}
+
+.feature-actions__switch {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 2rem;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-parchment-a85);
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+.feature-actions__switch[aria-checked='true'] { color: var(--color-control-text); }
+.feature-actions__switch[aria-disabled='true'] { opacity: .5; cursor: not-allowed; }
+
+@media (pointer: coarse) {
+  .feature-actions__switch { min-height: 2.75rem; }
+}

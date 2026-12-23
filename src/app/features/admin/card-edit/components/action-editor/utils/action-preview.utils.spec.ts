@@ -110,13 +110,42 @@ describe('previewAction', () => {
     expect(preview([stat({}, 'ALLY')], { actionType: 'PASSIVE' }).steps).toEqual(['Not on the sheet: it isn\'t the player\'s stat']);
   });
 
-  it('shows advantage as a tag, and a one-time choice as one', () => {
-    const tag = preview([stat({ target: 'ADVANTAGE' })], { actionType: 'TOGGLE' });
-    expect(tag.notes).toEqual(['On/off switch', 'Advantage']);
-    expect(tag.steps).toEqual(['Shown as a tag']);
+  it('shows advantage as a tag', () => {
+    const { notes, steps } = preview([stat({ target: 'ADVANTAGE' })], { actionType: 'TOGGLE' });
+    expect(notes).toEqual(['On/off switch', 'Advantage']);
+    expect(steps).toEqual(['Shown as a tag']);
+  });
 
-    const choice = preview([stat({})], { actionType: 'ONE_TIME_CHOICE' });
-    expect(choice.notes).toEqual(['Asks for the one-time choice']);
-    expect(choice.steps).toEqual(['To choose: +1 to Evasion']);
+  describe('of a one-time choice', () => {
+    const benefit = (choiceOption: string | undefined, modifier: Partial<StepModifierResponse>): AdminActionStep =>
+      ({ ...stat(modifier), choiceGroup: 'oils', choiceOption, choicePicks: 2 });
+    const choice = (...steps: AdminActionStep[]) => preview(steps, { actionType: 'ONE_TIME_CHOICE' });
+
+    it('is one button, and each step says what the sheet offers for it', () => {
+      const { buttons, notes, steps } = choice(
+        benefit('clear', { target: 'STRESS_MAX' }),
+        benefit('thick', { target: 'MAJOR_DAMAGE_THRESHOLD', value: 2 }),
+        benefit('thick', { target: 'SEVERE_DAMAGE_THRESHOLD', value: 2 }),
+      );
+      expect(buttons).toEqual([{ text: 'Choose 2 benefits…', orBefore: false }]);
+      expect(notes).toEqual([]);
+      expect(steps).toEqual([
+        'To choose: +1 Stress slot',
+        'To choose: +2 to both damage thresholds',
+        'To choose: +2 to both damage thresholds',
+      ]);
+    });
+
+    it('says why the sheet does not offer a step', () => {
+      expect(choice(
+        benefit(undefined, {}),
+        benefit('clear', { value: undefined, valueSource: 'PROFICIENCY' }),
+        text,
+      ).steps).toEqual([
+        'Not offered: under "Choice between steps", name the option it belongs to',
+        'Not offered: a one-time choice needs a set number',
+        'No button',
+      ]);
+    });
   });
 });

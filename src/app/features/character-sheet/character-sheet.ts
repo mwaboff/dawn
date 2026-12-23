@@ -64,7 +64,9 @@ import {
 } from './components/inventory-section/inventory-section';
 
 type SheetField = keyof CharacterSheetResponse;
-type SheetValues = Partial<CharacterSheetResponse>;
+export type SheetValues = Partial<CharacterSheetResponse>;
+/** Decides when a request goes out. */
+export type SendRequest = (request$: Observable<CharacterSheetResponse>) => Observable<CharacterSheetResponse>;
 type InventoryValues = Pick<SheetValues, 'inventoryWeapons' | 'inventoryArmors' | 'inventoryItems'>;
 
 /** Fields edited in quick succession that share one delayed save and one saving indicator. */
@@ -104,7 +106,7 @@ export class CharacterSheet implements OnInit {
   /** Always derived from `rawSheet`, so it can't show an older value than the rest of the page. */
   readonly characterSheet = computed<CharacterSheetView | null>(() => {
     const raw = this.rawSheet();
-    return raw ? mapToCharacterSheetView(raw) : null;
+    return raw ? this.toView(raw) : null;
   });
   readonly inventoryError = signal<string | null>(null);
   /** Non-null while the create-item modal is open; the kind it is locked to. */
@@ -249,8 +251,9 @@ export class CharacterSheet implements OnInit {
   readonly transformationTokens = computed(() => this.rawSheet()?.transformationTokens ?? null);
   readonly wolfFormActive = computed(() => this.rawSheet()?.wolfFormActive ?? false);
 
+  /** Read from the raw sheet, because the beta sheet's view depends on who is looking. */
   readonly isOwner = computed(() => {
-    const sheet = this.characterSheet();
+    const sheet = this.rawSheet();
     const user = this.authService.user();
     return sheet !== null && user !== null && sheet.ownerId === user.id;
   });
@@ -423,21 +426,23 @@ export class CharacterSheet implements OnInit {
     ];
   }
 
+  /** What the sheet shows for a response. `CharacterSheetBeta` adds the bonuses from domain cards. */
+  protected toView(raw: CharacterSheetResponse): CharacterSheetView {
+    return mapToCharacterSheetView(raw);
+  }
+
   protected loadCharacterSheet(id: number): void {
-    this.characterSheetService
-      .getCharacterSheet(id, this.expandFields())
-      .subscribe({
-        next: (response) => {
-          this.savedSheet.set(response);
-          this.loading.set(false);
-          this.loadTransformationCatalog();
-          this.loadCompanions(id);
-        },
-        error: () => {
-          this.error.set(true);
-          this.loading.set(false);
-        },
-      });
+    this.reloadSaved(id).subscribe({
+      next: () => {
+        this.loading.set(false);
+        this.loadTransformationCatalog();
+        this.loadCompanions(id);
+      },
+      error: () => {
+        this.error.set(true);
+        this.loading.set(false);
+      },
+    });
   }
 
   private loadCompanions(characterSheetId: number): void {
@@ -517,12 +522,14 @@ export class CharacterSheet implements OnInit {
    * control and the rest workflow does not touch it.
    */
   onRollPrayerDice(): void {
-    if (!this.isOwner()) return;
-    const trait = this.prayerDiceSpellcastTrait();
-    if (!trait) return;
+    if (!this.isOwner() || !this.prayerDiceSpellcastTrait()) return;
+    this.edit({ prayerDice: this.rollNewPrayerDice() });
+  }
 
+  /** Rolls a new set and shows how it was rolled. The caller puts the dice on the sheet. */
+  protected rollNewPrayerDice(): PrayerDie[] {
     const result = rollPrayerDice(
-      trait.value ?? 0,
+      this.prayerDiceSpellcastTrait()?.value ?? 0,
       this.showDevoutToggle() && this.useDevout(),
       (sides, count) => this.rollFaces(sides, count),
     );
@@ -530,7 +537,7 @@ export class CharacterSheet implements OnInit {
       rolledCount: result.rolled.length,
       dropped: result.dropped,
     });
-    this.edit({ prayerDice: [...result.dice] });
+    return [...result.dice];
   }
 
   /** Marks a Prayer Die spent, or puts a mistakenly-spent one back. */
@@ -963,34 +970,45 @@ export class CharacterSheet implements OnInit {
   }
 
   private swapDomainCard(cardId: number, direction: 'to-vault' | 'to-equipped'): void {
+    const cardIds = this.swappedCardIds(cardId, direction);
+    if (!cardIds || this.swapInFlight()) return;
+
+    this.swapInFlight.set(true);
+
+    this.save(cardIds).subscribe({
+      next: () => this.swapInFlight.set(false),
+      error: () => this.swapInFlight.set(false),
+    });
+  }
+
+  /** The loadout and vault once the card has moved, or null when it can't. */
+  protected swappedCardIds(
+    cardId: number,
+    direction: 'to-vault' | 'to-equipped',
+  ): Pick<SheetValues, 'equippedDomainCardIds' | 'vaultDomainCardIds'> | null {
     const sheet = this.characterSheet();
-    if (!sheet || this.swapInFlight()) return;
+    if (!sheet) return null;
 
     const equipped = [...sheet.equippedDomainCards];
     const vault = [...sheet.vaultDomainCards];
 
     if (direction === 'to-vault') {
       const idx = equipped.findIndex(c => c.id === cardId);
-      if (idx === -1) return;
+      if (idx === -1) return null;
       const [card] = equipped.splice(idx, 1);
       vault.push(card);
     } else {
-      if (equipped.length >= sheet.maxEquippedDomainCards) return;
+      if (equipped.length >= sheet.maxEquippedDomainCards) return null;
       const idx = vault.findIndex(c => c.id === cardId);
-      if (idx === -1) return;
+      if (idx === -1) return null;
       const [card] = vault.splice(idx, 1);
       equipped.push(card);
     }
 
-    this.swapInFlight.set(true);
-
-    this.save({
+    return {
       equippedDomainCardIds: equipped.map(c => c.id),
       vaultDomainCardIds: vault.map(c => c.id),
-    }).subscribe({
-      next: () => this.swapInFlight.set(false),
-      error: () => this.swapInFlight.set(false),
-    });
+    };
   }
 
   /**
@@ -1110,14 +1128,34 @@ export class CharacterSheet implements OnInit {
    *
    * An edit still waiting to be saved is already part of the values shown, so this save carries it.
    * If the save fails, the edit is shown and queued again on its own.
+   *
+   * The request goes out at once. `CharacterSheetBeta` passes a `send` that makes it wait its turn.
    */
-  protected save(values: SheetValues, request: UpdateCharacterSheetRequest = values): Observable<unknown> {
+  protected save(
+    values: SheetValues,
+    request: UpdateCharacterSheetRequest = values,
+    send: SendRequest = request$ => request$,
+  ): Observable<unknown> {
     const carriedEdits = this.takeWaitingEdits(Object.keys(values) as SheetField[]);
     return this.showUntilSettled(
       values,
-      this.characterSheetService.updateCharacterSheet(this.rawSheet()!.id, request),
+      send(this.characterSheetService.updateCharacterSheet(this.rawSheet()!.id, request)),
       () => values,
     ).pipe(tap({ error: () => this.edit(pickFields(carriedEdits, field => !this.isUnsaved(field))) }));
+  }
+
+  /**
+   * Loads the saved values. Changes still waiting to be saved stay on screen, and so does a value
+   * that was accepted while this was loading, because the answer may be older than that.
+   */
+  protected reloadSaved(id = this.rawSheet()!.id): Observable<unknown> {
+    const acceptedBefore = new Map(this.acceptedSaves);
+    return this.characterSheetService.getCharacterSheet(id, this.expandFields()).pipe(
+      tap(loaded => this.savedSheet.update(sheet => ({
+        ...loaded,
+        ...pickFields(sheet ?? {}, field => this.acceptedSaves.get(field) !== acceptedBefore.get(field)),
+      }))),
+    );
   }
 
   private saveNotes(notes: string): Observable<unknown> {

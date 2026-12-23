@@ -1,7 +1,7 @@
 import { FeatureActionStepResponse, ResetCadence } from '../../../../shared/models/feature-action-api.model';
 import { titleCase } from '../../../../shared/utils/text.utils';
 import { formatDamageTypeAbbreviation } from '../../../character-sheet/utils/character-sheet-view.mapper';
-import { ActionSheet, ActionSource } from '../../models/card-action.model';
+import { ActionSheet, ActionSource, SheetUpdate, TrackChange } from '../../models/card-action.model';
 import { AmountMeaning } from './amount-text.utils';
 import { Pool, isHeld } from './pool.utils';
 import {
@@ -141,6 +141,43 @@ export function availableText(
     return `You have ${quantity(has, step.resource)}${step.resource === 'HOPE' ? '' : ' on this card'}`;
   }
   return `You have ${has} ${isPayment(step) ? 'free' : 'marked'} ${NOUNS[step.resource].many}`;
+}
+
+/** The card's own words for the number it asks for. */
+export function amountWording([step]: ButtonSteps): string {
+  return step.amountExpression ?? step.damage?.diceCountExpression ?? '';
+}
+
+/** What the tokens on the card are, to name their counter. */
+export function tokensLabel(source: ActionSource): string {
+  const isCountdown = source.actions.some(action => action.steps.some(step => step.resource === 'COUNTDOWN_TICK'));
+  return isCountdown ? 'Countdown' : 'Tokens';
+}
+
+const TRACKS = [
+  { pool: 'HOPE', level: 'hopeMarked', max: 'hopeMax' },
+  { pool: 'STRESS', level: 'stressMarked', max: 'stressMax' },
+  { pool: 'HIT_POINT', level: 'hitPointMarked', max: 'hitPointMax' },
+  { pool: 'ARMOR_SLOT', level: 'armorMarked', max: 'armorMax' },
+] as const;
+
+/**
+ * What an update changes on the sheet's tracks, which are often scrolled out of sight. Tokens, uses
+ * and effects are left out, because the card shows those itself.
+ */
+export function trackChanges(before: ActionSheet, update: SheetUpdate): TrackChange[] {
+  return TRACKS.flatMap(({ pool, level, max }) => {
+    const change = (update[level] ?? before[level]) - before[level];
+    if (change === 0) return [];
+    const now = before[level] + change;
+    const amount = quantity(Math.abs(change), pool);
+    if (pool === 'HOPE') {
+      return change < 0
+        ? { did: `Spent ${amount}`, now: `${now} left` }
+        : { did: `Gained ${amount}`, now: `You have ${now}` };
+    }
+    return { did: `${change > 0 ? 'Marked' : 'Cleared'} ${amount}`, now: `${now} of ${before[max]} marked` };
+  });
 }
 
 export function needsText(amount: number, pool: Pool): string {

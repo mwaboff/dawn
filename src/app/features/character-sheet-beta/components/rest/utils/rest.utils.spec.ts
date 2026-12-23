@@ -1,4 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
+import { action, gain, saved, source } from '../../../utils/actions/testing/action-fixtures';
 import { applyRestMoves, RestDiceRoller } from './rest.utils';
 import { RestCharacterState, RestMoveId, RestSelection } from '../models/rest.model';
 
@@ -17,6 +18,7 @@ const BASE_STATE: RestCharacterState = {
   instinct: 3,
   wolfFormActive: false,
   companions: [],
+  cards: [],
 };
 
 function state(overrides: Partial<RestCharacterState> = {}): RestCharacterState {
@@ -259,7 +261,7 @@ describe('applyRestMoves', () => {
     it('should name the Spellcast trait in the summary', () => {
       const outcome = applyRestMoves('long', state(), [pick('showTribute')], scriptedRoller());
 
-      expect(outcome.summary[0].detail).toBe('gained 2 Favor (Spellcast: PRESENCE) — Favor is now 5');
+      expect(outcome.summary[0].detail).toBe('gained 2 Favor (Spellcast: PRESENCE), so Favor is now 5');
     });
 
     it('should gain nothing and say so when no Spellcast trait is recorded', () => {
@@ -405,7 +407,48 @@ describe('applyRestMoves', () => {
     });
   });
 
+  describe('cards', () => {
+    const LAMP = source(
+      action([gain('TOKEN')], { actionType: 'TOGGLE', usesMax: 1, resetCadence: 'LONG_REST', endsOn: 'ANY_REST' }),
+      { name: 'Lamp of Ash', states: [saved({ used: 1, active: true })], tokens: 2 },
+    );
+
+    it('should end and refresh what the kind of rest ends and refreshes', () => {
+      const short = applyRestMoves('short', state({ cards: [LAMP] }), [], scriptedRoller());
+      const long = applyRestMoves('long', state({ cards: [LAMP] }), [], scriptedRoller());
+
+      expect(short.cardUpdate).toEqual({
+        featureActionStates: [{ cardId: 7, actionId: 41, active: false }],
+        cardTokens: [{ cardId: 7, tokens: 0 }],
+      });
+      expect(long.cardUpdate.featureActionStates).toEqual([{ cardId: 7, actionId: 41, used: 0, active: false }]);
+    });
+
+    it('should list the cards after the downtime moves', () => {
+      const outcome = applyRestMoves('short', state({ cards: [LAMP] }), [pick('prepare')], scriptedRoller());
+
+      expect(outcome.summary.map(({ title }) => title)).toEqual(['Prepare', 'Lamp of Ash']);
+      expect(outcome.summary[1]).toEqual({ moveKey: null, title: 'Lamp of Ash', detail: 'effect ends, loses 2 tokens' });
+    });
+
+    it('should name the effects that stay on', () => {
+      const lasting = source(action([], { actionType: 'TOGGLE' }), { states: [saved({ active: true })] });
+
+      const outcome = applyRestMoves('long', state({ cards: [lasting] }), [], scriptedRoller());
+
+      expect(outcome).toMatchObject({ stillActive: ['Lantern Wall'], summary: [], unchanged: true });
+    });
+  });
+
   describe('unchanged', () => {
+    it('should be false when only a card changed', () => {
+      const spent = source(action([], { usesMax: 1, resetCadence: 'ANY_REST' }), { states: [saved({ used: 1 })] });
+
+      const outcome = applyRestMoves('short', state({ cards: [spent] }), [], scriptedRoller());
+
+      expect(outcome.unchanged).toBe(false);
+    });
+
     it('should be true for a rest that moved nothing', () => {
       const outcome = applyRestMoves('short', state(), [], scriptedRoller());
 

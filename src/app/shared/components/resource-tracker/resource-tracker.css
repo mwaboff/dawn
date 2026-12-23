@@ -1,1 +1,6 @@
 :host { display: block; }
+
+/* The fill is drawn inside a gap, or the dashes would disappear into it. */
+.resource-box--extra { padding: 4px; border: 1.5px dashed var(--color-parchment-a65); background-clip: content-box; }
+
+.resource-tracker__note { margin: var(--space-2) 0 0; color: var(--color-parchment-a80); font-family: var(--font-body); font-size: var(--text-sm); }

@@ -86,8 +86,8 @@ const mockResponse: CharacterSheetResponse = {
   ancestryCards: [{ id: 3, name: 'Elf', description: 'Keen senses.', features: [] }],
   communityCards: [{ id: 4, name: 'Highborne', description: 'Raised in privilege.', features: [] }],
   domainCards: [
-    { id: 101, name: 'Rock Barrage', description: 'Hurl stone.', associatedDomainName: 'Valor', level: 3, recallCost: 2, features: [] },
-    { id: 102, name: 'Rune Ward', description: 'A shimmering ward.', associatedDomainName: 'Sage', level: 1, features: [] },
+    { id: 101, name: 'Rock Barrage', description: 'Hurl stone.', associatedDomain: { id: 9, name: 'Valor' }, level: 3, recallCost: 2, features: [] },
+    { id: 102, name: 'Rune Ward', description: 'A shimmering ward.', associatedDomain: { id: 7, name: 'Sage' }, level: 1, features: [] },
   ],
   inventoryWeapons: [],
   inventoryArmors: [],
@@ -144,11 +144,11 @@ describe('CharacterSheetBeta', () => {
     expect(text).toContain('5');
   });
 
-  it('asks for card actions on top of what the classic sheet asks for', () => {
+  it('asks for card actions and domains on top of what the classic sheet asks for', () => {
     createComponent();
 
     const { getCharacterSheet } = TestBed.inject(CharacterSheetService);
-    expect(getCharacterSheet).toHaveBeenCalledWith(1, expect.arrayContaining(['domainCards', 'features', 'actions']));
+    expect(getCharacterSheet).toHaveBeenCalledWith(1, expect.arrayContaining(['domainCards', 'features', 'actions', 'associatedDomain']));
   });
 
   it('starts in loading state before the first detectChanges runs ngOnInit', () => {
@@ -600,35 +600,13 @@ describe('CharacterSheetBeta', () => {
       },
     };
 
-    it('rolls proficiency-many damage dice with the flat modifier added once when the weapon damage chip is clicked', () => {
+    it('gives the equipped weapon’s rolls the character’s Proficiency', () => {
       createComponent(of({ ...mockResponse, proficiency: 3, inventoryWeapons: [weaponWithDamage] }));
-      const service = TestBed.inject(DiceRollerService);
-      const spy = vi.spyOn(service, 'externalTrigger');
+      const spy = vi.spyOn(TestBed.inject(DiceRollerService), 'externalTrigger');
 
-      (fixture.nativeElement.querySelector('.equip-stat--roll') as HTMLButtonElement).click();
+      (fixture.nativeElement.querySelector('app-weapon-rolls button') as HTMLButtonElement).click();
 
-      expect(spy).toHaveBeenCalledWith({
-        dice: [{ type: 'd8', count: 3 }],
-        includeDuality: false,
-        modifiers: [{ label: 'Longsword', value: 3 }],
-        autoRoll: true,
-        label: 'Longsword Damage',
-      });
-    });
-
-    it('hides the roll button and shows plain text for a weapon whose damage does not resolve to a known dice type', () => {
-      const unrollableWeapon = {
-        ...weaponWithDamage,
-        weapon: {
-          ...weaponWithDamage.weapon,
-          damage: { diceCount: 1, diceType: 'not-a-die', modifier: 0, damageType: 'PHYSICAL', notation: '' },
-        },
-      };
-      createComponent(of({ ...mockResponse, inventoryWeapons: [unrollableWeapon] }));
-
-      expect(fixture.nativeElement.querySelector('.equip-stat--roll')).toBeNull();
-      const stats = fixture.nativeElement.querySelector('.equipment-card__stats') as HTMLElement;
-      expect(stats.textContent).toContain('Phy');
+      expect(spy).toHaveBeenCalledWith(expect.objectContaining({ dice: [{ type: 'd8', count: 3 }], label: 'Longsword Damage' }));
     });
   });
 
@@ -661,7 +639,9 @@ describe('CharacterSheetBeta', () => {
         wolfFormActive: false,
       },
       companionChanges: [],
+      cardUpdate: {},
       summary: [],
+      stillActive: [],
       unchanged: false,
     };
 
@@ -671,6 +651,7 @@ describe('CharacterSheetBeta', () => {
 
     function sheetService() {
       return TestBed.inject(CharacterSheetService) as unknown as {
+        getCharacterSheet: ReturnType<typeof vi.fn>;
         updateCharacterSheet: ReturnType<typeof vi.fn>;
       };
     }
@@ -679,7 +660,7 @@ describe('CharacterSheetBeta', () => {
       createComponent();
 
       const aside = fixture.nativeElement.querySelector('.sheet-header__aside');
-      expect(aside.querySelector('.sheet-header__stats + app-rest-control')).not.toBeNull();
+      expect(aside.querySelector('.sheet-header__stats + .sheet-header__breaks app-rest-control')).not.toBeNull();
     });
 
     it('hides the rest control from someone else’s sheet', () => {
@@ -920,6 +901,8 @@ describe('CharacterSheetBeta', () => {
       vi.advanceTimersByTime(800);
       component.onRestSubmitted(OUTCOME);
       save$.next(mockResponse);
+      save$.complete();
+      sheetService().getCharacterSheet.mockReturnValue(of({ ...mockResponse, hitPointMarked: 3 }));
 
       rest$.error(new Error('nope'));
 

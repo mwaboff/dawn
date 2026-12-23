@@ -1,0 +1,36 @@
+:host { display: inline-flex; max-width: 100%; }
+
+/* The colours are tokens that EntityCard sets for each card face, so both themes work. */
+.action-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 2rem;
+  padding: .2rem var(--space-4);
+  border: 1px solid color-mix(in srgb, var(--color-accent-text) 55%, transparent);
+  border-radius: 4px;
+  background: transparent;
+  color: var(--color-control-text);
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  line-height: 1.25;
+  text-align: left;
+  cursor: pointer;
+}
+
+.action-chip--rolls { background: color-mix(in srgb, var(--color-accent-text) 16%, transparent); }
+.action-chip:hover { background: color-mix(in srgb, var(--color-accent-text) 26%, transparent); }
+.action-chip:active { background: color-mix(in srgb, var(--color-accent-text) 38%, transparent); }
+
+.action-chip__die {
+  --die-face: var(--color-accent-text);
+  flex-shrink: 0;
+  width: 1.05rem;
+}
+
+.action-chip[aria-disabled='true'] { background: transparent; opacity: .5; cursor: not-allowed; }
+
+@media (pointer: coarse) {
+  .action-chip { min-height: 2.75rem; padding-inline: var(--space-5); }
+}

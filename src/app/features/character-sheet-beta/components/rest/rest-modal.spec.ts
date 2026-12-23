@@ -19,6 +19,7 @@ const STATE: RestCharacterState = {
   instinct: 3,
   wolfFormActive: false,
   companions: [],
+  cards: [],
 };
 
 const NO_ACCESS: RestMoveAccess = { warlockResources: false, martialStances: false };
@@ -169,7 +170,7 @@ describe('RestModal', () => {
     fixture.detectChanges();
 
     expect(fixture.nativeElement.querySelector('[role="alert"]').textContent).toContain(
-      'Nothing on your sheet changed',
+      'The rest may not have saved. Check your sheet before you try again.',
     );
   });
 

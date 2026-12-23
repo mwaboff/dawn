@@ -122,14 +122,18 @@ export interface FeatureActionState {
   actionId: number;
   used: number;
   active: boolean;
+  /** The `choiceOption` of each benefit picked in a one-time choice. */
+  chosenOptions?: string[];
+  /** The Experiences that a one-time choice raises. */
+  experienceIds?: number[];
 }
 
 /**
  * New values for one entry, not differences. `used` is only allowed on an action with a use limit,
- * and `active` only on a `TOGGLE`.
+ * `active` only on a `TOGGLE`, and the choice only on a `ONE_TIME_CHOICE`.
  */
 export type FeatureActionStateUpdate =
-  Pick<FeatureActionState, 'cardId' | 'actionId'> & Partial<Pick<FeatureActionState, 'used' | 'active'>>;
+  Pick<FeatureActionState, 'cardId' | 'actionId'> & Partial<Omit<FeatureActionState, 'cardId' | 'actionId'>>;
 
 /** The tokens on one card. No entry means none. */
 export interface CardTokens {
