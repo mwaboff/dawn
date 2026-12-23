@@ -2,13 +2,12 @@ import {
   ChangeDetectionStrategy,
   Component,
   ElementRef,
+  afterRenderEffect,
   computed,
-  effect,
   input,
   linkedSignal,
   output,
   signal,
-  untracked,
   viewChild,
 } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
@@ -162,26 +161,23 @@ export class EntityCard {
   });
 
   constructor() {
-    effect((onCleanup) => {
+    // Measures only while the card is closed, because an open one has more room. The observer starts
+    // again at every close and always reports once, so a change made while it was open is noticed.
+    afterRenderEffect((onCleanup) => {
       const el = this.clip()?.nativeElement;
-      if (!el || typeof ResizeObserver === 'undefined') return;
-      // An open card has more room, so only a "yes" counts there. Keeping the last answer keeps the
-      // header a button while the card closes, and with it the keyboard focus.
-      const measure = () => {
-        const isTaller = el.scrollHeight - el.clientHeight > 1;
-        if (isTaller || !untracked(this.isExpanded)) this.overflows.set(isTaller);
-      };
+      if (!el || typeof ResizeObserver === 'undefined' || this.isExpanded()) return;
       // Observes the scrolling box and its content: the box for viewport/density changes, the
       // content because feature text arrives after the first paint on a lazily-loaded catalog.
-      const observer = new ResizeObserver(measure);
+      const observer = new ResizeObserver(() => this.overflows.set(el.scrollHeight - el.clientHeight > 1));
       observer.observe(el);
       if (el.firstElementChild) observer.observe(el.firstElementChild);
-      measure();
       onCleanup(() => observer.disconnect());
     });
   }
 
   toggle(): void {
+    // Until the closed card is measured, its header stays a button, which keeps the keyboard focus.
+    if (this.isExpanded()) this.overflows.set(true);
     this.isExpanded.update((expanded) => !expanded);
     this.sizeChange.emit(this.displaySize());
   }
