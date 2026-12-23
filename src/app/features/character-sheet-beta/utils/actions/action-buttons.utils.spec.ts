@@ -270,8 +270,11 @@ describe('effects', () => {
     );
 
     expect(switchOf(toggle)).toEqual({ on: false, blocked: null, marksUse: true });
+    // Once the use is spent it can only be switched off.
     expect(switchOf(toggle, { states: [saved({ used: 1, active: true })] }))
-      .toEqual({ on: true, blocked: 'Used until your next long rest', marksUse: true });
+      .toEqual({ on: true, blocked: null, marksUse: true });
+    expect(switchOf(toggle, { states: [saved({ used: 1 })] }))
+      .toEqual({ on: false, blocked: 'Used until your next long rest', marksUse: true });
   });
 
   it.each([
