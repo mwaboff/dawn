@@ -162,17 +162,16 @@ describe('SheetViewerPanel', () => {
       expect(vitals.map(({ textContent }) => textContent)).toEqual(['13', '2/7', '1/7', '4/6', '3/10']);
     });
 
-    it('raises the Experience chosen on a card', () => {
+    it('raises the Experience chosen on a card, and lists Experiences in the sheet’s order', () => {
       flushBrennaWith({
-        experiences: [{ id: 11, description: 'Sailor', modifier: 2 }, { id: 12, description: 'Night Watch', modifier: 3 }],
+        experiences: [{ id: 12, description: 'Night Watch', modifier: 3 }, { id: 11, description: 'Sailor', modifier: 2 }],
         domainCards: [card(7, studyChoice)],
         vaultDomainCardIds: [7],
         featureActionStates: [saved({ chosenOptions: ['deep'], experienceIds: [12] })],
       } as unknown as Partial<CharacterSheetResponse>);
 
       const experiences = fixture.nativeElement.querySelector('#party-detail-42 .gm-panel__list').textContent;
-      expect(experiences).toContain('Sailor (+2)');
-      expect(experiences).toContain('Night Watch (+6)');
+      expect(experiences).toMatch(/Sailor \(\+2\).*Night Watch \(\+6\)/);
     });
   });
 

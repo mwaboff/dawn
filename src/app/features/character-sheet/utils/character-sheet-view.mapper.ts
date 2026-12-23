@@ -166,7 +166,7 @@ function formatModifierLabel(target: string, operation: string, value: number): 
   return `${label} ${value}`;
 }
 
-/** @param cardBonuses bonuses from domain cards. Only the beta sheet works these out. */
+/** @param cardBonuses bonuses from domain cards, from `cardBonuses`. The classic sheet passes none. */
 export function mapToCharacterSheetView(
   sheet: CharacterSheetResponse,
   cardBonuses: readonly SourcedModifier[] = [],

@@ -7,6 +7,7 @@ import { CampaignCharacterSheet } from '../../../../../shared/models/campaign-ap
 import { mapToCharacterSheetView } from '../../../../character-sheet/utils/character-sheet-view.mapper';
 import { CharacterSheetView } from '../../../../character-sheet/models/character-sheet-view.model';
 import { cardBonuses, experienceStats } from '../../../../character-sheet-beta/utils/actions/card-bonuses.utils';
+import { inFixedOrder } from '../../../../character-sheet-beta/utils/fixed-order.utils';
 import { CharacterSheetResponse } from '../../../../create-character/models/character-sheet-api.model';
 import { GmScreenContext } from '../../gm-screen-context.service';
 import { PartyMemberDetail } from './components/party-member-detail/party-member-detail';
@@ -144,10 +145,13 @@ export class SheetViewerPanel {
   }
 }
 
-/** Counts what the player's cards give at the moment, so the GM sees the numbers the player sees. */
+/**
+ * Counts what the player's cards give at the moment, as the beta sheet does while its card buttons
+ * are shown.
+ */
 function withCardBonuses(response: CharacterSheetResponse): CharacterSheetView {
   const bonuses = cardBonuses(response);
-  const view = mapToCharacterSheetView(response, bonuses);
+  const view = inFixedOrder(mapToCharacterSheetView(response, bonuses));
   const experiences = experienceStats(view.experiences, bonuses)
     .map(({ modifier, ...experience }) => ({ ...experience, modifier: modifier.modified }));
   return { ...view, experiences };
