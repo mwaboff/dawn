@@ -164,31 +164,44 @@ describe('EntityCard', () => {
       expect(host.lastSizeChange).toBe('expanded');
     });
 
+    const headerButton = () => root.querySelector<HTMLButtonElement>('.entity-card__header--interactive');
+
     it('keeps the same header button while it opens and closes, so the keyboard focus stays on it', () => {
       makeOverflow();
-      const button = root.querySelector<HTMLButtonElement>('.entity-card__header--interactive')!;
+      const button = headerButton()!;
       button.click();
       fixture.detectChanges();
-      setClipDimensions(clip(), 400, 400);
-      stub.triggerAll();
 
       button.click();
       fixture.detectChanges();
 
-      expect(root.querySelector('.entity-card__header--interactive')).toBe(button);
+      expect(headerButton()).toBe(button);
     });
 
-    it('keeps the header button when a very long card that started open closes', () => {
+    it('keeps the header button when a card that started open closes', () => {
       host.size.set('expanded');
       fixture.detectChanges();
-      setClipDimensions(clip(), 900, 500);
-      stub.triggerAll();
-      const button = root.querySelector<HTMLButtonElement>('.entity-card__header--interactive')!;
+      const button = headerButton()!;
 
       button.click();
       fixture.detectChanges();
 
-      expect(root.querySelector('.entity-card__header--interactive')).toBe(button);
+      expect(headerButton()).toBe(button);
+    });
+
+    it('drops the toggle on closing when everything came to fit while it was open', () => {
+      makeOverflow();
+      headerButton()!.click();
+      fixture.detectChanges();
+      setClipDimensions(clip(), 200, 200);
+      stub.triggerAll();
+
+      headerButton()!.click();
+      fixture.detectChanges();
+      stub.triggerAll();
+      fixture.detectChanges();
+
+      expect(headerButton()).toBeNull();
     });
 
     it('collapses back to normal and emits sizeChange on a second click', () => {
