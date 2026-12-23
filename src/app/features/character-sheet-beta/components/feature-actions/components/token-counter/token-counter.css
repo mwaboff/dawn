@@ -20,7 +20,10 @@
   cursor: pointer;
 }
 
-.token-counter__step:hover { background: color-mix(in srgb, var(--color-accent-text) 26%, transparent); }
+@media (hover: hover) {
+  .token-counter__step:hover { background: color-mix(in srgb, var(--color-accent-text) 26%, transparent); }
+}
+.token-counter__step:active { background: color-mix(in srgb, var(--color-accent-text) 38%, transparent); }
 .token-counter__step[aria-disabled='true'] { background: transparent; opacity: .5; cursor: not-allowed; }
 
 /* Two digits wide, so the buttons don't move at 10. */
