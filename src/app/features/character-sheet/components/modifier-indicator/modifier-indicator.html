@@ -4,7 +4,7 @@
         role="button"
         [attr.aria-label]="ariaLabel()">
     <span class="mod-indicator__glyph" aria-hidden="true">&#9670;</span>
-    <div class="mod-indicator__tooltip" [class.mod-indicator__tooltip--start]="align() === 'start'" [class.mod-indicator__tooltip--end]="align() === 'end'" role="tooltip">
+    <div class="mod-indicator__tooltip" [class]="'mod-indicator__tooltip--' + align()" role="tooltip">
       <span class="mod-indicator__tooltip-title">{{ statLabel() }}: {{ stat().base }} &rarr; {{ stat().modified }}</span>
       @for (source of stat().modifierSources; track source.sourceName) {
         <span class="mod-indicator__tooltip-row">
