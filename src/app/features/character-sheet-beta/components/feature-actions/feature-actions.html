@@ -17,9 +17,11 @@
     }
     @if (group.switch; as toggle) {
       <app-reason-tip #tip [text]="toggle.blocked">
+        <!-- Its name stays the same, because a screen reader already adds "on" or "off". -->
         <button
           type="button"
           role="switch"
+          aria-label="Active"
           class="feature-actions__switch"
           [attr.aria-checked]="toggle.on"
           [attr.aria-disabled]="toggle.blocked ? true : null"
@@ -27,7 +29,7 @@
           (click)="flip(group)"
         >
           <span class="feature-actions__track" aria-hidden="true"></span>
-          Active
+          <span class="feature-actions__state">{{ toggle.on ? 'On' : 'Off' }}</span>
         </button>
       </app-reason-tip>
     }
