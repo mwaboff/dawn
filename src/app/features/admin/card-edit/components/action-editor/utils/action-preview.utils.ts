@@ -10,6 +10,7 @@ import { titleCase } from '../../../../../../shared/utils/text.utils';
 import { ActionSheet, ActionSource, BenefitQuestion } from '../../../../../character-sheet-beta/models/card-action.model';
 import { isDamageRoll } from '../../../../../character-sheet-beta/utils/actions/action-steps.utils';
 import { actionGroups } from '../../../../../character-sheet-beta/utils/actions/action-buttons.utils';
+import { countsOnSheet } from '../../../../../character-sheet-beta/utils/actions/sheet-stats.utils';
 import { STAT_LABELS } from '../schema/step-schemas';
 
 export interface PreviewButton {
@@ -82,7 +83,7 @@ export function previewAction(action: AdminFeatureAction, complete: readonly boo
     steps: steps.map(step => {
       if (!complete[step.id]) return 'Not finished';
       const button = buttons.find(({ steps: own }) => own.some(({ id }) => id === step.id));
-      if (button?.benefits) return benefitResult(step, button.benefits);
+      if (button?.benefits) return benefitResult(step, action, button.benefits);
       if (button) {
         const place = button.steps[0].id === step.id ? `Button: ${button.text}` : 'On the button above';
         return place + diceNote(step);
@@ -99,20 +100,24 @@ function diceNote(step: FeatureActionStepResponse): string {
     : '';
 }
 
+/** Said of a bonus that the sheet doesn't count, such as one to Gold. */
+const BY_HAND = 'Not on the sheet: players do this themselves';
+
 /** The sheet offers a one-time choice by option, and only fixed bonuses count towards one. */
-function benefitResult(step: FeatureActionStepResponse, { options }: BenefitQuestion): string {
+function benefitResult(step: FeatureActionStepResponse, action: AdminFeatureAction, { options }: BenefitQuestion): string {
   if (step.stepType !== 'MODIFY_STAT') return withoutButton(step);
   if (step.modifier?.value === undefined) return 'Not offered: a one-time choice needs a set number';
   const option = options.find(({ key }) => key === step.choiceOption);
-  return option
-    ? `To choose: ${option.text}`
-    : 'Not offered: under "Choice between steps", name the option it belongs to';
+  if (!option) return 'Not offered: under "Choice between steps", name the option it belongs to';
+  const result = `To choose: ${option.text}`;
+  return countsOnSheet(step.modifier, action) ? result : `${result}. ${BY_HAND}`;
 }
 
 function statResult(step: FeatureActionStepResponse, action: AdminFeatureAction): string {
   if (step.payer !== 'SELF') return 'Not on the sheet: it isn\'t the player\'s stat';
   if (!isStanding(action)) return 'Not on the sheet: only a switched or always-on effect changes stats';
-  return bonusText(step, action) ?? 'Shown as a tag';
+  if (step.modifier?.target === 'ADVANTAGE') return 'Shown as a tag';
+  return bonusText(step, action) ?? BY_HAND;
 }
 
 function withoutButton(step: AdminActionStep): string {
@@ -122,11 +127,9 @@ function withoutButton(step: AdminActionStep): string {
 }
 
 /** The stat change the sheet makes on its own, or null when it makes none. */
-function bonusText(step: FeatureActionStepResponse, action: AdminFeatureAction): string | null {
-  if (!step.modifier || step.payer !== 'SELF' || step.modifier.target === 'ADVANTAGE' || !isStanding(action)) {
-    return null;
-  }
-  return modifierText(step.modifier);
+function bonusText({ modifier, payer }: FeatureActionStepResponse, action: AdminFeatureAction): string | null {
+  if (!modifier || payer !== 'SELF' || !isStanding(action) || !countsOnSheet(modifier, action)) return null;
+  return modifierText(modifier);
 }
 
 function isStanding({ actionType }: AdminFeatureAction): boolean {

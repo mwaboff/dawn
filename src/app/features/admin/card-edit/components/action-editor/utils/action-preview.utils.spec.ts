@@ -3,6 +3,11 @@ import {
   AdminFeatureAction,
   StepModifierResponse,
 } from '../../../../../../shared/models/feature-action-api.model';
+import { CharacterSheetResponse } from '../../../../../create-character/models/character-sheet-api.model';
+import { mapToCharacterSheetView } from '../../../../../character-sheet/utils/character-sheet-view.mapper';
+import { toActionSheet } from '../../../../../character-sheet-beta/utils/actions/action-sheet.mapper';
+import { cardBonuses, experienceStats } from '../../../../../character-sheet-beta/utils/actions/card-bonuses.utils';
+import { STAT_LABELS } from '../schema/step-schemas';
 import { previewAction } from './action-preview.utils';
 
 const spend: AdminActionStep = { stepType: 'SPEND_RESOURCE', rendersChip: true, resource: 'HOPE', amount: 1, payer: 'SELF' };
@@ -110,6 +115,19 @@ describe('previewAction', () => {
     expect(preview([stat({}, 'ALLY')], { actionType: 'PASSIVE' }).steps).toEqual(['Not on the sheet: it isn\'t the player\'s stat']);
   });
 
+  it.each([
+    { target: 'ARMOR_MAX' },
+    { target: 'GOLD' },
+    { target: 'PRIMARY_DAMAGE_ROLL' },
+    { target: 'BONUS_DOMAIN_CARD_SELECTIONS' },
+    { target: 'BONUS_EXPERIENCE_MODIFIER' },
+    { target: 'ATTACK_ROLL', operation: 'SET' },
+    { target: 'DAMAGE_ROLL', operation: 'MULTIPLY' },
+  ] as Partial<StepModifierResponse>[])('leaves a bonus the sheet does not count to the player: %o', modifier => {
+    const { notes, steps } = preview([stat(modifier)], { actionType: 'PASSIVE' });
+    expect([notes, steps]).toEqual([[], ['Not on the sheet: players do this themselves']]);
+  });
+
   it('shows advantage as a tag', () => {
     const { notes, steps } = preview([stat({ target: 'ADVANTAGE' })], { actionType: 'TOGGLE' });
     expect(notes).toEqual(['On/off switch', 'Advantage']);
@@ -136,6 +154,16 @@ describe('previewAction', () => {
       ]);
     });
 
+    it('says when players keep track of what they chose', () => {
+      expect(choice(
+        benefit('rich', { target: 'GOLD', value: 5 }),
+        benefit('wise', { target: 'BONUS_EXPERIENCE_MODIFIER', value: 2 }),
+      ).steps).toEqual([
+        'To choose: +5 Gold. Not on the sheet: players do this themselves',
+        'To choose: +2 to one Experience',
+      ]);
+    });
+
     it('says why the sheet does not offer a step', () => {
       expect(choice(
         benefit(undefined, {}),
@@ -147,5 +175,53 @@ describe('previewAction', () => {
         'No button',
       ]);
     });
+  });
+});
+
+describe('the preview and the sheet agree', () => {
+  const weapon = { id: 10, name: 'Oak Club', trait: 'AGILITY', damage: { diceCount: 1, diceType: 'D8', modifier: 1 } };
+  const armor = { id: 20, name: 'Reed Vest', baseScore: 3, baseMajorThreshold: 6, baseSevereThreshold: 13 };
+
+  /** The stats of a character who has the card with this action, and has chosen or switched on what it gives. */
+  function statsWith(action: AdminFeatureAction) {
+    const raw = {
+      level: 1, evasion: 10, proficiency: 2, hitPointMax: 6, stressMax: 6, hopeMax: 6,
+      agilityModifier: 2, strengthModifier: 1, finesseModifier: 1, instinctModifier: 1, presenceModifier: 1, knowledgeModifier: 1,
+      inventoryWeapons: [{ id: 1, weaponId: 10, equipped: true, slot: 'PRIMARY', weapon }],
+      inventoryArmors: [{ id: 2, armorId: 20, equipped: true, armor }],
+      experiences: [{ id: 11, description: 'Sailor', modifier: 2 }],
+      domainCards: [{ id: 7, name: 'Example', features: [{ id: 1, description: '', actions: [{ ...action, id: 41 }] }] }],
+      equippedDomainCardIds: [7],
+      featureActionStates: [{ cardId: 7, actionId: 41, used: 0, active: true, chosenOptions: ['gift'], experienceIds: [11] }],
+    } as unknown as CharacterSheetResponse;
+    const bonuses = cardBonuses(raw);
+    const view = mapToCharacterSheetView(raw, bonuses);
+    const { attackBonuses, damageBonuses } = toActionSheet(raw, view, bonuses);
+    return {
+      ...view,
+      domainCards: [],
+      equippedDomainCards: [],
+      attackBonuses,
+      damageBonuses,
+      experiences: experienceStats(view.experiences, bonuses),
+    };
+  }
+
+  const kinds = ['PASSIVE', 'TOGGLE', 'ONE_TIME_CHOICE'] as const;
+  const operations = ['ADD', 'SET', 'MULTIPLY'] as const;
+  const cases = kinds.flatMap(actionType => operations.flatMap(operation =>
+    Object.keys(STAT_LABELS).map(target => ({ actionType, operation, target }))));
+
+  it.each(cases)('$actionType, $operation $target', ({ actionType, operation, target }) => {
+    const step: AdminActionStep = {
+      ...stat({ target, operation, value: 5 }),
+      ...(actionType === 'ONE_TIME_CHOICE' && { choiceGroup: 'gifts', choiceOption: 'gift' }),
+    };
+    const result = preview([step], { actionType }).steps[0];
+    const promisesChange = !result.includes('Not on the sheet') && result !== 'Shown as a tag';
+
+    const changesSheet = JSON.stringify(statsWith({ actionType, steps: [step] })) !== JSON.stringify(statsWith({ actionType, steps: [] }));
+
+    expect(promisesChange).toBe(changesSheet);
   });
 });
