@@ -6,7 +6,7 @@
   [attr.aria-disabled]="tokens() === 0 ? true : null"
   (click)="set(tokens() - 1)"
 >&minus;</button>
-<span class="token-counter__count">{{ tokens() }}</span>
+<span aria-live="polite" aria-atomic="true"><span class="sr-only">{{ label() }}: </span><span class="token-counter__count">{{ tokens() }}</span></span>
 <button
   type="button"
   class="token-counter__step"

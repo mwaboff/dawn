@@ -737,17 +737,19 @@
     }
     <app-dice-roller />
 
-    <p class="sr-only" role="status">{{ announcement() }}</p>
     @if (askedPress(); as press) {
       <app-press-question [press]="press" (answered)="onActionPress($event)" (cancelled)="askedPress.set(null)" />
     }
-    <div class="save-notice" role="alert">
-      @if (saveNotice(); as notice) {
-        <p class="save-notice__message">
-          {{ notice }}
-          <button type="button" class="save-notice__close" aria-label="Dismiss" (click)="saveNotice.set(null)">&times;</button>
-        </p>
-      }
+    <div class="sheet-messages">
+      <app-change-notice [changes]="changes()" />
+      <div role="alert">
+        @if (saveNotice(); as notice) {
+          <p class="save-notice">
+            {{ notice }}
+            <button type="button" class="save-notice__close" aria-label="Dismiss" (click)="saveNotice.set(null)">&times;</button>
+          </p>
+        }
+      </div>
     </div>
 
     @if (itemModalRequest(); as request) {
