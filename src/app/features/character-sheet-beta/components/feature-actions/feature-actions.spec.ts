@@ -265,6 +265,7 @@ describe('FeatureActions', () => {
     it.each([true, false])('shows whether the effect is on and flips it (%s)', active => {
       draw(effect, { card: { states: [saved({ active })] } });
       expect(toggle().getAttribute('aria-checked')).toBe(`${active}`);
+      expect(toggle().textContent).toBe(active ? 'On' : 'Off');
 
       toggle().click();
 
