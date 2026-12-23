@@ -40,7 +40,7 @@
     }
   </div>
 
-  <div modal-actions>
+  <ng-container modal-actions>
     @switch (step()) {
       @case ('type') {
         <button type="button" class="dialog-btn dialog-btn--cancel" (click)="dismissed.emit()">Cancel</button>
@@ -63,5 +63,5 @@
         <button type="button" class="dialog-btn dialog-btn--submit" (click)="dismissed.emit()">Done</button>
       }
     }
-  </div>
+  </ng-container>
 </app-modal-shell>

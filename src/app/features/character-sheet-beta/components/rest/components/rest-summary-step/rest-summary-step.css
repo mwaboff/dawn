@@ -1,3 +1,7 @@
+.rest-step__heading {
+  margin-bottom: var(--space-5);
+}
+
 /* Same treatment as the moves step's save error (`.rest-body__error`), but this one is a partial
    failure rather than a total one -- the rest itself saved, one companion write did not -- so it
    sits above the summary it qualifies instead of replacing it. */
