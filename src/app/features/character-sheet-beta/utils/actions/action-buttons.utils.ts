@@ -115,7 +115,9 @@ function toButton(
   const steps = buttons[index];
   const [step, next] = steps;
   const change = steps.find(isResourceStep);
-  const usedUp = isUsedUp(action, source) && opensAt(buttons, 0, index) ? usedUpText(action.resetCadence) : null;
+  const marksUse = marksUseAt(action, buttons, index);
+  const needsUse = marksUse || opensAt(buttons, 0, index);
+  const usedUp = needsUse && isUsedUp(action, source) ? usedUpText(action.resetCadence) : null;
   return {
     action,
     steps,
@@ -129,7 +131,7 @@ function toButton(
     needsHitPoint: change !== undefined && needsHitPoint(change, source, sheet),
     needsRollTotal: amountMeaning(step)?.kind === 'dice'
       || (next !== undefined && amountMeaning(next)?.kind === 'rollTotal'),
-    marksUse: marksUseAt(action, buttons, index),
+    marksUse,
     switchesOn: hasSwitch(action) && !isDualityRoll(step),
   };
 }

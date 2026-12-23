@@ -302,6 +302,20 @@ describe('effects', () => {
   );
 });
 
+describe('a use that only a success spends', () => {
+  const summon = action(
+    [roll('SPELLCAST'), gain('TOKEN', 8), spend('HOPE')],
+    { usesMax: 1, consumesUseOn: 'SUCCESS', resetCadence: 'LONG_REST' },
+  );
+
+  it('blocks the roll and the button that spent it, so a double press can’t repeat it', () => {
+    const buttons = buttonsOf(summon, { states: [saved({ used: 1 })] });
+
+    expect(buttons.map(({ blocked }) => blocked))
+      .toEqual(['Used until your next long rest', 'Used until your next long rest', null]);
+  });
+});
+
 describe('attacks', () => {
   it('offer the traits of the equipped weapons', () => {
     expect(firstOf(action([roll('ATTACK')])).attackTraits)
