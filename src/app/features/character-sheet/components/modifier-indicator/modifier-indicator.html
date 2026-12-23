@@ -5,11 +5,11 @@
         [attr.aria-label]="ariaLabel()">
     <span class="mod-indicator__glyph" aria-hidden="true">&#9670;</span>
     <div class="mod-indicator__tooltip" [class]="'mod-indicator__tooltip--' + align()" role="tooltip">
-      <span class="mod-indicator__tooltip-title">{{ statLabel() }}: {{ stat().base }} &rarr; {{ stat().modified }}</span>
+      <span class="mod-indicator__tooltip-title">{{ statLabel() }}: <span class="mod-indicator__numbers">{{ stat().base }} &rarr; {{ stat().modified }}</span></span>
       @for (source of stat().modifierSources; track source.sourceName) {
         <span class="mod-indicator__tooltip-row">
           <span class="mod-indicator__tooltip-source">{{ source.sourceName }}</span>
-          <span>{{ formatOp(source.operation, source.value) }}</span>
+          <span class="mod-indicator__numbers">{{ formatOp(source.operation, source.value) }}</span>
         </span>
       }
     </div>

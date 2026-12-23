@@ -304,7 +304,7 @@ describe('CharacterSheetBeta card actions', () => {
     it('shows a roll in the dice tray and saves nothing', () => {
       open([action([damage({ diceType: 'D8' })])]);
 
-      press('Damage (2d8)');
+      press('Bonus damage (2d8)');
 
       expect(rolls().map(({ label }) => label)).toEqual(['Lantern Wall Damage']);
       expect(sent).toEqual([]);
@@ -364,7 +364,7 @@ describe('CharacterSheetBeta card actions', () => {
       fixture.detectChanges();
       press('Mark 3 Stress');
 
-      press('Damage…');
+      press('Bonus damage…');
       press('Roll 3d6');
 
       expect(rolls()[0].diceResults).toHaveLength(3);
@@ -446,7 +446,7 @@ describe('CharacterSheetBeta card actions', () => {
       vi.advanceTimersByTime(ANSWER_TIMEOUT_MS);
 
       expect(component.markedHope()).toBe(4);
-      expect(component.saveNotice()).toContain('Your sheet has been reloaded.');
+      expect(component.saveNotice()).toContain('Your sheet has been reloaded');
     });
 
     it('goes on saving when the reload gets no answer either', () => {
@@ -456,7 +456,8 @@ describe('CharacterSheetBeta card actions', () => {
       press('Spend 1 Hope');
 
       vi.advanceTimersByTime(2 * ANSWER_TIMEOUT_MS);
-      expect(component.saveNotice()).toContain('Check your connection, then try again.');
+      expect(component.saveNotice())
+        .toBe('One of your changes may not have saved. Check your connection, then try again.');
       press('Spend 1 Hope');
 
       expect(sent).toEqual([{ hopeMarked: 3 }, { hopeMarked: 3 }]);
@@ -473,7 +474,9 @@ describe('CharacterSheetBeta card actions', () => {
       expect(root().querySelector('app-change-notice')?.textContent).not.toContain('Hope');
       expect(root().querySelector('[role=switch]')?.getAttribute('aria-checked')).toBe('false');
       expect(service.getCharacterSheet).toHaveBeenCalledTimes(2);
-      expect(root().querySelector('[role=alert]')?.textContent).toContain('An earlier change may not have saved. Your sheet has been reloaded.');
+      expect(root().querySelector('[role=alert]')?.textContent).toContain(
+        'One of your changes may not have saved. Your sheet has been reloaded, so check it before you try again.',
+      );
     });
 
     it('drops the presses made after the one that failed', () => {
@@ -523,6 +526,47 @@ describe('CharacterSheetBeta card actions', () => {
       press('Spend 1 Hope');
 
       expect(component.saveNotice()).toBeNull();
+    });
+  });
+
+  describe('cards and Experiences sent in another order', () => {
+    const cardOf = (id: number, name: string, level: number) => ({ id, name, level, features: [] });
+    const domainCards = [cardOf(5, 'Tidewall', 4), cardOf(8, 'Lantern Wall', 1), cardOf(6, 'Ember Step', 4), cardOf(9, 'Quiet Step', 2)];
+    const experiences = [{ id: 12, description: 'Night Watch', modifier: 2 }, { id: 11, description: 'Sailor', modifier: 2 }];
+    const sheet = { domainCards, experiences, equippedDomainCardIds: [5, 9, 8], vaultDomainCardIds: [6] } as unknown as CharacterSheetResponse;
+    const shownCards = () =>
+      [component.equippedDomainCardEntries(), component.vaultDomainCardEntries()].map(list => list.map(({ card }) => card.name));
+
+    it('stay in the same place after a failed press reloads the sheet', () => {
+      open([], sheet);
+      const order = [['Lantern Wall', 'Quiet Step', 'Tidewall'], ['Ember Step']];
+      expect(shownCards()).toEqual(order);
+
+      service.getCharacterSheet.mockReturnValue(of({
+        ...loaded, ...sheet, equippedDomainCardIds: [9, 8, 5], experiences: [...experiences].reverse(),
+      }));
+      answer = () => throwError(() => new Error('fail'));
+      component.onVaultCard(9);
+      fixture.detectChanges();
+
+      expect(shownCards()).toEqual(order);
+      expect(component.characterSheet()?.experiences.map(({ description }) => description)).toEqual(['Sailor', 'Night Watch']);
+    });
+
+    it('lets a card take its own place when it moves, and sends the same cards', () => {
+      open([], sheet);
+
+      component.onEquipCard(6);
+      expect(shownCards()).toEqual([['Lantern Wall', 'Quiet Step', 'Ember Step', 'Tidewall'], []]);
+
+      component.onVaultCard(9);
+      expect(shownCards()).toEqual([['Lantern Wall', 'Ember Step', 'Tidewall'], ['Quiet Step']]);
+
+      const [equipped, vaulted] = sent as Pick<CharacterSheetResponse, 'equippedDomainCardIds' | 'vaultDomainCardIds'>[];
+      expect([...equipped.equippedDomainCardIds!].sort()).toEqual([5, 6, 8, 9]);
+      expect(equipped.vaultDomainCardIds).toEqual([]);
+      expect([...vaulted.equippedDomainCardIds!].sort()).toEqual([5, 6, 8]);
+      expect(vaulted.vaultDomainCardIds).toEqual([9]);
     });
   });
 
@@ -631,7 +675,7 @@ describe('CharacterSheetBeta card actions', () => {
       press('Take the rest');
 
       expect(component.restApply()).toEqual({ status: 'saved' });
-      expect(component.saveNotice()).toContain('An earlier change may not have saved.');
+      expect(component.saveNotice()).toContain('One of your changes may not have saved.');
     });
 
     it('starts again from the saved sheet when it got no answer', () => {

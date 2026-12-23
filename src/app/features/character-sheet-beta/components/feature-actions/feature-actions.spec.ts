@@ -59,7 +59,7 @@ describe('FeatureActions', () => {
       action([damage({ diceType: 'D8' })], { id: 42 }),
     ]);
 
-    expect(chipTexts()).toEqual(['Spend 1 Hope', 'Cast', 'Damage (2d8)']);
+    expect(chipTexts()).toEqual(['Spend 1 Hope', 'Cast', 'Bonus damage (2d8)']);
   });
 
   it('emits the button that was pressed', () => {
@@ -311,7 +311,7 @@ describe('FeatureActions', () => {
       { canEdit: false },
     );
 
-    expect(chipTexts()).toEqual(['Cast', 'Damage (2d8)']);
+    expect(chipTexts()).toEqual(['Cast', 'Bonus damage (2d8)']);
     expect(element.querySelector('[role=switch], input, app-token-counter')).toBeNull();
   });
 });
