@@ -87,8 +87,9 @@ function setOpenInstance(instance: RollOptionsDirective): void {
     '[style.-webkit-touch-callout]': "'none'",
     '[style.user-select]': "'none'",
     '(pointerdown)': 'onPointerDown($event)',
-    '(pointerup)': 'onPointerUp($event)',
-    '(pointercancel)': 'onPointerCancel($event)',
+    // On the window, because a mouse can leave the button before it is released.
+    '(window:pointerup)': 'onPointerUp($event)',
+    '(window:pointercancel)': 'onPointerCancel($event)',
     '(pointermove)': 'onPointerMove($event)',
     '(keydown)': 'onKeydown($event)',
   },
@@ -108,6 +109,7 @@ export class RollOptionsDirective implements OnDestroy {
   readonly ariaExpanded = computed(() => (this.isOpen() ? 'true' : 'false'));
 
   private longPressTimer: ReturnType<typeof setTimeout> | null = null;
+  /** The menu was opened by a press that hasn't been followed by another one yet. */
   private longPressOpened = false;
   private pointerStart: { x: number; y: number } | null = null;
   /** Scopes an in-progress long-press to the pointer that started it, so a second concurrent
@@ -118,13 +120,14 @@ export class RollOptionsDirective implements OnDestroy {
     effect(() => {
       this.contextMenuTrigger.disabled = !this.enabled();
     });
-    // In the capture phase, to run before the button's own click handler and be able to stop it.
-    this.destroyRef.onDestroy(inject(Renderer2).listen(
-      this.elementRef.nativeElement,
-      'click',
-      (event: MouseEvent) => this.onClick(event),
-      { capture: true },
-    ));
+    // On the window, in the capture phase: CDK closes the menu from a click listener on the body,
+    // and the button has a click handler of its own. Both would act on the release of a long-press.
+    const renderer = inject(Renderer2);
+    const stopListening = [
+      renderer.listen('window', 'pointerdown', () => { this.longPressOpened = false; }, { capture: true }),
+      renderer.listen('window', 'click', (event: MouseEvent) => this.onClick(event), { capture: true }),
+    ];
+    this.destroyRef.onDestroy(() => stopListening.forEach(stop => stop()));
     this.contextMenuTrigger.opened.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
       this.isOpen.set(true);
       // Close whichever other instance was open -- covers all three open paths uniformly (this
@@ -179,8 +182,6 @@ export class RollOptionsDirective implements OnDestroy {
     // while one gesture is already in progress.
     if (!this.enabled() || event.button !== 0 || this.activePointerId !== null) return;
     this.activePointerId = event.pointerId;
-    // Some browsers send no click after a long-press, so the last one may not have been cleared.
-    this.longPressOpened = false;
     this.pointerStart = { x: event.clientX, y: event.clientY };
     this.clearLongPressTimer();
     this.longPressTimer = setTimeout(() => {
@@ -215,9 +216,9 @@ export class RollOptionsDirective implements OnDestroy {
   }
 
   private onClick(event: MouseEvent): void {
+    // Releasing a long-press also sends a click: to the button, or to the body if the pointer has
+    // slipped. A click after a new `pointerdown`, such as the choice in the menu, is a real one.
     if (!this.longPressOpened) return;
-    // The pointerup that ends a long-press also synthesizes a click on the host, which would
-    // otherwise double as a normal activation of the button underneath the menu.
     event.preventDefault();
     event.stopImmediatePropagation();
     this.longPressOpened = false;

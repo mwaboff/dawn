@@ -154,6 +154,65 @@ describe('RollOptionsDirective', () => {
     expect(host.clicks).toBe(0);
   });
 
+  describe('when a long-press is released', () => {
+    function longPress(): void {
+      vi.useFakeTimers();
+      button.dispatchEvent(pointerEvent('pointerdown'));
+      vi.advanceTimersByTime(500);
+    }
+
+    it('keeps the menu open', () => {
+      longPress();
+      button.dispatchEvent(pointerEvent('pointerup'));
+      button.click();
+
+      expect(menuItems().length).toBe(3);
+      expect(host.clicks).toBe(0);
+    });
+
+    it('keeps the menu open when the pointer has slipped off the button', () => {
+      longPress();
+      document.body.dispatchEvent(pointerEvent('pointerup'));
+      document.body.click();
+
+      expect(menuItems().length).toBe(3);
+    });
+
+    it('takes the next tap on the menu, even if the browser sent no click for the release', () => {
+      longPress();
+      button.dispatchEvent(pointerEvent('pointerup'));
+
+      menuItems()[0].dispatchEvent(pointerEvent('pointerdown'));
+      menuItems()[0].click();
+
+      expect(host.selections).toEqual(['advantage']);
+    });
+
+    it('closes the menu at the next tap outside it', () => {
+      longPress();
+      button.dispatchEvent(pointerEvent('pointerup'));
+      button.click();
+
+      document.body.dispatchEvent(pointerEvent('pointerdown'));
+      document.body.click();
+
+      expect(menuItems().length).toBe(0);
+    });
+  });
+
+  it('still opens after an earlier press was released off the button', () => {
+    vi.useFakeTimers();
+    button.dispatchEvent(pointerEvent('pointerdown'));
+    document.body.dispatchEvent(pointerEvent('pointerup'));
+    vi.advanceTimersByTime(500);
+    expect(menuItems().length).toBe(0);
+
+    button.dispatchEvent(pointerEvent('pointerdown'));
+    vi.advanceTimersByTime(500);
+
+    expect(menuItems().length).toBe(3);
+  });
+
   it('lets the next tap through when the long-press ended without a click', () => {
     vi.useFakeTimers();
     button.dispatchEvent(pointerEvent('pointerdown'));
