@@ -145,7 +145,7 @@ export function availableText(
   return `You have ${has} ${isPayment(step) ? 'free' : 'marked'} ${NOUNS[step.resource].many}`;
 }
 
-/** The card's own words for the number it asks for. */
+/** What the card says about the number it asks for, for `AmountPicker`. */
 export function amountWording([step]: ButtonSteps): string {
   return step.amountExpression ?? step.damage?.diceCountExpression ?? '';
 }
