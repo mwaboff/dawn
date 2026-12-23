@@ -14,7 +14,7 @@
       @case ('moves') {
         @if (saveFailed()) {
           <p #saveError class="rest-body__error" role="alert" tabindex="-1">
-            The rest didn’t save. Nothing on your sheet changed — try again.
+            The rest may not have saved. Check your sheet before you try again.
           </p>
         }
         <app-rest-moves-step
@@ -40,7 +40,7 @@
     }
   </div>
 
-  <div modal-actions>
+  <ng-container modal-actions>
     @switch (step()) {
       @case ('type') {
         <button type="button" class="dialog-btn dialog-btn--cancel" (click)="dismissed.emit()">Cancel</button>
@@ -63,5 +63,5 @@
         <button type="button" class="dialog-btn dialog-btn--submit" (click)="dismissed.emit()">Done</button>
       }
     }
-  </div>
+  </ng-container>
 </app-modal-shell>

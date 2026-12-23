@@ -37,6 +37,12 @@
   font-size: var(--text-lg);
 }
 
+@media (pointer: coarse) {
+  .rest-btn {
+    min-height: 2.75rem;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .rest-btn {
     transition: none;

@@ -1,7 +1,7 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, linkedSignal, signal } from '@angular/core';
 import { DecimalPipe, LowerCasePipe, NgTemplateOutlet } from '@angular/common';
 import { RouterLink } from '@angular/router';
-import { EMPTY, Observable, catchError, tap, timeout } from 'rxjs';
+import { EMPTY, Observable, catchError, map, of, tap, timeout } from 'rxjs';
 import { CharacterSheet, SendRequest, SheetValues } from '../character-sheet/character-sheet';
 import { SavingSpinner } from '../../shared/components/saving-spinner/saving-spinner';
 import { ResourceTracker } from '../../shared/components/resource-tracker/resource-tracker';
@@ -44,7 +44,7 @@ import { WeaponRolls } from './components/weapon-rolls/weapon-rolls';
 import { ActionPress, ActionSource, SheetUpdate, TrackChange } from './models/card-action.model';
 import { hasControls } from './utils/actions/action-buttons.utils';
 import { openQuestion, pressUpdate, rollRequest } from './utils/actions/action-press.utils';
-import { vaultUpdate } from './utils/actions/action-breaks.utils';
+import { takeBreak, vaultUpdate } from './utils/actions/action-breaks.utils';
 import { shownValues, withEffectsPaused } from './utils/actions/action-state.utils';
 import { cardBonuses, experienceStats } from './utils/actions/card-bonuses.utils';
 import { hasOpenChoice, withOnlyChoices } from './utils/actions/one-time-choice.utils';
@@ -57,6 +57,8 @@ import {
   restUpdateRequest,
   toRestCharacterState,
 } from './components/rest/utils/rest-state.mapper';
+import { SinglePress } from './directives/single-press.directive';
+import { NewSession, NewSessionChoice, NewSessionDialog } from './components/new-session-dialog/new-session-dialog';
 
 /** Pairs a mapped `EntityCardData` with the original numeric id `onVaultCard`/`onEquipCard`
  * (inherited from `CharacterSheet`) need -- `EntityCardData.id` is `string | number` and isn't
@@ -119,6 +121,8 @@ interface DomainCardEntry {
     ChangeNotice,
     PressQuestion,
     RestControl,
+    NewSessionDialog,
+    SinglePress,
     RestrictedCardPlaceholder,
     LockIcon,
     PrayerDiceTracker,
@@ -273,6 +277,13 @@ export class CharacterSheetBeta extends CharacterSheet {
     hopeCap: (this.characterSheet()?.hopeMax.modified ?? 0) + this.companionGrantedHopeSlots(),
   }));
 
+  /** A rest and a new session change vaulted cards too, because uses and tokens stay on them. */
+  private readonly cardSources = computed(() => {
+    const sheet = this.characterSheet();
+    return [...(sheet?.equippedDomainCards ?? []), ...(sheet?.vaultDomainCards ?? [])]
+      .flatMap(card => toActionSources(card));
+  });
+
   readonly restState = computed(() =>
     toRestCharacterState({
       ...this.liveValues(),
@@ -280,6 +291,7 @@ export class CharacterSheetBeta extends CharacterSheet {
       focusMax: this.focusMax(),
       favor: this.currentFavor(),
       companions: this.companions(),
+      cards: this.cardSources(),
     }),
   );
 
@@ -355,25 +367,36 @@ export class CharacterSheetBeta extends CharacterSheet {
     return super.save(values, request, send);
   }
 
+  /** Says on the sheet that a change was lost. */
   private recoverFromFailedSave(): Observable<unknown> {
+    return this.reloadAfterFailedSave().pipe(tap(notice => this.saveNotice.set(notice)));
+  }
+
+  /** Loads the saved sheet again. Returns what to say about it, for a caller that shows a message. */
+  private reloadAfterFailedSave(): Observable<string> {
     this.askedPress.set(null);
     this.changes.set([]);
     return this.reloadSaved().pipe(
       timeout({ first: ANSWER_TIMEOUT_MS }),
-      tap(() => this.saveNotice.set('That didn’t save. Your sheet has been reloaded.')),
-      catchError(() => {
-        this.saveNotice.set('That didn’t save. Check your connection, then try again.');
-        return EMPTY;
-      }),
+      map(() => 'An earlier change may not have saved. Your sheet has been reloaded.'),
+      catchError(() => of('An earlier change may not have saved. Check your connection, then try again.')),
     );
   }
+
+  /**
+   * For a rest and a new session. Their own dialog says when they fail, so a message on the sheet
+   * always means that something else was lost.
+   */
+  private readonly sendBreak: SendRequest = request$ =>
+    this.saveQueue.addPress(request$, () => this.reloadAfterFailedSave());
 
   /**
    * The rest's one write. `save` replaces any pip toggled in the last 800ms on a track the rest
    * moved, so the debounced save still due for it sends the post-rest value.
    */
   onRestSubmitted(outcome: RestOutcome): void {
-    if (!this.isOwner() || this.hfActionInFlight()) return;
+    const raw = this.rawSheet();
+    if (!raw || !this.isOwner() || this.hfActionInFlight()) return;
 
     // Cleared up front, not inside `saveRestCompanions`, so that whatever `restCompanionSaveFailed`
     // reports on the summary belongs to THIS rest -- including the rest that writes no companion at
@@ -387,7 +410,7 @@ export class CharacterSheetBeta extends CharacterSheet {
     }
 
     // A rest that only cleared companion Stress has nothing left to send for the sheet itself.
-    const request = restUpdateRequest(outcome.changes, outcome.previous);
+    const request = { ...restUpdateRequest(outcome.changes, outcome.previous), ...outcome.cardUpdate };
     if (Object.keys(request).length === 0) {
       this.saveRestCompanions(outcome);
       this.restApply.set({ status: 'saved' });
@@ -397,7 +420,7 @@ export class CharacterSheetBeta extends CharacterSheet {
     this.hfActionInFlight.set(true);
     this.restApply.set(null);
 
-    this.save(request).subscribe({
+    this.save(shownValues(raw, request), request, this.sendBreak).subscribe({
       next: () => {
         this.saveRestCompanions(outcome);
         this.hfActionInFlight.set(false);
@@ -418,8 +441,7 @@ export class CharacterSheetBeta extends CharacterSheet {
    * the modal on the moves step with its selections and Creature Comfort elections intact, and a
    * resubmit re-resolves the rest against the LIVE companion state -- so a companion cleared ahead
    * of a failure would be cleared a second time by the retry, spending one once-per-rest Creature
-   * Comfort twice. Deferring them also makes the modal's "nothing on your sheet changed" message
-   * true, since on the failure path nothing has been written anywhere.
+   * Comfort twice.
    *
    * A write that fails rolls its own companion back and raises `companionError`, which the rest's
    * summary reports through `restCompanionSaveFailed` -- the sheet's banner sits behind the open
@@ -429,5 +451,56 @@ export class CharacterSheetBeta extends CharacterSheet {
     for (const change of outcome.companionChanges) {
       this.onCompanionStressChanged({ companionId: change.id, stressMarked: change.stressMarked });
     }
+  }
+
+  /** Null while the "New session" dialog is closed. */
+  readonly newSessionStatus = signal<NewSession['status'] | null>(null);
+
+  /** Read out when the dialog closes, for a player who can't see the cards change. */
+  readonly newSessionSaved = signal('');
+
+  /**
+   * What the dialog shows. It follows the sheet, so trying again after a failed save starts from the
+   * sheet as it is then. Only while saving does it stay as it was, because the sheet already shows
+   * the new values.
+   */
+  readonly newSession = linkedSignal<NewSession | null, NewSession | null>({
+    source: () => {
+      const status = this.newSessionStatus();
+      const rollsPrayerDice = this.showPrayerDice() && (this.prayerDiceSpellcastTrait()?.value ?? 0) > 0;
+      return status && {
+        status,
+        changes: takeBreak('session', this.cardSources()),
+        prayerDice: rollsPrayerDice ? this.prayerDice() : null,
+      };
+    },
+    computation: (now, before) =>
+      now?.status === 'saving' && before?.value ? { ...before.value, status: now.status } : now,
+  });
+
+  startNewSession({ rollPrayerDice }: NewSessionChoice): void {
+    const raw = this.rawSheet();
+    const session = this.newSession();
+    if (!raw || !session || !this.isOwner()) return;
+
+    const update = session.changes.update;
+    const dice = rollPrayerDice ? { prayerDice: this.rollNewPrayerDice() } : {};
+    this.newSessionSaved.set('');
+    this.newSessionStatus.set('saving');
+    this.save(
+      { ...shownValues(raw, update), ...dice },
+      { ...update, ...dice },
+      this.sendBreak,
+    ).subscribe({
+      next: () => {
+        this.newSessionStatus.set(null);
+        this.newSessionSaved.set('Sheet updated.');
+      },
+      error: () => {
+        // The Prayer Dice panel would go on describing a roll that is no longer on the sheet.
+        this.lastPrayerDiceRoll.set(null);
+        this.newSessionStatus.set('failed');
+      },
+    });
   }
 }
