@@ -13,8 +13,8 @@ import { ReasonTip } from '../reason-tip/reason-tip';
 const DOUBLE_PRESS_MS = 400;
 
 /**
- * One button on a card, which the API calls a chip (`rendersChip`). A button that rolls shows its
- * die, and is tinted to stand out from costs.
+ * One button on a card, which the API calls a chip (`rendersChip`). They all look the same, except
+ * that a button that rolls shows its die.
  */
 @Component({
   selector: 'app-action-chip',

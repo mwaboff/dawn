@@ -3,7 +3,6 @@
   <button
     type="button"
     class="action-chip"
-    [class.action-chip--rolls]="die()"
     [appRollOptions]="button().allowsAdvantage && !blocked"
     [attr.aria-disabled]="blocked ? true : null"
     [attr.aria-describedby]="tip.describedBy()"

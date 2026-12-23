@@ -1,16 +1,26 @@
 /* Laid out by the row of weapon stats it sits in. */
 :host { display: contents; }
 
-.weapon-rolls__stat { display: inline-flex; align-items: center; gap: var(--space-1); }
-
 .weapon-rolls__text { font-family: var(--font-body); font-size: var(--text-sm); color: var(--color-parchment-a70); }
 
-/* The border is what tells a roll from the plain text beside it. `--color-accent-a75`, because a
-   fainter one is under the 3:1 that WCAG 1.4.11 asks for. `min-height` is the 24px of WCAG 2.5.8. */
-.weapon-rolls__roll { display: inline-flex; align-items: center; min-height: 1.5rem; border: 1px solid var(--color-accent-a75); border-radius: 2px; padding: .05rem .3rem; margin: -.05rem 0; background: transparent; font: inherit; color: inherit; cursor: pointer; transition: background-color .12s, border-color .12s; }
-.weapon-rolls__roll:hover { background: var(--color-secondary-hover-wash); border-color: var(--color-accent); }
-.weapon-rolls__roll:active { background: var(--color-secondary-border); }
+/* One box around a roll and the diamond that explains its number, so it's clear which roll the
+   diamond belongs to. They stay two buttons side by side, because a button can't hold another.
+   The border is what tells a roll from the plain text beside it. `--color-accent-a75`, because a
+   fainter one is under the 3:1 that WCAG 1.4.11 asks for. */
+.weapon-rolls__stat { --mod-indicator-reach: 4px; display: inline-flex; align-items: center; border: 1px solid var(--color-accent-a75); border-radius: 2px; margin: -.05rem 0; transition: background-color .12s, border-color .12s; }
+.weapon-rolls__stat:has(.weapon-rolls__roll:hover) { background: var(--color-secondary-hover-wash); border-color: var(--color-accent); }
+.weapon-rolls__stat:has(.weapon-rolls__roll:active) { background: var(--color-secondary-border); }
+
+/* `min-height` is the 24px of WCAG 2.5.8, and so is the reach of the diamond with its own size. */
+.weapon-rolls__roll { display: inline-flex; align-items: center; min-height: 1.5rem; border: 0; padding: .05rem .3rem; background: transparent; font: inherit; color: inherit; cursor: pointer; }
+.weapon-rolls__stat--modified .weapon-rolls__roll { padding-right: 0; }
+
+/* On a narrow phone the damage can move to a second line, at the left of the screen. */
+@media (max-width: 430px) {
+  .weapon-rolls__stat { --mod-indicator-box: 9.25rem; }
+}
 
 @media (pointer: coarse) {
   .weapon-rolls__roll { min-height: 2.75rem; padding-inline: var(--space-4); }
+  .weapon-rolls__stat--modified { padding-right: var(--space-2); }
 }

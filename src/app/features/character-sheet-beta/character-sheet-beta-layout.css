@@ -74,4 +74,6 @@
 
 @media (max-width: 480px) {
   .trait-badge__subskills { display: none; }
+  /* Below the name, because "Knowledge" fills the whole width. */
+  .trait-badge__marked { top: auto; bottom: 5px; }
 }
