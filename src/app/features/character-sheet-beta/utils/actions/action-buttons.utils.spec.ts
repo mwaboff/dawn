@@ -42,7 +42,11 @@ describe('button text', () => {
     },
     { step: damage({ diceCount: 1, diceType: 'D8', modifier: -1 }), text: 'Damage (1d8-1)' },
     { step: damage({ diceType: 'D6', damageType: 'PHYSICAL' }), text: 'Damage (2d6 phy)' },
-    { step: damage({ diceType: 'D8', diceCountExpression: 'your Spellcast trait' }), text: 'Damage…' },
+    { step: damage({ diceType: 'D8', diceCountExpression: 'your Spellcast trait', damageType: 'MAGIC' }), text: 'Damage…' },
+    { step: damage({ diceCount: 1, diceType: 'D8', modifier: 0 }), text: 'Damage (1d8)' },
+    // Neither a type nor a modifier: extra dice for another damage roll.
+    { step: damage({ diceCount: 1, diceType: 'D10' }), text: 'Bonus damage (1d10)' },
+    { step: damage({ diceType: 'D8', diceCountExpression: 'your Spellcast trait' }), text: 'Bonus damage…' },
   ])('says "$text"', ({ step, text }) => {
     expect(firstOf(action([step]), { tokens: 1 }).text).toBe(text);
   });
@@ -117,7 +121,7 @@ describe('which steps get a button', () => {
       action([damage({ diceType: 'D20', diceCountExpression: 'the Stress marked' })], { id: 2 }),
     ]), sheet());
 
-    expect(groups.map(group => group.buttons.map(button => button.text))).toEqual([['Mark Stress…'], ['Damage…']]);
+    expect(groups.map(group => group.buttons.map(button => button.text))).toEqual([['Mark Stress…'], ['Bonus damage…']]);
   });
 });
 
