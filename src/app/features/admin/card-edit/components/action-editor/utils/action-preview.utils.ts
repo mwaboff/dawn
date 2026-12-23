@@ -79,7 +79,10 @@ export function previewAction(action: AdminFeatureAction, complete: readonly boo
     steps: steps.map(step => {
       if (!complete[step.id]) return 'Not finished';
       const button = buttons.find(({ steps: own }) => own.some(({ id }) => id === step.id));
-      if (button) return button.steps[0].id === step.id ? `Button: ${button.text}${diceNote(step)}` : 'On the button above';
+      if (button) {
+        const place = button.steps[0].id === step.id ? `Button: ${button.text}` : 'On the button above';
+        return place + diceNote(step);
+      }
       return step.stepType === 'MODIFY_STAT' ? statResult(step, action) : withoutButton(step);
     }),
   };
@@ -88,7 +91,7 @@ export function previewAction(action: AdminFeatureAction, complete: readonly boo
 /** The sheet adds the character's damage bonuses to a damage roll of its own, but not to extra dice. */
 function diceNote(step: FeatureActionStepResponse): string {
   return step.stepType === 'DAMAGE' && !isDamageRoll(step)
-    ? ', as extra dice for another damage roll. For a roll of its own, set a bonus of 0.'
+    ? ', as extra dice for another damage roll. For a roll of its own, choose a damage type or set a bonus of 0.'
     : '';
 }
 

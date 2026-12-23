@@ -53,10 +53,22 @@ describe('previewAction', () => {
       stepType: 'DAMAGE', rendersChip: true, roller: 'SELF', payer: 'TARGET', damage: { diceType: 'D6', diceCount: 1, ...extra },
     });
     expect(preview([damage({}), damage({ modifier: 0 }), damage({ damageType: 'MAGIC' })]).steps).toEqual([
-      'Button: Damage (1d6), as extra dice for another damage roll. For a roll of its own, set a bonus of 0.',
+      'Button: Damage (1d6), as extra dice for another damage roll. For a roll of its own, choose a damage type or set a bonus of 0.',
       'Button: Damage (1d6)',
       'Button: Damage (1d6 mag)',
     ]);
+  });
+
+  it('says so too when the damage shares the button of the cost before it', () => {
+    const cost: AdminActionStep = { ...spend, resource: 'TOKEN', amount: undefined, amountExpression: 'any number of tokens' };
+    const damage = (extra: object): AdminActionStep => ({
+      stepType: 'DAMAGE', rendersChip: true, roller: 'SELF', payer: 'TARGET',
+      damage: { diceType: 'D6', diceCountExpression: 'a d6 for each token spent', ...extra },
+    });
+    expect(preview([cost, damage({})]).steps[1]).toBe(
+      'On the button above, as extra dice for another damage roll. For a roll of its own, choose a damage type or set a bonus of 0.',
+    );
+    expect(preview([cost, damage({ damageType: 'MAGIC' })]).steps[1]).toBe('On the button above');
   });
 
   it('leaves out a step that is not finished', () => {
