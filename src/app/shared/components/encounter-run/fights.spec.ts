@@ -38,6 +38,10 @@ describe('Fights', () => {
   let http: HttpTestingController;
   let fights: Fights;
 
+  const open = (runId: number, run = buildRun(runId)) => {
+    fights.get(runId).load();
+    http.expectOne(`${runsUrl}/${runId}`).flush(run);
+  };
   const mark = (runId: number) => fights.get(runId).change(runId * 10, () => ({ hitPointsMarked: 3 }));
   const expectSave = (runId: number) => http.expectOne(`${runsUrl}/${runId}/adversaries/${runId * 10}`);
   const closeTab = () => {
@@ -54,7 +58,7 @@ describe('Fights', () => {
     http = TestBed.inject(HttpTestingController);
     fights = TestBed.inject(Fights);
     TestBed.tick();
-    fights.add(buildRun(5));
+    open(5);
   });
 
   afterEach(() => http.verify());
@@ -63,8 +67,7 @@ describe('Fights', () => {
     mark(5);
     const stuck = expectSave(5);
 
-    fights.get(6).load();
-    http.expectOne(`${runsUrl}/6`).flush(buildRun(6));
+    open(6);
 
     expect(fights.get(6).run()?.id).toBe(6);
     stuck.flush(buildRun(5, 3));
@@ -74,23 +77,38 @@ describe('Fights', () => {
     mark(5);
     expectSave(5).flush('no', { status: 500, statusText: 'Server Error' });
 
-    fights.get(5).load();
-    http.expectOne(`${runsUrl}/5`).flush(buildRun(5));
+    open(5);
 
     expect(fights.get(5).run()?.adversaries[0].hitPointsMarked).toBe(3);
     expect(fights.get(5).failedLabels().get(50)).toEqual(['HP']);
-    expect(fights.hasFailedChanges()).toBe(true);
+    expect(fights.failedNames()).toEqual(['Adversary (HP)']);
+  });
+
+  it('names what failed in every fight, each in the order on screen', () => {
+    const [row] = buildRun(6).adversaries;
+    open(6, { ...buildRun(6), adversaries: [
+      { ...row, id: 61, label: 'Second', displayOrder: 1 },
+      { ...row, id: 60, label: 'First', displayOrder: 0 },
+    ] });
+    mark(5);
+    expectSave(5).flush('no', { status: 500, statusText: 'Server Error' });
+    fights.get(6).change(61, () => ({ stressMarked: 1 }));
+    http.expectOne(`${runsUrl}/6/adversaries/61`).flush('no', { status: 500, statusText: 'Server Error' });
+    fights.get(6).change(60, () => ({ tokens: 2 }));
+    http.expectOne(`${runsUrl}/6/adversaries/60`).flush('no', { status: 500, statusText: 'Server Error' });
+
+    expect(fights.failedNames()).toEqual(['Adversary (HP)', 'First (Tokens)', 'Second (Stress)']);
   });
 
   it('lets go of what failed in any fight, and of nothing else', () => {
-    fights.add(buildRun(6));
+    open(6);
     mark(5);
     expectSave(5).flush('no', { status: 500, statusText: 'Server Error' });
     mark(6);
 
     fights.giveUpFailedChanges();
 
-    expect(fights.hasFailedChanges()).toBe(false);
+    expect(fights.failedNames()).toEqual([]);
     expect(fights.get(5).run()?.adversaries[0].hitPointsMarked).toBe(0);
     expect(fights.get(6).run()?.adversaries[0].hitPointsMarked).toBe(3);
     expectSave(6).flush(buildRun(6, 3));
@@ -115,7 +133,7 @@ describe('Fights', () => {
     user.set({ id: 1 });
     TestBed.tick();
 
-    expect(fights.hasFailedChanges()).toBe(true);
+    expect(fights.failedNames()).toEqual(['Adversary (HP)']);
   });
 
   it('keeps nothing for another user', () => {
@@ -125,7 +143,7 @@ describe('Fights', () => {
     user.set({ id: 2 });
     TestBed.tick();
 
-    expect(fights.hasFailedChanges()).toBe(false);
+    expect(fights.failedNames()).toEqual([]);
     expect(fights.get(5).run()).toBeNull();
   });
 });

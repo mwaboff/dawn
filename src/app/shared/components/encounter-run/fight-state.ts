@@ -42,6 +42,11 @@ export function adversaryName(row: EncounterRunAdversaryResponse): string {
   return row.label ?? row.adversary?.name ?? 'Adversary';
 }
 
+/** Tells a GM who is about to give up failed changes which ones. */
+export function losingChangesText(failedNames: readonly string[]): string {
+  return `These changes in a fight are not saved and will be lost: ${failedNames.join('; ')}.`;
+}
+
 /**
  * One fight: what the server last said, and on top of it the GM's changes that are not saved yet.
  * An answer always carries the whole fight. A change stays on screen until it is saved or given up,
@@ -72,6 +77,13 @@ export class FightState {
     }
     return labels;
   });
+  /** The same for the GM to read, such as "Grub (Stress, Note)". */
+  readonly failedNames = computed(() =>
+    [...(this.run()?.adversaries ?? [])]
+      .sort((a, b) => a.displayOrder - b.displayOrder)
+      .filter(row => this.failedLabels().has(row.id))
+      .map(row => `${adversaryName(row)} (${this.failedLabels().get(row.id)?.join(', ')})`),
+  );
 
   /**
    * Everything about this fight goes through here, in order. That includes loading it: an answer

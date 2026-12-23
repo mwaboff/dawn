@@ -53,12 +53,15 @@ export class Fights {
     this.fights.delete(runId);
   }
 
-  /** For a page that shows fights, to ask before it is left. */
-  hasFailedChanges(): boolean {
-    return this.all().some(fight => fight.hasFailedChanges());
+  /** What could not be saved in any fight opened since the app was loaded, also one that is not on screen. */
+  failedNames(): string[] {
+    return this.all().flatMap(fight => fight.failedNames());
   }
 
-  /** For a GM who leaves that page although something could not be saved. */
+  /**
+   * Gives up everything in {@link failedNames}. Only for a GM who was asked about those by name:
+   * a change that failed without a question is kept until its fight is opened again.
+   */
   giveUpFailedChanges(): void {
     this.all().forEach(fight => fight.giveUpFailedChanges());
   }

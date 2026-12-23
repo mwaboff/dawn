@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, linkedSignal, output, signal, untracked } from '@angular/core';
 
 import { HoldsChanges } from '../../../core/guards/unsaved-changes.guard';
+import { AuthService } from '../../../core/services/auth.service';
 import { EncounterRunResponse } from '../../models/encounter-run-api.model';
 import { CardSkeleton } from '../card-skeleton/card-skeleton';
 import { CardError } from '../card-error/card-error';
@@ -10,7 +11,7 @@ import { RunAdversaryRow } from './components/run-adversary-row/run-adversary-ro
 import { RunEnvironmentPanel } from './components/run-environment-panel/run-environment-panel';
 import { RunLifecycleActions } from './components/run-lifecycle-actions/run-lifecycle-actions';
 import { onPageReturn } from '../../utils/page-return.utils';
-import { adversaryName } from './fight-state';
+import { adversaryName, losingChangesText } from './fight-state';
 import { Fights } from './fights';
 
 /** Asked before the GM does something that would lose changes. */
@@ -40,6 +41,7 @@ interface LosingChangesQuestion {
 })
 export class EncounterRunView implements HoldsChanges {
   private readonly fights = inject(Fights);
+  private readonly authService = inject(AuthService);
 
   readonly runId = input.required<number>();
   readonly density = input<'comfortable' | 'compact'>('comfortable');
@@ -69,13 +71,7 @@ export class EncounterRunView implements HoldsChanges {
   readonly hasEnded = computed(() => this.run()?.status === 'COMPLETED');
 
   readonly question = signal<LosingChangesQuestion | null>(null);
-  readonly failedChangesText = computed(() => {
-    const failed = this.fight().failedLabels();
-    const names = this.adversaries()
-      .filter(row => failed.has(row.id))
-      .map(row => `${adversaryName(row)} (${failed.get(row.id)?.join(', ')})`);
-    return `These changes are not saved and will be lost: ${names.join('; ')}.`;
-  });
+  readonly losingChangesText = computed(() => losingChangesText(this.fight().failedNames()));
 
   /** Polite live region text -- lets a screen-reader GM hear the result of a click. */
   readonly announcement = signal('');
@@ -103,8 +99,12 @@ export class EncounterRunView implements HoldsChanges {
     });
   }
 
-  /** Changes that are only waiting are still saved after the GM has left. */
+  /**
+   * Changes that are only waiting are still saved after the GM has left. After signing out, failed
+   * ones are kept for when the GM signs in again, and there is nothing here to stay for.
+   */
   canLeave(): boolean | Promise<boolean> {
+    if (!this.authService.user()) return true;
     return this.canLoseFailedChanges('Leave without saving?', 'Leave');
   }
 

@@ -5,6 +5,7 @@ import { provideRouter } from '@angular/router';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideHttpClient } from '@angular/common/http';
 
+import { AuthService } from '../../../core/services/auth.service';
 import { EncounterRunView } from './encounter-run-view';
 import { RunLifecycleActions } from './components/run-lifecycle-actions/run-lifecycle-actions';
 import { RunEnvironmentPanel } from './components/run-environment-panel/run-environment-panel';
@@ -81,6 +82,11 @@ describe('EncounterRunView', () => {
     fixture = TestBed.createComponent(EncounterRunView);
     fixture.componentRef.setInput('runId', runId);
     httpTesting = TestBed.inject(HttpTestingController);
+  }
+
+  function signIn(user: { id: number } | null = { id: 1 }): void {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    (TestBed.inject(AuthService) as any)['currentUser'].set(user);
   }
 
   function flushRun(run: EncounterRunResponse = buildRun()): void {
@@ -366,6 +372,7 @@ describe('EncounterRunView', () => {
 
     function failMark(): void {
       setup();
+      signIn();
       flushRun();
       fixture.nativeElement.querySelectorAll('.resource-box')[1].click();
       save().flush('boom', { status: 500, statusText: 'Server Error' });
@@ -413,6 +420,16 @@ describe('EncounterRunView', () => {
 
       expect(await canLeave).toBe(true);
       expect(fixture.nativeElement.querySelectorAll('.resource-box--marked').length).toBe(0);
+    });
+
+    it('should not ask after signing out, and keep the failed marks', () => {
+      failMark();
+      signIn(null);
+
+      expect(fixture.componentInstance.canLeave()).toBe(true);
+      signIn();
+      fixture.detectChanges();
+      expect(fixture.nativeElement.querySelector('[role="alert"]').textContent).toBe('Not saved: HP');
     });
 
     it('should ask before the fight is ended, and not end it when the GM stays', async () => {

@@ -89,7 +89,7 @@
 @if (question(); as question) {
   <app-confirm-dialog
     [title]="question.title"
-    [message]="failedChangesText()"
+    [message]="losingChangesText()"
     [confirmLabel]="question.confirmLabel"
     cancelLabel="Stay"
     surface="sheet"

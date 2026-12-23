@@ -167,10 +167,14 @@ describe('CampaignGmScreen', () => {
   });
 
   describe('leaving with unsaved notes', () => {
+    function signIn(user: object | null = { id: 1, username: 'gm_user', email: '', role: 'USER', createdAt: '', lastModifiedAt: '' }): void {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      (TestBed.inject(AuthService) as any)['currentUser'].set(user);
+    }
+
     function typeNotes(): void {
       setup();
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      (TestBed.inject(AuthService) as any)['currentUser'].set({ id: 1, username: 'gm_user', email: '', role: 'USER', createdAt: '', lastModifiedAt: '' });
+      signIn();
       fixture.detectChanges();
       httpTesting.expectOne(r => r.url.includes('/campaigns/1')).flush(buildCampaign());
       fixture.detectChanges();
@@ -221,15 +225,16 @@ describe('CampaignGmScreen', () => {
     describe('and a fight', () => {
       /** The page and the fight outlive each other, so any run will do. */
       function failMark(): void {
-        const fights = TestBed.inject(Fights);
-        fights.add({
+        const fight = TestBed.inject(Fights).get(5);
+        fight.load();
+        httpTesting.expectOne(r => r.url.endsWith('/encounter-runs/5')).flush({
           id: 5, encounterId: 1, startedById: 1, status: 'ACTIVE', startedAt: '', createdAt: '', lastModifiedAt: '',
           adversaries: [{
-            id: 50, adversaryId: 1, hitPointsMarked: 0, hitPointMax: 6, stressMarked: 0, stressMax: 3, tokens: 0,
-            isDefeated: false, displayOrder: 0,
+            id: 50, adversaryId: 1, label: 'Grub', hitPointsMarked: 0, hitPointMax: 6, stressMarked: 0, stressMax: 3,
+            tokens: 0, isDefeated: false, displayOrder: 0,
           }],
         });
-        fights.get(5).change(50, () => ({ hitPointsMarked: 2 }));
+        fight.change(50, () => ({ tokens: 2 }));
       }
 
       const answerMark = (status: number) =>
@@ -244,14 +249,14 @@ describe('CampaignGmScreen', () => {
         answerMark(500);
       });
 
-      it('names the fight when a mark in it failed, and lets go of it when the GM leaves', async () => {
+      it('names a mark that failed, and lets go of it when the GM leaves', async () => {
         typeNotes();
         failMark();
         answerMark(500);
 
         const answer = component.canLeave();
         fixture.detectChanges();
-        expect(question()).toContain('changes in a fight');
+        expect(question()).toContain('Grub (Tokens)');
         expect(question()).not.toContain('notes');
         component.onLeavingAnswered(true);
 
@@ -267,7 +272,28 @@ describe('CampaignGmScreen', () => {
         component.onLeavingAnswered(false);
 
         expect(await answer).toBe(false);
-        expect(TestBed.inject(Fights).hasFailedChanges()).toBe(true);
+        expect(TestBed.inject(Fights).failedNames()).toEqual(['Grub (Tokens)']);
+      });
+
+      it('does not ask after signing out, and keeps notes and marks for the next time', () => {
+        vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('full'); });
+        typeNotes();
+        failMark();
+        answerMark(500);
+        signIn(null);
+
+        expect(component.canLeave()).toBe(true);
+        fixture.destroy();
+        httpTesting.expectOne(r => r.url.includes('/gm-notes')).flush('no', { status: 401, statusText: 'Unauthorized' });
+
+        signIn();
+        fixture = TestBed.createComponent(CampaignGmScreen);
+        fixture.detectChanges();
+        httpTesting.expectOne(r => r.url.includes('/campaigns/1')).flush(buildCampaign());
+        fixture.detectChanges();
+
+        expect(fixture.nativeElement.querySelector('#gm-notes-textarea').value).toBe('typed');
+        expect(TestBed.inject(Fights).failedNames()).toEqual(['Grub (Tokens)']);
       });
 
       it('names both in one question', () => {
@@ -279,7 +305,7 @@ describe('CampaignGmScreen', () => {
         fixture.detectChanges();
 
         expect(question()).toContain('Your last notes');
-        expect(question()).toContain('changes in a fight');
+        expect(question()).toContain('Grub (Tokens)');
         expect(el.querySelectorAll('app-confirm-dialog')).toHaveLength(1);
       });
 
@@ -297,6 +323,7 @@ describe('CampaignGmScreen', () => {
 
       it('can also ask on a page that shows no campaign', () => {
         setup();
+        signIn();
         failMark();
         fixture.detectChanges();
         httpTesting.expectOne(r => r.url.includes('/campaigns/1')).flush('no', { status: 500, statusText: 'Refused' });
@@ -304,7 +331,7 @@ describe('CampaignGmScreen', () => {
         component.canLeave();
         fixture.detectChanges();
 
-        expect(question()).toContain('changes in a fight');
+        expect(question()).toContain('Grub (Tokens)');
       });
     });
 

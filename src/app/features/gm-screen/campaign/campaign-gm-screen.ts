@@ -13,6 +13,7 @@ import { GmScreenContext } from './gm-screen-context.service';
 import { GmNotes } from './gm-notes.service';
 import { CampaignCountdowns } from './campaign-countdowns.service';
 import { ConfirmDialog } from '../../../shared/components/confirm-dialog/confirm-dialog';
+import { losingChangesText } from '../../../shared/components/encounter-run/fight-state';
 import { Fights } from '../../../shared/components/encounter-run/fights';
 import { HoldsChanges } from '../../../core/guards/unsaved-changes.guard';
 import { FearCounterPanel } from './panels/fear-counter-panel/fear-counter-panel';
@@ -20,7 +21,6 @@ import { isCampaignGameMaster } from '../../../shared/utils/campaign-access.util
 
 /** Unsaved notes normally stay on the device. This is for when it couldn't keep them. */
 const NOTES_WARNING = 'Your last notes are not saved yet, and this device could not keep a copy. They could be lost.';
-const FIGHT_WARNING = 'Some changes in a fight could not be saved. They will be lost.';
 
 @Component({
   selector: 'app-campaign-gm-screen',
@@ -76,15 +76,20 @@ export class CampaignGmScreen implements OnInit, HoldsChanges {
    * A method, because a `computed` wouldn't notice a fight that is opened later.
    */
   leavingWarning(): string {
+    const failedNames = this.fights.failedNames();
     return [
       this.gmNotes.wouldBeLost() ? NOTES_WARNING : '',
-      this.fights.hasFailedChanges() ? FIGHT_WARNING : '',
+      failedNames.length > 0 ? losingChangesText(failedNames) : '',
     ].filter(Boolean).join(' ');
   }
 
+  /**
+   * After signing out, notes and fights are kept for when the GM signs in again, and there is
+   * nothing here to stay for.
+   */
   canLeave(): boolean | Promise<boolean> {
-    this.answerLeaving()?.(false);
-    if (!this.leavingWarning()) return true;
+    this.onLeavingAnswered(false);
+    if (!this.authService.user() || !this.leavingWarning()) return true;
     return new Promise(resolve => this.answerLeaving.set(resolve));
   }
 
