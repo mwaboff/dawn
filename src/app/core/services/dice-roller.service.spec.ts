@@ -253,6 +253,83 @@ describe('DiceRollerService', () => {
     });
   });
 
+  describe('reading options', () => {
+    function rollsLandOn(...values: number[]): void {
+      const spy = vi.spyOn(service as unknown as { rollOne: (n: number) => number }, 'rollOne');
+      values.forEach(value => spy.mockReturnValueOnce(value));
+    }
+
+    it('takeHighest makes the total the highest die', () => {
+      rollsLandOn(4, 17, 9);
+
+      const result = service.roll({
+        dice: [{ type: 'd20', count: 3 }],
+        includeDuality: false,
+        takeHighest: true,
+      });
+
+      expect(result.total).toBe(17);
+    });
+
+    it('takeHighest keeps every die', () => {
+      rollsLandOn(4, 17, 9);
+
+      const result = service.roll({
+        dice: [{ type: 'd20', count: 3 }],
+        includeDuality: false,
+        takeHighest: true,
+      });
+
+      expect(result.diceResults.map(die => die.value)).toEqual([4, 17, 9]);
+    });
+
+    it('takeHighest still adds modifiers', () => {
+      rollsLandOn(4, 17);
+
+      const result = service.roll({
+        dice: [{ type: 'd20', count: 2 }],
+        includeDuality: false,
+        takeHighest: true,
+        modifiers: [{ label: 'Lucky Charm', value: 2 }],
+      });
+
+      expect(result.total).toBe(19);
+    });
+
+    it('takeHighest totals 0 without dice', () => {
+      expect(service.roll({ dice: [], includeDuality: false, takeHighest: true }).total).toBe(0);
+    });
+
+    it('damageType and showDice leave the total alone', () => {
+      rollsLandOn(3, 5);
+
+      const result = service.roll({
+        dice: [{ type: 'd8', count: 2 }],
+        includeDuality: false,
+        damageType: 'MAGIC',
+        showDice: true,
+      });
+
+      expect(result).toMatchObject({ total: 8, damageType: 'MAGIC', showDice: true });
+    });
+
+    it.each([[10, 3], [3, 10]])('a reaction rolling %i and %i has no Hope or Fear result', (hope, fear) => {
+      rollsLandOn(hope, fear);
+
+      const result = service.roll({ dice: [], includeDuality: true, reaction: true });
+
+      expect(result).toMatchObject({ total: 13, reaction: true, duality: { hope, fear, outcome: null } });
+    });
+
+    it('a reaction can still be a critical', () => {
+      rollsLandOn(6, 6);
+
+      const result = service.roll({ dice: [], includeDuality: true, reaction: true });
+
+      expect(result.duality?.outcome).toBe('crit');
+    });
+  });
+
   describe('history', () => {
     it('starts with empty history', () => {
       expect(service.history()).toHaveLength(0);
@@ -335,6 +412,18 @@ describe('DiceRollerService', () => {
       service.consumePendingRequest();
 
       expect(service.pendingRequest()).toBeNull();
+    });
+
+    it('rollInTray returns the roll and opens the tray without rolling again', () => {
+      const result = service.rollInTray({
+        dice: [{ type: 'd4', count: 2 }],
+        includeDuality: false,
+        autoRoll: true,
+      });
+
+      expect(service.history()).toEqual([result]);
+      expect(service.pendingRequest()?.autoRoll).toBe(false);
+      expect(service.isOpen()).toBe(true);
     });
 
     it('consumePendingRequest returns null when no pending request', () => {

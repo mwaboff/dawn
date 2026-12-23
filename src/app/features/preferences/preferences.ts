@@ -85,6 +85,7 @@ export class Preferences {
   readonly motion = this.preferencesService.motion;
   readonly sheetLayout = this.preferencesService.sheetLayout;
   readonly cardTheme = this.preferencesService.cardTheme;
+  readonly showCardActions = this.preferencesService.showCardActions;
 
   readonly densityOptions = DENSITY_OPTIONS;
   readonly motionOptions = MOTION_OPTIONS;
@@ -105,5 +106,9 @@ export class Preferences {
 
   onCardThemeChange(value: CardTheme): void {
     this.preferencesService.setCardTheme(value);
+  }
+
+  onShowCardActionsChange(show: boolean): void {
+    this.preferencesService.setShowCardActions(show);
   }
 }

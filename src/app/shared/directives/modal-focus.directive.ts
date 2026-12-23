@@ -13,9 +13,19 @@ import { isPlatformBrowser } from '@angular/common';
 const FOCUSABLE_SELECTORS =
   'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
+/** The browser gives a radio group one tab stop: its checked radio, or any of them while none is. */
+function isTabStop(element: HTMLElement, _index: number, focusable: HTMLElement[]): boolean {
+  if (!isRadio(element) || element.checked) return true;
+  return !focusable.some(other => isRadio(other) && other.checked && other.name === element.name);
+}
+
+function isRadio(element: HTMLElement): element is HTMLInputElement {
+  return element instanceof HTMLInputElement && element.type === 'radio';
+}
+
 /**
  * Standard modal dialog focus behavior: traps Tab within the host, focuses the first
- * `[autofocus]` element (or the first focusable one) on init, returns focus to whatever was
+ * `[autofocus]` element (or the first tab stop) on init, returns focus to whatever was
  * focused before the modal opened on destroy, locks body scroll, and emits `escape` on Escape
  * for the host to decide what closing means (e.g. skip while a submit is in flight).
  *
@@ -65,10 +75,12 @@ export class ModalFocusDirective implements OnInit, AfterViewInit, OnDestroy {
   }
 
   private focusInitialElement(): void {
-    const target =
-      this.hostEl.querySelector<HTMLElement>('[autofocus]') ??
-      this.hostEl.querySelector<HTMLElement>(FOCUSABLE_SELECTORS);
+    const target = this.hostEl.querySelector<HTMLElement>('[autofocus]') ?? this.tabStops()[0];
     target?.focus();
+  }
+
+  private tabStops(): HTMLElement[] {
+    return Array.from(this.hostEl.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTORS)).filter(isTabStop);
   }
 
   /**
@@ -82,16 +94,14 @@ export class ModalFocusDirective implements OnInit, AfterViewInit, OnDestroy {
    * in the list is therefore steered back to the near end rather than ignored.
    */
   private trapTab(event: KeyboardEvent): void {
-    const focusable = Array.from(
-      this.hostEl.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTORS),
-    );
-    if (focusable.length === 0) return;
-    const first = focusable[0];
-    const last = focusable[focusable.length - 1];
+    const tabStops = this.tabStops();
+    if (tabStops.length === 0) return;
+    const first = tabStops[0];
+    const last = tabStops[tabStops.length - 1];
     const active = document.activeElement;
     const atBoundary = event.shiftKey ? active === first : active === last;
 
-    if (!atBoundary && focusable.includes(active as HTMLElement)) return;
+    if (!atBoundary && tabStops.includes(active as HTMLElement)) return;
 
     event.preventDefault();
     (event.shiftKey ? last : first).focus();

@@ -10,7 +10,7 @@ export interface SourcedModifier {
 
 export function applyModifiers(
   baseValue: number,
-  modifiers: SourcedModifier[],
+  modifiers: readonly SourcedModifier[],
   target: string,
 ): DisplayStat {
   const relevant = modifiers.filter(m => m.target === target);

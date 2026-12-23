@@ -1,0 +1,46 @@
+@if (showName()) {
+  <span class="feature-actions__name" aria-hidden="true">{{ source().name }}</span>
+}
+@if (counterLabel(); as label) {
+  <app-token-counter [label]="label" [tokens]="source().tokens" (tokensChange)="setTokens($event)" />
+}
+@for (group of groups(); track group.action.id) {
+  <div class="feature-actions__group">
+    @if (group.label) {
+      <span class="feature-actions__text">{{ group.label }}</span>
+    }
+    @for (button of group.buttons; track $index) {
+      @if (button.orBefore) {
+        <span class="feature-actions__text">or</span>
+      }
+      <app-action-chip [button]="button" [die]="dieOf(button)" (pressed)="press(button, $event)" />
+    }
+    @if (group.switch; as toggle) {
+      <app-reason-tip #tip [text]="toggle.blocked">
+        <!-- Named after what it switches. A screen reader adds "on" or "off" itself. -->
+        <button
+          type="button"
+          role="switch"
+          [attr.aria-label]="group.label ?? source().name"
+          class="feature-actions__switch"
+          [attr.aria-checked]="toggle.on"
+          [attr.aria-disabled]="toggle.blocked ? true : null"
+          [attr.aria-describedby]="tip.describedBy()"
+          (click)="flip(group)"
+        >
+          <span class="switch-track" aria-hidden="true"></span>
+          <span class="feature-actions__state">{{ toggle.on ? 'On' : 'Off' }}</span>
+        </button>
+      </app-reason-tip>
+    }
+    @if (group.uses; as uses) {
+      <app-use-marker [uses]="uses" (usedChange)="setUsed(group, $event)" />
+    }
+    @if (group.advantage; as advantage) {
+      <span class="feature-actions__tag">{{ advantage === 'advantage' ? 'Advantage' : 'Disadvantage' }}</span>
+    }
+  </div>
+}
+@if (loadoutNotice(); as notice) {
+  <p class="feature-actions__notice">{{ notice }}</p>
+}

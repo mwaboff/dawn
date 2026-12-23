@@ -49,8 +49,26 @@
   align-items: start;
 }
 
+/* The features sit under the form, so the preview has the narrow column to itself and can stay in
+   view beside both. */
+app-feature-editor {
+  grid-column: 1;
+  min-width: 0;
+}
+
+app-card-edit-preview {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  align-self: stretch;
+}
+
 @media (max-width: 900px) {
   .card-edit-content {
     grid-template-columns: 1fr;
+  }
+
+  app-card-edit-preview {
+    grid-column: 1;
+    grid-row: auto;
   }
 }

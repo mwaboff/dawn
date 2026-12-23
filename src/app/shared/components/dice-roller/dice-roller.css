@@ -107,6 +107,10 @@
   line-height: 1;
 }
 .ts-close-btn:hover { background: #3d2a10; color: #f0c878; }
+/* The margin takes back the extra size, so nothing in the tray moves. */
+@media (pointer: coarse) {
+  .ts-close-btn { width: 2.75rem; height: 2.75rem; margin: -9px; }
+}
 
 .ts-tray {
   display: grid;
@@ -125,6 +129,7 @@
 .ts-duality-btn:hover { background: var(--bs); border-color: var(--ru); }
 
 .ts-die-icon { display: flex; align-items: center; justify-content: center; }
+.ts-tray-die { width: 52px; }
 
 .ts-counter { display: flex; align-items: center; justify-content: center; gap: 4px; }
 .ts-counter-btn {
@@ -271,7 +276,7 @@
 .ts-history-dice { flex: 1; }
 .ts-history-badges { display: flex; align-items: center; flex-wrap: wrap; gap: 3px; }
 .ts-badge { display: inline-flex; align-items: center; line-height: 1; white-space: nowrap; }
-.ts-badge--mod {
+.ts-badge--mod, .ts-badge--note {
   padding: 1px 5px;
   border: 1px solid var(--ru);
   border-radius: 8px;

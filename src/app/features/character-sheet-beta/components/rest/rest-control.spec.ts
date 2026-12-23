@@ -19,6 +19,7 @@ const STATE: RestCharacterState = {
   instinct: 3,
   wolfFormActive: false,
   companions: [],
+  cards: [],
 };
 
 const NO_ACCESS: RestMoveAccess = { warlockResources: false, martialStances: false };

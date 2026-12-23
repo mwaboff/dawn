@@ -176,7 +176,7 @@ export function applyCreatureComfort(
         detail:
           gained === 0
             ? `you were already at your cap of ${current.hopeCap} Hope, so you gained none`
-            : `a quiet moment together — gained 1 Hope, now ${next} of ${current.hopeCap}`,
+            : `a quiet moment together: gained 1 Hope, now ${next} of ${current.hopeCap}`,
         noChange: gained === 0,
       });
       continue;
@@ -194,7 +194,7 @@ export function applyCreatureComfort(
     lines.push({
       moveKey: null,
       title: `Creature Comfort (${live.name})`,
-      detail: `a quiet moment together — ${describeShared(mine.cleared, theirs.cleared, live.name)}`,
+      detail: `a quiet moment together: ${describeShared(mine.cleared, theirs.cleared, live.name)}`,
       noChange: mine.cleared === 0 && theirs.cleared === 0,
     });
   }

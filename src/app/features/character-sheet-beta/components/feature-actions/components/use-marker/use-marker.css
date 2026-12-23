@@ -1,0 +1,36 @@
+:host { display: inline-flex; align-items: center; gap: var(--space-1); }
+
+/* A small slot that fills in, like the Hit Point and Stress slots on the sheet. */
+.use-marker__box {
+  appearance: none;
+  flex-shrink: 0;
+  width: 1.125rem;
+  height: 1.125rem;
+  margin: 0;
+  border: 1.5px solid var(--color-accent-text);
+  border-radius: 3px;
+  background: transparent;
+  cursor: pointer;
+}
+.use-marker__box:checked { background: var(--color-accent-text); }
+
+.use-marker__label {
+  display: flex;
+  align-items: center;
+  min-height: 2rem;
+  padding-left: var(--space-1);
+  color: var(--color-parchment-a85);
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
+@media (pointer: coarse) {
+  .use-marker__box { width: 1.5rem; height: 1.5rem; }
+  .use-marker__label { min-height: 2.75rem; }
+}
+
+/* High-contrast modes drop the fill, so the browser draws its own tick there. */
+@media (forced-colors: active) {
+  .use-marker__box { appearance: auto; }
+}
