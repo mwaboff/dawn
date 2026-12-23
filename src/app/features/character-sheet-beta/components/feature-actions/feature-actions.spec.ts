@@ -1,5 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FeatureActionResponse } from '../../../../shared/models/feature-action-api.model';
 import { ActionPress, ActionSheet, ActionSource, SheetUpdate } from '../../models/card-action.model';
 import {
@@ -68,6 +68,32 @@ describe('FeatureActions', () => {
     chips()[1].click();
 
     expect(presses.map(({ button, choice }) => [button.text, choice])).toEqual([['Cast', { advantage: undefined }]]);
+  });
+
+  describe('pressed twice', () => {
+    beforeEach(() => vi.useFakeTimers());
+    afterEach(() => vi.useRealTimers());
+
+    it.each([
+      { name: 'counts an accidental double press once', gap: 300, count: 1 },
+      { name: 'counts a second press that was meant', gap: 450, count: 2 },
+    ])('$name', ({ gap, count }) => {
+      draw(action([spend('HOPE')]));
+
+      chips()[0].click();
+      vi.advanceTimersByTime(gap);
+      chips()[0].click();
+
+      expect(presses).toHaveLength(count);
+    });
+
+    it('counts quick presses on two different buttons', () => {
+      draw(action([spend('HOPE'), roll('SPELLCAST')]));
+
+      chips().forEach(chip => chip.click());
+
+      expect(presses).toHaveLength(2);
+    });
   });
 
   it('shows a die only on buttons that roll', () => {
@@ -188,6 +214,12 @@ describe('FeatureActions', () => {
       steps().forEach(step => step.click());
 
       expect(corrections.map(update => update.cardTokens?.[0].tokens)).toEqual([2, 4]);
+    });
+
+    it('are read out when they change', () => {
+      draw(action([gain('TOKEN')]), { card: { tokens: 3 } });
+
+      expect(find('app-token-counter [aria-live=polite]').textContent).toBe('Tokens: 3');
     });
 
     it('stop at 0', () => {

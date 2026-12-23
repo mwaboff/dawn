@@ -5,6 +5,13 @@ import { AdvantageState, DiceType } from '../../../../../../shared/models/dice-r
 import { ActionButton } from '../../../../models/card-action.model';
 import { ReasonTip } from '../reason-tip/reason-tip';
 
+/**
+ * A second press this soon is taken for an accident. It would pay the cost again, and undoing that
+ * means finding the track at the top of the sheet. Someone who means it sees the first press counted
+ * and presses again.
+ */
+const DOUBLE_PRESS_MS = 400;
+
 /** One button on a card. A button that rolls shows its die, and is tinted to stand out from costs. */
 @Component({
   selector: 'app-action-chip',
@@ -21,7 +28,11 @@ export class ActionChip {
   /** With what was picked from the Advantage menu, if it was used. */
   readonly pressed = output<AdvantageState | undefined>();
 
+  private lastPressAt = 0;
+
   protected press(option: RollOption = 'normal'): void {
-    if (!this.button().blocked) this.pressed.emit(option === 'normal' ? undefined : option);
+    if (this.button().blocked || Date.now() - this.lastPressAt < DOUBLE_PRESS_MS) return;
+    this.lastPressAt = Date.now();
+    this.pressed.emit(option === 'normal' ? undefined : option);
   }
 }
