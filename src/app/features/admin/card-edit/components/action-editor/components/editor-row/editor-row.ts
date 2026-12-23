@@ -10,7 +10,7 @@ import {
   output,
   viewChild,
 } from '@angular/core';
-import { focusAfterRender } from '../../../../../../../shared/utils/focus.utils';
+import { focusAfterRender, focusCentered } from '../../../../../../../shared/utils/focus.utils';
 import { RowDraft } from '../../utils/action-draft';
 
 /** One row of an ordered list that opens for editing, and can be moved, removed and brought back. */
@@ -47,13 +47,13 @@ export class EditorRow {
     this.row().open.update(open => !open);
   }
 
-  /** Moving a row takes its element out of the page and back, which loses focus. */
+  /** Moving a row takes its element out of the page and back, which loses focus, and may move it off screen. */
   onMove(by: -1 | 1): void {
     const target = this.position() + by;
     if (target < 1 || target > this.count()) return;
     this.moved.emit(by);
     this.announcer.announce(`${this.noun()} moved to place ${target} of ${this.count()}`);
-    focusAfterRender(() => (by === -1 ? this.upButton() : this.downButton()), this.injector);
+    focusCentered(() => (by === -1 ? this.upButton() : this.downButton())?.nativeElement, this.injector);
   }
 
   onRemove(): void {

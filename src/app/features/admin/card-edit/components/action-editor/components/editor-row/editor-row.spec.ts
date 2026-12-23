@@ -1,7 +1,7 @@
-import { Component, signal } from '@angular/core';
+import { Component, Type, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { LiveAnnouncer } from '@angular/cdk/a11y';
-import { RowDraft } from '../../utils/action-draft';
+import { RowDraft, movedRow } from '../../utils/action-draft';
 import { EditorRow } from './editor-row';
 
 class Row extends RowDraft {}
@@ -27,13 +27,13 @@ class Host {
 describe('EditorRow', () => {
   const announce = vi.fn();
 
-  async function setup() {
+  async function setup<T = Host>(hostType = Host as Type<unknown> as Type<T>) {
     announce.mockReset();
     await TestBed.configureTestingModule({
-      imports: [Host],
+      imports: [hostType],
       providers: [{ provide: LiveAnnouncer, useValue: { announce } }],
     }).compileComponents();
-    const fixture = TestBed.createComponent(Host);
+    const fixture = TestBed.createComponent(hostType);
     document.body.appendChild(fixture.nativeElement);
     fixture.detectChanges();
     const el: HTMLElement = fixture.nativeElement;
@@ -60,14 +60,51 @@ describe('EditorRow', () => {
     expect(button('Light the lamp').getAttribute('aria-expanded')).toBe('true');
   });
 
-  it('moves up and down, says where to, and keeps focus', async () => {
-    const { host, button, press } = await setup();
-    await press('Move step 2 up');
-    await press('Move step 2 down');
+  describe('in a list', () => {
+    const scrollIntoView = vi.fn();
 
-    expect(host.moves).toEqual([-1, 1]);
-    expect(announce.mock.calls.map(([text]) => text)).toEqual(['Step moved to place 1 of 3', 'Step moved to place 3 of 3']);
-    expect(document.activeElement).toBe(button('Move step 2 down'));
+    @Component({
+      template: `
+        @for (row of rows(); track row.key) {
+          <app-editor-row
+            noun="Step" heading="Row" [row]="row" [position]="$index + 1" [count]="3" (moved)="move(row, $event)"
+          />
+        }
+      `,
+      imports: [EditorRow],
+    })
+    class ListHost {
+      readonly first = new Row();
+      readonly rows = signal([this.first, new Row(), new Row()]);
+      move(row: Row, by: -1 | 1): void {
+        this.rows.update(rows => movedRow(rows, row, by));
+      }
+    }
+
+    beforeEach(() => {
+      scrollIntoView.mockReset();
+      // jsdom has no layout, so it leaves this method out.
+      HTMLElement.prototype.scrollIntoView = scrollIntoView;
+    });
+    afterEach(() => Reflect.deleteProperty(HTMLElement.prototype, 'scrollIntoView'));
+
+    it.each([[['down', 'down']], [['down', 'down', 'up', 'up']]])(
+      'keeps focus on the pressed button and brings it into view when moved %s',
+      async directions => {
+        const { host, press } = await setup(ListHost);
+        let place = 1;
+        for (const direction of directions) {
+          await press(`Move step ${place} ${direction}`);
+          place += direction === 'down' ? 1 : -1;
+
+          expect(host.rows().indexOf(host.first)).toBe(place - 1);
+          expect(document.activeElement?.getAttribute('aria-label')).toBe(`Move step ${place} ${direction}`);
+          expect(announce).toHaveBeenLastCalledWith(`Step moved to place ${place} of 3`);
+          expect(scrollIntoView).toHaveBeenLastCalledWith({ block: 'center' });
+          expect(scrollIntoView.mock.contexts.at(-1)).toBe(document.activeElement);
+        }
+      },
+    );
   });
 
   it('cannot move past the ends, but keeps the button focusable', async () => {

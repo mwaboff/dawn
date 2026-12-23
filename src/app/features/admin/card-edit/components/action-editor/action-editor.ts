@@ -4,7 +4,6 @@ import {
   ElementRef,
   Injector,
   OnInit,
-  afterNextRender,
   computed,
   effect,
   inject,
@@ -12,6 +11,7 @@ import {
   signal,
 } from '@angular/core';
 import { FeatureType } from '../../../../../shared/models/feature-type.model';
+import { focusCentered } from '../../../../../shared/utils/focus.utils';
 import { ActionDrafts } from '../../services/action-drafts.service';
 import { ActionForm } from './components/action-form/action-form';
 import { FeatureDraft } from './utils/feature-draft';
@@ -70,13 +70,12 @@ export class ActionEditor implements OnInit {
     this.focus(`#action-${action.key}-actionType`);
   }
 
-  /** Moves focus to the first selector that finds something, clear of the bars at the top of the page. */
+  /** Moves focus to the first selector that finds something. */
   private focus(...selectors: string[]): void {
-    afterNextRender(() => {
-      const root = this.host.nativeElement;
-      const target = selectors.map(selector => root.querySelector<HTMLElement>(selector)).find(found => found);
-      target?.focus({ preventScroll: true });
-      target?.scrollIntoView?.({ block: 'center' });
-    }, { injector: this.injector });
+    const root = this.host.nativeElement;
+    focusCentered(
+      () => selectors.map(selector => root.querySelector<HTMLElement>(selector)).find(found => found),
+      this.injector,
+    );
   }
 }
