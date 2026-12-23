@@ -73,7 +73,7 @@
           <span class="shield__label">Prof</span>
           <span class="shield__value-row">
             <span class="shield__value" [class.shield__value--modified]="sheet.proficiency.hasModifier">{{ sheet.proficiency.modified }}</span>
-            <app-modifier-indicator [stat]="sheet.proficiency" statLabel="Proficiency" />
+            <app-modifier-indicator [stat]="sheet.proficiency" statLabel="Proficiency" align="end" />
           </span>
         </div>
         @if (showBrawlerResources()) {
@@ -112,7 +112,8 @@
         @for (trait of sheet.traits; track trait.name) {
           <div class="trait-badge">
             <span class="trait-badge__indicator">
-              <app-modifier-indicator [stat]="trait.modifier" [statLabel]="trait.name" />
+              <!-- On a phone there are three traits to a row. -->
+              <app-modifier-indicator [stat]="trait.modifier" [statLabel]="trait.name" [align]="$index % 3 === 0 ? 'start' : 'center'" />
             </span>
             <button
               type="button"
@@ -167,7 +168,7 @@
                 </span>
               } @else {
                 <span class="damage-marker__value">{{ sheet.severeDamageThreshold.modified }}</span>
-                <app-modifier-indicator [stat]="sheet.severeDamageThreshold" statLabel="Severe damage threshold" />
+                <app-modifier-indicator [stat]="sheet.severeDamageThreshold" statLabel="Severe damage threshold" align="end" />
               }
             </div>
             <div class="damage-zone damage-zone--severe">
@@ -183,7 +184,7 @@
             idPrefix="hp"
             (markedChange)="setResourceMarked('hp', $event)"
           >
-            <app-modifier-indicator [stat]="sheet.hitPointMax" statLabel="Hit Points max" />
+            <app-modifier-indicator [stat]="sheet.hitPointMax" statLabel="Hit Points max" align="end" />
           </app-resource-tracker>
 
           <app-resource-tracker
@@ -229,7 +230,7 @@
                 idPrefix="stress"
                 (markedChange)="setResourceMarked('stress', $event)"
               >
-                <app-modifier-indicator [stat]="sheet.stressMax" statLabel="Stress max" />
+                <app-modifier-indicator [stat]="sheet.stressMax" statLabel="Stress max" align="end" />
               </app-resource-tracker>
             </div>
           </div>
@@ -290,7 +291,7 @@
               <div class="experience-item">
                 <span class="experience-item__modifier">{{ formatModifier(exp.modifier.modified) }}</span>
                 <span class="experience-item__description" [innerHTML]="exp.description | formatText"></span>
-                <app-modifier-indicator [stat]="exp.modifier" [statLabel]="exp.description" />
+                <app-modifier-indicator class="experience-item__indicator" [stat]="exp.modifier" [statLabel]="exp.description" align="end" />
               </div>
             }
           </div>

@@ -58,7 +58,9 @@ describe('WeaponRolls', () => {
       modifiers: [{ label: '+1 Attack Roll', target: 'ATTACK_ROLL', operation: 'ADD' as const, value: 1 }],
     }];
     draw({ features }, { attackBonuses: [{ label: 'Keen Edge', value: 2 }] });
-    expect(buttons()[1].textContent).toBe('Strength +4');
+    expect(buttons()[1].textContent).toBe('Attack +4');
+    expect(buttons()[1].getAttribute('aria-label')).toBe('Attack +4 with Oak Club');
+    expect(fixture.nativeElement.querySelector('.weapon-rolls__text').textContent).toBe('Strength');
 
     buttons()[1].click();
 
@@ -82,7 +84,7 @@ describe('WeaponRolls', () => {
   it('writes a negative attack modifier with one sign', () => {
     draw({ trait: 'Knowledge' });
 
-    expect(buttons()[1].textContent).toBe('Knowledge -1');
+    expect(buttons()[1].textContent).toBe('Attack -1');
   });
 
   it('shows no indicators without bonuses', () => {

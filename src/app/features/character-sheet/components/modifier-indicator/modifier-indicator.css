@@ -39,6 +39,9 @@
   color: rgba(245,230,211,.9);
   text-align: left;
 }
+.mod-indicator__tooltip--start { left: 0; transform: none; }
+/* Narrow enough to open to the left of the Severe threshold on a small phone. */
+.mod-indicator__tooltip--end { left: auto; right: 0; max-width: 230px; transform: none; }
 .mod-indicator:hover .mod-indicator__tooltip,
 .mod-indicator:focus-within .mod-indicator__tooltip { display: flex; }
 
