@@ -564,6 +564,21 @@ describe('CharacterSheetBeta', () => {
       });
     });
 
+    // On a phone there are three tiles to a row. That a tile's diamond isn't covered by its roll
+    // button can only be checked in a browser, because jsdom has no layout.
+    it('opens the box of a changed trait away from the sides of the screen', () => {
+      const modifiers = ['AGILITY', 'STRENGTH', 'FINESSE', 'INSTINCT', 'PRESENCE', 'KNOWLEDGE']
+        .map(target => ({ target, operation: 'ADD', value: 1 }));
+      const armor = { id: 20, name: 'Chainmail', features: [{ name: 'Light', description: 'Light.', modifiers }] };
+      createComponent(of({ ...mockResponse, inventoryArmors: [{ id: 200, armorId: 20, equipped: true, armor }] } as unknown as CharacterSheetResponse));
+
+      const boxes = Array.from<HTMLElement>(fixture.nativeElement.querySelectorAll('.trait-badge .mod-indicator__tooltip'));
+      const sides = boxes.map(({ classList }) =>
+        ['start', 'end'].find(side => classList.contains(`mod-indicator__tooltip--${side}`)) ?? 'center');
+
+      expect(sides).toEqual(['start', 'center', 'end', 'start', 'center', 'end']);
+    });
+
     it('is a native <button>, so Enter/Space (which the browser turns into a click) activates it -- no bespoke keyboard handler needed', () => {
       createComponent();
       expect(traitButton('Agility').tagName).toBe('BUTTON');
