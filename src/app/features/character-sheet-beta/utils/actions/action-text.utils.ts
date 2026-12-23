@@ -10,6 +10,7 @@ import {
   ResourceStep,
   amountMeaning,
   dicePool,
+  isDamageRoll,
   isDualityRoll,
   isPayment,
   isResourceStep,
@@ -69,7 +70,8 @@ function diceStepText(step: FeatureActionStepResponse, count: number): string {
 
 function damageText(step: FeatureActionStepResponse, count: number | null): string {
   const option = step.choiceOption?.replaceAll('_', ' ').toLowerCase();
-  const name = option ? option.charAt(0).toUpperCase() + option.slice(1) : 'Damage';
+  const damageName = isDamageRoll(step) ? 'Damage' : 'Bonus damage';
+  const name = option ? option.charAt(0).toUpperCase() + option.slice(1) : damageName;
   if (count === null) return `${name}…`;
 
   const damage = step.damage!;
@@ -143,7 +145,7 @@ export function availableText(
   return `You have ${has} ${isPayment(step) ? 'free' : 'marked'} ${NOUNS[step.resource].many}`;
 }
 
-/** The card's own words for the number it asks for. */
+/** What the card says about the number it asks for, for `AmountPicker`. */
 export function amountWording([step]: ButtonSteps): string {
   return step.amountExpression ?? step.damage?.diceCountExpression ?? '';
 }

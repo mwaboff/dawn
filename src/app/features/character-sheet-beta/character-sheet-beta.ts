@@ -36,6 +36,7 @@ import {
   subclassCardToEntity,
 } from './utils/entity-card.mapper';
 import { orderClassGroupCards } from './utils/card-group-order.utils';
+import { inFixedOrder } from './utils/fixed-order.utils';
 import { FeatureActions } from './components/feature-actions/feature-actions';
 import { ChangeNotice } from './components/change-notice/change-notice';
 import { PressQuestion } from './components/press-question/press-question';
@@ -181,7 +182,7 @@ export class CharacterSheetBeta extends CharacterSheet {
   readonly experiences = computed(() => experienceStats(this.characterSheet()?.experiences ?? [], this.cardBonuses()));
 
   protected override toView(raw: CharacterSheetResponse): CharacterSheetView {
-    return mapToCharacterSheetView(raw, this.cardBonuses());
+    return inFixedOrder(mapToCharacterSheetView(raw, this.cardBonuses()));
   }
 
   /**
@@ -338,9 +339,11 @@ export class CharacterSheetBeta extends CharacterSheet {
     this.changes.set([]);
     return this.reloadSaved().pipe(
       timeout({ first: ANSWER_TIMEOUT_MS }),
-      tap(() => this.saveNotice.set('That didn’t save. Your sheet has been reloaded.')),
+      tap(() => this.saveNotice.set(
+        'One of your changes may not have saved. Your sheet has been reloaded, so check it before you try again.',
+      )),
       catchError(() => {
-        this.saveNotice.set('That didn’t save. Check your connection, then try again.');
+        this.saveNotice.set('One of your changes may not have saved. Check your connection, then try again.');
         return EMPTY;
       }),
     );
