@@ -426,20 +426,17 @@ export class CharacterSheet implements OnInit {
   }
 
   protected loadCharacterSheet(id: number): void {
-    this.characterSheetService
-      .getCharacterSheet(id, this.expandFields())
-      .subscribe({
-        next: (response) => {
-          this.savedSheet.set(response);
-          this.loading.set(false);
-          this.loadTransformationCatalog();
-          this.loadCompanions(id);
-        },
-        error: () => {
-          this.error.set(true);
-          this.loading.set(false);
-        },
-      });
+    this.reloadSaved(id).subscribe({
+      next: () => {
+        this.loading.set(false);
+        this.loadTransformationCatalog();
+        this.loadCompanions(id);
+      },
+      error: () => {
+        this.error.set(true);
+        this.loading.set(false);
+      },
+    });
   }
 
   private loadCompanions(characterSheetId: number): void {
@@ -1139,10 +1136,17 @@ export class CharacterSheet implements OnInit {
     ).pipe(tap({ error: () => this.edit(pickFields(carriedEdits, field => !this.isUnsaved(field))) }));
   }
 
-  /** Loads the saved values again. Changes still waiting to be saved stay on screen. */
-  protected reloadSaved(): Observable<unknown> {
-    return this.characterSheetService.getCharacterSheet(this.rawSheet()!.id, this.expandFields()).pipe(
-      tap(sheet => this.savedSheet.set(sheet)),
+  /**
+   * Loads the saved values. Changes still waiting to be saved stay on screen, and so does a value
+   * that was accepted while this was loading, because the answer may be older than that.
+   */
+  protected reloadSaved(id = this.rawSheet()!.id): Observable<unknown> {
+    const acceptedBefore = new Map(this.acceptedSaves);
+    return this.characterSheetService.getCharacterSheet(id, this.expandFields()).pipe(
+      tap(loaded => this.savedSheet.update(sheet => ({
+        ...loaded,
+        ...pickFields(sheet ?? {}, field => this.acceptedSaves.get(field) !== acceptedBefore.get(field)),
+      }))),
     );
   }
 
