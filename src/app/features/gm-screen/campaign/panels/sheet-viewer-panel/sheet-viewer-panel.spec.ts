@@ -4,6 +4,9 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 
 import { CampaignResponse } from '../../../../../shared/models/campaign-api.model';
+import { DomainCardResponse } from '../../../../../shared/models/domain-card-api.model';
+import { FeatureActionResponse } from '../../../../../shared/models/feature-action-api.model';
+import { action, modify, saved, studyChoice } from '../../../../character-sheet-beta/utils/actions/testing/action-fixtures';
 import { CharacterSheetResponse } from '../../../../create-character/models/character-sheet-api.model';
 import { GmScreenContext } from '../../gm-screen-context.service';
 import { SheetViewerPanel } from './sheet-viewer-panel';
@@ -115,7 +118,8 @@ describe('SheetViewerPanel', () => {
   it('GETs every campaign character up front with the full expand set', () => {
     const requests = httpMock.match(r => r.url.startsWith(BASE_URL));
     expect(requests.map(r => r.request.url).sort()).toEqual([BRENNA_URL, MARROW_URL]);
-    expect(requests[0].request.params.get('expand')).toContain('inventoryWeapons');
+    const expand = requests[0].request.params.get('expand')?.split(',');
+    expect(expand).toEqual(expect.arrayContaining(['inventoryWeapons', 'actions', 'associatedDomain']));
     requests[0].flush(sheet());
     requests[1].flush(sheet(43, 'Old Marrow'));
   });
@@ -129,6 +133,47 @@ describe('SheetViewerPanel', () => {
     expect(text).toContain('11');
     expect(text).toContain('2/7');
     expect(text).toContain('1/6');
+  });
+
+  describe('card bonuses', () => {
+    const add = (target: string, value: number) => modify({ target, operation: 'ADD', value });
+    const card = (id: number, only: FeatureActionResponse) => ({
+      id, name: `Card ${id}`, associatedDomain: { name: 'Ember' }, features: [{ id, description: 'Invented.', actions: [only] }],
+    }) as unknown as DomainCardResponse;
+
+    function flushBrennaWith(extra: Partial<CharacterSheetResponse>): void {
+      httpMock.expectOne(r => r.url === BRENNA_URL).flush({ ...sheet(), ...extra });
+      httpMock.expectOne(r => r.url === MARROW_URL).flush(sheet(43, 'Old Marrow'));
+      fixture.detectChanges();
+    }
+
+    it('counts effects that are on and bonuses that depend on the loadout', () => {
+      const effect = action([add('EVASION', 2), add('STRESS_MAX', 1)], { actionType: 'TOGGLE' });
+      const oath = action([add('SEVERE_DAMAGE_THRESHOLD', 4)], {
+        id: 42, actionType: 'PASSIVE', synergyGate: { domainId: 1, domain: 'Ember', minCount: 2 },
+      });
+      flushBrennaWith({
+        domainCards: [card(7, effect), card(8, oath)],
+        equippedDomainCardIds: [7, 8],
+        featureActionStates: [saved({ active: true })],
+      });
+
+      const vitals = Array.from<HTMLElement>(fixture.nativeElement.querySelector('.stat-row__vitals').querySelectorAll('b'));
+      expect(vitals.map(({ textContent }) => textContent)).toEqual(['13', '2/7', '1/7', '4/6', '3/10']);
+    });
+
+    it('raises the Experience chosen on a card', () => {
+      flushBrennaWith({
+        experiences: [{ id: 11, description: 'Sailor', modifier: 2 }, { id: 12, description: 'Night Watch', modifier: 3 }],
+        domainCards: [card(7, studyChoice)],
+        vaultDomainCardIds: [7],
+        featureActionStates: [saved({ chosenOptions: ['deep'], experienceIds: [12] })],
+      } as unknown as Partial<CharacterSheetResponse>);
+
+      const experiences = fixture.nativeElement.querySelector('#party-detail-42 .gm-panel__list').textContent;
+      expect(experiences).toContain('Sailor (+2)');
+      expect(experiences).toContain('Night Watch (+6)');
+    });
   });
 
   it('keeps the detail block collapsed until a row is opened', () => {

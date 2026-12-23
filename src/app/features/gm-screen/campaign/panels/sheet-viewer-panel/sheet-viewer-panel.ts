@@ -6,6 +6,8 @@ import { CharacterSheetService } from '../../../../../core/services/character-sh
 import { CampaignCharacterSheet } from '../../../../../shared/models/campaign-api.model';
 import { mapToCharacterSheetView } from '../../../../character-sheet/utils/character-sheet-view.mapper';
 import { CharacterSheetView } from '../../../../character-sheet/models/character-sheet-view.model';
+import { cardBonuses, experienceStats } from '../../../../character-sheet-beta/utils/actions/card-bonuses.utils';
+import { CharacterSheetResponse } from '../../../../create-character/models/character-sheet-api.model';
 import { GmScreenContext } from '../../gm-screen-context.service';
 import { PartyMemberDetail } from './components/party-member-detail/party-member-detail';
 
@@ -21,6 +23,8 @@ const EXPAND_FIELDS = [
   'inventoryArmors',
   'inventoryItems',
   'features',
+  'actions',
+  'associatedDomain',
   'costTags',
   'modifiers',
 ];
@@ -120,7 +124,7 @@ export class SheetViewerPanel {
   private fetch(id: number) {
     return this.characterSheetService.getCharacterSheet(id, EXPAND_FIELDS).pipe(
       tap(response => {
-        this.sheets.update(current => new Map(current).set(id, mapToCharacterSheetView(response)));
+        this.sheets.update(current => new Map(current).set(id, withCardBonuses(response)));
         this.settle(id);
       }),
       catchError(() => {
@@ -138,4 +142,13 @@ export class SheetViewerPanel {
       return next;
     });
   }
+}
+
+/** Counts what the player's cards give at the moment, so the GM sees the numbers the player sees. */
+function withCardBonuses(response: CharacterSheetResponse): CharacterSheetView {
+  const bonuses = cardBonuses(response);
+  const view = mapToCharacterSheetView(response, bonuses);
+  const experiences = experienceStats(view.experiences, bonuses)
+    .map(({ modifier, ...experience }) => ({ ...experience, modifier: modifier.modified }));
+  return { ...view, experiences };
 }
