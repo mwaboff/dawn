@@ -75,7 +75,7 @@ function toChoiceGroup(action: FeatureActionResponse, source: ActionSource, shee
     action,
     steps: action.steps,
     kind: 'choice',
-    text: choiceButtonText(benefits),
+    text: choiceButtonText(action, benefits),
     orBefore: false,
     blocked: null,
     benefits,

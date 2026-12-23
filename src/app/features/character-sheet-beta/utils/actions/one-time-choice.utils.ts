@@ -24,17 +24,22 @@ export function withOnlyChoices(source: ActionSource): ActionSource {
   return { ...source, actions: source.actions.filter(isOneTimeChoice) };
 }
 
-/** What is saved, in the card's order and without options that an admin edit has since removed. */
+/**
+ * What is saved, in the card's order. Leaves out options that an admin edit has since removed, and
+ * more Experiences than the options raise, which the server accepts.
+ */
 export function chosenBenefits(action: FeatureActionResponse, source: ActionSource): ChosenBenefits {
   const saved = source.states.find(state => state.actionId === action.id);
-  return {
-    options: optionKeys(action).filter(option => saved?.chosenOptions?.includes(option)),
-    experienceIds: saved?.experienceIds ?? [],
-  };
+  const options = optionKeys(action).filter(option => saved?.chosenOptions?.includes(option));
+  return { options, experienceIds: (saved?.experienceIds ?? []).slice(0, experiencesRaised(action, options)) };
 }
 
+/** True until the choice is made, and again when an Experience it raised is gone. */
 export function hasOpenChoice(source: ActionSource): boolean {
-  return source.actions.some(action => isOneTimeChoice(action) && chosenBenefits(action, source).options.length === 0);
+  return source.actions.filter(isOneTimeChoice).some(action => {
+    const chosen = chosenBenefits(action, source);
+    return chosen.options.length === 0 || missingExperiences(action, chosen) > 0;
+  });
 }
 
 /** What the player picked once and keeps for as long as the character has the card, vaulted or not. */
@@ -56,25 +61,25 @@ export function benefitQuestion(
   source: ActionSource,
   { experiences }: ActionSheet,
 ): BenefitQuestion {
-  const chosen = chosenBenefits(action, source);
   return {
     picks: action.steps.find(step => step.choicePicks)?.choicePicks ?? 1,
     options: optionKeys(action).map(key => toOption(key, stepsOf(action, key))),
     experiences,
-    // An Experience can be gone, for example after a level-up is undone.
-    chosen: { ...chosen, experienceIds: chosen.experienceIds.filter(id => experiences.some(own => own.id === id)) },
+    chosen: chosenBenefits(action, source),
   };
 }
 
-export function choiceButtonText({ picks, chosen }: BenefitQuestion): string {
-  if (chosen.options.length > 0) return 'Change…';
-  return picks === 1 ? 'Choose a benefit…' : `Choose ${picks} benefits…`;
+export function choiceButtonText(action: FeatureActionResponse, { picks, chosen }: BenefitQuestion): string {
+  if (chosen.options.length === 0) return picks === 1 ? 'Choose a benefit…' : `Choose ${picks} benefits…`;
+  return missingExperiences(action, chosen) > 0 ? 'Choose an Experience…' : 'Change…';
 }
 
 /** What the player picked, such as "+1 Stress slot, +3 to Sailor", or null while the choice is open. */
 export function chosenText(action: FeatureActionResponse, { chosen, experiences }: BenefitQuestion): string | null {
-  const names = experiences.filter(({ id }) => chosen.experienceIds.includes(id)).map(({ description }) => description);
-  const texts = chosen.options.map(key => benefitText(stepsOf(action, key), names.join(' and ')));
+  const raised = experiences.filter(({ id }) => chosen.experienceIds.includes(id)).map(({ description }) => description);
+  const missing = missingExperiences(action, chosen);
+  if (missing > 0) raised.push(experiencesText(missing, raised.length > 0 ? ' more' : ''));
+  const texts = chosen.options.map(key => benefitText(stepsOf(action, key), raised.join(' and ')));
   return texts.join(', ') || null;
 }
 
@@ -98,10 +103,14 @@ function toOption(key: string, steps: readonly BenefitStep[]): BenefitOption {
   const experienceCount = forExperiences.length;
   return {
     key,
-    text: benefitText(steps, `${NUMBER_WORDS[experienceCount]} ${experienceCount === 1 ? 'Experience' : 'Experiences'}`),
+    text: benefitText(steps, experiencesText(experienceCount)),
     experienceCount,
     experienceBonus: forExperiences[0]?.modifier.value ?? 0,
   };
+}
+
+function experiencesText(count: number, more = ''): string {
+  return `${NUMBER_WORDS[count]}${more} ${count === 1 ? 'Experience' : 'Experiences'}`;
 }
 
 /** @param experiences what to call the Experiences it raises */
@@ -130,6 +139,15 @@ function optionKeys({ steps }: FeatureActionResponse): string[] {
 function stepsOf({ steps }: FeatureActionResponse, option: string): BenefitStep[] {
   return steps.filter((step): step is BenefitStep =>
     step.choiceOption === option && step.modifier?.value !== undefined);
+}
+
+/** How many Experiences the options raise together. */
+function experiencesRaised(action: FeatureActionResponse, options: readonly string[]): number {
+  return options.flatMap(option => stepsOf(action, option)).filter(({ modifier }) => isForExperience(modifier)).length;
+}
+
+function missingExperiences(action: FeatureActionResponse, { options, experienceIds }: ChosenBenefits): number {
+  return experiencesRaised(action, options) - experienceIds.length;
 }
 
 function isForExperience({ target }: { target: string }): boolean {

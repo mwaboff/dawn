@@ -184,6 +184,21 @@ describe('CharacterSheetBeta card actions', () => {
       expect(stat('Evasion')).toBe('15');
     });
 
+    it('depends on wearing armor when the card says so, and follows changes of gear', () => {
+      const whileArmored = { target: 'ARMOR_SCORE', operation: 'ADD' as const, value: 1, condition: { stat: 'EQUIPPED_ARMOR' as const, comparator: 'EQ' as const, value: 1 } };
+      const armor = { id: 5, armorId: 5, equipped: true, armor: { id: 5, name: 'Bark Mail', baseScore: 4, features: [] } };
+      open([action([modify(whileArmored)], { actionType: 'PASSIVE' })], { inventoryArmors: [armor] as never });
+      expect(stat('Armor')).toBe('5');
+
+      component.onUnequipArmor();
+      fixture.detectChanges();
+      expect(stat('Armor')).toBe('0');
+
+      component.onEquipArmor({ inventoryEntryId: 5 } as never);
+      fixture.detectChanges();
+      expect(stat('Armor')).toBe('5');
+    });
+
     it('goes away when the card moves to the vault', () => {
       open([passive('EVASION', 'STRESS_MARKED')], { evasion: 10 });
 

@@ -76,6 +76,24 @@ describe('BenefitPicker', () => {
     expect(chosen).toEqual([{ options: ['deep'], experienceIds: [11] }]);
   });
 
+  it('asks for another Experience when a chosen one is gone', () => {
+    ask(studyChoice, { chosenOptions: ['broad'], experienceIds: [11] });
+    expect(submit().textContent).toBe('Choose 1 more');
+
+    pick('Night Watch');
+    submit().click();
+
+    expect(chosen).toEqual([{ options: ['broad'], experienceIds: [11, 12] }]);
+  });
+
+  it('can still be saved when too many Experiences were', () => {
+    ask(studyChoice, { chosenOptions: ['deep'], experienceIds: [11, 12] });
+
+    submit().click();
+
+    expect(chosen).toEqual([{ options: ['deep'], experienceIds: [11] }]);
+  });
+
   it('opens with the saved choice, and asks for the Experiences again when the option changes', () => {
     ask(studyChoice, { chosenOptions: ['broad'], experienceIds: [11, 12] });
     expect(submit().textContent).toBe('Save choice');

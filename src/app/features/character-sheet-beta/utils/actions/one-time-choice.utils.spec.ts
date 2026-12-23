@@ -3,6 +3,7 @@ import { FeatureActionResponse, FeatureActionState } from '../../../../shared/mo
 import {
   benefitQuestion,
   benefitsUpdate,
+  choiceButtonText,
   chosenBonuses,
   chosenText,
   hasOpenChoice,
@@ -35,11 +36,14 @@ describe('benefitQuestion', () => {
     ]);
   });
 
-  it('starts from the saved choice, in the card’s order and without what no longer exists', () => {
+  it('starts from the saved choice, in the card’s order and without removed options', () => {
     expect(questionFor(giftChoice, { chosenOptions: ['health', 'removed', 'calm'] }).chosen.options)
       .toEqual(['calm', 'health']);
-    expect(questionFor(studyChoice, { chosenOptions: ['broad'], experienceIds: [11, 99] }).chosen.experienceIds)
-      .toEqual([11]);
+  });
+
+  it('ignores more Experiences than the option raises', () => {
+    expect(questionFor(studyChoice, { chosenOptions: ['deep'], experienceIds: [12, 11] }).chosen.experienceIds)
+      .toEqual([12]);
   });
 
   it('writes several slots in the plural', () => {
@@ -61,6 +65,23 @@ describe('chosenText', () => {
   });
 });
 
+describe('a choice whose Experience is gone', () => {
+  it.each([
+    { left: [11], options: ['broad'], text: '+2 to Sailor and one more Experience' },
+    { left: [], options: ['broad'], text: '+2 to two Experiences' },
+    { left: [], options: ['deep'], text: '+3 to one Experience' },
+  ])('asks for another one: $text', ({ left, options, text }) => {
+    const values = { chosenOptions: options, experienceIds: left };
+    const question = questionFor(studyChoice, values);
+
+    expect(chosenText(studyChoice, question)).toBe(text);
+    expect(choiceButtonText(studyChoice, question)).toBe('Choose an Experience…');
+    expect(hasOpenChoice(withSaved(studyChoice, values))).toBe(true);
+    expect(chosenBonuses([withSaved(studyChoice, values)]).filter(({ experienceId }) => experienceId !== undefined))
+      .toHaveLength(left.length);
+  });
+});
+
 describe('chosenBonuses', () => {
   it('gives every bonus of each chosen option', () => {
     const bonuses = chosenBonuses([withSaved(giftChoice, { chosenOptions: ['calm', 'thresholds'] })]);
@@ -77,6 +98,14 @@ describe('chosenBonuses', () => {
 
     expect(bonuses.map(({ value, experienceId }) => ({ value, experienceId })))
       .toEqual([{ value: 2, experienceId: 11 }, { value: 2, experienceId: 12 }]);
+  });
+
+  it('raises no more Experiences than the option allows, whatever is saved', () => {
+    const bonuses = chosenBonuses([withSaved(studyChoice, { chosenOptions: ['deep'], experienceIds: [11, 12, 13] })]);
+
+    expect(bonuses).toEqual([
+      { target: 'BONUS_EXPERIENCE_MODIFIER', operation: 'ADD', value: 3, sourceName: 'Lantern Wall', experienceId: 11 },
+    ]);
   });
 
   it('gives nothing until something is chosen', () => {
