@@ -7,6 +7,7 @@ import {
   ActionSource,
   ActionSwitch,
   ActionUses,
+  AttackTrait,
 } from '../../models/card-action.model';
 import {
   ButtonSteps,
@@ -107,9 +108,10 @@ function hasSwitch(action: FeatureActionResponse): boolean {
 
 function toSwitch(action: FeatureActionResponse, buttons: ButtonSteps[], source: ActionSource): ActionSwitch {
   const marksUse = action.usesMax !== undefined && !buttons.some((_, index) => marksUseAt(action, buttons, index));
+  const on = savedState(action, source).active;
   return {
-    on: savedState(action, source).active,
-    blocked: marksUse && isUsedUp(action, source) ? usedUpText(action.resetCadence) : null,
+    on,
+    blocked: !on && marksUse && isUsedUp(action, source) ? usedUpText(action.resetCadence) : null,
     marksUse,
   };
 }
@@ -144,7 +146,7 @@ function toButton(
     blocked: usedUp ?? comesToNothingText(step, source, sheet) ?? (change ? blockedText(change, source, sheet) : null),
     benefits: null,
     question: amountQuestion(steps, source, sheet),
-    attackTraits: step.rollType === 'ATTACK' ? sheet.attackTraits : [],
+    attackTraits: step.rollType === 'ATTACK' ? attackTraitsFor(source, sheet) : [],
     allowsAdvantage: isDualityRoll(step),
     needsHitPoint: change !== undefined && needsHitPoint(change, source, sheet),
     needsRollTotal: amountMeaning(step)?.kind === 'dice'
@@ -152,6 +154,11 @@ function toButton(
     marksUse,
     switchesOn: hasSwitch(action) && !isDualityRoll(step),
   };
+}
+
+/** A step doesn't say which weapon it uses, so this reads it in the card's own words. */
+function attackTraitsFor({ description }: ActionSource, sheet: ActionSheet): readonly AttackTrait[] {
+  return /\bwith your primary weapon\b/i.test(description) ? sheet.primaryAttackTraits : sheet.attackTraits;
 }
 
 function buttonKind(steps: ButtonSteps): ActionButton['kind'] {

@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { FeatureActionResponse } from '../../../../shared/models/feature-action-api.model';
 import { ActionPress, ActionSheet, PressChoice } from '../../models/card-action.model';
 import { actionGroups } from '../../utils/actions/action-buttons.utils';
-import { action, roll, sheet, source, spend } from '../../utils/actions/testing/action-fixtures';
+import { action, oakClub, roll, sheet, sling, source, spend } from '../../utils/actions/testing/action-fixtures';
 import { PressQuestion } from './press-question';
 
 describe('PressQuestion', () => {
@@ -42,12 +42,12 @@ describe('PressQuestion', () => {
 
   it('asks which weapon to attack with', () => {
     ask(action([roll('ATTACK')]), {
-      attackTraits: [{ label: 'Oak Club (Strength)', trait: 'STRENGTH' }, { label: 'Sling (Agility)', trait: 'AGILITY' }],
+      attackTraits: [oakClub, sling],
     });
 
     button('Sling (Agility)').click();
 
-    expect(answers).toEqual([{ trait: 'AGILITY' }]);
+    expect(answers).toEqual([{ attackTrait: sling }]);
   });
 
   it('asks before marking a Hit Point in place of Stress', () => {
@@ -62,7 +62,7 @@ describe('PressQuestion', () => {
 
   it.each([
     { name: 'the amount', steps: [spend('HOPE', 'any number of Hope')], stats: {} },
-    { name: 'the weapon', steps: [roll('ATTACK')], stats: { attackTraits: [{ label: 'Strength', trait: 'STRENGTH' as const }, { label: 'Finesse', trait: 'FINESSE' as const }] } },
+    { name: 'the weapon', steps: [roll('ATTACK')], stats: { attackTraits: [oakClub, sling] } },
     { name: 'the Hit Point', steps: [spend('STRESS')], stats: { stressMarked: 6 } },
   ])('can be cancelled when it asks for $name', ({ steps, stats }) => {
     ask(action(steps), stats);

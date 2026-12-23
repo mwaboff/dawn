@@ -397,7 +397,7 @@ describe('mapToCharacterSheetView', () => {
       expect(result.activePrimaryWeapon?.damage).toBe('4d10+3 Phy');
     });
 
-    it('adds card bonuses to the damage text of equipped weapons only, and keeps the weapon’s own modifier', () => {
+    it('adds card bonuses to the damage text of an equipped weapon wherever it is shown, and to no other', () => {
       const weapon = {
         id: 10, name: 'Greatbow', features: [],
         damage: { diceCount: null, diceType: 'D10', modifier: 3, damageType: 'PHYSICAL', notation: 'ignored' },
@@ -416,7 +416,7 @@ describe('mapToCharacterSheetView', () => {
       ]);
 
       expect(result.activePrimaryWeapon).toMatchObject({ damage: '2d10+13 Phy', damageDice: { modifier: 3 } });
-      expect(result.inventoryWeapons.map(({ damage }) => damage)).toEqual(['2d10+3 Phy', '2d10+3 Phy']);
+      expect(result.inventoryWeapons.map(({ damage }) => damage)).toEqual(['2d10+13 Phy', '2d10+3 Phy']);
     });
 
     it('damage omits a modifier suffix when modifier is null (real flat-die weapons, e.g. Broadsword)', () => {

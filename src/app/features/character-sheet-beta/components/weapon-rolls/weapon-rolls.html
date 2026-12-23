@@ -17,12 +17,13 @@
       type="button"
       class="weapon-rolls__roll"
       appRollOptions
-      [attr.aria-label]="'Attack with ' + weapon().name + ', ' + attackText()"
+      [attr.aria-label]="attackText() + ' with ' + weapon().name"
       (click)="roll(request)"
       (rollOptionSelected)="roll(request, $event)"
     >{{ attackText() }}</button>
-    <app-modifier-indicator [stat]="attackModifier()" statLabel="Attack modifier" />
+    <app-modifier-indicator [stat]="attackModifier()" statLabel="Attack modifier" align="end" />
   </span>
-} @else if (weapon().trait) {
+}
+@if (weapon().trait) {
   <span class="weapon-rolls__text">{{ weapon().trait }}</span>
 }

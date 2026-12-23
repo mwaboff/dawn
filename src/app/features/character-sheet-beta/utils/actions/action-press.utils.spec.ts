@@ -3,7 +3,20 @@ import { FeatureActionResponse } from '../../../../shared/models/feature-action-
 import { ActionSheet, ActionSource, PressChoice } from '../../models/card-action.model';
 import { actionGroups } from './action-buttons.utils';
 import { dieRolled, openQuestion, pressUpdate, rollRequest, switchUpdate } from './action-press.utils';
-import { action, clear, damage, gain, modify, roll, saved, sheet, source, spend } from './testing/action-fixtures';
+import {
+  action,
+  clear,
+  damage,
+  gain,
+  modify,
+  oakClub,
+  roll,
+  saved,
+  sheet,
+  sling,
+  source,
+  spend,
+} from './testing/action-fixtures';
 
 interface Setup {
   choice?: PressChoice;
@@ -23,14 +36,14 @@ const tokens = (count: number) => ({ cardTokens: [{ cardId: 7, tokens: count }] 
 const state = (values: object) => ({ featureActionStates: [{ cardId: 7, actionId: 41, ...values }] });
 
 describe('openQuestion', () => {
-  const twoWeapons = [{ label: 'Oak Club', trait: 'STRENGTH' as const }, { label: 'Sling', trait: 'AGILITY' as const }];
-  const twins = [{ label: 'Left Club', trait: 'STRENGTH' as const }, { label: 'Right Club', trait: 'STRENGTH' as const }];
+  const balancedClub = { ...oakClub, bonuses: [{ label: 'Balanced', value: 1 }] };
 
   it.each([
     { name: 'nothing for a fixed cost', step: spend('HOPE'), stats: {}, asked: null, answer: {} },
     { name: 'how many', step: spend('HOPE', 'any number of Hope'), stats: {}, asked: 'amount', answer: { amount: 2 } },
-    { name: 'which weapon', step: roll('ATTACK'), stats: { attackTraits: twoWeapons }, asked: 'attack', answer: { trait: 'AGILITY' as const } },
-    { name: 'nothing for two weapons that roll the same', step: roll('ATTACK'), stats: { attackTraits: twins }, asked: null, answer: {} },
+    { name: 'which weapon', step: roll('ATTACK'), stats: { attackTraits: [oakClub, sling] }, asked: 'attack', answer: { attackTrait: sling } },
+    { name: 'which weapon when only one has a bonus', step: roll('ATTACK'), stats: { attackTraits: [oakClub, balancedClub] }, asked: 'attack', answer: { attackTrait: oakClub } },
+    { name: 'nothing for two weapons that roll the same', step: roll('ATTACK'), stats: { attackTraits: [oakClub, oakClub] }, asked: null, answer: {} },
     { name: 'about the Hit Point', step: spend('STRESS'), stats: { stressMarked: 6 }, asked: 'hitPoint', answer: { hitPointAllowed: true } },
   ])('asks $name, once', ({ step, stats, asked, answer }) => {
     const from = source(action([step]));
@@ -158,9 +171,12 @@ describe('rollRequest', () => {
     expect(request?.reaction).toBe(step.rollType === 'REACTION');
   });
 
-  it('attacks with the trait the player picked', () => {
-    expect(press(action([roll('ATTACK')]), { choice: { trait: 'AGILITY' } }).roll?.modifiers)
-      .toEqual([{ label: 'Agility', value: 3 }]);
+  it('attacks with the weapon the player picked, its own bonus and those of every attack', () => {
+    const balancedSling = { ...sling, bonuses: [{ label: 'Balanced', value: 1 }] };
+    const stats = { attackTraits: [oakClub, balancedSling], attackBonuses: [{ label: 'Keen Edge', value: 2 }] };
+
+    expect(press(action([roll('ATTACK')]), { choice: { attackTrait: balancedSling }, stats }).roll?.modifiers)
+      .toEqual([{ label: 'Agility', value: 3 }, { label: 'Balanced', value: 1 }, { label: 'Keen Edge', value: 2 }]);
   });
 
   it('rolls printed damage', () => {

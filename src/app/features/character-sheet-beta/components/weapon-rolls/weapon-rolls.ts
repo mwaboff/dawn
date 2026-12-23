@@ -39,7 +39,7 @@ export class WeaponRolls {
 
   protected readonly attackText = computed(() => {
     const { modified } = this.attackModifier();
-    return `${this.weapon().trait} ${modified < 0 ? modified : `+${modified}`}`;
+    return `Attack ${modified < 0 ? modified : `+${modified}`}`;
   });
 
   /** Rolling changes nothing, so anyone looking at the sheet can do it. */
