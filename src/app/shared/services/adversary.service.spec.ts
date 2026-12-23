@@ -61,6 +61,14 @@ describe('AdversaryService', () => {
     req.flush(buildPaginatedResponse([]));
   });
 
+  it('should include the name search when provided', () => {
+    service.getAdversaries({ name: 'dire wolf' }).subscribe();
+
+    const req = httpTesting.expectOne(r => r.url === baseUrl && r.params.get('name') === 'dire wolf');
+    expect(req.request.method).toBe('GET');
+    req.flush(buildPaginatedResponse([]));
+  });
+
   it('should include tier filter when provided', () => {
     service.getAdversaries({ tier: 2 }).subscribe();
 

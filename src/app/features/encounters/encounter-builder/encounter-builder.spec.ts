@@ -1,17 +1,20 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
+import { By } from '@angular/platform-browser';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { vi } from 'vitest';
-import { of, throwError } from 'rxjs';
+import { Subject, of, throwError } from 'rxjs';
 
 import { EncounterBuilder } from './encounter-builder';
 import { EncounterService } from '../../../shared/services/encounter.service';
 import { AdversaryService } from '../../../shared/services/adversary.service';
 import { EnvironmentService } from '../../../shared/services/environment.service';
 import { EncounterResponse } from '../../../shared/models/encounter-api.model';
+import { EnvironmentResponse } from '../../../shared/models/environment-api.model';
 import { AdversaryBrowser } from './components/adversary-browser/adversary-browser';
 import { BattlePointMeter } from './components/battle-point-meter/battle-point-meter';
+import { ConfirmDialog } from '../../../shared/components/confirm-dialog/confirm-dialog';
 
 function buildEncounterResponse(overrides: Partial<EncounterResponse> = {}): EncounterResponse {
   return {
@@ -64,6 +67,26 @@ function setup(id: string | null): { fixture: ComponentFixture<EncounterBuilder>
   };
 }
 
+const statusText = (fixture: ComponentFixture<EncounterBuilder>): string => {
+  fixture.detectChanges();
+  return fixture.nativeElement.querySelector('.builder__state [role="status"]').textContent.trim();
+};
+
+function typeInto(fixture: ComponentFixture<EncounterBuilder>, selector: string, value: string): void {
+  const field: HTMLInputElement = fixture.nativeElement.querySelector(selector);
+  field.value = value;
+  field.dispatchEvent(new Event('input'));
+  fixture.detectChanges();
+}
+
+/** An edit-mode builder that has loaded `overrides`. */
+function setupLoaded(overrides: Partial<EncounterResponse> = {}) {
+  const context = setup('7');
+  vi.spyOn(context.encounterService, 'getEncounter').mockReturnValue(of(buildEncounterResponse({ id: 7, ...overrides })));
+  context.fixture.detectChanges();
+  return context;
+}
+
 describe('EncounterBuilder', () => {
   afterEach(() => {
     TestBed.inject(HttpTestingController).verify();
@@ -104,7 +127,7 @@ describe('EncounterBuilder', () => {
       expect(navigateSpy).toHaveBeenCalledWith(['/encounters/42/edit'], { replaceUrl: true });
     });
 
-    it('sets saveError when the create request fails', () => {
+    it('says the save failed when the create request fails', () => {
       const { fixture, component, encounterService } = setup(null);
       fixture.detectChanges();
       vi.spyOn(encounterService, 'createEncounter').mockReturnValue(throwError(() => new Error('boom')));
@@ -112,7 +135,7 @@ describe('EncounterBuilder', () => {
       component.name.set('Goblin Ambush');
       component.onSave();
 
-      expect(component.saveError()).toBe(true);
+      expect(component.saveStatus()).toBe('failed');
       expect(component.saving()).toBe(false);
     });
 
@@ -189,7 +212,245 @@ describe('EncounterBuilder', () => {
 
       expect(updateSpy).toHaveBeenCalledWith(7, expect.anything());
       expect(navigateSpy).not.toHaveBeenCalled();
-      expect(component.savedRecently()).toBe(true);
+      expect(statusText(fixture)).toBe('Saved');
+    });
+  });
+
+  describe('saved state', () => {
+    it('says nothing on a new encounter nobody has touched', () => {
+      const { fixture, component } = setup(null);
+
+      expect(statusText(fixture)).toBe('');
+      expect(component.hasUnsavedChanges()).toBe(false);
+    });
+
+    it('says Saved for a loaded encounter', () => {
+      const { fixture } = setupLoaded();
+
+      expect(statusText(fixture)).toBe('Saved');
+    });
+
+    it.each([
+      ['the name', '.builder__name-input'],
+      ['the notes', '.builder__description-input'],
+    ])('turns into Unsaved changes while %s is being typed', (_field, selector) => {
+      const { fixture } = setupLoaded();
+
+      typeInto(fixture, selector, 'Ambush at the ford');
+
+      expect(statusText(fixture)).toBe('Unsaved changes');
+    });
+
+    it('turns into Unsaved changes when the roster changes', () => {
+      const { fixture, component } = setupLoaded();
+
+      component.onAddAdversary({ id: 5, name: 'Goblin Scout', tier: 1, adversaryType: 'MINION' });
+
+      expect(statusText(fixture)).toBe('Unsaved changes');
+    });
+
+    it('says Saved again once an edit is taken back', () => {
+      const { fixture } = setupLoaded();
+
+      typeInto(fixture, '.builder__name-input', 'Goblin Ambush 2');
+      typeInto(fixture, '.builder__name-input', 'Goblin Ambush');
+
+      expect(statusText(fixture)).toBe('Saved');
+    });
+
+    it('enables Save as soon as a name is typed, without the field losing focus', () => {
+      const { fixture } = setup(null);
+      fixture.detectChanges();
+
+      typeInto(fixture, '.builder__name-input', 'Ambush');
+
+      expect(fixture.nativeElement.querySelector('.builder__save button').disabled).toBe(false);
+    });
+
+    it('keeps an edit made while a save is on its way, and still calls it unsaved', () => {
+      const { fixture, component, encounterService } = setupLoaded();
+      const answer = new Subject<EncounterResponse>();
+      vi.spyOn(encounterService, 'updateEncounter').mockReturnValue(answer);
+      typeInto(fixture, '.builder__name-input', 'First');
+      component.onSave();
+
+      typeInto(fixture, '.builder__name-input', 'Second');
+      answer.next(buildEncounterResponse({ id: 7, name: 'First' }));
+
+      expect(component.name()).toBe('Second');
+      expect(statusText(fixture)).toBe('Unsaved changes');
+    });
+
+    it('says a save failed and keeps what was on screen', () => {
+      const { fixture, component, encounterService } = setupLoaded();
+      vi.spyOn(encounterService, 'updateEncounter').mockReturnValue(throwError(() => new Error('boom')));
+      typeInto(fixture, '.builder__description-input', 'Rain');
+
+      component.onSave();
+
+      expect(statusText(fixture)).toBe("Couldn't save. Your changes are still here.");
+      expect(component.description()).toBe('Rain');
+      expect(component.hasUnsavedChanges()).toBe(true);
+    });
+
+    it('replaces the failure message with Unsaved changes on the next edit', () => {
+      const { fixture, component, encounterService } = setupLoaded();
+      vi.spyOn(encounterService, 'updateEncounter').mockReturnValue(throwError(() => new Error('boom')));
+      typeInto(fixture, '.builder__description-input', 'Rain');
+      component.onSave();
+
+      typeInto(fixture, '.builder__description-input', 'Rain and fog');
+
+      expect(statusText(fixture)).toBe('Unsaved changes');
+    });
+
+    it('keeps both of two adjustments ticked before the screen redraws', () => {
+      const { fixture, component } = setupLoaded();
+      const boxes: NodeListOf<HTMLInputElement> = fixture.nativeElement.querySelectorAll('.meter__adjustment input');
+
+      boxes[2].click();
+      boxes[3].click();
+
+      expect(component.adjustments()).toMatchObject({ bonusDamage: true, lowerTier: true });
+    });
+  });
+
+  describe('clearing', () => {
+    const environment: EnvironmentResponse = {
+      id: 9, name: 'Collapsing Bridge', tier: 1, environmentType: 'TRAVERSAL', isOfficial: false,
+      isPublic: false, expansionId: 1, createdAt: '2026-01-01T00:00:00', lastModifiedAt: '2026-01-01T00:00:00',
+    };
+
+    it('tells the server to remove the environment and empty the notes', () => {
+      const { component, encounterService } = setupLoaded({ environmentId: 9, environment, description: 'Old notes' });
+      const update = vi.spyOn(encounterService, 'updateEncounter').mockReturnValue(of(buildEncounterResponse({ id: 7 })));
+
+      component.onEnvironmentSelected(undefined);
+      component.description.set('');
+      component.onSave();
+
+      expect(update).toHaveBeenCalledWith(7, expect.objectContaining({ description: '', clearEnvironment: true }));
+      expect(component.saveStatus()).toBe('saved');
+    });
+
+    it('leaves an attached environment in place', () => {
+      const { component, encounterService } = setupLoaded({ environmentId: 9, environment });
+      const update = vi.spyOn(encounterService, 'updateEncounter').mockReturnValue(of(buildEncounterResponse({ id: 7 })));
+
+      component.onSave();
+
+      expect(update).toHaveBeenCalledWith(7, expect.objectContaining({ environmentId: 9, clearEnvironment: false }));
+    });
+
+    it('never sends a campaign, which the server would refuse from a former GM', () => {
+      const { component, encounterService } = setupLoaded({ campaignId: 3 });
+      const update = vi.spyOn(encounterService, 'updateEncounter').mockReturnValue(of(buildEncounterResponse({ id: 7 })));
+
+      component.onSave();
+
+      expect(update.mock.calls[0][1]).not.toHaveProperty('campaignId');
+    });
+  });
+
+  describe('first save', () => {
+    function savingNewEncounter() {
+      const context = setup(null);
+      context.fixture.detectChanges();
+      const answer = new Subject<EncounterResponse>();
+      vi.spyOn(context.encounterService, 'createEncounter').mockReturnValue(answer);
+      const navigate = vi.spyOn(context.router, 'navigate').mockResolvedValue(true);
+      typeInto(context.fixture, '.builder__name-input', 'Ambush');
+      context.component.onSave();
+      const succeed = () => answer.next(buildEncounterResponse({ id: 42 }));
+      return { ...context, navigate, succeed };
+    }
+
+    it('stays put when more was typed during the save, then moves once that is saved too', () => {
+      const { fixture, component, encounterService, navigate, succeed } = savingNewEncounter();
+      vi.spyOn(encounterService, 'updateEncounter').mockReturnValue(of(buildEncounterResponse({ id: 42 })));
+
+      typeInto(fixture, '.builder__description-input', 'Typed during the save');
+      succeed();
+
+      expect(navigate).not.toHaveBeenCalled();
+      expect(statusText(fixture)).toBe('Unsaved changes');
+
+      component.onSave();
+
+      expect(encounterService.updateEncounter).toHaveBeenCalledWith(
+        42, expect.objectContaining({ description: 'Typed during the save' }),
+      );
+      expect(navigate).toHaveBeenCalledWith(['/encounters/42/edit'], { replaceUrl: true });
+    });
+
+    it('lets a waiting navigation go instead of moving to the edit address', async () => {
+      const { component, navigate, succeed } = savingNewEncounter();
+      const leaving = component.canLeave();
+
+      succeed();
+
+      await expect(leaving).resolves.toBe(true);
+      expect(navigate).not.toHaveBeenCalled();
+    });
+
+    it('does not pull the GM back once they have left the page', () => {
+      const { fixture, navigate, succeed } = savingNewEncounter();
+
+      fixture.destroy();
+      succeed();
+
+      expect(navigate).not.toHaveBeenCalled();
+    });
+  });
+
+  it('saves once when Save is pressed twice before the screen redraws', () => {
+    const { fixture, component, encounterService } = setup(null);
+    fixture.detectChanges();
+    const create = vi.spyOn(encounterService, 'createEncounter').mockReturnValue(new Subject<EncounterResponse>());
+    component.name.set('Ambush');
+
+    component.onSave();
+    component.onSave();
+
+    expect(create).toHaveBeenCalledTimes(1);
+  });
+
+  describe('leaving', () => {
+    const unload = () => {
+      const event = new Event('beforeunload', { cancelable: true });
+      window.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+
+    it('lets a saved encounter go without asking', () => {
+      const { component } = setupLoaded();
+
+      expect(component.canLeave()).toBe(true);
+      expect(unload()).toBe(false);
+    });
+
+    it('warns before the tab closes with unsaved changes', () => {
+      const { fixture } = setupLoaded();
+
+      typeInto(fixture, '.builder__description-input', 'Rain');
+
+      expect(unload()).toBe(true);
+    });
+
+    it.each([
+      ['confirmed', true],
+      ['cancelled', false],
+    ] as const)('asks before navigating away, and answers when the question is %s', async (output, leave) => {
+      const { fixture, component } = setupLoaded();
+      typeInto(fixture, '.builder__description-input', 'Rain');
+
+      const answer = component.canLeave();
+      fixture.detectChanges();
+      fixture.debugElement.query(By.directive(ConfirmDialog)).componentInstance[output].emit();
+      fixture.detectChanges();
+
+      await expect(answer).resolves.toBe(leave);
+      expect(fixture.debugElement.query(By.directive(ConfirmDialog))).toBeNull();
     });
   });
 

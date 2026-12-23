@@ -30,6 +30,9 @@ export class AdversaryService {
         params = params.append('tier', tier);
       }
     }
+    if (filters.name !== undefined) {
+      params = params.set('name', filters.name);
+    }
     if (filters.adversaryType !== undefined) {
       params = params.set('adversaryType', filters.adversaryType);
     }

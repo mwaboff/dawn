@@ -1,12 +1,13 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { catchError, of } from 'rxjs';
 
 import { AdversaryBrowser } from './components/adversary-browser/adversary-browser';
-import { BattlePointMeter } from './components/battle-point-meter/battle-point-meter';
+import { AdjustmentChange, BattlePointMeter } from './components/battle-point-meter/battle-point-meter';
 import { CollapsibleSection } from './components/collapsible-section/collapsible-section';
 import { EncounterRoster, LabelChangeEvent, RetierEvent } from './components/encounter-roster/encounter-roster';
 import { EnvironmentPicker } from './components/environment-picker/environment-picker';
+import { ConfirmDialog } from '../../../shared/components/confirm-dialog/confirm-dialog';
 import { SavingSpinner } from '../../../shared/components/saving-spinner/saving-spinner';
 import { EncounterService } from '../../../shared/services/encounter.service';
 import { AdversaryData } from '../../../shared/components/adversary-card/adversary-card.model';
@@ -28,6 +29,17 @@ function generateLocalId(): string {
 }
 
 const DEFAULT_PARTY_SIZE = 4;
+
+/** 'none' is a new encounter nobody has touched: there is nothing saved and nothing to lose. */
+type SaveStatus = 'none' | 'saving' | 'saved' | 'unsaved' | 'failed';
+
+const SAVE_MESSAGES: Record<SaveStatus, string> = {
+  none: '',
+  saving: '',
+  saved: 'Saved',
+  unsaved: 'Unsaved changes',
+  failed: "Couldn't save. Your changes are still here.",
+};
 
 /** Sections a GM can minimize. Battle Points is deliberately excluded -- it's the builder's
  * centrepiece and always stays visible. */
@@ -77,15 +89,24 @@ const ADD_FEEDBACK_MS = 1200;
 
 /**
  * Create/edit shell for a saved encounter. Owns every field the API stores and hands instant
- * Battle Point feedback to `BattlePointMeter` via the roster it holds -- the server value is
- * what actually wins once `onSave` round-trips, per `battle-points.utils.ts`'s own contract.
+ * Battle Point feedback to `BattlePointMeter` via the roster it holds.
  */
 @Component({
   selector: 'app-encounter-builder',
   templateUrl: './encounter-builder.html',
   styleUrl: './encounter-builder.css',
-  imports: [RouterLink, AdversaryBrowser, BattlePointMeter, CollapsibleSection, EncounterRoster, EnvironmentPicker, SavingSpinner],
+  imports: [
+    RouterLink,
+    AdversaryBrowser,
+    BattlePointMeter,
+    CollapsibleSection,
+    ConfirmDialog,
+    EncounterRoster,
+    EnvironmentPicker,
+    SavingSpinner,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { '(window:beforeunload)': 'onBeforeUnload($event)' },
 })
 export class EncounterBuilder implements OnInit {
   private readonly route = inject(ActivatedRoute);
@@ -111,8 +132,34 @@ export class EncounterBuilder implements OnInit {
   readonly loading = signal(false);
   readonly loadError = signal(false);
   readonly saving = signal(false);
-  readonly saveError = signal(false);
-  readonly savedRecently = signal(false);
+
+  private readonly payload = computed(() =>
+    buildEncounterPayload({
+      name: this.name(),
+      description: this.description(),
+      partySize: this.partySize(),
+      adjustments: this.adjustments(),
+      environmentId: this.environmentId(),
+      roster: this.roster(),
+    }),
+  );
+  /** What Save would send for what is on screen, as text so two versions can be compared. */
+  private readonly onScreen = computed(() => JSON.stringify(this.payload()));
+  /** What the server is known to hold. A new encounter starts from the blank form. */
+  private readonly onServer = signal(this.onScreen());
+  /** What was on screen when a save last failed, so the next edit takes the message down. */
+  private readonly onScreenAtFailure = signal<string | null>(null);
+
+  readonly hasUnsavedChanges = computed(() => this.onScreen() !== this.onServer());
+  readonly saveStatus = computed<SaveStatus>(() => {
+    if (this.saving()) return 'saving';
+    if (!this.hasUnsavedChanges()) return this.encounterId() === null ? 'none' : 'saved';
+    return this.onScreenAtFailure() === this.onScreen() ? 'failed' : 'unsaved';
+  });
+  readonly saveMessage = computed(() => SAVE_MESSAGES[this.saveStatus()]);
+
+  /** Set while the leave question is on screen; answering it lets the navigation go or stops it. */
+  readonly answerLeaving = signal<((leave: boolean) => void) | null>(null);
 
   readonly sections = createSectionCollapse();
 
@@ -187,8 +234,8 @@ export class EncounterBuilder implements OnInit {
     this.partySize.set(size);
   }
 
-  onAdjustmentsChange(adjustments: BattlePointAdjustments): void {
-    this.adjustments.set(adjustments);
+  onAdjustmentChange({ key, on }: AdjustmentChange): void {
+    this.adjustments.update(adjustments => ({ ...adjustments, [key]: on }));
   }
 
   onEnvironmentSelected(card: CardData | undefined): void {
@@ -204,55 +251,75 @@ export class EncounterBuilder implements OnInit {
     this.description.set((event.target as HTMLTextAreaElement).value);
   }
 
+  canLeave(): boolean | Promise<boolean> {
+    if (!this.hasUnsavedChanges()) return true;
+    return new Promise(resolve => this.answerLeaving.set(resolve));
+  }
+
+  onLeavingAnswered(leave: boolean): void {
+    this.answerLeaving()?.(leave);
+    this.answerLeaving.set(null);
+  }
+
+  onBeforeUnload(event: BeforeUnloadEvent): void {
+    if (this.hasUnsavedChanges()) event.preventDefault();
+  }
+
   onSave(): void {
-    if (!this.name().trim()) return;
+    // The disabled button is not enough: two clicks can land before it redraws.
+    if (this.saving() || !this.name().trim()) return;
 
     this.saving.set(true);
-    this.saveError.set(false);
-    this.savedRecently.set(false);
+    this.onScreenAtFailure.set(null);
 
-    const payload = buildEncounterPayload({
-      name: this.name(),
-      description: this.description(),
-      partySize: this.partySize(),
-      adjustments: this.adjustments(),
-      environmentId: this.environmentId(),
-      roster: this.roster(),
-    });
+    const payload = this.payload();
+    const sent = this.onScreen();
     const id = this.encounterId();
-    const previousRoster = this.roster();
-    const previousEnvironment = this.selectedEnvironment();
     const request$ = id === null
       ? this.encounterService.createEncounter(payload)
-      : this.encounterService.updateEncounter(id, payload);
+      // The server reads a missing environment as "leave it alone", so removing one is said outright.
+      : this.encounterService.updateEncounter(id, { ...payload, clearEnvironment: payload.environmentId === undefined });
 
+    // The response is not copied back into the form: the GM may have typed more since sending. Nor is
+    // the request cancelled on leaving, so a save the GM asked for still arrives.
     request$
-      .pipe(catchError(() => { this.saveError.set(true); return of(null); }))
+      .pipe(catchError(() => of(null)))
       .subscribe(response => {
         this.saving.set(false);
-        if (!response) return;
-
-        this.applyEncounter(response, previousRoster, previousEnvironment);
-        if (id === null) {
-          this.router.navigate([encounterEditPath(response.id)], { replaceUrl: true });
-        } else {
-          this.savedRecently.set(true);
+        if (!response) {
+          this.onScreenAtFailure.set(this.onScreen());
+          return;
         }
+        this.encounterId.set(response.id);
+        this.onServer.set(sent);
+        this.onSaved(response.id);
       });
   }
 
-  private applyEncounter(
-    response: EncounterResponse,
-    previousRoster: EncounterRosterInstance[] = [],
-    previousEnvironment?: CardData,
-  ): void {
+  /**
+   * A new encounter takes its edit address once nothing is waiting to be saved, so the move asks
+   * nothing. The form stays as it is: see `EncounterBuilderPage`.
+   */
+  private onSaved(id: number): void {
+    if (this.destroyRef.destroyed || this.hasUnsavedChanges()) return;
+
+    if (this.answerLeaving()) {
+      // Nothing is left to lose, so go where the GM was heading.
+      this.onLeavingAnswered(true);
+    } else if (!this.route.snapshot.paramMap.has('id')) {
+      this.router.navigate([encounterEditPath(id)], { replaceUrl: true });
+    }
+  }
+
+  private applyEncounter(response: EncounterResponse): void {
     this.encounterId.set(response.id);
     this.name.set(response.name);
     this.description.set(response.description ?? '');
     this.partySize.set(response.partySize ?? DEFAULT_PARTY_SIZE);
     this.adjustments.set(fromApiAdjustments(response));
     this.environmentId.set(response.environmentId);
-    this.selectedEnvironment.set(mapResponseToEnvironmentCard(response, previousEnvironment));
-    this.roster.set(mapResponseToRosterInstances(response, previousRoster));
+    this.selectedEnvironment.set(mapResponseToEnvironmentCard(response));
+    this.roster.set(mapResponseToRosterInstances(response));
+    this.onServer.set(this.onScreen());
   }
 }

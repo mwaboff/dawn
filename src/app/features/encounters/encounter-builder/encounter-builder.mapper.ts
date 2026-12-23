@@ -12,12 +12,12 @@ import { EncounterRosterInstance } from './models/encounter-roster-instance.mode
 /** Bridges the meter's short-form calculator keys onto the API's `adjustmentX` boolean fields. */
 export function toApiAdjustments(local: BattlePointAdjustments): EncounterAdjustmentFlags {
   return {
-    adjustmentEasier: local.easier,
-    adjustmentTwoPlusSolos: local.twoPlusSolos,
-    adjustmentBonusDamage: local.bonusDamage,
-    adjustmentLowerTier: local.lowerTier,
-    adjustmentNoElites: local.noElites,
-    adjustmentHarder: local.harder,
+    adjustmentEasier: !!local.easier,
+    adjustmentTwoPlusSolos: !!local.twoPlusSolos,
+    adjustmentBonusDamage: !!local.bonusDamage,
+    adjustmentLowerTier: !!local.lowerTier,
+    adjustmentNoElites: !!local.noElites,
+    adjustmentHarder: !!local.harder,
   };
 }
 
@@ -44,7 +44,8 @@ export interface EncounterBuilderFormState {
 export function buildEncounterPayload(state: EncounterBuilderFormState): CreateEncounterRequest {
   return {
     name: state.name.trim(),
-    description: state.description.trim() || undefined,
+    // Sent even when empty: the server reads a missing description as "leave it alone".
+    description: state.description.trim(),
     environmentId: state.environmentId,
     partySize: state.partySize,
     ...toApiAdjustments(state.adjustments),
@@ -56,40 +57,22 @@ export function buildEncounterPayload(state: EncounterBuilderFormState): CreateE
   };
 }
 
-/**
- * The encounter's environment, for display in the roster. `response.environment` is only present
- * with `?expand=environment` (the initial load), never on a create/update response -- `previous`
- * backfills it by id in that case, the same way `mapResponseToRosterInstances` backfills
- * adversary details the response didn't expand.
- */
-export function mapResponseToEnvironmentCard(
-  response: EncounterResponse,
-  previous?: CardData,
-): CardData | undefined {
-  if (response.environmentId === undefined) return undefined;
-  if (response.environment) return mapEnvironmentToCardData(response.environment);
-  return previous?.id === response.environmentId ? previous : undefined;
+/** The loaded encounter's environment, for display in the roster. Needs `?expand=environment`. */
+export function mapResponseToEnvironmentCard(response: EncounterResponse): CardData | undefined {
+  return response.environment ? mapEnvironmentToCardData(response.environment) : undefined;
 }
 
 /**
- * Adopts server-canonical roster state after a load or a save. `previousRoster` backfills
- * `AdversaryData` for instances the response didn't expand (create/update responses don't carry
- * `?expand=adversaryDetails`) by matching on display order, which the roster keeps contiguous
- * with what was just sent. An instance neither the response nor `previousRoster` can supply
- * adversary data for is dropped rather than rendered broken.
+ * The loaded encounter's roster. Needs `?expand=adversaryDetails`: an instance without adversary
+ * data is dropped rather than rendered broken.
  */
-export function mapResponseToRosterInstances(
-  response: EncounterResponse,
-  previousRoster: EncounterRosterInstance[] = [],
-): EncounterRosterInstance[] {
+export function mapResponseToRosterInstances(response: EncounterResponse): EncounterRosterInstance[] {
   const sorted = response.adversaries.slice().sort((a, b) => a.displayOrder - b.displayOrder);
   const instances: EncounterRosterInstance[] = [];
 
-  sorted.forEach((entry, index) => {
-    const adversary = entry.adversary
-      ? mapAdversaryToAdversaryData(entry.adversary)
-      : previousRoster[index]?.adversary;
-    if (!adversary) return;
+  sorted.forEach(entry => {
+    if (!entry.adversary) return;
+    const adversary = mapAdversaryToAdversaryData(entry.adversary);
 
     instances.push({
       localId: String(entry.id),
