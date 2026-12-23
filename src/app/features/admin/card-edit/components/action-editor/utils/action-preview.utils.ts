@@ -10,6 +10,7 @@ import { titleCase } from '../../../../../../shared/utils/text.utils';
 import { ActionSheet, ActionSource, BenefitQuestion } from '../../../../../character-sheet-beta/models/card-action.model';
 import { isDamageRoll } from '../../../../../character-sheet-beta/utils/actions/action-steps.utils';
 import { actionGroups } from '../../../../../character-sheet-beta/utils/actions/action-buttons.utils';
+import { isBenefit } from '../../../../../character-sheet-beta/utils/actions/one-time-choice.utils';
 import { countsOnSheet } from '../../../../../character-sheet-beta/utils/actions/sheet-stats.utils';
 import { STAT_LABELS } from '../schema/step-schemas';
 
@@ -103,12 +104,10 @@ function diceNote(step: FeatureActionStepResponse): string {
 /** Said of a bonus that the sheet doesn't count, such as one to Gold. */
 const BY_HAND = 'Not on the sheet: players do this themselves';
 
-/** The sheet offers a one-time choice by option, and only steps that add a set number. */
+/** The sheet offers a one-time choice by option. */
 function benefitResult(step: FeatureActionStepResponse, action: AdminFeatureAction, { options }: BenefitQuestion): string {
   if (step.stepType !== 'MODIFY_STAT') return withoutButton(step);
-  if (step.modifier?.value === undefined || step.modifier.operation !== 'ADD') {
-    return 'Not offered: a one-time choice can only add a set number';
-  }
+  if (!isBenefit(step)) return 'Not offered: a one-time choice can only add a set number';
   const option = options.find(({ key }) => key === step.choiceOption);
   if (!option) return 'Not offered: under "Choice between steps", name the option it belongs to';
   const result = `To choose: ${option.text}`;
