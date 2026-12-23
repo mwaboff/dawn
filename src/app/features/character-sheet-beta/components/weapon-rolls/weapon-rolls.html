@@ -8,7 +8,7 @@
       (click)="roll(request)"
       (rollOptionSelected)="roll(request, $event)"
     >{{ attackText() }}</button>
-    <app-modifier-indicator [stat]="attackModifier()" statLabel="Attack modifier" />
+    <app-modifier-indicator class="weapon-rolls__why" [stat]="attackModifier()" statLabel="Attack modifier" />
   </span>
 }
 @if (damage(); as request) {
@@ -19,7 +19,7 @@
       [attr.aria-label]="'Roll ' + weapon().name + ' damage, ' + weapon().damage"
       (click)="roll(request)"
     >{{ weapon().damage }}</button>
-    <app-modifier-indicator [stat]="damageModifier()" statLabel="Damage modifier" align="end" />
+    <app-modifier-indicator class="weapon-rolls__why" [stat]="damageModifier()" statLabel="Damage modifier" align="end" />
   </span>
 } @else if (weapon().damage) {
   <span class="weapon-rolls__text">{{ weapon().damage }}</span>

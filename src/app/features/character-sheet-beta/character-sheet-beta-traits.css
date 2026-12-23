@@ -13,9 +13,9 @@
    rather than a child -- nesting it inside a real <button> would be invalid interactive-content
    nesting. It's positioned absolutely over the roll button, right after the number it explains, as
    on the rest of the sheet. That small spot is the only part of the tile that doesn't trigger a
-   roll. The button must stay unpositioned, or it covers the indicator. A z-index here instead would
+   roll, so it doesn't reach over the number. The button must stay unpositioned, or it covers the indicator. A z-index here instead would
    trap the open box under the next tile's indicator. */
-.trait-badge__indicator { position: absolute; top: calc(var(--space-3) + 1.8rem); left: calc(50% + .85rem); font-size: .8rem; line-height: 1; --mod-indicator-reach: 5px; }
+.trait-badge__indicator { position: absolute; top: calc(var(--space-3) + 1.8rem); left: calc(50% + .85rem); font-size: .8rem; line-height: 1; --mod-indicator-area: -5px -10px -5px 0; }
 /* Border is `--color-accent-a75`, not the fainter `--cb`/`--color-secondary-border` used elsewhere
    in this file for decorative hairlines -- WCAG 1.4.11 needs 3:1 for a non-text UI boundary, and
    `--cb` (.2 alpha) measures ~1.46:1 against this background. `-a75` measures ~4.7-5:1, so the
