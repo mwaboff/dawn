@@ -651,6 +651,20 @@ describe('CharacterSheetBeta card actions', () => {
       expect(component.saveNotice()).toBeNull();
     });
 
+    it('lets the player look at the sheet after it failed, and starts over', () => {
+      open([limited], spent);
+      answer = () => throwError(() => new Error('fail'));
+      rest();
+
+      press('Check sheet');
+
+      expect(root().querySelector('app-rest-modal')).toBeNull();
+      expect(component.saveNotice()).toBeNull();
+      press('Rest');
+      expect(root().querySelector('app-rest-type-step')).not.toBeNull();
+      expect(root().querySelector('.rest-body__error')).toBeNull();
+    });
+
     it('says only in its own dialog that it got no answer', () => {
       open([limited], spent);
       answer = () => NEVER;
