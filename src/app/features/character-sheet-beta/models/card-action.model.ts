@@ -5,6 +5,7 @@ import {
 } from '../../../shared/models/feature-action-api.model';
 import { AdvantageState, RollModifier } from '../../../shared/models/dice-roller.model';
 import { WeaponTrait } from '../../../shared/models/weapon-api.model';
+import { SourcedModifier } from '../../character-sheet/utils/modifier-calculator.utils';
 import { UpdateCharacterSheetRequest } from '../../create-character/models/character-sheet-api.model';
 
 /** One feature's actions and what the character has saved for them. */
@@ -48,6 +49,9 @@ export interface ActionSheet {
   readonly loadoutDomains: readonly string[];
   readonly vaultDomains: readonly string[];
 }
+
+/** A bonus from a domain card, named after the feature that gives it. */
+export type CardBonus = SourcedModifier;
 
 export interface AttackTrait {
   /** "Longsword (Strength)", or only the trait when unarmed. */

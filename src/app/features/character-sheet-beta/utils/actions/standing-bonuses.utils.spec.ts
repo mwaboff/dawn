@@ -30,7 +30,7 @@ describe('fixedBonuses', () => {
 
   it.each([
     { name: 'advantage, which is not a number', only: passive({ ...evasion, target: 'ADVANTAGE' }) },
-    { name: 'a one-time choice, which changes the sheet itself', only: passive(evasion, { actionType: 'ONE_TIME_CHOICE' }) },
+    { name: 'a one-time choice, which has its own bonuses', only: passive(evasion, { actionType: 'ONE_TIME_CHOICE' }) },
     { name: 'a bonus for an ally', only: action([modify(evasion, { payer: 'ALLY' })], { actionType: 'PASSIVE' }) },
     {
       name: 'a bonus whose loadout condition is not met',
@@ -45,6 +45,8 @@ describe('fixedBonuses', () => {
 
     expect(fixedOf(only, {}, { stressMarked: 5 })).toEqual([]);
     expect(fixedOf(only, {}, { stressMarked: 6 })).toHaveLength(1);
+    // One more than there are slots, after a card that gave one is gone.
+    expect(fixedOf(only, {}, { stressMarked: 7 })).toHaveLength(1);
   });
 
   it.each([
@@ -60,17 +62,14 @@ describe('fixedBonuses', () => {
 
 describe('rollBonuses', () => {
   it('labels attack and damage bonuses with their card, and leaves out the rest', () => {
-    const cards = [
-      source(passive({ target: 'ATTACK_ROLL', operation: 'ADD', value: 2 }), { name: 'Keen Edge' }),
-      source(passive({ target: 'DAMAGE_ROLL', operation: 'ADD', value: 10 }), { name: 'Bonfire' }),
-      source(passive({ target: 'DAMAGE_ROLL', operation: 'ADD', valueSource: 'STRESS_MARKED' }), { name: 'Grit' }),
-      source(passive(evasion)),
-    ];
+    const bonus = (target: string, value: number, sourceName: string) =>
+      ({ target, operation: 'ADD' as const, value, sourceName });
 
-    expect(rollBonuses(cards, sheet())).toEqual({
-      attackBonuses: [{ label: 'Keen Edge', value: 2 }],
-      damageBonuses: [{ label: 'Bonfire', value: 10 }, { label: 'Grit', value: 2 }],
-    });
+    expect(rollBonuses([bonus('ATTACK_ROLL', 2, 'Keen Edge'), bonus('DAMAGE_ROLL', 10, 'Bonfire'), bonus('EVASION', 1, 'Mist')]))
+      .toEqual({
+        attackBonuses: [{ label: 'Keen Edge', value: 2 }],
+        damageBonuses: [{ label: 'Bonfire', value: 10 }],
+      });
   });
 });
 

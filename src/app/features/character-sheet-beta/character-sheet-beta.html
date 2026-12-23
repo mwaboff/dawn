@@ -178,6 +178,7 @@
           <app-resource-tracker
             [max]="sheet.hitPointMax.modified"
             [marked]="markedHp()"
+            [showExtraMarks]="true"
             label="HP"
             idPrefix="hp"
             (markedChange)="setResourceMarked('hp', $event)"
@@ -188,6 +189,7 @@
           <app-resource-tracker
             [max]="sheet.armorScore.modified"
             [marked]="markedArmor()"
+            [showExtraMarks]="!armorRestricted()"
             label="Armor"
             idPrefix="armor"
             (markedChange)="setResourceMarked('armor', $event)"
@@ -221,6 +223,7 @@
               <app-resource-tracker
                 [max]="sheet.stressMax.modified"
                 [marked]="markedStress()"
+                [showExtraMarks]="true"
                 variant="stress"
                 ariaLabel="Stress"
                 idPrefix="stress"
@@ -306,19 +309,7 @@
                 <span class="equipment-card__badge">Primary</span>
               </div>
               <div class="equipment-card__stats">
-                @if (primaryWeaponDamageRequest(); as primaryDamageRequest) {
-                  <button
-                    type="button"
-                    class="equip-stat equip-stat--roll"
-                    [attr.aria-label]="'Roll ' + sheet.activePrimaryWeapon.name + ' damage, ' + sheet.activePrimaryWeapon.damage"
-                    (click)="onRollWeaponDamage(primaryDamageRequest)"
-                  >{{ sheet.activePrimaryWeapon.damage }}</button>
-                } @else if (sheet.activePrimaryWeapon.damage) {
-                  <span class="equip-stat">{{ sheet.activePrimaryWeapon.damage }}</span>
-                }
-                @if (sheet.activePrimaryWeapon.trait) {
-                  <span class="equip-stat">{{ sheet.activePrimaryWeapon.trait }}</span>
-                }
+                <app-weapon-rolls [weapon]="sheet.activePrimaryWeapon" [sheet]="actionSheet()!" />
                 @if (sheet.activePrimaryWeapon.range) {
                   <span class="equip-stat">{{ sheet.activePrimaryWeapon.range }}</span>
                 }
@@ -387,19 +378,7 @@
                 <span class="equipment-card__badge">Secondary</span>
               </div>
               <div class="equipment-card__stats">
-                @if (secondaryWeaponDamageRequest(); as secondaryDamageRequest) {
-                  <button
-                    type="button"
-                    class="equip-stat equip-stat--roll"
-                    [attr.aria-label]="'Roll ' + sheet.activeSecondaryWeapon.name + ' damage, ' + sheet.activeSecondaryWeapon.damage"
-                    (click)="onRollWeaponDamage(secondaryDamageRequest)"
-                  >{{ sheet.activeSecondaryWeapon.damage }}</button>
-                } @else if (sheet.activeSecondaryWeapon.damage) {
-                  <span class="equip-stat">{{ sheet.activeSecondaryWeapon.damage }}</span>
-                }
-                @if (sheet.activeSecondaryWeapon.trait) {
-                  <span class="equip-stat">{{ sheet.activeSecondaryWeapon.trait }}</span>
-                }
+                <app-weapon-rolls [weapon]="sheet.activeSecondaryWeapon" [sheet]="actionSheet()!" />
                 @if (sheet.activeSecondaryWeapon.range) {
                   <span class="equip-stat">{{ sheet.activeSecondaryWeapon.range }}</span>
                 }

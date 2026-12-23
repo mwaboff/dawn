@@ -1,15 +1,9 @@
 import { WeaponTrait } from '../../../../shared/models/weapon-api.model';
+import { CharacterSheetResponse } from '../../../create-character/models/character-sheet-api.model';
 import { CharacterSheetView, DomainCardSummary } from '../../../character-sheet/models/character-sheet-view.model';
 import { highestSpellcastTrait } from '../../../character-sheet/utils/spellcast-trait.utils';
-import { RestStateSources } from '../../components/rest/utils/rest-state.mapper';
-import { ActionSheet, ActionSource, AttackTrait } from '../../models/card-action.model';
+import { ActionSheet, ActionSource, AttackTrait, CardBonus } from '../../models/card-action.model';
 import { rollBonuses } from './standing-bonuses.utils';
-
-/** The live values, so a pip toggled a moment ago counts. */
-export type ActionSheetSources = Pick<
-  RestStateSources,
-  'view' | 'raw' | 'hitPointMarked' | 'stressMarked' | 'armorMarked' | 'hopeHeld' | 'hopeCap'
->;
 
 /** An attack without a weapon uses Strength or Finesse. */
 const UNARMED: readonly AttackTrait[] = [
@@ -17,30 +11,32 @@ const UNARMED: readonly AttackTrait[] = [
   { label: 'Finesse', trait: 'FINESSE' },
 ];
 
-/** Null until the sheet has loaded. */
-export function toActionSheet(sources: ActionSheetSources): ActionSheet | null {
-  const { view, raw } = sources;
-  if (!view || !raw) return null;
-  const sheet: ActionSheet = {
-    hopeMarked: sources.hopeHeld,
-    hopeMax: sources.hopeCap,
-    stressMarked: sources.stressMarked,
+/** @param bonuses the ones `view` was made with, for the rolls */
+export function toActionSheet(
+  raw: CharacterSheetResponse,
+  view: CharacterSheetView,
+  bonuses: readonly CardBonus[],
+): ActionSheet {
+  const hopeMax = view.hopeMax.modified + (raw.companionGrantedHopeSlots ?? 0);
+  return {
+    // Losing a companion can leave more Hope saved than fits.
+    hopeMarked: Math.min(view.hopeMarked, hopeMax),
+    hopeMax,
+    stressMarked: view.stressMarked,
     stressMax: view.stressMax.modified,
-    hitPointMarked: sources.hitPointMarked,
+    hitPointMarked: view.hitPointMarked,
     hitPointMax: view.hitPointMax.modified,
-    armorMarked: sources.armorMarked,
+    armorMarked: view.armorMarked,
     armorMax: view.armorScore.modified,
     armorEquipped: view.activeArmor !== null,
     proficiency: view.proficiency.modified,
     traits: traitValues(view),
     spellcastTrait: highestSpellcastTrait(raw, view),
     attackTraits: attackTraits(view),
-    attackBonuses: [],
-    damageBonuses: [],
+    ...rollBonuses(bonuses),
     loadoutDomains: domainsOf(view.equippedDomainCards),
     vaultDomains: domainsOf(view.vaultDomainCards),
   };
-  return { ...sheet, ...rollBonuses(view.equippedDomainCards.flatMap(card => toActionSources(card)), sheet) };
 }
 
 function traitValues(view: CharacterSheetView): Record<WeaponTrait, number> {

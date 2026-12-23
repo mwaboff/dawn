@@ -16,7 +16,7 @@ import { InventoryEditEvent } from '../character-sheet/components/inventory-sect
 import { ItemCreatedEvent, ItemFormModal } from '../character-sheet/components/item-form-modal/item-form-modal';
 import { InventorySectionBeta } from './components/inventory-section-beta/inventory-section-beta';
 import { ItemKind } from '../../shared/utils/item-routes.utils';
-import { UpdateCharacterSheetRequest } from '../create-character/models/character-sheet-api.model';
+import { CharacterSheetResponse, UpdateCharacterSheetRequest } from '../create-character/models/character-sheet-api.model';
 import { ModifierIndicator } from '../character-sheet/components/modifier-indicator/modifier-indicator';
 import { RestrictedCardPlaceholder } from '../character-sheet/components/restricted-card-placeholder/restricted-card-placeholder';
 import { PrayerDiceTracker } from '../character-sheet/components/prayer-dice-tracker/prayer-dice-tracker';
@@ -25,9 +25,9 @@ import { DiceRoller } from '../../shared/components/dice-roller/dice-roller';
 import { CollapsibleCardGroup } from './components/collapsible-card-group/collapsible-card-group';
 import { DiceRollerService } from '../../core/services/dice-roller.service';
 import { RollOptionsDirective, RollOption } from '../../shared/components/roll-options/roll-options.directive';
-import { buildTraitRollRequest, buildWeaponDamageRollRequest } from '../character-sheet/utils/roll-request.utils';
-import { TraitDisplay } from '../character-sheet/models/character-sheet-view.model';
-import { RollRequest } from '../../shared/models/dice-roller.model';
+import { mapToCharacterSheetView } from '../character-sheet/utils/character-sheet-view.mapper';
+import { buildTraitRollRequest } from '../character-sheet/utils/roll-request.utils';
+import { CharacterSheetView, TraitDisplay } from '../character-sheet/models/character-sheet-view.model';
 import {
   ancestryCardToEntity,
   classCardToEntity,
@@ -38,11 +38,13 @@ import {
 import { orderClassGroupCards } from './utils/card-group-order.utils';
 import { FeatureActions } from './components/feature-actions/feature-actions';
 import { PressQuestion } from './components/press-question/press-question';
+import { WeaponRolls } from './components/weapon-rolls/weapon-rolls';
 import { ActionPress, ActionSource, SheetUpdate } from './models/card-action.model';
 import { hasControls } from './utils/actions/action-buttons.utils';
 import { openQuestion, pressUpdate, rollRequest } from './utils/actions/action-press.utils';
 import { vaultUpdate } from './utils/actions/action-breaks.utils';
 import { shownValues } from './utils/actions/action-state.utils';
+import { cardBonuses } from './utils/actions/card-bonuses.utils';
 import { LastAmounts, sourceKey, toActionSheet, toActionSources } from './utils/actions/action-sheet.mapper';
 import { newValuesText } from './utils/actions/action-text.utils';
 import { SaveQueue } from './utils/save-queue';
@@ -70,15 +72,14 @@ interface EquippedCardEntry extends DomainCardEntry {
 
 /**
  * Beta rendering of {@link CharacterSheet}: same inherited data loading, save pipelines, equip
- * constraints and handlers, with a new template and stylesheet. Only this sheet has rests and
- * buttons on domain cards.
+ * constraints and handlers, with a new template and stylesheet. Only this sheet has rests, buttons
+ * on domain cards, and the bonuses those cards give.
  *
  * The six hand-inlined `expandable-card` blocks become four collapsible `EntityCard` grids -- class
  * and subclass share a group, as do ancestry and community; the four Hope & Fear panels swap for their beta siblings;
  * the inventory manager and the Equipped Armor panel stay classic, deferred to a later rework.
- * Equipped Weapons keeps its classic card markup too, except the damage stat, which is now a
- * click-to-roll button (see `onRollTrait`/`onRollWeaponDamage` below) -- attack rolls and
- * inventory/catalogue weapon rows are still deferred.
+ * Equipped Weapons keeps its classic card markup too, except the damage and trait, which are
+ * buttons that roll (see `WeaponRolls`) -- inventory/catalogue weapon rows are still deferred.
  */
 @Component({
   selector: 'app-character-sheet-beta',
@@ -120,6 +121,7 @@ interface EquippedCardEntry extends DomainCardEntry {
     RestrictedCardPlaceholder,
     LockIcon,
     PrayerDiceTracker,
+    WeaponRolls,
   ],
 })
 export class CharacterSheetBeta extends CharacterSheet {
@@ -162,23 +164,14 @@ export class CharacterSheetBeta extends CharacterSheet {
     (this.characterSheet()?.vaultDomainCards ?? []).map(card => ({ cardId: card.id, card: domainCardToEntity(card) })),
   );
 
-  /**
-   * Null hides the damage-roll affordance instead of wiring up a roll that would do nothing --
-   * see `buildWeaponDamageRollRequest` for the cases that return null (no damage data, an
-   * unparseable `diceType`, or a resolved dice count of zero). Two dedicated `computed()`s rather
-   * than a per-weapon method, since only these two weapon slots ever feed a roll button here
-   * (inventory/catalogue weapon rows are out of scope this phase -- see the class doc comment).
-   */
-  readonly primaryWeaponDamageRequest = computed<RollRequest | null>(() => {
-    const sheet = this.characterSheet();
-    const weapon = sheet?.activePrimaryWeapon;
-    return weapon ? buildWeaponDamageRollRequest(weapon, sheet!.proficiency.modified) : null;
+  private readonly cardBonuses = computed(() => {
+    const raw = this.rawSheet();
+    return raw ? cardBonuses(raw) : [];
   });
-  readonly secondaryWeaponDamageRequest = computed<RollRequest | null>(() => {
-    const sheet = this.characterSheet();
-    const weapon = sheet?.activeSecondaryWeapon;
-    return weapon ? buildWeaponDamageRollRequest(weapon, sheet!.proficiency.modified) : null;
-  });
+
+  protected override toView(raw: CharacterSheetResponse): CharacterSheetView {
+    return mapToCharacterSheetView(raw, this.cardBonuses());
+  }
 
   /**
    * What the item dialog is doing: building a new item of `kind`, or editing the existing `itemId`.
@@ -221,15 +214,6 @@ export class CharacterSheetBeta extends CharacterSheet {
   }
 
   /**
-   * The template only ever renders a damage-roll button once `primaryWeaponDamageRequest`/
-   * `secondaryWeaponDamageRequest` has already returned non-null (see `character-sheet-beta.html`),
-   * so the request is built once there and handed back here rather than rebuilt a second time.
-   */
-  onRollWeaponDamage(request: RollRequest): void {
-    this.diceRoller.externalTrigger(request);
-  }
-
-  /**
    * An edit changes the catalogue item, not the inventory entry pointing at it, so there is nothing
    * to send -- the sheet just has to re-read what it now says.
    */
@@ -255,22 +239,18 @@ export class CharacterSheetBeta extends CharacterSheet {
   }));
 
   /**
-   * What the rest and the card buttons start from. Read from the optimistic computeds rather than
-   * the raw response, so a pip toggled within the last 800ms counts.
+   * What the rest starts from. Read from the optimistic computeds rather than the raw response, so a
+   * pip toggled within the last 800ms counts.
    */
-  private readonly liveValues = computed(() => ({
-    view: this.characterSheet(),
-    raw: this.rawSheet(),
-    hitPointMarked: this.markedHp(),
-    stressMarked: this.markedStress(),
-    armorMarked: this.markedArmor(),
-    hopeHeld: this.markedHope(),
-    hopeCap: (this.characterSheet()?.hopeMax.modified ?? 0) + this.companionGrantedHopeSlots(),
-  }));
-
   readonly restState = computed(() =>
     toRestCharacterState({
-      ...this.liveValues(),
+      view: this.characterSheet(),
+      raw: this.rawSheet(),
+      hitPointMarked: this.markedHp(),
+      stressMarked: this.markedStress(),
+      armorMarked: this.markedArmor(),
+      hopeHeld: this.markedHope(),
+      hopeCap: (this.characterSheet()?.hopeMax.modified ?? 0) + this.companionGrantedHopeSlots(),
       focusHeld: this.markedFocus(),
       focusMax: this.focusMax(),
       favor: this.currentFavor(),
@@ -278,7 +258,12 @@ export class CharacterSheetBeta extends CharacterSheet {
     }),
   );
 
-  readonly actionSheet = computed(() => toActionSheet(this.liveValues()));
+  /** What the card buttons start from. */
+  readonly actionSheet = computed(() => {
+    const raw = this.rawSheet();
+    const view = this.characterSheet();
+    return raw && view ? toActionSheet(raw, view, this.cardBonuses()) : null;
+  });
 
   /** A press that is waiting for an answer. Drives the dialog beside the cards. */
   readonly askedPress = signal<ActionPress | null>(null);

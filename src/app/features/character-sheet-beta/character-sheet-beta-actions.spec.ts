@@ -12,7 +12,7 @@ import { CompanionService } from '../../shared/services/companion.service';
 import { TransformationCardService } from '../../shared/services/transformation-card.service';
 import { CharacterSheetResponse } from '../create-character/models/character-sheet-api.model';
 import { CharacterSheetBeta } from './character-sheet-beta';
-import { action, clear, damage, gain, roll, saved, spend } from './utils/actions/testing/action-fixtures';
+import { action, clear, damage, gain, modify, roll, saved, spend } from './utils/actions/testing/action-fixtures';
 
 /** How the sheet carries out what the buttons on its cards say. What they say is up to the rules' own specs. */
 describe('CharacterSheetBeta card actions', () => {
@@ -129,6 +129,8 @@ describe('CharacterSheetBeta card actions', () => {
 
   it('shows no controls on vaulted cards', () => {
     open([action([spend('HOPE')])], { equippedDomainCardIds: [], vaultDomainCardIds: [7] });
+    root().querySelector<HTMLButtonElement>('.vault-section .card-group__toggle')!.click();
+    fixture.detectChanges();
 
     expect(root().querySelector('app-feature-actions')).toBeNull();
   });
@@ -141,6 +143,43 @@ describe('CharacterSheetBeta card actions', () => {
     const features = [{ name: 'Raise', description: '', actions: [action([spend('HOPE')])] }, { name: 'Lore', description: '' }];
     open([], { domainCards: [{ id: 7, name: 'Lantern Wall', features }] });
     expect(root().querySelector('.feature-actions__name')?.textContent).toBe('Raise');
+  });
+
+  describe('bonuses', () => {
+    const stat = (label: string) => Array.from(root().querySelectorAll('.shield'))
+      .find(({ textContent }) => textContent?.includes(label))!.querySelector('.shield__value')!.textContent;
+    const passive = (target: string, valueSource: 'STRESS_MARKED') =>
+      action([modify({ target, operation: 'ADD', valueSource })], { actionType: 'PASSIVE' });
+
+    it('changes a stat when an effect is switched on, and back when it is switched off', () => {
+      open([action([modify({ target: 'EVASION', operation: 'ADD', value: 2 })], { actionType: 'TOGGLE' })], { evasion: 10 });
+      expect(stat('Evasion')).toBe('10');
+
+      press('Active');
+      expect(stat('Evasion')).toBe('12');
+
+      press('Active');
+      expect(stat('Evasion')).toBe('10');
+    });
+
+    it('follows Stress as it is marked, before it is saved', () => {
+      open([passive('EVASION', 'STRESS_MARKED')], { evasion: 10 });
+      expect(stat('Evasion')).toBe('12');
+
+      component.setResourceMarked('stress', 5);
+      fixture.detectChanges();
+
+      expect(stat('Evasion')).toBe('15');
+    });
+
+    it('goes away when the card moves to the vault', () => {
+      open([passive('EVASION', 'STRESS_MARKED')], { evasion: 10 });
+
+      component.onVaultCard(7);
+      fixture.detectChanges();
+
+      expect(stat('Evasion')).toBe('10');
+    });
   });
 
   describe('rolls', () => {

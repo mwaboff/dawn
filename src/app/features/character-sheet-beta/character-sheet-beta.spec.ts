@@ -600,35 +600,13 @@ describe('CharacterSheetBeta', () => {
       },
     };
 
-    it('rolls proficiency-many damage dice with the flat modifier added once when the weapon damage chip is clicked', () => {
+    it('gives the equipped weapon’s rolls the character’s Proficiency', () => {
       createComponent(of({ ...mockResponse, proficiency: 3, inventoryWeapons: [weaponWithDamage] }));
-      const service = TestBed.inject(DiceRollerService);
-      const spy = vi.spyOn(service, 'externalTrigger');
+      const spy = vi.spyOn(TestBed.inject(DiceRollerService), 'externalTrigger');
 
-      (fixture.nativeElement.querySelector('.equip-stat--roll') as HTMLButtonElement).click();
+      (fixture.nativeElement.querySelector('app-weapon-rolls button') as HTMLButtonElement).click();
 
-      expect(spy).toHaveBeenCalledWith({
-        dice: [{ type: 'd8', count: 3 }],
-        includeDuality: false,
-        modifiers: [{ label: 'Longsword', value: 3 }],
-        autoRoll: true,
-        label: 'Longsword Damage',
-      });
-    });
-
-    it('hides the roll button and shows plain text for a weapon whose damage does not resolve to a known dice type', () => {
-      const unrollableWeapon = {
-        ...weaponWithDamage,
-        weapon: {
-          ...weaponWithDamage.weapon,
-          damage: { diceCount: 1, diceType: 'not-a-die', modifier: 0, damageType: 'PHYSICAL', notation: '' },
-        },
-      };
-      createComponent(of({ ...mockResponse, inventoryWeapons: [unrollableWeapon] }));
-
-      expect(fixture.nativeElement.querySelector('.equip-stat--roll')).toBeNull();
-      const stats = fixture.nativeElement.querySelector('.equipment-card__stats') as HTMLElement;
-      expect(stats.textContent).toContain('Phy');
+      expect(spy).toHaveBeenCalledWith(expect.objectContaining({ dice: [{ type: 'd8', count: 3 }], label: 'Longsword Damage' }));
     });
   });
 
