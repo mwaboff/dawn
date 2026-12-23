@@ -139,8 +139,4 @@
   .amount-picker__numbers {
     grid-template-columns: repeat(var(--columns-narrow), minmax(0, 1fr));
   }
-
-  .amount-picker__actions .dialog-btn {
-    padding-inline: var(--space-4);
-  }
 }

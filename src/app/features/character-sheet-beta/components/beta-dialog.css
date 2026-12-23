@@ -4,3 +4,8 @@
 :host { font-family: var(--font-body); }
 
 .dialog-btn { min-height: 2.75rem; }
+
+/* Room for two long labels beside each other, such as "Check sheet" and "Take the rest". */
+@media (max-width: 480px) {
+  .dialog-btn { padding-inline: var(--space-4); }
+}
