@@ -1,0 +1,17 @@
+@let blocked = button().blocked;
+<app-reason-tip #tip [text]="blocked">
+  <button
+    type="button"
+    class="action-chip"
+    [appRollOptions]="button().allowsAdvantage && !blocked"
+    [attr.aria-disabled]="blocked ? true : null"
+    [attr.aria-describedby]="tip.describedBy()"
+    (click)="press()"
+    (rollOptionSelected)="press($event)"
+  >
+    @if (die(); as type) {
+      <app-die-shape class="action-chip__die" [type]="type" [value]="null" />
+    }
+    {{ button().text }}
+  </button>
+</app-reason-tip>

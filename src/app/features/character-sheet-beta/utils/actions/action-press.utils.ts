@@ -1,12 +1,15 @@
 import { FeatureActionResponse, FeatureActionStepResponse } from '../../../../shared/models/feature-action-api.model';
-import { RollModifier, RollRequest } from '../../../../shared/models/dice-roller.model';
+import { DiceType, RollModifier, RollRequest } from '../../../../shared/models/dice-roller.model';
 import { titleCase } from '../../../../shared/utils/text.utils';
 import {
   ActionButton,
+  ActionPress,
   ActionSheet,
   ActionSource,
   ActionSwitch,
+  AttackTrait,
   PressChoice,
+  PressQuestionKind,
   SheetUpdate,
 } from '../../models/card-action.model';
 import {
@@ -21,7 +24,22 @@ import {
   leastAmount,
 } from './action-steps.utils';
 import { savedState, stateUpdate, tokensUpdate } from './action-state.utils';
+import { benefitsUpdate } from './one-time-choice.utils';
 import { PoolLevels, levelsOf, pay, restore } from './pool.utils';
+
+/** What to ask before the press is carried out, or null when everything is answered. */
+export function openQuestion({ button, choice }: ActionPress): PressQuestionKind | null {
+  if (button.benefits && !choice.benefits) return 'benefits';
+  if (button.question && choice.amount === undefined) return 'amount';
+  if (!choice.attackTrait && rollDifferently(button.attackTraits)) return 'attack';
+  if (button.needsHitPoint && !choice.hitPointAllowed) return 'hitPoint';
+  return null;
+}
+
+function rollDifferently([first, ...others]: readonly AttackTrait[]): boolean {
+  const total = ({ bonuses }: AttackTrait) => bonuses.reduce((sum, { value }) => sum + value, 0);
+  return others.some(other => other.trait !== first.trait || total(other) !== total(first));
+}
 
 /** What pressing the button rolls, or null when it rolls nothing. */
 export function rollRequest(
@@ -47,20 +65,28 @@ export function rollRequest(
   return rolled ? diceRollRequest(rolled, amountOf(rolled, button, source, sheet, choice), source, sheet) : null;
 }
 
+/** The die to picture on the button, or null when it rolls nothing. */
+export function dieRolled(button: ActionButton, source: ActionSource, sheet: ActionSheet): DiceType | null {
+  const request = rollRequest(button, source, sheet);
+  if (!request) return null;
+  return request.includeDuality ? 'd12' : request.dice[0].type;
+}
+
 function dualityRollRequest(
   { steps: [step], attackTraits }: ActionButton,
   source: ActionSource,
   sheet: ActionSheet,
   choice: PressChoice,
 ): RollRequest {
-  const trait = step.rollType === 'ATTACK' ? (choice.trait ?? attackTraits[0]?.trait) : step.trait;
+  const attack = choice.attackTrait ?? attackTraits[0];
+  const trait = attack?.trait ?? step.trait;
   const modifier: RollModifier = trait
     ? { label: titleCase(trait), value: sheet.traits[trait] }
     : { label: 'Spellcast', value: sheet.spellcastTrait ?? 0 };
   return {
     dice: [],
     includeDuality: true,
-    modifiers: [modifier, ...(isAttackRoll(step, source) ? sheet.attackBonuses : [])],
+    modifiers: [modifier, ...(attack?.bonuses ?? []), ...(isAttackRoll(step, source) ? sheet.attackBonuses : [])],
     advantage: choice.advantage,
     reaction: step.rollType === 'REACTION',
     autoRoll: true,
@@ -103,6 +129,8 @@ export function pressUpdate(
   sheet: ActionSheet,
   choice: PressChoice = {},
 ): SheetUpdate {
+  if (choice.benefits) return benefitsUpdate(button.action, source, choice.benefits);
+
   const before = levelsOf(source, sheet);
   const after = button.steps.filter(isResourceStep).reduce((levels, step) => {
     const amount = amountOf(step, button, source, sheet, choice);
@@ -114,7 +142,7 @@ export function pressUpdate(
   };
 }
 
-/** What flipping the "Active" switch changes. */
+/** What flipping an effect's On/Off switch changes. */
 export function switchUpdate(
   action: FeatureActionResponse,
   { marksUse }: ActionSwitch,

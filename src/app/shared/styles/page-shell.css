@@ -145,3 +145,10 @@
   margin-bottom: var(--space-10);
   border-bottom: none;
 }
+
+/* Keeps whatever the keyboard reaches in the admin card editor clear of the navbar and of the toolbar
+   pinned under it, which is two lines tall on a phone. On the page itself, because browsers ignore
+   `scroll-margin` on a control that already counts as on screen. */
+html:has(.card-edit-toolbar) {
+  scroll-padding-top: calc(var(--nav-height) + 5.5rem);
+}

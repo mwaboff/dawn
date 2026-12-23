@@ -1,7 +1,7 @@
 import { FeatureActionStepResponse } from '../../../../shared/models/feature-action-api.model';
 import { ActionSheet, ActionSource, AmountQuestion } from '../../models/card-action.model';
 import { ButtonSteps, amountMeaning, isPayment, isResourceStep, leastAmount } from './action-steps.utils';
-import { availableText, chosenText } from './action-text.utils';
+import { availableText, confirmText } from './action-text.utils';
 import { AmountMeaning } from './amount-text.utils';
 import { countDomain } from './loadout.utils';
 import { isHeld, levelsOf, payable, restorable } from './pool.utils';
@@ -23,7 +23,7 @@ export function amountQuestion(steps: ButtonSteps, source: ActionSource, sheet: 
     max,
     suggested: Math.min(max, Math.max(min, value ?? min)),
     available: availableText(step, meaning, value, amountHeld(step, source, sheet)),
-    confirmLabel: amount => chosenText(steps, amount),
+    confirmLabel: amount => confirmText(steps, amount),
   };
 }
 

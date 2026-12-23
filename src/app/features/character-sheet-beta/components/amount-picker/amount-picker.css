@@ -129,10 +129,6 @@
   justify-content: flex-end;
 }
 
-.amount-picker__actions .dialog-btn {
-  min-height: 2.75rem;
-}
-
 /* Fills the row, so the buttons hold still while the number in the label changes. */
 .amount-picker__confirm {
   flex: 1;
@@ -142,9 +138,5 @@
 @media (max-width: 480px) {
   .amount-picker__numbers {
     grid-template-columns: repeat(var(--columns-narrow), minmax(0, 1fr));
-  }
-
-  .amount-picker__actions .dialog-btn {
-    padding-inline: var(--space-4);
   }
 }

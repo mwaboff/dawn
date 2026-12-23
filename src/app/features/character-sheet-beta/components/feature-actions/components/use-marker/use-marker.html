@@ -1,0 +1,13 @@
+@for (use of numbers(); track use) {
+  <input
+    #box
+    type="checkbox"
+    class="use-marker__box"
+    [id]="id + '-' + use"
+    [checked]="use <= uses().used"
+    [attr.aria-label]="nameOf(use)"
+    (change)="usedChange.emit(box.checked ? use : use - 1)"
+  />
+}
+<!-- With a single use, pressing the words marks it too. -->
+<label class="use-marker__label" [attr.for]="uses().max === 1 ? id + '-1' : null">{{ uses().label }}</label>

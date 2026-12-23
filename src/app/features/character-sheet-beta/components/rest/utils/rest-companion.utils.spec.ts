@@ -24,6 +24,7 @@ const BASE_STATE: RestCharacterState = {
   instinct: 3,
   wolfFormActive: false,
   companions: [],
+  cards: [],
 };
 
 function companion(overrides: Partial<RestCompanionState> = {}): RestCompanionState {

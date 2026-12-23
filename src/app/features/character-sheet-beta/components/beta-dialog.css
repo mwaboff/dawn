@@ -1,0 +1,11 @@
+/* Shared by the beta sheet's dialogs via `styleUrls`, so that they can't drift apart. */
+
+/* The sheet sets its display face on everything inside it. Dialogs read as text. */
+:host { font-family: var(--font-body); }
+
+.dialog-btn { min-height: 2.75rem; }
+
+/* Room for two long labels beside each other, such as "Check sheet" and "Take the rest". */
+@media (max-width: 480px) {
+  .dialog-btn { padding-inline: var(--space-4); }
+}

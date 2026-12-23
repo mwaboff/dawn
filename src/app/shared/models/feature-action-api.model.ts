@@ -23,9 +23,6 @@ export type FeatureStepType =
   | 'MODIFY_STAT'
   | 'NARRATIVE'
   | 'SUMMON'
-  | 'GRANT_SPOTLIGHT'
-  | 'PLAYER_CHOICE'
-  | 'CRAFT'
   | 'NEGATE_EFFECT'
   | 'RECLASSIFY_OUTCOME';
 
@@ -58,12 +55,6 @@ export interface StepModifierResponse {
   condition?: StepModifierConditionResponse;
 }
 
-export interface StepMaterialResponse {
-  resource?: string;
-  amount: number;
-  text?: string;
-}
-
 export interface FeatureActionStepResponse {
   /** Changes on every admin edit or import, so never save it. The action's ID is stable. */
   id: number;
@@ -79,7 +70,6 @@ export interface FeatureActionStepResponse {
   trait?: WeaponTrait;
   difficulty?: number;
   damage?: StepDamageResponse;
-  damageScale?: 'FULL' | 'HALF';
   aggregation?: 'SUM' | 'MAX';
   conditionApplied?: string;
   isTemporary?: boolean;
@@ -91,7 +81,6 @@ export interface FeatureActionStepResponse {
   choicePicks?: number;
   choicePicksExpression?: string;
   choiceAllowRepeats?: boolean;
-  materials?: StepMaterialResponse[];
 }
 
 export interface FeatureActionResponse {
@@ -100,7 +89,6 @@ export interface FeatureActionResponse {
   label?: string;
   resetCadence?: ResetCadence;
   usesMax?: number;
-  usesMaxExpression?: string;
   /** Set when only that outcome of the roll spends a use. */
   consumesUseOn?: 'SUCCESS' | 'FAILURE';
   /** The rest or new session that ends the effect and clears the tokens this action placed. */
@@ -112,20 +100,40 @@ export interface FeatureActionResponse {
   steps: FeatureActionStepResponse[];
 }
 
+/** A step as admins read and write it. Its ID is ignored when sent. */
+export interface AdminActionStep extends Omit<FeatureActionStepResponse, 'id'> {
+  id?: number;
+  text?: string;
+}
+
+/** An action as admins read and write it. Sent without an ID, it is added as a new one. */
+export interface AdminFeatureAction extends Omit<FeatureActionResponse, 'id' | 'synergyGate' | 'steps'> {
+  id?: number;
+  trigger?: string;
+  expiresOn?: string;
+  notes?: string;
+  synergyGate?: { domainId?: number; domain: string; minCount: number };
+  steps: AdminActionStep[];
+}
+
 /** What a character has saved for one action on one card. No entry means unused and off. */
 export interface FeatureActionState {
   cardId: number;
   actionId: number;
   used: number;
   active: boolean;
+  /** The `choiceOption` of each benefit picked in a one-time choice. */
+  chosenOptions?: string[];
+  /** The Experiences that a one-time choice raises. */
+  experienceIds?: number[];
 }
 
 /**
  * New values for one entry, not differences. `used` is only allowed on an action with a use limit,
- * and `active` only on a `TOGGLE`.
+ * `active` only on a `TOGGLE`, and the choice only on a `ONE_TIME_CHOICE`.
  */
 export type FeatureActionStateUpdate =
-  Pick<FeatureActionState, 'cardId' | 'actionId'> & Partial<Pick<FeatureActionState, 'used' | 'active'>>;
+  Pick<FeatureActionState, 'cardId' | 'actionId'> & Partial<Omit<FeatureActionState, 'cardId' | 'actionId'>>;
 
 /** The tokens on one card. No entry means none. */
 export interface CardTokens {

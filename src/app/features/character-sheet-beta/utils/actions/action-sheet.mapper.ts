@@ -1,46 +1,45 @@
 import { WeaponTrait } from '../../../../shared/models/weapon-api.model';
-import { CharacterSheetView, DomainCardSummary } from '../../../character-sheet/models/character-sheet-view.model';
+import { CharacterSheetResponse } from '../../../create-character/models/character-sheet-api.model';
+import { CharacterSheetView, DomainCardSummary, WeaponDisplay } from '../../../character-sheet/models/character-sheet-view.model';
+import { weaponAttackBonuses } from '../../../character-sheet/utils/roll-request.utils';
 import { highestSpellcastTrait } from '../../../character-sheet/utils/spellcast-trait.utils';
-import { RestStateSources } from '../../components/rest/utils/rest-state.mapper';
-import { ActionSheet, ActionSource, AttackTrait } from '../../models/card-action.model';
+import { ActionSheet, ActionSource, AttackTrait, CardBonus } from '../../models/card-action.model';
 import { rollBonuses } from './standing-bonuses.utils';
-
-/** The live values, so a pip toggled a moment ago counts. */
-export type ActionSheetSources = Pick<
-  RestStateSources,
-  'view' | 'raw' | 'hitPointMarked' | 'stressMarked' | 'armorMarked' | 'hopeHeld' | 'hopeCap'
->;
 
 /** An attack without a weapon uses Strength or Finesse. */
 const UNARMED: readonly AttackTrait[] = [
-  { label: 'Strength', trait: 'STRENGTH' },
-  { label: 'Finesse', trait: 'FINESSE' },
+  { label: 'Strength', trait: 'STRENGTH', bonuses: [] },
+  { label: 'Finesse', trait: 'FINESSE', bonuses: [] },
 ];
 
-/** Null until the sheet has loaded. */
-export function toActionSheet(sources: ActionSheetSources): ActionSheet | null {
-  const { view, raw } = sources;
-  if (!view || !raw) return null;
-  const sheet: ActionSheet = {
-    hopeMarked: sources.hopeHeld,
-    hopeMax: sources.hopeCap,
-    stressMarked: sources.stressMarked,
+/** @param bonuses the ones `view` was made with, for the rolls */
+export function toActionSheet(
+  raw: CharacterSheetResponse,
+  view: CharacterSheetView,
+  bonuses: readonly CardBonus[],
+): ActionSheet {
+  const hopeMax = view.hopeMax.modified + (raw.companionGrantedHopeSlots ?? 0);
+  return {
+    // Losing a companion can leave more Hope saved than fits.
+    hopeMarked: Math.min(view.hopeMarked, hopeMax),
+    hopeMax,
+    stressMarked: view.stressMarked,
     stressMax: view.stressMax.modified,
-    hitPointMarked: sources.hitPointMarked,
+    hitPointMarked: view.hitPointMarked,
     hitPointMax: view.hitPointMax.modified,
-    armorMarked: sources.armorMarked,
+    armorMarked: view.armorMarked,
     armorMax: view.armorScore.modified,
     armorEquipped: view.activeArmor !== null,
     proficiency: view.proficiency.modified,
     traits: traitValues(view),
     spellcastTrait: highestSpellcastTrait(raw, view),
-    attackTraits: attackTraits(view),
-    attackBonuses: [],
-    damageBonuses: [],
+    attackTraits: attackTraits([view.activePrimaryWeapon, view.activeSecondaryWeapon]),
+    primaryAttackTraits: attackTraits([view.activePrimaryWeapon]),
+    ...rollBonuses(bonuses),
     loadoutDomains: domainsOf(view.equippedDomainCards),
     vaultDomains: domainsOf(view.vaultDomainCards),
+    experiences: view.experiences,
   };
-  return { ...sheet, ...rollBonuses(view.equippedDomainCards.flatMap(toActionSources), sheet) };
 }
 
 function traitValues(view: CharacterSheetView): Record<WeaponTrait, number> {
@@ -48,12 +47,14 @@ function traitValues(view: CharacterSheetView): Record<WeaponTrait, number> {
   return Object.fromEntries(entries) as Record<WeaponTrait, number>;
 }
 
-function attackTraits(view: CharacterSheetView): readonly AttackTrait[] {
-  const armed = [view.activePrimaryWeapon, view.activeSecondaryWeapon]
-    .filter(weapon => !!weapon?.trait)
+function attackTraits(weapons: readonly (WeaponDisplay | null)[]): readonly AttackTrait[] {
+  const armed = weapons
+    .filter(weapon => weapon !== null)
+    .filter(({ trait }) => trait !== '')
     .map(weapon => ({
-      label: `${weapon!.name} (${weapon!.trait})`,
-      trait: weapon!.trait.toUpperCase() as WeaponTrait,
+      label: `${weapon.name} (${weapon.trait})`,
+      trait: weapon.trait.toUpperCase() as WeaponTrait,
+      bonuses: weaponAttackBonuses(weapon),
     }));
   return armed.length > 0 ? armed : UNARMED;
 }
@@ -62,13 +63,23 @@ function domainsOf(cards: readonly DomainCardSummary[]): string[] {
   return cards.flatMap(card => card.domainName ?? []);
 }
 
+/** The numbers the player last entered, by {@link sourceKey}. */
+export type LastAmounts = Readonly<Record<number, number>>;
+
+/** Tells the features on a sheet apart. Action IDs are unique, so the first one will do. */
+export function sourceKey({ actions }: Pick<ActionSource, 'actions'>): number {
+  return actions[0].id;
+}
+
 /** One source per feature that has actions, because each has its own name and text. */
-export function toActionSources(card: DomainCardSummary): ActionSource[] {
-  return card.features.filter(feature => feature.actions?.length).map(feature => ({
+export function toActionSources(card: DomainCardSummary, lastAmounts: LastAmounts = {}): ActionSource[] {
+  return card.features.flatMap(({ name, description, actions = [] }) => actions.length === 0 ? [] : [{
     cardId: card.id,
-    name: feature.name || card.name,
-    actions: feature.actions ?? [],
+    name: name || card.name,
+    description,
+    actions,
     states: card.actionStates ?? [],
     tokens: card.tokens ?? 0,
-  }));
+    lastAmount: lastAmounts[sourceKey({ actions })],
+  }]);
 }
