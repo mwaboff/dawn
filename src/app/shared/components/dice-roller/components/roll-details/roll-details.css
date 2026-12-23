@@ -1,0 +1,26 @@
+.note {
+  margin-top: 2px;
+  color: var(--i2);
+  font-family: var(--fb);
+  font-style: italic;
+  font-size: var(--text-base);
+}
+
+.dice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.die { width: 36px; }
+
+.modifier { color: var(--ink); font-family: var(--fb); font-weight: 700; }
+
+.die--highest {
+  --die-face: var(--ink);
+  --die-ink: var(--crit-color);
+  transform: scale(1.2);
+}

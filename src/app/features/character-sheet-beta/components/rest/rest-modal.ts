@@ -53,7 +53,7 @@ export type RestStep = 'type' | 'moves' | 'summary';
   selector: 'app-rest-modal',
   imports: [ModalShell, RestTypeStep, RestMovesStep, RestSummaryStep],
   templateUrl: './rest-modal.html',
-  styleUrl: './rest-modal.css',
+  styleUrls: ['../beta-dialog.css', './rest-modal.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class RestModal {

@@ -53,7 +53,7 @@
           <span class="shield__label">Evasion</span>
           <span class="shield__value-row">
             <span class="shield__value" [class.shield__value--modified]="sheet.evasion.hasModifier">{{ sheet.evasion.modified }}</span>
-            <app-modifier-indicator [stat]="sheet.evasion" statLabel="Evasion" />
+            <app-modifier-indicator [stat]="sheet.evasion" statLabel="Evasion" align="below" />
           </span>
         </div>
         <div class="shield">
@@ -65,7 +65,7 @@
               </span>
             } @else {
               <span class="shield__value" [class.shield__value--modified]="sheet.armorScore.hasModifier">{{ sheet.armorScore.modified }}</span>
-              <app-modifier-indicator [stat]="sheet.armorScore" statLabel="Armor score" />
+              <app-modifier-indicator [stat]="sheet.armorScore" statLabel="Armor score" align="below" />
             }
           </span>
         </div>
@@ -73,7 +73,7 @@
           <span class="shield__label">Prof</span>
           <span class="shield__value-row">
             <span class="shield__value" [class.shield__value--modified]="sheet.proficiency.hasModifier">{{ sheet.proficiency.modified }}</span>
-            <app-modifier-indicator [stat]="sheet.proficiency" statLabel="Proficiency" />
+            <app-modifier-indicator [stat]="sheet.proficiency" statLabel="Proficiency" align="below-end" />
           </span>
         </div>
         @if (showBrawlerResources()) {
@@ -94,15 +94,20 @@
         }
       </div>
         @if (isOwner()) {
-          <app-rest-control
-            [state]="restState()"
-            [access]="restAccess()"
-            [processing]="hfActionInFlight()"
-            [applyResult]="restApply()"
-            [companionSaveFailed]="restCompanionSaveFailed()"
-            (submitted)="onRestSubmitted($event)"
-            (closed)="restApply.set(null)"
-          />
+          <div class="sheet-header__breaks">
+            @if (showCardActions()) {
+              <button type="button" class="new-session-btn" appSinglePress (click)="newSessionStatus.set('asking')">New session</button>
+            }
+            <app-rest-control
+              [state]="restState()"
+              [access]="restAccess()"
+              [processing]="hfActionInFlight()"
+              [applyResult]="restApply()"
+              [companionSaveFailed]="restCompanionSaveFailed()"
+              (submitted)="onRestSubmitted($event)"
+              (closed)="restApply.set(null)"
+            />
+          </div>
         }
       </div>
     </header>
@@ -111,9 +116,6 @@
       <div class="traits-row">
         @for (trait of sheet.traits; track trait.name) {
           <div class="trait-badge">
-            <span class="trait-badge__indicator">
-              <app-modifier-indicator [stat]="trait.modifier" [statLabel]="trait.name" />
-            </span>
             <button
               type="button"
               class="trait-badge__roll"
@@ -125,7 +127,7 @@
               <span class="trait-badge__abbr" aria-hidden="true">{{ trait.name }}</span>
               <span class="trait-badge__modifier" [class.trait-badge__modifier--modified]="trait.modifier.hasModifier" aria-hidden="true">{{ formatModifier(trait.modifier.modified) }}</span>
               @if (trait.marked) {
-                <span class="trait-badge__marked-dot" aria-hidden="true">&#9679;</span>
+                <span class="trait-badge__marked" aria-hidden="true" title="Marked: can't be raised again this tier">&#10003;</span>
               }
               <div class="trait-badge__subskills" aria-hidden="true">
                 @for (skill of getSubSkills(trait.name); track skill) {
@@ -133,6 +135,10 @@
                 }
               </div>
             </button>
+            <span class="trait-badge__indicator">
+              <!-- On smaller screens there are three traits to a row. -->
+              <app-modifier-indicator [stat]="trait.modifier" [statLabel]="trait.name" [align]="$index % 3 === 0 ? 'start' : $index % 3 === 2 ? 'end' : 'center'" />
+            </span>
           </div>
         }
       </div>
@@ -167,7 +173,7 @@
                 </span>
               } @else {
                 <span class="damage-marker__value">{{ sheet.severeDamageThreshold.modified }}</span>
-                <app-modifier-indicator [stat]="sheet.severeDamageThreshold" statLabel="Severe damage threshold" />
+                <app-modifier-indicator [stat]="sheet.severeDamageThreshold" statLabel="Severe damage threshold" align="end" />
               }
             </div>
             <div class="damage-zone damage-zone--severe">
@@ -178,16 +184,18 @@
           <app-resource-tracker
             [max]="sheet.hitPointMax.modified"
             [marked]="markedHp()"
+            [showExtraMarks]="true"
             label="HP"
             idPrefix="hp"
             (markedChange)="setResourceMarked('hp', $event)"
           >
-            <app-modifier-indicator [stat]="sheet.hitPointMax" statLabel="Hit Points max" />
+            <app-modifier-indicator [stat]="sheet.hitPointMax" statLabel="Hit Points max" align="end" />
           </app-resource-tracker>
 
           <app-resource-tracker
             [max]="sheet.armorScore.modified"
             [marked]="markedArmor()"
+            [showExtraMarks]="!armorRestricted()"
             label="Armor"
             idPrefix="armor"
             (markedChange)="setResourceMarked('armor', $event)"
@@ -210,7 +218,7 @@
                 idPrefix="hope"
                 (markedChange)="setResourceMarked('hope', $event)"
               >
-                <app-modifier-indicator [stat]="sheet.hopeMax" statLabel="Hope max" />
+                <app-modifier-indicator [stat]="sheet.hopeMax" statLabel="Hope max" align="end" />
               </app-resource-tracker>
             </div>
 
@@ -221,12 +229,13 @@
               <app-resource-tracker
                 [max]="sheet.stressMax.modified"
                 [marked]="markedStress()"
+                [showExtraMarks]="true"
                 variant="stress"
                 ariaLabel="Stress"
                 idPrefix="stress"
                 (markedChange)="setResourceMarked('stress', $event)"
               >
-                <app-modifier-indicator [stat]="sheet.stressMax" statLabel="Stress max" />
+                <app-modifier-indicator [stat]="sheet.stressMax" statLabel="Stress max" align="end" />
               </app-resource-tracker>
             </div>
           </div>
@@ -280,13 +289,14 @@
           </div>
         }
 
-        @if (sheet.experiences.length > 0) {
+        @if (experiences().length > 0) {
           <div class="panel">
             <h2 class="panel__title">Experiences</h2>
-            @for (exp of sheet.experiences; track exp.id) {
+            @for (exp of experiences(); track exp.id) {
               <div class="experience-item">
-                <span class="experience-item__modifier">{{ formatModifier(exp.modifier) }}</span>
+                <span class="experience-item__modifier">{{ formatModifier(exp.modifier.modified) }}</span>
                 <span class="experience-item__description" [innerHTML]="exp.description | formatText"></span>
+                <app-modifier-indicator class="experience-item__indicator" [stat]="exp.modifier" [statLabel]="exp.description" align="end" />
               </div>
             }
           </div>
@@ -306,19 +316,7 @@
                 <span class="equipment-card__badge">Primary</span>
               </div>
               <div class="equipment-card__stats">
-                @if (primaryWeaponDamageRequest(); as primaryDamageRequest) {
-                  <button
-                    type="button"
-                    class="equip-stat equip-stat--roll"
-                    [attr.aria-label]="'Roll ' + sheet.activePrimaryWeapon.name + ' damage, ' + sheet.activePrimaryWeapon.damage"
-                    (click)="onRollWeaponDamage(primaryDamageRequest)"
-                  >{{ sheet.activePrimaryWeapon.damage }}</button>
-                } @else if (sheet.activePrimaryWeapon.damage) {
-                  <span class="equip-stat">{{ sheet.activePrimaryWeapon.damage }}</span>
-                }
-                @if (sheet.activePrimaryWeapon.trait) {
-                  <span class="equip-stat">{{ sheet.activePrimaryWeapon.trait }}</span>
-                }
+                <app-weapon-rolls [weapon]="sheet.activePrimaryWeapon" [sheet]="actionSheet()!" />
                 @if (sheet.activePrimaryWeapon.range) {
                   <span class="equip-stat">{{ sheet.activePrimaryWeapon.range }}</span>
                 }
@@ -387,19 +385,7 @@
                 <span class="equipment-card__badge">Secondary</span>
               </div>
               <div class="equipment-card__stats">
-                @if (secondaryWeaponDamageRequest(); as secondaryDamageRequest) {
-                  <button
-                    type="button"
-                    class="equip-stat equip-stat--roll"
-                    [attr.aria-label]="'Roll ' + sheet.activeSecondaryWeapon.name + ' damage, ' + sheet.activeSecondaryWeapon.damage"
-                    (click)="onRollWeaponDamage(secondaryDamageRequest)"
-                  >{{ sheet.activeSecondaryWeapon.damage }}</button>
-                } @else if (sheet.activeSecondaryWeapon.damage) {
-                  <span class="equip-stat">{{ sheet.activeSecondaryWeapon.damage }}</span>
-                }
-                @if (sheet.activeSecondaryWeapon.trait) {
-                  <span class="equip-stat">{{ sheet.activeSecondaryWeapon.trait }}</span>
-                }
+                <app-weapon-rolls [weapon]="sheet.activeSecondaryWeapon" [sheet]="actionSheet()!" />
                 @if (sheet.activeSecondaryWeapon.range) {
                   <span class="equip-stat">{{ sheet.activeSecondaryWeapon.range }}</span>
                 }
@@ -511,6 +497,23 @@
       </div>
     </div>
 
+    <ng-template #cardControls let-entry>
+      @if (entry.controls.length > 0) {
+        <div class="card-features">
+          @for (source of entry.controls; track source.name) {
+            <app-feature-actions
+              [source]="source"
+              [sheet]="actionSheet()!"
+              [canEdit]="isOwner()"
+              [showName]="entry.showNames"
+              (pressed)="onActionPress($event)"
+              (corrected)="onCardUpdate($event)"
+            />
+          }
+        </div>
+      }
+    </ng-template>
+
     <section class="cards-section" aria-label="Cards">
       <!-- A class card and a subclass card can share a numeric id (separate source tables), so
            every merged group tracks on the card type as well. -->
@@ -598,6 +601,7 @@
           <div class="entity-card-grid">
             @for (entry of equippedDomainCardEntries(); track entry.cardId) {
               <app-entity-card [card]="entry.card" [headingLevel]="4">
+                <ng-container card-controls [ngTemplateOutlet]="cardControls" [ngTemplateOutletContext]="{ $implicit: entry }" />
                 <!-- Vault stays offered even when restricted -- for a domain card this IS the
                      removal exception (it clears the card out of an equipped slot), the same as
                      an inventory item's Unequip. -->
@@ -649,9 +653,13 @@
           [count]="sheet.vaultDomainCards.length"
           [collapsedByDefault]="true"
         >
+          @if (choiceInVault()) {
+            <span group-header-extra class="vault-choice">Choice to make</span>
+          }
           <div class="entity-card-grid">
             @for (entry of vaultDomainCardEntries(); track entry.cardId) {
               <app-entity-card [card]="entry.card" [headingLevel]="4" [muted]="true">
+                <ng-container card-controls [ngTemplateOutlet]="cardControls" [ngTemplateOutletContext]="{ $implicit: entry }" />
                 <!-- No Equip action on a restricted card -- a vaulted card is already in the "off"
                      state a locked card's removal-only exception exists to reach, and equipping
                      would let the player activate rules they can't see. -->
@@ -722,6 +730,25 @@
       </section>
     }
     <app-dice-roller />
+
+    @if (askedPress(); as press) {
+      <app-press-question [press]="press" (answered)="onActionPress($event)" (cancelled)="askedPress.set(null)" />
+    }
+    @if (newSession(); as session) {
+      <app-new-session-dialog [session]="session" (confirmed)="startNewSession($event)" (cancelled)="newSessionStatus.set(null)" />
+    }
+    <p class="sr-only" role="status">{{ newSessionSaved() }}</p>
+    <div class="sheet-messages">
+      <app-change-notice [changes]="changes()" />
+      <div role="alert">
+        @if (saveNotice(); as notice) {
+          <p class="save-notice">
+            {{ notice }}
+            <button type="button" class="save-notice__close" aria-label="Dismiss" (click)="saveNotice.set(null)">&times;</button>
+          </p>
+        }
+      </div>
+    </div>
 
     @if (itemModalRequest(); as request) {
       <app-item-form-modal

@@ -1,0 +1,16 @@
+@let draft = step();
+<app-editor-row
+  noun="Step"
+  [row]="draft"
+  [heading]="heading()"
+  [position]="position()"
+  [count]="count()"
+  (moved)="moved.emit($event)"
+>
+  <ng-container row-summary>{{ result() }}</ng-container>
+
+  <app-entity-form-field class="step__kind" [field]="kindField" [control]="draft.kindControl" [idPrefix]="idPrefix()" />
+  @if (draft.fields(); as fields) {
+    <app-schema-fields [form]="fields" [idPrefix]="idPrefix()" />
+  }
+</app-editor-row>

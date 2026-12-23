@@ -3,9 +3,13 @@ import {
   Directive,
   ElementRef,
   OnDestroy,
+  Renderer2,
   ViewContainerRef,
+  booleanAttribute,
   computed,
+  effect,
   inject,
+  input,
   output,
   signal,
 } from '@angular/core';
@@ -62,29 +66,36 @@ function setOpenInstance(instance: RollOptionsDirective): void {
  * a wrapping element: that element's accessible name is what a screen reader announces, and its
  * own `click` handling is what long-press must suppress a spurious extra activation of.
  *
+ * Bind `false` on a button that can't have advantage. It is then a plain button.
+ *
  * @example
  * <button appRollOptions (rollOptionSelected)="onRoll($event)">Agility +2</button>
+ * <button [appRollOptions]="canHaveAdvantage()" (rollOptionSelected)="onRoll($event)">Cast</button>
  */
 @Directive({
   selector: '[appRollOptions]',
   hostDirectives: [CdkContextMenuTrigger],
   host: {
-    'aria-haspopup': 'menu',
-    '[attr.aria-expanded]': 'ariaExpanded()',
-    // Suppresses the mobile browser's own long-press handling (text-selection callout, and on
-    // some platforms a native context menu) so it doesn't race our long-press timer. Needs
-    // verification on a real touch device -- JSDOM cannot exercise either behavior.
-    '[style.touch-action]': "'none'",
+    '[attr.aria-haspopup]': "enabled() ? 'menu' : null",
+    '[attr.aria-expanded]': 'enabled() ? ariaExpanded() : null',
+    // A finger that starts on the button can still scroll the page. The browser then sends
+    // `pointercancel`, which ends the long-press.
+    '[style.touch-action]': "'manipulation'",
+    // Suppresses the mobile browser's own long-press handling (text-selection callout) so it
+    // doesn't race our long-press timer. Needs verification on a real touch device -- JSDOM
+    // cannot exercise it.
     '[style.-webkit-touch-callout]': "'none'",
+    '[style.user-select]': "'none'",
     '(pointerdown)': 'onPointerDown($event)',
-    '(pointerup)': 'onPointerUp($event)',
-    '(pointercancel)': 'onPointerCancel($event)',
+    // On the window, because a mouse can leave the button before it is released.
+    '(window:pointerup)': 'onPointerUp($event)',
+    '(window:pointercancel)': 'onPointerCancel($event)',
     '(pointermove)': 'onPointerMove($event)',
-    '(click)': 'onClick($event)',
     '(keydown)': 'onKeydown($event)',
   },
 })
 export class RollOptionsDirective implements OnDestroy {
+  readonly enabled = input(true, { alias: 'appRollOptions', transform: booleanAttribute });
   readonly rollOptionSelected = output<RollOption>();
 
   private readonly elementRef = inject<ElementRef<HTMLElement>>(ElementRef);
@@ -98,6 +109,7 @@ export class RollOptionsDirective implements OnDestroy {
   readonly ariaExpanded = computed(() => (this.isOpen() ? 'true' : 'false'));
 
   private longPressTimer: ReturnType<typeof setTimeout> | null = null;
+  /** The menu was opened by a press that hasn't been followed by another one yet. */
   private longPressOpened = false;
   private pointerStart: { x: number; y: number } | null = null;
   /** Scopes an in-progress long-press to the pointer that started it, so a second concurrent
@@ -105,6 +117,17 @@ export class RollOptionsDirective implements OnDestroy {
   private activePointerId: number | null = null;
 
   constructor() {
+    effect(() => {
+      this.contextMenuTrigger.disabled = !this.enabled();
+    });
+    // On the window, in the capture phase: CDK closes the menu from a click listener on the body,
+    // and the button has a click handler of its own. Both would act on the release of a long-press.
+    const renderer = inject(Renderer2);
+    const stopListening = [
+      renderer.listen('window', 'pointerdown', () => { this.longPressOpened = false; }, { capture: true }),
+      renderer.listen('window', 'click', (event: MouseEvent) => this.onClick(event), { capture: true }),
+    ];
+    this.destroyRef.onDestroy(() => stopListening.forEach(stop => stop()));
     this.contextMenuTrigger.opened.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
       this.isOpen.set(true);
       // Close whichever other instance was open -- covers all three open paths uniformly (this
@@ -157,7 +180,7 @@ export class RollOptionsDirective implements OnDestroy {
     // Right mouse button opens via the native `contextmenu` event CDK already listens for; don't
     // also race it with a long-press timer on the same press. Ignore a second concurrent pointer
     // while one gesture is already in progress.
-    if (event.button !== 0 || this.activePointerId !== null) return;
+    if (!this.enabled() || event.button !== 0 || this.activePointerId !== null) return;
     this.activePointerId = event.pointerId;
     this.pointerStart = { x: event.clientX, y: event.clientY };
     this.clearLongPressTimer();
@@ -192,12 +215,12 @@ export class RollOptionsDirective implements OnDestroy {
     this.pointerStart = null;
   }
 
-  onClick(event: MouseEvent): void {
+  private onClick(event: MouseEvent): void {
+    // Releasing a long-press also sends a click: to the button, or to the body if the pointer has
+    // slipped. A click after a new `pointerdown`, such as the choice in the menu, is a real one.
     if (!this.longPressOpened) return;
-    // The pointerup that ends a long-press also synthesizes a click on the host, which would
-    // otherwise double as a normal activation of the button underneath the menu.
     event.preventDefault();
-    event.stopPropagation();
+    event.stopImmediatePropagation();
     this.longPressOpened = false;
   }
 
@@ -209,7 +232,7 @@ export class RollOptionsDirective implements OnDestroy {
     // one that works on a Mac keyboard, which has neither of the other two.
     const opensMenu =
       event.key === 'ContextMenu' || (event.key === 'F10' && event.shiftKey) || event.key === 'ArrowDown';
-    if (!opensMenu) return;
+    if (!opensMenu || !this.enabled()) return;
     event.preventDefault();
     const { left, bottom } = this.elementRef.nativeElement.getBoundingClientRect();
     this.openMenuAt({ x: left, y: bottom });

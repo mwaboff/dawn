@@ -1,0 +1,16 @@
+:host { display: inline-flex; }
+
+/* Drawn in the overlay, outside the card, so it uses the page's dark surface in both card themes. */
+.reason-tip {
+  max-width: 16rem;
+  padding: var(--space-2) var(--space-4);
+  background: var(--color-bg-darker);
+  border: 1px solid var(--color-secondary-border);
+  border-radius: 4px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, .45);
+  color: var(--color-parchment);
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  line-height: 1.4;
+  pointer-events: none;
+}

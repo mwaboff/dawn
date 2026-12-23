@@ -1,0 +1,29 @@
+@if (attack(); as request) {
+  <span class="weapon-rolls__stat" [class.weapon-rolls__stat--modified]="attackModifier().hasModifier">
+    <button
+      type="button"
+      class="weapon-rolls__roll"
+      appRollOptions
+      [attr.aria-label]="attackText() + ' with ' + weapon().name"
+      (click)="roll(request)"
+      (rollOptionSelected)="roll(request, $event)"
+    >{{ attackText() }}</button>
+    <app-modifier-indicator class="weapon-rolls__why" [stat]="attackModifier()" statLabel="Attack modifier" />
+  </span>
+}
+@if (damage(); as request) {
+  <span class="weapon-rolls__stat" [class.weapon-rolls__stat--modified]="damageModifier().hasModifier">
+    <button
+      type="button"
+      class="weapon-rolls__roll"
+      [attr.aria-label]="'Roll ' + weapon().name + ' damage, ' + weapon().damage"
+      (click)="roll(request)"
+    >{{ weapon().damage }}</button>
+    <app-modifier-indicator class="weapon-rolls__why" [stat]="damageModifier()" statLabel="Damage modifier" align="end" />
+  </span>
+} @else if (weapon().damage) {
+  <span class="weapon-rolls__text">{{ weapon().damage }}</span>
+}
+@if (weapon().trait) {
+  <span class="weapon-rolls__text">{{ weapon().trait }}</span>
+}

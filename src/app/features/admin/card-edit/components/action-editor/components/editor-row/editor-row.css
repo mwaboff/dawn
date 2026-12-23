@@ -1,0 +1,142 @@
+:host {
+  display: block;
+}
+
+.row__head {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+
+.row__toggle {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: 1.75rem 1fr 1.25rem;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-3);
+  padding: var(--space-4) var(--space-3);
+  background: none;
+  border: none;
+  border-radius: 4px;
+  color: var(--color-parchment);
+  font-family: var(--font-body);
+  text-align: left;
+  cursor: pointer;
+}
+
+.row__toggle:hover {
+  background: var(--color-secondary-hover-wash);
+}
+
+.row__position {
+  width: 1.75rem;
+  height: 1.75rem;
+  border: 1px solid var(--color-secondary-border);
+  border-radius: 50%;
+  color: var(--color-accent);
+  font-size: var(--text-sm);
+  font-variant-numeric: lining-nums;
+  line-height: calc(1.75rem - 2px);
+  text-align: center;
+}
+
+.row__heading {
+  font-size: var(--text-base);
+  font-weight: 600;
+}
+
+.row__sign {
+  grid-column: 3;
+  grid-row: 1;
+  color: var(--color-accent);
+  font-size: var(--text-lg);
+  line-height: 1;
+}
+
+.row__summary {
+  grid-column: 2 / -1;
+  grid-row: 2;
+  color: var(--color-parchment-a80);
+  font-size: var(--text-sm);
+}
+
+.row__tools {
+  display: flex;
+  padding-top: var(--space-3);
+}
+
+.row__tool {
+  display: grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  background: none;
+  border: none;
+  border-radius: 4px;
+  color: var(--color-accent);
+  font-size: var(--text-xs);
+  cursor: pointer;
+}
+
+.row__tool svg {
+  width: 1rem;
+  height: 1rem;
+}
+
+.row__tool:hover:not([aria-disabled='true']) {
+  background: var(--color-secondary-hover-wash);
+}
+
+.row__tool--remove {
+  color: var(--color-danger-ghost-text);
+}
+
+.row__tool[aria-disabled='true'] {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.row__body {
+  padding: var(--space-3) var(--space-3) var(--space-9);
+}
+
+.row__removed {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-5);
+  padding: var(--space-4) var(--space-3);
+}
+
+.row__removed-text {
+  color: var(--color-error-text-on-dark);
+  font-size: var(--text-sm);
+}
+
+.row__removed-name {
+  font-weight: 600;
+}
+
+@media (pointer: coarse) {
+  .row__tool {
+    width: 2.75rem;
+    height: 2.75rem;
+  }
+}
+
+@media (max-width: 640px) {
+  .row__head {
+    flex-direction: column;
+    gap: 0;
+  }
+
+  .row__toggle {
+    width: 100%;
+  }
+
+  .row__tools {
+    align-self: flex-end;
+    padding-top: 0;
+  }
+}

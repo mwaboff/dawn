@@ -19,6 +19,7 @@ const STATE: RestCharacterState = {
   instinct: 3,
   wolfFormActive: false,
   companions: [],
+  cards: [],
 };
 
 const NO_ACCESS: RestMoveAccess = { warlockResources: false, martialStances: false };
@@ -169,8 +170,25 @@ describe('RestModal', () => {
     fixture.detectChanges();
 
     expect(fixture.nativeElement.querySelector('[role="alert"]').textContent).toContain(
-      'Nothing on your sheet changed',
+      'The rest may not have saved. Check your sheet before you try again.',
     );
+  });
+
+  it('should offer to close the dialog and look at the sheet only while it says so', () => {
+    let dismissals = 0;
+    fixture.componentInstance.dismissed.subscribe(() => (dismissals += 1));
+    chooseShortRest();
+    expect(actionButton('Check sheet')).toBeUndefined();
+
+    fixture.componentRef.setInput('applyResult', { status: 'error' });
+    fixture.detectChanges();
+    expect(actionButton('Back')).toBeUndefined();
+    actionButton('Check sheet')!.click();
+    expect(dismissals).toBe(1);
+
+    fixture.componentRef.setInput('applyResult', null);
+    fixture.detectChanges();
+    expect(actionButton('Back')).toBeDefined();
   });
 
   /* aria-disabled, not the disabled attribute: a submit that disables itself mid-request would be

@@ -5,6 +5,9 @@
    shared/styles/entity-card-actions.css: `InventorySectionBeta` projects the same buttons from its
    own template, which this encapsulated stylesheet cannot reach. */
 
+/* The controls of a card's features, one under the other. */
+.card-features { display: flex; flex-direction: column; gap: var(--space-5); }
+
 /* The vault keeps its own separation from the inventory above it; its heading is a plain
    `CollapsibleCardGroup` like every other group's. */
 .vault-section { margin-top: var(--space-11); padding-top: var(--space-9); border-top: 1px dashed rgba(212,160,86,.15); }
@@ -18,3 +21,5 @@
 .favor-btn { width: 30px; height: 30px; border-radius: 3px; border: 1px solid rgba(212,160,86,.35); background: transparent; color: var(--color-accent); cursor: pointer; }
 .favor-btn:hover:not(:disabled) { background: rgba(212,160,86,.12); }
 .favor-btn:disabled { opacity: .35; cursor: not-allowed; }
+
+.vault-choice { color: var(--color-accent); font-family: var(--font-body); font-size: var(--text-sm); font-weight: 600; }

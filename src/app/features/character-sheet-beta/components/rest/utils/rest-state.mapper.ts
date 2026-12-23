@@ -5,26 +5,21 @@ import {
 import { CharacterSheetView } from '../../../../character-sheet/models/character-sheet-view.model';
 import { tierForLevel } from '../../../../../shared/utils/tier.utils';
 import { CompanionApiResponse } from '../../../../../shared/models/companion-api.model';
+import { ActionSheet, ActionSource } from '../../../models/card-action.model';
 import { RestCharacterState, RestCompanionState, RestResourceChanges } from '../models/rest.model';
 import { resolveSpellcastTrait } from '../../../../character-sheet/utils/spellcast-trait.utils';
 
-/**
- * The live values a rest reads. Marked resources come from the sheet's optimistic computeds rather
- * than the raw response, so a pip toggled in the last 800ms is respected.
- */
+/** The live values a rest reads. */
 export interface RestStateSources {
   readonly view: CharacterSheetView | null;
   readonly raw: CharacterSheetResponse | null;
-  readonly hitPointMarked: number;
-  readonly stressMarked: number;
-  readonly armorMarked: number;
-  readonly hopeHeld: number;
-  readonly hopeCap: number;
+  readonly sheet: ActionSheet | null;
   readonly focusHeld: number;
   readonly focusMax: number;
   readonly favor: number;
   /** The sheet's active companions, straight off `CharacterSheet.companions`. */
   readonly companions: readonly CompanionApiResponse[];
+  readonly cards: readonly ActionSource[];
 }
 
 /**
@@ -51,22 +46,19 @@ function traitModifier(view: CharacterSheetView, name: string): number | null {
   return trait ? trait.modifier.modified : null;
 }
 
-/**
- * Null until both the view and the raw response have loaded, which is also what keeps the Rest
- * button from rendering against a half-loaded sheet.
- */
+/** Null until the sheet has loaded, which is also what keeps the Rest button from rendering before. */
 export function toRestCharacterState(sources: RestStateSources): RestCharacterState | null {
-  const { view, raw } = sources;
-  if (!view || !raw) return null;
+  const { view, raw, sheet } = sources;
+  if (!view || !raw || !sheet) return null;
 
   const spellcast = resolveSpellcastTrait(raw, view);
   return {
     tier: tierForLevel(view.level),
-    hitPointMarked: sources.hitPointMarked,
-    stressMarked: sources.stressMarked,
-    armorMarked: sources.armorMarked,
-    hopeHeld: sources.hopeHeld,
-    hopeCap: sources.hopeCap,
+    hitPointMarked: sheet.hitPointMarked,
+    stressMarked: sheet.stressMarked,
+    armorMarked: sheet.armorMarked,
+    hopeHeld: sheet.hopeMarked,
+    hopeCap: sheet.hopeMax,
     focusHeld: sources.focusHeld,
     focusMax: sources.focusMax,
     favor: sources.favor,
@@ -81,13 +73,20 @@ export function toRestCharacterState(sources: RestStateSources): RestCharacterSt
     // a stale `wolfFormActive` after a revoked grant is the GM's to clear, not a rest's.
     wolfFormActive: (raw.transformationEnabled ?? false) && (raw.wolfFormActive ?? false),
     companions: toRestCompanions(sources.companions),
+    cards: sources.cards,
   };
 }
+
+/** The sheet fields a rest can move, named the same on the request and the response. */
+type RestUpdate = Pick<
+  UpdateCharacterSheetRequest,
+  'hitPointMarked' | 'stressMarked' | 'armorMarked' | 'hopeMarked' | 'focusMarked' | 'favor' | 'wolfFormActive'
+>;
 
 /** Maps each field a rest can move to the request field that carries it. */
 const REST_REQUEST_FIELDS: readonly {
   readonly from: keyof RestResourceChanges;
-  readonly to: keyof UpdateCharacterSheetRequest;
+  readonly to: keyof RestUpdate;
 }[] = [
   { from: 'hitPointMarked', to: 'hitPointMarked' },
   { from: 'stressMarked', to: 'stressMarked' },
@@ -110,8 +109,8 @@ const REST_REQUEST_FIELDS: readonly {
 export function restUpdateRequest(
   changes: RestResourceChanges,
   previous: RestResourceChanges,
-): UpdateCharacterSheetRequest {
-  const request: UpdateCharacterSheetRequest = {};
+): RestUpdate {
+  const request: RestUpdate = {};
   for (const { from, to } of REST_REQUEST_FIELDS) {
     if (changes[from] === previous[from]) continue;
     // Each pair above maps a field to the request field of the same type; the assignment is
@@ -119,34 +118,4 @@ export function restUpdateRequest(
     (request as Record<string, unknown>)[to] = changes[from];
   }
   return request;
-}
-
-export function applyRestToRaw(
-  raw: CharacterSheetResponse,
-  changes: RestResourceChanges,
-): CharacterSheetResponse {
-  return {
-    ...raw,
-    hitPointMarked: changes.hitPointMarked,
-    stressMarked: changes.stressMarked,
-    armorMarked: changes.armorMarked,
-    hopeMarked: changes.hopeHeld,
-    focusMarked: changes.focusHeld,
-    favor: changes.favor,
-    wolfFormActive: changes.wolfFormActive,
-  };
-}
-
-/** The view holds only the four core tracks; Focus, Favor and Wolf Form live on the raw response. */
-export function applyRestToView(
-  view: CharacterSheetView,
-  changes: RestResourceChanges,
-): CharacterSheetView {
-  return {
-    ...view,
-    hitPointMarked: changes.hitPointMarked,
-    stressMarked: changes.stressMarked,
-    armorMarked: changes.armorMarked,
-    hopeMarked: changes.hopeHeld,
-  };
 }

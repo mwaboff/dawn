@@ -96,6 +96,36 @@
   color: rgba(245, 230, 211, 0.55);
 }
 
+/* No visible border, so it doesn't look like a third layout to choose. */
+.preferences-switch {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+  width: 100%;
+  margin-top: var(--space-5);
+  padding: var(--space-5) var(--space-8);
+  border: 1px solid transparent;
+  border-radius: 3px;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.2s ease;
+}
+
+.preferences-switch:hover {
+  background: color-mix(in srgb, var(--color-parchment) 5%, transparent);
+}
+
+.preferences-switch__state {
+  font-size: var(--text-sm);
+  color: var(--color-parchment-a85);
+}
+
+.preferences-switch .preferences-option__desc {
+  grid-column: 1 / -1;
+}
+
 @media (max-width: 640px) {
   .preferences-fieldset {
     padding: var(--space-8) var(--space-7);

@@ -116,10 +116,8 @@
                   @for (tag of feature.tags; track tag) {
                     <span class="entity-card__tag">{{ tag }}</span>
                   }
-                  @for (modifier of feature.modifiers; track modifier.label) {
-                    <span class="entity-card__tag">{{
-                      (modifier.value > 0 ? '+' + modifier.value : modifier.value) + ' ' + modifier.label
-                    }}</span>
+                  @for (modifier of feature.modifiers; track modifier) {
+                    <span class="entity-card__tag">{{ modifier }}</span>
                   }
                 </div>
               }

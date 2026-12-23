@@ -25,7 +25,7 @@ function buildCard(overrides: Partial<EntityCardData> = {}): EntityCardData {
         name: 'Elemental Dominion',
         description: 'You further embody your element.',
         tags: ['Spell'],
-        modifiers: [{ label: 'Evasion', value: 2 }],
+        modifiers: ['+2 Evasion'],
       },
     ],
     ...overrides,
@@ -162,6 +162,46 @@ describe('EntityCard', () => {
 
       expect(clip().classList.contains('entity-card__clip--expanded')).toBe(true);
       expect(host.lastSizeChange).toBe('expanded');
+    });
+
+    const headerButton = () => root.querySelector<HTMLButtonElement>('.entity-card__header--interactive');
+
+    it('keeps the same header button while it opens and closes, so the keyboard focus stays on it', () => {
+      makeOverflow();
+      const button = headerButton()!;
+      button.click();
+      fixture.detectChanges();
+
+      button.click();
+      fixture.detectChanges();
+
+      expect(headerButton()).toBe(button);
+    });
+
+    it('keeps the header button when a card that started open closes', () => {
+      host.size.set('expanded');
+      fixture.detectChanges();
+      const button = headerButton()!;
+
+      button.click();
+      fixture.detectChanges();
+
+      expect(headerButton()).toBe(button);
+    });
+
+    it('drops the toggle on closing when everything came to fit while it was open', () => {
+      makeOverflow();
+      headerButton()!.click();
+      fixture.detectChanges();
+      setClipDimensions(clip(), 200, 200);
+      stub.triggerAll();
+
+      headerButton()!.click();
+      fixture.detectChanges();
+      stub.triggerAll();
+      fixture.detectChanges();
+
+      expect(headerButton()).toBeNull();
     });
 
     it('collapses back to normal and emits sizeChange on a second click', () => {
