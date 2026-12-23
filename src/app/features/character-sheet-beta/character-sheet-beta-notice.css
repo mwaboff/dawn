@@ -1,8 +1,8 @@
-/* Fixed below the navbar, so it is seen wherever the player has scrolled to and the dice tray at the
-   bottom can't cover it. */
-.save-notice {
+/* Over the navbar: seen wherever the player has scrolled to, and the one place that covers neither
+   the buttons of a card nor the result in the dice tray. */
+.sheet-messages {
   position: fixed;
-  top: calc(var(--nav-height) + var(--space-7));
+  top: var(--space-2);
   left: 50%;
   z-index: 1150;
   width: max-content;
@@ -10,12 +10,12 @@
   transform: translateX(-50%);
 }
 
-.save-notice__message {
+.save-notice {
   display: flex;
   align-items: center;
   gap: var(--space-4);
   margin: 0;
-  padding: var(--space-3) var(--space-3) var(--space-3) var(--space-7);
+  padding: var(--space-1) var(--space-1) var(--space-1) var(--space-7);
   background: var(--color-bg-darker);
   border: 1px solid var(--color-error-text-on-dark);
   border-radius: 4px;

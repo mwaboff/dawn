@@ -25,6 +25,7 @@
 
 /* Two digits wide, so the buttons don't move at 10. */
 .token-counter__count {
+  display: inline-block;
   min-width: 2.2ch;
   color: var(--color-control-text);
   font-family: var(--font-display);

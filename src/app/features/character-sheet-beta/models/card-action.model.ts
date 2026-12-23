@@ -188,6 +188,14 @@ export type SheetUpdate = Pick<
   | 'equippedDomainCardIds' | 'vaultDomainCardIds'
 >;
 
+/** What a press changed on one track of the sheet, and where that leaves it. */
+export interface TrackChange {
+  /** "Marked 1 Stress" */
+  readonly did: string;
+  /** "3 of 6 marked" */
+  readonly now: string;
+}
+
 export type BreakKind = 'short' | 'long' | 'session';
 
 /** What a rest or a new session changes. */
