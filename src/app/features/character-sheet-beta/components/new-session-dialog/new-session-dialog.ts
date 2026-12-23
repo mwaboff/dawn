@@ -16,7 +16,6 @@ import { SinglePress } from '../../directives/single-press.directive';
 import { BreakResult } from '../../models/card-action.model';
 import { BreakSummary } from '../break-summary/break-summary';
 
-/** The dialog keeps what it showed when it opened, because the sheet changes before the save is done. */
 export interface NewSession {
   readonly changes: BreakResult;
   /** The dice on the sheet. Null for a character who rolls none. */

@@ -2,7 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { ActivatedRoute, provideRouter } from '@angular/router';
-import { NEVER, Observable, Subject, of, throwError } from 'rxjs';
+import { NEVER, Observable, Subject, map, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthService } from '../../core/services/auth.service';
 import { CharacterSheetService } from '../../core/services/character-sheet.service';
@@ -90,6 +90,14 @@ describe('CharacterSheetBeta card actions', () => {
   function press(text: string): void {
     const button = Array.from(root().querySelectorAll('button')).find(({ textContent }) => textContent?.trim() === text);
     button!.click();
+    fixture.detectChanges();
+  }
+
+  /** Waits until a request without an answer counts as failed. The server has `savedMeanwhile` by then. */
+  function loseAnswer(savedMeanwhile: Partial<CharacterSheetResponse>): void {
+    const before = service.getCharacterSheet.getMockImplementation() as () => Observable<CharacterSheetResponse>;
+    service.getCharacterSheet.mockImplementation(() => before().pipe(map(sheet => ({ ...sheet, ...savedMeanwhile }))));
+    vi.advanceTimersByTime(ANSWER_TIMEOUT_MS);
     fixture.detectChanges();
   }
 
@@ -422,6 +430,18 @@ describe('CharacterSheetBeta card actions', () => {
       expect(sent[1]).toEqual(sent[0]);
       expect(root().querySelector('[role=switch]')?.getAttribute('aria-checked')).toBe('false');
     });
+
+    it('starts again from the saved sheet when it got no answer', () => {
+      open([limited], { ...spent, transformationEnabled: true, wolfFormActive: true });
+      answer = () => NEVER;
+      rest();
+      loseAnswer({ featureActionStates: [], wolfFormActive: true });
+      answer = () => of({});
+
+      press('Take the rest');
+
+      expect(sent[1]).toEqual({ wolfFormActive: false });
+    });
   });
 
   describe('starting a new session', () => {
@@ -494,7 +514,8 @@ describe('CharacterSheetBeta card actions', () => {
       press('New session');
       press('Update sheet');
 
-      expect(dialog()?.querySelector('[role=alert]')?.textContent).toContain('Nothing on your sheet changed.');
+      expect(dialog()?.querySelector('[role=alert]')?.textContent).toContain('That didn’t save.');
+      expect(dialog()?.textContent).toContain('effect ends, can be used again');
       expect(component.prayerDice()).toEqual([{ value: 3, spent: true }]);
       expect(component.lastPrayerDiceRoll()).toBeNull();
       vi.advanceTimersByTime(800);
@@ -505,6 +526,28 @@ describe('CharacterSheetBeta card actions', () => {
 
       expect(sent).toHaveLength(2);
       expect(dialog()).toBeNull();
+    });
+
+    it('goes on showing what changes while it is saving', () => {
+      open([limited], spent);
+      answer = () => NEVER;
+      press('New session');
+
+      press('Update sheet');
+
+      expect(dialog()?.textContent).toContain('effect ends, can be used again');
+      expect(dialog()?.textContent).toContain('Updating…');
+    });
+
+    it('shows what is left to change when it got no answer but was saved', () => {
+      open([limited], spent);
+      answer = () => NEVER;
+      press('New session');
+      press('Update sheet');
+
+      loseAnswer({ featureActionStates: [] });
+
+      expect(dialog()?.textContent).toContain('Nothing on your sheet needs to change.');
     });
 
     it('is not offered on someone else’s sheet', () => {

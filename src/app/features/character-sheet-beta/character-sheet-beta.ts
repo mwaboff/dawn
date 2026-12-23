@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, linkedSignal, signal } from '@angular/core';
 import { DecimalPipe, LowerCasePipe } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { EMPTY, Observable, catchError, tap, timeout } from 'rxjs';
@@ -418,8 +418,7 @@ export class CharacterSheetBeta extends CharacterSheet {
    * the modal on the moves step with its selections and Creature Comfort elections intact, and a
    * resubmit re-resolves the rest against the LIVE companion state -- so a companion cleared ahead
    * of a failure would be cleared a second time by the retry, spending one once-per-rest Creature
-   * Comfort twice. Deferring them also makes the modal's "nothing on your sheet changed" message
-   * true, since on the failure path nothing has been written anywhere.
+   * Comfort twice.
    *
    * A write that fails rolls its own companion back and raises `companionError`, which the rest's
    * summary reports through `restCompanionSaveFailed` -- the sheet's banner sits behind the open
@@ -432,16 +431,26 @@ export class CharacterSheetBeta extends CharacterSheet {
   }
 
   /** Null while the "New session" dialog is closed. */
-  readonly newSession = signal<NewSession | null>(null);
+  readonly newSessionStatus = signal<NewSession['status'] | null>(null);
 
-  askNewSession(): void {
-    const rollsPrayerDice = this.showPrayerDice() && (this.prayerDiceSpellcastTrait()?.value ?? 0) > 0;
-    this.newSession.set({
-      changes: takeBreak('session', this.cardSources()),
-      prayerDice: rollsPrayerDice ? this.prayerDice() : null,
-      status: 'asking',
-    });
-  }
+  /**
+   * What the dialog shows. It follows the sheet, so trying again after a failed save starts from the
+   * sheet as it is then. Only while saving does it stay as it was, because the sheet already shows
+   * the new values.
+   */
+  readonly newSession = linkedSignal<NewSession | null, NewSession | null>({
+    source: () => {
+      const status = this.newSessionStatus();
+      const rollsPrayerDice = this.showPrayerDice() && (this.prayerDiceSpellcastTrait()?.value ?? 0) > 0;
+      return status && {
+        status,
+        changes: takeBreak('session', this.cardSources()),
+        prayerDice: rollsPrayerDice ? this.prayerDice() : null,
+      };
+    },
+    computation: (now, before) =>
+      now?.status === 'saving' && before?.value ? { ...before.value, status: now.status } : now,
+  });
 
   startNewSession({ rollPrayerDice }: NewSessionChoice): void {
     const raw = this.rawSheet();
@@ -450,16 +459,16 @@ export class CharacterSheetBeta extends CharacterSheet {
 
     const update = session.changes.update;
     const dice = rollPrayerDice ? { prayerDice: this.rollNewPrayerDice() } : {};
-    this.newSession.set({ ...session, status: 'saving' });
+    this.newSessionStatus.set('saving');
     this.save({ ...shownValues(raw, update), ...dice }, { ...update, ...dice }).subscribe({
       next: () => {
-        this.newSession.set(null);
+        this.newSessionStatus.set(null);
         this.announcement.set('Sheet updated.');
       },
       error: () => {
         // The Prayer Dice panel would go on describing a roll that is no longer on the sheet.
         this.lastPrayerDiceRoll.set(null);
-        this.newSession.set({ ...session, status: 'failed' });
+        this.newSessionStatus.set('failed');
       },
     });
   }
