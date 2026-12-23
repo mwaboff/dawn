@@ -8,7 +8,7 @@ import { DisplayStat, WeaponDisplay } from '../../../character-sheet/models/char
 import { buildWeaponAttackRollRequest, buildWeaponDamageRollRequest } from '../../../character-sheet/utils/roll-request.utils';
 import { ActionSheet } from '../../models/card-action.model';
 
-/** The damage and attack rolls of an equipped weapon, each with what cards add to it. */
+/** The attack and damage rolls of an equipped weapon, each with what cards add to it. */
 @Component({
   selector: 'app-weapon-rolls',
   imports: [ModifierIndicator, RollOptionsDirective],
