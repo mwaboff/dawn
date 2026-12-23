@@ -12,7 +12,18 @@ import { CompanionService } from '../../shared/services/companion.service';
 import { TransformationCardService } from '../../shared/services/transformation-card.service';
 import { CharacterSheetResponse } from '../create-character/models/character-sheet-api.model';
 import { CharacterSheetBeta } from './character-sheet-beta';
-import { action, clear, damage, gain, roll, saved, spend } from './utils/actions/testing/action-fixtures';
+import {
+  action,
+  clear,
+  damage,
+  gain,
+  giftChoice,
+  modify,
+  roll,
+  saved,
+  spend,
+  studyChoice,
+} from './utils/actions/testing/action-fixtures';
 import { ANSWER_TIMEOUT_MS } from './utils/save-queue';
 
 /** How the sheet carries out what the buttons on its cards say. What they say is up to the rules' own specs. */
@@ -149,6 +160,8 @@ describe('CharacterSheetBeta card actions', () => {
 
   it('shows no controls on vaulted cards', () => {
     open([action([spend('HOPE')])], { equippedDomainCardIds: [], vaultDomainCardIds: [7] });
+    root().querySelector<HTMLButtonElement>('.vault-section .card-group__toggle')!.click();
+    fixture.detectChanges();
 
     expect(root().querySelector('app-feature-actions')).toBeNull();
   });
@@ -161,6 +174,130 @@ describe('CharacterSheetBeta card actions', () => {
     const features = [{ name: 'Raise', description: '', actions: [action([spend('HOPE')])] }, { name: 'Lore', description: '' }];
     open([], { domainCards: [{ id: 7, name: 'Lantern Wall', features }] });
     expect(root().querySelector('.feature-actions__name')?.textContent).toBe('Raise');
+  });
+
+  describe('bonuses', () => {
+    const stat = (label: string) => Array.from(root().querySelectorAll('.shield'))
+      .find(({ textContent }) => textContent?.includes(label))!.querySelector('.shield__value')!.textContent;
+    const passive = (target: string, valueSource: 'STRESS_MARKED') =>
+      action([modify({ target, operation: 'ADD', valueSource })], { actionType: 'PASSIVE' });
+
+    it('changes a stat when an effect is switched on, and back when it is switched off', () => {
+      open([action([modify({ target: 'EVASION', operation: 'ADD', value: 2 })], { actionType: 'TOGGLE' })], { evasion: 10 });
+      expect(stat('Evasion')).toBe('10');
+
+      press('Active');
+      expect(stat('Evasion')).toBe('12');
+
+      press('Active');
+      expect(stat('Evasion')).toBe('10');
+    });
+
+    it('follows Stress as it is marked, before it is saved', () => {
+      open([passive('EVASION', 'STRESS_MARKED')], { evasion: 10 });
+      expect(stat('Evasion')).toBe('12');
+
+      component.setResourceMarked('stress', 5);
+      fixture.detectChanges();
+
+      expect(stat('Evasion')).toBe('15');
+    });
+
+    it('depends on wearing armor when the card says so, and follows changes of gear', () => {
+      const whileArmored = { target: 'ARMOR_SCORE', operation: 'ADD' as const, value: 1, condition: { stat: 'EQUIPPED_ARMOR' as const, comparator: 'EQ' as const, value: 1 } };
+      const armor = { id: 5, armorId: 5, equipped: true, armor: { id: 5, name: 'Bark Mail', baseScore: 4, features: [] } };
+      open([action([modify(whileArmored)], { actionType: 'PASSIVE' })], { inventoryArmors: [armor] as never });
+      expect(stat('Armor')).toBe('5');
+
+      component.onUnequipArmor();
+      fixture.detectChanges();
+      expect(stat('Armor')).toBe('0');
+
+      component.onEquipArmor({ inventoryEntryId: 5 } as never);
+      fixture.detectChanges();
+      expect(stat('Armor')).toBe('5');
+    });
+
+    it('goes away when the card moves to the vault', () => {
+      open([passive('EVASION', 'STRESS_MARKED')], { evasion: 10 });
+
+      component.onVaultCard(7);
+      fixture.detectChanges();
+
+      expect(stat('Evasion')).toBe('10');
+    });
+  });
+
+  describe('a one-time choice', () => {
+    const vaulted = { equippedDomainCardIds: [], vaultDomainCardIds: [7] };
+
+    function pick(...texts: string[]): void {
+      for (const text of texts) {
+        Array.from(root().querySelectorAll('app-benefit-picker label'))
+          .find(({ textContent }) => textContent?.includes(text))!.querySelector('input')!.click();
+        fixture.detectChanges();
+      }
+    }
+
+    function openVault(): void {
+      root().querySelector<HTMLButtonElement>('.vault-section .card-group__toggle')!.click();
+      fixture.detectChanges();
+    }
+
+    it('is saved, and changes the sheet at once', () => {
+      open([giftChoice]);
+
+      press('Choose 2 benefits…');
+      pick('+1 Stress slot', '+1 Hit Point slot');
+      press('Save choice');
+
+      expect(sent).toEqual([{
+        featureActionStates: [{ cardId: 7, actionId: 41, chosenOptions: ['calm', 'health'], experienceIds: [] }],
+      }]);
+      expect(component.characterSheet()).toMatchObject({ stressMax: { modified: 7 }, hitPointMax: { modified: 7 } });
+      expect(root().querySelector('app-press-question')).toBeNull();
+    });
+
+    it('raises the chosen Experience', () => {
+      open([studyChoice], { experiences: [{ id: 11, description: 'Sailor', modifier: 2 }] as never });
+
+      press('Choose a benefit…');
+      pick('+3 to one Experience', 'Sailor');
+      press('Save choice');
+
+      expect(root().querySelector('.experience-item__modifier')?.textContent).toBe('+5');
+    });
+
+    it('is offered in the vault, whose heading says so until it is made', () => {
+      open([giftChoice], vaulted);
+      expect(root().querySelector('.vault-choice')).not.toBeNull();
+      openVault();
+
+      press('Choose 2 benefits…');
+      pick('+1 Stress slot', '+1 Hit Point slot');
+      press('Save choice');
+
+      expect(root().querySelector('.vault-choice')).toBeNull();
+      expect(root().querySelector('app-feature-actions')?.textContent).toContain('+1 Stress slot, +1 Hit Point slot');
+    });
+
+    it('keeps a mark whose slot goes away when the choice is corrected', () => {
+      open([giftChoice], { stressMarked: 7, featureActionStates: [saved({ chosenOptions: ['calm', 'health'] })] });
+
+      press('Change…');
+      pick('+1 Stress slot', '+2 to both');
+      press('Save choice');
+
+      expect(component.characterSheet()?.stressMax.modified).toBe(6);
+      expect(component.markedStress()).toBe(7);
+      expect(root().querySelectorAll('.resource-box--stress')).toHaveLength(7);
+    });
+
+    it('can’t be changed by someone else', () => {
+      open([giftChoice], {}, 2);
+
+      expect(root().querySelector('app-feature-actions')).toBeNull();
+    });
   });
 
   describe('rolls', () => {

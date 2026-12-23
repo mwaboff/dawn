@@ -38,14 +38,24 @@ export class ResourceTracker {
    * change it, so the control doesn't look live and silently do nothing. */
   readonly readonly = input(false);
 
+  /** Draws a box for each mark that no longer has a slot, so the player can see and clear it.
+   * Otherwise only the count shows it. */
+  readonly showExtraMarks = input(false);
+
   readonly markedChange = output<number>();
 
   readonly totalBoxes = computed(() => Math.max(0, this.max()) + Math.max(0, this.bonusCount()));
-  readonly boxNumbers = computed(() => Array.from({ length: this.totalBoxes() }, (_, i) => i + 1));
+  readonly extraMarks = computed(() =>
+    this.showExtraMarks() ? Math.max(0, this.marked() - this.totalBoxes()) : 0,
+  );
+  readonly boxNumbers = computed(() =>
+    Array.from({ length: this.totalBoxes() + this.extraMarks() }, (_, i) => i + 1),
+  );
   readonly boxAriaLabel = computed(() => this.ariaLabel() || this.label());
 
   ariaLabelFor(index: number): string {
     const base = `${this.boxAriaLabel()} ${index}`;
+    if (this.isExtraMark(index)) return `${base} (over your limit)`;
     return this.isBonusBox(index) ? `${base} (${this.bonusLabel()})` : base;
   }
 
@@ -53,7 +63,7 @@ export class ResourceTracker {
     if (this.readonly()) return;
     const current = this.marked();
     const next = current === index ? index - 1 : index;
-    this.markedChange.emit(Math.max(0, Math.min(next, this.totalBoxes())));
+    this.markedChange.emit(Math.max(0, Math.min(next, this.boxNumbers().length)));
   }
 
   boxId(index: number): string | null {
@@ -61,6 +71,10 @@ export class ResourceTracker {
   }
 
   isBonusBox(index: number): boolean {
-    return index > this.max();
+    return index > this.max() && !this.isExtraMark(index);
+  }
+
+  isExtraMark(index: number): boolean {
+    return index > this.totalBoxes();
   }
 }

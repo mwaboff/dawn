@@ -15,6 +15,7 @@ import { ResourceTracker, ResourceTrackerVariant } from './resource-tracker';
       [ariaLabel]="ariaLabel()"
       [bonusCount]="bonusCount()"
       [bonusLabel]="bonusLabel()"
+      [showExtraMarks]="showExtraMarks()"
       (markedChange)="onMarkedChange($event)"
     >
       @if (withProjectedContent()) {
@@ -32,6 +33,7 @@ class TestHost {
   ariaLabel = signal('');
   bonusCount = signal(0);
   bonusLabel = signal('bonus');
+  showExtraMarks = signal(false);
   withProjectedContent = signal(false);
   lastEmitted: number | null = null;
 
@@ -57,6 +59,33 @@ describe('ResourceTracker', () => {
 
   it('renders one box per max', () => {
     expect(boxes().length).toBe(5);
+  });
+
+  describe('with more marked than there are slots', () => {
+    beforeEach(() => host.marked.set(7));
+
+    it('draws only the slots unless asked', () => {
+      fixture.detectChanges();
+
+      expect(boxes()).toHaveLength(5);
+      expect(fixture.nativeElement.querySelector('.resource-tracker__note')).toBeNull();
+    });
+
+    it('draws the extra marks, says what they are and clears them one at a time', () => {
+      host.showExtraMarks.set(true);
+      fixture.detectChanges();
+      expect(boxes()).toHaveLength(7);
+      expect(boxes()[5].getAttribute('aria-label')).toBe('HP 6 (over your limit)');
+      expect(fixture.nativeElement.textContent).toContain('7/5');
+      expect(fixture.nativeElement.textContent).toContain('2 marks are over your limit.');
+
+      boxes()[6].click();
+      expect(host.lastEmitted).toBe(6);
+
+      host.marked.set(5);
+      fixture.detectChanges();
+      expect(boxes()).toHaveLength(5);
+    });
   });
 
   it('renders no boxes when max is 0', () => {

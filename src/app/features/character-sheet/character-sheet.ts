@@ -106,7 +106,7 @@ export class CharacterSheet implements OnInit {
   /** Always derived from `rawSheet`, so it can't show an older value than the rest of the page. */
   readonly characterSheet = computed<CharacterSheetView | null>(() => {
     const raw = this.rawSheet();
-    return raw ? mapToCharacterSheetView(raw) : null;
+    return raw ? this.toView(raw) : null;
   });
   readonly inventoryError = signal<string | null>(null);
   /** Non-null while the create-item modal is open; the kind it is locked to. */
@@ -423,6 +423,11 @@ export class CharacterSheet implements OnInit {
       'knownMartialStances',
       'activeMartialStance',
     ];
+  }
+
+  /** What the sheet shows for a response. `CharacterSheetBeta` adds the bonuses from domain cards. */
+  protected toView(raw: CharacterSheetResponse): CharacterSheetView {
+    return mapToCharacterSheetView(raw);
   }
 
   protected loadCharacterSheet(id: number): void {

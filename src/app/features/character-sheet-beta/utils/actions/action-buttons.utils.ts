@@ -7,6 +7,7 @@ import {
   ActionSource,
   ActionSwitch,
   ActionUses,
+  AttackTrait,
 } from '../../models/card-action.model';
 import {
   ButtonSteps,
@@ -23,6 +24,7 @@ import { buttonText, needsText, nothingToRestoreText, usedUpText, usesText } fro
 import { amountQuestion, comesToNothingText, mostToChoose } from './amount-question.utils';
 import { isInEffect, isUsedUp, savedState, tracksTokens } from './action-state.utils';
 import { loadoutMet, missingLoadoutText } from './loadout.utils';
+import { benefitQuestion, choiceButtonText, chosenText, isOneTimeChoice } from './one-time-choice.utils';
 import { levelsOf, payable, restorable } from './pool.utils';
 
 /** What to draw for a feature, one group per action. Actions with nothing to show are left out. */
@@ -30,18 +32,13 @@ export function actionGroups(source: ActionSource, sheet: ActionSheet): ActionGr
   return source.actions
     .filter(action => loadoutMet(action, sheet))
     .map(action => toGroup(action, source, sheet))
-    .filter(group => group.buttons.length > 0 || group.uses || group.switch || group.advantage || group.choiceOpen);
+    .filter(group => group.buttons.length > 0 || group.uses || group.switch || group.advantage);
 }
 
-/**
- * The groups to draw for whoever is looking. Someone who doesn't own the sheet is only offered the
- * rolls. A one-time choice has nothing to draw until its own controls exist.
- */
+/** The groups to draw for whoever is looking. Someone who doesn't own the sheet is only offered the rolls. */
 export function shownGroups(source: ActionSource, sheet: ActionSheet, canEdit: boolean): ActionGroup[] {
   const groups = actionGroups(source, sheet);
-  if (canEdit) {
-    return groups.filter(group => group.buttons.length > 0 || group.uses || group.switch || group.advantage);
-  }
+  if (canEdit) return groups;
   return groups
     .map(group => ({
       ...group,
@@ -60,17 +57,38 @@ export function hasControls(source: ActionSource, sheet: ActionSheet, canEdit: b
 }
 
 function toGroup(action: FeatureActionResponse, source: ActionSource, sheet: ActionSheet): ActionGroup {
+  if (isOneTimeChoice(action)) return toChoiceGroup(action, source, sheet);
   const buttons = buttonSteps(action);
-  const isOneTimeChoice = action.actionType === 'ONE_TIME_CHOICE';
   return {
     action,
     label: action.label ?? null,
     buttons: buttons.map((_, index) => toButton(action, buttons, index, source, sheet)),
-    uses: isOneTimeChoice ? null : toUses(action, source),
+    uses: toUses(action, source),
     switch: hasSwitch(action) ? toSwitch(action, buttons, source) : null,
     advantage: isInEffect(action, source) ? advantageOf(action) : null,
-    choiceOpen: isOneTimeChoice && !isUsedUp(action, source),
   };
+}
+
+/** What was chosen, and a button to choose or correct it. */
+function toChoiceGroup(action: FeatureActionResponse, source: ActionSource, sheet: ActionSheet): ActionGroup {
+  const benefits = benefitQuestion(action, source, sheet);
+  const button: ActionButton = {
+    action,
+    steps: action.steps,
+    kind: 'choice',
+    text: choiceButtonText(action, benefits),
+    orBefore: false,
+    blocked: null,
+    benefits,
+    question: null,
+    attackTraits: [],
+    allowsAdvantage: false,
+    needsHitPoint: false,
+    needsRollTotal: false,
+    marksUse: false,
+    switchesOn: false,
+  };
+  return { action, label: chosenText(action, benefits), buttons: [button], uses: null, switch: null, advantage: null };
 }
 
 function toUses(action: FeatureActionResponse, source: ActionSource): ActionUses | null {
@@ -126,8 +144,9 @@ function toButton(
     text: buttonText(steps, source, sheet),
     orBefore: index > 0 && isOtherOption(buttons[index - 1], steps),
     blocked: usedUp ?? comesToNothingText(step, source, sheet) ?? (change ? blockedText(change, source, sheet) : null),
+    benefits: null,
     question: amountQuestion(steps, source, sheet),
-    attackTraits: step.rollType === 'ATTACK' ? sheet.attackTraits : [],
+    attackTraits: step.rollType === 'ATTACK' ? attackTraitsFor(source, sheet) : [],
     allowsAdvantage: isDualityRoll(step),
     needsHitPoint: change !== undefined && needsHitPoint(change, source, sheet),
     needsRollTotal: amountMeaning(step)?.kind === 'dice'
@@ -135,6 +154,11 @@ function toButton(
     marksUse,
     switchesOn: hasSwitch(action) && !isDualityRoll(step),
   };
+}
+
+/** A step doesn't say which weapon it uses, so this reads it in the card's own words. */
+function attackTraitsFor({ description }: ActionSource, sheet: ActionSheet): readonly AttackTrait[] {
+  return /\bwith your primary weapon\b/i.test(description) ? sheet.primaryAttackTraits : sheet.attackTraits;
 }
 
 function buttonKind(steps: ButtonSteps): ActionButton['kind'] {

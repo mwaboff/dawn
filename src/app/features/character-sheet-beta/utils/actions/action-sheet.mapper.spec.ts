@@ -4,23 +4,37 @@ import {
   CharacterSheetView,
   DisplayStat,
   DomainCardSummary,
+  FeatureDisplay,
   WeaponDisplay,
 } from '../../../character-sheet/models/character-sheet-view.model';
-import { ActionSheetSources, toActionSheet, toActionSources } from './action-sheet.mapper';
-import { action, modify, saved, spend } from './testing/action-fixtures';
+import { ActionSheet, AttackTrait, CardBonus } from '../../models/card-action.model';
+import { toActionSheet, toActionSources } from './action-sheet.mapper';
+import { action, saved, spend } from './testing/action-fixtures';
 
 const stat = (modified: number): DisplayStat => ({ base: 0, modified, hasModifier: true, modifierSources: [] });
 const card = (extra: Partial<DomainCardSummary>): DomainCardSummary => ({ id: 7, name: 'Lantern Wall', features: [], ...extra });
-const weapon = (name: string, trait: string) => ({ name, trait }) as WeaponDisplay;
+const weapon = (name: string, trait: string) => ({ name, trait, features: [] as FeatureDisplay[] }) as WeaponDisplay;
 
-function sources(view: Partial<CharacterSheetView> = {}): ActionSheetSources {
-  return {
-    view: {
+const spellcasting = (trait: string) =>
+  ({ id: 1, name: 'Example', spellcastingTrait: { trait, description: '', examples: '' } });
+
+function sheetOf(
+  view: Partial<CharacterSheetView> = {},
+  raw: Partial<CharacterSheetResponse> = {},
+  bonuses: CardBonus[] = [],
+): ActionSheet {
+  return toActionSheet(
+    { subclassCards: [spellcasting('PRESENCE')], ...raw } as CharacterSheetResponse,
+    {
+      hopeMarked: 4,
+      hopeMax: stat(6),
+      stressMarked: 5,
       stressMax: stat(6),
+      hitPointMarked: 3,
       hitPointMax: stat(7),
+      armorMarked: 1,
       armorScore: stat(4),
       proficiency: stat(2),
-      stressMarked: 0,
       traits: [
         { name: 'Agility', abbreviation: 'AGI', modifier: stat(3), marked: false },
         { name: 'Presence', abbreviation: 'PRE', modifier: stat(2), marked: false },
@@ -32,19 +46,14 @@ function sources(view: Partial<CharacterSheetView> = {}): ActionSheetSources {
       vaultDomainCards: [card({ domainName: 'Tide' })],
       ...view,
     } as CharacterSheetView,
-    raw: { subclassCards: [{ id: 1, name: 'Example', spellcastingTrait: { trait: 'PRESENCE' } }] } as CharacterSheetResponse,
-    hitPointMarked: 3,
-    stressMarked: 5,
-    armorMarked: 1,
-    hopeHeld: 4,
-    hopeCap: 7,
-  };
+    bonuses,
+  );
 }
 
 describe('toActionSheet', () => {
-  it('uses the live marked values and the modified maximums', () => {
-    expect(toActionSheet(sources())).toMatchObject({
-      hopeMarked: 4, hopeMax: 7,
+  it('uses the marked values and the modified maximums', () => {
+    expect(sheetOf()).toMatchObject({
+      hopeMarked: 4, hopeMax: 6,
       stressMarked: 5, stressMax: 6,
       hitPointMarked: 3, hitPointMax: 7,
       armorMarked: 1, armorMax: 4, armorEquipped: false,
@@ -52,8 +61,12 @@ describe('toActionSheet', () => {
     });
   });
 
+  it('adds the Hope slots a companion gives, and holds no more Hope than fits', () => {
+    expect(sheetOf({ hopeMarked: 9 }, { companionGrantedHopeSlots: 2 })).toMatchObject({ hopeMarked: 8, hopeMax: 8 });
+  });
+
   it('reads the traits, the Spellcast trait and the domains', () => {
-    expect(toActionSheet(sources())).toMatchObject({
+    expect(sheetOf()).toMatchObject({
       traits: { AGILITY: 3, PRESENCE: 2 },
       spellcastTrait: 2,
       loadoutDomains: ['Ember'],
@@ -62,60 +75,52 @@ describe('toActionSheet', () => {
   });
 
   it('takes the higher of two Spellcast traits', () => {
-    const spellcasting = (trait: string) => ({ id: 1, name: 'Example', spellcastingTrait: { trait } });
-    const raw = { subclassCards: [spellcasting('PRESENCE'), spellcasting('AGILITY')] } as CharacterSheetResponse;
-
-    expect(toActionSheet({ ...sources(), raw })?.spellcastTrait).toBe(3);
+    expect(sheetOf({}, { subclassCards: [spellcasting('PRESENCE'), spellcasting('AGILITY')] }).spellcastTrait).toBe(3);
   });
 
-  it('collects attack and damage bonuses from equipped cards only', () => {
-    const giving = (target: string, value: number) => card({
-      name: target,
-      features: [{
-        name: '', description: '', tags: [], modifiers: [],
-        actions: [action([modify({ target, operation: 'ADD', value })], { actionType: 'PASSIVE' })],
-      }],
+  it('takes the bonuses to rolls from the ones it is given', () => {
+    const sheet = sheetOf({}, {}, [{ target: 'ATTACK_ROLL', operation: 'ADD', value: 2, sourceName: 'Keen Edge' }]);
+
+    expect(sheet).toMatchObject({ attackBonuses: [{ label: 'Keen Edge', value: 2 }], damageBonuses: [] });
+  });
+
+  it('offers the trait and own attack bonus of each equipped weapon', () => {
+    const features = [{
+      name: 'Balanced', description: '', tags: [],
+      modifiers: [{ label: '', target: 'ATTACK_ROLL', operation: 'ADD' as const, value: 1 }],
+    }];
+    const club = { label: 'Oak Club (Strength)', trait: 'STRENGTH', bonuses: [{ label: 'Balanced', value: 1 }] };
+
+    const sheet = sheetOf({
+      activePrimaryWeapon: { ...weapon('Oak Club', 'Strength'), features },
+      activeSecondaryWeapon: weapon('Sling', 'Agility'),
     });
 
-    const sheet = toActionSheet(sources({
-      equippedDomainCards: [giving('ATTACK_ROLL', 2)],
-      vaultDomainCards: [giving('DAMAGE_ROLL', 10)],
-    }));
-
-    expect(sheet).toMatchObject({ attackBonuses: [{ label: 'ATTACK_ROLL', value: 2 }], damageBonuses: [] });
+    expect(sheet.attackTraits).toEqual([club, { label: 'Sling (Agility)', trait: 'AGILITY', bonuses: [] }]);
+    expect(sheet.primaryAttackTraits).toEqual([club]);
   });
 
-  it('offers the trait of each equipped weapon', () => {
-    const sheet = toActionSheet(sources({
-      activePrimaryWeapon: weapon('Oak Club', 'Strength'),
-      activeSecondaryWeapon: weapon('Sling', 'Agility'),
-    }));
+  it('offers Strength or Finesse without a weapon, or without the primary one', () => {
+    const traitsOf = (attacks: readonly AttackTrait[]) => attacks.map(({ trait }) => trait);
 
-    expect(sheet?.attackTraits).toEqual([
-      { label: 'Oak Club (Strength)', trait: 'STRENGTH' },
-      { label: 'Sling (Agility)', trait: 'AGILITY' },
-    ]);
-  });
-
-  it('offers Strength or Finesse without a weapon', () => {
-    expect(toActionSheet(sources())?.attackTraits.map(({ trait }) => trait)).toEqual(['STRENGTH', 'FINESSE']);
-  });
-
-  it.each(['view', 'raw'] as const)('is null until the %s has loaded', key => {
-    expect(toActionSheet({ ...sources(), [key]: null })).toBeNull();
+    expect(traitsOf(sheetOf().attackTraits)).toEqual(['STRENGTH', 'FINESSE']);
+    expect(traitsOf(sheetOf({ activeSecondaryWeapon: weapon('Sling', 'Agility') }).primaryAttackTraits))
+      .toEqual(['STRENGTH', 'FINESSE']);
   });
 });
 
 describe('toActionSources', () => {
   const raise = action([spend('HOPE')]);
   const feature = (name: string, actions?: DomainCardSummary['features'][number]['actions']) =>
-    ({ name, description: '', tags: [], modifiers: [], actions });
+    ({ name, description: 'Invented.', tags: [], modifiers: [], actions });
 
   it('gives each feature with actions its own source', () => {
     const states = [saved({ used: 1 })];
     const book = card({ features: [feature('Raise', [raise]), feature('Lore', []), feature('Older')], actionStates: states, tokens: 2 });
 
-    expect(toActionSources(book)).toEqual([{ cardId: 7, name: 'Raise', actions: [raise], states, tokens: 2 }]);
+    expect(toActionSources(book)).toEqual([
+      { cardId: 7, name: 'Raise', description: 'Invented.', actions: [raise], states, tokens: 2 },
+    ]);
   });
 
   it('remembers the number last entered for each feature', () => {
@@ -126,6 +131,8 @@ describe('toActionSources', () => {
 
   it('falls back to the card name, no state and no tokens', () => {
     expect(toActionSources(card({ features: [feature('', [raise])] })))
-      .toEqual([{ cardId: 7, name: 'Lantern Wall', actions: [raise], states: [], tokens: 0 }]);
+      .toEqual([
+        { cardId: 7, name: 'Lantern Wall', description: 'Invented.', actions: [raise], states: [], tokens: 0 },
+      ]);
   });
 });
