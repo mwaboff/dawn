@@ -46,12 +46,17 @@
         <button type="button" class="dialog-btn dialog-btn--cancel" (click)="dismissed.emit()">Cancel</button>
       }
       @case ('moves') {
-        <button
-          type="button"
-          class="dialog-btn dialog-btn--cancel"
-          [attr.aria-disabled]="processing() || null"
-          (click)="back()"
-        >Back</button>
+        @if (saveFailed()) {
+          <!-- The dialog covers the sheet that the message asks the player to look at. -->
+          <button type="button" class="dialog-btn dialog-btn--cancel" (click)="dismissed.emit()">Check sheet</button>
+        } @else {
+          <button
+            type="button"
+            class="dialog-btn dialog-btn--cancel"
+            [attr.aria-disabled]="processing() || null"
+            (click)="back()"
+          >Back</button>
+        }
         <button
           type="button"
           class="dialog-btn dialog-btn--submit"

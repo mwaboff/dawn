@@ -1,6 +1,6 @@
 <app-modal-shell [title]="cardName()" surface="sheet" (dismissed)="cancelled.emit()">
   <div modal-body class="amount-picker">
-    <p class="amount-picker__wording"><q>{{ wording() }}</q></p>
+    <p class="amount-picker__wording">{{ wording() }}</p>
 
     <div class="amount-picker__head">
       @if (control() === 'buttons' || control() === 'slider') {

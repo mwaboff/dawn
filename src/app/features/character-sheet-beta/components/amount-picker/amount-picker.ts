@@ -35,7 +35,7 @@ let nextPickerId = 0;
 })
 export class AmountPicker {
   readonly cardName = input.required<string>();
-  /** The card's own words for this action, shown in quotes. */
+  /** What the card says about the number. Not always its printed words, so not shown as a quote. */
   readonly wording = input.required<string>();
   /** What the character has to choose from, such as "You have 4 Hope". */
   readonly available = input.required<string>();
