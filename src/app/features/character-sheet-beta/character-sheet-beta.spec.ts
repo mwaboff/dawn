@@ -661,7 +661,9 @@ describe('CharacterSheetBeta', () => {
         wolfFormActive: false,
       },
       companionChanges: [],
+      cardUpdate: {},
       summary: [],
+      stillActive: [],
       unchanged: false,
     };
 

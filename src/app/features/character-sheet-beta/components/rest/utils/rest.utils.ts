@@ -1,4 +1,5 @@
 import { DiceRollFn, rollFocusRefresh } from '../../../../character-sheet/utils/focus-refresh.utils';
+import { takeBreak } from '../../../utils/actions/action-breaks.utils';
 import {
   CreatureComfortChoices,
   RestCharacterState,
@@ -264,8 +265,6 @@ export function applyRestMoves(
   summary.push(...comforted.lines);
 
   // Automatic bookkeeping: not downtime moves, they just happen when the rest ends.
-  // Expiring conditions and per-rest feature-use refreshes belong here when those are modelled;
-  // both are deliberately unbuilt today, and `moveKey: null` is already the shape they need.
   if (current.wolfFormActive) {
     current = { ...current, wolfFormActive: false };
     summary.push({
@@ -276,12 +275,26 @@ export function applyRestMoves(
     });
   }
 
+  const cards = takeBreak(restType, state.cards);
+  summary.push(...cards.summary.map(line => ({ ...line, moveKey: null })));
+
   const changes = toChanges(current);
   const before = toChanges(state);
   const companionChanges = toCompanionChanges(state.companions, current.companions);
   const unchanged =
     companionChanges.length === 0 &&
+    Object.keys(cards.update).length === 0 &&
     (Object.keys(changes) as (keyof RestResourceChanges)[]).every(key => changes[key] === before[key]);
 
-  return { restType, nextState: current, changes, previous: before, companionChanges, summary, unchanged };
+  return {
+    restType,
+    nextState: current,
+    changes,
+    previous: before,
+    companionChanges,
+    cardUpdate: cards.update,
+    summary,
+    stillActive: cards.stillActive,
+    unchanged,
+  };
 }

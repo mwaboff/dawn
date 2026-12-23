@@ -268,6 +268,13 @@ export class CharacterSheetBeta extends CharacterSheet {
     hopeCap: (this.characterSheet()?.hopeMax.modified ?? 0) + this.companionGrantedHopeSlots(),
   }));
 
+  /** A rest and a new session change vaulted cards too, because uses and tokens stay on them. */
+  private readonly cardSources = computed(() => {
+    const sheet = this.characterSheet();
+    return [...(sheet?.equippedDomainCards ?? []), ...(sheet?.vaultDomainCards ?? [])]
+      .flatMap(card => toActionSources(card));
+  });
+
   readonly restState = computed(() =>
     toRestCharacterState({
       ...this.liveValues(),
@@ -275,6 +282,7 @@ export class CharacterSheetBeta extends CharacterSheet {
       focusMax: this.focusMax(),
       favor: this.currentFavor(),
       companions: this.companions(),
+      cards: this.cardSources(),
     }),
   );
 
@@ -359,7 +367,8 @@ export class CharacterSheetBeta extends CharacterSheet {
    * moved, so the debounced save still due for it sends the post-rest value.
    */
   onRestSubmitted(outcome: RestOutcome): void {
-    if (!this.isOwner() || this.hfActionInFlight()) return;
+    const raw = this.rawSheet();
+    if (!raw || !this.isOwner() || this.hfActionInFlight()) return;
 
     // Cleared up front, not inside `saveRestCompanions`, so that whatever `restCompanionSaveFailed`
     // reports on the summary belongs to THIS rest -- including the rest that writes no companion at
@@ -373,7 +382,7 @@ export class CharacterSheetBeta extends CharacterSheet {
     }
 
     // A rest that only cleared companion Stress has nothing left to send for the sheet itself.
-    const request = restUpdateRequest(outcome.changes, outcome.previous);
+    const request = { ...restUpdateRequest(outcome.changes, outcome.previous), ...outcome.cardUpdate };
     if (Object.keys(request).length === 0) {
       this.saveRestCompanions(outcome);
       this.restApply.set({ status: 'saved' });
@@ -383,7 +392,7 @@ export class CharacterSheetBeta extends CharacterSheet {
     this.hfActionInFlight.set(true);
     this.restApply.set(null);
 
-    this.save(request).subscribe({
+    this.save(shownValues(raw, request), request).subscribe({
       next: () => {
         this.saveRestCompanions(outcome);
         this.hfActionInFlight.set(false);

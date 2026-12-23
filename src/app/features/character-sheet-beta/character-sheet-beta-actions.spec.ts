@@ -337,6 +337,54 @@ describe('CharacterSheetBeta card actions', () => {
     });
   });
 
+  describe('taking a rest', () => {
+    const limited = action([spend('HOPE')], { actionType: 'TOGGLE', usesMax: 1, resetCadence: 'ANY_REST', endsOn: 'ANY_REST' });
+    const spent = { featureActionStates: [saved({ used: 1, active: true })] };
+
+    /** Takes a short rest without downtime moves. */
+    function rest(): void {
+      press('Rest');
+      root().querySelector<HTMLButtonElement>('.rest-plate')!.click();
+      fixture.detectChanges();
+      press('Take the rest');
+    }
+
+    it('resets a card in the same request as what the rest clears', () => {
+      open([limited], { ...spent, transformationEnabled: true, wolfFormActive: true });
+
+      rest();
+
+      expect(sent).toEqual([{
+        wolfFormActive: false,
+        featureActionStates: [{ cardId: 7, actionId: 41, used: 0, active: false }],
+      }]);
+      expect(root().querySelector('[role=switch]')?.getAttribute('aria-checked')).toBe('false');
+      expect(root().querySelector('app-break-summary')?.textContent).toContain('effect ends, can be used again');
+    });
+
+    it('saves a rest that changes only a vaulted card', () => {
+      open([limited], { ...spent, equippedDomainCardIds: [], vaultDomainCardIds: [7] });
+
+      rest();
+
+      expect(sent).toEqual([{ featureActionStates: [{ cardId: 7, actionId: 41, used: 0, active: false }] }]);
+    });
+
+    it('leaves the cards as they were when it fails, so it can be taken again', () => {
+      open([limited], spent);
+      answer = () => throwError(() => new Error('fail'));
+      rest();
+      expect(root().querySelector('[role=switch]')?.getAttribute('aria-checked')).toBe('true');
+      expect(root().querySelector('.rest-body__error')).not.toBeNull();
+      answer = () => of({});
+
+      press('Take the rest');
+
+      expect(sent[1]).toEqual(sent[0]);
+      expect(root().querySelector('[role=switch]')?.getAttribute('aria-checked')).toBe('false');
+    });
+  });
+
   describe('moving a card to the vault', () => {
     const effect = [action([spend('HOPE')], { actionType: 'TOGGLE' })];
 
