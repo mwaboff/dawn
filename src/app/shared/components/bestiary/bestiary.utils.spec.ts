@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { AdversaryData } from '../adversary-card/adversary-card.model';
-import { NO_FILTERS } from './bestiary.model';
+import { BestiaryMatch, BestiarySort, NO_FILTERS, PointsLeftWith } from './bestiary.model';
 import { describeFilters, filterEntries, sortEntries, toBestiaryEntries } from './bestiary.utils';
 
 const ADVERSARIES: AdversaryData[] = [
@@ -10,7 +10,7 @@ const ADVERSARIES: AdversaryData[] = [
   { id: 4, name: 'Ancient Tree', tier: 3, adversaryType: 'SOLO', difficulty: 15 },
 ];
 const entries = toBestiaryEntries(ADVERSARIES, 4);
-const names = (list: typeof entries) => list.map(({ adversary }) => adversary.name);
+const names = (list: readonly BestiaryMatch[]) => list.map(({ adversary }) => adversary.name);
 
 describe('toBestiaryEntries', () => {
   it('adds a Minion as a group the size of the party, for 1 point', () => {
@@ -23,8 +23,8 @@ describe('toBestiaryEntries', () => {
 });
 
 describe('filterEntries', () => {
-  const found = (filters: Partial<typeof NO_FILTERS>, pointsLeft?: number) =>
-    names(filterEntries(entries, { ...NO_FILTERS, ...filters }, pointsLeft));
+  const found = (filters: Partial<typeof NO_FILTERS>, pointsLeftWith?: PointsLeftWith) =>
+    names(filterEntries(entries, { ...NO_FILTERS, ...filters }, pointsLeftWith));
 
   it('shows everything without filters', () => expect(found({})).toHaveLength(4));
   it('finds every word anywhere in the name, in any case', () => {
@@ -38,31 +38,48 @@ describe('filterEntries', () => {
   it('applies all filters together', () => {
     expect(found({ search: 'wolf', tiers: [1, 2], types: ['LEADER', 'SKULK'], range: 'FAR' })).toEqual(['Wolf Lord']);
   });
-  it('shows what the points left can pay for, and ignores that without a budget', () => {
-    expect(found({ affordable: true }, 2)).toEqual(['Dire Wolf', 'Bandit']);
-    expect(found({ affordable: true }, -1)).toEqual([]);
+  it('shows what fits the points left, and ignores that without a budget', () => {
+    expect(found({ affordable: true }, ({ points }) => 2 - points)).toEqual(['Dire Wolf', 'Bandit']);
+    expect(found({ affordable: true }, () => -1)).toEqual([]);
     expect(found({ affordable: true })).toHaveLength(4);
   });
 });
 
-describe('sortEntries', () => {
-  it('sorts by name', () => {
-    expect(names(sortEntries(entries, 'name'))).toEqual(['Ancient Tree', 'Bandit', 'Dire Wolf', 'Wolf Lord']);
+describe('searching', () => {
+  const search = (text: string) => filterEntries(toBestiaryEntries([
+    { id: 1, name: 'Ant', adversaryType: 'SKULK', description: 'Hunts wolves.' },
+    { id: 2, name: 'Bat', adversaryType: 'SKULK', weaponName: 'Wolf fang' },
+    { id: 3, name: 'Wolf', adversaryType: 'SKULK' },
+  ], 4), { ...NO_FILTERS, search: text });
+
+  it('puts names first, then short facts, then texts', () => {
+    expect(search('wol').map(({ adversary, foundIn }) => [adversary.name, foundIn]))
+      .toEqual([['Wolf', undefined], ['Bat', 'Wolf fang'], ['Ant', 'Hunts wolves.']]);
   });
-  it('sorts numbers from high to low, then by name, with missing ones last', () => {
-    expect(names(sortEntries(entries, 'difficulty'))).toEqual(['Ancient Tree', 'Wolf Lord', 'Dire Wolf', 'Bandit']);
-    expect(names(sortEntries(entries, 'hitPointMax'))).toEqual(['Wolf Lord', 'Dire Wolf', 'Bandit', 'Ancient Tree']);
-    expect(names(sortEntries(entries, 'points'))).toEqual(['Ancient Tree', 'Wolf Lord', 'Dire Wolf', 'Bandit']);
+});
+
+describe('sortEntries', () => {
+  const sorted = (by: BestiarySort['by'], descending: boolean) => names(sortEntries(entries, { by, descending }));
+
+  it('sorts by name in both directions', () => {
+    expect(sorted('name', false)).toEqual(['Ancient Tree', 'Bandit', 'Dire Wolf', 'Wolf Lord']);
+    expect(sorted('name', true)).toEqual(['Wolf Lord', 'Dire Wolf', 'Bandit', 'Ancient Tree']);
+  });
+  it('sorts equal numbers by name', () => {
+    expect(sorted('difficulty', true)).toEqual(['Ancient Tree', 'Wolf Lord', 'Dire Wolf', 'Bandit']);
+    expect(sorted('difficulty', false)).toEqual(['Bandit', 'Dire Wolf', 'Ancient Tree', 'Wolf Lord']);
+    expect(sorted('points', true)).toEqual(['Ancient Tree', 'Wolf Lord', 'Dire Wolf', 'Bandit']);
+  });
+  it('keeps missing numbers last in both directions', () => {
+    expect(sorted('hitPointMax', true)).toEqual(['Wolf Lord', 'Dire Wolf', 'Bandit', 'Ancient Tree']);
+    expect(sorted('hitPointMax', false)).toEqual(['Bandit', 'Dire Wolf', 'Wolf Lord', 'Ancient Tree']);
   });
 });
 
 describe('describeFilters', () => {
-  it('is empty without filters', () => expect(describeFilters({ ...NO_FILTERS, search: ' ' }, 5)).toBe(''));
+  it('is empty without filters', () => expect(describeFilters({ ...NO_FILTERS, search: ' ' })).toBe(''));
   it('names every active filter', () => {
     const filters = { search: 'wolf ', tiers: [1, 2], types: ['LEADER', 'SOLO'] as const, range: 'VERY_FAR' as const, affordable: true };
-    expect(describeFilters(filters, 1)).toBe('tier 1 or 2, Leader or Solo, Very Far range, 1 point or less, “wolf”');
-  });
-  it('says when nothing is left to spend', () => {
-    expect(describeFilters({ ...NO_FILTERS, affordable: true }, -2)).toBe('no points left');
+    expect(describeFilters(filters)).toBe('tier 1 or 2, Leader or Solo, Very Far range, fits what is left, “wolf”');
   });
 });

@@ -43,9 +43,10 @@
 .row__facts { font-size: var(--text-sm); line-height: 1.5; color: var(--color-parchment-a70); font-variant-numeric: lining-nums; }
 
 .row__kind { margin: 0; }
-.row__cost { font-weight: 600; color: var(--color-parchment); }
+.row__cost { white-space: nowrap; font-weight: 600; color: var(--color-parchment); }
 .row__cost--over { color: var(--color-error-text-on-dark); }
-.row__in-fight { margin-left: var(--space-3); color: var(--color-accent-bright); }
+.row__found-in { display: block; font-style: italic; }
+.row__in-fight { white-space: nowrap; margin-left: var(--space-3); color: var(--color-accent-bright); }
 
 .row__facts { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 0 var(--space-5); }
 .row__facts > span { white-space: nowrap; }
@@ -55,9 +56,10 @@
   position: relative;
   grid-area: 1 / 2;
   min-width: 4.5rem;
-  min-height: 2.75rem;
+  min-height: 2.5rem;
   padding-inline: var(--space-3);
 }
+@media (pointer: coarse) { .row__add { min-height: 2.75rem; } }
 .row__add--added { background: var(--color-accent); color: var(--color-bg-dark); }
 
 .row__block { max-width: var(--card-wide-max); padding: var(--space-1) 0 var(--space-6); }
@@ -70,7 +72,7 @@
   .row__facts > .row__thresholds { font-size: var(--text-base); font-weight: 600; }
   .row__number { text-align: right; }
   .row__facts > .row__attack { white-space: normal; }
-  .row__add { grid-area: auto; min-height: 2.5rem; }
+  .row__add { grid-area: auto; }
 
   /* The header names the columns; a screen reader still reads the label with each value. */
   .row__label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }

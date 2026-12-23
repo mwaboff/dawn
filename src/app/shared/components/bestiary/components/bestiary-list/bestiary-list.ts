@@ -2,13 +2,14 @@ import {
   ChangeDetectionStrategy, Component, ElementRef, Injector, afterNextRender, computed, effect, inject, input, model, output, signal, viewChild,
 } from '@angular/core';
 
-import { BestiaryEntry, BestiaryPick, BestiarySort } from '../../bestiary.model';
+import { BestiaryMatch, BestiaryPick, BestiarySort, PointsLeftWith } from '../../bestiary.model';
 import { BestiaryRow } from '../bestiary-row/bestiary-row';
+import { scrollerAround, scrolls } from './scroller.utils';
 
 /** Rows put on the page at a time. */
 const ROW_BATCH = 60;
 
-const SORTS: readonly { value: BestiarySort; label: string }[] = [
+const SORTS: readonly { value: BestiarySort['by']; label: string }[] = [
   { value: 'name', label: 'Name' },
   { value: 'points', label: 'Cost' },
   { value: 'difficulty', label: 'Difficulty' },
@@ -30,19 +31,26 @@ export class BestiaryList {
   private readonly injector = inject(Injector);
   private readonly host: HTMLElement = inject(ElementRef).nativeElement;
 
-  readonly entries = input.required<readonly BestiaryEntry[]>();
+  readonly entries = input.required<readonly BestiaryMatch[]>();
   readonly inFight = input.required<ReadonlyMap<number, number>>();
-  readonly pointsLeft = input<number>();
+  readonly pointsLeftWith = input<PointsLeftWith>();
+  readonly justAddedId = input<number | null>(null);
   readonly sort = model.required<BestiarySort>();
 
   readonly picked = output<BestiaryPick>();
-  readonly previewed = output<BestiaryPick | null>();
+  /** The id in the row under the pointer or with focus. */
+  readonly pointed = output<number | null>();
   /** Arrow up from the first row. */
   readonly searchEntered = output<void>();
 
   private readonly end = viewChild.required<ElementRef<HTMLElement>>('end');
 
   readonly sorts = SORTS;
+  readonly sortDirection = computed(() => {
+    const { by, descending } = this.sort();
+    if (by === 'name') return descending ? 'Z to A' : 'A to Z';
+    return descending ? 'highest first' : 'lowest first';
+  });
   readonly openId = signal<number | null>(null);
   private readonly focusedId = signal<number | null>(null);
 
@@ -76,29 +84,34 @@ export class BestiaryList {
     this.host.scrollTop = 0;
   }
 
-  onSort(sort: BestiarySort): void {
-    this.sort.set(sort);
+  /** Pressing the same column again turns the order round. */
+  onSort(by: BestiarySort['by']): void {
+    const sort = this.sort();
+    this.sort.set({ by, descending: sort.by === by ? !sort.descending : by !== 'name' });
     this.startAtTop();
   }
 
   /** Opening one stat block closes another, which may be above, so this keeps `control` where it was. */
   toggleRow(id: number, control: HTMLElement): void {
     const top = control.getBoundingClientRect().top;
+    const listScrolled = scrolls(this.host);
     this.openId.update(openId => (openId === id ? null : id));
 
     afterNextRender(() => {
-      this.host.scrollTop += control.getBoundingClientRect().top - top;
-      if (this.openId() === id) this.revealBlock(control);
+      const listScrolls = listScrolled || scrolls(this.host);
+      const scroller = listScrolls ? this.host : scrollerAround(this.host);
+      scroller.scrollTop += control.getBoundingClientRect().top - top;
+      if (listScrolls && this.openId() === id) this.revealBlock(control);
     }, { injector: this.injector });
   }
 
-  onRowFocus(entry: BestiaryEntry): void {
-    this.focusedId.set(entry.adversary.id);
-    this.previewed.emit(entry);
+  onRowFocus(id: number): void {
+    this.focusedId.set(id);
+    this.pointed.emit(id);
   }
 
   onFocusOut(event: FocusEvent): void {
-    if (!this.host.contains(event.relatedTarget as Node | null)) this.previewed.emit(null);
+    if (!this.host.contains(event.relatedTarget as Node | null)) this.pointed.emit(null);
   }
 
   onKeydown(event: KeyboardEvent): void {

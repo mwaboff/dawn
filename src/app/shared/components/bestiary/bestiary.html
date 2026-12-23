@@ -1,7 +1,7 @@
 <app-bestiary-filter-bar
   #filterBar
   [filters]="filters()"
-  [pointsLeft]="pointsLeft()"
+  [hasBudget]="!!pointsLeftWith()"
   (filtersChange)="onFiltersChange($event)"
   (listEntered)="onListEntered()"
 />
@@ -29,23 +29,26 @@
   <app-bestiary-list
     [entries]="visible()"
     [inFight]="inFight()"
-    [pointsLeft]="pointsLeft()"
+    [pointsLeftWith]="pointsLeftWith()"
+    [justAddedId]="justAddedId()"
     [(sort)]="sort"
     (picked)="onPicked($event)"
-    (previewed)="previewed.emit($event)"
+    (pointed)="pointedId.set($event)"
     (searchEntered)="filterBar.focusSearch()"
   />
 } @else if (hiddenMatches()) {
   <p class="bestiary__empty">
-    “{{ searchedName() }}” is in the name of {{ hiddenMatches() }} that the other filters hide.
-    <button type="button" class="btn btn--secondary btn--sm" (click)="clearFilters({ search: searchedName() })">
+    “{{ searchedText() }}” finds {{ hiddenMatches() }} that the other filters hide.
+    <button type="button" class="btn btn--secondary btn--sm" (click)="clearFilters({ search: searchedText() })">
       Show {{ hiddenMatches() === 1 ? 'it' : 'them' }}
     </button>
   </p>
 } @else {
   <p class="bestiary__empty">
-    @if (searchedName()) {
-      No adversary has “{{ searchedName() }}” in its name. Check the spelling, or try part of it.
+    @if (searchedText()) {
+      Nothing about any adversary matches “{{ searchedText() }}”. Check the spelling, or try fewer words.
+    } @else if (nothingFits()) {
+      Nothing fits the points that are left.
     } @else if (filterDescription()) {
       No adversary matches all of these filters.
     } @else {

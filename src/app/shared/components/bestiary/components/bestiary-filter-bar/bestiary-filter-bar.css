@@ -13,7 +13,7 @@
 .filters__toggle {
   flex: none;
   min-width: 2.5rem;
-  min-height: 2.75rem;
+  min-height: 2.25rem;
   padding: 0 var(--space-4);
   border: 1px solid var(--color-accent-a30);
   border-radius: 4px;
@@ -35,26 +35,19 @@
 }
 .filters__toggle[aria-pressed='true'] small { color: inherit; }
 
-.filters__range { height: 2.75rem; padding-block: 0; }
+.filters__range { height: 2.25rem; padding-block: 0; }
 
-/* Beside the range in a narrow list: one line that scrolls sideways. */
-.filters__types {
-  flex: 1 1 14rem;
-  min-width: 0;
-  flex-wrap: nowrap;
-  overflow-x: auto;
-  padding: 3px;
-  scrollbar-width: none;
+@media (pointer: coarse) {
+  .filters__toggle { min-height: 2.75rem; }
+  .filters__range { height: 2.75rem; }
 }
+
+/* In a narrow list the types follow the range on the same lines, so that all of them show in little height. */
+.filters__types { display: contents; }
 .filters__types .filters__title { display: none; }
 
 @container bestiary (min-width: 30rem) {
-  .filters__types { flex-basis: 100%; flex-wrap: wrap; overflow: visible; padding: 0; }
   .filters__title { min-width: 2.25rem; }
+  .filters__types { display: flex; flex-basis: 100%; }
   .filters__types .filters__title { display: inline; }
-}
-
-@container bestiary (min-width: 46rem) {
-  .filters__toggle { min-height: 2.25rem; }
-  .filters__range { height: 2.25rem; }
 }

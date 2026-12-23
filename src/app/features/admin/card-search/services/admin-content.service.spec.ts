@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { AdminContentService } from './admin-content.service';
+import { AdversaryService } from '../../../../shared/services/adversary.service';
 import { BulkSrdUpdateResponse } from '../models/bulk-srd.model';
 import { environment } from '../../../../../environments/environment';
 
@@ -30,6 +31,14 @@ describe('AdminContentService', () => {
 
     const response: BulkSrdUpdateResponse = { type: 'WEAPON', srd: true, updatedIds: [1, 2], unknownIds: [] };
     req.flush(response);
+  });
+
+  it('clears the adversary list, which may hold what changed', () => {
+    const clearCache = vi.spyOn(TestBed.inject(AdversaryService), 'clearCache');
+    service.updateSrd({ type: 'ADVERSARY', ids: [1], srd: true }).subscribe();
+    expect(clearCache).not.toHaveBeenCalled();
+    httpMock.expectOne(`${baseUrl}/srd`).flush({ type: 'ADVERSARY', srd: true, updatedIds: [1], unknownIds: [] });
+    expect(clearCache).toHaveBeenCalled();
   });
 
   it('propagates errors so the caller can build a partial-success summary', () => {

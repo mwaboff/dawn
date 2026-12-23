@@ -3,8 +3,8 @@
   type="search"
   class="form-input filters__search"
   autocomplete="off"
-  aria-label="Search adversaries by name"
-  placeholder="Search adversaries"
+  aria-label="Search adversaries by name, type, range, weapon, feature or description"
+  placeholder="Search names, features, weapons"
   [value]="filters().search"
   (input)="onSearchInput($event)"
   (keydown)="onSearchKeydown($event)"
@@ -23,7 +23,7 @@
   }
 </div>
 
-@if (pointsLeft() !== undefined) {
+@if (hasBudget()) {
   <button type="button" class="filters__toggle" [attr.aria-pressed]="filters().affordable" (click)="toggleAffordable()">
     Fits what is left
   </button>

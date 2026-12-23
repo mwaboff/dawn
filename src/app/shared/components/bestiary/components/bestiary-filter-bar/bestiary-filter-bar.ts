@@ -19,7 +19,7 @@ const RANGES = SELECTABLE_WEAPON_RANGES.map(value => ({ value, label: titleCase(
 })
 export class BestiaryFilterBar {
   readonly filters = input.required<BestiaryFilters>();
-  readonly pointsLeft = input<number>();
+  readonly hasBudget = input(false);
 
   readonly filtersChange = output<BestiaryFilters>();
   /** Arrow down in the search box. */

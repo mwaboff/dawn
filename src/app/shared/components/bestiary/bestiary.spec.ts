@@ -12,13 +12,13 @@ import { BestiaryPick } from './bestiary.model';
 
 const ADVERSARIES: AdversaryData[] = [
   { id: 1, name: 'Dire Wolf', tier: 1, adversaryType: 'SKULK', difficulty: 12, hitPointMax: 4, stressMax: 3, majorThreshold: 5, severeThreshold: 9, attackModifier: 2, attackRange: 'MELEE', damage: { notation: '1d6+2 phy', damageType: 'PHYSICAL' }, description: 'A very big wolf.' },
-  { id: 2, name: 'Wolf Lord', tier: 2, adversaryType: 'LEADER', difficulty: 15, hitPointMax: 6, stressMax: 5, majorThreshold: 8, severeThreshold: 16, attackModifier: -1, attackRange: 'FAR' },
+  { id: 2, name: 'Wolf Lord', tier: 2, adversaryType: 'LEADER', difficulty: 15, hitPointMax: 6, stressMax: 5, majorThreshold: 8, severeThreshold: 16, attackModifier: -1, attackRange: 'FAR', weaponName: 'Longbow', features: [{ name: 'Flight', description: 'While flying, the Wolf Lord cannot be reached from the ground.' }] },
   { id: 3, name: 'Bandit', tier: 1, adversaryType: 'MINION', difficulty: 10, hitPointMax: 1, stressMax: 1, majorThreshold: 0, severeThreshold: 0, attackRange: 'MELEE' },
 ];
 
 @Component({
   imports: [Bestiary],
-  template: `<app-bestiary [partySize]="4" [inFight]="inFight()" [pointsLeft]="pointsLeft()" (picked)="onPicked($event)" (previewed)="preview = $event" />`,
+  template: `<app-bestiary [partySize]="4" [inFight]="inFight()" [pointsLeftWith]="pointsLeftWith()" (picked)="onPicked($event)" (previewed)="preview = $event" />`,
 })
 class TestHost {
   readonly picks = signal<BestiaryPick[]>([]);
@@ -32,9 +32,11 @@ class TestHost {
     for (const { adversary, count } of this.picks()) counts.set(adversary.id, (counts.get(adversary.id) ?? 0) + count);
     return counts;
   });
-  readonly pointsLeft = computed(() => {
+  readonly pointsLeftWith = computed(() => {
     const budget = this.budget();
-    return budget === undefined ? undefined : this.picks().reduce((left, { points }) => left - points, budget);
+    if (budget === undefined) return undefined;
+    const left = this.picks().reduce((sum, { points }) => sum - points, budget);
+    return ({ points }: BestiaryPick) => left - points;
   });
 
   onPicked(pick: BestiaryPick): void {
@@ -141,11 +143,16 @@ describe('Bestiary', () => {
       expect(text).toContain('Difficulty 12 HP 4 Stress 3 Thresholds 5 / 9');
     });
 
-    it('sorts by a column, highest first', async () => {
+    it('sorts by a column, highest first, and turns round on a second press', async () => {
       expect(names()).toEqual(['Bandit', 'Dire Wolf', 'Wolf Lord']);
       await click(button('Difficulty'));
       expect(names()).toEqual(['Wolf Lord', 'Dire Wolf', 'Bandit']);
       expect(button('Difficulty').getAttribute('aria-pressed')).toBe('true');
+      expect(button('Difficulty').getAttribute('aria-label')).toBe('Difficulty, highest first');
+
+      await click(button('Difficulty'));
+      expect(names()).toEqual(['Bandit', 'Dire Wolf', 'Wolf Lord']);
+      expect(button('Difficulty').getAttribute('aria-label')).toBe('Difficulty, lowest first');
     });
 
     it('opens one stat block at a time', async () => {
@@ -195,13 +202,36 @@ describe('Bestiary', () => {
 
     it('previews the row that is pointed at or has focus', async () => {
       nameOf('Bandit').focus();
+      await settle();
       expect(host.preview).toMatchObject({ count: 4, points: 1 });
       nameOf('Bandit').blur();
+      await settle();
       expect(host.preview).toBeNull();
 
       row('Dire Wolf').parentElement!.dispatchEvent(new Event('pointerenter'));
+      await settle();
       expect(host.preview).toMatchObject({ adversary: { name: 'Dire Wolf' } });
       element.querySelector('ul')!.dispatchEvent(new Event('pointerleave'));
+      await settle();
+      expect(host.preview).toBeNull();
+    });
+
+    it.each([
+      ['the search finds nothing', () => search('xyz')],
+      ['a filter hides the row', () => click(button('Leader'))],
+      ['the user signs out', async () => { user.set(null); await settle(); }],
+    ])('ends the preview when %s, for good', async (_, hideRow) => {
+      row('Dire Wolf').parentElement!.dispatchEvent(new Event('pointerenter'));
+      await settle();
+      expect(host.preview).not.toBeNull();
+
+      await hideRow();
+      expect(host.preview).toBeNull();
+      user.set({ id: 1 });
+      await settle();
+      const clear = button('Clear filters');
+      if (clear) await click(clear);
+      expect(names()).toHaveLength(3);
       expect(host.preview).toBeNull();
     });
   });
@@ -225,7 +255,9 @@ describe('Bestiary', () => {
       addOf('Dire Wolf').focus();
       await click(addOf('Dire Wolf'));
       expect(names()).toEqual([]);
-      expect(summary()).toBe('0 of 3 adversaries: no points left');
+      expect(summary()).toBe('0 of 3 adversaries: fits what is left');
+      expect(element.textContent).toContain('Nothing fits the points that are left.');
+      expect(announce).toHaveBeenCalledWith('Added Dire Wolf. 1 in fight.');
       expect(document.activeElement).toBe(element.querySelector('[role=status]'));
       expect(host.preview).toBeNull();
     });
@@ -271,15 +303,24 @@ describe('Bestiary', () => {
       expect(document.activeElement).toBe(element.querySelector('[role=status]'));
     });
 
-    it('says when no name matches', async () => {
+    it('says when nothing matches the search', async () => {
       await search('wlof');
-      expect(element.textContent).toContain('No adversary has “wlof” in its name.');
+      expect(element.textContent).toContain('Nothing about any adversary matches “wlof”.');
+    });
+
+    it('says on the row what the search found, unless the row shows it', async () => {
+      await search('flight');
+      expect(names()).toEqual(['Wolf Lord']);
+      expect(row('Wolf Lord').querySelector('.row__kind')!.textContent).toContain('Found in Flight');
+
+      await search('wolf');
+      expect(element.querySelector('.row__found-in')).toBeNull();
     });
 
     it('offers the matches that the other filters hide', async () => {
       await search('bandit');
       await click(button('Solo'));
-      expect(element.textContent).toContain('“bandit” is in the name of 1 that the other filters hide.');
+      expect(element.textContent).toContain('“bandit” finds 1 that the other filters hide.');
 
       await click(button('Show it'));
       expect(names()).toEqual(['Bandit']);
@@ -341,6 +382,67 @@ describe('Bestiary', () => {
 
       await press('Escape', searchBox());
       expect(outside).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  // Without a real layout, rows are given a place: 100 px each, and 1000 px more for an open stat block.
+  describe('keeping the place in the list', () => {
+    let list: HTMLElement;
+
+    const placeOf = (target: HTMLElement) => {
+      const rows = all('app-bestiary-row');
+      const index = rows.indexOf(target.closest('app-bestiary-row')!);
+      const above = rows.slice(0, index).reduce((sum, item) => sum + (item.querySelector('app-adversary-card') ? 1100 : 100), 0);
+      return above - list.scrollTop - document.documentElement.scrollTop;
+    };
+
+    beforeEach(async () => {
+      await create();
+      list = element.querySelector('app-bestiary-list')!;
+      vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+        const top = this.closest('app-bestiary-row') ? placeOf(this) : 0;
+        return { top, bottom: this === list ? 5000 : top + 100 } as DOMRect;
+      });
+      document.documentElement.scrollTop = 0;
+    });
+
+    afterEach(() => {
+      vi.restoreAllMocks();
+      document.documentElement.scrollTop = 0;
+    });
+
+    /** Bandit's open block is above, so the row of Dire Wolf is 50 px below the top. */
+    const openTwo = async (scroller: HTMLElement) => {
+      await click(nameOf('Bandit'));
+      scroller.scrollTop = 1050;
+      const before = placeOf(nameOf('Dire Wolf'));
+      await click(nameOf('Dire Wolf'));
+      expect(before).toBe(50);
+      expect(placeOf(nameOf('Dire Wolf'))).toBe(before);
+    };
+
+    it('scrolls the list when that is what scrolls', async () => {
+      list.style.overflowY = 'auto';
+      Object.defineProperties(list, { scrollHeight: { value: 3000 }, clientHeight: { value: 500 } });
+      await openTwo(list);
+      expect(list.scrollTop).toBe(50);
+      expect(document.documentElement.scrollTop).toBe(0);
+    });
+
+    it('scrolls the page when the list has no height of its own', async () => {
+      await openTwo(document.documentElement);
+      expect(document.documentElement.scrollTop).toBe(50);
+      expect(list.scrollTop).toBe(0);
+    });
+
+    it('goes back to the top after a filter or a sort', async () => {
+      list.scrollTop = 300;
+      await click(button('Skulk'));
+      expect(list.scrollTop).toBe(0);
+
+      list.scrollTop = 300;
+      await click(button('HP'));
+      expect(list.scrollTop).toBe(0);
     });
   });
 

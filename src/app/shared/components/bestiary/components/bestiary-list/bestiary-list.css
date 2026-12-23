@@ -35,11 +35,21 @@
   background: none;
   color: inherit;
   font: inherit;
+  text-align: inherit;
+  white-space: nowrap;
   cursor: pointer;
 }
 .list__sort:hover { color: var(--color-parchment); }
 .list__sort:focus-visible { outline-offset: -2px; }
 .list__sort[aria-pressed='true'] { color: var(--color-accent-bright); font-weight: 600; text-decoration: underline; text-underline-offset: .3em; }
+
+@media (pointer: coarse) {
+  :host { --bestiary-head: 2.75rem; }
+  .list__sorts { gap: var(--space-3); }
+  .list__sort { min-width: 2.75rem; }
+}
+
+.list__direction { display: inline-block; margin-left: var(--space-1); }
 
 .list__column { display: none; }
 
