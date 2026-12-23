@@ -19,7 +19,10 @@
   cursor: pointer;
 }
 
-.action-chip:hover { background: color-mix(in srgb, var(--color-accent-text) 26%, transparent); }
+/* Only for a mouse. After a tap, a phone would leave the button filled, as if it were switched on. */
+@media (hover: hover) {
+  .action-chip:hover { background: color-mix(in srgb, var(--color-accent-text) 26%, transparent); }
+}
 .action-chip:active { background: color-mix(in srgb, var(--color-accent-text) 38%, transparent); }
 
 .action-chip__die {
