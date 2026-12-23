@@ -385,6 +385,96 @@ describe('CharacterSheetBeta card actions', () => {
     });
   });
 
+  describe('starting a new session', () => {
+    const limited = action([spend('HOPE')], { actionType: 'TOGGLE', usesMax: 1, resetCadence: 'SESSION', endsOn: 'SESSION' });
+    const spent = { featureActionStates: [saved({ used: 1, active: true })] };
+    const reset = { featureActionStates: [{ cardId: 7, actionId: 41, used: 0, active: false }] };
+    const withPrayerDice = {
+      strengthModifier: 2,
+      classes: [{ id: 1, name: 'Seraph', classFeatures: [{ id: 1, name: 'Prayer Dice', description: 'Invented.' }] }],
+      subclassCards: [{ id: 1, name: 'Oath', spellcastingTrait: { trait: 'STRENGTH' } }],
+      prayerDice: [{ value: 3, spent: true }],
+    } as unknown as Partial<CharacterSheetResponse>;
+
+    const dialog = () => root().querySelector('app-new-session-dialog');
+
+    it('changes nothing until the player agrees', () => {
+      open([limited], spent);
+
+      press('New session');
+      expect(dialog()?.textContent).toContain('effect ends, can be used again');
+      expect(sent).toEqual([]);
+
+      press('Update sheet');
+
+      expect(sent).toEqual([reset]);
+      expect(dialog()).toBeNull();
+      expect(root().querySelector('[role=switch]')?.getAttribute('aria-checked')).toBe('false');
+    });
+
+    it('resets vaulted cards too', () => {
+      open([limited], { ...spent, equippedDomainCardIds: [], vaultDomainCardIds: [7] });
+
+      press('New session');
+      press('Update sheet');
+
+      expect(sent).toEqual([reset]);
+    });
+
+    it('changes nothing when it is cancelled', () => {
+      open([limited], spent);
+      press('New session');
+
+      press('Cancel');
+
+      expect(dialog()).toBeNull();
+      expect(sent).toEqual([]);
+    });
+
+    it('rolls Prayer Dice in the same request', () => {
+      open([limited], { ...spent, ...withPrayerDice });
+
+      press('New session');
+      press('Update sheet');
+
+      expect(sent).toEqual([{ ...reset, prayerDice: component.prayerDice() }]);
+      expect(component.prayerDice().map(({ spent: isSpent }) => isSpent)).toEqual([false, false]);
+    });
+
+    it('offers no Prayer Dice to a character who rolls none', () => {
+      open([limited], { ...spent, ...withPrayerDice, strengthModifier: 0 });
+
+      press('New session');
+
+      expect(dialog()?.textContent).not.toContain('Prayer Dice');
+    });
+
+    it('puts everything back when it fails, so it can be tried again', () => {
+      open([limited], { ...spent, ...withPrayerDice });
+      answer = () => throwError(() => new Error('fail'));
+      press('New session');
+      press('Update sheet');
+
+      expect(dialog()?.querySelector('[role=alert]')?.textContent).toContain('Nothing on your sheet changed.');
+      expect(component.prayerDice()).toEqual([{ value: 3, spent: true }]);
+      expect(component.lastPrayerDiceRoll()).toBeNull();
+      vi.advanceTimersByTime(800);
+      expect(sent).toHaveLength(1);
+      answer = () => of({});
+
+      press('Update sheet');
+
+      expect(sent).toHaveLength(2);
+      expect(dialog()).toBeNull();
+    });
+
+    it('is not offered on someone else’s sheet', () => {
+      open([limited], spent, 2);
+
+      expect(root().querySelector('.new-session-btn')).toBeNull();
+    });
+  });
+
   describe('moving a card to the vault', () => {
     const effect = [action([spend('HOPE')], { actionType: 'TOGGLE' })];
 

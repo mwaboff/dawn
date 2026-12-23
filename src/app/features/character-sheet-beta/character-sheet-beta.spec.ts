@@ -681,7 +681,7 @@ describe('CharacterSheetBeta', () => {
       createComponent();
 
       const aside = fixture.nativeElement.querySelector('.sheet-header__aside');
-      expect(aside.querySelector('.sheet-header__stats + app-rest-control')).not.toBeNull();
+      expect(aside.querySelector('.sheet-header__stats + .sheet-header__breaks app-rest-control')).not.toBeNull();
     });
 
     it('hides the rest control from someone else’s sheet', () => {

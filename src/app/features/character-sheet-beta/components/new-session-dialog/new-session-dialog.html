@@ -1,0 +1,48 @@
+<app-modal-shell title="New session" surface="sheet" [processing]="saving()" (dismissed)="cancel()">
+  <div modal-body class="new-session">
+    <p #intro class="new-session__intro" tabindex="-1">
+      For the start of a session, or a break in a long one if your Game Master allows it.
+    </p>
+
+    <app-break-summary [lines]="session().changes.summary" [stillActive]="session().changes.stillActive" />
+
+    @if (session().prayerDice; as dice) {
+      <div>
+        <label class="new-session__option">
+          <input
+            #rollDice
+            type="checkbox"
+            class="form-checkbox"
+            [checked]="rollsPrayerDice()"
+            [attr.aria-describedby]="dice.length > 0 ? 'new-session-dice' : null"
+            (change)="rollsPrayerDice.set(rollDice.checked)"
+          />
+          Roll new Prayer Dice
+        </label>
+        @if (dice.length > 0) {
+          <p class="new-session__help" id="new-session-dice">
+            Replaces the {{ dice.length }} on your sheet@if (unspentDice() > 0) {, including {{ unspentDice() }} you haven’t spent}.
+          </p>
+        }
+      </div>
+    }
+
+    @if (changesNothing()) {
+      <p class="new-session__text">Nothing on your sheet needs to change.</p>
+    }
+    @if (session().status === 'failed') {
+      <p class="new-session__error" role="alert">That didn’t save. Nothing on your sheet changed. Try again.</p>
+    }
+  </div>
+
+  <ng-container modal-actions>
+    <button type="button" class="dialog-btn dialog-btn--cancel" [attr.aria-disabled]="saving() || null" (click)="cancel()">
+      {{ changesNothing() ? 'Close' : 'Cancel' }}
+    </button>
+    @if (!changesNothing()) {
+      <button type="button" class="dialog-btn dialog-btn--submit" [attr.aria-disabled]="saving() || null" (click)="confirm()">
+        {{ saving() ? 'Updating…' : 'Update sheet' }}
+      </button>
+    }
+  </ng-container>
+</app-modal-shell>

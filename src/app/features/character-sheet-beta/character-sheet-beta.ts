@@ -41,11 +41,13 @@ import { PressQuestion } from './components/press-question/press-question';
 import { ActionPress, ActionSource, SheetUpdate } from './models/card-action.model';
 import { hasControls } from './utils/actions/action-buttons.utils';
 import { openQuestion, pressUpdate, rollRequest } from './utils/actions/action-press.utils';
-import { vaultUpdate } from './utils/actions/action-breaks.utils';
+import { takeBreak, vaultUpdate } from './utils/actions/action-breaks.utils';
 import { shownValues } from './utils/actions/action-state.utils';
 import { LastAmounts, sourceKey, toActionSheet, toActionSources } from './utils/actions/action-sheet.mapper';
 import { newValuesText } from './utils/actions/action-text.utils';
 import { SaveQueue } from './utils/save-queue';
+import { SinglePress } from './directives/single-press.directive';
+import { NewSession, NewSessionChoice, NewSessionDialog } from './components/new-session-dialog/new-session-dialog';
 import { RestControl } from './components/rest/rest-control';
 import { RestApplyResult, RestMoveAccess, RestOutcome } from './components/rest/models/rest.model';
 import {
@@ -117,6 +119,8 @@ interface EquippedCardEntry extends DomainCardEntry {
     FeatureActions,
     PressQuestion,
     RestControl,
+    NewSessionDialog,
+    SinglePress,
     RestrictedCardPlaceholder,
     LockIcon,
     PrayerDiceTracker,
@@ -424,5 +428,38 @@ export class CharacterSheetBeta extends CharacterSheet {
     for (const change of outcome.companionChanges) {
       this.onCompanionStressChanged({ companionId: change.id, stressMarked: change.stressMarked });
     }
+  }
+
+  /** Null while the "New session" dialog is closed. */
+  readonly newSession = signal<NewSession | null>(null);
+
+  askNewSession(): void {
+    const rollsPrayerDice = this.showPrayerDice() && (this.prayerDiceSpellcastTrait()?.value ?? 0) > 0;
+    this.newSession.set({
+      changes: takeBreak('session', this.cardSources()),
+      prayerDice: rollsPrayerDice ? this.prayerDice() : null,
+      status: 'asking',
+    });
+  }
+
+  startNewSession({ rollPrayerDice }: NewSessionChoice): void {
+    const raw = this.rawSheet();
+    const session = this.newSession();
+    if (!raw || !session || !this.isOwner()) return;
+
+    const update = session.changes.update;
+    const dice = rollPrayerDice ? { prayerDice: this.rollNewPrayerDice() } : {};
+    this.newSession.set({ ...session, status: 'saving' });
+    this.save({ ...shownValues(raw, update), ...dice }, { ...update, ...dice }).subscribe({
+      next: () => {
+        this.newSession.set(null);
+        this.announcement.set('Sheet updated.');
+      },
+      error: () => {
+        // The Prayer Dice panel would go on describing a roll that is no longer on the sheet.
+        this.lastPrayerDiceRoll.set(null);
+        this.newSession.set({ ...session, status: 'failed' });
+      },
+    });
   }
 }

@@ -14,8 +14,33 @@
   flex-shrink: 0;
 }
 
-.sheet-header__aside app-rest-control {
-  min-width: 12rem;
+.sheet-header__breaks {
+  display: flex;
+  align-items: center;
+  gap: var(--space-7);
+}
+
+.sheet-header__breaks app-rest-control {
+  flex: 1;
+  min-width: 11rem;
+}
+
+/* Quiet beside the gold Rest button, so that the two are not taken for each other. */
+.new-session-btn {
+  min-height: 40px;
+  padding: var(--space-2) var(--space-4);
+  border: 1px solid var(--color-parchment-a25);
+  border-radius: 4px;
+  background: transparent;
+  color: var(--color-parchment-a85);
+  font-family: var(--font-body);
+  font-size: var(--text-base);
+  cursor: pointer;
+}
+
+.new-session-btn:hover {
+  border-color: var(--color-parchment-a55);
+  color: var(--color-parchment);
 }
 
 /* The header stacks below this, so the control goes full width with everything else. */
@@ -23,5 +48,9 @@
   .sheet-header__aside {
     align-items: stretch;
     width: 100%;
+  }
+
+  .sheet-header__breaks app-rest-control {
+    min-width: 0;
   }
 }
