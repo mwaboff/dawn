@@ -46,15 +46,21 @@ describe('filterEntries', () => {
 });
 
 describe('searching', () => {
-  const search = (text: string) => filterEntries(toBestiaryEntries([
-    { id: 1, name: 'Ant', adversaryType: 'SKULK', description: 'Hunts wolves.' },
-    { id: 2, name: 'Bat', adversaryType: 'SKULK', weaponName: 'Wolf fang' },
-    { id: 3, name: 'Wolf', adversaryType: 'SKULK' },
-  ], 4), { ...NO_FILTERS, search: text });
+  const animals = toBestiaryEntries([
+    { id: 1, name: 'Ant', adversaryType: 'SKULK', hitPointMax: 1, description: 'Hunts wolves.' },
+    { id: 2, name: 'Bat', adversaryType: 'SKULK', hitPointMax: 3, weaponName: 'Wolf fang' },
+    { id: 3, name: 'Wolf', adversaryType: 'SKULK', hitPointMax: 2 },
+  ], 4);
+  const search = (sort: BestiarySort) =>
+    filterEntries(sortEntries(animals, sort), { ...NO_FILTERS, search: 'wol' }, undefined, sort.by);
 
   it('puts names first, then short facts, then texts', () => {
-    expect(search('wol').map(({ adversary, foundIn }) => [adversary.name, foundIn]))
+    expect(search({ by: 'name', descending: false }).map(({ adversary, foundIn }) => [adversary.name, foundIn]))
       .toEqual([['Wolf', undefined], ['Bat', 'Wolf fang'], ['Ant', 'Hunts wolves.']]);
+  });
+  it('keeps the order of a number, wherever the words are found', () => {
+    expect(names(search({ by: 'hitPointMax', descending: false }))).toEqual(['Ant', 'Wolf', 'Bat']);
+    expect(names(search({ by: 'hitPointMax', descending: true }))).toEqual(['Bat', 'Wolf', 'Ant']);
   });
 });
 

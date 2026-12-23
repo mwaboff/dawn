@@ -61,8 +61,12 @@ describe('Bestiary', () => {
   const summary = () => element.querySelector('[role=status]')!.textContent;
   const searchBox = () => element.querySelector<HTMLInputElement>('input[type=search]')!;
 
+  /** Angular renders on a timeout or a frame, whichever is first, and the timeout only fires when this clock moves. */
   async function settle(): Promise<void> {
-    await fixture.whenStable();
+    let stable = false;
+    const rendered = fixture.whenStable().then(() => (stable = true));
+    while (!stable) await vi.advanceTimersByTimeAsync(1);
+    await rendered;
     fixture.detectChanges();
   }
 
@@ -102,6 +106,8 @@ describe('Bestiary', () => {
 
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    // Another spec file can leave frames switched off. Without them here, every run is that run.
+    vi.stubGlobal('requestAnimationFrame', () => 0);
     announce.mockClear();
     user.set({ id: 1 });
     TestBed.configureTestingModule({
@@ -282,6 +288,15 @@ describe('Bestiary', () => {
       vi.advanceTimersByTime(50);
       await settle();
       expect(names()).toEqual(['Wolf Lord']);
+    });
+
+    it('puts names first until a number is picked to sort by', async () => {
+      // In the name of Bandit, and in what Wolf Lord's feature says.
+      await search('an');
+      expect(names()).toEqual(['Bandit', 'Wolf Lord']);
+
+      await click(button('HP'));
+      expect(names()).toEqual(['Wolf Lord', 'Bandit']);
     });
 
     it('combines them, says what is active, and clears them all', async () => {

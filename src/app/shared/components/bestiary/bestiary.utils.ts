@@ -22,6 +22,7 @@ export function filterEntries(
   entries: readonly BestiaryEntry[],
   { search, tiers, types, range, affordable }: BestiaryFilters,
   pointsLeftWith?: PointsLeftWith,
+  sortedBy: BestiarySort['by'] = 'name',
 ): BestiaryMatch[] {
   const filtered = entries.filter(entry =>
     (!tiers.length || tiers.includes(entry.adversary.tier!)) &&
@@ -29,20 +30,25 @@ export function filterEntries(
     (!range || entry.adversary.attackRange === range) &&
     (!affordable || !pointsLeftWith || pointsLeftWith(entry) >= 0),
   );
-  return searchEntries(filtered, search);
+  return searchEntries(filtered, search, sortedBy);
 }
 
-/** Matches in the name come first, then those in a short fact, then those in a text. Each part keeps its order. */
-function searchEntries(entries: BestiaryEntry[], search: string): BestiaryMatch[] {
+/**
+ * In a list sorted by name, matches in the name come first, then those in a short fact, then those in a text.
+ * A list sorted by a number keeps its order.
+ */
+function searchEntries(entries: BestiaryEntry[], search: string, sortedBy: BestiarySort['by']): BestiaryMatch[] {
   const words = search.toLowerCase().split(/\s+/).filter(Boolean);
   if (!words.length) return entries;
 
-  const byRank: BestiaryMatch[][] = [[], [], []];
+  const groups: BestiaryMatch[][] = [[], [], []];
   for (const entry of entries) {
     const match = matchSearch(entry.fields, words);
-    if (match) byRank[match.rank].push(match.foundIn ? { ...entry, foundIn: match.foundIn } : entry);
+    if (!match) continue;
+    const group = sortedBy === 'name' ? match.rank : 0;
+    groups[group].push(match.foundIn ? { ...entry, foundIn: match.foundIn } : entry);
   }
-  return byRank.flat();
+  return groups.flat();
 }
 
 /** Equal numbers are sorted by name, and missing ones come last in both directions. */

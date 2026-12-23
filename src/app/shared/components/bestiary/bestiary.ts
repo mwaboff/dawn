@@ -64,7 +64,8 @@ export class Bestiary {
   private readonly entries = computed(() =>
     toBestiaryEntries(this.adversaries.hasValue() ? this.adversaries.value() : [], this.partySize()));
   private readonly sorted = computed(() => sortEntries(this.entries(), this.sort()));
-  readonly visible = computed(() => filterEntries(this.sorted(), this.appliedFilters(), this.pointsLeftWith()));
+  readonly visible = computed(() =>
+    filterEntries(this.sorted(), this.appliedFilters(), this.pointsLeftWith(), this.sort().by));
 
   readonly searchedText = computed(() => this.appliedFilters().search.trim());
   readonly filterDescription = computed(() => describeFilters(this.appliedFilters()));
