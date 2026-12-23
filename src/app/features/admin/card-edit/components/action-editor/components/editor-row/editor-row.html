@@ -1,0 +1,47 @@
+@if (row().removed()) {
+  <div class="row__removed">
+    <p class="row__removed-text">
+      <span class="row__removed-name">{{ heading() }}</span> is removed when you save. {{ removedNote() }}
+    </p>
+    <button #undoButton type="button" class="btn btn--secondary btn--sm" (click)="onUndo()">Undo</button>
+  </div>
+} @else {
+  <div class="row__head">
+    <button #toggleButton type="button" class="row__toggle" [attr.aria-expanded]="row().open()" (click)="onToggle()">
+      <span class="row__position">{{ position() }}</span>&ngsp;
+      <span class="row__heading">{{ heading() }}</span>&ngsp;
+      <span class="row__summary"><ng-content select="[row-summary]" /></span>
+      <span class="row__sign" aria-hidden="true">{{ row().open() ? '−' : '+' }}</span>
+    </button>
+    <div class="row__tools">
+      <button
+        #upButton
+        type="button"
+        class="row__tool"
+        [attr.aria-disabled]="position() === 1"
+        [attr.aria-label]="'Move ' + name() + ' up'"
+        (click)="onMove(-1)"
+      >
+        <span aria-hidden="true">▲</span>
+      </button>
+      <button
+        #downButton
+        type="button"
+        class="row__tool"
+        [attr.aria-disabled]="position() === count()"
+        [attr.aria-label]="'Move ' + name() + ' down'"
+        (click)="onMove(1)"
+      >
+        <span aria-hidden="true">▼</span>
+      </button>
+      <button type="button" class="row__tool row__tool--remove" [attr.aria-label]="'Remove ' + name()" (click)="onRemove()">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M3 6h18M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a2 2 0 012-2h4a2 2 0 012 2v2" />
+        </svg>
+      </button>
+    </div>
+  </div>
+  @if (row().open()) {
+    <div class="row__body"><ng-content /></div>
+  }
+}

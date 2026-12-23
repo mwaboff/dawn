@@ -4,9 +4,3 @@
 .benefit-picker { display: flex; flex-direction: column; gap: var(--space-9); padding-bottom: var(--space-9); }
 
 .benefit-picker__wording { margin: 0; color: var(--color-parchment-a85); font-style: italic; line-height: 1.6; }
-
-.dialog-btn { min-height: 2.75rem; }
-
-@media (max-width: 480px) {
-  .dialog-btn { padding-inline: var(--space-4); }
-}

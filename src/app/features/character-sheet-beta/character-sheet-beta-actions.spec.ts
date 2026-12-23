@@ -2,11 +2,12 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { ActivatedRoute, provideRouter } from '@angular/router';
-import { NEVER, Observable, Subject, of, throwError } from 'rxjs';
+import { NEVER, Observable, Subject, map, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthService } from '../../core/services/auth.service';
 import { CharacterSheetService } from '../../core/services/character-sheet.service';
 import { DiceRollerService } from '../../core/services/dice-roller.service';
+import { PreferencesService } from '../../core/services/preferences.service';
 import { FeatureActionResponse } from '../../shared/models/feature-action-api.model';
 import { CompanionService } from '../../shared/services/companion.service';
 import { TransformationCardService } from '../../shared/services/transformation-card.service';
@@ -104,9 +105,31 @@ describe('CharacterSheetBeta card actions', () => {
     fixture.detectChanges();
   }
 
+  /** Leaves every request unanswered until the test settles it. */
+  function holdAnswers(): Subject<unknown>[] {
+    const answers: Subject<unknown>[] = [];
+    answer = () => {
+      const held = new Subject<unknown>();
+      answers.push(held);
+      return held;
+    };
+    return answers;
+  }
+
+  /** Waits until a request without an answer counts as failed. The server has `savedMeanwhile` by then. */
+  function loseAnswer(savedMeanwhile: Partial<CharacterSheetResponse>): void {
+    const before = service.getCharacterSheet.getMockImplementation() as () => Observable<CharacterSheetResponse>;
+    service.getCharacterSheet.mockImplementation(() => before().pipe(map(sheet => ({ ...sheet, ...savedMeanwhile }))));
+    vi.advanceTimersByTime(ANSWER_TIMEOUT_MS);
+    fixture.detectChanges();
+  }
+
   function rolls() {
     return TestBed.inject(DiceRollerService).history();
   }
+
+  const stat = (label: string) => Array.from(root().querySelectorAll('.shield'))
+    .find(({ textContent }) => textContent?.includes(label))!.querySelector('.shield__value')!.textContent;
 
   it('saves the cost, the use and the effect of a press in one request', () => {
     open([action([spend('HOPE')], { actionType: 'TOGGLE', usesMax: 1 })]);
@@ -158,8 +181,6 @@ describe('CharacterSheetBeta card actions', () => {
   });
 
   describe('bonuses', () => {
-    const stat = (label: string) => Array.from(root().querySelectorAll('.shield'))
-      .find(({ textContent }) => textContent?.includes(label))!.querySelector('.shield__value')!.textContent;
     const passive = (target: string, valueSource: 'STRESS_MARKED') =>
       action([modify({ target, operation: 'ADD', valueSource })], { actionType: 'PASSIVE' });
 
@@ -281,6 +302,94 @@ describe('CharacterSheetBeta card actions', () => {
     });
   });
 
+  describe('with the card action buttons switched off in the settings', () => {
+    const adds = (target: string, value: number) => modify({ target, operation: 'ADD', value });
+    const showCardActions = (show: boolean) => {
+      TestBed.inject(PreferencesService).setShowCardActions(show);
+      fixture.detectChanges();
+    };
+
+    afterEach(() => localStorage.clear());
+
+    it('shows nothing to press or count on any card, and leaves no gap', () => {
+      open([action([spend('HOPE'), gain('TOKEN')], { actionType: 'TOGGLE', usesMax: 1 })]);
+      expect(root().querySelector('.card-features')).not.toBeNull();
+
+      showCardActions(false);
+
+      expect(root().querySelector('.card-features')).toBeNull();
+    });
+
+    it('hides New session, which is there for the cards, but not Rest', () => {
+      open([action([spend('HOPE')])]);
+      expect(root().querySelector('.new-session-btn')).not.toBeNull();
+
+      showCardActions(false);
+
+      expect(root().querySelector('.new-session-btn')).toBeNull();
+      expect(root().querySelector('app-rest-control')).not.toBeNull();
+    });
+
+    it('doesn’t ask for a choice in the vault', () => {
+      open([giftChoice], { equippedDomainCardIds: [], vaultDomainCardIds: [7] });
+
+      showCardActions(false);
+
+      expect(root().querySelector('.vault-choice')).toBeNull();
+    });
+
+    it('stops counting an effect the player switched on, for stats and for rolls', () => {
+      const effect = action([adds('EVASION', 2), adds('DAMAGE_ROLL', 10)], { actionType: 'TOGGLE' });
+      open([effect], { evasion: 10, featureActionStates: [saved({ active: true })] });
+      expect(stat('Evasion')).toBe('12');
+      expect(component.actionSheet()?.damageBonuses).toHaveLength(1);
+
+      showCardActions(false);
+
+      expect(stat('Evasion')).toBe('10');
+      expect(component.actionSheet()?.damageBonuses).toEqual([]);
+    });
+
+    it('hides the controls on someone else’s sheet, but still counts their effects', () => {
+      const effect = action([roll('SPELLCAST'), adds('EVASION', 2), adds('DAMAGE_ROLL', 10)], { actionType: 'TOGGLE' });
+      open([effect], { evasion: 10, featureActionStates: [saved({ active: true })] }, 2);
+      expect(root().querySelector('.card-features')).not.toBeNull();
+
+      showCardActions(false);
+
+      expect(root().querySelector('.card-features')).toBeNull();
+      expect(stat('Evasion')).toBe('12');
+      expect(component.actionSheet()?.damageBonuses).toHaveLength(1);
+    });
+
+    it('still counts passive bonuses and permanent choices', () => {
+      const always = action([adds('EVASION', 2)], { id: 42, actionType: 'PASSIVE' });
+      open([giftChoice, always], { evasion: 10, featureActionStates: [saved({ chosenOptions: ['calm', 'health'] })] });
+
+      showCardActions(false);
+
+      expect(stat('Evasion')).toBe('12');
+      expect(component.characterSheet()).toMatchObject({ stressMax: { modified: 7 }, hitPointMax: { modified: 7 } });
+    });
+
+    it('saves nothing, and brings back the same effect, uses and tokens when switched on again', () => {
+      open([action([gain('TOKEN'), adds('EVASION', 2)], { actionType: 'TOGGLE', usesMax: 2 })], {
+        evasion: 10,
+        featureActionStates: [saved({ active: true, used: 1 })],
+        cardTokens: [{ cardId: 7, tokens: 3 }],
+      });
+
+      showCardActions(false);
+      showCardActions(true);
+
+      expect(root().querySelector('[role=switch]')?.getAttribute('aria-checked')).toBe('true');
+      expect(root().querySelectorAll('.use-marker__box:checked')).toHaveLength(1);
+      expect(root().querySelector('.token-counter__count')?.textContent).toBe('3');
+      expect(stat('Evasion')).toBe('12');
+      expect(sent).toEqual([]);
+    });
+  });
+
   describe('rolls', () => {
     it('shows a roll in the dice tray and saves nothing', () => {
       open([action([damage({ diceType: 'D8' })])]);
@@ -363,17 +472,6 @@ describe('CharacterSheetBeta card actions', () => {
 
   describe('saving', () => {
     const cost = [action([spend('HOPE')])];
-
-    /** Leaves every request unanswered until the test settles it. */
-    function holdAnswers(): Subject<unknown>[] {
-      const answers: Subject<unknown>[] = [];
-      answer = () => {
-        const held = new Subject<unknown>();
-        answers.push(held);
-        return held;
-      };
-      return answers;
-    }
 
     it('sends a second press once the first one is saved', () => {
       open(cost);
@@ -559,6 +657,281 @@ describe('CharacterSheetBeta card actions', () => {
       expect(equipped.vaultDomainCardIds).toEqual([]);
       expect([...vaulted.equippedDomainCardIds!].sort()).toEqual([5, 6, 8]);
       expect(vaulted.vaultDomainCardIds).toEqual([9]);
+    });
+  });
+
+  describe('taking a rest', () => {
+    const limited = action([spend('HOPE')], { actionType: 'TOGGLE', usesMax: 1, resetCadence: 'ANY_REST', endsOn: 'ANY_REST' });
+    const spent = { featureActionStates: [saved({ used: 1, active: true })] };
+
+    /** Takes a short rest without downtime moves. */
+    function rest(): void {
+      press('Rest');
+      root().querySelector<HTMLButtonElement>('.rest-plate')!.click();
+      fixture.detectChanges();
+      press('Take the rest');
+    }
+
+    it('resets a card in the same request as what the rest clears', () => {
+      open([limited], { ...spent, transformationEnabled: true, wolfFormActive: true });
+
+      rest();
+
+      expect(sent).toEqual([{
+        wolfFormActive: false,
+        featureActionStates: [{ cardId: 7, actionId: 41, used: 0, active: false }],
+      }]);
+      expect(root().querySelector('[role=switch]')?.getAttribute('aria-checked')).toBe('false');
+      expect(root().querySelector('app-break-summary')?.textContent).toContain('effect ends, can be used again');
+    });
+
+    it('saves a rest that changes only a vaulted card', () => {
+      open([limited], { ...spent, equippedDomainCardIds: [], vaultDomainCardIds: [7] });
+
+      rest();
+
+      expect(sent).toEqual([{ featureActionStates: [{ cardId: 7, actionId: 41, used: 0, active: false }] }]);
+    });
+
+    it('leaves the cards as they were when it fails, so it can be taken again', () => {
+      open([limited], spent);
+      answer = () => throwError(() => new Error('fail'));
+      rest();
+      expect(root().querySelector('[role=switch]')?.getAttribute('aria-checked')).toBe('true');
+      expect(root().querySelector('.rest-body__error')).not.toBeNull();
+      answer = () => of({});
+
+      press('Take the rest');
+
+      expect(sent[1]).toEqual(sent[0]);
+      expect(root().querySelector('[role=switch]')?.getAttribute('aria-checked')).toBe('false');
+    });
+
+    it('fails with a card press it was waiting for, so the cost of that press isn’t saved', () => {
+      open([limited]);
+      const answers = holdAnswers();
+      press('Spend 1 Hope');
+      press('Rest');
+      root().querySelector<HTMLButtonElement>('.rest-plate')!.click();
+      fixture.detectChanges();
+      root().querySelector<HTMLButtonElement>('[aria-label="Add Prepare"]')!.click();
+      press('Take the rest');
+
+      answers[0].error(new Error('fail'));
+      fixture.detectChanges();
+
+      expect(sent).toHaveLength(1);
+      expect(root().querySelector('.rest-body__error')).not.toBeNull();
+      expect(component.markedHope()).toBe(4);
+      expect(root().querySelector('[role=switch]')?.getAttribute('aria-checked')).toBe('false');
+      answer = () => of({});
+
+      press('Take the rest');
+
+      expect(sent[1]).toEqual({ hopeMarked: 5 });
+    });
+
+    it('says only in its own dialog that it failed', () => {
+      open([limited], spent);
+      answer = () => throwError(() => new Error('fail'));
+
+      rest();
+
+      expect(root().querySelector('.rest-body__error')).not.toBeNull();
+      expect(component.saveNotice()).toBeNull();
+    });
+
+    it('lets the player look at the sheet after it failed, and starts over', () => {
+      open([limited], spent);
+      answer = () => throwError(() => new Error('fail'));
+      rest();
+
+      press('Check sheet');
+
+      expect(root().querySelector('app-rest-modal')).toBeNull();
+      expect(component.saveNotice()).toBeNull();
+      press('Rest');
+      expect(root().querySelector('app-rest-type-step')).not.toBeNull();
+      expect(root().querySelector('.rest-body__error')).toBeNull();
+    });
+
+    it('says only in its own dialog that it got no answer', () => {
+      open([limited], spent);
+      answer = () => NEVER;
+      rest();
+
+      loseAnswer({ featureActionStates: [] });
+
+      expect(root().querySelector('.rest-body__error')).not.toBeNull();
+      expect(component.saveNotice()).toBeNull();
+    });
+
+    it('keeps the message about a card change that failed while the dialog was open', () => {
+      open([limited], spent);
+      const answers = holdAnswers();
+      component.onVaultCard(7);
+      press('Rest');
+      answers[0].error(new Error('fail'));
+      answer = () => of({});
+
+      root().querySelector<HTMLButtonElement>('.rest-plate')!.click();
+      fixture.detectChanges();
+      press('Take the rest');
+
+      expect(component.restApply()).toEqual({ status: 'saved' });
+      expect(component.saveNotice()).toContain('One of your changes may not have saved.');
+    });
+
+    it('starts again from the saved sheet when it got no answer', () => {
+      open([limited], { ...spent, transformationEnabled: true, wolfFormActive: true });
+      answer = () => NEVER;
+      rest();
+      loseAnswer({ featureActionStates: [], wolfFormActive: true });
+      answer = () => of({});
+
+      press('Take the rest');
+
+      expect(sent[1]).toEqual({ wolfFormActive: false });
+    });
+  });
+
+  describe('starting a new session', () => {
+    const limited = action([spend('HOPE')], { actionType: 'TOGGLE', usesMax: 1, resetCadence: 'SESSION', endsOn: 'SESSION' });
+    const spent = { featureActionStates: [saved({ used: 1, active: true })] };
+    const reset = { featureActionStates: [{ cardId: 7, actionId: 41, used: 0, active: false }] };
+    const withPrayerDice = {
+      strengthModifier: 2,
+      classes: [{ id: 1, name: 'Seraph', classFeatures: [{ id: 1, name: 'Prayer Dice', description: 'Invented.' }] }],
+      subclassCards: [{ id: 1, name: 'Oath', spellcastingTrait: { trait: 'STRENGTH' } }],
+      prayerDice: [{ value: 3, spent: true }],
+    } as unknown as Partial<CharacterSheetResponse>;
+
+    const dialog = () => root().querySelector('app-new-session-dialog');
+
+    it('changes nothing until the player agrees', () => {
+      open([limited], spent);
+
+      press('New session');
+      expect(dialog()?.textContent).toContain('effect ends, can be used again');
+      expect(sent).toEqual([]);
+
+      press('Update sheet');
+
+      expect(sent).toEqual([reset]);
+      expect(dialog()).toBeNull();
+      expect(Array.from(root().querySelectorAll('[role=status]'), ({ textContent }) => textContent)).toContain('Sheet updated.');
+      expect(root().querySelector('[role=switch]')?.getAttribute('aria-checked')).toBe('false');
+    });
+
+    it('resets vaulted cards too', () => {
+      open([limited], { ...spent, equippedDomainCardIds: [], vaultDomainCardIds: [7] });
+
+      press('New session');
+      press('Update sheet');
+
+      expect(sent).toEqual([reset]);
+    });
+
+    it('changes nothing when it is cancelled', () => {
+      open([limited], spent);
+      press('New session');
+
+      press('Cancel');
+
+      expect(dialog()).toBeNull();
+      expect(sent).toEqual([]);
+    });
+
+    it('rolls Prayer Dice in the same request', () => {
+      open([limited], { ...spent, ...withPrayerDice });
+
+      press('New session');
+      press('Update sheet');
+
+      expect(sent).toEqual([{ ...reset, prayerDice: component.prayerDice() }]);
+      expect(component.prayerDice().map(({ spent: isSpent }) => isSpent)).toEqual([false, false]);
+    });
+
+    it('offers no Prayer Dice to a character who rolls none', () => {
+      open([limited], { ...spent, ...withPrayerDice, strengthModifier: 0 });
+
+      press('New session');
+
+      expect(dialog()?.textContent).not.toContain('Prayer Dice');
+    });
+
+    it('puts everything back when it fails, so it can be tried again', () => {
+      open([limited], { ...spent, ...withPrayerDice });
+      answer = () => throwError(() => new Error('fail'));
+      press('New session');
+      press('Update sheet');
+
+      expect(dialog()?.querySelector('[role=alert]')?.textContent).toContain('That may not have saved.');
+      expect(dialog()?.textContent).toContain('effect ends, can be used again');
+      expect(component.prayerDice()).toEqual([{ value: 3, spent: true }]);
+      expect(component.lastPrayerDiceRoll()).toBeNull();
+      vi.advanceTimersByTime(800);
+      expect(sent).toHaveLength(1);
+      answer = () => of({});
+
+      press('Update sheet');
+
+      expect(sent).toHaveLength(2);
+      expect(dialog()).toBeNull();
+    });
+
+    it('says only in its own dialog that it failed', () => {
+      open([limited], spent);
+      answer = () => throwError(() => new Error('fail'));
+      press('New session');
+
+      press('Update sheet');
+
+      expect(dialog()?.querySelector('[role=alert]')).not.toBeNull();
+      expect(component.saveNotice()).toBeNull();
+    });
+
+    it('goes on showing what changes while it is saving', () => {
+      open([limited], spent);
+      answer = () => NEVER;
+      press('New session');
+
+      press('Update sheet');
+
+      expect(dialog()?.textContent).toContain('effect ends, can be used again');
+      expect(dialog()?.textContent).toContain('Updating…');
+    });
+
+    it('shows what is left to change when it got no answer but was saved', () => {
+      open([limited], spent);
+      answer = () => NEVER;
+      press('New session');
+      press('Update sheet');
+
+      loseAnswer({ featureActionStates: [] });
+
+      expect(dialog()?.textContent).toContain('Nothing on your sheet needs to change.');
+    });
+
+    it('fails with a card press it was waiting for', () => {
+      open([limited]);
+      const answers = holdAnswers();
+      press('Spend 1 Hope');
+      press('New session');
+      press('Update sheet');
+
+      answers[0].error(new Error('fail'));
+      fixture.detectChanges();
+
+      expect(sent).toHaveLength(1);
+      expect(component.markedHope()).toBe(4);
+      expect(dialog()?.textContent).toContain('Nothing on your sheet needs to change.');
+    });
+
+    it('is not offered on someone else’s sheet', () => {
+      open([limited], spent, 2);
+
+      expect(root().querySelector('.new-session-btn')).toBeNull();
     });
   });
 

@@ -1,0 +1,51 @@
+@let draft = action();
+@let preview = draft.preview();
+<app-editor-row
+  noun="Action"
+  [row]="draft"
+  [heading]="heading()"
+  [position]="position()"
+  [count]="count()"
+  [removedNote]="removedNote()"
+  (moved)="moved.emit($event)"
+>
+  <ng-container row-summary>
+    <span class="preview">
+      @for (button of preview.buttons; track $index) {
+        @if (button.orBefore) {
+          <span>or</span>&ngsp;
+        }
+        <span class="preview__button">{{ button.text }}</span>&ngsp;
+      }
+      @for (note of preview.notes; track $index) {
+        <span class="preview__note">{{ note }}</span>&ngsp;
+      }
+      @if (preview.buttons.length + preview.notes.length === 0) {
+        <span>Nothing on the sheet. Players read the card.</span>
+      }
+    </span>
+  </ng-container>
+
+  <app-schema-fields [form]="draft.fields" [idPrefix]="idPrefix()" />
+
+  <h5 class="steps__title">Steps</h5>
+  <p class="steps__hint">What the action does, in order. A roll or a cost is one step.</p>
+  <ol class="steps">
+    @for (step of draft.steps(); track step.key) {
+      @let index = draft.keptSteps().indexOf(step);
+      <li class="steps__item">
+        <app-step-form
+          [step]="step"
+          [position]="index + 1"
+          [count]="draft.keptSteps().length"
+          [result]="preview.steps[index]"
+          (moved)="draft.moveStep(step, $event)"
+        />
+      </li>
+    }
+  </ol>
+  @if (draft.problem()) {
+    <p class="field-error" role="alert">{{ draft.problem() }}</p>
+  }
+  <button type="button" class="btn btn--secondary btn--sm" (click)="onAddStep()">Add a step</button>
+</app-editor-row>

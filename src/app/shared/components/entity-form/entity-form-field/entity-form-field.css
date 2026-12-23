@@ -16,6 +16,12 @@
   margin-top: -0.25rem;
 }
 
+.form-warning {
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  color: var(--color-accent-bright);
+}
+
 /* `.form-textarea` has no global counterpart, so its chrome lives here in full. */
 .form-textarea {
   width: 100%;

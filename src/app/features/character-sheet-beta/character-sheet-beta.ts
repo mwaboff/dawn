@@ -1,7 +1,7 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, linkedSignal, signal } from '@angular/core';
 import { DecimalPipe, LowerCasePipe, NgTemplateOutlet } from '@angular/common';
 import { RouterLink } from '@angular/router';
-import { EMPTY, Observable, catchError, tap, timeout } from 'rxjs';
+import { EMPTY, Observable, catchError, map, of, tap, timeout } from 'rxjs';
 import { CharacterSheet, SendRequest, SheetValues } from '../character-sheet/character-sheet';
 import { SavingSpinner } from '../../shared/components/saving-spinner/saving-spinner';
 import { ResourceTracker } from '../../shared/components/resource-tracker/resource-tracker';
@@ -24,6 +24,7 @@ import { LockIcon } from '../../shared/components/lock-icon/lock-icon';
 import { DiceRoller } from '../../shared/components/dice-roller/dice-roller';
 import { CollapsibleCardGroup } from './components/collapsible-card-group/collapsible-card-group';
 import { DiceRollerService } from '../../core/services/dice-roller.service';
+import { PreferencesService } from '../../core/services/preferences.service';
 import { RollOptionsDirective, RollOption } from '../../shared/components/roll-options/roll-options.directive';
 import { mapToCharacterSheetView } from '../character-sheet/utils/character-sheet-view.mapper';
 import { buildTraitRollRequest } from '../character-sheet/utils/roll-request.utils';
@@ -44,8 +45,8 @@ import { WeaponRolls } from './components/weapon-rolls/weapon-rolls';
 import { ActionPress, ActionSource, SheetUpdate, TrackChange } from './models/card-action.model';
 import { hasControls } from './utils/actions/action-buttons.utils';
 import { openQuestion, pressUpdate, rollRequest } from './utils/actions/action-press.utils';
-import { vaultUpdate } from './utils/actions/action-breaks.utils';
-import { shownValues } from './utils/actions/action-state.utils';
+import { takeBreak, vaultUpdate } from './utils/actions/action-breaks.utils';
+import { shownValues, withEffectsPaused } from './utils/actions/action-state.utils';
 import { cardBonuses, experienceStats } from './utils/actions/card-bonuses.utils';
 import { hasOpenChoice, withOnlyChoices } from './utils/actions/one-time-choice.utils';
 import { LastAmounts, sourceKey, toActionSheet, toActionSources } from './utils/actions/action-sheet.mapper';
@@ -57,6 +58,8 @@ import {
   restUpdateRequest,
   toRestCharacterState,
 } from './components/rest/utils/rest-state.mapper';
+import { SinglePress } from './directives/single-press.directive';
+import { NewSession, NewSessionChoice, NewSessionDialog } from './components/new-session-dialog/new-session-dialog';
 
 /** Pairs a mapped `EntityCardData` with the original numeric id `onVaultCard`/`onEquipCard`
  * (inherited from `CharacterSheet`) need -- `EntityCardData.id` is `string | number` and isn't
@@ -76,8 +79,9 @@ interface DomainCardEntry {
  * on domain cards, and the bonuses those cards give.
  *
  * The six hand-inlined `expandable-card` blocks become four collapsible `EntityCard` grids -- class
- * and subclass share a group, as do ancestry and community; the four Hope & Fear panels swap for their beta siblings;
- * the inventory manager and the Equipped Armor panel stay classic, deferred to a later rework.
+ * and subclass share a group, as do ancestry and community; the four Hope & Fear panels and the
+ * inventory manager swap for their beta siblings; the Equipped Armor panel stays classic, deferred
+ * to a later rework.
  * Equipped Weapons keeps its classic card markup too, except the damage and attack, which are
  * buttons that roll (see `WeaponRolls`) -- inventory/catalogue weapon rows are still deferred.
  */
@@ -119,6 +123,8 @@ interface DomainCardEntry {
     ChangeNotice,
     PressQuestion,
     RestControl,
+    NewSessionDialog,
+    SinglePress,
     RestrictedCardPlaceholder,
     LockIcon,
     PrayerDiceTracker,
@@ -134,6 +140,12 @@ export class CharacterSheetBeta extends CharacterSheet {
    * into classic.
    */
   private readonly diceRoller = inject(DiceRollerService);
+
+  /**
+   * When off, cards show nothing to press or count. On the viewer's own sheet that also pauses the
+   * effects they switched on. Someone else's sheet keeps its real numbers.
+   */
+  readonly showCardActions = inject(PreferencesService).showCardActions;
 
   /** Class cards then their subclass cards, one combined "Class & Subclass" group -- ordering
    * rules and the class-to-subclass linkage live in `orderClassGroupCards`. */
@@ -170,14 +182,17 @@ export class CharacterSheetBeta extends CharacterSheet {
     return {
       cardId: card.id,
       card: domainCardToEntity(card),
-      controls: sources.filter(source => sheet && hasControls(source, sheet, this.isOwner())),
+      controls: sources.filter(source =>
+        this.showCardActions() && sheet && hasControls(source, sheet, this.isOwner())),
       showNames: card.features.length > 1,
     };
   }
 
   private readonly cardBonuses = computed(() => {
     const raw = this.rawSheet();
-    return raw ? cardBonuses(raw) : [];
+    if (!raw) return [];
+    const areEffectsPaused = !this.showCardActions() && this.isOwner();
+    return cardBonuses(areEffectsPaused ? withEffectsPaused(raw) : raw);
   });
   readonly experiences = computed(() => experienceStats(this.characterSheet()?.experiences ?? [], this.cardBonuses()));
 
@@ -185,33 +200,8 @@ export class CharacterSheetBeta extends CharacterSheet {
     return inFixedOrder(mapToCharacterSheetView(raw, this.cardBonuses()));
   }
 
-  /**
-   * What the item dialog is doing: building a new item of `kind`, or editing the existing `itemId`.
-   * One signal rather than two so the template mounts the dialog once -- two `@if` blocks over the
-   * same component is the duplicated-branch pattern `.agents/rules/component-design.md` rules out.
-   */
-  readonly itemModalRequest = signal<{ kind: ItemKind; itemId: number | null } | null>(null);
-
   protected override expandFields(): string[] {
     return [...super.expandFields(), 'actions', 'associatedDomain'];
-  }
-
-  override setCreatingItemKind(kind: ItemKind | null): void {
-    this.itemModalRequest.set(kind ? { kind, itemId: null } : null);
-  }
-
-  /**
-   * Homebrew is edited in place here, where `CharacterSheet` navigates to the routed builder.
-   * Staying on the sheet is the point of the card's Edit button -- the warning the builder page
-   * carries in prose (an edit applies everywhere the item is used) moves into the dialog with it.
-   */
-  override onEditInventoryItem(event: InventoryEditEvent): void {
-    this.itemModalRequest.set({ kind: event.type, itemId: event.itemId });
-  }
-
-  onItemModalCreated(event: ItemCreatedEvent): void {
-    this.itemModalRequest.set(null);
-    this.onAddInventoryItem(event);
   }
 
   /**
@@ -224,43 +214,6 @@ export class CharacterSheetBeta extends CharacterSheet {
     const advantage = option === 'normal' ? undefined : option;
     this.diceRoller.externalTrigger(buildTraitRollRequest(trait, advantage));
   }
-
-  /**
-   * An edit changes the catalogue item, not the inventory entry pointing at it, so there is nothing
-   * to send -- the sheet just has to re-read what it now says.
-   */
-  onItemModalUpdated(): void {
-    this.itemModalRequest.set(null);
-    const id = this.characterSheet()?.id;
-    if (id !== undefined) this.loadCharacterSheet(id);
-  }
-
-  /** Null while the modal is closed or a rest is in flight; drives its summary-or-retry step. */
-  readonly restApply = signal<RestApplyResult | null>(null);
-
-  /**
-   * True when a companion write from the rest just taken failed. Scoped to this rest by
-   * `onRestSubmitted` clearing `companionError` before it saves anything.
-   */
-  readonly restCompanionSaveFailed = computed(() => this.companionError() !== null);
-
-  /** The two gated downtime moves, reusing the predicates the header shields already run on. */
-  readonly restAccess = computed<RestMoveAccess>(() => ({
-    warlockResources: this.showWarlockResources(),
-    martialStances: this.showMartialStances(),
-  }));
-
-  readonly restState = computed(() =>
-    toRestCharacterState({
-      view: this.characterSheet(),
-      raw: this.rawSheet(),
-      sheet: this.actionSheet(),
-      focusHeld: this.markedFocus(),
-      focusMax: this.focusMax(),
-      favor: this.currentFavor(),
-      companions: this.companions(),
-    }),
-  );
 
   /** What a rest and the card buttons start from. */
   readonly actionSheet = computed(() => {
@@ -334,27 +287,71 @@ export class CharacterSheetBeta extends CharacterSheet {
     return super.save(values, request, send);
   }
 
+  /** Says on the sheet that a change was lost. */
   private recoverFromFailedSave(): Observable<unknown> {
+    return this.reloadAfterFailedSave().pipe(tap(notice => this.saveNotice.set(notice)));
+  }
+
+  /** Loads the saved sheet again. Returns what to say about it, for a caller that shows a message. */
+  private reloadAfterFailedSave(): Observable<string> {
     this.askedPress.set(null);
     this.changes.set([]);
     return this.reloadSaved().pipe(
       timeout({ first: ANSWER_TIMEOUT_MS }),
-      tap(() => this.saveNotice.set(
-        'One of your changes may not have saved. Your sheet has been reloaded, so check it before you try again.',
-      )),
-      catchError(() => {
-        this.saveNotice.set('One of your changes may not have saved. Check your connection, then try again.');
-        return EMPTY;
-      }),
+      map(() => 'One of your changes may not have saved. Your sheet has been reloaded, so check it before you try again.'),
+      catchError(() => of('One of your changes may not have saved. Check your connection, then try again.')),
     );
   }
+
+  /** A rest and a new session change vaulted cards too, because uses and tokens stay on them. */
+  private readonly cardSources = computed(() => {
+    const sheet = this.characterSheet();
+    return [...(sheet?.equippedDomainCards ?? []), ...(sheet?.vaultDomainCards ?? [])]
+      .flatMap(card => toActionSources(card));
+  });
+
+  /**
+   * For a rest and a new session. Their own dialog says when they fail, so a message on the sheet
+   * always means that something else was lost.
+   */
+  private readonly sendBreak: SendRequest = request$ =>
+    this.saveQueue.addPress(request$, () => this.reloadAfterFailedSave());
+
+  /** The two gated downtime moves, reusing the predicates the header shields already run on. */
+  readonly restAccess = computed<RestMoveAccess>(() => ({
+    warlockResources: this.showWarlockResources(),
+    martialStances: this.showMartialStances(),
+  }));
+
+  readonly restState = computed(() =>
+    toRestCharacterState({
+      view: this.characterSheet(),
+      raw: this.rawSheet(),
+      sheet: this.actionSheet(),
+      focusHeld: this.markedFocus(),
+      focusMax: this.focusMax(),
+      favor: this.currentFavor(),
+      companions: this.companions(),
+      cards: this.cardSources(),
+    }),
+  );
+
+  /** Null while the modal is closed or a rest is in flight; drives its summary-or-retry step. */
+  readonly restApply = signal<RestApplyResult | null>(null);
+
+  /**
+   * True when a companion write from the rest just taken failed. Scoped to this rest by
+   * `onRestSubmitted` clearing `companionError` before it saves anything.
+   */
+  readonly restCompanionSaveFailed = computed(() => this.companionError() !== null);
 
   /**
    * The rest's one write. `save` takes over any pip still waiting to be saved on a track the rest
    * moved, so it isn't sent again.
    */
   onRestSubmitted(outcome: RestOutcome): void {
-    if (!this.isOwner() || this.hfActionInFlight()) return;
+    const raw = this.rawSheet();
+    if (!raw || !this.isOwner() || this.hfActionInFlight()) return;
 
     // Cleared up front, not inside `saveRestCompanions`, so that whatever `restCompanionSaveFailed`
     // reports on the summary belongs to THIS rest -- including the rest that writes no companion at
@@ -368,7 +365,7 @@ export class CharacterSheetBeta extends CharacterSheet {
     }
 
     // A rest that only cleared companion Stress has nothing left to send for the sheet itself.
-    const request = restUpdateRequest(outcome.changes, outcome.previous);
+    const request = { ...restUpdateRequest(outcome.changes, outcome.previous), ...outcome.cardUpdate };
     if (Object.keys(request).length === 0) {
       this.saveRestCompanions(outcome);
       this.restApply.set({ status: 'saved' });
@@ -378,7 +375,7 @@ export class CharacterSheetBeta extends CharacterSheet {
     this.hfActionInFlight.set(true);
     this.restApply.set(null);
 
-    this.save(request).subscribe({
+    this.save(shownValues(raw, request), request, this.sendBreak).subscribe({
       next: () => {
         this.saveRestCompanions(outcome);
         this.hfActionInFlight.set(false);
@@ -399,8 +396,7 @@ export class CharacterSheetBeta extends CharacterSheet {
    * the modal on the moves step with its selections and Creature Comfort elections intact, and a
    * resubmit re-resolves the rest against the LIVE companion state -- so a companion cleared ahead
    * of a failure would be cleared a second time by the retry, spending one once-per-rest Creature
-   * Comfort twice. Deferring them also makes the modal's "nothing on your sheet changed" message
-   * true, since on the failure path nothing has been written anywhere.
+   * Comfort twice.
    *
    * A write that fails rolls its own companion back and raises `companionError`, which the rest's
    * summary reports through `restCompanionSaveFailed` -- the sheet's banner sits behind the open
@@ -410,5 +406,91 @@ export class CharacterSheetBeta extends CharacterSheet {
     for (const change of outcome.companionChanges) {
       this.onCompanionStressChanged({ companionId: change.id, stressMarked: change.stressMarked });
     }
+  }
+
+  /** Null while the "New session" dialog is closed. */
+  readonly newSessionStatus = signal<NewSession['status'] | null>(null);
+
+  /** Read out when the dialog closes, for a player who can't see the cards change. */
+  readonly newSessionSaved = signal('');
+
+  /**
+   * What the dialog shows. It follows the sheet, so trying again after a failed save starts from the
+   * sheet as it is then. Only while saving does it stay as it was, because the sheet already shows
+   * the new values.
+   */
+  readonly newSession = linkedSignal<NewSession | null, NewSession | null>({
+    source: () => {
+      const status = this.newSessionStatus();
+      const rollsPrayerDice = this.showPrayerDice() && (this.prayerDiceSpellcastTrait()?.value ?? 0) > 0;
+      return status && {
+        status,
+        changes: takeBreak('session', this.cardSources()),
+        prayerDice: rollsPrayerDice ? this.prayerDice() : null,
+      };
+    },
+    computation: (now, before) =>
+      now?.status === 'saving' && before?.value ? { ...before.value, status: now.status } : now,
+  });
+
+  startNewSession({ rollPrayerDice }: NewSessionChoice): void {
+    const raw = this.rawSheet();
+    const session = this.newSession();
+    if (!raw || !session || !this.isOwner()) return;
+
+    const update = session.changes.update;
+    const dice = rollPrayerDice ? { prayerDice: this.rollNewPrayerDice() } : {};
+    this.newSessionSaved.set('');
+    this.newSessionStatus.set('saving');
+    this.save(
+      { ...shownValues(raw, update), ...dice },
+      { ...update, ...dice },
+      this.sendBreak,
+    ).subscribe({
+      next: () => {
+        this.newSessionStatus.set(null);
+        this.newSessionSaved.set('Sheet updated.');
+      },
+      error: () => {
+        // The Prayer Dice panel would go on describing a roll that is no longer on the sheet.
+        this.lastPrayerDiceRoll.set(null);
+        this.newSessionStatus.set('failed');
+      },
+    });
+  }
+
+  /**
+   * What the item dialog is doing: building a new item of `kind`, or editing the existing `itemId`.
+   * One signal rather than two so the template mounts the dialog once -- two `@if` blocks over the
+   * same component is the duplicated-branch pattern `.agents/rules/component-design.md` rules out.
+   */
+  readonly itemModalRequest = signal<{ kind: ItemKind; itemId: number | null } | null>(null);
+
+  override setCreatingItemKind(kind: ItemKind | null): void {
+    this.itemModalRequest.set(kind ? { kind, itemId: null } : null);
+  }
+
+  /**
+   * Homebrew is edited in place here, where `CharacterSheet` navigates to the routed builder.
+   * Staying on the sheet is the point of the card's Edit button -- the warning the builder page
+   * carries in prose (an edit applies everywhere the item is used) moves into the dialog with it.
+   */
+  override onEditInventoryItem(event: InventoryEditEvent): void {
+    this.itemModalRequest.set({ kind: event.type, itemId: event.itemId });
+  }
+
+  onItemModalCreated(event: ItemCreatedEvent): void {
+    this.itemModalRequest.set(null);
+    this.onAddInventoryItem(event);
+  }
+
+  /**
+   * An edit changes the catalogue item, not the inventory entry pointing at it, so there is nothing
+   * to send -- the sheet just has to re-read what it now says.
+   */
+  onItemModalUpdated(): void {
+    this.itemModalRequest.set(null);
+    const id = this.characterSheet()?.id;
+    if (id !== undefined) this.loadCharacterSheet(id);
   }
 }

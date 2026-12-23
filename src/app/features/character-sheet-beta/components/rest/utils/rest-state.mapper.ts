@@ -5,7 +5,7 @@ import {
 import { CharacterSheetView } from '../../../../character-sheet/models/character-sheet-view.model';
 import { tierForLevel } from '../../../../../shared/utils/tier.utils';
 import { CompanionApiResponse } from '../../../../../shared/models/companion-api.model';
-import { ActionSheet } from '../../../models/card-action.model';
+import { ActionSheet, ActionSource } from '../../../models/card-action.model';
 import { RestCharacterState, RestCompanionState, RestResourceChanges } from '../models/rest.model';
 import { resolveSpellcastTrait } from '../../../../character-sheet/utils/spellcast-trait.utils';
 
@@ -19,6 +19,7 @@ export interface RestStateSources {
   readonly favor: number;
   /** The sheet's active companions, straight off `CharacterSheet.companions`. */
   readonly companions: readonly CompanionApiResponse[];
+  readonly cards: readonly ActionSource[];
 }
 
 /**
@@ -72,6 +73,7 @@ export function toRestCharacterState(sources: RestStateSources): RestCharacterSt
     // a stale `wolfFormActive` after a revoked grant is the GM's to clear, not a rest's.
     wolfFormActive: (raw.transformationEnabled ?? false) && (raw.wolfFormActive ?? false),
     companions: toRestCompanions(sources.companions),
+    cards: sources.cards,
   };
 }
 

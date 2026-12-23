@@ -251,8 +251,9 @@ export class CharacterSheet implements OnInit {
   readonly transformationTokens = computed(() => this.rawSheet()?.transformationTokens ?? null);
   readonly wolfFormActive = computed(() => this.rawSheet()?.wolfFormActive ?? false);
 
+  /** Read from the raw sheet, because the beta sheet's view depends on who is looking. */
   readonly isOwner = computed(() => {
-    const sheet = this.characterSheet();
+    const sheet = this.rawSheet();
     const user = this.authService.user();
     return sheet !== null && user !== null && sheet.ownerId === user.id;
   });
@@ -524,12 +525,14 @@ export class CharacterSheet implements OnInit {
    * control and the rest workflow does not touch it.
    */
   onRollPrayerDice(): void {
-    if (!this.isOwner()) return;
-    const trait = this.prayerDiceSpellcastTrait();
-    if (!trait) return;
+    if (!this.isOwner() || !this.prayerDiceSpellcastTrait()) return;
+    this.edit({ prayerDice: this.rollNewPrayerDice() });
+  }
 
+  /** Rolls a new set and shows how it was rolled. The caller puts the dice on the sheet. */
+  protected rollNewPrayerDice(): PrayerDie[] {
     const result = rollPrayerDice(
-      trait.value ?? 0,
+      this.prayerDiceSpellcastTrait()?.value ?? 0,
       this.showDevoutToggle() && this.useDevout(),
       (sides, count) => this.rollFaces(sides, count),
     );
@@ -537,7 +540,7 @@ export class CharacterSheet implements OnInit {
       rolledCount: result.rolled.length,
       dropped: result.dropped,
     });
-    this.edit({ prayerDice: [...result.dice] });
+    return [...result.dice];
   }
 
   /** Marks a Prayer Die spent, or puts a mistakenly-spent one back. */

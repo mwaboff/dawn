@@ -214,4 +214,6 @@ export interface BreakSummaryLine {
   readonly title: string;
   /** Follows the title, so it has no capital: "effect ends, can be used again". */
   readonly detail: string;
+  /** Set on a downtime move that changed nothing on this sheet. */
+  readonly noChange?: boolean;
 }

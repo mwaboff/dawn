@@ -1,0 +1,25 @@
+/* The track and knob of an on/off switch. Put it straight inside the `role="switch"` button, whose
+   `aria-checked` moves the knob. The colours are tokens that EntityCard sets again for each card
+   face; `--switch-surface` is what the switch sits on, and shows through as the knob when it is on. */
+.switch-track {
+  position: relative;
+  flex-shrink: 0;
+  width: 2rem;
+  height: 1.125rem;
+  border: 1px solid var(--color-parchment-a85);
+  border-radius: 1rem;
+}
+.switch-track::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: .1875rem;
+  width: .625rem;
+  height: .625rem;
+  border-radius: 50%;
+  background: var(--color-parchment-a85);
+  transform: translateY(-50%);
+  transition: left .15s;
+}
+[aria-checked='true'] > .switch-track { border-color: var(--color-accent-text); background: var(--color-accent-text); }
+[aria-checked='true'] > .switch-track::after { left: 1.0625rem; background: var(--switch-surface, var(--color-bg-dark)); }

@@ -78,6 +78,7 @@ function sources(overrides: Partial<RestStateSources> = {}): RestStateSources {
     focusMax: 6,
     favor: 3,
     companions: [],
+    cards: [],
     ...overrides,
   };
 }

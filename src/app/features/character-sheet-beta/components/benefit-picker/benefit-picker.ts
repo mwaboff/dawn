@@ -23,7 +23,7 @@ import { PickItem, PickKey, PickList } from './components/pick-list/pick-list';
   selector: 'app-benefit-picker',
   imports: [FormatTextPipe, ModalShell, PickList],
   templateUrl: './benefit-picker.html',
-  styleUrl: './benefit-picker.css',
+  styleUrls: ['../beta-dialog.css', './benefit-picker.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class BenefitPicker {

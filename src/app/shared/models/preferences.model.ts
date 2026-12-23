@@ -38,6 +38,8 @@ export interface UserPreferences {
    */
   sheetLayoutChosen: boolean;
   cardTheme: CardTheme;
+  /** Whether the beta sheet shows the buttons on domain cards. On unless the user switched it off. */
+  showCardActions: boolean;
 }
 
 export const PREFERENCES_STORAGE_KEY = 'oh-sheet:preferences';

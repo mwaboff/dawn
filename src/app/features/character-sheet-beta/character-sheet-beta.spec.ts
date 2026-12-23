@@ -654,7 +654,9 @@ describe('CharacterSheetBeta', () => {
         wolfFormActive: false,
       },
       companionChanges: [],
+      cardUpdate: {},
       summary: [],
+      stillActive: [],
       unchanged: false,
     };
 
@@ -664,6 +666,7 @@ describe('CharacterSheetBeta', () => {
 
     function sheetService() {
       return TestBed.inject(CharacterSheetService) as unknown as {
+        getCharacterSheet: ReturnType<typeof vi.fn>;
         updateCharacterSheet: ReturnType<typeof vi.fn>;
       };
     }
@@ -672,7 +675,7 @@ describe('CharacterSheetBeta', () => {
       createComponent();
 
       const aside = fixture.nativeElement.querySelector('.sheet-header__aside');
-      expect(aside.querySelector('.sheet-header__stats + app-rest-control')).not.toBeNull();
+      expect(aside.querySelector('.sheet-header__stats + .sheet-header__breaks app-rest-control')).not.toBeNull();
     });
 
     it('hides the rest control from someone else’s sheet', () => {
@@ -914,6 +917,7 @@ describe('CharacterSheetBeta', () => {
       component.onRestSubmitted(OUTCOME);
       save$.next(mockResponse);
       save$.complete();
+      sheetService().getCharacterSheet.mockReturnValue(of({ ...mockResponse, hitPointMarked: 3 }));
 
       rest$.error(new Error('nope'));
 
