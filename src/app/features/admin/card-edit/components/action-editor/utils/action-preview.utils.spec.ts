@@ -168,10 +168,12 @@ describe('previewAction', () => {
       expect(choice(
         benefit(undefined, {}),
         benefit('clear', { value: undefined, valueSource: 'PROFICIENCY' }),
+        benefit('swift', { operation: 'SET', value: 5 }),
         text,
       ).steps).toEqual([
         'Not offered: under "Choice between steps", name the option it belongs to',
-        'Not offered: a one-time choice needs a set number',
+        'Not offered: a one-time choice can only add a set number',
+        'Not offered: a one-time choice can only add a set number',
         'No button',
       ]);
     });
@@ -218,7 +220,7 @@ describe('the preview and the sheet agree', () => {
       ...(actionType === 'ONE_TIME_CHOICE' && { choiceGroup: 'gifts', choiceOption: 'gift' }),
     };
     const result = preview([step], { actionType }).steps[0];
-    const promisesChange = !result.includes('Not on the sheet') && result !== 'Shown as a tag';
+    const promisesChange = !/^Not offered|Not on the sheet/.test(result) && result !== 'Shown as a tag';
 
     const changesSheet = JSON.stringify(statsWith({ actionType, steps: [step] })) !== JSON.stringify(statsWith({ actionType, steps: [] }));
 
