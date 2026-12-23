@@ -1,0 +1,7 @@
+<p class="save-problem__message" role="alert">{{ message() }}</p>
+@if (retryLabel(); as label) {
+  <button type="button" class="btn btn--secondary btn--sm save-problem__retry" [attr.aria-label]="label" (click)="retry.emit()">
+    Try again
+  </button>
+}
+<ng-content />
