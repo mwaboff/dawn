@@ -179,7 +179,10 @@ describe('Preferences', () => {
         el.querySelector(`#${cardActions()!.getAttribute(attribute)}`)?.textContent?.trim();
 
       expect(textOf('aria-labelledby')).toBe('Card action buttons');
-      expect(textOf('aria-describedby')).toContain('pauses any effects you switched on');
+      expect(textOf('aria-describedby')).toBe(
+        'Shows the buttons, tokens and switches on your domain cards, and the New session button. '
+        + 'Turning this off also pauses any effects you switched on.',
+      );
     });
 
     it('switches the preference off and on again', () => {
