@@ -1,0 +1,22 @@
+/* Taps go through it, because it sits over the navbar. Two lines still fit inside the navbar. */
+:host { display: block; pointer-events: none; }
+
+.change-notice {
+  padding: var(--space-1) var(--space-7);
+  background: var(--color-bg-darker);
+  border: 1px solid var(--color-accent);
+  border-radius: 4px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, .5);
+  color: var(--color-parchment);
+  font-family: var(--font-body);
+  line-height: 1.4;
+}
+
+.change-notice__line { margin: 0; animation: change-notice-in .25s ease-out; }
+.change-notice__line:only-child { padding-block: var(--space-2); }
+
+.change-notice__did { color: var(--color-accent-bright); font-weight: 600; }
+
+@keyframes change-notice-in {
+  from { opacity: 0; transform: translateY(-60%); }
+}

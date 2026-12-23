@@ -1,0 +1,8 @@
+@if (shown().length > 0) {
+  <div class="change-notice">
+    <!-- Tracked by the change itself, so a second press moves in again and is seen as a new one. -->
+    @for (change of shown(); track change) {
+      <p class="change-notice__line"><strong class="change-notice__did">{{ change.did }}.</strong> {{ change.now }}.</p>
+    }
+  </div>
+}

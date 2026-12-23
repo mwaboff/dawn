@@ -37,14 +37,15 @@ import {
 } from './utils/entity-card.mapper';
 import { orderClassGroupCards } from './utils/card-group-order.utils';
 import { FeatureActions } from './components/feature-actions/feature-actions';
+import { ChangeNotice } from './components/change-notice/change-notice';
 import { PressQuestion } from './components/press-question/press-question';
-import { ActionPress, ActionSource, SheetUpdate } from './models/card-action.model';
+import { ActionPress, ActionSource, SheetUpdate, TrackChange } from './models/card-action.model';
 import { hasControls } from './utils/actions/action-buttons.utils';
 import { openQuestion, pressUpdate, rollRequest } from './utils/actions/action-press.utils';
 import { takeBreak, vaultUpdate } from './utils/actions/action-breaks.utils';
 import { shownValues } from './utils/actions/action-state.utils';
 import { LastAmounts, sourceKey, toActionSheet, toActionSources } from './utils/actions/action-sheet.mapper';
-import { newValuesText } from './utils/actions/action-text.utils';
+import { trackChanges } from './utils/actions/action-text.utils';
 import { ANSWER_TIMEOUT_MS, SaveQueue } from './utils/save-queue';
 import { RestControl } from './components/rest/rest-control';
 import { RestApplyResult, RestMoveAccess, RestOutcome } from './components/rest/models/rest.model';
@@ -117,6 +118,7 @@ interface EquippedCardEntry extends DomainCardEntry {
     CollapsibleCardGroup,
     RollOptionsDirective,
     FeatureActions,
+    ChangeNotice,
     PressQuestion,
     RestControl,
     NewSessionDialog,
@@ -295,8 +297,8 @@ export class CharacterSheetBeta extends CharacterSheet {
   /** A press that is waiting for an answer. Drives the dialog beside the cards. */
   readonly askedPress = signal<ActionPress | null>(null);
   private readonly lastAmounts = signal<LastAmounts>({});
-  /** Read out after a press, for a player who can't see the numbers change. */
-  readonly announcement = signal('');
+  /** What the last press changed on the tracks at the top of the sheet. */
+  readonly changes = signal<readonly TrackChange[]>([]);
   /** Non-null after what a card did couldn't be saved, or a save got no answer. */
   readonly saveNotice = signal<string | null>(null);
 
@@ -326,10 +328,12 @@ export class CharacterSheetBeta extends CharacterSheet {
   /** Shows and saves what a card changed. */
   onCardUpdate(update: SheetUpdate): void {
     const raw = this.rawSheet();
-    if (!raw || !this.isOwner() || Object.keys(update).length === 0) return;
+    const sheet = this.actionSheet();
+    if (!raw || !sheet || !this.isOwner() || Object.keys(update).length === 0) return;
 
     this.saveNotice.set(null);
-    this.announcement.set(newValuesText(update));
+    const changes = trackChanges(sheet, update);
+    if (changes.length > 0) this.changes.set(changes);
     this.save(shownValues(raw, update), update, request$ => this.saveQueue.addPress(request$))
       .pipe(catchError(() => EMPTY))
       .subscribe();
@@ -357,6 +361,7 @@ export class CharacterSheetBeta extends CharacterSheet {
 
   private recoverFromFailedSave(): Observable<unknown> {
     this.askedPress.set(null);
+    this.changes.set([]);
     return this.reloadSaved().pipe(
       timeout({ first: ANSWER_TIMEOUT_MS }),
       tap(() => this.saveNotice.set('That didn’t save. Your sheet has been reloaded.')),
@@ -433,6 +438,9 @@ export class CharacterSheetBeta extends CharacterSheet {
   /** Null while the "New session" dialog is closed. */
   readonly newSessionStatus = signal<NewSession['status'] | null>(null);
 
+  /** Read out when the dialog closes, for a player who can't see the cards change. */
+  readonly newSessionSaved = signal('');
+
   /**
    * What the dialog shows. It follows the sheet, so trying again after a failed save starts from the
    * sheet as it is then. Only while saving does it stay as it was, because the sheet already shows
@@ -459,11 +467,12 @@ export class CharacterSheetBeta extends CharacterSheet {
 
     const update = session.changes.update;
     const dice = rollPrayerDice ? { prayerDice: this.rollNewPrayerDice() } : {};
+    this.newSessionSaved.set('');
     this.newSessionStatus.set('saving');
     this.save({ ...shownValues(raw, update), ...dice }, { ...update, ...dice }).subscribe({
       next: () => {
         this.newSessionStatus.set(null);
-        this.announcement.set('Sheet updated.');
+        this.newSessionSaved.set('Sheet updated.');
       },
       error: () => {
         // The Prayer Dice panel would go on describing a roll that is no longer on the sheet.

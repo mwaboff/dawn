@@ -118,12 +118,12 @@ describe('CharacterSheetBeta card actions', () => {
     expect(root().querySelector('[role=switch]')?.getAttribute('aria-checked')).toBe('true');
   });
 
-  it('reads out the new values', () => {
+  it('says what a press changed and what is left', () => {
     open([action([spend('HOPE')])]);
 
     press('Spend 1 Hope');
 
-    expect(Array.from(root().querySelectorAll('[role=status]')).map(({ textContent }) => textContent)).toContain('3 Hope');
+    expect(root().querySelector('app-change-notice')?.textContent).toContain('Spent 1 Hope. 3 left.');
   });
 
   it('saves a correction made by hand', () => {
@@ -246,11 +246,12 @@ describe('CharacterSheetBeta card actions', () => {
       return answers;
     }
 
-    it('counts both presses of a quick double press, one request after the other', () => {
+    it('sends a second press once the first one is saved', () => {
       open(cost);
       const answers = holdAnswers();
 
       press('Spend 1 Hope');
+      vi.advanceTimersByTime(500);
       press('Spend 1 Hope');
       expect(component.markedHope()).toBe(2);
       expect(sent).toEqual([{ hopeMarked: 3 }]);
@@ -290,6 +291,7 @@ describe('CharacterSheetBeta card actions', () => {
       component.setResourceMarked('hope', 3);
       const answers = holdAnswers();
       press('Spend 1 Hope');
+      vi.advanceTimersByTime(500);
       press('Spend 1 Hope');
 
       answers[0].error(new Error('fail'));
@@ -331,6 +333,7 @@ describe('CharacterSheetBeta card actions', () => {
       fixture.detectChanges();
 
       expect(component.markedHope()).toBe(4);
+      expect(root().querySelector('app-change-notice')?.textContent).not.toContain('Hope');
       expect(root().querySelector('[role=switch]')?.getAttribute('aria-checked')).toBe('false');
       expect(service.getCharacterSheet).toHaveBeenCalledTimes(2);
       expect(root().querySelector('[role=alert]')?.textContent).toContain('That didn’t save. Your sheet has been reloaded.');
@@ -340,6 +343,7 @@ describe('CharacterSheetBeta card actions', () => {
       open(cost);
       const answers = holdAnswers();
       press('Spend 1 Hope');
+      vi.advanceTimersByTime(500);
       press('Spend 1 Hope');
 
       answers[0].error(new Error('fail'));
@@ -377,6 +381,7 @@ describe('CharacterSheetBeta card actions', () => {
       answer = () => throwError(() => new Error('fail'));
       press('Spend 1 Hope');
       answer = () => NEVER;
+      vi.advanceTimersByTime(500);
 
       press('Spend 1 Hope');
 
@@ -468,6 +473,7 @@ describe('CharacterSheetBeta card actions', () => {
 
       expect(sent).toEqual([reset]);
       expect(dialog()).toBeNull();
+      expect(Array.from(root().querySelectorAll('[role=status]'), ({ textContent }) => textContent)).toContain('Sheet updated.');
       expect(root().querySelector('[role=switch]')?.getAttribute('aria-checked')).toBe('false');
     });
 
