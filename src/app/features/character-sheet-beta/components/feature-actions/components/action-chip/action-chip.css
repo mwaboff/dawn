@@ -19,7 +19,6 @@
   cursor: pointer;
 }
 
-.action-chip--rolls { background: color-mix(in srgb, var(--color-accent-text) 16%, transparent); }
 .action-chip:hover { background: color-mix(in srgb, var(--color-accent-text) 26%, transparent); }
 .action-chip:active { background: color-mix(in srgb, var(--color-accent-text) 38%, transparent); }
 

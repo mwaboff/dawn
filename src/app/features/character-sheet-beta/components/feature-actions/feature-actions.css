@@ -46,6 +46,8 @@
   cursor: pointer;
 }
 .feature-actions__switch[aria-checked='true'] { color: var(--color-control-text); }
+/* As wide as "Off", so nothing beside the switch moves when it is flipped. */
+.feature-actions__state { min-width: 1.6em; text-align: left; }
 .feature-actions__switch[aria-disabled='true'] { opacity: .5; cursor: not-allowed; }
 
 .feature-actions__track {
