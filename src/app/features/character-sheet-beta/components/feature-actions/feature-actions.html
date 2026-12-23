@@ -16,13 +16,13 @@
       <app-action-chip [button]="button" [die]="dieOf(button)" (pressed)="press(button, $event)" />
     }
     @if (group.switch; as toggle) {
-      <app-reason-tip #tip [text]="toggle.on ? null : toggle.blocked">
+      <app-reason-tip #tip [text]="toggle.blocked">
         <button
           type="button"
           role="switch"
           class="feature-actions__switch"
           [attr.aria-checked]="toggle.on"
-          [attr.aria-disabled]="!toggle.on && toggle.blocked ? true : null"
+          [attr.aria-disabled]="toggle.blocked ? true : null"
           [attr.aria-describedby]="tip.describedBy()"
           (click)="flip(group)"
         >

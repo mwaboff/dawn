@@ -90,9 +90,10 @@ function hasSwitch(action: FeatureActionResponse): boolean {
 
 function toSwitch(action: FeatureActionResponse, buttons: ButtonSteps[], source: ActionSource): ActionSwitch {
   const marksUse = action.usesMax !== undefined && !buttons.some((_, index) => marksUseAt(action, buttons, index));
+  const on = savedState(action, source).active;
   return {
-    on: savedState(action, source).active,
-    blocked: marksUse && isUsedUp(action, source) ? usedUpText(action.resetCadence) : null,
+    on,
+    blocked: !on && marksUse && isUsedUp(action, source) ? usedUpText(action.resetCadence) : null,
     marksUse,
   };
 }

@@ -251,8 +251,18 @@ describe('FeatureActions', () => {
       expect(corrections).toEqual([{ featureActionStates: [{ cardId: 7, actionId: 41, active: !active }] }]);
     });
 
+    const surge = action([modify({ target: 'EVASION', operation: 'ADD', value: 1 })], { actionType: 'TOGGLE', usesMax: 1 });
+
+    it('can be switched off after its only use is spent', () => {
+      draw(surge, { card: { states: [saved({ used: 1, active: true })] } });
+
+      toggle().click();
+
+      expect(toggle().getAttribute('aria-disabled')).toBeNull();
+      expect(corrections).toEqual([{ featureActionStates: [{ cardId: 7, actionId: 41, active: false }] }]);
+    });
+
     it('stays off when its use is spent', () => {
-      const surge = action([modify({ target: 'EVASION', operation: 'ADD', value: 1 })], { actionType: 'TOGGLE', usesMax: 1 });
       draw(surge, { card: { states: [saved({ used: 1 })] } });
 
       toggle().click();

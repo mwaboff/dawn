@@ -117,7 +117,7 @@ export interface ActionUses {
 
 export interface ActionSwitch {
   readonly on: boolean;
-  /** Why it can't be switched on now. */
+  /** Why it can't be switched on now. Null while it is on, because it can always be switched off. */
   readonly blocked: string | null;
   /** Switching it on by hand spends a use, because no button does. */
   readonly marksUse: boolean;
