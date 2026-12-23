@@ -8,7 +8,7 @@ import {
   input,
   output,
 } from '@angular/core';
-import { focusAfterRender } from '../../../../../../../shared/utils/focus.utils';
+import { focusCentered } from '../../../../../../../shared/utils/focus.utils';
 import { ACTION_TYPE_LABELS } from '../../schema/action-schema';
 import { ActionDraft } from '../../utils/action-draft';
 import { EditorRow } from '../editor-row/editor-row';
@@ -44,11 +44,9 @@ export class ActionForm {
 
   onAddStep(): void {
     const step = this.action().addStep();
-    focusAfterRender(() => this.find(`#step-${step.key}-stepType`), this.injector);
-  }
-
-  private find(selector: string): ElementRef<HTMLElement> | undefined {
-    const element = this.host.nativeElement.querySelector<HTMLElement>(selector);
-    return element ? new ElementRef(element) : undefined;
+    focusCentered(
+      () => this.host.nativeElement.querySelector<HTMLElement>(`#step-${step.key}-stepType`),
+      this.injector,
+    );
   }
 }

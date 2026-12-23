@@ -1,5 +1,5 @@
 import { setServerError } from '../../../../../../shared/components/entity-form/entity-form.utils';
-import { ActionDraft } from './action-draft';
+import { ActionDraft, StepDraft } from './action-draft';
 
 const PATH = /^actions\[(\d+)\](?:\.steps\[(\d+)\])?\.?(.*)$/;
 
@@ -33,11 +33,7 @@ function showOnAction(action: ActionDraft, field: string, message: string): bool
   return action.fields.showError(field.replace(RULE, ''), message);
 }
 
-function showOnStep(
-  step: ReturnType<ActionDraft['keptSteps']>[number],
-  field: string,
-  message: string,
-): boolean {
+function showOnStep(step: StepDraft, field: string, message: string): boolean {
   if (field === 'stepType') {
     setServerError(step.kindControl, message);
     step.kindControl.markAsTouched();

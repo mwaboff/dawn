@@ -4,6 +4,7 @@ import {
   FormSection,
 } from '../../../../../../shared/components/entity-form/entity-form.types';
 import { FeatureStepType } from '../../../../../../shared/models/feature-action-api.model';
+import { TRAIT_LABELS } from '../../../schema/card-edit-schema';
 import { amountWarning, bonusWarning } from '../utils/amount-warnings.utils';
 import { enumField, numberField, options, textField } from './field-builders';
 
@@ -22,14 +23,6 @@ export const STEP_KIND_LABELS: Readonly<Record<FeatureStepType, string>> = {
   RECLASSIFY_OUTCOME: 'Change a result',
 };
 
-const TRAIT_LABELS = {
-  AGILITY: 'Agility',
-  STRENGTH: 'Strength',
-  FINESSE: 'Finesse',
-  INSTINCT: 'Instinct',
-  PRESENCE: 'Presence',
-  KNOWLEDGE: 'Knowledge',
-};
 const TRAITS = options(TRAIT_LABELS);
 
 export const STAT_LABELS: Readonly<Record<string, string>> = {

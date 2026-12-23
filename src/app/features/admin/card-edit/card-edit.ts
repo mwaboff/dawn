@@ -208,9 +208,6 @@ export class CardEdit implements OnInit, HoldsChanges {
 
   private saveCardAndFeatures(savedActions: boolean): void {
     this.submitted.set(true);
-    this.saving.set(true);
-    this.saveSuccess.set(false);
-    this.error.set('');
 
     const saves: Observable<unknown>[] = [];
     let refused: EditableFeature | undefined;
