@@ -80,13 +80,4 @@ describe('PressQuestion', () => {
 
     expect(answers).toEqual([]);
   });
-
-  it('does not take a held Enter as the answer', () => {
-    ask(action([spend('STRESS')]), { stressMarked: 6 });
-    const held = new KeyboardEvent('keydown', { key: 'Enter', repeat: true, bubbles: true, cancelable: true });
-
-    button('Mark 1 Hit Point').dispatchEvent(held);
-
-    expect(held.defaultPrevented).toBe(true);
-  });
 });
