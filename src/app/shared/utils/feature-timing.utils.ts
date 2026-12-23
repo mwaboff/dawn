@@ -1,7 +1,7 @@
 /**
  * `Feature.timing` is null on every row in the DB (a known, deferred data issue -- see
  * `adversary.mapper.spec.ts`). The printed timing survives in the name instead, after a spaced
- * dash: `"Relentless (3) - Passive"`, `"Earth Eruption - Action"`. Two things can follow it:
+ * dash: `"Mud Bath - Action"`. Two things can follow it:
  *
  * - a tag in brackets that names the adversary, `"Tail Slam - Action [Marsh Drake]"`. It only keeps
  *   rows with the same name apart, so it is dropped.

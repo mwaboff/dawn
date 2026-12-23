@@ -17,7 +17,7 @@ export class SaveQueue {
   private readonly turns = new Subject<Observable<unknown>>();
   /** Presses that haven't been saved yet, oldest first. */
   private readonly openPresses = new Set<Pick<Observer<unknown>, 'error'>>();
-  /** Who made the latest unsaved change to each value given to `addLatest`. */
+  /** Who made the latest change to each value given to `addLatest`, until it is saved or given up. */
   private readonly latestCallers = new Map<string, object>();
 
   /**
@@ -53,23 +53,20 @@ export class SaveQueue {
   addLatest<T>(key: string, request$: Observable<T>): Observable<T> {
     return new Observable(caller => {
       const isLatest = () => this.latestCallers.get(key) === caller;
-      const settle = () => {
+      const markSaved = () => {
         if (isLatest()) this.latestCallers.delete(key);
       };
 
       this.latestCallers.set(key, caller);
-      // Subscribed on its own, so that a caller who leaves early doesn't stop `settle`.
+      // Subscribed on its own, so that a caller who leaves early doesn't stop `markSaved`.
       this.add(defer(() => (isLatest() ? request$ : EMPTY))).subscribe({
         next: value => {
-          settle();
+          markSaved();
           caller.next(value);
         },
-        error: (error: unknown) => {
-          settle();
-          caller.error(error);
-        },
+        error: (error: unknown) => caller.error(error),
         complete: () => {
-          settle();
+          markSaved();
           caller.complete();
         },
       });
@@ -77,11 +74,19 @@ export class SaveQueue {
   }
 
   /**
-   * True while a change given to `addLatest` has no answer yet. Inside that change's own answer it
-   * is true only if a newer one is waiting, so an answer may fill in a value when this is false.
+   * True from a change given to `addLatest` until it is saved or given up, so also after it failed.
+   * Inside that change's own answer it is true only if a newer one is waiting.
+   *
+   * An answer may fill in a value when this is false. That includes a reload, if it goes through this
+   * queue too: one sent beside it can bring values from before the last save.
    */
   isUnsaved(key: string): boolean {
     return this.latestCallers.has(key);
+  }
+
+  /** Drops the change to a value, so that an answer may fill it in. If it still waits, it isn't sent. */
+  giveUp(key: string): void {
+    this.latestCallers.delete(key);
   }
 
   /**

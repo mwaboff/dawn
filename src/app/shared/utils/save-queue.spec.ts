@@ -37,6 +37,19 @@ describe('SaveQueue', () => {
   const change = (name: string) => add('add', name);
   const press = (name: string) => add('addPress', name);
 
+  /** Logs like `add`. The first word of the name is the key. */
+  function set(name: string): void {
+    answers[name] = new Subject();
+    const request$ = defer(() => {
+      log.push(`send ${name}`);
+      return answers[name];
+    });
+    queue.addLatest(name.split(' ')[0], request$).subscribe({
+      next: () => log.push(`answer ${name}`),
+      error: () => log.push(`failed ${name}`),
+    });
+  }
+
   it('sends the next request when the one before it is done', () => {
     press('a');
     change('b');
@@ -131,19 +144,6 @@ describe('SaveQueue', () => {
   });
 
   describe('addLatest', () => {
-    /** Logs like `add`. The first word of the name is the key. */
-    function set(name: string): void {
-      answers[name] = new Subject();
-      const request$ = defer(() => {
-        log.push(`send ${name}`);
-        return answers[name];
-      });
-      queue.addLatest(name.split(' ')[0], request$).subscribe({
-        next: () => log.push(`answer ${name}`),
-        error: () => log.push(`failed ${name}`),
-      });
-    }
-
     function answer(name: string): void {
       answers[name].next(name);
       answers[name].complete();
@@ -232,6 +232,29 @@ describe('SaveQueue', () => {
     });
   });
 
+  describe('giveUp', () => {
+    it('does not send a change that is still waiting', () => {
+      press('a');
+      set('hp 1');
+
+      queue.giveUp('hp');
+      answers['a'].complete();
+
+      expect(log).toEqual(['send a', 'saved a']);
+    });
+
+    it('lets a new change to the value go out', () => {
+      press('a');
+      set('hp 1');
+      queue.giveUp('hp');
+      set('hp 2');
+
+      answers['a'].complete();
+
+      expect(log).toEqual(['send a', 'saved a', 'send hp 2']);
+    });
+  });
+
   describe('isUnsaved', () => {
     let answer: Subject<number>;
 
@@ -277,12 +300,49 @@ describe('SaveQueue', () => {
       expect(heard).toEqual([true]);
     });
 
-    it('is false after a failure', () => {
+    describe('after a failure', () => {
+      beforeEach(() => {
+        queue.addLatest('hp', answer).subscribe({ error: () => undefined });
+        answer.error(new Error('offline'));
+      });
+
+      it('is still true when another value gets its answer', () => {
+        const heard: boolean[] = [];
+        queue.addLatest('stress', of(1)).subscribe(() => heard.push(queue.isUnsaved('hp')));
+
+        expect(heard).toEqual([true]);
+      });
+
+      it('is false inside the answer to a retry', () => {
+        const heard: boolean[] = [];
+        queue.addLatest('hp', of(1)).subscribe(() => heard.push(queue.isUnsaved('hp')));
+
+        expect(heard).toEqual([false]);
+      });
+
+      it('is true until a newer change is saved', () => {
+        const newer = new Subject<number>();
+        queue.addLatest('hp', newer).subscribe();
+        expect(queue.isUnsaved('hp')).toBe(true);
+
+        newer.next(2);
+
+        expect(queue.isUnsaved('hp')).toBe(false);
+      });
+
+      it('is false once the change is given up', () => {
+        queue.giveUp('hp');
+
+        expect(queue.isUnsaved('hp')).toBe(false);
+      });
+    });
+
+    it('is still true after a request without an answer', () => {
       queue.addLatest('hp', answer).subscribe({ error: () => undefined });
 
-      answer.error(new Error('offline'));
+      vi.advanceTimersByTime(ANSWER_TIMEOUT_MS);
 
-      expect(queue.isUnsaved('hp')).toBe(false);
+      expect(queue.isUnsaved('hp')).toBe(true);
     });
 
     it('is false after the answer when the caller has gone', () => {

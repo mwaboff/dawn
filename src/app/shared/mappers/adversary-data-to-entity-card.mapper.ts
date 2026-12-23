@@ -51,7 +51,8 @@ import { improvisedTierStats } from '../utils/improvised-tier-stats.utils';
  *   already assembled the same way `run-adversary-detail.ts`'s `attackDetailLabel` is), each
  *   Experience, and Motives & Tactics. Labels carry no colon -- the card's two-column grid is what
  *   separates label from value.
- * - `description`/`features` map straight across, the same as every other mapper in this file.
+ * - `description` maps straight across. A feature's type ("Reaction") leads its tags, because the
+ *   card has no subtitle slot for a feature.
  *
  * `effectiveTier` mirrors `AdversaryCard`'s own `effectiveTier` input (the encounter roster's
  * "retier" control): when set and different from the printed tier, Difficulty/Thresholds/Attack
@@ -154,9 +155,10 @@ function formatModifier(mod: number): string {
 }
 
 function mapFeature(feature: CardFeature): EntityCardFeature {
+  const tags = [feature.subtitle, ...(feature.tags ?? [])].filter((tag): tag is string => !!tag);
   return {
     name: feature.name || undefined,
     description: feature.description,
-    tags: feature.tags,
+    tags: tags.length ? tags : undefined,
   };
 }
