@@ -6,10 +6,11 @@
         id="bp-party-size"
         type="number"
         min="1"
-        max="12"
+        [max]="maxPartySize"
         class="form-input meter__party-input"
         [value]="partySize()"
-        (change)="onPartySizeInput($event)"
+        (input)="onPartySizeInput($event)"
+        (change)="onPartySizeCommit($event)"
       />
     </div>
 
@@ -61,7 +62,7 @@
           type="checkbox"
           class="form-checkbox"
           [checked]="isAdjustmentActive(opt.key)"
-          (change)="onAdjustmentToggle(opt.key)"
+          (change)="onAdjustmentToggle(opt.key, $event)"
         />
         <span class="meter__adjustment-label">{{ opt.label }}</span>
         <span class="meter__adjustment-delta">{{ opt.deltaLabel }}</span>

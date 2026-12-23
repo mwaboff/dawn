@@ -29,7 +29,7 @@
       placeholder="Nickname"
       [attr.aria-label]="'Nickname for ' + instance.adversary.name"
       [value]="instance.label ?? ''"
-      (change)="onLabelInput(instance.localId, $event)"
+      (input)="onLabelInput(instance.localId, $event)"
     />
     <select
       class="form-select roster-panel__retier-select"

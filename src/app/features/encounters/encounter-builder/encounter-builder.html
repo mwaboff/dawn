@@ -17,27 +17,26 @@
           placeholder="Encounter name"
           aria-label="Encounter name"
           [value]="name()"
-          (change)="onNameInput($event)"
+          (input)="onNameInput($event)"
         />
         <textarea
           class="form-input builder__description-input"
           placeholder="Optional description or scene-setting notes"
           aria-label="Encounter description"
           [value]="description()"
-          (change)="onDescriptionInput($event)"
+          (input)="onDescriptionInput($event)"
         ></textarea>
       </div>
       <div class="builder__save">
         <button type="button" class="btn btn--primary" [disabled]="saving() || !name().trim()" (click)="onSave()">
           Save Encounter
         </button>
-        @if (saving()) {
-          <app-saving-spinner />
-        } @else if (savedRecently()) {
-          <span class="builder__saved-note">Saved</span>
-        } @else if (saveError()) {
-          <span class="builder__save-error">Save failed — try again.</span>
-        }
+        <div class="builder__state">
+          @if (saveStatus() === 'saving') {
+            <app-saving-spinner />
+          }
+          <span role="status" [class.builder__state--failed]="saveStatus() === 'failed'">{{ saveMessage() }}</span>
+        </div>
       </div>
     </header>
 
@@ -47,7 +46,7 @@
         [partySize]="partySize()"
         [adjustments]="adjustments()"
         (partySizeChange)="onPartySizeChange($event)"
-        (adjustmentsChange)="onAdjustmentsChange($event)"
+        (adjustmentChange)="onAdjustmentChange($event)"
       />
     </section>
 
@@ -89,4 +88,16 @@
   }
 
   <p class="sr-only" aria-live="polite">{{ addAnnouncement() }}</p>
+
+  @if (answerLeaving()) {
+    <app-confirm-dialog
+      title="Leave without saving?"
+      message="Your changes to this encounter will be lost."
+      confirmLabel="Leave"
+      cancelLabel="Stay"
+      surface="sheet"
+      (confirmed)="onLeavingAnswered(true)"
+      (cancelled)="onLeavingAnswered(false)"
+    />
+  }
 </div>

@@ -1,6 +1,7 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, inject, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, output, signal } from '@angular/core';
+import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { NgTemplateOutlet } from '@angular/common';
-import { catchError, of } from 'rxjs';
+import { catchError, distinctUntilChanged, of, switchMap, tap, timer } from 'rxjs';
 
 import { AdversaryCard } from '../../../../../shared/components/adversary-card/adversary-card';
 import { AdversaryData } from '../../../../../shared/components/adversary-card/adversary-card.model';
@@ -13,6 +14,7 @@ import { CardSurfaceDirective } from '../../../../../shared/directives/card-surf
 import { PaginationControls } from '../../../../../shared/components/pagination-controls/pagination-controls';
 import { AdversaryService } from '../../../../../shared/services/adversary.service';
 import { AdversaryTypeKey } from '../../../../../shared/utils/battle-points.utils';
+import { AdversaryFilters } from '../../../../../shared/models/adversary-api.model';
 import { PreferencesService } from '../../../../../core/services/preferences.service';
 
 const TIER_OPTIONS = [1, 2, 3, 4] as const;
@@ -34,7 +36,7 @@ const TYPE_OPTIONS: readonly { value: AdversaryTypeKey; label: string }[] = [
 ];
 
 /**
- * Catalog browser for the encounter builder: multi-tier + type filtered, paginated, with an
+ * Catalog browser for the encounter builder: name search, multi-tier + type filters, paging, and an
  * "Add" action per card. Doesn't know anything about the roster it's feeding -- it just emits
  * the adversary the GM picked and lets the parent decide what an instance costs.
  */
@@ -45,7 +47,7 @@ const TYPE_OPTIONS: readonly { value: AdversaryTypeKey; label: string }[] = [
   imports: [AdversaryCard, EntityCard, CardSkeleton, CardError, PaginationControls, CardSurfaceDirective, NgTemplateOutlet],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class AdversaryBrowser implements OnInit {
+export class AdversaryBrowser {
   private readonly adversaryService = inject(AdversaryService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly preferencesService = inject(PreferencesService);
@@ -57,6 +59,7 @@ export class AdversaryBrowser implements OnInit {
   readonly tierOptions = TIER_OPTIONS;
   readonly typeOptions = TYPE_OPTIONS;
 
+  readonly searchTerm = signal('');
   readonly selectedTiers = signal<number[]>([]);
   readonly selectedType = signal<AdversaryTypeKey | ''>('');
   readonly page = signal(0);
@@ -70,12 +73,49 @@ export class AdversaryBrowser implements OnInit {
   readonly justAddedId = signal<number | null>(null);
   private addFlashTimeout?: ReturnType<typeof setTimeout>;
 
+  private readonly query = computed<AdversaryFilters>(() => {
+    const tiers = this.selectedTiers();
+    return {
+      tier: tiers.length ? tiers : undefined,
+      adversaryType: this.selectedType() || undefined,
+      name: this.searchTerm().trim() || undefined,
+      page: this.page(),
+      size: PAGE_SIZE,
+    };
+  });
+
   constructor() {
     this.destroyRef.onDestroy(() => clearTimeout(this.addFlashTimeout));
-  }
 
-  ngOnInit(): void {
-    this.load();
+    toObservable(this.query)
+      .pipe(
+        distinctUntilChanged((a, b) => JSON.stringify(a) === JSON.stringify(b)),
+        // A newer filter or search drops the older request at once, then waits for typing to pause.
+        switchMap(query =>
+          timer(250).pipe(
+            tap(() => {
+              this.loading.set(true);
+              this.error.set(false);
+            }),
+            switchMap(() =>
+              this.adversaryService.getAdversaries(query).pipe(
+                catchError(() => {
+                  this.error.set(true);
+                  return of(null);
+                }),
+              ),
+            ),
+          ),
+        ),
+        takeUntilDestroyed(),
+      )
+      .subscribe(result => {
+        if (result) {
+          this.adversaries.set(result.adversaries);
+          this.totalPages.set(result.totalPages);
+        }
+        this.loading.set(false);
+      });
   }
 
   onAdd(adversary: AdversaryData): void {
@@ -94,48 +134,22 @@ export class AdversaryBrowser implements OnInit {
     return this.selectedTiers().includes(tier);
   }
 
-  toggleTier(tier: number): void {
-    const current = this.selectedTiers();
-    this.selectedTiers.set(current.includes(tier) ? current.filter(t => t !== tier) : [...current, tier]);
+  onSearchInput(event: Event): void {
+    this.searchTerm.set((event.target as HTMLInputElement).value);
     this.page.set(0);
-    this.load();
+  }
+
+  toggleTier(tier: number): void {
+    this.selectedTiers.update(tiers => (tiers.includes(tier) ? tiers.filter(t => t !== tier) : [...tiers, tier]));
+    this.page.set(0);
   }
 
   onTypeChange(event: Event): void {
     this.selectedType.set((event.target as HTMLSelectElement).value as AdversaryTypeKey | '');
     this.page.set(0);
-    this.load();
   }
 
   onPageChange(page: number): void {
     this.page.set(page);
-    this.load();
-  }
-
-  private load(): void {
-    this.loading.set(true);
-    this.error.set(false);
-    const tiers = this.selectedTiers();
-
-    this.adversaryService
-      .getAdversaries({
-        tier: tiers.length ? tiers : undefined,
-        adversaryType: this.selectedType() || undefined,
-        page: this.page(),
-        size: PAGE_SIZE,
-      })
-      .pipe(
-        catchError(() => {
-          this.error.set(true);
-          return of(null);
-        }),
-      )
-      .subscribe(result => {
-        if (result) {
-          this.adversaries.set(result.adversaries);
-          this.totalPages.set(result.totalPages);
-        }
-        this.loading.set(false);
-      });
   }
 }

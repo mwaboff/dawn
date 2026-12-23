@@ -1,4 +1,7 @@
+import { TestBed } from '@angular/core/testing';
 import { describe, expect, it } from 'vitest';
+import { GmPanelBlocks } from '../components/gm-panel-blocks/gm-panel-blocks';
+import { matchesFilter } from '../layout/panel-search.util';
 import { GmContentBlock, PANEL_CATEGORY_ORDER } from '../models/gm-panel.model';
 import { STATIC_GM_PANELS } from './panel-registry';
 
@@ -123,5 +126,57 @@ describe('STATIC_GM_PANELS', () => {
         }
       }
     }
+  });
+
+  it('renders every panel body', () => {
+    for (const panel of STATIC_GM_PANELS) {
+      if (panel.body.kind !== 'static') continue;
+      const fixture = TestBed.createComponent(GmPanelBlocks);
+      fixture.componentRef.setInput('blocks', panel.body.blocks);
+      fixture.detectChanges();
+      expect(fixture.nativeElement.textContent.trim(), panel.id).not.toBe('');
+    }
+  });
+});
+
+describe('searching the panels', () => {
+  it.each([
+    ['interrupted', 'rests'],
+    ['three short rests', 'rests'],
+    ['per long rest', 'rests'],
+    ['once per session', 'rests'],
+    ['time skip', 'rests'],
+    ['skipping days', 'rests'],
+    ['perception', 'traits'],
+    ['insight', 'traits'],
+    ['lockpick', 'traits'],
+    ['pick lock', 'traits'],
+    ['swap cards', 'rests'],
+    ['sneak', 'traits'],
+    ['track', 'traits'],
+    ['intimidate', 'traits'],
+    ['climb', 'traits'],
+    ['natural 20', 'attacks'],
+    ['starting fear', 'hope-fear'],
+    ['for each PC', 'hope-fear'],
+    ['natural 20', 'damage-thresholds'],
+    ['3 or higher', 'environment-hazards'],
+    ['1d20+5 direct', 'environment-hazards'],
+    ['completes a long rest', 'death-moves'],
+    ['flat +2', 'battle-guide'],
+  ])('finds "%s" in the %s panel', (query, id) => {
+    const found = STATIC_GM_PANELS.filter(panel => matchesFilter(panel, query)).map(panel => panel.id);
+
+    expect(found).toContain(id);
+  });
+});
+
+describe('the rests panel', () => {
+  it('heads projects and skipped days so they stand out', () => {
+    const body = STATIC_GM_PANELS.find(panel => panel.id === 'rests')!.body;
+    const blocks = body.kind === 'static' ? body.blocks : [];
+    const headings = blocks.flatMap(block => block.kind === 'keyValue' ? block.entries.map(entry => entry.key) : []);
+
+    expect(headings).toEqual(expect.arrayContaining(['Projects', 'Skipping days']));
   });
 });

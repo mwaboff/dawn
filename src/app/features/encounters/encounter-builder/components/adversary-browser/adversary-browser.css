@@ -8,6 +8,8 @@
   margin-bottom: 1.25rem;
 }
 
+.browser__search { flex: 1 1 14rem; max-width: 22rem; }
+
 .browser__tiers { display: flex; gap: .4rem; }
 
 .browser__tier-btn {
