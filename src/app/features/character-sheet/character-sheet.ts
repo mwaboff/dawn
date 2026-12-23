@@ -63,12 +63,25 @@ import {
   InventoryEditEvent,
 } from './components/inventory-section/inventory-section';
 
-/** Values edited in quick succession that share one debounced save and one saving indicator. */
-const SAVE_SECTIONS = ['health', 'hopeStress', 'gold', 'focus', 'favor', 'prayerDice', 'notes'] as const;
-type SaveSection = (typeof SAVE_SECTIONS)[number];
-
+type SheetField = keyof CharacterSheetResponse;
 type SheetValues = Partial<CharacterSheetResponse>;
 type InventoryValues = Pick<SheetValues, 'inventoryWeapons' | 'inventoryArmors' | 'inventoryItems'>;
+
+/** Fields edited in quick succession that share one delayed save and one saving indicator. */
+const SECTION_FIELDS = {
+  health: ['hitPointMarked', 'armorMarked'],
+  hopeStress: ['hopeMarked', 'stressMarked'],
+  gold: ['gold'],
+  focus: ['focusMarked'],
+  favor: ['favor'],
+  prayerDice: ['prayerDice'],
+  notes: ['notes'],
+} satisfies Record<string, SheetField[]>;
+type SaveSection = keyof typeof SECTION_FIELDS;
+
+function pickFields(values: SheetValues, keep: (field: SheetField) => boolean): SheetValues {
+  return Object.fromEntries(Object.entries(values).filter(([field]) => keep(field as SheetField)));
+}
 
 @Component({
   selector: 'app-character-sheet',
@@ -101,7 +114,7 @@ export class CharacterSheet implements OnInit {
   /** Values on screen that the server hasn't confirmed. A failed save drops them, so what shows
    * again is the saved value. */
   private readonly unsavedValues = signal<SheetValues>({});
-  /** The sheet as shown. Change it through `editSection` or `save`. `protected` so
+  /** The sheet as shown. Change it through `edit` or `save`. `protected` so
    * `CharacterSheetBeta` can read it for a beta-only action, the same reason `loadCharacterSheet`
    * and `save` are protected. Classic never reaches for it from outside this class. */
   protected readonly rawSheet = computed<CharacterSheetResponse | null>(() => {
@@ -128,7 +141,13 @@ export class CharacterSheet implements OnInit {
 
   private readonly destroyRef = inject(DestroyRef);
 
-  private readonly sectionEdited$ = new Subject<SaveSection>();
+  private readonly edited$ = new Subject<SheetValues>();
+  /** Edits whose delayed save hasn't been sent. Kept apart from the values shown, which can also
+   * include the cost of an action the server may still reject. */
+  private waitingEdits: SheetValues = {};
+  private lastSaveNumber = 0;
+  /** The newest save of each field that the server accepted. */
+  private readonly acceptedSaves = new Map<SheetField, number>();
 
   private readonly savingSections = signal<ReadonlySet<SaveSection>>(new Set());
   readonly isSavingHealth = computed(() => this.savingSections().has('health'));
@@ -437,11 +456,11 @@ export class CharacterSheet implements OnInit {
   /** Applies a `ResourceTracker`'s already-resolved `markedChange` value and queues the save. */
   setResourceMarked(resource: 'hp' | 'stress' | 'hope' | 'armor' | 'focus', newValue: number): void {
     switch (resource) {
-      case 'hp': this.editSection('health', { hitPointMarked: newValue }); break;
-      case 'stress': this.editSection('hopeStress', { stressMarked: newValue }); break;
-      case 'hope': this.editSection('hopeStress', { hopeMarked: newValue }); break;
-      case 'armor': this.editSection('health', { armorMarked: newValue }); break;
-      case 'focus': this.editSection('focus', { focusMarked: newValue }); break;
+      case 'hp': this.edit({ hitPointMarked: newValue }); break;
+      case 'stress': this.edit({ stressMarked: newValue }); break;
+      case 'hope': this.edit({ hopeMarked: newValue }); break;
+      case 'armor': this.edit({ armorMarked: newValue }); break;
+      case 'focus': this.edit({ focusMarked: newValue }); break;
     }
   }
 
@@ -478,7 +497,7 @@ export class CharacterSheet implements OnInit {
       (sides, count) => this.rollFaces(sides, count),
     );
     this.lastFocusRoll.set(result.highest);
-    this.editSection('focus', { focusMarked: result.focus });
+    this.edit({ focusMarked: result.focus });
   }
 
   /** Adapts the dice service to the plain `(sides, count) => faces` shape the pure utils want,
@@ -511,7 +530,7 @@ export class CharacterSheet implements OnInit {
       rolledCount: result.rolled.length,
       dropped: result.dropped,
     });
-    this.editSection('prayerDice', { prayerDice: [...result.dice] });
+    this.edit({ prayerDice: [...result.dice] });
   }
 
   /** Marks a Prayer Die spent, or puts a mistakenly-spent one back. */
@@ -520,7 +539,7 @@ export class CharacterSheet implements OnInit {
     // Drop the roll report: it describes the roll, not the spend, and leaving it set would make the
     // panel's live region re-announce the whole roll every time a die is toggled.
     this.lastPrayerDiceRoll.set(null);
-    this.editSection('prayerDice', { prayerDice: [...togglePrayerDieSpent(this.prayerDice(), index)] });
+    this.edit({ prayerDice: [...togglePrayerDieSpent(this.prayerDice(), index)] });
   }
 
   setUseDevout(use: boolean): void {
@@ -528,7 +547,7 @@ export class CharacterSheet implements OnInit {
   }
 
   adjustFavor(amount: number): void {
-    this.editSection('favor', { favor: this.currentFavor() + amount });
+    this.edit({ favor: this.currentFavor() + amount });
   }
 
   onActivateMartialStance(stanceId: number): void {
@@ -660,7 +679,7 @@ export class CharacterSheet implements OnInit {
   }
 
   adjustGold(amount: number): void {
-    this.editSection('gold', { gold: this.currentGold() + amount });
+    this.edit({ gold: this.currentGold() + amount });
   }
 
   onNotesInput(event: Event): void {
@@ -668,7 +687,7 @@ export class CharacterSheet implements OnInit {
     const value = (event.target as HTMLTextAreaElement).value;
     const capped = value.length > 10000 ? value.slice(0, 10000) : value;
     this.notesSavedAt.set(null);
-    this.editSection('notes', { notes: capped });
+    this.edit({ notes: capped });
   }
 
   toggleNotesExpanded(): void {
@@ -1088,17 +1107,20 @@ export class CharacterSheet implements OnInit {
    * Shows `values` at once and saves them together in one request. If the save fails they go back
    * to the last saved values. `request` is only needed where the endpoint wants something other
    * than the values shown.
+   *
+   * An edit still waiting to be saved is already part of the values shown, so this save carries it.
+   * If the save fails, the edit is shown and queued again on its own.
    */
   protected save(values: SheetValues, request: UpdateCharacterSheetRequest = values): Observable<unknown> {
+    const carriedEdits = this.takeWaitingEdits(Object.keys(values) as SheetField[]);
     return this.showUntilSettled(
       values,
       this.characterSheetService.updateCharacterSheet(this.rawSheet()!.id, request),
       () => values,
-    );
+    ).pipe(tap({ error: () => this.edit(pickFields(carriedEdits, field => !this.isUnsaved(field))) }));
   }
 
-  private saveNotes(): Observable<unknown> {
-    const notes = this.currentNotes();
+  private saveNotes(notes: string): Observable<unknown> {
     return this.showUntilSettled(
       { notes },
       this.characterSheetService.updateCharacterSheetNotes(this.rawSheet()!.id, { notes }),
@@ -1111,71 +1133,76 @@ export class CharacterSheet implements OnInit {
     request$: Observable<CharacterSheetResponse>,
     confirmed: (response: CharacterSheetResponse) => SheetValues,
   ): Observable<unknown> {
+    const saveNumber = ++this.lastSaveNumber;
     this.unsavedValues.update(unsaved => ({ ...unsaved, ...sent }));
     return request$.pipe(tap({
-      next: response => this.settle(sent, confirmed(response)),
-      error: () => this.settle(sent, {}),
+      next: response => {
+        this.accept(confirmed(response), saveNumber);
+        this.stopShowing(sent);
+      },
+      error: () => this.stopShowing(sent),
     }));
   }
 
-  /**
-   * A field changed again since it was sent keeps its newer value on screen. A field that is no
-   * longer unsaved was settled by a later save, so this older answer must not overwrite it.
-   */
-  private settle(sent: SheetValues, confirmed: SheetValues): void {
-    const unsaved = { ...this.unsavedValues() };
-    const saved: SheetValues = {};
-    for (const field of Object.keys(sent) as (keyof CharacterSheetResponse)[]) {
-      if (!(field in unsaved)) continue;
-      if (field in confirmed) Object.assign(saved, { [field]: confirmed[field] });
-      if (unsaved[field] === sent[field]) delete unsaved[field];
-    }
-    this.savedSheet.update(sheet => sheet && { ...sheet, ...saved });
-    this.unsavedValues.set(unsaved);
+  /** Answers can arrive out of order, so a value is ignored if a newer save of it was accepted. */
+  private accept(values: SheetValues, saveNumber: number): void {
+    const newest = pickFields(values, field => saveNumber > (this.acceptedSaves.get(field) ?? 0));
+    (Object.keys(newest) as SheetField[]).forEach(field => this.acceptedSaves.set(field, saveNumber));
+    this.savedSheet.update(sheet => sheet && { ...sheet, ...newest });
   }
 
-  /** Shows `values` at once and saves their section after a pause in editing. */
-  private editSection(section: SaveSection, values: SheetValues): void {
+  /** Goes back to showing the saved value of each field, unless it has changed since it was sent. */
+  private stopShowing(sent: SheetValues): void {
+    this.unsavedValues.update(unsaved =>
+      pickFields(unsaved, field => !(field in sent) || unsaved[field] !== sent[field]));
+  }
+
+  /** Shows `values` at once and saves them after a pause in editing. */
+  private edit(values: SheetValues): void {
     this.unsavedValues.update(unsaved => ({ ...unsaved, ...values }));
-    this.sectionEdited$.next(section);
+    this.waitingEdits = { ...this.waitingEdits, ...values };
+    this.edited$.next(values);
+  }
+
+  private takeWaitingEdits(fields: readonly SheetField[]): SheetValues {
+    const taken = pickFields(this.waitingEdits, field => fields.includes(field));
+    this.waitingEdits = pickFields(this.waitingEdits, field => !fields.includes(field));
+    return taken;
   }
 
   private initSavePipelines(): void {
-    for (const section of SAVE_SECTIONS) {
-      this.sectionEdited$.pipe(
-        filter(edited => edited === section),
+    for (const section of Object.keys(SECTION_FIELDS) as SaveSection[]) {
+      this.edited$.pipe(
+        filter(values => SECTION_FIELDS[section].some(field => field in values)),
+        // Must come before `debounceTime`: ending the source there sends a waiting edit at once, so
+        // leaving the sheet doesn't lose it. Saves already queued or in flight still finish.
+        takeUntilDestroyed(this.destroyRef),
         debounceTime(800),
         // Not `switchMap`: cancelling a request doesn't stop the server from applying it.
         concatMap(() => this.saveSection(section)),
-        takeUntilDestroyed(this.destroyRef),
       ).subscribe();
     }
   }
 
   private saveSection(section: SaveSection): Observable<unknown> {
     if (!(section === 'notes' ? this.canAccessNotes() : this.isOwner())) return EMPTY;
+    const edits = this.takeWaitingEdits(SECTION_FIELDS[section]);
+    if (Object.keys(edits).length === 0) return EMPTY;
+
     this.markSaving(section);
-    return this.sendSection(section).pipe(
+    return (edits.notes === undefined ? this.save(edits) : this.saveNotes(edits.notes)).pipe(
+      tap({
+        next: () => { if (section === 'notes' && !this.isUnsaved('notes')) this.notesSavedAt.set(Date.now()); },
+        // The caption describes a roll that is no longer on the sheet, unless a newer one is.
+        error: () => { if (section === 'prayerDice' && !this.isUnsaved('prayerDice')) this.lastPrayerDiceRoll.set(null); },
+      }),
       catchError(() => EMPTY),
       finalize(() => this.clearSaving(section)),
     );
   }
 
-  private sendSection(section: SaveSection): Observable<unknown> {
-    switch (section) {
-      case 'health': return this.save({ hitPointMarked: this.markedHp(), armorMarked: this.markedArmor() });
-      case 'hopeStress': return this.save({ hopeMarked: this.markedHope(), stressMarked: this.markedStress() });
-      case 'gold': return this.save({ gold: this.currentGold() });
-      case 'focus': return this.save({ focusMarked: this.markedFocus() });
-      case 'favor': return this.save({ favor: this.currentFavor() });
-      case 'prayerDice': return this.save({ prayerDice: [...this.prayerDice()] }).pipe(
-        // The caption describes a roll that is no longer on the sheet, unless a newer one is.
-        tap({ error: () => { if (!('prayerDice' in this.unsavedValues())) this.lastPrayerDiceRoll.set(null); } }),
-      );
-      case 'notes': return this.saveNotes().pipe(
-        tap(() => { if (!('notes' in this.unsavedValues())) this.notesSavedAt.set(Date.now()); }),
-      );
-    }
+  private isUnsaved(field: SheetField): boolean {
+    return field in this.unsavedValues();
   }
 
   private markSaving(section: SaveSection): void {
