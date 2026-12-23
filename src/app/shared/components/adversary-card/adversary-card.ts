@@ -3,6 +3,7 @@ import { Component, input, signal, computed, ChangeDetectionStrategy } from '@an
 import { AdversaryData } from './adversary-card.model';
 import { CardFeatureItem } from '../daggerheart-card/card-feature-item/card-feature-item';
 import { FormatTextPipe } from '../../pipes/format-text.pipe';
+import { ELITE_ADVERSARY_TYPES } from '../../utils/battle-points.utils';
 import { improvisedTierStats } from '../../utils/improvised-tier-stats.utils';
 import { titleCase } from '../../utils/text.utils';
 import { RESTRICTED_CARD_TITLE, restrictedCardMessage } from '../daggerheart-card/daggerheart-card.model';
@@ -25,11 +26,7 @@ const ADVERSARY_TYPE_GLYPHS: Record<string, string> = {
   SOLO: '★',
 };
 
-/**
- * The rulebook's own grouping (the "no Bruisers, Hordes, Leaders, or Solos" Battle Point
- * adjustment) — the types a GM should read as heavier threats at a glance.
- */
-export const ELITE_ADVERSARY_TYPES = new Set(['BRUISER', 'HORDE', 'LEADER', 'SOLO']);
+export { ELITE_ADVERSARY_TYPES };
 
 type AdversaryThreatTier = 'elite' | 'minion' | 'standard';
 
