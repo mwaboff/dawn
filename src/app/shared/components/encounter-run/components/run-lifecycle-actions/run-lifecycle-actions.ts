@@ -1,13 +1,14 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, inject, input, output, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { EMPTY, catchError, switchMap, tap } from 'rxjs';
+import { EMPTY, catchError, finalize, switchMap, tap } from 'rxjs';
 
 import { EncounterRunService } from '../../../../services/encounter-run.service';
 import { EncounterService } from '../../../../services/encounter.service';
 import { EncounterRunResponse } from '../../../../models/encounter-run-api.model';
 import { ConfirmDialog } from '../../../confirm-dialog/confirm-dialog';
 import { InlineDeleteConfirm } from '../../../inline-delete-confirm/inline-delete-confirm';
+import { FightState } from '../../fight-state';
 
 /**
  * Ends or resets the run, one way or another: Complete (POST .../complete), Reset (discard the
@@ -51,6 +52,9 @@ export class RunLifecycleActions {
   private readonly destroyRef = inject(DestroyRef);
 
   readonly runId = input.required<number>();
+  readonly fight = input.required<FightState>();
+  /** Asks the GM if something could not be saved. */
+  readonly canEnd = input.required<() => boolean | Promise<boolean>>();
   readonly encounterId = input.required<number>();
   /** Falls back to ungrammatical-but-safe generic phrasing when the host has no real encounter
    * name to offer (the GM panel host doesn't currently pass one -- see the component doc). */
@@ -114,15 +118,12 @@ export class RunLifecycleActions {
     this.completing.set(true);
     this.error.set(null);
 
-    this.runService
-      .completeRun(this.runId())
+    this.fight()
+      .complete(this.canEnd())
       .pipe(
-        tap(() => {
-          this.completing.set(false);
-          this.completed.emit();
-        }),
+        finalize(() => this.completing.set(false)),
+        tap(() => this.completed.emit()),
         catchError(() => {
-          this.completing.set(false);
           this.error.set("Couldn't complete the encounter — try again.");
           return EMPTY;
         }),
@@ -146,10 +147,13 @@ export class RunLifecycleActions {
     this.resetting.set(true);
     this.error.set(null);
 
-    this.runService
-      .deleteRun(this.runId())
+    this.fight()
+      .saves.add(
+        this.runService
+          .deleteRun(this.runId())
+          .pipe(switchMap(() => this.runService.startRun(this.encounterId(), { campaignId: this.campaignId() }))),
+      )
       .pipe(
-        switchMap(() => this.runService.startRun(this.encounterId(), { campaignId: this.campaignId() })),
         tap(newRun => {
           this.resetting.set(false);
           this.resetPending.set(false);

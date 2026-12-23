@@ -3,7 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { provideRouter } from '@angular/router';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { CampaignResponse } from '../../../../../shared/models/campaign-api.model';
 import { EncounterResponse } from '../../../../../shared/models/encounter-api.model';
@@ -365,6 +365,22 @@ describe('EncounterBuilderPanel', () => {
 
     expect(fixture.debugElement.query(By.directive(EncounterRunView))).toBeFalsy();
     expect(fixture.nativeElement.querySelector('app-panel-encounter-row')).toBeTruthy();
+  });
+
+  it.each([false, true])('leaves a fight with unsaved changes only if the GM agrees (%s)', async agrees => {
+    setUp();
+    flushList([encounter()], [run()]);
+    fixture.nativeElement.querySelector('app-panel-encounter-row button').click();
+    fixture.detectChanges();
+    httpMock.expectOne(runUrl(42)).flush(run());
+    fixture.detectChanges();
+    const runView = fixture.debugElement.query(By.directive(EncounterRunView)).componentInstance;
+    vi.spyOn(runView, 'canLeave').mockReturnValue(Promise.resolve(agrees));
+
+    await component.onBackToList();
+
+    expect(component.activeRun() === null).toBe(agrees);
+    httpMock.match(RUNS_URL).forEach(request => request.flush([run()]));
   });
 
   it('moves focus to the list heading when "Back to list" is clicked', async () => {
