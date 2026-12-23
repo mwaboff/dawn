@@ -25,7 +25,7 @@ import {
   spend,
   studyChoice,
 } from './utils/actions/testing/action-fixtures';
-import { ANSWER_TIMEOUT_MS } from './utils/save-queue';
+import { ANSWER_TIMEOUT_MS } from '../../shared/utils/save-queue';
 
 /** How the sheet carries out what the buttons on its cards say. What they say is up to the rules' own specs. */
 describe('CharacterSheetBeta card actions', () => {
