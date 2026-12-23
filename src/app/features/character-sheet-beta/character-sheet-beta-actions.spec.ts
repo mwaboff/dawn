@@ -336,7 +336,7 @@ describe('CharacterSheetBeta card actions', () => {
       expect(root().querySelector('app-change-notice')?.textContent).not.toContain('Hope');
       expect(root().querySelector('[role=switch]')?.getAttribute('aria-checked')).toBe('false');
       expect(service.getCharacterSheet).toHaveBeenCalledTimes(2);
-      expect(root().querySelector('[role=alert]')?.textContent).toContain('That didn’t save. Your sheet has been reloaded.');
+      expect(root().querySelector('[role=alert]')?.textContent).toContain('That may not have saved. Your sheet has been reloaded.');
     });
 
     it('drops the presses made after the one that failed', () => {
@@ -460,6 +460,31 @@ describe('CharacterSheetBeta card actions', () => {
       expect(sent[1]).toEqual({ hopeMarked: 5 });
     });
 
+    it('takes the message about a failed rest away once the next one is sent', () => {
+      open([limited], spent);
+      answer = () => throwError(() => new Error('fail'));
+      rest();
+      expect(component.saveNotice()).not.toBeNull();
+      answer = () => of({});
+
+      press('Take the rest');
+
+      expect(component.saveNotice()).toBeNull();
+    });
+
+    it('takes the message away when the lost rest turns out to be saved', () => {
+      open([limited], spent);
+      answer = () => NEVER;
+      rest();
+      loseAnswer({ featureActionStates: [] });
+      expect(component.saveNotice()).not.toBeNull();
+
+      press('Take the rest');
+
+      expect(sent).toHaveLength(1);
+      expect(component.saveNotice()).toBeNull();
+    });
+
     it('starts again from the saved sheet when it got no answer', () => {
       open([limited], { ...spent, transformationEnabled: true, wolfFormActive: true });
       answer = () => NEVER;
@@ -544,7 +569,7 @@ describe('CharacterSheetBeta card actions', () => {
       press('New session');
       press('Update sheet');
 
-      expect(dialog()?.querySelector('[role=alert]')?.textContent).toContain('That didn’t save.');
+      expect(dialog()?.querySelector('[role=alert]')?.textContent).toContain('That may not have saved.');
       expect(dialog()?.textContent).toContain('effect ends, can be used again');
       expect(component.prayerDice()).toEqual([{ value: 3, spent: true }]);
       expect(component.lastPrayerDiceRoll()).toBeNull();
@@ -556,6 +581,19 @@ describe('CharacterSheetBeta card actions', () => {
 
       expect(sent).toHaveLength(2);
       expect(dialog()).toBeNull();
+    });
+
+    it('takes the message about a failed save away once the next one is sent', () => {
+      open([limited], spent);
+      answer = () => throwError(() => new Error('fail'));
+      press('New session');
+      press('Update sheet');
+      expect(component.saveNotice()).not.toBeNull();
+      answer = () => of({});
+
+      press('Update sheet');
+
+      expect(component.saveNotice()).toBeNull();
     });
 
     it('goes on showing what changes while it is saving', () => {

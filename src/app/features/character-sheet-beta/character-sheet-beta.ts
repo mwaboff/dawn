@@ -364,9 +364,9 @@ export class CharacterSheetBeta extends CharacterSheet {
     this.changes.set([]);
     return this.reloadSaved().pipe(
       timeout({ first: ANSWER_TIMEOUT_MS }),
-      tap(() => this.saveNotice.set('That didn’t save. Your sheet has been reloaded.')),
+      tap(() => this.saveNotice.set('That may not have saved. Your sheet has been reloaded.')),
       catchError(() => {
-        this.saveNotice.set('That didn’t save. Check your connection, then try again.');
+        this.saveNotice.set('That may not have saved. Check your connection, then try again.');
         return EMPTY;
       }),
     );
@@ -380,6 +380,7 @@ export class CharacterSheetBeta extends CharacterSheet {
     const raw = this.rawSheet();
     if (!raw || !this.isOwner() || this.hfActionInFlight()) return;
 
+    this.saveNotice.set(null);
     // Cleared up front, not inside `saveRestCompanions`, so that whatever `restCompanionSaveFailed`
     // reports on the summary belongs to THIS rest -- including the rest that writes no companion at
     // all, which must not inherit the banner from an earlier companion edit that failed.
@@ -465,6 +466,7 @@ export class CharacterSheetBeta extends CharacterSheet {
     const session = this.newSession();
     if (!raw || !session || !this.isOwner()) return;
 
+    this.saveNotice.set(null);
     const update = session.changes.update;
     const dice = rollPrayerDice ? { prayerDice: this.rollNewPrayerDice() } : {};
     this.newSessionSaved.set('');

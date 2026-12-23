@@ -96,10 +96,10 @@ describe('NewSessionDialog', () => {
     expect(cancels).toBe(0);
   });
 
-  it('says when it didn’t save', () => {
+  it('says when it may not have saved', () => {
     open({ changes: CARD, status: 'failed' });
 
-    expect(root().querySelector('[role=alert]')?.textContent).toContain('That didn’t save.');
+    expect(root().querySelector('[role=alert]')?.textContent).toContain('That may not have saved.');
     expect(buttons()).toEqual(['Cancel', 'Update sheet']);
   });
 });
