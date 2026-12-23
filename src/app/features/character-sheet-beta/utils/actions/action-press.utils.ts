@@ -131,7 +131,7 @@ export function pressUpdate(
   };
 }
 
-/** What flipping the "Active" switch changes. */
+/** What flipping an effect's On/Off switch changes. */
 export function switchUpdate(
   action: FeatureActionResponse,
   { marksUse }: ActionSwitch,
