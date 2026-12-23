@@ -8,7 +8,10 @@
 /* The border is what tells a roll from the plain text beside it. `--color-accent-a75`, because a
    fainter one is under the 3:1 that WCAG 1.4.11 asks for. `min-height` is the 24px of WCAG 2.5.8. */
 .weapon-rolls__roll { display: inline-flex; align-items: center; min-height: 1.5rem; border: 1px solid var(--color-accent-a75); border-radius: 2px; padding: .05rem .3rem; margin: -.05rem 0; background: transparent; font: inherit; color: inherit; cursor: pointer; transition: background-color .12s, border-color .12s; }
-.weapon-rolls__roll:hover { background: var(--color-secondary-hover-wash); border-color: var(--color-accent); }
+/* Only for a mouse. After a tap, a phone would leave the roll lit. */
+@media (hover: hover) {
+  .weapon-rolls__roll:hover { background: var(--color-secondary-hover-wash); border-color: var(--color-accent); }
+}
 .weapon-rolls__roll:active { background: var(--color-secondary-border); }
 
 /* The diamond lies over the end of its roll, so it's clear which number it explains. It can't be
