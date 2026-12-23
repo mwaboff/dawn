@@ -7,6 +7,8 @@
    and unstacked in a real browser, even though JSDOM-based unit tests never load stylesheets and
    so never catch the omission. */
 @import '@angular/cdk/overlay-prebuilt.css';
+/* Hides the text that CDK's `LiveAnnouncer` adds to the page for screen readers. */
+@import '@angular/cdk/a11y-prebuilt.css';
 
 @import "./app/shared/styles/page-shell.css";
 @import "./app/shared/styles/buttons.css";
