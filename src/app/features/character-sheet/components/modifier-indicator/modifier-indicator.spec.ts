@@ -31,10 +31,11 @@ describe('ModifierIndicator', () => {
   });
 
   it.each([
-    { align: undefined, added: [] },
-    { align: 'start', added: ['mod-indicator__tooltip--start'] },
-    { align: 'end', added: ['mod-indicator__tooltip--end'] },
-  ])('lines its box up with $align, or centers it when nothing is asked', ({ align, added }) => {
+    { align: undefined, added: 'mod-indicator__tooltip--center' },
+    { align: 'start', added: 'mod-indicator__tooltip--start' },
+    { align: 'end', added: 'mod-indicator__tooltip--end' },
+    { align: 'below-end', added: 'mod-indicator__tooltip--below-end' },
+  ])('places its box at $align, or centers it when nothing is asked', ({ align, added }) => {
     const indicator = TestBed.createComponent(ModifierIndicator);
     indicator.componentRef.setInput('stat', { base: 1, modified: 2, hasModifier: true, modifierSources: [] });
     indicator.componentRef.setInput('statLabel', 'Stress max');
@@ -42,7 +43,7 @@ describe('ModifierIndicator', () => {
     indicator.detectChanges();
 
     const box = (indicator.nativeElement as HTMLElement).querySelector('.mod-indicator__tooltip')!;
-    expect(Array.from(box.classList)).toEqual(['mod-indicator__tooltip', ...added]);
+    expect(Array.from(box.classList)).toEqual(['mod-indicator__tooltip', added]);
   });
 
   it('renders nothing when hasModifier is false', () => {
