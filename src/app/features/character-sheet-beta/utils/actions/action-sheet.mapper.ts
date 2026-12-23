@@ -1,8 +1,9 @@
 import { WeaponTrait } from '../../../../shared/models/weapon-api.model';
 import { CharacterSheetView, DomainCardSummary } from '../../../character-sheet/models/character-sheet-view.model';
-import { resolveSpellcastTrait } from '../../../character-sheet/utils/spellcast-trait.utils';
+import { highestSpellcastTrait } from '../../../character-sheet/utils/spellcast-trait.utils';
 import { RestStateSources } from '../../components/rest/utils/rest-state.mapper';
 import { ActionSheet, ActionSource, AttackTrait } from '../../models/card-action.model';
+import { rollBonuses } from './standing-bonuses.utils';
 
 /** The live values, so a pip toggled a moment ago counts. */
 export type ActionSheetSources = Pick<
@@ -20,7 +21,7 @@ const UNARMED: readonly AttackTrait[] = [
 export function toActionSheet(sources: ActionSheetSources): ActionSheet | null {
   const { view, raw } = sources;
   if (!view || !raw) return null;
-  return {
+  const sheet: ActionSheet = {
     hopeMarked: sources.hopeHeld,
     hopeMax: sources.hopeCap,
     stressMarked: sources.stressMarked,
@@ -32,11 +33,14 @@ export function toActionSheet(sources: ActionSheetSources): ActionSheet | null {
     armorEquipped: view.activeArmor !== null,
     proficiency: view.proficiency.modified,
     traits: traitValues(view),
-    spellcastTrait: resolveSpellcastTrait(raw, view).value,
+    spellcastTrait: highestSpellcastTrait(raw, view),
     attackTraits: attackTraits(view),
+    attackBonuses: [],
+    damageBonuses: [],
     loadoutDomains: domainsOf(view.equippedDomainCards),
     vaultDomains: domainsOf(view.vaultDomainCards),
   };
+  return { ...sheet, ...rollBonuses(view.equippedDomainCards.flatMap(toActionSources), sheet) };
 }
 
 function traitValues(view: CharacterSheetView): Record<WeaponTrait, number> {

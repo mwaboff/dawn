@@ -42,13 +42,27 @@ describe('amountQuestion', () => {
     expect(ask([step], {}, { tokens: 2 })).toMatchObject({ min: 1, max, suggested, available });
   });
 
+  it('starts at the least the card allows', () => {
+    expect(ask([spend('STRESS', '2 or more Stress')])).toMatchObject({ min: 2, max: 4, suggested: 2 });
+    expect(ask([spend('STRESS', '2 or more Stress')], { stressMarked: 5 })).toBeNull();
+  });
+
   it('offers the number just chosen again where the text refers to it', () => {
     expect(ask([dice('the Stress marked')], {}, { lastAmount: 3 }))
       .toMatchObject({ suggested: 3, available: 'You just chose 3' });
   });
 
-  it('suggests 1 when the trait is 0 or lower, or unknown', () => {
-    expect(ask([dice('equal to your Knowledge')])).toMatchObject({ suggested: 1, available: 'Your Knowledge is -1' });
+  it('asks nothing when the trait is 0 or lower, because it gives nothing', () => {
+    expect(ask([dice('equal to your Knowledge')])).toBeNull();
+    expect(ask([gain('TOKEN', 'equal to your Finesse')])).toBeNull();
+  });
+
+  it('suggests the printed minimum when the trait is lower', () => {
+    expect(ask([gain('TOKEN', 'equal to your Knowledge (minimum 1)')]))
+      .toMatchObject({ min: 1, suggested: 1, available: 'Your Knowledge is -1' });
+  });
+
+  it('suggests 1 when the trait is unknown', () => {
     expect(ask([dice('your Spellcast trait')], { spellcastTrait: null }))
       .toMatchObject({ suggested: 1, available: 'Enter your Spellcast trait' });
   });

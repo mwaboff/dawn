@@ -6,8 +6,13 @@ import { MAX_TOKENS } from './pool.utils';
 
 type StateValues = Pick<FeatureActionState, 'used' | 'active'>;
 
+/** What is saved for the action, without a use or a switch that an admin edit has since removed. */
 export function savedState(action: FeatureActionResponse, source: ActionSource): StateValues {
-  return source.states.find(state => state.actionId === action.id) ?? { used: 0, active: false };
+  const saved = source.states.find(state => state.actionId === action.id);
+  return {
+    used: action.usesMax === undefined ? 0 : (saved?.used ?? 0),
+    active: action.actionType === 'TOGGLE' && (saved?.active ?? false),
+  };
 }
 
 export function isUsedUp(action: FeatureActionResponse, source: ActionSource): boolean {
@@ -16,10 +21,13 @@ export function isUsedUp(action: FeatureActionResponse, source: ActionSource): b
 
 /** True for a standing effect: always there, or switched on. */
 export function isInEffect(action: FeatureActionResponse, source: ActionSource): boolean {
-  return action.actionType === 'PASSIVE' || (action.actionType === 'TOGGLE' && savedState(action, source).active);
+  return action.actionType === 'PASSIVE' || savedState(action, source).active;
 }
 
-/** Saves `change` for one action. Sends only the values the API accepts for that kind of action. */
+/**
+ * Saves `change` for one action, sending only what differs. Sending an unchanged count back can
+ * fail the whole save, because an admin may have lowered the limit since it was recorded.
+ */
 export function stateUpdate(
   action: FeatureActionResponse,
   source: ActionSource,
@@ -27,15 +35,9 @@ export function stateUpdate(
 ): SheetUpdate {
   const saved = savedState(action, source);
   const { used, active } = { ...saved, ...change };
-  if (used === saved.used && active === saved.active) return {};
-  return {
-    featureActionStates: [{
-      cardId: source.cardId,
-      actionId: action.id,
-      ...(action.usesMax !== undefined && { used }),
-      ...(action.actionType === 'TOGGLE' && { active }),
-    }],
-  };
+  const changed = { ...(used !== saved.used && { used }), ...(active !== saved.active && { active }) };
+  if (Object.keys(changed).length === 0) return {};
+  return { featureActionStates: [{ cardId: source.cardId, actionId: action.id, ...changed }] };
 }
 
 /** Sets how many uses are spent, for a player correcting the count. */

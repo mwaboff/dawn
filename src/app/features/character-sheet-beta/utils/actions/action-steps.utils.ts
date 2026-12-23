@@ -35,10 +35,37 @@ export function isDualityRoll(step: FeatureActionStepResponse): boolean {
   return step.stepType === 'ROLL' && step.rollType !== 'FLAT';
 }
 
+/**
+ * True for a damage roll of its own. Dice with neither a type nor a modifier are extra dice for
+ * another damage roll, which already has the character's bonuses. A modifier of 0 marks a whole
+ * damage roll that prints neither.
+ */
+export function isDamageRoll({ stepType, damage }: FeatureActionStepResponse): boolean {
+  return stepType === 'DAMAGE' && (damage?.damageType !== undefined || damage?.modifier !== undefined);
+}
+
+/**
+ * True when the roll can damage a target, which makes it an attack roll whatever trait it uses. Its
+ * damage is the next one in the feature, unless another roll comes first.
+ */
+export function isAttackRoll(step: FeatureActionStepResponse, { actions }: ActionSource): boolean {
+  if (step.rollType === 'ATTACK') return true;
+  if (step.rollType === 'REACTION') return false;
+  const steps = actions.flatMap(action => action.steps);
+  const next = steps.slice(steps.indexOf(step) + 1).find(later => isDualityRoll(later) || isDamageRoll(later));
+  return next !== undefined && isDamageRoll(next);
+}
+
 /** What the step's printed amount refers to, or null when it is a plain number. */
 export function amountMeaning(step: FeatureActionStepResponse): AmountMeaning | null {
   const text = step.amountExpression ?? step.damage?.diceCountExpression;
   return text ? readAmountText(text) : null;
+}
+
+/** The least the player can choose: 1, unless the card says otherwise. */
+export function leastAmount(step: FeatureActionStepResponse): number {
+  const meaning = amountMeaning(step);
+  return meaning?.kind === 'any' || meaning?.kind === 'trait' ? (meaning.least ?? 1) : 1;
 }
 
 /** The step's amount or number of dice, or null when the player or a roll decides it. */

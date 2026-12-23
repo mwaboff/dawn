@@ -17,9 +17,10 @@ import {
   isPayment,
   isResourceStep,
   knownAmount,
+  leastAmount,
 } from './action-steps.utils';
 import { buttonText, needsText, nothingToRestoreText, usedUpText, usesText } from './action-text.utils';
-import { amountQuestion, mostToChoose } from './amount-question.utils';
+import { amountQuestion, comesToNothingText, mostToChoose } from './amount-question.utils';
 import { isInEffect, isUsedUp, savedState } from './action-state.utils';
 import { loadoutMet } from './loadout.utils';
 import { levelsOf, payable, restorable } from './pool.utils';
@@ -88,14 +89,14 @@ function toButton(
   const steps = buttons[index];
   const [step, next] = steps;
   const change = steps.find(isResourceStep);
-  const usedUp = isUsedUp(action, source) && opensAt(buttons, 0, index);
+  const usedUp = isUsedUp(action, source) && opensAt(buttons, 0, index) ? usedUpText(action.resetCadence) : null;
   return {
     action,
     steps,
     kind: buttonKind(steps),
     text: buttonText(steps, source, sheet),
     orBefore: index > 0 && isOtherOption(buttons[index - 1], steps),
-    blocked: usedUp ? usedUpText(action.resetCadence) : change ? blockedText(change, source, sheet) : null,
+    blocked: usedUp ?? comesToNothingText(step, source, sheet) ?? (change ? blockedText(change, source, sheet) : null),
     question: amountQuestion(steps, source, sheet),
     attackTraits: step.rollType === 'ATTACK' ? sheet.attackTraits : [],
     allowsAdvantage: isDualityRoll(step),
@@ -121,9 +122,7 @@ function isOtherOption([a]: ButtonSteps, [b]: ButtonSteps): boolean {
 /** True for the button at `start` and, if that opens a choice, for the first button of each other option. */
 function opensAt(buttons: ButtonSteps[], start: number, index: number): boolean {
   if (index <= start) return index === start;
-  return start >= 0
-    && isOtherOption(buttons[start], buttons[index])
-    && isOtherOption(buttons[index - 1], buttons[index]);
+  return isOtherOption(buttons[start], buttons[index]) && isOtherOption(buttons[index - 1], buttons[index]);
 }
 
 /**
@@ -132,13 +131,13 @@ function opensAt(buttons: ButtonSteps[], start: number, index: number): boolean 
  */
 function marksUseAt(action: FeatureActionResponse, buttons: ButtonSteps[], index: number): boolean {
   if (action.usesMax === undefined) return false;
-  const start = action.consumesUseOn ? buttons.findIndex(([step]) => !isDualityRoll(step)) : 0;
-  return opensAt(buttons, start, index);
+  const roll = action.consumesUseOn ? buttons.findIndex(([step]) => isDualityRoll(step)) : -1;
+  return opensAt(buttons, roll + 1, index);
 }
 
-/** The least a press takes. A chosen amount and the tokens on a card start at 1. */
+/** The least a press takes. Spending every token on a card takes at least 1. */
 function leastNeeded(step: ResourceStep, source: ActionSource, sheet: ActionSheet): number {
-  return Math.max(1, knownAmount(step, source, sheet) ?? 1);
+  return Math.max(1, knownAmount(step, source, sheet) ?? leastAmount(step));
 }
 
 function needsHitPoint(step: ResourceStep, source: ActionSource, sheet: ActionSheet): boolean {
