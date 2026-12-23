@@ -1,6 +1,8 @@
+import { NgTemplateOutlet } from '@angular/common';
 import {
   Component,
   ChangeDetectionStrategy,
+  TemplateRef,
   signal,
   input,
   output,
@@ -64,7 +66,7 @@ export interface EditableFeature {
   templateUrl: './feature-editor.html',
   styleUrl: './feature-editor.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule, ConfirmDialog],
+  imports: [NgTemplateOutlet, ReactiveFormsModule, ConfirmDialog],
 })
 export class FeatureEditor {
   private readonly fb = inject(FormBuilder);
@@ -77,6 +79,8 @@ export class FeatureEditor {
   readonly cardType = input<string>('');
   /** Sourcebook new features inherit from the card being edited; null for homebrew. */
   readonly expansionId = input<number | null>(null);
+  /** Drawn under each open feature, for what only one kind of page edits. Nothing by default. */
+  readonly extraContent = input<TemplateRef<{ $implicit: EditableFeature }> | null>(null);
 
   readonly featureDirtyChanged = output<void>();
   readonly deleteFeature = output<number>();
@@ -241,6 +245,15 @@ export class FeatureEditor {
     this.editableFeatures.update(fs =>
       fs.map((f, i) => i === index ? { ...f, expanded: !f.expanded } : f)
     );
+  }
+
+  /** Why the server refused a field, once a page has put its answer on the feature's form. */
+  serverError(feature: EditableFeature, field: 'name' | 'description' | 'featureType'): string | null {
+    return feature.form.get(field)?.errors?.['backend'] ?? null;
+  }
+
+  expandFeatures(ids: number[]): void {
+    this.editableFeatures.update(fs => fs.map(f => (ids.includes(f.id) ? { ...f, expanded: true } : f)));
   }
 
   toggleAddTag(index: number): void {
