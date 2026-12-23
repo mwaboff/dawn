@@ -81,7 +81,7 @@ export const LANDING_CHAPTERS: LandingChapter[] = [
     steps: [
       {
         title: 'Keep an eye on the party',
-        body: 'Send your players an invite link. Once their characters are in, you’ll see everyone’s Hit Points, Stress and Hope on one screen, with your Fear, countdowns and notes.',
+        body: 'Send each player an invite link. Once their characters are in, you’ll see everyone’s Hit Points, Stress and Hope on one screen, with your Fear, countdowns and notes.',
         shot: {
           name: 'step-gather',
           alt: 'A campaign’s GM screen, listing four level 5 characters with their Evasion, Hit Points, Stress, Hope and damage thresholds.',
@@ -89,7 +89,7 @@ export const LANDING_CHAPTERS: LandingChapter[] = [
       },
       {
         title: 'Build the fight, then run it',
-        body: 'Add adversaries and watch your Battle Points add up. At the table, mark Hit Points and Stress for each one, and open it to read what it can do.',
+        body: 'Pick your adversaries and the Battle Points add up as you go. At the table, mark Hit Points and Stress for each one, and open it to read what it can do.',
         shot: {
           name: 'step-command',
           alt: 'A fight called The Drowned Bell Tolls, with four of five adversaries standing. Each row shows Difficulty, Hit Points, Stress and thresholds.',
@@ -106,7 +106,7 @@ export const LANDING_FEATURES: LandingFeature[] = [
   },
   {
     title: 'GM Screen',
-    description: 'Quick rules for rolls, conditions, ranges and GM moves. Drag the panels into any order you like.',
+    description: 'Quick rules for rolls, conditions, ranges and GM moves. Put the panels in any order you like.',
   },
   {
     title: 'Homebrew',
