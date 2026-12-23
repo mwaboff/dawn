@@ -12,7 +12,8 @@
   cursor: help;
   border-radius: 3px;
 }
-/* Its surroundings can widen the area that opens it, on the sides where that covers nothing else. */
+/* Its surroundings can widen the area that opens it, on the sides where that covers nothing else.
+   The value is an `inset`, so negative lengths widen it. */
 .mod-indicator::before { content: ''; position: absolute; inset: var(--mod-indicator-area, 0px); }
 .mod-indicator:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
 
