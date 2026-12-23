@@ -8,7 +8,7 @@ import {
   ActionSource,
   ActionSwitch,
   PressChoice,
-  PressQuestion,
+  PressQuestionKind,
   SheetUpdate,
 } from '../../models/card-action.model';
 import {
@@ -26,7 +26,7 @@ import { savedState, stateUpdate, tokensUpdate } from './action-state.utils';
 import { PoolLevels, levelsOf, pay, restore } from './pool.utils';
 
 /** What to ask before the press is carried out, or null when everything is answered. */
-export function openQuestion({ button, choice }: ActionPress): PressQuestion | null {
+export function openQuestion({ button, choice }: ActionPress): PressQuestionKind | null {
   if (button.question && choice.amount === undefined) return 'amount';
   if (choice.trait === undefined && new Set(button.attackTraits.map(({ trait }) => trait)).size > 1) return 'attack';
   if (button.needsHitPoint && !choice.hitPointAllowed) return 'hitPoint';
