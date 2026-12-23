@@ -145,6 +145,12 @@ describe('searching the panels', () => {
     ['three short rests', 'rests'],
     ['per long rest', 'rests'],
     ['once per session', 'rests'],
+    ['time skip', 'rests'],
+    ['skipping days', 'rests'],
+    ['perception', 'traits'],
+    ['insight', 'traits'],
+    ['lockpick', 'traits'],
+    ['pick lock', 'traits'],
     ['swap cards', 'rests'],
     ['sneak', 'traits'],
     ['track', 'traits'],
@@ -152,15 +158,25 @@ describe('searching the panels', () => {
     ['climb', 'traits'],
     ['natural 20', 'attacks'],
     ['starting fear', 'hope-fear'],
-    ['number of PCs', 'hope-fear'],
+    ['for each PC', 'hope-fear'],
     ['natural 20', 'damage-thresholds'],
     ['3 or higher', 'environment-hazards'],
     ['1d20+5 direct', 'environment-hazards'],
-    ['finishes a long rest', 'death-moves'],
+    ['completes a long rest', 'death-moves'],
     ['flat +2', 'battle-guide'],
   ])('finds "%s" in the %s panel', (query, id) => {
     const found = STATIC_GM_PANELS.filter(panel => matchesFilter(panel, query)).map(panel => panel.id);
 
     expect(found).toContain(id);
+  });
+});
+
+describe('the rests panel', () => {
+  it('heads projects and skipped days so they stand out', () => {
+    const body = STATIC_GM_PANELS.find(panel => panel.id === 'rests')!.body;
+    const blocks = body.kind === 'static' ? body.blocks : [];
+    const headings = blocks.flatMap(block => block.kind === 'keyValue' ? block.entries.map(entry => entry.key) : []);
+
+    expect(headings).toEqual(expect.arrayContaining(['Projects', 'Skipping days']));
   });
 });

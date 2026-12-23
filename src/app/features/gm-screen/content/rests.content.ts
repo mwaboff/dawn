@@ -19,12 +19,8 @@ export const REST_PANELS: readonly GmPanelDef[] = [
       'swap cards',
       'project',
       'countdown',
-      'interrupted',
-      'three short rests',
       'refresh',
-      'per rest',
-      'per long rest',
-      'once per session',
+      'time skip',
       'camp',
       'montage',
       'travel',
@@ -43,7 +39,7 @@ export const REST_PANELS: readonly GmPanelDef[] = [
             {
               key: 'Interrupted',
               value:
-                'A short rest gives nothing. A long rest still counts as a short rest, even after three short rests.',
+                'An interrupted short rest gives nothing. An interrupted long rest still gives a short rest’s benefits, even after three short rests.',
             },
             {
               key: 'Domain cards',
@@ -79,7 +75,7 @@ export const REST_PANELS: readonly GmPanelDef[] = [
             ['Clear All Stress', 'Clear all Stress.'],
             ['Repair All Armor', 'Clear all Armor Slots, your own or an ally’s.'],
             ['Prepare', 'Gain a Hope. Preparing with other PCs gives each of you 2 Hope.'],
-            ['Work on a Project', 'Start or continue a long task (see the project ticks below).'],
+            ['Work on a Project', 'Start or continue a long task (see Projects below).'],
           ],
         },
         {
@@ -87,11 +83,11 @@ export const REST_PANELS: readonly GmPanelDef[] = [
           entries: [
             {
               key: 'Refreshed by either rest',
-              value: '“Per rest” features. Effects that last until your next rest end.',
+              value: '“Per rest” features, and any temporary effect due to end at your next rest.',
             },
             {
               key: 'Refreshed by a long rest only',
-              value: '“Per long rest” features. Effects that last until your next long rest end.',
+              value: '“Per long rest” features, and any effect due to end at your next long rest.',
             },
             {
               key: 'Not refreshed by rests',
@@ -101,9 +97,13 @@ export const REST_PANELS: readonly GmPanelDef[] = [
           ],
         },
         {
-          kind: 'text',
-          paragraphs: [
-            'A project’s Progress Countdown ticks down by itself, or the GM calls for a roll. These optional ticks make sure every roll gets somewhere:',
+          kind: 'keyValue',
+          entries: [
+            {
+              key: 'Projects',
+              value:
+                'A project ticks when a PC takes Work on a Project: automatically, or after a roll the GM calls for. These optional ticks make sure every roll gets somewhere:',
+            },
           ],
         },
         {
@@ -118,9 +118,13 @@ export const REST_PANELS: readonly GmPanelDef[] = [
           ],
         },
         {
-          kind: 'text',
-          paragraphs: [
-            'Skipping several days or more: the GM gains 1d6 Fear per PC and can advance long-term countdowns to match.',
+          kind: 'keyValue',
+          entries: [
+            {
+              key: 'Skipping days',
+              value:
+                'For a jump of several days or more: 1d6 GM Fear for each PC, and long-term countdowns move on to suit the time passed.',
+            },
           ],
         },
       ],

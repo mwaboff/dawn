@@ -40,9 +40,9 @@ export const HAZARDS_DEATH_PANELS: readonly GmPanelDef[] = [
           items: [
             'Attack rolls have disadvantage, except for creatures at home in the water',
             'Holding breath: for those who can’t breathe water, start a countdown at 3 or higher',
-            'Tick it down once whenever any PC takes an action underwater',
-            'If an action roll fails or is with Fear, you can use your move to tick it again (twice if both)',
-            'Once it ends, a PC underwater marks a Stress whenever they take an action',
+            'Every time any PC acts underwater, count it down by 1',
+            'A failed roll or one with Fear lets you use your move to take off 1 more (2 if it was both)',
+            'After it runs out, every action by a PC who is still submerged costs them 1 Stress',
           ],
         },
         {
@@ -89,7 +89,7 @@ export const HAZARDS_DEATH_PANELS: readonly GmPanelDef[] = [
             {
               key: 'Avoid Death',
               value:
-                'The PC drops unconscious. Roll your Hope Die; if its value is equal to or under the PC’s level, they gain a scar — cross out one Hope slot, and when they have no Hope slots left, retire the character. They wake when an ally clears at least one of their marked Hit Points, or when the party finishes a long rest.',
+                'The PC drops unconscious. Roll your Hope Die; if its value is equal to or under the PC’s level, they gain a scar — cross out one Hope slot, and when they have no Hope slots left, retire the character. One Hit Point cleared by an ally is enough to wake them; otherwise they stay out until the party completes a long rest.',
             },
             {
               key: 'Risk It All',

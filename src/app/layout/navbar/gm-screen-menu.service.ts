@@ -35,16 +35,14 @@ export class GmScreenMenu {
     if (this.loading()) return;
     if (this.isOpen()) {
       this.close();
-      return;
+    } else {
+      this.load();
     }
-    this.loading.set(true);
-    this.request = this.campaignService.getMyCampaigns(0, MAX_CAMPAIGNS).subscribe({
-      next: page => this.openFor(page.content),
-      error: () => {
-        this.loading.set(false);
-        this.failed.set(true);
-      },
-    });
+  }
+
+  retry(): void {
+    this.failed.set(false);
+    this.load();
   }
 
   /** Also drops a request still on its way, so it cannot move the user later. */
@@ -53,6 +51,17 @@ export class GmScreenMenu {
     this.loading.set(false);
     this.campaigns.set([]);
     this.failed.set(false);
+  }
+
+  private load(): void {
+    this.loading.set(true);
+    this.request = this.campaignService.getMyCampaigns(0, MAX_CAMPAIGNS).subscribe({
+      next: page => this.openFor(page.content),
+      error: () => {
+        this.loading.set(false);
+        this.failed.set(true);
+      },
+    });
   }
 
   private openFor(campaigns: CampaignResponse[]): void {

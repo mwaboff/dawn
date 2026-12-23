@@ -249,6 +249,20 @@ describe('Navbar', () => {
       httpMock.expectNone(r => r.url.endsWith('/dh/campaigns/mine'));
     });
 
+    it('asks again from "Try again" after a failed load', () => {
+      signIn();
+      gmButton().click();
+      requestCampaigns().flush('', { status: 500, statusText: 'Server Error' });
+      fixture.detectChanges();
+
+      el().querySelector<HTMLButtonElement>('.nav-links .nav-gm-retry')!.click();
+      requestCampaigns().flush({ content: [campaign(1), campaign(2)] });
+      fixture.detectChanges();
+
+      expect(listed()).toEqual(['/campaign/1/gm-screen', '/campaign/2/gm-screen']);
+      expect(document.activeElement).toBe(gmButton());
+    });
+
     it('opens the screen of the one campaign the user runs', () => {
       signIn();
 

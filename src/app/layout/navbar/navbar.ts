@@ -105,6 +105,12 @@ export class Navbar {
     this.isUserMenuOpen.set(false);
   }
 
+  retryGmScreen(event: Event): void {
+    // The button pressed is about to go, so focus moves to the one that opened the menu.
+    (event.target as HTMLElement).closest('.nav-gm')?.querySelector('button')?.focus();
+    this.gmScreen.retry();
+  }
+
   toggleMobileMenu(): void {
     this.gmScreen.close();
     this.isMobileMenuOpen.update(open => !open);

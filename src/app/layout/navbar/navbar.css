@@ -170,12 +170,6 @@
   max-height: 70vh;
   overflow-y: auto;
 }
-/* Campaign names read as typed, and long ones wrap. */
-.nav-campaign {
-  text-transform: none;
-  letter-spacing: 0.02em;
-  overflow-wrap: anywhere;
-}
 a.nav-dropdown-item { text-decoration: none; }
 .nav-gm-note {
   margin: 0;
@@ -262,14 +256,19 @@ a.nav-dropdown-item { text-decoration: none; }
   background: rgba(212, 160, 86, 0.1);
   color: var(--color-accent);
 }
+/* Campaign names read as typed, and long ones wrap. */
+.nav-campaign {
+  text-transform: none;
+  letter-spacing: 0.02em;
+  overflow-wrap: anywhere;
+}
 .nav-mobile-divider {
   height: 1px;
   margin: 0.35rem 2rem;
   background: rgba(212, 160, 86, 0.15);
 }
+/* The links tighten before the bar shrinks: its height has to stay --nav-height, which steps at 768px. */
 @media (max-width: 1000px) {
-  .nav-container { padding: 0.9rem 1.25rem; }
-  .nav-logo { font-size: 1.5rem; }
   .nav-links { gap: 0.85rem; }
   .nav-link { font-size: 0.75rem; letter-spacing: 0.08em; }
   .nav-create-btn,
@@ -281,7 +280,11 @@ a.nav-dropdown-item { text-decoration: none; }
   .nav-dropdown-item,
   .nav-user-menu-item { padding: 0.65rem 0.9rem; font-size: 0.75rem; }
 }
-@media (max-width: 680px) {
+@media (max-width: 768px) {
+  .nav-container { padding: 0.9rem 1.25rem; }
+  .nav-logo { font-size: 1.5rem; }
+}
+@media (max-width: 720px) {
   .nav-links { display: none; }
   .nav-burger { display: flex; }
   .nav-mobile-menu { display: block; }
