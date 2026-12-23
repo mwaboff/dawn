@@ -40,9 +40,10 @@ function buildStatBlock(overrides: Partial<AdversaryData> = {}): AdversaryData {
       [idPrefix]="'run-adversary-1'"
       [rowLabel]="'Giant Mosquito'"
       [isRetiered]="isRetiered()"
+      [readonly]="readonly()"
       (hpMarkedChange)="hpMarkedChange.set($event)"
       (stressMarkedChange)="stressMarkedChange.set($event)"
-      (tokensChange)="tokensChange.set($event)"
+      (tokensAdded)="tokensAdded.set($event)"
       (defeatedToggle)="defeatedToggleCount.set(defeatedToggleCount() + 1)"
       (noteChange)="noteChange.set($event)"
     />
@@ -52,9 +53,10 @@ class TestHost {
   adversary = signal<EncounterRunAdversaryResponse>(buildAdversary());
   statBlock = signal<AdversaryData>(buildStatBlock());
   isRetiered = signal(false);
+  readonly = signal(false);
   hpMarkedChange = signal<number | null>(null);
   stressMarkedChange = signal<number | null>(null);
-  tokensChange = signal<number | null>(null);
+  tokensAdded = signal<number | null>(null);
   defeatedToggleCount = signal(0);
   noteChange = signal<string | null>(null);
 }
@@ -154,12 +156,16 @@ describe('RunAdversaryDetail', () => {
   });
 
   describe('Tokens', () => {
-    it('should emit 1 when incrementing from 0', () => {
-      const [, incrementBtn] = fixture.nativeElement.querySelectorAll('.run-detail__token-btn');
-      incrementBtn.click();
+    it.each([
+      { button: 0, added: -1 },
+      { button: 1, added: 1 },
+    ])('should emit $added, not a total', ({ button, added }) => {
+      host.adversary.set(buildAdversary({ tokens: 99 }));
       fixture.detectChanges();
 
-      expect(host.tokensChange()).toBe(1);
+      fixture.nativeElement.querySelectorAll('.run-detail__token-btn')[button].click();
+
+      expect(host.tokensAdded()).toBe(added);
     });
 
     it('should floor at 0 and disable the decrement button', () => {
@@ -169,18 +175,7 @@ describe('RunAdversaryDetail', () => {
       decrementBtn.click();
       fixture.detectChanges();
 
-      expect(host.tokensChange()).toBeNull();
-    });
-
-    it('should have no maximum', () => {
-      host.adversary.set(buildAdversary({ tokens: 99 }));
-      fixture.detectChanges();
-
-      const [, incrementBtn] = fixture.nativeElement.querySelectorAll('.run-detail__token-btn');
-      incrementBtn.click();
-      fixture.detectChanges();
-
-      expect(host.tokensChange()).toBe(100);
+      expect(host.tokensAdded()).toBeNull();
     });
   });
 
@@ -226,6 +221,18 @@ describe('RunAdversaryDetail', () => {
 
       expect(fixture.nativeElement.querySelectorAll('.resource-box--marked').length).toBe(2);
     });
+  });
+
+  it('should take no changes when readonly, and keep the note selectable', () => {
+    host.adversary.set(buildAdversary({ tokens: 1 }));
+    host.readonly.set(true);
+    fixture.detectChanges();
+
+    const buttons: HTMLButtonElement[] = Array.from(fixture.nativeElement.querySelectorAll('button'));
+    expect(buttons.every(button => button.disabled)).toBe(true);
+    const textarea: HTMLTextAreaElement = fixture.nativeElement.querySelector('.run-detail__notes-input');
+    expect(textarea.readOnly).toBe(true);
+    expect(textarea.disabled).toBe(false);
   });
 
   describe('Features, Experiences, Motives & Tactics', () => {
@@ -284,6 +291,19 @@ describe('RunAdversaryDetail', () => {
       vi.advanceTimersByTime(500);
 
       expect(host.noteChange()).toBe('Watching the north door');
+    });
+
+    it('should emit the note once when the GM leaves the box before the debounce elapses', () => {
+      vi.useFakeTimers();
+      const emitted = vi.spyOn(host.noteChange, 'set');
+      const textarea: HTMLTextAreaElement = fixture.nativeElement.querySelector('.run-detail__notes-input');
+      textarea.value = 'Last words';
+      textarea.dispatchEvent(new Event('input'));
+      textarea.dispatchEvent(new Event('blur'));
+      expect(host.noteChange()).toBe('Last words');
+
+      vi.advanceTimersByTime(500);
+      expect(emitted).toHaveBeenCalledTimes(1);
     });
 
     it('should flush a pending note to the output when destroyed before the debounce fires', () => {

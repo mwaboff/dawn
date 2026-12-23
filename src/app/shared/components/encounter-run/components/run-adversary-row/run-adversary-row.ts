@@ -1,10 +1,12 @@
-import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, Injector, computed, inject, input, output, signal, viewChild } from '@angular/core';
 
 import { EncounterRunAdversaryResponse } from '../../../../models/encounter-run-api.model';
 import { mapAdversaryToAdversaryData } from '../../../../mappers/adversary.mapper';
+import { focusAfterRender } from '../../../../utils/focus.utils';
 import { improvisedTierStats } from '../../../../utils/improvised-tier-stats.utils';
 import { titleCase } from '../../../../utils/text.utils';
 import { ELITE_ADVERSARY_TYPES } from '../../../adversary-card/adversary-card';
+import { SaveProblem } from '../../../save-problem/save-problem';
 import { RunStatRow } from '../run-stat-row/run-stat-row';
 import { RunAdversaryDetail } from './components/run-adversary-detail/run-adversary-detail';
 
@@ -38,19 +40,28 @@ import { RunAdversaryDetail } from './components/run-adversary-detail/run-advers
   selector: 'app-run-adversary-row',
   templateUrl: './run-adversary-row.html',
   styleUrls: ['../run-stat-row/run-row-content.css', './run-adversary-row.css'],
-  imports: [RunStatRow, RunAdversaryDetail],
+  imports: [RunStatRow, RunAdversaryDetail, SaveProblem],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { role: 'listitem' },
 })
 export class RunAdversaryRow {
+  private readonly injector = inject(Injector);
+  private readonly statRow = viewChild(RunStatRow);
+
   readonly adversary = input.required<EncounterRunAdversaryResponse>();
   readonly density = input<'comfortable' | 'compact'>('comfortable');
+  /** The fight has ended: everything can be read, nothing can be marked. */
+  readonly readonly = input(false);
+  /** What could not be saved, such as "Stress, Note". */
+  readonly notSaved = input<string | null>(null);
 
   readonly hpMarkedChange = output<number>();
   readonly stressMarkedChange = output<number>();
-  readonly tokensChange = output<number>();
+  /** How many tokens to add: 1 or -1. */
+  readonly tokensAdded = output<number>();
   readonly defeatedToggle = output<void>();
   readonly noteChange = output<string>();
+  readonly retrySave = output<void>();
 
   private readonly expanded = signal(false);
   readonly isExpanded = this.expanded.asReadonly();
@@ -118,6 +129,11 @@ export class RunAdversaryRow {
     const mod = this.retieredStats()?.attackModifier ?? this.adversaryData()?.attackModifier;
     return mod === undefined ? undefined : this.formatModifier(mod);
   });
+
+  onRetry(): void {
+    this.retrySave.emit();
+    focusAfterRender(() => this.statRow()?.toggle(), this.injector);
+  }
 
   toggleExpanded(): void {
     this.expanded.update(v => !v);

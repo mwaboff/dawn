@@ -6,6 +6,7 @@
   [class.stat-row__item--compact]="density() === 'compact'"
 >
   <button
+    #toggleButton
     type="button"
     class="stat-row__toggle"
     [attr.aria-expanded]="expanded()"
@@ -20,6 +21,8 @@
     <ng-content select="[row-indicator]" />
     <span class="stat-row__chevron" [class.stat-row__chevron--open]="expanded()" aria-hidden="true">&#9662;</span>
   </button>
+
+  <ng-content select="[row-message]" />
 
   <div [id]="detailId()" [hidden]="!expanded()">
     <ng-content select="[row-detail]" />

@@ -36,7 +36,8 @@
   transition: border-color .12s ease, background-color .12s ease;
 }
 .run-detail__token-btn:hover:not(:disabled) { border-color: var(--color-accent); background: rgba(212, 160, 86, .1); }
-.run-detail__token-btn:disabled { opacity: .4; cursor: default; }
+.run-detail__token-btn:disabled,
+.run-detail__defeat-toggle-btn:disabled { opacity: .4; cursor: default; }
 
 .run-detail__tokens-value {
   min-width: 1.4rem;
@@ -61,7 +62,7 @@
   cursor: pointer;
   transition: border-color .15s ease, background-color .15s ease;
 }
-.run-detail__defeat-toggle-btn:hover { border-color: var(--color-accent); background: rgba(212, 160, 86, .1); }
+.run-detail__defeat-toggle-btn:hover:not(:disabled) { border-color: var(--color-accent); background: rgba(212, 160, 86, .1); }
 
 .run-detail__attack-text { margin: 0; font-size: .95rem; color: var(--color-text-light); }
 

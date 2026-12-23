@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, input, output, viewChild } from '@angular/core';
 
 /**
  * The shared shell for one party-list-style disclosure row on the run screen -- the campaign GM
@@ -23,6 +23,8 @@ import { ChangeDetectionStrategy, Component, input, output } from '@angular/core
  * fragile the way the projected version briefly was.
  *
 
+ * `[row-message]` is for a message about the row. It is outside the button, so it can hold one itself.
+ *
  * Deliberately just a shell: with every interactive control (HP/Stress marking, tokens, defeat)
  * now living in the expanded detail rather than the row, the row itself is pure read-only content
  * plus one disclosure control, so it can be a single `<button>` exactly like `.party__row` -- no
@@ -53,4 +55,6 @@ export class RunStatRow {
   readonly variant = input<'adversary' | 'environment'>('adversary');
 
   readonly toggled = output<void>();
+
+  readonly toggle = viewChild<ElementRef<HTMLElement>>('toggleButton');
 }

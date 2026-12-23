@@ -53,10 +53,12 @@ export class RunAdversaryDetail implements OnDestroy {
   readonly idPrefix = input.required<string>();
   readonly rowLabel = input.required<string>();
   readonly isRetiered = input.required<boolean>();
+  readonly readonly = input(false);
 
   readonly hpMarkedChange = output<number>();
   readonly stressMarkedChange = output<number>();
-  readonly tokensChange = output<number>();
+  /** 1 or -1. A total would be wrong for a click that comes before the last one is drawn. */
+  readonly tokensAdded = output<number>();
   readonly defeatedToggle = output<void>();
   readonly noteChange = output<string>();
 
@@ -78,7 +80,7 @@ export class RunAdversaryDetail implements OnDestroy {
 
   private readonly noteDirty = signal(false);
   readonly noteDraft = signal('');
-  private readonly noteInput$ = new Subject<string>();
+  private readonly noteInput$ = new Subject<void>();
 
   constructor() {
     effect(() => {
@@ -91,10 +93,7 @@ export class RunAdversaryDetail implements OnDestroy {
     this.noteInput$
       .pipe(
         debounceTime(NOTE_DEBOUNCE_MS),
-        tap(value => {
-          this.noteDirty.set(false);
-          this.noteChange.emit(value);
-        }),
+        tap(() => this.saveNote()),
         takeUntilDestroyed(),
       )
       .subscribe();
@@ -104,22 +103,19 @@ export class RunAdversaryDetail implements OnDestroy {
     const value = (event.target as HTMLTextAreaElement).value;
     this.noteDraft.set(value);
     this.noteDirty.set(true);
-    this.noteInput$.next(value);
+    this.noteInput$.next();
   }
 
-  /** Same reasoning as the old `RunAdversaryRow.ngOnDestroy`: `ngOnDestroy` runs before Angular
-   * tears down this component's outputs, so emitting here is guaranteed to still reach the
-   * parent's listener. */
+  /** Also when the GM leaves the box, for example to end the fight, without waiting for the pause. */
+  saveNote(): void {
+    if (!this.noteDirty()) return;
+    this.noteDirty.set(false);
+    this.noteChange.emit(this.noteDraft());
+  }
+
+  /** Runs before Angular tears down this component's outputs, so the parent still hears it. */
   ngOnDestroy(): void {
-    if (this.noteDirty()) this.noteChange.emit(this.noteDraft());
-  }
-
-  onTokensIncrement(): void {
-    this.tokensChange.emit(this.adversary().tokens + 1);
-  }
-
-  onTokensDecrement(): void {
-    this.tokensChange.emit(Math.max(0, this.adversary().tokens - 1));
+    this.saveNote();
   }
 
   formatModifier(mod: number): string {

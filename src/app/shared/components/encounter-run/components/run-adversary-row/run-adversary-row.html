@@ -53,6 +53,16 @@
       }
     </ng-container>
 
+    @if (notSaved(); as notSaved) {
+      <app-save-problem
+        row-message
+        class="run-adversary__not-saved"
+        [message]="'Not saved: ' + notSaved"
+        [retryLabel]="readonly() ? undefined : 'Try again to save ' + notSaved + ' for ' + rowLabel()"
+        (retry)="onRetry()"
+      />
+    }
+
     <app-run-adversary-detail
       row-detail
       [adversary]="adversary()"
@@ -60,9 +70,10 @@
       [idPrefix]="idPrefix()"
       [rowLabel]="rowLabel()"
       [isRetiered]="isRetiered()"
+      [readonly]="readonly()"
       (hpMarkedChange)="hpMarkedChange.emit($event)"
       (stressMarkedChange)="stressMarkedChange.emit($event)"
-      (tokensChange)="tokensChange.emit($event)"
+      (tokensAdded)="tokensAdded.emit($event)"
       (defeatedToggle)="defeatedToggle.emit()"
       (noteChange)="noteChange.emit($event)"
     />

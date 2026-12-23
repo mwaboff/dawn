@@ -1,10 +1,12 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { Subject } from 'rxjs';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideHttpClient } from '@angular/common/http';
 
 import { RunLifecycleActions } from './run-lifecycle-actions';
+import { FightSaves } from '../../fight-saves';
 import { EncounterRunResponse } from '../../../../models/encounter-run-api.model';
 
 const runsBaseUrl = 'http://localhost:8080/api/dh/encounter-runs';
@@ -141,6 +143,24 @@ describe('RunLifecycleActions', () => {
       expect(error.getAttribute('role')).toBe('alert');
       expect(fixture.nativeElement.querySelector('.btn--primary').disabled).toBe(false);
     });
+  });
+
+  it.each([
+    { name: 'complete', press: ['.btn--primary'], url: `${runsBaseUrl}/5/complete` },
+    { name: 'reset', press: ['.btn--secondary', '.dialog-btn--confirm'], url: `${runsBaseUrl}/5` },
+  ])('should not $name the run before the marks clicked just before are saved', ({ press, url }) => {
+    setup();
+    const mark = new Subject<void>();
+    TestBed.inject(FightSaves).add(mark).subscribe();
+
+    for (const selector of press) {
+      fixture.nativeElement.querySelector(selector).click();
+      fixture.detectChanges();
+    }
+    httpTesting.expectNone(url);
+
+    mark.complete();
+    httpTesting.expectOne(url);
   });
 
   describe('Reset', () => {

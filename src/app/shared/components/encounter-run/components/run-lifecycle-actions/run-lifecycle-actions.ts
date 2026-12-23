@@ -8,6 +8,7 @@ import { EncounterService } from '../../../../services/encounter.service';
 import { EncounterRunResponse } from '../../../../models/encounter-run-api.model';
 import { ConfirmDialog } from '../../../confirm-dialog/confirm-dialog';
 import { InlineDeleteConfirm } from '../../../inline-delete-confirm/inline-delete-confirm';
+import { FightSaves } from '../../fight-saves';
 
 /**
  * Ends or resets the run, one way or another: Complete (POST .../complete), Reset (discard the
@@ -48,6 +49,8 @@ import { InlineDeleteConfirm } from '../../../inline-delete-confirm/inline-delet
 export class RunLifecycleActions {
   private readonly runService = inject(EncounterRunService);
   private readonly encounterService = inject(EncounterService);
+  /** Ending or resetting waits its turn, or the server would refuse the marks clicked just before. */
+  private readonly saves = inject(FightSaves);
   private readonly destroyRef = inject(DestroyRef);
 
   readonly runId = input.required<number>();
@@ -114,8 +117,8 @@ export class RunLifecycleActions {
     this.completing.set(true);
     this.error.set(null);
 
-    this.runService
-      .completeRun(this.runId())
+    this.saves
+      .add(this.runService.completeRun(this.runId()))
       .pipe(
         tap(() => {
           this.completing.set(false);
@@ -146,10 +149,13 @@ export class RunLifecycleActions {
     this.resetting.set(true);
     this.error.set(null);
 
-    this.runService
-      .deleteRun(this.runId())
+    this.saves
+      .add(
+        this.runService
+          .deleteRun(this.runId())
+          .pipe(switchMap(() => this.runService.startRun(this.encounterId(), { campaignId: this.campaignId() }))),
+      )
       .pipe(
-        switchMap(() => this.runService.startRun(this.encounterId(), { campaignId: this.campaignId() })),
         tap(newRun => {
           this.resetting.set(false);
           this.resetPending.set(false);

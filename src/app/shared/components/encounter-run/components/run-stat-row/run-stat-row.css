@@ -6,6 +6,7 @@
    query below) and the environment-only accent, which has no party-row equivalent. */
 :host {
   display: block;
+  position: relative;
   container-type: inline-size;
   container-name: run-row;
 }
