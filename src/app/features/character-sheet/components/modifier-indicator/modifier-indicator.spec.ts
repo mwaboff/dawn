@@ -72,6 +72,24 @@ describe('ModifierIndicator', () => {
     expect(rows[0].textContent).toContain('+1');
   });
 
+  it('never breaks a line inside a number, only in the text beside it', () => {
+    host.label.set('Severe damage threshold');
+    host.stat.set({
+      base: 50,
+      modified: 49,
+      hasModifier: true,
+      modifierSources: [{ sourceName: 'Weathered Chainmail of the Long Watch', operation: 'ADD', value: -1 }],
+    });
+    fixture.detectChanges();
+
+    const texts = (selector: string, whiteSpace: string) =>
+      Array.from<HTMLElement>(fixture.nativeElement.querySelectorAll(selector))
+        .filter(element => getComputedStyle(element).whiteSpace === whiteSpace)
+        .map(element => element.textContent?.trim());
+    expect(texts('.mod-indicator__tooltip span', 'nowrap')).toEqual(['50 \u2192 49', '-1']);
+    expect(texts('.mod-indicator__tooltip', 'normal')).toHaveLength(1);
+  });
+
   it('builds aria-label with base, modified, and each source name', () => {
     host.stat.set({
       base: 10,
