@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { FeatureActionResponse, StepModifierResponse } from '../../../../shared/models/feature-action-api.model';
 import { CharacterSheetResponse } from '../../../create-character/models/character-sheet-api.model';
 import { mapToCharacterSheetView } from '../../../character-sheet/utils/character-sheet-view.mapper';
-import { cardBonuses } from './card-bonuses.utils';
-import { action, modify } from './testing/action-fixtures';
+import { cardBonuses, experienceStats } from './card-bonuses.utils';
+import { action, giftChoice, modify, saved, studyChoice } from './testing/action-fixtures';
 
 const add = (target: string, value: number, extra: Partial<StepModifierResponse> = {}): StepModifierResponse =>
   ({ target, operation: 'ADD', value, ...extra });
@@ -69,6 +69,16 @@ describe('cardBonuses', () => {
     expect(traitOf(rawWith([equal, boost]), 'Presence').modified).toBe(5);
   });
 
+  it('counts a chosen Stress slot when it checks whether all are marked', () => {
+    const whenFull = passive(add('PROFICIENCY', 1, { condition: { stat: 'STRESS_UNMARKED', comparator: 'EQ', value: 0 } }));
+    const chosen = { featureActionStates: [saved({ chosenOptions: ['calm', 'health'] })] };
+    const proficiencyWith = (stressMarked: number) =>
+      viewOf(rawWith([giftChoice, whenFull], { ...chosen, stressMarked })).proficiency.modified;
+
+    expect(proficiencyWith(6)).toBe(2);
+    expect(proficiencyWith(7)).toBe(3);
+  });
+
   it('counts a bonus once when the feature also has it as an ordinary modifier', () => {
     const raw = rawWith([passive(add('EVASION', 1))]);
     raw.domainCards![0].features![0].modifiers = [{ id: 1, target: 'EVASION', operation: 'ADD', value: 1 }] as never;
@@ -82,8 +92,32 @@ describe('cardBonuses', () => {
     expect(cardBonuses(raw)).toEqual([]);
   });
 
-  it('goes away with the card in the vault', () => {
-    expect(cardBonuses(rawWith([passive(add('EVASION', 1))], { equippedDomainCardIds: [], vaultDomainCardIds: [7] })))
-      .toEqual([]);
+  it('follows a card into the vault, except for what was chosen once', () => {
+    const vaulted = { equippedDomainCardIds: [], vaultDomainCardIds: [7] };
+
+    expect(cardBonuses(rawWith([passive(add('EVASION', 1))], vaulted))).toEqual([]);
+    expect(viewOf(rawWith([giftChoice], {
+      ...vaulted,
+      featureActionStates: [saved({ chosenOptions: ['health', 'calm'] })],
+    })).hitPointMax.modified).toBe(7);
+  });
+});
+
+describe('experienceStats', () => {
+  it('raises only the chosen Experience and names the card', () => {
+    const raw = rawWith([studyChoice], { featureActionStates: [saved({ chosenOptions: ['deep'], experienceIds: [12] })] });
+    const experiences = [
+      { id: 11, description: 'Sailor', modifier: 2 },
+      { id: 12, description: 'Night Watch', modifier: 3 },
+    ];
+
+    const [sailor, nightWatch] = experienceStats(experiences, cardBonuses(raw));
+
+    expect(sailor.modifier).toMatchObject({ modified: 2, hasModifier: false });
+    expect(nightWatch.modifier).toMatchObject({
+      base: 3,
+      modified: 6,
+      modifierSources: [{ sourceName: 'Card 1', operation: 'ADD', value: 3 }],
+    });
   });
 });

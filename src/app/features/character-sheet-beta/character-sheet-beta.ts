@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { DecimalPipe, LowerCasePipe } from '@angular/common';
+import { DecimalPipe, LowerCasePipe, NgTemplateOutlet } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { EMPTY, Observable, catchError, tap } from 'rxjs';
 import { CharacterSheet, SendRequest, SheetValues } from '../character-sheet/character-sheet';
@@ -27,7 +27,7 @@ import { DiceRollerService } from '../../core/services/dice-roller.service';
 import { RollOptionsDirective, RollOption } from '../../shared/components/roll-options/roll-options.directive';
 import { mapToCharacterSheetView } from '../character-sheet/utils/character-sheet-view.mapper';
 import { buildTraitRollRequest } from '../character-sheet/utils/roll-request.utils';
-import { CharacterSheetView, TraitDisplay } from '../character-sheet/models/character-sheet-view.model';
+import { CharacterSheetView, DomainCardSummary, TraitDisplay } from '../character-sheet/models/character-sheet-view.model';
 import {
   ancestryCardToEntity,
   classCardToEntity,
@@ -44,7 +44,8 @@ import { hasControls } from './utils/actions/action-buttons.utils';
 import { openQuestion, pressUpdate, rollRequest } from './utils/actions/action-press.utils';
 import { vaultUpdate } from './utils/actions/action-breaks.utils';
 import { shownValues } from './utils/actions/action-state.utils';
-import { cardBonuses } from './utils/actions/card-bonuses.utils';
+import { cardBonuses, experienceStats } from './utils/actions/card-bonuses.utils';
+import { hasOpenChoice, withOnlyChoices } from './utils/actions/one-time-choice.utils';
 import { LastAmounts, sourceKey, toActionSheet, toActionSources } from './utils/actions/action-sheet.mapper';
 import { newValuesText } from './utils/actions/action-text.utils';
 import { SaveQueue } from './utils/save-queue';
@@ -61,9 +62,6 @@ import {
 interface DomainCardEntry {
   readonly cardId: number;
   readonly card: EntityCardData;
-}
-
-interface EquippedCardEntry extends DomainCardEntry {
   /** The features that have something to press or count. */
   readonly controls: readonly ActionSource[];
   /** The card has several features, so its controls need their names. */
@@ -121,6 +119,7 @@ interface EquippedCardEntry extends DomainCardEntry {
     RestrictedCardPlaceholder,
     LockIcon,
     PrayerDiceTracker,
+    NgTemplateOutlet,
     WeaponRolls,
   ],
 })
@@ -149,25 +148,35 @@ export class CharacterSheetBeta extends CharacterSheet {
       ...(sheet?.communityCards ?? []).map(communityCardToEntity),
     ];
   });
-  readonly equippedDomainCardEntries = computed<EquippedCardEntry[]>(() => {
+  readonly equippedDomainCardEntries = computed<DomainCardEntry[]>(() =>
+    (this.characterSheet()?.equippedDomainCards ?? []).map(card =>
+      this.toCardEntry(card, toActionSources(card, this.lastAmounts()))),
+  );
+  /** A vaulted card does nothing, except that a one-time choice can still be made or corrected. */
+  readonly vaultDomainCardEntries = computed<DomainCardEntry[]>(() =>
+    (this.characterSheet()?.vaultDomainCards ?? []).map(card =>
+      this.toCardEntry(card, toActionSources(card).map(withOnlyChoices))),
+  );
+  /** The vault starts collapsed, so its heading says when a card in it is waiting for a choice. */
+  readonly choiceInVault = computed(() =>
+    this.vaultDomainCardEntries().some(({ controls }) => controls.some(hasOpenChoice)),
+  );
+
+  private toCardEntry(card: DomainCardSummary, sources: readonly ActionSource[]): DomainCardEntry {
     const sheet = this.actionSheet();
-    return (this.characterSheet()?.equippedDomainCards ?? []).map(card => ({
+    return {
       cardId: card.id,
       card: domainCardToEntity(card),
-      controls: sheet
-        ? toActionSources(card, this.lastAmounts()).filter(source => hasControls(source, sheet, this.isOwner()))
-        : [],
+      controls: sources.filter(source => sheet && hasControls(source, sheet, this.isOwner())),
       showNames: card.features.length > 1,
-    }));
-  });
-  readonly vaultDomainCardEntries = computed<DomainCardEntry[]>(() =>
-    (this.characterSheet()?.vaultDomainCards ?? []).map(card => ({ cardId: card.id, card: domainCardToEntity(card) })),
-  );
+    };
+  }
 
   private readonly cardBonuses = computed(() => {
     const raw = this.rawSheet();
     return raw ? cardBonuses(raw) : [];
   });
+  readonly experiences = computed(() => experienceStats(this.characterSheet()?.experiences ?? [], this.cardBonuses()));
 
   protected override toView(raw: CharacterSheetResponse): CharacterSheetView {
     return mapToCharacterSheetView(raw, this.cardBonuses());

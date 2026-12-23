@@ -21,3 +21,5 @@
 .favor-btn { width: 30px; height: 30px; border-radius: 3px; border: 1px solid rgba(212,160,86,.35); background: transparent; color: var(--color-accent); cursor: pointer; }
 .favor-btn:hover:not(:disabled) { background: rgba(212,160,86,.12); }
 .favor-btn:disabled { opacity: .35; cursor: not-allowed; }
+
+.vault-choice { padding: .1rem .45rem; border-radius: 2px; background: var(--color-accent); color: var(--color-text-darker); font-family: var(--font-body); font-size: var(--text-sm); font-weight: 600; }

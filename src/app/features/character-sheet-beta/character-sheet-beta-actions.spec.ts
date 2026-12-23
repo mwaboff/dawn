@@ -12,7 +12,18 @@ import { CompanionService } from '../../shared/services/companion.service';
 import { TransformationCardService } from '../../shared/services/transformation-card.service';
 import { CharacterSheetResponse } from '../create-character/models/character-sheet-api.model';
 import { CharacterSheetBeta } from './character-sheet-beta';
-import { action, clear, damage, gain, modify, roll, saved, spend } from './utils/actions/testing/action-fixtures';
+import {
+  action,
+  clear,
+  damage,
+  gain,
+  giftChoice,
+  modify,
+  roll,
+  saved,
+  spend,
+  studyChoice,
+} from './utils/actions/testing/action-fixtures';
 
 /** How the sheet carries out what the buttons on its cards say. What they say is up to the rules' own specs. */
 describe('CharacterSheetBeta card actions', () => {
@@ -179,6 +190,78 @@ describe('CharacterSheetBeta card actions', () => {
       fixture.detectChanges();
 
       expect(stat('Evasion')).toBe('10');
+    });
+  });
+
+  describe('a one-time choice', () => {
+    const vaulted = { equippedDomainCardIds: [], vaultDomainCardIds: [7] };
+
+    function pick(...texts: string[]): void {
+      for (const text of texts) {
+        Array.from(root().querySelectorAll('app-benefit-picker label'))
+          .find(({ textContent }) => textContent?.includes(text))!.querySelector('input')!.click();
+        fixture.detectChanges();
+      }
+    }
+
+    function openVault(): void {
+      root().querySelector<HTMLButtonElement>('.vault-section .card-group__toggle')!.click();
+      fixture.detectChanges();
+    }
+
+    it('is saved, and changes the sheet at once', () => {
+      open([giftChoice]);
+
+      press('Choose 2 benefits…');
+      pick('+1 Stress slot', '+1 Hit Point slot');
+      press('Save choice');
+
+      expect(sent).toEqual([{
+        featureActionStates: [{ cardId: 7, actionId: 41, chosenOptions: ['calm', 'health'], experienceIds: [] }],
+      }]);
+      expect(component.characterSheet()).toMatchObject({ stressMax: { modified: 7 }, hitPointMax: { modified: 7 } });
+      expect(root().querySelector('app-press-question')).toBeNull();
+    });
+
+    it('raises the chosen Experience', () => {
+      open([studyChoice], { experiences: [{ id: 11, description: 'Sailor', modifier: 2 }] as never });
+
+      press('Choose a benefit…');
+      pick('+3 to one Experience', 'Sailor');
+      press('Save choice');
+
+      expect(root().querySelector('.experience-item__modifier')?.textContent).toBe('+5');
+    });
+
+    it('is offered in the vault, whose heading says so until it is made', () => {
+      open([giftChoice], vaulted);
+      expect(root().querySelector('.vault-choice')).not.toBeNull();
+      openVault();
+
+      press('Choose 2 benefits…');
+      pick('+1 Stress slot', '+1 Hit Point slot');
+      press('Save choice');
+
+      expect(root().querySelector('.vault-choice')).toBeNull();
+      expect(root().querySelector('app-feature-actions')?.textContent).toContain('+1 Stress slot, +1 Hit Point slot');
+    });
+
+    it('keeps a mark whose slot goes away when the choice is corrected', () => {
+      open([giftChoice], { stressMarked: 7, featureActionStates: [saved({ chosenOptions: ['calm', 'health'] })] });
+
+      press('Change…');
+      pick('+1 Stress slot', '+2 to both');
+      press('Save choice');
+
+      expect(component.characterSheet()?.stressMax.modified).toBe(6);
+      expect(component.markedStress()).toBe(7);
+      expect(root().querySelectorAll('.resource-box--stress')).toHaveLength(7);
+    });
+
+    it('can’t be changed by someone else', () => {
+      open([giftChoice], {}, 2);
+
+      expect(root().querySelector('app-feature-actions')).toBeNull();
     });
   });
 

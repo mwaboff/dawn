@@ -1,5 +1,6 @@
 import {
   FeatureActionResponse,
+  FeatureActionState,
   FeatureActionStepResponse,
 } from '../../../../../shared/models/feature-action-api.model';
 import { ActionSheet, ActionSource } from '../../../models/card-action.model';
@@ -36,6 +37,29 @@ export const damage = (dice: FeatureActionStepResponse['damage'], extra: Extra =
 export const modify = (modifier: FeatureActionStepResponse['modifier'], extra: Extra = {}) =>
   step({ stepType: 'MODIFY_STAT', payer: 'SELF', modifier }, { rendersChip: false, ...extra });
 
+/** A step of a one-time choice. Steps with the same option are picked together. */
+export const benefit = (choiceOption: string, target: string, value: number, choicePicks = 1) =>
+  modify({ target, operation: 'ADD', value }, { choiceGroup: 'gift', choiceOption, choicePicks });
+
+/** Invented one-time choices: two of three gifts, and Experiences to raise. */
+export const giftChoice = action(
+  [
+    benefit('calm', 'STRESS_MAX', 1, 2),
+    benefit('health', 'HIT_POINT_MAX', 1, 2),
+    benefit('thresholds', 'MAJOR_DAMAGE_THRESHOLD', 2, 2),
+    benefit('thresholds', 'SEVERE_DAMAGE_THRESHOLD', 2, 2),
+  ],
+  { actionType: 'ONE_TIME_CHOICE' },
+);
+export const studyChoice = action(
+  [
+    benefit('broad', 'BONUS_EXPERIENCE_MODIFIER', 2),
+    benefit('broad', 'BONUS_EXPERIENCE_MODIFIER', 2),
+    benefit('deep', 'BONUS_EXPERIENCE_MODIFIER', 3),
+  ],
+  { actionType: 'ONE_TIME_CHOICE' },
+);
+
 export function action(
   steps: FeatureActionStepResponse[],
   extra: Partial<FeatureActionResponse> = {},
@@ -47,10 +71,18 @@ export function source(
   actions: FeatureActionResponse | FeatureActionResponse[],
   extra: Partial<ActionSource> = {},
 ): ActionSource {
-  return { cardId: 7, name: 'Lantern Wall', actions: [actions].flat(), states: [], tokens: 0, ...extra };
+  return {
+    cardId: 7,
+    name: 'Lantern Wall',
+    description: 'Raise a wall of light.',
+    actions: [actions].flat(),
+    states: [],
+    tokens: 0,
+    ...extra,
+  };
 }
 
-export const saved = (values: { used?: number; active?: boolean }, actionId = 41) =>
+export const saved = (values: Partial<FeatureActionState>, actionId = 41): FeatureActionState =>
   ({ cardId: 7, actionId, used: 0, active: false, ...values });
 
 export function sheet(extra: Partial<ActionSheet> = {}): ActionSheet {
@@ -72,6 +104,10 @@ export function sheet(extra: Partial<ActionSheet> = {}): ActionSheet {
     damageBonuses: [],
     loadoutDomains: ['Ember', 'Ember', 'Tide'],
     vaultDomains: ['Ember'],
+    experiences: [
+      { id: 11, description: 'Sailor', modifier: 2 },
+      { id: 12, description: 'Night Watch', modifier: 3 },
+    ],
     ...extra,
   };
 }

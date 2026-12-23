@@ -103,13 +103,15 @@ describe('toActionSheet', () => {
 describe('toActionSources', () => {
   const raise = action([spend('HOPE')]);
   const feature = (name: string, actions?: DomainCardSummary['features'][number]['actions']) =>
-    ({ name, description: '', tags: [], modifiers: [], actions });
+    ({ name, description: 'Invented.', tags: [], modifiers: [], actions });
 
   it('gives each feature with actions its own source', () => {
     const states = [saved({ used: 1 })];
     const book = card({ features: [feature('Raise', [raise]), feature('Lore', []), feature('Older')], actionStates: states, tokens: 2 });
 
-    expect(toActionSources(book)).toEqual([{ cardId: 7, name: 'Raise', actions: [raise], states, tokens: 2 }]);
+    expect(toActionSources(book)).toEqual([
+      { cardId: 7, name: 'Raise', description: 'Invented.', actions: [raise], states, tokens: 2 },
+    ]);
   });
 
   it('remembers the number last entered for each feature', () => {
@@ -120,6 +122,8 @@ describe('toActionSources', () => {
 
   it('falls back to the card name, no state and no tokens', () => {
     expect(toActionSources(card({ features: [feature('', [raise])] })))
-      .toEqual([{ cardId: 7, name: 'Lantern Wall', actions: [raise], states: [], tokens: 0 }]);
+      .toEqual([
+        { cardId: 7, name: 'Lantern Wall', description: 'Invented.', actions: [raise], states: [], tokens: 0 },
+      ]);
   });
 });

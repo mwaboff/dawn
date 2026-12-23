@@ -15,17 +15,19 @@ import { ActionPress, PressChoice } from '../../models/card-action.model';
 import { openQuestion } from '../../utils/actions/action-press.utils';
 import { amountWording } from '../../utils/actions/action-text.utils';
 import { AmountPicker } from '../amount-picker/amount-picker';
+import { BenefitPicker } from '../benefit-picker/benefit-picker';
 
 /** Longer than the gap in a double press, and too short to have read the question. */
 const DOUBLE_PRESS_MS = 400;
 
 /**
- * Asks what a press still needs before it can be carried out: how many, which weapon, or whether a
- * Hit Point may be marked. Render it beside the cards, for the reason `AmountPicker` gives.
+ * Asks what a press still needs before it can be carried out: which benefits, how many, which
+ * weapon, or whether a Hit Point may be marked. Render it beside the cards, for the reason
+ * `AmountPicker` gives.
  */
 @Component({
   selector: 'app-press-question',
-  imports: [AmountPicker, ConfirmDialog, ModalShell],
+  imports: [AmountPicker, BenefitPicker, ConfirmDialog, ModalShell],
   templateUrl: './press-question.html',
   styleUrl: './press-question.css',
   changeDetection: ChangeDetectionStrategy.OnPush,

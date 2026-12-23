@@ -36,6 +36,7 @@ export function toActionSheet(
     ...rollBonuses(bonuses),
     loadoutDomains: domainsOf(view.equippedDomainCards),
     vaultDomains: domainsOf(view.vaultDomainCards),
+    experiences: view.experiences,
   };
 }
 
@@ -68,9 +69,10 @@ export function sourceKey({ actions }: Pick<ActionSource, 'actions'>): number {
 
 /** One source per feature that has actions, because each has its own name and text. */
 export function toActionSources(card: DomainCardSummary, lastAmounts: LastAmounts = {}): ActionSource[] {
-  return card.features.flatMap(({ name, actions = [] }) => actions.length === 0 ? [] : [{
+  return card.features.flatMap(({ name, description, actions = [] }) => actions.length === 0 ? [] : [{
     cardId: card.id,
     name: name || card.name,
+    description,
     actions,
     states: card.actionStates ?? [],
     tokens: card.tokens ?? 0,

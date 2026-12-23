@@ -23,10 +23,12 @@ import {
   leastAmount,
 } from './action-steps.utils';
 import { savedState, stateUpdate, tokensUpdate } from './action-state.utils';
+import { benefitsUpdate } from './one-time-choice.utils';
 import { PoolLevels, levelsOf, pay, restore } from './pool.utils';
 
 /** What to ask before the press is carried out, or null when everything is answered. */
 export function openQuestion({ button, choice }: ActionPress): PressQuestion | null {
+  if (button.benefits && !choice.benefits) return 'benefits';
   if (button.question && choice.amount === undefined) return 'amount';
   if (choice.trait === undefined && new Set(button.attackTraits.map(({ trait }) => trait)).size > 1) return 'attack';
   if (button.needsHitPoint && !choice.hitPointAllowed) return 'hitPoint';
@@ -120,6 +122,8 @@ export function pressUpdate(
   sheet: ActionSheet,
   choice: PressChoice = {},
 ): SheetUpdate {
+  if (choice.benefits) return benefitsUpdate(button.action, source, choice.benefits);
+
   const before = levelsOf(source, sheet);
   const after = button.steps.filter(isResourceStep).reduce((levels, step) => {
     const amount = amountOf(step, button, source, sheet, choice);
