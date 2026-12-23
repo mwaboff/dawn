@@ -75,7 +75,7 @@ export function choiceButtonText(action: FeatureActionResponse, { picks, chosen 
 }
 
 /** What the player picked, such as "+1 Stress slot, +3 to Sailor", or null while the choice is open. */
-export function chosenText(action: FeatureActionResponse, { chosen, experiences }: BenefitQuestion): string | null {
+export function chosenBenefitsText(action: FeatureActionResponse, { chosen, experiences }: BenefitQuestion): string | null {
   const raised = experiences.filter(({ id }) => chosen.experienceIds.includes(id)).map(({ description }) => description);
   const missing = missingExperiences(action, chosen);
   if (missing > 0) raised.push(experiencesText(missing, raised.length > 0 ? ' more' : ''));
