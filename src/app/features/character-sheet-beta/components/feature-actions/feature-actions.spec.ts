@@ -274,6 +274,13 @@ describe('FeatureActions', () => {
 
     const surge = action([modify({ target: 'EVASION', operation: 'ADD', value: 1 })], { actionType: 'TOGGLE', usesMax: 1 });
 
+    it('is named after its action, or after the feature when that has no label', () => {
+      draw([effect, action([spend('HOPE')], { id: 42, label: 'Riding', actionType: 'TOGGLE' })]);
+
+      const switches = Array.from<HTMLElement>(fixture.nativeElement.querySelectorAll('[role=switch]'));
+      expect(switches.map(element => element.getAttribute('aria-label'))).toEqual(['Lantern Wall', 'Riding']);
+    });
+
     it('can be switched off after its only use is spent', () => {
       draw(surge, { card: { states: [saved({ used: 1, active: true })] } });
 

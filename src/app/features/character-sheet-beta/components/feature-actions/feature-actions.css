@@ -48,7 +48,9 @@
 .feature-actions__switch[aria-checked='true'] { color: var(--color-control-text); }
 /* As wide as "Off", so nothing beside the switch moves when it is flipped. */
 .feature-actions__state { min-width: 1.6em; text-align: left; }
-.feature-actions__switch[aria-disabled='true'] { opacity: .5; cursor: not-allowed; }
+.feature-actions__switch[aria-disabled='true'] { cursor: not-allowed; }
+/* The word stays readable, because it says that the effect is off. */
+.feature-actions__switch[aria-disabled='true'] .feature-actions__track { opacity: .5; }
 
 .feature-actions__track {
   position: relative;
