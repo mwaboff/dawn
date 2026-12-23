@@ -5,6 +5,7 @@ import { provideHttpClientTesting, HttpTestingController } from '@angular/common
 import { routes } from './app.routes';
 import { authSessionGuard } from './core/guards/auth-session.guard';
 import { classicSheetGuard } from './core/guards/sheet-layout.guard';
+import { unsavedChangesGuard } from './core/guards/unsaved-changes.guard';
 
 describe('App Routes', () => {
   beforeEach(() => {
@@ -63,6 +64,12 @@ describe('App Routes', () => {
     expect(newIdx).toBeGreaterThanOrEqual(0);
     expect(editIdx).toBeGreaterThanOrEqual(0);
     expect(newIdx).toBeLessThan(editIdx);
+  });
+
+  it.each(['encounters/new', 'encounters/:id/edit'])('should ask before leaving %s with unsaved changes', path => {
+    const guardedRoute = routes.find(r => r.path === '' && r.canActivateChild);
+    const builder = guardedRoute?.children?.find(r => r.path === path);
+    expect(builder?.canDeactivate).toContain(unsavedChangesGuard);
   });
 
   it('should have preferences route as child', () => {

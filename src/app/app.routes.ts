@@ -1,6 +1,7 @@
 import { Routes } from '@angular/router';
 import { authSessionGuard } from './core/guards/auth-session.guard';
 import { adminGuard } from './core/guards/admin.guard';
+import { unsavedChangesGuard } from './core/guards/unsaved-changes.guard';
 import { classicSheetGuard } from './core/guards/sheet-layout.guard';
 
 export const routes: Routes = [
@@ -29,12 +30,14 @@ export const routes: Routes = [
         // so 'encounters/:id/edit' declared first would swallow '/encounters/new' as id="new".
         path: 'encounters/new',
         loadComponent: () => import('./features/encounters/encounter-builder/encounter-builder').then(m => m.EncounterBuilder),
-        title: 'Build an Encounter'
+        title: 'Build an Encounter',
+        canDeactivate: [unsavedChangesGuard],
       },
       {
         path: 'encounters/:id/edit',
         loadComponent: () => import('./features/encounters/encounter-builder/encounter-builder').then(m => m.EncounterBuilder),
-        title: 'Edit Encounter'
+        title: 'Edit Encounter',
+        canDeactivate: [unsavedChangesGuard],
       },
       {
         path: 'encounters/:id/run',

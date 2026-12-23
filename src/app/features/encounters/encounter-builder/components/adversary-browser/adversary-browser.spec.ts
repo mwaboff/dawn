@@ -5,10 +5,10 @@ import { vi } from 'vitest';
 
 import { AdversaryBrowser } from './adversary-browser';
 import { AdversaryCard } from '../../../../../shared/components/adversary-card/adversary-card';
-import { AdversaryService } from '../../../../../shared/services/adversary.service';
+import { AdversaryService, PaginatedAdversaries } from '../../../../../shared/services/adversary.service';
 import { AdversaryData } from '../../../../../shared/components/adversary-card/adversary-card.model';
 import { PreferencesService } from '../../../../../core/services/preferences.service';
-import { of, throwError } from 'rxjs';
+import { Subject, of, throwError } from 'rxjs';
 import { storeSheetLayout } from '../../../../../shared/testing/sheet-layout.stub';
 
 function buildAdversary(overrides: Partial<AdversaryData> = {}): AdversaryData {
@@ -20,7 +20,15 @@ describe('AdversaryBrowser', () => {
   let component: AdversaryBrowser;
   let adversaryService: AdversaryService;
 
+  /** Renders, lets the filters settle long enough to be requested, and renders the answer. */
+  function render(): void {
+    fixture.detectChanges();
+    vi.advanceTimersByTime(250);
+    fixture.detectChanges();
+  }
+
   beforeEach(() => {
+    vi.useFakeTimers();
     storeSheetLayout('classic');
     TestBed.configureTestingModule({
       imports: [AdversaryBrowser],
@@ -36,6 +44,7 @@ describe('AdversaryBrowser', () => {
     // PreferencesService persists sheetLayout to localStorage, which jsdom keeps across tests in
     // this file -- without this, a 'beta' test bleeds into the next test's default PreferencesService.
     localStorage.clear();
+    vi.useRealTimers();
   });
 
   it('loads adversaries on init', () => {
@@ -43,7 +52,7 @@ describe('AdversaryBrowser', () => {
       of({ adversaries: [buildAdversary()], currentPage: 0, totalPages: 1, totalElements: 1 }),
     );
 
-    fixture.detectChanges();
+    render();
 
     expect(spy).toHaveBeenCalled();
     expect(component.adversaries()).toHaveLength(1);
@@ -53,7 +62,7 @@ describe('AdversaryBrowser', () => {
   it('sets error and clears loading when the request fails', () => {
     vi.spyOn(adversaryService, 'getAdversaries').mockReturnValue(throwError(() => new Error('boom')));
 
-    fixture.detectChanges();
+    render();
 
     expect(component.error()).toBe(true);
     expect(component.loading()).toBe(false);
@@ -64,7 +73,7 @@ describe('AdversaryBrowser', () => {
       of({ adversaries: [buildAdversary({ name: 'Orc Warrior' })], currentPage: 0, totalPages: 1, totalElements: 1 }),
     );
 
-    fixture.detectChanges();
+    render();
 
     const addBtn = fixture.nativeElement.querySelector('.browser__add-btn');
     expect(addBtn.getAttribute('aria-label')).toBe('Add Orc Warrior to the encounter');
@@ -78,7 +87,7 @@ describe('AdversaryBrowser', () => {
     const emitted: AdversaryData[] = [];
     component.adversaryAdded.subscribe(a => emitted.push(a));
 
-    fixture.detectChanges();
+    render();
     fixture.nativeElement.querySelector('.browser__add-btn').click();
 
     expect(emitted).toEqual([adversary]);
@@ -88,10 +97,11 @@ describe('AdversaryBrowser', () => {
     const spy = vi.spyOn(adversaryService, 'getAdversaries').mockReturnValue(
       of({ adversaries: [], currentPage: 0, totalPages: 0, totalElements: 0 }),
     );
-    fixture.detectChanges();
+    render();
     component.page.set(2);
 
     component.toggleTier(2);
+    render();
 
     expect(component.isTierSelected(2)).toBe(true);
     expect(component.page()).toBe(0);
@@ -102,10 +112,11 @@ describe('AdversaryBrowser', () => {
     vi.spyOn(adversaryService, 'getAdversaries').mockReturnValue(
       of({ adversaries: [], currentPage: 0, totalPages: 0, totalElements: 0 }),
     );
-    fixture.detectChanges();
+    render();
 
     component.toggleTier(3);
     component.toggleTier(3);
+    render();
 
     expect(component.isTierSelected(3)).toBe(false);
   });
@@ -114,10 +125,11 @@ describe('AdversaryBrowser', () => {
     const spy = vi.spyOn(adversaryService, 'getAdversaries').mockReturnValue(
       of({ adversaries: [], currentPage: 0, totalPages: 0, totalElements: 0 }),
     );
-    fixture.detectChanges();
+    render();
 
     component.toggleTier(1);
     component.toggleTier(2);
+    render();
 
     expect(spy).toHaveBeenLastCalledWith(expect.objectContaining({ tier: [1, 2] }));
   });
@@ -126,9 +138,10 @@ describe('AdversaryBrowser', () => {
     const spy = vi.spyOn(adversaryService, 'getAdversaries').mockReturnValue(
       of({ adversaries: [], currentPage: 0, totalPages: 0, totalElements: 0 }),
     );
-    fixture.detectChanges();
+    render();
 
     component.onTypeChange({ target: { value: 'SOLO' } } as unknown as Event);
+    render();
 
     expect(spy).toHaveBeenLastCalledWith(expect.objectContaining({ adversaryType: 'SOLO' }));
   });
@@ -138,7 +151,7 @@ describe('AdversaryBrowser', () => {
       of({ adversaries: [], currentPage: 0, totalPages: 0, totalElements: 0 }),
     );
 
-    fixture.detectChanges();
+    render();
 
     expect(fixture.nativeElement.querySelector('.browser__empty')).toBeTruthy();
   });
@@ -147,9 +160,10 @@ describe('AdversaryBrowser', () => {
     const spy = vi.spyOn(adversaryService, 'getAdversaries').mockReturnValue(
       of({ adversaries: [buildAdversary()], currentPage: 0, totalPages: 3, totalElements: 30 }),
     );
-    fixture.detectChanges();
+    render();
 
     component.onPageChange(1);
+    render();
 
     expect(spy).toHaveBeenLastCalledWith(expect.objectContaining({ page: 1 }));
   });
@@ -158,7 +172,7 @@ describe('AdversaryBrowser', () => {
     vi.spyOn(adversaryService, 'getAdversaries').mockReturnValue(
       of({ adversaries: [], currentPage: 0, totalPages: 0, totalElements: 0 }),
     );
-    fixture.detectChanges();
+    render();
 
     expect(fixture.nativeElement.querySelector('.browser__type-select').classList.contains('form-select')).toBe(true);
   });
@@ -167,31 +181,73 @@ describe('AdversaryBrowser', () => {
     vi.spyOn(adversaryService, 'getAdversaries').mockReturnValue(
       of({ adversaries: [buildAdversary()], currentPage: 0, totalPages: 1, totalElements: 1 }),
     );
-    fixture.detectChanges();
+    render();
 
     const card = fixture.debugElement.query(sel => sel.componentInstance instanceof AdversaryCard).componentInstance as AdversaryCard;
     expect(card.collapsible()).toBe(true);
   });
 
+  describe('name search', () => {
+    const page = (name: string) =>
+      of({ adversaries: [buildAdversary({ name })], currentPage: 0, totalPages: 1, totalElements: 1 });
+
+    function search(term: string): void {
+      const box: HTMLInputElement = fixture.nativeElement.querySelector('input[type="search"]');
+      box.value = term;
+      box.dispatchEvent(new Event('input'));
+    }
+
+    it('asks the server for the name once typing pauses, from the first page', () => {
+      const spy = vi.spyOn(adversaryService, 'getAdversaries').mockReturnValue(page('Orc'));
+      render();
+      component.page.set(2);
+
+      search('or');
+      fixture.detectChanges();
+      search('orc ');
+      render();
+
+      expect(spy).toHaveBeenCalledTimes(2);
+      expect(spy).toHaveBeenLastCalledWith(expect.objectContaining({ name: 'orc', page: 0 }));
+    });
+
+    it('drops the older request, so a slow answer cannot overwrite a newer one', () => {
+      const older = new Subject<PaginatedAdversaries>();
+      const spy = vi.spyOn(adversaryService, 'getAdversaries').mockReturnValue(older);
+      render();
+      spy.mockReturnValue(page('Newer'));
+
+      component.toggleTier(3);
+      render();
+
+      expect(older.observed).toBe(false);
+      expect(component.adversaries().map(a => a.name)).toEqual(['Newer']);
+    });
+
+    it('loads again after a failed request', () => {
+      const spy = vi.spyOn(adversaryService, 'getAdversaries').mockReturnValue(throwError(() => new Error('boom')));
+      render();
+      spy.mockReturnValue(page('Orc'));
+
+      search('orc');
+      render();
+
+      expect(component.error()).toBe(false);
+      expect(component.adversaries()).toHaveLength(1);
+    });
+  });
+
   describe('Add feedback', () => {
-    beforeEach(() => {
-      vi.useFakeTimers();
-    });
-
-    afterEach(() => {
-      vi.useRealTimers();
-    });
-
     it('flips the Add button to a checkmark after it is clicked', () => {
       const adversary = buildAdversary({ name: 'Orc Warrior' });
       vi.spyOn(adversaryService, 'getAdversaries').mockReturnValue(
         of({ adversaries: [adversary], currentPage: 0, totalPages: 1, totalElements: 1 }),
       );
-      fixture.detectChanges();
+      render();
 
       const addBtn: HTMLButtonElement = fixture.nativeElement.querySelector('.browser__add-btn');
       addBtn.click();
-      fixture.detectChanges();
+      render();
 
       expect(addBtn.classList.contains('browser__add-btn--added')).toBe(true);
     });
@@ -201,12 +257,12 @@ describe('AdversaryBrowser', () => {
       vi.spyOn(adversaryService, 'getAdversaries').mockReturnValue(
         of({ adversaries: [adversary], currentPage: 0, totalPages: 1, totalElements: 1 }),
       );
-      fixture.detectChanges();
+      render();
 
       const addBtn: HTMLButtonElement = fixture.nativeElement.querySelector('.browser__add-btn');
       addBtn.click();
       vi.advanceTimersByTime(1200);
-      fixture.detectChanges();
+      render();
 
       expect(addBtn.classList.contains('browser__add-btn--added')).toBe(false);
     });
@@ -218,7 +274,7 @@ describe('AdversaryBrowser', () => {
         of({ adversaries: [buildAdversary()], currentPage: 0, totalPages: 1, totalElements: 1 }),
       );
 
-      fixture.detectChanges();
+      render();
 
       expect(fixture.nativeElement.querySelector('app-adversary-card')).toBeTruthy();
       expect(fixture.nativeElement.querySelector('app-entity-card')).toBeNull();
@@ -230,7 +286,7 @@ describe('AdversaryBrowser', () => {
         of({ adversaries: [buildAdversary({ name: 'Orc Warrior' })], currentPage: 0, totalPages: 1, totalElements: 1 }),
       );
 
-      fixture.detectChanges();
+      render();
 
       const card = fixture.nativeElement.querySelector('app-entity-card');
       expect(card).toBeTruthy();
@@ -247,7 +303,7 @@ describe('AdversaryBrowser', () => {
       const emitted: AdversaryData[] = [];
       component.adversaryAdded.subscribe(a => emitted.push(a));
 
-      fixture.detectChanges();
+      render();
       const addBtn: HTMLButtonElement = fixture.nativeElement.querySelector('.browser__add-btn');
       addBtn.click();
 
