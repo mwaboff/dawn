@@ -6,6 +6,7 @@ import { vi } from 'vitest';
 import { of, throwError } from 'rxjs';
 import { Navbar } from './navbar';
 import { AuthService } from '../../core/services/auth.service';
+import { CampaignResponse } from '../../shared/models/campaign-api.model';
 
 describe('Navbar', () => {
   let component: Navbar;
@@ -195,21 +196,164 @@ describe('Navbar', () => {
     });
   });
 
-  describe('GM Screen link', () => {
-    it('should render GM Screen link when logged in', () => {
-      vi.spyOn(authService, 'isLoggedIn').mockReturnValue(true);
-      fixture.detectChanges();
-      const compiled = fixture.nativeElement as HTMLElement;
-      const links = compiled.querySelectorAll('a[routerLink="/gm-screen"]');
-      expect(links.length).toBeGreaterThan(0);
+  describe('GM Screen', () => {
+    const userId = 7;
+    let navigate: ReturnType<typeof vi.spyOn>;
+
+    beforeEach(() => {
+      navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
     });
 
-    it('should render GM Screen link when logged out', () => {
+    function signIn(): void {
+      vi.spyOn(authService, 'isLoggedIn').mockReturnValue(true);
+      vi.spyOn(authService, 'user').mockReturnValue({ id: userId, username: 'gm' } as never);
+      fixture.detectChanges();
+    }
+
+    function campaign(id: number, extra: Partial<CampaignResponse> = {}): CampaignResponse {
+      return { id, name: `Campaign ${id}`, gameMasterIds: [userId], isEnded: false, ...extra } as CampaignResponse;
+    }
+
+    function el(): HTMLElement {
+      return fixture.nativeElement as HTMLElement;
+    }
+
+    function gmButton(): HTMLButtonElement {
+      return el().querySelector('.nav-links .nav-gm button')!;
+    }
+
+    function requestCampaigns() {
+      return httpMock.expectOne(r => r.url.endsWith('/dh/campaigns/mine'));
+    }
+
+    function choose(campaigns: CampaignResponse[]): void {
+      gmButton().click();
+      requestCampaigns().flush({ content: campaigns });
+      fixture.detectChanges();
+    }
+
+    function listed(): string[] {
+      return Array.from(el().querySelectorAll('.nav-links .nav-gm a'), a => a.getAttribute('href')!);
+    }
+
+    it('is a plain link to the reference when signed out', () => {
       vi.spyOn(authService, 'isLoggedIn').mockReturnValue(false);
       fixture.detectChanges();
-      const compiled = fixture.nativeElement as HTMLElement;
-      const links = compiled.querySelectorAll('a[routerLink="/gm-screen"]');
-      expect(links.length).toBeGreaterThan(0);
+
+      expect(el().querySelector('.nav-links a[href="/gm-screen"]')).toBeTruthy();
+    });
+
+    it('asks for nothing until it is used', () => {
+      signIn();
+
+      httpMock.expectNone(r => r.url.endsWith('/dh/campaigns/mine'));
+    });
+
+    it('opens the screen of the one campaign the user runs', () => {
+      signIn();
+
+      choose([campaign(1, { gameMasterIds: [99] }), campaign(2), campaign(3, { isEnded: true })]);
+
+      expect(navigate).toHaveBeenCalledWith(['/campaign', 2, 'gm-screen']);
+    });
+
+    it('opens the reference for a user who runs no campaign', () => {
+      signIn();
+
+      choose([campaign(1, { gameMasterIds: [99] })]);
+
+      expect(navigate).toHaveBeenCalledWith(['/gm-screen']);
+    });
+
+    it('lists the campaigns of a user who runs several', () => {
+      signIn();
+
+      choose([campaign(1), campaign(2), campaign(3, { gameMasterIds: [99] })]);
+
+      expect(listed()).toEqual(['/campaign/1/gm-screen', '/campaign/2/gm-screen']);
+      expect(navigate).not.toHaveBeenCalled();
+    });
+
+    it('closes the list on a second click', () => {
+      signIn();
+      choose([campaign(1), campaign(2)]);
+
+      gmButton().click();
+      fixture.detectChanges();
+
+      expect(listed()).toEqual([]);
+    });
+
+    it('closes the list on Escape and returns focus to the button', () => {
+      signIn();
+      choose([campaign(1), campaign(2)]);
+
+      component.onKeydown(new KeyboardEvent('keydown', { key: 'Escape' }));
+      fixture.detectChanges();
+
+      expect(listed()).toEqual([]);
+      expect(document.activeElement).toBe(gmButton());
+    });
+
+    it('says so and offers the reference when the campaigns cannot be loaded', () => {
+      signIn();
+
+      gmButton().click();
+      requestCampaigns().flush(null, { status: 500, statusText: 'Server Error' });
+      fixture.detectChanges();
+
+      expect(el().querySelector('[role="alert"]')?.textContent).toContain('didn\'t load');
+      expect(listed()).toEqual(['/gm-screen']);
+    });
+
+    it('drops a request still on its way when the user clicks elsewhere', () => {
+      signIn();
+      gmButton().click();
+
+      el().querySelector<HTMLElement>('.nav-logo')!.addEventListener('click', e => e.preventDefault());
+      el().querySelector<HTMLElement>('.nav-logo')!.click();
+
+      expect(requestCampaigns().cancelled).toBe(true);
+    });
+
+    it('lists the campaigns inside the phone menu, which stays open', () => {
+      signIn();
+      component.toggleMobileMenu();
+      fixture.detectChanges();
+
+      el().querySelector<HTMLButtonElement>('.nav-mobile-menu .nav-gm button')!.click();
+      requestCampaigns().flush({ content: [campaign(1), campaign(2)] });
+      fixture.detectChanges();
+
+      expect(el().querySelectorAll('.nav-mobile-menu .nav-gm a').length).toBe(2);
+    });
+
+    it('closes the phone menu when the user moves to another page', async () => {
+      router.resetConfig([{ path: 'elsewhere', children: [] }]);
+      signIn();
+      component.toggleMobileMenu();
+
+      await router.navigateByUrl('/elsewhere');
+
+      expect(component.isMobileMenuOpen()).toBe(false);
+    });
+  });
+
+  describe('Encounters link', () => {
+    it('is shown when signed in, on both menus', () => {
+      vi.spyOn(authService, 'isLoggedIn').mockReturnValue(true);
+      fixture.detectChanges();
+      component.isMobileMenuOpen.set(true);
+      fixture.detectChanges();
+
+      expect(fixture.nativeElement.querySelectorAll('a[href="/encounters"]').length).toBe(2);
+    });
+
+    it('is not shown when signed out', () => {
+      vi.spyOn(authService, 'isLoggedIn').mockReturnValue(false);
+      fixture.detectChanges();
+
+      expect(fixture.nativeElement.querySelector('a[href="/encounters"]')).toBeNull();
     });
   });
 

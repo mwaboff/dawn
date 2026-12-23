@@ -37,9 +37,9 @@ export const COMBAT_PANELS: readonly GmPanelDef[] = [
         {
           kind: 'text',
           paragraphs: [
-            'On a successful weapon attack, roll a number of damage dice equal to your Proficiency, add their values together, then add any modifiers to determine the result. For example, a 2d4+2 weapon at Proficiency 2 rolls 4d4+2.',
+            'On a successful weapon attack, roll a number of damage dice equal to your Proficiency, add their values together, then add any modifiers to determine the result. For example, a d6+3 weapon at Proficiency 2 rolls 2d6+3.',
             'If the attack roll critically succeeds, start with the highest possible value the damage dice can roll, and then make a damage roll as usual, adding it to that value.',
-            'Adversaries deal damage equal to their stat block.',
+            'Adversaries roll the damage in their stat block. On a natural 20 attack, they add the highest possible dice result to a normal damage roll.',
           ],
         },
         {
@@ -71,7 +71,7 @@ export const COMBAT_PANELS: readonly GmPanelDef[] = [
     colSpan: 1,
     defaultOrder: 100,
     defaultCollapsed: true,
-    keywords: ['evasion', 'attack modifier', 'unarmed', 'throwing', 'spellcast trait', 'd20', 'duality dice'],
+    keywords: ['evasion', 'attack modifier', 'unarmed', 'throwing', 'spellcast trait', 'd20', 'duality dice', 'nat 20'],
     body: {
       kind: 'static',
       blocks: [
@@ -81,7 +81,7 @@ export const COMBAT_PANELS: readonly GmPanelDef[] = [
             {
               key: 'Adversary attacks',
               value:
-                'Roll a d20 and add the adversary’s attack modifier. The attack hits if the result is equal to or greater than the target’s Evasion.',
+                'Roll a d20 and add the adversary’s attack modifier. The attack hits if the result is equal to or greater than the target’s Evasion. A natural 20 always succeeds and deals extra damage.',
             },
             {
               key: 'PC attacks',

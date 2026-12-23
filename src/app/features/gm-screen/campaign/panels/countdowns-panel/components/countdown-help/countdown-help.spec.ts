@@ -70,6 +70,13 @@ describe('CountdownHelp', () => {
     expect(text()).toContain('Running a chase');
   });
 
+  it('starts the pursuers full, whichever side the party is on', () => {
+    open();
+    const prose = text().replace(/\s+/g, ' ');
+    expect(prose).toContain("Start the pursuers' at full");
+    expect(prose).toContain('when the party is the one fleeing');
+  });
+
   it('gives the three chase head-start offsets', () => {
     open();
     expect(text()).toContain('1 lower');

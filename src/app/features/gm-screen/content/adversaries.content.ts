@@ -28,7 +28,7 @@ export const ADVERSARY_PANELS: readonly GmPanelDef[] = [
           rows: [
             ['−1', 'For a less difficult or shorter fight'],
             ['−2', 'If you use 2 or more Solo adversaries'],
-            ['−2', "If you add +1d4 to all adversaries' damage"],
+            ['−2', "If you add +1d4 (or a flat +2) to all adversaries' damage rolls"],
             ['+1', 'If you use an adversary from a lower tier'],
             ['+1', "If you don't use Bruisers, Hordes, Leaders, or Solos"],
             ['+2', 'For a more dangerous or longer fight'],

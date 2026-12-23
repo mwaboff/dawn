@@ -1,9 +1,12 @@
 import { Component, ChangeDetectionStrategy, DestroyRef, ElementRef, signal, computed, inject, viewChild, PLATFORM_ID } from '@angular/core';
-import { isPlatformBrowser } from '@angular/common';
-import { Router, RouterLink } from '@angular/router';
+import { NgTemplateOutlet, isPlatformBrowser } from '@angular/common';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { NavigationSkipped, NavigationStart, Router, RouterLink } from '@angular/router';
+import { filter } from 'rxjs';
 import { AuthService } from '../../core/services/auth.service';
-import { ENCOUNTER_NEW_PATH } from '../../features/encounters/encounter-routes';
+import { ENCOUNTERS_LIST_PATH, ENCOUNTER_NEW_PATH } from '../../features/encounters/encounter-routes';
 import { ITEMS_NEW_PATH } from '../../shared/utils/item-routes.utils';
+import { GmScreenMenu } from './gm-screen-menu.service';
 
 /** How far the page scrolls before the bar goes from translucent to nearly solid. */
 const SCROLLED_THRESHOLD_PX = 10;
@@ -13,7 +16,8 @@ const SCROLLED_THRESHOLD_PX = 10;
   templateUrl: './navbar.html',
   styleUrl: './navbar.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink],
+  imports: [RouterLink, NgTemplateOutlet],
+  providers: [GmScreenMenu],
   host: {
     '(document:click)': 'onDocumentClick($event)',
     '(document:keydown)': 'onKeydown($event)'
@@ -25,6 +29,8 @@ export class Navbar {
   private readonly router = inject(Router);
   private readonly isBrowser: boolean;
   readonly authService = inject(AuthService);
+  readonly gmScreen = inject(GmScreenMenu);
+  readonly encountersPath = ENCOUNTERS_LIST_PATH;
 
   /**
    * Whether the page has scrolled past the point where the bar goes opaque.
@@ -45,6 +51,7 @@ export class Navbar {
 
   private readonly createBtnRef = viewChild<ElementRef<HTMLButtonElement>>('createBtn');
   private readonly userBtnRef = viewChild<ElementRef<HTMLButtonElement>>('userBtn');
+  private readonly gmBtnRef = viewChild<ElementRef<HTMLButtonElement>>('gmBtn');
   private readonly burgerBtnRef = viewChild<ElementRef<HTMLButtonElement>>('burgerBtn');
 
   /**
@@ -61,6 +68,12 @@ export class Navbar {
   ];
 
   constructor() {
+    // Skipped is a link to the page already shown, which must close the menus too.
+    this.router.events.pipe(
+      filter(event => event instanceof NavigationStart || event instanceof NavigationSkipped),
+      takeUntilDestroyed(),
+    ).subscribe(() => this.closeMobileMenu());
+
     this.isBrowser = isPlatformBrowser(this.platformId);
     if (this.isBrowser) {
       const handleScroll = () => {
@@ -93,10 +106,12 @@ export class Navbar {
   }
 
   toggleMobileMenu(): void {
+    this.gmScreen.close();
     this.isMobileMenuOpen.update(open => !open);
   }
 
   closeMobileMenu(): void {
+    this.gmScreen.close();
     this.isMobileMenuOpen.set(false);
   }
 
@@ -107,6 +122,9 @@ export class Navbar {
     }
     if (this.isUserMenuOpen() && !target.closest('.nav-user-container')) {
       this.closeUserMenu();
+    }
+    if (!target.closest('.nav-gm')) {
+      this.gmScreen.close();
     }
     if (this.isMobileMenuOpen() && !target.closest('.nav-mobile-menu') && !target.closest('.nav-burger')) {
       this.closeMobileMenu();
@@ -122,6 +140,10 @@ export class Navbar {
     if (this.isUserMenuOpen()) {
       this.closeUserMenu();
       this.userBtnRef()?.nativeElement.focus();
+    }
+    if (this.gmScreen.isOpen() || this.gmScreen.loading()) {
+      this.gmScreen.close();
+      this.gmBtnRef()?.nativeElement.focus();
     }
     if (this.isMobileMenuOpen()) {
       this.closeMobileMenu();

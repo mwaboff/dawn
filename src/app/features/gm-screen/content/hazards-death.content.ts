@@ -38,10 +38,11 @@ export const HAZARDS_DEATH_PANELS: readonly GmPanelDef[] = [
         {
           kind: 'list',
           items: [
-            'Attack rolls have disadvantage',
-            'Hold Breath equal to a countdown (e.g. 1d3)',
-            'Tick the countdown down when a PC takes an action, and again if they roll with failure or Fear',
-            'Mark a Stress for each action taken while out of breath',
+            'Attack rolls have disadvantage, except for creatures at home in the water',
+            'Holding breath: for those who can’t breathe water, start a countdown at 3 or higher',
+            'Tick it down once whenever any PC takes an action underwater',
+            'If an action roll fails or is with Fear, you can use your move to tick it again (twice if both)',
+            'Once it ends, a PC underwater marks a Stress whenever they take an action',
           ],
         },
         {
@@ -56,7 +57,7 @@ export const HAZARDS_DEATH_PANELS: readonly GmPanelDef[] = [
             ['Very Close', '1d10+3'],
             ['Close', '1d20+5'],
             ['Far or Very Far', '1d100+15 or death'],
-            ['Collision', '1d20+5'],
+            ['Collision', '1d20+5 direct'],
           ],
         },
       ],
@@ -88,7 +89,7 @@ export const HAZARDS_DEATH_PANELS: readonly GmPanelDef[] = [
             {
               key: 'Avoid Death',
               value:
-                'The PC drops unconscious. Roll your Hope Die; if its value is equal to or under the PC’s level, they gain a scar — cross out one Hope slot, and when they have no Hope slots left, retire the character. They return to consciousness when they clear Hit Points.',
+                'The PC drops unconscious. Roll your Hope Die; if its value is equal to or under the PC’s level, they gain a scar — cross out one Hope slot, and when they have no Hope slots left, retire the character. They wake when an ally clears at least one of their marked Hit Points, or when the party finishes a long rest.',
             },
             {
               key: 'Risk It All',
