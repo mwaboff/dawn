@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthService } from '../../core/services/auth.service';
 import { CharacterSheetService } from '../../core/services/character-sheet.service';
 import { DiceRollerService } from '../../core/services/dice-roller.service';
+import { PreferencesService } from '../../core/services/preferences.service';
 import { FeatureActionResponse } from '../../shared/models/feature-action-api.model';
 import { CompanionService } from '../../shared/services/companion.service';
 import { TransformationCardService } from '../../shared/services/transformation-card.service';
@@ -108,6 +109,9 @@ describe('CharacterSheetBeta card actions', () => {
     return TestBed.inject(DiceRollerService).history();
   }
 
+  const stat = (label: string) => Array.from(root().querySelectorAll('.shield'))
+    .find(({ textContent }) => textContent?.includes(label))!.querySelector('.shield__value')!.textContent;
+
   it('saves the cost, the use and the effect of a press in one request', () => {
     open([action([spend('HOPE')], { actionType: 'TOGGLE', usesMax: 1 })]);
 
@@ -158,8 +162,6 @@ describe('CharacterSheetBeta card actions', () => {
   });
 
   describe('bonuses', () => {
-    const stat = (label: string) => Array.from(root().querySelectorAll('.shield'))
-      .find(({ textContent }) => textContent?.includes(label))!.querySelector('.shield__value')!.textContent;
     const passive = (target: string, valueSource: 'STRESS_MARKED') =>
       action([modify({ target, operation: 'ADD', valueSource })], { actionType: 'PASSIVE' });
 
@@ -278,6 +280,72 @@ describe('CharacterSheetBeta card actions', () => {
       open([giftChoice], {}, 2);
 
       expect(root().querySelector('app-feature-actions')).toBeNull();
+    });
+  });
+
+  describe('with the card action buttons switched off in the settings', () => {
+    const adds = (target: string, value: number) => modify({ target, operation: 'ADD', value });
+    const showCardActions = (show: boolean) => {
+      TestBed.inject(PreferencesService).setShowCardActions(show);
+      fixture.detectChanges();
+    };
+
+    afterEach(() => localStorage.clear());
+
+    it('shows nothing to press or count on any card, and leaves no gap', () => {
+      open([action([spend('HOPE'), gain('TOKEN')], { actionType: 'TOGGLE', usesMax: 1 })]);
+      expect(root().querySelector('.card-features')).not.toBeNull();
+
+      showCardActions(false);
+
+      expect(root().querySelector('.card-features')).toBeNull();
+    });
+
+    it('doesn’t ask for a choice in the vault', () => {
+      open([giftChoice], { equippedDomainCardIds: [], vaultDomainCardIds: [7] });
+
+      showCardActions(false);
+
+      expect(root().querySelector('.vault-choice')).toBeNull();
+    });
+
+    it('stops counting an effect the player switched on, for stats and for rolls', () => {
+      const effect = action([adds('EVASION', 2), adds('DAMAGE_ROLL', 10)], { actionType: 'TOGGLE' });
+      open([effect], { evasion: 10, featureActionStates: [saved({ active: true })] });
+      expect(stat('Evasion')).toBe('12');
+      expect(component.actionSheet()?.damageBonuses).toHaveLength(1);
+
+      showCardActions(false);
+
+      expect(stat('Evasion')).toBe('10');
+      expect(component.actionSheet()?.damageBonuses).toEqual([]);
+    });
+
+    it('still counts passive bonuses and permanent choices', () => {
+      const always = action([adds('EVASION', 2)], { id: 42, actionType: 'PASSIVE' });
+      open([giftChoice, always], { evasion: 10, featureActionStates: [saved({ chosenOptions: ['calm', 'health'] })] });
+
+      showCardActions(false);
+
+      expect(stat('Evasion')).toBe('12');
+      expect(component.characterSheet()).toMatchObject({ stressMax: { modified: 7 }, hitPointMax: { modified: 7 } });
+    });
+
+    it('saves nothing, and brings back the same effect, uses and tokens when switched on again', () => {
+      open([action([gain('TOKEN'), adds('EVASION', 2)], { actionType: 'TOGGLE', usesMax: 2 })], {
+        evasion: 10,
+        featureActionStates: [saved({ active: true, used: 1 })],
+        cardTokens: [{ cardId: 7, tokens: 3 }],
+      });
+
+      showCardActions(false);
+      showCardActions(true);
+
+      expect(root().querySelector('[role=switch]')?.getAttribute('aria-checked')).toBe('true');
+      expect(root().querySelectorAll('.use-marker__box:checked')).toHaveLength(1);
+      expect(root().querySelector('.token-counter__count')?.textContent).toBe('3');
+      expect(stat('Evasion')).toBe('12');
+      expect(sent).toEqual([]);
     });
   });
 

@@ -165,6 +165,47 @@ describe('Preferences', () => {
     });
   });
 
+  describe('card action buttons', () => {
+    const cardActions = () => el.querySelector<HTMLButtonElement>('[role="switch"]');
+
+    it('is a switch in the Character sheet section, on by default', () => {
+      expect(cardActions()?.closest('fieldset')?.querySelector('legend')?.textContent).toBe('Character sheet');
+      expect(cardActions()?.getAttribute('aria-checked')).toBe('true');
+      expect(cardActions()?.textContent).toContain('On');
+    });
+
+    it('is named by its label and described by the text below it', () => {
+      const textOf = (attribute: string) =>
+        el.querySelector(`#${cardActions()!.getAttribute(attribute)}`)?.textContent?.trim();
+
+      expect(textOf('aria-labelledby')).toBe('Card action buttons');
+      expect(textOf('aria-describedby')).toContain('pauses any effects you switched on');
+    });
+
+    it('switches the preference off and on again', () => {
+      const service = TestBed.inject(PreferencesService);
+
+      cardActions()!.click();
+      fixture.detectChanges();
+      expect(service.showCardActions()).toBe(false);
+      expect(cardActions()!.getAttribute('aria-checked')).toBe('false');
+      expect(cardActions()!.textContent).toContain('Off');
+
+      cardActions()!.click();
+      expect(service.showCardActions()).toBe(true);
+    });
+
+    it('is only shown while Beta is chosen', () => {
+      component.onSheetLayoutChange('classic');
+      fixture.detectChanges();
+      expect(cardActions()).toBeNull();
+
+      component.onSheetLayoutChange('beta');
+      fixture.detectChanges();
+      expect(cardActions()).not.toBeNull();
+    });
+  });
+
   describe('card theme options', () => {
     it('renders default, light, and dark options, with default listed first', () => {
       const values = Array.from(el.querySelectorAll('input[name="cardTheme"]')).map(

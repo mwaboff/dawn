@@ -24,6 +24,7 @@ import { LockIcon } from '../../shared/components/lock-icon/lock-icon';
 import { DiceRoller } from '../../shared/components/dice-roller/dice-roller';
 import { CollapsibleCardGroup } from './components/collapsible-card-group/collapsible-card-group';
 import { DiceRollerService } from '../../core/services/dice-roller.service';
+import { PreferencesService } from '../../core/services/preferences.service';
 import { RollOptionsDirective, RollOption } from '../../shared/components/roll-options/roll-options.directive';
 import { mapToCharacterSheetView } from '../character-sheet/utils/character-sheet-view.mapper';
 import { buildTraitRollRequest } from '../character-sheet/utils/roll-request.utils';
@@ -44,7 +45,7 @@ import { ActionPress, ActionSource, SheetUpdate, TrackChange } from './models/ca
 import { hasControls } from './utils/actions/action-buttons.utils';
 import { openQuestion, pressUpdate, rollRequest } from './utils/actions/action-press.utils';
 import { vaultUpdate } from './utils/actions/action-breaks.utils';
-import { shownValues } from './utils/actions/action-state.utils';
+import { shownValues, withEffectsPaused } from './utils/actions/action-state.utils';
 import { cardBonuses, experienceStats } from './utils/actions/card-bonuses.utils';
 import { hasOpenChoice, withOnlyChoices } from './utils/actions/one-time-choice.utils';
 import { LastAmounts, sourceKey, toActionSheet, toActionSources } from './utils/actions/action-sheet.mapper';
@@ -134,6 +135,9 @@ export class CharacterSheetBeta extends CharacterSheet {
    */
   private readonly diceRoller = inject(DiceRollerService);
 
+  /** When off, cards show nothing to press or count, and effects the player switched on are paused. */
+  readonly showCardActions = inject(PreferencesService).showCardActions;
+
   /** Class cards then their subclass cards, one combined "Class & Subclass" group -- ordering
    * rules and the class-to-subclass linkage live in `orderClassGroupCards`. */
   readonly classGroupCardEntities = computed<EntityCardData[]>(() => {
@@ -169,14 +173,16 @@ export class CharacterSheetBeta extends CharacterSheet {
     return {
       cardId: card.id,
       card: domainCardToEntity(card),
-      controls: sources.filter(source => sheet && hasControls(source, sheet, this.isOwner())),
+      controls: sources.filter(source =>
+        this.showCardActions() && sheet && hasControls(source, sheet, this.isOwner())),
       showNames: card.features.length > 1,
     };
   }
 
   private readonly cardBonuses = computed(() => {
     const raw = this.rawSheet();
-    return raw ? cardBonuses(raw) : [];
+    if (!raw) return [];
+    return cardBonuses(this.showCardActions() ? raw : withEffectsPaused(raw));
   });
   readonly experiences = computed(() => experienceStats(this.characterSheet()?.experiences ?? [], this.cardBonuses()));
 

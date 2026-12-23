@@ -54,6 +54,7 @@ export class PreferencesService {
   // it can't be read back into this signal the same way density/motion are. cardTheme
   // initializes from storage only, same as sheetLayout.
   readonly cardTheme = signal<CardTheme>(this.readStorage()?.cardTheme ?? DEFAULT_CARD_THEME);
+  readonly showCardActions = signal(this.readStorage()?.showCardActions ?? true);
 
   // 'default' resolves to dark: every page that shows the shared cards has a dark background.
   readonly darkCapableCardFace = computed(() => resolveCardFace(this.cardTheme()));
@@ -79,47 +80,28 @@ export class PreferencesService {
 
   setDensity(density: Density): void {
     this.density.set(density);
-    this.persist({
-      density,
-      motion: this.motion(),
-      sheetLayout: this.sheetLayout(),
-      sheetLayoutChosen: this.sheetLayoutChosen,
-      cardTheme: this.cardTheme(),
-    });
+    this.persist();
   }
 
   setMotion(motion: MotionPreference): void {
     this.motion.set(motion);
-    this.persist({
-      density: this.density(),
-      motion,
-      sheetLayout: this.sheetLayout(),
-      sheetLayoutChosen: this.sheetLayoutChosen,
-      cardTheme: this.cardTheme(),
-    });
+    this.persist();
   }
 
   setSheetLayout(sheetLayout: SheetLayout): void {
     this.sheetLayout.set(sheetLayout);
     this.sheetLayoutChosen = true;
-    this.persist({
-      density: this.density(),
-      motion: this.motion(),
-      sheetLayout,
-      sheetLayoutChosen: true,
-      cardTheme: this.cardTheme(),
-    });
+    this.persist();
   }
 
   setCardTheme(cardTheme: CardTheme): void {
     this.cardTheme.set(cardTheme);
-    this.persist({
-      density: this.density(),
-      motion: this.motion(),
-      sheetLayout: this.sheetLayout(),
-      sheetLayoutChosen: this.sheetLayoutChosen,
-      cardTheme,
-    });
+    this.persist();
+  }
+
+  setShowCardActions(show: boolean): void {
+    this.showCardActions.set(show);
+    this.persist();
   }
 
   private initialDensity(): Density {
@@ -157,14 +139,23 @@ export class PreferencesService {
         sheetLayout: resolveStoredSheetLayout(candidate),
         sheetLayoutChosen: isSheetLayoutChosen(candidate),
         cardTheme: isCardTheme(candidate.cardTheme) ? candidate.cardTheme : DEFAULT_CARD_THEME,
+        showCardActions: candidate.showCardActions !== false,
       };
     } catch {
       return null;
     }
   }
 
-  private persist(prefs: UserPreferences): void {
+  private persist(): void {
     if (!this.isBrowser) return;
+    const prefs: UserPreferences = {
+      density: this.density(),
+      motion: this.motion(),
+      sheetLayout: this.sheetLayout(),
+      sheetLayoutChosen: this.sheetLayoutChosen,
+      cardTheme: this.cardTheme(),
+      showCardActions: this.showCardActions(),
+    };
     try {
       localStorage.setItem(PREFERENCES_STORAGE_KEY, JSON.stringify(prefs));
     } catch {
