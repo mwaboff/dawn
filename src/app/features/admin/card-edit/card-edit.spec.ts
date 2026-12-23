@@ -740,6 +740,64 @@ describe('CardEdit — schema-driven orchestrator', () => {
     });
   });
 
+  describe('when the server refuses a feature', () => {
+    const REFUSED = 'featureType must stay DOMAIN while the feature has actions; remove its actions first';
+    const FEATURE = {
+      id: 70, name: 'Lantern', description: 'It glows.', featureType: 'DOMAIN', expansionId: 1,
+      costTagIds: [], modifierIds: [], costTags: [], modifiers: [],
+    };
+    const el = () => fixture.nativeElement as HTMLElement;
+
+    /** Changes the type, closes the feature and saves. */
+    async function saveRefused(fieldErrors: Record<string, string>) {
+      await setup('domainCard', { ...DOMAIN_CARD_RAW, features: [FEATURE] });
+      const service = TestBed.inject(FeatureEditService);
+      vi.spyOn(service, 'getActions').mockReturnValue(of([]));
+      vi.spyOn(service, 'updateFeature').mockReturnValue(throwError(() => ({ status: 400, error: { fieldErrors } })));
+      const header = el().querySelector<HTMLButtonElement>('.feature-header')!;
+      header.click();
+      fixture.detectChanges();
+      const type = el().querySelector<HTMLSelectElement>('#ft-70')!;
+      type.value = 'CLASS';
+      type.dispatchEvent(new Event('change'));
+      header.click();
+      fixture.detectChanges();
+      component.onSave();
+      fixture.detectChanges();
+    }
+
+    it('opens the feature and shows the reason beside its type', async () => {
+      await saveRefused({ featureType: REFUSED });
+      const type = el().querySelector<HTMLSelectElement>('#ft-70')!;
+      expect(type.closest('.form-group')!.querySelector('.field-error')!.textContent).toBe(REFUSED);
+      expect(type.getAttribute('aria-invalid')).toBe('true');
+      expect(type.getAttribute('aria-describedby')).toBe('ft-error-70');
+      expect(type.value).toBe('CLASS');
+      expect(component.error()).toBe('Not saved. See the marked feature below.');
+      expect(component.hasPendingChanges()).toBe(true);
+    });
+
+    it('drops the reason once the type changes again', async () => {
+      await saveRefused({ featureType: REFUSED });
+      const type = el().querySelector<HTMLSelectElement>('#ft-70')!;
+      type.value = 'DOMAIN';
+      type.dispatchEvent(new Event('change'));
+      fixture.detectChanges();
+      expect(el().querySelector('.feature-body .field-error')).toBeNull();
+    });
+
+    it('does not blame the card for a field of the feature', async () => {
+      await saveRefused({ name: 'name is too long' });
+      expect(component.cardForm.get('name')!.errors).toBeNull();
+      expect(el().querySelector('#fn-70')!.closest('.form-group')!.textContent).toContain('name is too long');
+    });
+
+    it('still says in the toolbar what no field can show', async () => {
+      await saveRefused({ expansionId: 'unknown' });
+      expect(component.error()).toBe('expansionId: unknown');
+    });
+  });
+
   describe('leaving with unsaved changes', () => {
     async function setupChanged() {
       await setup();

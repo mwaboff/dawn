@@ -47,19 +47,34 @@
               <form [formGroup]="feature.form">
                 <div class="form-group">
                   <label class="form-label" [attr.for]="'fn-' + (feature.isNew ? 'draft-' + i : feature.id)">Name</label>
-                  <input [id]="'fn-' + (feature.isNew ? 'draft-' + i : feature.id)" type="text" class="form-input" formControlName="name" />
+                  <input [id]="'fn-' + (feature.isNew ? 'draft-' + i : feature.id)" type="text" class="form-input" formControlName="name"
+                    [attr.aria-invalid]="serverError(feature, 'name') ? true : null"
+                    [attr.aria-describedby]="serverError(feature, 'name') ? 'fn-error-' + feature.id : null" />
+                  @if (serverError(feature, 'name'); as error) {
+                    <span class="field-error" [id]="'fn-error-' + feature.id">{{ error }}</span>
+                  }
                 </div>
                 <div class="form-group">
                   <label class="form-label" [attr.for]="'fd-' + (feature.isNew ? 'draft-' + i : feature.id)">Description</label>
-                  <textarea [id]="'fd-' + (feature.isNew ? 'draft-' + i : feature.id)" class="form-textarea" formControlName="description" rows="3"></textarea>
+                  <textarea [id]="'fd-' + (feature.isNew ? 'draft-' + i : feature.id)" class="form-textarea" formControlName="description"
+                    [attr.aria-invalid]="serverError(feature, 'description') ? true : null"
+                    [attr.aria-describedby]="serverError(feature, 'description') ? 'fd-error-' + feature.id : null" rows="3"></textarea>
+                  @if (serverError(feature, 'description'); as error) {
+                    <span class="field-error" [id]="'fd-error-' + feature.id">{{ error }}</span>
+                  }
                 </div>
                 <div class="form-group">
                   <label class="form-label" [attr.for]="'ft-' + (feature.isNew ? 'draft-' + i : feature.id)">Feature Type</label>
-                  <select [id]="'ft-' + (feature.isNew ? 'draft-' + i : feature.id)" class="form-input form-select" formControlName="featureType">
+                  <select [id]="'ft-' + (feature.isNew ? 'draft-' + i : feature.id)" class="form-input form-select" formControlName="featureType"
+                    [attr.aria-invalid]="serverError(feature, 'featureType') ? true : null"
+                    [attr.aria-describedby]="serverError(feature, 'featureType') ? 'ft-error-' + feature.id : null">
                     @for (opt of featureTypeOptions(); track opt.value) {
                       <option [value]="opt.value">{{ opt.label }}</option>
                     }
                   </select>
+                  @if (serverError(feature, 'featureType'); as error) {
+                    <span class="field-error" [id]="'ft-error-' + feature.id">{{ error }}</span>
+                  }
                 </div>
               </form>
 

@@ -247,6 +247,11 @@ export class FeatureEditor {
     );
   }
 
+  /** Why the server refused a field, once a page has put its answer on the feature's form. */
+  serverError(feature: EditableFeature, field: 'name' | 'description' | 'featureType'): string | null {
+    return feature.form.get(field)?.errors?.['backend'] ?? null;
+  }
+
   expandFeatures(ids: number[]): void {
     this.editableFeatures.update(fs => fs.map(f => (ids.includes(f.id) ? { ...f, expanded: true } : f)));
   }

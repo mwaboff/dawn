@@ -11,7 +11,7 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { FormBuilder, ReactiveFormsModule, FormGroup, AbstractControl, FormControl } from '@angular/forms';
-import { forkJoin, Observable } from 'rxjs';
+import { forkJoin, Observable, tap } from 'rxjs';
 import { AdminCardService } from '../../../shared/services/admin-card.service';
 import { FeatureEditService } from '../../../shared/services/feature-edit.service';
 import { RawCardResponse } from '../models/admin-api.model';
@@ -213,6 +213,7 @@ export class CardEdit implements OnInit, HoldsChanges {
     this.error.set('');
 
     const saves: Observable<unknown>[] = [];
+    let refused: EditableFeature | undefined;
     const featuresComp = this.featuresRef();
     const drafts = featuresComp?.getDraftFeatures() ?? [];
     const extras = this.buildDraftsExtras(featuresComp, drafts);
@@ -226,7 +227,9 @@ export class CardEdit implements OnInit, HoldsChanges {
 
     if (featuresComp) {
       for (const feature of featuresComp.getExistingDirtyFeatures()) {
-        saves.push(this.featureEditService.updateFeature(feature.id, featuresComp.buildFeaturePayload(feature)));
+        saves.push(this.featureEditService.updateFeature(feature.id, featuresComp.buildFeaturePayload(feature)).pipe(
+          tap({ error: () => (refused = feature) }),
+        ));
       }
     }
 
@@ -247,14 +250,18 @@ export class CardEdit implements OnInit, HoldsChanges {
         error: (err) => {
           this.saving.set(false);
           const errorBody = err?.error;
-          const banner = applyBackendErrors(this.cardForm, errorBody, this.schema());
+          const banner = refused
+            ? applyBackendErrors(refused.form, errorBody)
+            : applyBackendErrors(this.cardForm, errorBody, this.schema());
           const hasFieldErrors = !!(
             errorBody
             && errorBody['fieldErrors']
             && typeof errorBody['fieldErrors'] === 'object'
             && Object.keys(errorBody['fieldErrors']).length > 0
           );
-          this.error.set(banner ?? (hasFieldErrors ? '' : 'Save failed. Please try again.'));
+          if (refused) featuresComp?.expandFeatures([refused.id]);
+          const pointer = refused ? 'Not saved. See the marked feature below.' : '';
+          this.error.set(banner ?? (hasFieldErrors ? pointer : 'Save failed. Please try again.'));
         },
       });
   }
