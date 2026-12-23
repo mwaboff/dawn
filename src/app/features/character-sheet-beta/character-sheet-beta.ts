@@ -16,6 +16,7 @@ import { InventoryEditEvent } from '../character-sheet/components/inventory-sect
 import { ItemCreatedEvent, ItemFormModal } from '../character-sheet/components/item-form-modal/item-form-modal';
 import { InventorySectionBeta } from './components/inventory-section-beta/inventory-section-beta';
 import { ItemKind } from '../../shared/utils/item-routes.utils';
+import { ANSWER_TIMEOUT_MS, SaveQueue } from '../../shared/utils/save-queue';
 import { CharacterSheetResponse, UpdateCharacterSheetRequest } from '../create-character/models/character-sheet-api.model';
 import { ModifierIndicator } from '../character-sheet/components/modifier-indicator/modifier-indicator';
 import { RestrictedCardPlaceholder } from '../character-sheet/components/restricted-card-placeholder/restricted-card-placeholder';
@@ -51,7 +52,6 @@ import { cardBonuses, experienceStats } from './utils/actions/card-bonuses.utils
 import { hasOpenChoice, withOnlyChoices } from './utils/actions/one-time-choice.utils';
 import { LastAmounts, sourceKey, toActionSheet, toActionSources } from './utils/actions/action-sheet.mapper';
 import { trackChanges } from './utils/actions/action-text.utils';
-import { ANSWER_TIMEOUT_MS, SaveQueue } from './utils/save-queue';
 import { RestControl } from './components/rest/rest-control';
 import { RestApplyResult, RestMoveAccess, RestOutcome } from './components/rest/models/rest.model';
 import {

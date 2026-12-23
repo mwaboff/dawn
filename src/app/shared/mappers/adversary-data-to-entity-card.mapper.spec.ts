@@ -164,6 +164,14 @@ describe('adversaryToEntityCard', () => {
     expect(result.features).toEqual([{ name: 'Relentless', description: 'Spend Fear to spotlight.', tags: ['Passive'] }]);
   });
 
+  it('puts the type of a feature before its tags', () => {
+    const result = adversaryToEntityCard(
+      buildAdversary({ features: [{ name: 'Mud Bath', description: 'Splash.', subtitle: 'Reaction', tags: ['1 Fear'] }] }),
+    );
+
+    expect(result.features![0].tags).toEqual(['Reaction', '1 Fear']);
+  });
+
   it('treats a blank feature name as absent, not an empty string', () => {
     const result = adversaryToEntityCard(buildAdversary({ features: [{ name: '', description: 'Bare paragraph.' }] }));
 
