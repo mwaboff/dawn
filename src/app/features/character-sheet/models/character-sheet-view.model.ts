@@ -1,5 +1,6 @@
 import { ComboDieType } from '../../create-character/models/character-sheet-api.model';
 import { DiceType } from '../../../shared/models/dice-roller.model';
+import { FeatureActionResponse, FeatureActionState } from '../../../shared/models/feature-action-api.model';
 
 export interface CharacterSheetView {
   id: number;
@@ -175,6 +176,8 @@ export interface FeatureDisplay {
   description: string;
   tags: string[];
   modifiers: FeatureModifierDisplay[];
+  /** What the feature lets the character do. Only there if the sheet was requested with `actions`. */
+  actions?: readonly FeatureActionResponse[];
 }
 
 export interface FeatureModifierDisplay {
@@ -214,6 +217,9 @@ export interface DomainCardSummary extends CardSummary {
   level?: number;
   recallCost?: number;
   type?: string;
+  /** What the character has saved for this card's actions. */
+  actionStates?: readonly FeatureActionState[];
+  tokens?: number;
 }
 
 export interface ExperienceDisplay {

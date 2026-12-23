@@ -1,0 +1,31 @@
+/* Laid out by the row of weapon stats it sits in. */
+:host { display: contents; }
+
+.weapon-rolls__text { font-family: var(--font-body); font-size: var(--text-sm); color: var(--color-parchment-a70); }
+
+.weapon-rolls__stat { --edge: .4rem; position: relative; display: inline-flex; }
+
+/* The border is what tells a roll from the plain text beside it. `--color-accent-a75`, because a
+   fainter one is under the 3:1 that WCAG 1.4.11 asks for. `min-height` is the 24px of WCAG 2.5.8. */
+.weapon-rolls__roll { display: inline-flex; align-items: center; min-height: 1.5rem; border: 1px solid var(--color-accent-a75); border-radius: 2px; padding: .05rem .3rem; margin: -.05rem 0; background: transparent; font: inherit; color: inherit; cursor: pointer; transition: background-color .12s, border-color .12s; }
+/* Only for a mouse. After a tap, a phone would leave the roll lit. */
+@media (hover: hover) {
+  .weapon-rolls__roll:hover { background: var(--color-secondary-hover-wash); border-color: var(--color-accent); }
+}
+.weapon-rolls__roll:active { background: var(--color-secondary-border); }
+
+/* The diamond lies over the end of its roll, so it's clear which number it explains. It can't be
+   inside, because a button can't hold another. Everything from there to the border opens its box. */
+.weapon-rolls__why { --mod-indicator-area: 0 calc(-1 * var(--edge)) 0 0; position: absolute; inset-block: 0; right: var(--edge); }
+.weapon-rolls__stat--modified .weapon-rolls__roll { padding-right: calc(1.1em + var(--edge)); }
+
+/* On a narrow phone the damage can move to a second line, at the left of the screen. Its box opens
+   to the left, so it has to be narrower there. */
+@media (max-width: 430px) {
+  .weapon-rolls__why { --mod-indicator-max-width: 9.25rem; }
+}
+
+@media (pointer: coarse) {
+  .weapon-rolls__stat { --edge: .5rem; }
+  .weapon-rolls__roll { min-height: 2.75rem; padding-inline: var(--space-4); }
+}

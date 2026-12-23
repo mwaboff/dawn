@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
-import { Component } from '@angular/core';
+import { Component, signal } from '@angular/core';
 import { of } from 'rxjs';
 import { FeatureEditor } from './feature-editor';
 import { RawFeatureResponse } from '../../models/feature-api.model';
@@ -913,6 +913,46 @@ describe('FeatureEditor', () => {
       const existingDirty = component.getExistingDirtyFeatures();
       expect(existingDirty.length).toBe(1);
       expect(existingDirty[0].id).toBe(mockFeature.id);
+    });
+  });
+
+  describe('extra content', () => {
+    @Component({
+      template: `
+        <app-feature-editor [features]="features" [extraContent]="shown() ? extra : null" />
+        <ng-template #extra let-feature><p class="extra">For {{ feature.id }}</p></ng-template>
+      `,
+      imports: [FeatureEditor],
+    })
+    class ExtraHost {
+      features = [mockFeature, mockFeatureWithTags];
+      readonly shown = signal(true);
+    }
+
+    async function setupExtra(shown: boolean) {
+      await TestBed.configureTestingModule({ imports: [ExtraHost], providers }).compileComponents();
+      const fixture = TestBed.createComponent(ExtraHost);
+      fixture.componentInstance.shown.set(shown);
+      fixture.detectChanges();
+      const editor = fixture.debugElement.children[0].componentInstance as FeatureEditor;
+      return { fixture, editor, extras: () => [...fixture.nativeElement.querySelectorAll('.extra')].map(e => e.textContent) };
+    }
+
+    it('is drawn in each open feature, which it is given', async () => {
+      const { fixture, editor, extras } = await setupExtra(true);
+      expect(extras()).toEqual([]);
+
+      editor.expandFeatures([20]);
+      fixture.detectChanges();
+      expect(extras()).toEqual(['For 20']);
+    });
+
+    it('is left out unless the page passes some', async () => {
+      const { fixture, editor, extras } = await setupExtra(false);
+      editor.expandFeatures([10, 20]);
+      fixture.detectChanges();
+      expect(extras()).toEqual([]);
+      expect(fixture.nativeElement.querySelectorAll('.feature-body').length).toBe(2);
     });
   });
 });

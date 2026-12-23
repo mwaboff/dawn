@@ -43,7 +43,7 @@ function formatEnumLabel(s: string): string {
  * choice (e.g. Shadowblade's "Otherworldly" feature), so it is shown as "Phy/Mag" — never
  * combined damage.
  */
-function formatDamageTypeAbbreviation(damageType: string | undefined | null): string {
+export function formatDamageTypeAbbreviation(damageType: string | undefined | null): string {
   switch (damageType?.toUpperCase()) {
     case 'PHYSICAL':
       return 'Phy';
@@ -55,13 +55,13 @@ function formatDamageTypeAbbreviation(damageType: string | undefined | null): st
   }
 }
 
-function formatDamage(damage: DamageRollResponse | undefined | null, proficiency: number): string {
+function formatDamage(damage: DamageRollResponse | undefined | null, proficiency: number, bonus: number): string {
   if (!damage) return '';
   const count = damage.diceCount ?? proficiency;
   const die = damage.diceType.toLowerCase();
-  const mod = damage.modifier;
+  const mod = (damage.modifier ?? 0) + bonus;
   const type = formatDamageTypeAbbreviation(damage.damageType);
-  const modStr = mod && mod > 0 ? `+${mod}` : mod && mod < 0 ? `${mod}` : '';
+  const modStr = mod > 0 ? `+${mod}` : mod < 0 ? `${mod}` : '';
   return `${count}${die}${modStr} ${type}`;
 }
 
@@ -166,8 +166,13 @@ function formatModifierLabel(target: string, operation: string, value: number): 
   return `${label} ${value}`;
 }
 
-export function mapToCharacterSheetView(sheet: CharacterSheetResponse): CharacterSheetView {
-  const modifiers = collectAllModifiers(sheet);
+/** @param cardBonuses bonuses from domain cards, from `cardBonuses`. The classic sheet passes none. */
+export function mapToCharacterSheetView(
+  sheet: CharacterSheetResponse,
+  cardBonuses: readonly SourcedModifier[] = [],
+): CharacterSheetView {
+  const modifiers = [...collectAllModifiers(sheet), ...cardBonuses];
+  const damageBonus = applyModifiers(0, cardBonuses, 'DAMAGE_ROLL').modified;
   const proficiencyStat = applyModifiers(sheet.proficiency, modifiers, 'PROFICIENCY');
   const proficiency = proficiencyStat.modified;
   const thresholdModifiers = [...modifiers, ...collectShellModifiers(sheet.ancestryCards, proficiency)];
@@ -213,8 +218,8 @@ export function mapToCharacterSheetView(sheet: CharacterSheetResponse): Characte
 
     traits: mapTraits(sheet, modifiers),
 
-    activePrimaryWeapon: mapEquippedWeapon(sheet.inventoryWeapons, 'PRIMARY', proficiency),
-    activeSecondaryWeapon: mapEquippedWeapon(sheet.inventoryWeapons, 'SECONDARY', proficiency),
+    activePrimaryWeapon: mapEquippedWeapon(sheet.inventoryWeapons, 'PRIMARY', proficiency, damageBonus),
+    activeSecondaryWeapon: mapEquippedWeapon(sheet.inventoryWeapons, 'SECONDARY', proficiency, damageBonus),
     activeArmor: mapFirstEquippedArmor(sheet.inventoryArmors),
 
     // `classes` is the multiclass-aware field (every class, in acquisition order) and arrives
@@ -225,10 +230,10 @@ export function mapToCharacterSheetView(sheet: CharacterSheetResponse): Characte
     subclassCards: (sheet.subclassCards ?? []).map(c => mapSubclassCardSummary(c)),
     ancestryCards: (sheet.ancestryCards ?? []).map(c => mapCardSummary(c)),
     communityCards: (sheet.communityCards ?? []).map(c => mapCardSummary(c)),
-    domainCards: (sheet.domainCards ?? []).map(c => mapDomainCardSummary(c)),
+    domainCards: (sheet.domainCards ?? []).map(c => mapDomainCardSummary(c, sheet)),
     ...splitDomainCards(sheet),
     maxEquippedDomainCards: 5,
-    inventoryWeapons: (sheet.inventoryWeapons ?? []).map(w => mapInventoryWeapon(w, proficiency)),
+    inventoryWeapons: (sheet.inventoryWeapons ?? []).map(w => mapInventoryWeapon(w, proficiency, w.equipped ? damageBonus : 0)),
     inventoryArmors: (sheet.inventoryArmors ?? []).map(a => mapInventoryArmor(a)),
     inventoryItems: (sheet.inventoryItems ?? []).map(i => mapInventoryLoot(i)),
 
@@ -257,8 +262,16 @@ function mapTraits(sheet: CharacterSheetResponse, modifiers: SourcedModifier[]):
  * identically before and after it is picked up. A catalogue item sits in no inventory yet, so the
  * finder passes the item's own id as `entryId`; the resulting display is read for presentation
  * only and never serialized back into an inventory payload.
+ *
+ * `damageBonus` only changes the `damage` text. `damageDice` keeps the weapon's own modifier, so a
+ * roll can list the bonus separately.
  */
-export function buildWeaponDisplay(entryId: number, weapon: WeaponResponse, proficiency: number): WeaponDisplay {
+export function buildWeaponDisplay(
+  entryId: number,
+  weapon: WeaponResponse,
+  proficiency: number,
+  damageBonus = 0,
+): WeaponDisplay {
   if (weapon.restricted) return buildRestrictedWeaponDisplay(entryId, weapon.id, weapon.expansionName);
   return {
     id: weapon.id,
@@ -267,7 +280,7 @@ export function buildWeaponDisplay(entryId: number, weapon: WeaponResponse, prof
     name: weapon.name,
     tier: weapon.tier,
     isPrimary: weapon.isPrimary ?? true,
-    damage: formatDamage(weapon.damage, proficiency),
+    damage: formatDamage(weapon.damage, proficiency, damageBonus),
     damageDice: buildDamageDice(weapon.damage),
     trait: weapon.trait ? formatEnumLabel(weapon.trait) : '',
     range: weapon.range ? formatEnumLabel(weapon.range) : '',
@@ -305,6 +318,7 @@ function mapFeature(feature: FeatureResponse): FeatureDisplay {
       operation: m.operation as FeatureModifierDisplay['operation'],
       target: m.target,
     })),
+    actions: feature.actions,
   };
 }
 
@@ -346,17 +360,19 @@ function mapSubclassCardSummary(card: SubclassCardResponse): SubclassCardSummary
   };
 }
 
-function mapDomainCardSummary(card: DomainCardResponse): DomainCardSummary {
+function mapDomainCardSummary(card: DomainCardResponse, sheet: CharacterSheetResponse): DomainCardSummary {
   if (card.restricted) return buildRestrictedCardSummary(card.id, card.expansionName);
   return {
     id: card.id,
     name: card.name,
     description: card.description,
     features: (card.features ?? []).map(mapFeature),
-    domainName: card.associatedDomainName,
+    domainName: card.associatedDomain?.name,
     level: card.level,
     recallCost: card.recallCost,
     type: card.type,
+    actionStates: sheet.featureActionStates?.filter(state => state.cardId === card.id),
+    tokens: sheet.cardTokens?.find(entry => entry.cardId === card.id)?.tokens,
   };
 }
 
@@ -383,7 +399,7 @@ function mapExperience(exp: ExperienceResponse): ExperienceDisplay {
 }
 
 function splitDomainCards(sheet: CharacterSheetResponse): { equippedDomainCards: DomainCardSummary[]; vaultDomainCards: DomainCardSummary[] } {
-  const allCards = (sheet.domainCards ?? []).map(c => mapDomainCardSummary(c));
+  const allCards = (sheet.domainCards ?? []).map(c => mapDomainCardSummary(c, sheet));
   // In id-list order, so a card that was just swapped lands at the end of its new group.
   const cardsFor = (ids: number[] | undefined) => (ids ?? []).flatMap(id => allCards.find(c => c.id === id) ?? []);
 
@@ -404,9 +420,14 @@ function extractClassEntries(subclassCards: SubclassCardResponse[]): ClassEntry[
   return [...seen.values()];
 }
 
-function mapEquippedWeapon(weapons: InventoryWeaponResponse[] | undefined, slot: 'PRIMARY' | 'SECONDARY', proficiency: number): WeaponDisplay | null {
+function mapEquippedWeapon(
+  weapons: InventoryWeaponResponse[] | undefined,
+  slot: 'PRIMARY' | 'SECONDARY',
+  proficiency: number,
+  damageBonus: number,
+): WeaponDisplay | null {
   const entry = (weapons ?? []).find(w => w.slot === slot);
-  return entry?.weapon ? buildWeaponDisplay(entry.id, entry.weapon, proficiency) : null;
+  return entry?.weapon ? buildWeaponDisplay(entry.id, entry.weapon, proficiency, damageBonus) : null;
 }
 
 function mapFirstEquippedArmor(armors: InventoryArmorResponse[] | undefined): ArmorDisplay | null {
@@ -414,9 +435,9 @@ function mapFirstEquippedArmor(armors: InventoryArmorResponse[] | undefined): Ar
   return entry?.armor ? buildArmorDisplay(entry.id, entry.armor) : null;
 }
 
-function mapInventoryWeapon(entry: InventoryWeaponResponse, proficiency: number): WeaponDisplay {
+function mapInventoryWeapon(entry: InventoryWeaponResponse, proficiency: number, damageBonus: number): WeaponDisplay {
   if (entry.weapon) {
-    return buildWeaponDisplay(entry.id, entry.weapon, proficiency);
+    return buildWeaponDisplay(entry.id, entry.weapon, proficiency, damageBonus);
   }
   return {
     id: entry.weaponId,

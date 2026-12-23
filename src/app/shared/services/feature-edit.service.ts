@@ -1,7 +1,8 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { Observable } from 'rxjs';
+import { Observable, map } from 'rxjs';
 import { environment } from '../../../environments/environment';
+import { AdminFeatureAction } from '../models/feature-action-api.model';
 import { FeatureUpdateRequest, RawFeatureResponse } from '../models/feature-api.model';
 
 @Injectable({ providedIn: 'root' })
@@ -18,5 +19,18 @@ export class FeatureEditService {
     return this.http.delete<void>(
       `${environment.apiUrl}/dh/features/${id}`, { withCredentials: true }
     );
+  }
+
+  getActions(featureId: number): Observable<AdminFeatureAction[]> {
+    return this.http.get<{ actions: AdminFeatureAction[] }>(
+      `${environment.apiUrl}/dh/features/${featureId}/actions`, { withCredentials: true }
+    ).pipe(map(({ actions }) => actions));
+  }
+
+  /** Replaces the whole list. An action that is left out is deleted, with what players saved for it. */
+  replaceActions(featureId: number, actions: AdminFeatureAction[]): Observable<AdminFeatureAction[]> {
+    return this.http.put<{ actions: AdminFeatureAction[] }>(
+      `${environment.apiUrl}/dh/features/${featureId}/actions`, { actions }, { withCredentials: true }
+    ).pipe(map(response => response.actions));
   }
 }

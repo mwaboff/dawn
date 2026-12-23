@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { resolveSpellcastTrait } from './spellcast-trait.utils';
+import { highestSpellcastTrait, resolveSpellcastTrait } from './spellcast-trait.utils';
 import { CharacterSheetResponse } from '../../create-character/models/character-sheet-api.model';
 import { CharacterSheetView, TraitDisplay } from '../models/character-sheet-view.model';
 
@@ -27,6 +27,18 @@ function rawWithSpellcast(traitNames: (string | null)[]): CharacterSheetResponse
 }
 
 const TRAITS = [trait('Strength', 2), trait('Presence', 1), trait('Instinct', -1)];
+
+describe('highestSpellcastTrait', () => {
+  it.each([
+    { traits: ['PRESENCE', 'STRENGTH'], value: 2 },
+    { traits: ['STRENGTH', 'PRESENCE'], value: 2 },
+    { traits: [null, 'INSTINCT'], value: -1 },
+    { traits: ['KNOWLEDGE', 'PRESENCE'], value: 1 },
+    { traits: [null], value: null },
+  ])('is $value for $traits, whatever their order', ({ traits, value }) => {
+    expect(highestSpellcastTrait(rawWithSpellcast(traits), viewWith(TRAITS))).toBe(value);
+  });
+});
 
 describe('resolveSpellcastTrait', () => {
   it('should resolve the named trait to its modified value', () => {

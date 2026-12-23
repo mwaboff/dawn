@@ -29,6 +29,8 @@
 
 .experience-item { display: flex; align-items: baseline; gap: var(--space-3); padding: .3rem 0; border-bottom: 1px solid rgba(212,160,86,.08); }
 .experience-item__modifier { font-size: var(--text-sm); font-weight: 700; color: var(--ca); min-width: 2rem; }
+/* At the end of the row, so its box has the whole row to open over. */
+.experience-item__indicator { margin-left: auto; }
 .experience-item__description { font-family: var(--fb); font-size: var(--text-sm); color: rgba(245,230,211,.8); }
 
 .panel--hope-stress { border-color: var(--cb); background: rgba(26,20,15,.6); }
@@ -65,11 +67,17 @@
 .gold-btn--add:hover { border-color: rgba(74,124,89,.6); background: rgba(74,124,89,.15); color: var(--color-damage-minor); }
 .gold-btn--subtract:hover { border-color: rgba(160,50,50,.5); background: rgba(160,50,50,.12); color: var(--color-damage-severe); }
 
+/* Six to a row need this much, or their words push the page wider than the screen. */
+@media (max-width: 960px) {
+  .traits-row { grid-template-columns: repeat(3, 1fr); }
+}
+
 @media (max-width: 768px) {
   .sheet-columns { grid-template-columns: 1fr; }
-  .traits-row { grid-template-columns: repeat(3, 1fr); }
 }
 
 @media (max-width: 480px) {
   .trait-badge__subskills { display: none; }
+  /* Below the name, because "Knowledge" fills the whole width. */
+  .trait-badge__marked { top: auto; bottom: 5px; }
 }

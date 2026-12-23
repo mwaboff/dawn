@@ -1,0 +1,20 @@
+.press-question__options { display: flex; flex-direction: column; gap: var(--space-3); padding-bottom: var(--space-9); }
+
+.press-question__prompt { margin: 0; color: var(--color-parchment-a85); }
+
+.press-question__option {
+  min-height: 2.75rem;
+  padding: var(--space-3) var(--space-6);
+  border: 1px solid color-mix(in srgb, var(--color-accent) 55%, transparent);
+  border-radius: 4px;
+  background: transparent;
+  color: var(--color-parchment);
+  font: 600 var(--text-base) var(--font-body);
+  text-align: left;
+  cursor: pointer;
+}
+
+.press-question__option:hover { background: var(--color-secondary-hover-wash); }
+
+/* Inside the button, because the scrolling dialog body would clip a ring drawn around it. */
+.press-question__option:focus-visible { outline-offset: -4px; }

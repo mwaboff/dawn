@@ -4,14 +4,15 @@ import { FEATURE_TYPE_LABELS } from '../../../../shared/models/feature-type.mode
 const FEATURE_TYPE_OPTIONS = (Object.keys(FEATURE_TYPE_LABELS) as (keyof typeof FEATURE_TYPE_LABELS)[])
   .map(value => ({ value, label: FEATURE_TYPE_LABELS[value] }));
 
-const TRAIT_OPTIONS = [
-  { value: 'AGILITY', label: 'Agility' },
-  { value: 'STRENGTH', label: 'Strength' },
-  { value: 'FINESSE', label: 'Finesse' },
-  { value: 'INSTINCT', label: 'Instinct' },
-  { value: 'PRESENCE', label: 'Presence' },
-  { value: 'KNOWLEDGE', label: 'Knowledge' },
-];
+export const TRAIT_LABELS = {
+  AGILITY: 'Agility',
+  STRENGTH: 'Strength',
+  FINESSE: 'Finesse',
+  INSTINCT: 'Instinct',
+  PRESENCE: 'Presence',
+  KNOWLEDGE: 'Knowledge',
+};
+const TRAIT_OPTIONS = Object.entries(TRAIT_LABELS).map(([value, label]) => ({ value, label }));
 
 const BASICS_FIELDS_FULL = [
   { name: 'name', label: 'Name', kind: 'text' as const, required: true, maxLength: 200, column: 'full' as const },

@@ -10,6 +10,7 @@
         [class.resource-box--hope]="variant() === 'hope'"
         [class.resource-box--stress]="variant() === 'stress'"
         [class.resource-box--companion]="isBonusBox(i)"
+        [class.resource-box--extra]="isExtraMark(i)"
         [class.resource-box--marked]="i <= marked()"
         [attr.id]="boxId(i)"
         (click)="toggle(i)"
@@ -22,3 +23,8 @@
   <span class="resource-row__count">{{ marked() }}/{{ totalBoxes() }}</span>
   <ng-content />
 </div>
+@if (extraMarks(); as extra) {
+  <p class="resource-tracker__note">
+    {{ extra === 1 ? '1 mark is over your limit. It stays until you clear it.' : extra + ' marks are over your limit. They stay until you clear them.' }}
+  </p>
+}

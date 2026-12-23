@@ -1,3 +1,5 @@
+import { ActionSource, BreakSummaryLine, SheetUpdate } from '../../../models/card-action.model';
+
 export type RestType = 'short' | 'long';
 
 export type RestMoveId =
@@ -119,6 +121,8 @@ export interface RestCharacterState {
    * characters, which is what keeps every companion affordance off their rest entirely.
    */
   readonly companions: readonly RestCompanionState[];
+  /** What is on every domain card the character holds, vaulted ones too. */
+  readonly cards: readonly ActionSource[];
 }
 
 /** Absolute new values for every field a rest can move. Never deltas. */
@@ -132,17 +136,12 @@ export interface RestResourceChanges {
   readonly wolfFormActive: boolean;
 }
 
-export interface RestSummaryLine {
-  /** The `RestSelection.key` this line came from; null for automatic bookkeeping like Wolf Form. */
-  readonly moveKey: string | null;
-  readonly title: string;
+export interface RestSummaryLine extends BreakSummaryLine {
   /**
-   * Plain-language sentence with no leading capital, so the template can render it after the
-   * title: "rolled 3 + tier 2 = 5, cleared 4 of your 4 marked HP".
+   * The `RestSelection.key` this line came from. Null for what the rest does by itself, such as
+   * ending Wolf Form or resetting a card.
    */
-  readonly detail: string;
-  /** True when the move was spent but nothing on THIS sheet moved. Rendered muted. */
-  readonly noChange: boolean;
+  readonly moveKey: string | null;
 }
 
 export interface RestOutcome {
@@ -160,8 +159,12 @@ export interface RestOutcome {
    * so an empty list means the rest touched no companion and issues no companion write at all.
    */
   readonly companionChanges: readonly RestCompanionChange[];
+  /** The uses, effects and tokens that this rest resets on cards. */
+  readonly cardUpdate: SheetUpdate;
   readonly summary: readonly RestSummaryLine[];
-  /** True when nothing moved, on the sheet or on any companion. Submit skips every write. */
+  /** Effects on cards that this rest doesn't end. */
+  readonly stillActive: readonly string[];
+  /** True when nothing moved, on the sheet, on a card or on any companion. Submit skips every write. */
   readonly unchanged: boolean;
 }
 

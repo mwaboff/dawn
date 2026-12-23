@@ -1,37 +1,40 @@
 @if (field().kind === 'checkbox') {
   <div class="form-group" [class]="columnClass()">
-    <label class="form-label form-label--inline" [for]="field().name">
-      <input [id]="field().name" type="checkbox" [formControl]="asFormControl()" />
+    <label class="form-label form-label--inline" [for]="fieldId()">
+      <input [id]="fieldId()" type="checkbox" [formControl]="asFormControl()" [attr.aria-describedby]="describedBy()" [attr.aria-invalid]="showError() || null" />
       {{ field().label }}
     </label>
     @if (field().helpText) {
-      <span class="form-help">{{ field().helpText }}</span>
+      <span class="form-help" [id]="fieldId() + '-help'">{{ field().helpText }}</span>
     }
     @if (showError()) {
-      <span class="field-error">{{ errorMessage() }}</span>
+      <span class="field-error" [id]="fieldId() + '-error'">{{ errorMessage() }}</span>
     }
   </div>
 } @else {
   <div class="form-group" [class]="columnClass()">
-    <label class="form-label" [for]="field().name">{{ field().label }}</label>
+    <label class="form-label" [for]="fieldId()">{{ field().label }}</label>
     @if (field().helpText) {
-      <span class="form-help">{{ field().helpText }}</span>
+      <span class="form-help" [id]="fieldId() + '-help'">{{ field().helpText }}</span>
     }
     @switch (field().kind) {
       @case ('text') {
-        <input [id]="field().name" type="text" class="form-input" [formControl]="asFormControl()" [maxlength]="field().maxLength ?? null" />
+        <input [id]="fieldId()" type="text" class="form-input" [formControl]="asFormControl()" [attr.aria-describedby]="describedBy()" [attr.aria-invalid]="showError() || null" [maxlength]="field().maxLength ?? null" />
       }
       @case ('url') {
-        <input [id]="field().name" type="url" class="form-input" [formControl]="asFormControl()" [maxlength]="field().maxLength ?? null" />
+        <input [id]="fieldId()" type="url" class="form-input" [formControl]="asFormControl()" [attr.aria-describedby]="describedBy()" [attr.aria-invalid]="showError() || null" [maxlength]="field().maxLength ?? null" />
       }
       @case ('textarea') {
-        <textarea [id]="field().name" class="form-textarea" [formControl]="asFormControl()" rows="4"></textarea>
+        <textarea [id]="fieldId()" class="form-textarea" [formControl]="asFormControl()" [attr.aria-describedby]="describedBy()" [attr.aria-invalid]="showError() || null" rows="4"></textarea>
       }
       @case ('number') {
-        <input [id]="field().name" type="number" class="form-input" [formControl]="asFormControl()" [min]="field().min ?? null" [max]="field().max ?? null" />
+        <input [id]="fieldId()" type="number" class="form-input" [formControl]="asFormControl()" [attr.aria-describedby]="describedBy()" [attr.aria-invalid]="showError() || null" [min]="field().min ?? null" [max]="field().max ?? null" />
       }
       @case ('enum') {
-        <select [id]="field().name" class="form-select" [formControl]="asFormControl()">
+        <select [id]="fieldId()" class="form-select" [formControl]="asFormControl()" [attr.aria-describedby]="describedBy()" [attr.aria-invalid]="showError() || null">
+          @if (emptyLabel(); as label) {
+            <option value="">{{ label }}</option>
+          }
           @for (opt of enumOptions(); track opt.value) {
             <option [value]="opt.value">{{ opt.label }}</option>
           }
@@ -54,8 +57,11 @@
         />
       }
     }
+    @if (warning(); as text) {
+      <span class="form-warning" role="status" [id]="fieldId() + '-warning'">{{ text }}</span>
+    }
     @if (showError()) {
-      <span class="field-error">{{ errorMessage() }}</span>
+      <span class="field-error" [id]="fieldId() + '-error'">{{ errorMessage() }}</span>
     }
   </div>
 }
