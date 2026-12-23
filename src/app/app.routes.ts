@@ -1,8 +1,9 @@
 import { Routes } from '@angular/router';
 import { authSessionGuard } from './core/guards/auth-session.guard';
 import { adminGuard } from './core/guards/admin.guard';
-import { classicSheetGuard } from './core/guards/sheet-layout.guard';
 import { unsavedChangesGuard } from './core/guards/unsaved-changes.guard';
+import { classicSheetGuard } from './core/guards/sheet-layout.guard';
+import { encounterBuilderMatcher, encounterBuilderTitle } from './features/encounters/encounter-routes';
 
 export const routes: Routes = [
   {
@@ -25,17 +26,10 @@ export const routes: Routes = [
         title: 'Encounters'
       },
       {
-        // Must precede 'encounters/:id/edit' for the same reason as 'campaign/:id/gm-screen'
-        // above -- a leaf route with no children only matches when it consumes every segment,
-        // so 'encounters/:id/edit' declared first would swallow '/encounters/new' as id="new".
-        path: 'encounters/new',
-        loadComponent: () => import('./features/encounters/encounter-builder/encounter-builder').then(m => m.EncounterBuilder),
-        title: 'Build an Encounter'
-      },
-      {
-        path: 'encounters/:id/edit',
-        loadComponent: () => import('./features/encounters/encounter-builder/encounter-builder').then(m => m.EncounterBuilder),
-        title: 'Edit Encounter'
+        matcher: encounterBuilderMatcher,
+        loadComponent: () => import('./features/encounters/encounter-builder/encounter-builder-page').then(m => m.EncounterBuilderPage),
+        title: encounterBuilderTitle,
+        canDeactivate: [unsavedChangesGuard],
       },
       {
         path: 'encounters/:id/run',

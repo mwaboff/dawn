@@ -128,7 +128,7 @@ export const ACTION_ROLL_PANELS: readonly GmPanelDef[] = [
             { key: 'Very Close', value: '5–10 feet. You can move this far with an action.' },
             { key: 'Close', value: '10–30 feet. You can move this far with an action.' },
             { key: 'Far', value: '30–100 feet. Moving this far requires an Agility Roll.' },
-            { key: 'Very Far', value: '100–300 feet. Moving this far requires a hard Agility Roll.' },
+            { key: 'Very Far', value: '100–300 feet. Moving this far requires an Agility Roll.' },
           ],
         },
       ],

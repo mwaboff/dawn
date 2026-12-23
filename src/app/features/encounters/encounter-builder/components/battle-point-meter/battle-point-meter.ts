@@ -17,6 +17,14 @@ interface MeterSegment {
   label: string;
 }
 
+const MAX_PARTY_SIZE = 12;
+
+/** One ticked or unticked box. Only that box is reported, so quick ticks cannot undo each other. */
+export interface AdjustmentChange {
+  key: keyof BattlePointAdjustments;
+  on: boolean;
+}
+
 const ADJUSTMENT_OPTIONS: readonly {
   key: keyof BattlePointAdjustments;
   label: string;
@@ -50,9 +58,10 @@ export class BattlePointMeter {
   readonly adjustments = input.required<BattlePointAdjustments>();
 
   readonly partySizeChange = output<number>();
-  readonly adjustmentsChange = output<BattlePointAdjustments>();
+  readonly adjustmentChange = output<AdjustmentChange>();
 
   readonly adjustmentOptions = ADJUSTMENT_OPTIONS;
+  readonly maxPartySize = MAX_PARTY_SIZE;
 
   readonly minionCount = computed(() => this.instances().filter(i => i.adversary.adversaryType === 'MINION').length);
   readonly minionGroups = computed(() => Math.ceil(this.minionCount() / Math.max(this.partySize(), 1)));
@@ -100,17 +109,30 @@ export class BattlePointMeter {
   }
 
   onPartySizeInput(event: Event): void {
-    const value = Number((event.target as HTMLInputElement).value);
-    if (Number.isFinite(value) && value > 0) {
-      this.partySizeChange.emit(value);
-    }
+    const input = event.target as HTMLInputElement;
+    const typed = Number(input.value);
+    if (!isPlayerCount(typed)) return;
+
+    const size = Math.min(typed, MAX_PARTY_SIZE);
+    if (size !== typed) input.value = String(size);
+    this.partySizeChange.emit(size);
+  }
+
+  /** A box left empty, or holding something that was ignored, goes back to the size in use. */
+  onPartySizeCommit(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    if (!isPlayerCount(Number(input.value))) input.value = String(this.partySize());
   }
 
   isAdjustmentActive(key: keyof BattlePointAdjustments): boolean {
     return !!this.adjustments()[key];
   }
 
-  onAdjustmentToggle(key: keyof BattlePointAdjustments): void {
-    this.adjustmentsChange.emit({ ...this.adjustments(), [key]: !this.adjustments()[key] });
+  onAdjustmentToggle(key: keyof BattlePointAdjustments, event: Event): void {
+    this.adjustmentChange.emit({ key, on: (event.target as HTMLInputElement).checked });
   }
+}
+
+function isPlayerCount(value: number): boolean {
+  return Number.isInteger(value) && value >= 1;
 }

@@ -63,6 +63,8 @@ export interface AdversaryFilters {
   adversaryType?: string;
   isOfficial?: boolean;
   expansionId?: number;
+  /** Part of the name, any case. */
+  name?: string;
   page?: number;
   size?: number;
 }

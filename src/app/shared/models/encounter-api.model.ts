@@ -84,7 +84,10 @@ export interface CreateEncounterRequest extends EncounterAdjustmentFlags {
 }
 
 /** All fields optional — `PUT` supports partial updates. */
-export type UpdateEncounterRequest = Partial<CreateEncounterRequest>;
+export interface UpdateEncounterRequest extends Partial<CreateEncounterRequest> {
+  /** Removes the environment: a missing `environmentId` leaves it in place. */
+  clearEnvironment?: boolean;
+}
 
 export interface EncounterFilters {
   page?: number;

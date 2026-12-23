@@ -1,5 +1,14 @@
 <div class="browser">
   <div class="browser__filters">
+    <input
+      type="search"
+      class="form-input browser__search"
+      autocomplete="off"
+      aria-label="Search adversaries"
+      placeholder="Search adversaries"
+      [value]="searchTerm()"
+      (input)="onSearchInput($event)"
+    />
     <div class="browser__tiers" role="group" aria-label="Filter by tier">
       @for (tier of tierOptions; track tier) {
         <button

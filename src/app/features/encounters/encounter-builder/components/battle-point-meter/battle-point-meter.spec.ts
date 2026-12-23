@@ -1,7 +1,16 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { BattlePointMeter } from './battle-point-meter';
+import { AdjustmentChange, BattlePointMeter } from './battle-point-meter';
 import { EncounterRosterInstance } from '../../models/encounter-roster-instance.model';
 import { BattlePointAdjustments } from '../../../../../shared/utils/battle-points.utils';
+
+function partySizeBox(fixture: ComponentFixture<BattlePointMeter>): HTMLInputElement {
+  return fixture.nativeElement.querySelector('.meter__party-input');
+}
+
+function enter(box: HTMLInputElement, value: string): void {
+  box.value = value;
+  box.dispatchEvent(new Event('input'));
+}
 
 function buildInstance(overrides: Partial<EncounterRosterInstance> = {}): EncounterRosterInstance {
   return {
@@ -103,14 +112,35 @@ describe('BattlePointMeter', () => {
     expect(emitted).toBeUndefined();
   });
 
-  it('emits adjustmentsChange with the toggled key flipped', () => {
+  it('stops the party size at 12, in the box as well as in the value sent', () => {
+    let emitted: number | undefined;
+    component.partySizeChange.subscribe(v => (emitted = v));
+    fixture.detectChanges();
+
+    enter(partySizeBox(fixture), '13');
+
+    expect(emitted).toBe(12);
+    expect(partySizeBox(fixture).value).toBe('12');
+  });
+
+  it('puts the party size back when the box is left empty', () => {
+    fixture.detectChanges();
+
+    enter(partySizeBox(fixture), '');
+    partySizeBox(fixture).dispatchEvent(new Event('change'));
+
+    expect(partySizeBox(fixture).value).toBe('4');
+  });
+
+  it('reports only the box that changed', () => {
     fixture.componentRef.setInput('adjustments', { harder: true } as BattlePointAdjustments);
-    let emitted: BattlePointAdjustments | undefined;
-    component.adjustmentsChange.subscribe(v => (emitted = v));
+    let emitted: AdjustmentChange | undefined;
+    component.adjustmentChange.subscribe(v => (emitted = v));
+    fixture.detectChanges();
 
-    component.onAdjustmentToggle('easier');
+    fixture.nativeElement.querySelector('.meter__adjustment input').click();
 
-    expect(emitted).toEqual({ harder: true, easier: true });
+    expect(emitted).toEqual({ key: 'easier', on: true });
   });
 
   it('renders all six adjustment toggles', () => {

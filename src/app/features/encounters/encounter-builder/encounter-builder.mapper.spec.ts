@@ -9,7 +9,6 @@ import { EncounterResponse } from '../../../shared/models/encounter-api.model';
 import { EnvironmentResponse } from '../../../shared/models/environment-api.model';
 import { AdversaryApiResponse } from '../../../shared/models/adversary-api.model';
 import { EncounterRosterInstance } from './models/encounter-roster-instance.model';
-import { CardData } from '../../../shared/components/daggerheart-card/daggerheart-card.model';
 
 function buildEncounterResponse(overrides: Partial<EncounterResponse> = {}): EncounterResponse {
   return {
@@ -68,7 +67,7 @@ describe('fromApiAdjustments', () => {
 });
 
 describe('buildEncounterPayload', () => {
-  it('trims the name and omits an empty description', () => {
+  it('trims the name and sends an emptied description, so it can be cleared', () => {
     const payload = buildEncounterPayload({
       name: '  Goblin Ambush  ',
       description: '   ',
@@ -78,7 +77,7 @@ describe('buildEncounterPayload', () => {
       roster: [],
     });
     expect(payload.name).toBe('Goblin Ambush');
-    expect(payload.description).toBeUndefined();
+    expect(payload.description).toBe('');
   });
 
   it('maps roster instances to adversary entries', () => {
@@ -125,20 +124,6 @@ describe('mapResponseToEnvironmentCard', () => {
     expect(card?.name).toBe('Collapsing Bridge');
     expect(card?.subtitleSecondary).toBe('Tier 1');
   });
-
-  it('backfills from the previous card when the response omits the expanded environment', () => {
-    const response = buildEncounterResponse({ environmentId: 9 });
-    const previous: CardData = { id: 9, name: 'Collapsing Bridge', description: '', cardType: 'environment' };
-
-    expect(mapResponseToEnvironmentCard(response, previous)).toBe(previous);
-  });
-
-  it('drops the previous card if its id no longer matches the response', () => {
-    const response = buildEncounterResponse({ environmentId: 9 });
-    const previous: CardData = { id: 3, name: 'Stale', description: '', cardType: 'environment' };
-
-    expect(mapResponseToEnvironmentCard(response, previous)).toBeUndefined();
-  });
 });
 
 describe('mapResponseToRosterInstances', () => {
@@ -163,19 +148,7 @@ describe('mapResponseToRosterInstances', () => {
     expect(roster.map(r => r.adversary.name)).toEqual(['First', 'Second']);
   });
 
-  it('backfills missing adversary details from previousRoster by position', () => {
-    const response = buildEncounterResponse({
-      adversaries: [{ id: 10, adversaryId: 5, displayOrder: 0 }],
-    });
-    const previousRoster: EncounterRosterInstance[] = [
-      { localId: 'new-1', adversaryId: 5, adversary: { id: 5, name: 'Goblin Scout', tier: 1, adversaryType: 'MINION' }, displayOrder: 0 },
-    ];
-    const roster = mapResponseToRosterInstances(response, previousRoster);
-    expect(roster[0].adversary.name).toBe('Goblin Scout');
-    expect(roster[0].localId).toBe('10');
-  });
-
-  it('drops an instance neither the response nor previousRoster can supply adversary data for', () => {
+  it('drops an instance the response carries no adversary data for', () => {
     const response = buildEncounterResponse({ adversaries: [{ id: 10, adversaryId: 5, displayOrder: 0 }] });
     expect(mapResponseToRosterInstances(response)).toEqual([]);
   });
