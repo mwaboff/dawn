@@ -1,6 +1,6 @@
 import { EMPTY, Observable, Subject, defer } from 'rxjs';
-import { beforeEach, describe, expect, it } from 'vitest';
-import { SaveQueue } from './save-queue';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ANSWER_TIMEOUT_MS, SaveQueue } from './save-queue';
 
 describe('SaveQueue', () => {
   let log: string[];
@@ -9,6 +9,7 @@ describe('SaveQueue', () => {
   let answers: Record<string, Subject<unknown>>;
 
   beforeEach(() => {
+    vi.useFakeTimers();
     log = [];
     answers = {};
     recovery$ = EMPTY;
@@ -17,6 +18,8 @@ describe('SaveQueue', () => {
       return recovery$;
     });
   });
+
+  afterEach(() => vi.useRealTimers());
 
   /** Logs when a request is sent and how it ends. It waits for `answers[name]`. */
   function add(kind: 'add' | 'addPress', name: string): void {
@@ -54,13 +57,33 @@ describe('SaveQueue', () => {
     expect(heard).toEqual([1]);
   });
 
-  it('fails the presses waiting behind a failed one at once, before it recovers', () => {
+  it('fails the presses waiting behind a failed one at once, newest first, before it recovers', () => {
     press('a');
     press('b');
 
     answers['a'].error(new Error('offline'));
 
-    expect(log).toEqual(['send a', 'failed a', 'failed b', 'recover']);
+    expect(log).toEqual(['send a', 'failed b', 'failed a', 'recover']);
+  });
+
+  it.each(['add', 'addPress'] as const)('gives up on a request without an answer, and recovers (%s)', kind => {
+    add(kind, 'a');
+    change('b');
+
+    vi.advanceTimersByTime(ANSWER_TIMEOUT_MS);
+
+    expect(log).toEqual(['send a', 'failed a', 'recover', 'send b']);
+  });
+
+  it('does not count the time a request waits for its turn', () => {
+    press('a');
+    press('b');
+    vi.advanceTimersByTime(ANSWER_TIMEOUT_MS - 1);
+    answers['a'].complete();
+
+    vi.advanceTimersByTime(ANSWER_TIMEOUT_MS - 1);
+
+    expect(log).toEqual(['send a', 'saved a', 'send b']);
   });
 
   it('still sends other changes after a failed press', () => {
