@@ -2,11 +2,13 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, TestRequest, provideHttpClientTesting } from '@angular/common/http/testing';
 import { EnvironmentInjector, createEnvironmentInjector } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AuthService } from '../../../core/services/auth.service';
 import { CampaignResponse } from '../../../shared/models/campaign-api.model';
-import { CountdownResponse } from '../../../shared/models/countdown-api.model';
+import { CountdownResponse, CreateCountdownRequest } from '../../../shared/models/countdown-api.model';
+import { UnsavedChanges } from '../../../shared/services/unsaved-changes.service';
+import { ANSWER_TIMEOUT_MS } from '../../../shared/utils/save-queue';
 import { CampaignCountdowns } from './campaign-countdowns.service';
 import { GmScreenContext } from './gm-screen-context.service';
 
@@ -115,6 +117,81 @@ describe('CampaignCountdowns', () => {
       first.flush(countdown({ currentValue: 7 }));
 
       valueOf(1).flush(countdown({ currentValue: 6 }));
+    });
+  });
+
+  describe('coming back to a campaign whose last page is still saving', () => {
+    /** A page of its own, for a campaign of its own. */
+    function openPage(campaignId: number): { page: EnvironmentInjector; countdowns: CampaignCountdowns } {
+      const page = createEnvironmentInjector([GmScreenContext, CampaignCountdowns], TestBed.inject(EnvironmentInjector));
+      page.get(GmScreenContext).setCampaign({ id: campaignId, fear: 0 } as CampaignResponse);
+      const countdowns = page.get(CampaignCountdowns);
+      TestBed.tick();
+      return { page, countdowns };
+    }
+
+    beforeEach(() => {
+      vi.useFakeTimers();
+      load();
+    });
+
+    afterEach(() => vi.useRealTimers());
+
+    const shown = (countdowns: CampaignCountdowns) => countdowns.countdowns().map(({ currentValue }) => currentValue);
+
+    /** Two ticks: the first is on its way, the second waits behind it. */
+    function leaveWhileSaving(): TestRequest {
+      const left = openPage(7);
+      load(countdown());
+      left.countdowns.setValue(1, 7);
+      const first = valueOf(1);
+      left.countdowns.setValue(1, 5);
+      left.page.destroy();
+      return first;
+    }
+
+    it('shows the values of that page at once, counts on from them, and loads the list when it is done', () => {
+      const first = leaveWhileSaving();
+      const { countdowns } = openPage(7);
+      expect(countdowns.loading()).toBe(false);
+      expect(shown(countdowns)).toEqual([5]);
+
+      countdowns.change(1, -1);
+      first.flush(countdown({ currentValue: 7 }));
+      const last = valueOf(1);
+      expect(last.request.body).toEqual({ currentValue: 4 });
+      last.flush(countdown({ currentValue: 4 }));
+      vi.advanceTimersByTime(50);
+      load(countdown({ currentValue: 4, name: 'Renamed' }));
+
+      expect(shown(countdowns)).toEqual([4]);
+      expect(countdowns.countdowns()[0].name).toBe('Renamed');
+    });
+
+    it('shows the values even if a save of that page never gets an answer, and then says that it failed', () => {
+      leaveWhileSaving();
+      const { countdowns } = openPage(7);
+      expect(shown(countdowns)).toEqual([5]);
+
+      vi.advanceTimersByTime(ANSWER_TIMEOUT_MS);
+      fail(valueOf(1));
+      vi.advanceTimersByTime(50);
+      load(countdown());
+
+      expect(shown(countdowns)).toEqual([5]);
+      expect(countdowns.failures().get(1)).toBe('save');
+    });
+
+    it('loads the list of another campaign at once', () => {
+      const left = openPage(7);
+      load(countdown());
+      left.countdowns.setValue(1, 7);
+      left.page.destroy();
+
+      openPage(8);
+
+      httpMock.expectOne(`${BASE_URL}?campaignId=8`).flush([]);
+      valueOf(1).flush(countdown({ currentValue: 7 }));
     });
   });
 
@@ -479,6 +556,45 @@ describe('CampaignCountdowns', () => {
       fail(httpMock.expectOne(`${BASE_URL}/1`), 404);
 
       expect(values()).toEqual([]);
+    });
+  });
+
+  describe('for a GM who signs out or leaves', () => {
+    const changes = () => TestBed.inject(UnsavedChanges);
+
+    beforeEach(() => load(countdown()));
+
+    it('names a value while it is being saved and after it failed', () => {
+      tracker.setValue(1, 5);
+      expect(changes().isSaving()).toBe(true);
+      expect(changes().text()).toBe('Countdown: The ritual completes');
+
+      fail(valueOf(1));
+      expect(changes().isSaving()).toBe(false);
+      expect(changes().text()).toBe('Countdown: The ritual completes');
+    });
+
+    it('is also saving while a countdown is added or deleted', () => {
+      tracker.remove(1);
+      expect(tracker.isSaving()).toBe(true);
+      httpMock.expectOne(`${BASE_URL}/1`).flush(null);
+      expect(tracker.isSaving()).toBe(false);
+
+      tracker.add({ campaignId: 7 } as CreateCountdownRequest).subscribe();
+      expect(tracker.isSaving()).toBe(true);
+      httpMock.expectOne(BASE_URL).flush(countdown({ id: 2 }));
+      expect(tracker.isSaving()).toBe(false);
+    });
+
+    it('gives up values that failed, but not one on its way', () => {
+      tracker.setValue(1, 5);
+      tracker.giveUpFailedValues();
+      expect(tracker.unsavedText()).toBe('Countdown: The ritual completes');
+
+      fail(valueOf(1));
+      tracker.giveUpFailedValues();
+      expect(tracker.failedText()).toBe('');
+      expect(tracker.unsavedText()).toBe('');
     });
   });
 });

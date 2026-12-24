@@ -262,6 +262,23 @@ a.nav-dropdown-item { text-decoration: none; }
   letter-spacing: 0.02em;
   overflow-wrap: anywhere;
 }
+/* Shown after a moment, because signing out normally takes less than that. */
+.nav-signing-out {
+  position: fixed;
+  top: calc(var(--nav-height) + 0.75rem);
+  left: 50%;
+  z-index: 1000;
+  width: max-content;
+  margin: 0;
+  padding: 0.75rem 1.1rem;
+  transform: translateX(-50%);
+  background: rgba(26, 20, 18, 0.98);
+  border: 1px solid rgba(212, 160, 86, 0.3);
+  border-radius: 4px;
+  color: var(--color-parchment);
+  animation: nav-signing-out 0s 300ms backwards;
+}
+@keyframes nav-signing-out { from { opacity: 0; } }
 .nav-mobile-divider {
   height: 1px;
   margin: 0.35rem 2rem;

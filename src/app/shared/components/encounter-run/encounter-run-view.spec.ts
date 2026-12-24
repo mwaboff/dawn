@@ -7,6 +7,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { provideHttpClient } from '@angular/common/http';
 
 import { AuthService } from '../../../core/services/auth.service';
+import { SignOut } from '../../../core/services/sign-out.service';
 import { EncounterRunView } from './encounter-run-view';
 import { RunLifecycleActions } from './components/run-lifecycle-actions/run-lifecycle-actions';
 import { RunEnvironmentPanel } from './components/run-environment-panel/run-environment-panel';
@@ -415,6 +416,17 @@ describe('EncounterRunView', () => {
       signIn();
       fixture.detectChanges();
       expect(fixture.nativeElement.querySelector('[role="alert"]').textContent).toBe('Not saved: HP');
+    });
+
+    it('should not ask while the GM is signing out, and say that the fight was not ended', async () => {
+      failMark();
+      TestBed.inject(SignOut).isUnderway.set(true);
+
+      expect(await fixture.componentInstance.mayEnd()).toBe(false);
+      fixture.detectChanges();
+
+      expect(fixture.nativeElement.querySelector('.dialog-message')).toBeNull();
+      expect(fixture.nativeElement.textContent).toContain('This fight was not ended');
     });
 
     it('should ask before the fight is ended, and not end it when the GM stays', async () => {
