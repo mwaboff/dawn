@@ -14,6 +14,7 @@ import { DiceRollerService } from '../../core/services/dice-roller.service';
 import { MartialStanceResponse } from '../../shared/models/martial-stance-api.model';
 import { TransformationCardResponse } from '../../shared/models/transformation-card-api.model';
 import { TransformationCardService } from '../../shared/services/transformation-card.service';
+import { UnsavedChanges } from '../../shared/services/unsaved-changes.service';
 import { CompanionService } from '../../shared/services/companion.service';
 import { CompanionApiResponse } from '../../shared/models/companion-api.model';
 import { ResourceTracker } from '../../shared/components/resource-tracker/resource-tracker';
@@ -1321,6 +1322,53 @@ describe('CharacterSheet', () => {
       vi.advanceTimersByTime(800);
       expect(mockService.updateCharacterSheet).toHaveBeenCalledWith(1, {
         hitPointMarked: 3,
+      });
+    });
+
+    describe('for a player who signs out', () => {
+      let saveResponse$: Subject<CharacterSheetResponse>;
+
+      beforeEach(() => {
+        saveResponse$ = new Subject<CharacterSheetResponse>();
+        createComponent('1');
+        mockService.updateCharacterSheet.mockReturnValue(saveResponse$.asObservable());
+        fixture.detectChanges();
+        component.setResourceMarked('hp', 3);
+      });
+
+      it('names a change from the click on, and sends it without the pause', () => {
+        const changes = TestBed.inject(UnsavedChanges);
+        expect(changes.isSaving()).toBe(true);
+        expect(changes.text()).toBe(`${mockResponse.name} (HP)`);
+
+        component.saveTyped();
+        expect(mockService.updateCharacterSheet).toHaveBeenCalledWith(1, { hitPointMarked: 3 });
+
+        saveResponse$.next(mockResponse);
+        saveResponse$.complete();
+        vi.advanceTimersByTime(800);
+        expect(component.isSaving()).toBe(false);
+        expect(component.unsavedText()).toBe('');
+        expect(mockService.updateCharacterSheet).toHaveBeenCalledTimes(1);
+      });
+
+      it('still names a change that failed, although the sheet shows the saved value again', () => {
+        component.saveTyped();
+        saveResponse$.error(new Error('no'));
+
+        component.setResourceMarked('stress', 1);
+        expect(TestBed.inject(UnsavedChanges).text()).toBe(`${mockResponse.name} (HP, Stress)`);
+      });
+
+      it('no longer names it once it has been saved after all', () => {
+        component.saveTyped();
+        saveResponse$.error(new Error('no'));
+
+        mockService.updateCharacterSheet.mockReturnValue(of(mockResponse));
+        component.setResourceMarked('hp', 3);
+        component.saveTyped();
+
+        expect(component.unsavedText()).toBe('');
       });
     });
 

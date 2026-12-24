@@ -11,6 +11,7 @@ import { SaveProblem } from '../../../shared/components/save-problem/save-proble
 import { SavingSpinner } from '../../../shared/components/saving-spinner/saving-spinner';
 import { EncounterService } from '../../../shared/services/encounter.service';
 import { ScreenLayout } from '../../../shared/services/screen-layout.service';
+import { ChangeKeeper, UnsavedChanges } from '../../../shared/services/unsaved-changes.service';
 import { ENCOUNTERS_LIST_PATH, encounterEditPath } from '../encounter-routes';
 import { EnvironmentList } from './components/environment-list/environment-list';
 import { FightPanel } from './components/fight-panel/fight-panel';
@@ -44,7 +45,7 @@ const SAVE_MESSAGES: Record<SaveStatus, string> = {
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'page-fill', '[class.page-bare]': 'isPhone()', '(window:beforeunload)': 'onBeforeUnload($event)' },
 })
-export class EncounterBuilder implements OnInit {
+export class EncounterBuilder implements ChangeKeeper, OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly encounterService = inject(EncounterService);
@@ -89,6 +90,10 @@ export class EncounterBuilder implements OnInit {
   /** Set while the leave question is on screen; answering it lets the navigation go or stops it. */
   readonly answerLeaving = signal<((leave: boolean) => void) | null>(null);
 
+  constructor() {
+    inject(UnsavedChanges).watch(this);
+  }
+
   ngOnInit(): void {
     const idParam = this.route.snapshot.paramMap.get('id');
     if (idParam === null) return;
@@ -127,6 +132,15 @@ export class EncounterBuilder implements OnInit {
   canLeave(): boolean | Promise<boolean> {
     if (!this.hasUnsavedChanges()) return true;
     return new Promise(resolve => this.answerLeaving.set(resolve));
+  }
+
+  isSaving(): boolean {
+    return this.saving();
+  }
+
+  /** Empty once the form is left: the GM was asked then. */
+  unsavedText(): string {
+    return this.hasUnsavedChanges() && !this.destroyRef.destroyed ? `Encounter: ${this.draft.name().trim() || 'no name yet'}` : '';
   }
 
   onLeavingAnswered(leave: boolean): void {

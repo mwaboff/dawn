@@ -8,6 +8,7 @@ import { Subject, of, throwError } from 'rxjs';
 
 import { EncounterBuilder } from './encounter-builder';
 import { EncounterService } from '../../../shared/services/encounter.service';
+import { UnsavedChanges } from '../../../shared/services/unsaved-changes.service';
 import { AdversaryService } from '../../../shared/services/adversary.service';
 import { EnvironmentService } from '../../../shared/services/environment.service';
 import { EncounterResponse } from '../../../shared/models/encounter-api.model';
@@ -433,6 +434,18 @@ describe('EncounterBuilder', () => {
 
       expect(component.canLeave()).toBe(true);
       expect(unload()).toBe(false);
+    });
+
+    it('names the encounter for a GM who signs out, until the page is left', () => {
+      const { fixture } = setupLoaded({ name: 'Bridge', description: 'Fog' });
+      const changes = TestBed.inject(UnsavedChanges);
+      expect(changes.text()).toBe('');
+
+      typeInto(fixture, '#encounter-notes', 'Rain');
+      expect(changes.text()).toBe('Encounter: Bridge');
+
+      fixture.destroy();
+      expect(changes.text()).toBe('');
     });
 
     it('warns before the tab closes with unsaved changes', () => {

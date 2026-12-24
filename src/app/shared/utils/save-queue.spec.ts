@@ -388,4 +388,16 @@ describe('SaveQueue', () => {
       expect(queue.isUnsaved('hp')).toBe(false);
     });
   });
+
+  it('is busy until the last request is done, also when one fails', () => {
+    expect(queue.isBusy()).toBe(false);
+    change('a');
+    change('b');
+
+    answers['a'].error('no');
+    expect(queue.isBusy()).toBe(true);
+
+    answers['b'].complete();
+    expect(queue.isBusy()).toBe(false);
+  });
 });

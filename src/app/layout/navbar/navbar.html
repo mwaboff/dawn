@@ -1,4 +1,4 @@
-<nav class="nav" [class.scrolled]="isScrolled()">
+<nav class="nav" [inert]="signOut.isUnderway()" [class.scrolled]="isScrolled()">
   <div class="nav-container">
     <a href="/" class="nav-logo" aria-label="Oh Sheet Home">
       Oh Sheet
@@ -142,6 +142,21 @@
     </div>
   }
 </nav>
+
+<!-- Beside the bar, not in it: the bar's blur would keep the dialog inside it. -->
+@if (signOut.question(); as question) {
+  <app-confirm-dialog
+    [title]="question.title"
+    [message]="question.message"
+    [confirmLabel]="question.confirmLabel"
+    cancelLabel="Stay"
+    surface="sheet"
+    (confirmed)="signOut.answer(true)"
+    (cancelled)="signOut.answer(false)"
+  />
+} @else if (signOut.isUnderway()) {
+  <p class="nav-signing-out" role="status">Saving and signing out…</p>
+}
 
 <ng-template #gmChoices let-itemClass="itemClass">
   @if (gmScreen.failed()) {
