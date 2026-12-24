@@ -1,0 +1,86 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { Subject, of, throwError } from 'rxjs';
+import { vi } from 'vitest';
+
+import { AuthService } from '../../../../core/services/auth.service';
+import { CampaignResponse } from '../../../../shared/models/campaign-api.model';
+import { EncounterResponse } from '../../../../shared/models/encounter-api.model';
+import { EncounterRunResponse } from '../../../../shared/models/encounter-run-api.model';
+import { EncounterRunService } from '../../../../shared/services/encounter-run.service';
+import { EncounterService } from '../../../../shared/services/encounter.service';
+import { FightLauncher } from '../../../encounters/fight-launcher.service';
+import { CampaignEncounters } from './campaign-encounters';
+
+const ambush = {
+  id: 3, name: 'Ambush', campaignId: 7, partySize: 4, tier: 2, spentBattlePoints: 9, suggestedBattlePoints: 14,
+  adversaries: [{ id: 1, adversaryId: 5 }],
+} as EncounterResponse;
+
+describe('CampaignEncounters', () => {
+  let fixture: ComponentFixture<CampaignEncounters>;
+  const page = (): HTMLElement => fixture.nativeElement;
+  const text = () => page().textContent!.replace(/\s+/g, ' ').trim();
+  const button = () => page().querySelector<HTMLButtonElement>('.encounters__start');
+
+  async function show(
+    { encounters = [ambush], runs = [] as Partial<EncounterRunResponse>[], isEnded = false, fails = false } = {},
+  ) {
+    TestBed.configureTestingModule({
+      imports: [CampaignEncounters],
+      providers: [
+        provideHttpClient(), provideHttpClientTesting(), provideRouter([]),
+        { provide: AuthService, useValue: { user: () => ({ id: 1 }) } },
+      ],
+    });
+    const load = vi.spyOn(TestBed.inject(EncounterService), 'getOwnEncounters')
+      .mockReturnValue(fails ? throwError(() => new Error('down')) : of(encounters));
+    vi.spyOn(TestBed.inject(EncounterRunService), 'getRuns').mockReturnValue(of(runs as EncounterRunResponse[]));
+    const start = vi.spyOn(TestBed.inject(FightLauncher), 'start').mockReturnValue(new Subject<EncounterRunResponse>());
+    fixture = TestBed.createComponent(CampaignEncounters);
+    fixture.componentRef.setInput('campaign', { id: 7, isEnded } as CampaignResponse);
+    await fixture.whenStable();
+    fixture.detectChanges();
+    return { load, start };
+  }
+
+  it("lists the GM's encounters of this campaign: the name opens one, the button starts a fight", async () => {
+    const { load, start } = await show();
+
+    expect(load).toHaveBeenCalledWith(1, 7);
+    expect(page().querySelector('.encounters__name')!.getAttribute('href')).toBe('/encounters/3/edit');
+    expect(text()).toContain('Tier 2 · 9/14 pts');
+
+    button()!.click();
+    button()!.click();
+
+    expect(start.mock.calls).toEqual([[3, 7]]);
+  });
+
+  it('offers to open a fight that is in progress', async () => {
+    await show({ runs: [{ encounterId: 3, campaignId: 7, status: 'ACTIVE' }] });
+
+    expect(button()!.textContent!.trim()).toBe('Open fight');
+  });
+
+  it('says how to add an encounter made earlier when the campaign has none', async () => {
+    await show({ encounters: [] });
+
+    expect(text()).toContain('To add one you have already, open it from Encounters and choose this campaign.');
+  });
+
+  it('starts nothing once the campaign has ended', async () => {
+    await show({ isEnded: true });
+
+    expect(button()).toBeNull();
+    expect(page().querySelector('.encounters__name')).not.toBeNull();
+  });
+
+  it('says when the encounters could not be loaded', async () => {
+    await show({ fails: true });
+
+    expect(page().querySelector('[role="alert"]')!.textContent).toContain("Couldn't load your encounters.");
+  });
+});

@@ -31,7 +31,7 @@
     @if (saveStatus() === 'failed') {
       <app-save-problem
         class="builder__problem"
-        message="Couldn't save. Your changes are still here."
+        [message]="saveFailureMessage()"
         retryLabel="Try again to save the encounter"
         (retry)="retrySave()"
       />
@@ -40,13 +40,14 @@
 
   <!-- All three panes stay on the page, hidden, so that each keeps its search and its place. -->
   <div class="builder__panes" [class.builder__panes--fight]="pane() === 'fight'">
-    <app-pane-switch class="builder__switch" [(pane)]="pane" [list]="list()" [pointsLeft]="draft.budget().left" />
+    <app-pane-switch class="builder__switch" [(pane)]="pane" [list]="list()" />
     <app-bestiary
       class="builder__list"
       [class.builder__list--hidden]="list() !== 'adversaries'"
       [partySize]="draft.partySize()"
       [inFight]="draft.counts()"
       [pointsLeftWith]="draft.pointsLeftWith()"
+      [startTier]="draft.tier()"
       (picked)="onPicked($event)"
       (previewed)="nextPick.set($event)"
     />
@@ -57,6 +58,7 @@
       (chosen)="draft.setEnvironment($event)"
     />
     <app-fight-panel
+      id="encounter-fight"
       class="builder__fight"
       role="region"
       aria-labelledby="this-fight"
@@ -64,8 +66,12 @@
       [nextPick]="nextPick()"
       [lastAdded]="lastAdded()"
       (environmentsWanted)="showEnvironments()"
-    />
+    >
+      <app-campaign-line fight-top [draft]="draft" (retry)="loadCampaigns()" />
+      <app-start-fight fight-foot [draft]="draft" [saves]="saves" (saved)="onSaved($event)" />
+    </app-fight-panel>
   </div>
+  <app-budget-bar class="builder__budget" [rows]="draft.rows()" [budget]="draft.budget()" [open]="pane() === 'fight'" (toggled)="toggleFight()" />
 }
 
 @if (answerLeaving()) {

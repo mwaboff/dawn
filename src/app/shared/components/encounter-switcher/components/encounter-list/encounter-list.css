@@ -32,6 +32,8 @@
   color: var(--color-parchment-a70);
 }
 
+.list__link { color: var(--color-accent-bright); text-underline-offset: .2em; }
+
 .list__new {
   display: inline-flex;
   align-items: center;

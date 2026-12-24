@@ -1,0 +1,173 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { Subject, of, throwError } from 'rxjs';
+import { vi } from 'vitest';
+
+import { AdversaryData } from '../../../../../shared/components/adversary-card/adversary-card.model';
+import { EncounterResponse } from '../../../../../shared/models/encounter-api.model';
+import { EncounterRunResponse } from '../../../../../shared/models/encounter-run-api.model';
+import { EncounterRunService } from '../../../../../shared/services/encounter-run.service';
+import { EncounterService } from '../../../../../shared/services/encounter.service';
+import { FightLauncher } from '../../../fight-launcher.service';
+import { EncounterDraft } from '../../encounter-draft';
+import { EncounterSave } from '../../encounter-save';
+import { StartFight } from './start-fight';
+
+const guard: AdversaryData = { id: 2, name: 'Bladed Guard', tier: 1, adversaryType: 'STANDARD' };
+
+function response(overrides: Partial<EncounterResponse> = {}): EncounterResponse {
+  return {
+    id: 7, name: 'Ambush', isOfficial: false, isPublic: false, creatorId: 1, adversaries: [], partySize: 4,
+    adjustmentEasier: false, adjustmentTwoPlusSolos: false, adjustmentBonusDamage: false,
+    adjustmentLowerTier: false, adjustmentNoElites: false, adjustmentHarder: false,
+    suggestedBattlePoints: 14, spentBattlePoints: 0, createdAt: '', lastModifiedAt: '', ...overrides,
+  };
+}
+
+describe('StartFight', () => {
+  let fixture: ComponentFixture<StartFight>;
+  let draft: EncounterDraft;
+  let saves: EncounterSave;
+  const button = (): HTMLButtonElement => fixture.nativeElement.querySelector('.start__button');
+  const text = () => fixture.nativeElement.textContent.replace(/\s+/g, ' ').trim();
+  const problem = () => fixture.nativeElement.querySelector('[role="alert"]')?.textContent.trim();
+
+  /** `saved` is what the builder has loaded; without it this is a new encounter. */
+  async function show({ saved, runs = [] }: { saved?: Partial<EncounterResponse>; runs?: Partial<EncounterRunResponse>[] } = {}) {
+    TestBed.configureTestingModule({ imports: [StartFight], providers: [provideHttpClient(), provideHttpClientTesting()] });
+    const encounters = TestBed.inject(EncounterService);
+    const create = vi.spyOn(encounters, 'createEncounter').mockReturnValue(of(response()));
+    const update = vi.spyOn(encounters, 'updateEncounter').mockReturnValue(of(response()));
+    vi.spyOn(TestBed.inject(EncounterRunService), 'getRuns').mockReturnValue(of(runs as EncounterRunResponse[]));
+    const start = vi.spyOn(TestBed.inject(FightLauncher), 'start').mockReturnValue(new Subject<EncounterRunResponse>());
+
+    draft = new EncounterDraft();
+    saves = new EncounterSave(draft, encounters);
+    if (saved) {
+      saves.encounterId.set(7);
+      draft.load(response(saved));
+    }
+    fixture = TestBed.createComponent(StartFight);
+    fixture.componentRef.setInput('draft', draft);
+    fixture.componentRef.setInput('saves', saves);
+    await update$();
+    return { create, update, start };
+  }
+  async function update$() {
+    await fixture.whenStable();
+    fixture.detectChanges();
+  }
+  async function press() {
+    button().click();
+    await update$();
+  }
+
+  it('asks for an adversary first', async () => {
+    const { create, start } = await show();
+
+    expect([button().disabled, text()]).toEqual([true, 'Add an adversary first']);
+    expect(create).not.toHaveBeenCalled();
+    expect(start).not.toHaveBeenCalled();
+  });
+
+  it('saves, then starts one fight, however often it is pressed', async () => {
+    const { create, start } = await show();
+    draft.add(guard, 1);
+    draft.chooseCampaign(3, null);
+    await update$();
+
+    await press();
+    await press();
+
+    expect(create).toHaveBeenCalledTimes(1);
+    expect(start.mock.calls).toEqual([[7, 3]]);
+    expect(create.mock.invocationCallOrder[0]).toBeLessThan(start.mock.invocationCallOrder[0]);
+  });
+
+  it('can be pressed again if the GM stayed in the builder after the start', async () => {
+    const { start } = await show();
+    start.mockReturnValue(of({ id: 1, encounterId: 7 } as EncounterRunResponse));
+    draft.add(guard, 1);
+    await update$();
+
+    await press();
+
+    expect(button().getAttribute('aria-disabled')).toBe('false');
+  });
+
+  it('starts nothing when the save fails, and says why', async () => {
+    const { create, start } = await show();
+    create.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
+    draft.add(guard, 1);
+    await update$();
+
+    await press();
+
+    expect(start).not.toHaveBeenCalled();
+    expect(problem()).toBe('The fight did not start, because the encounter could not be saved.');
+    expect(button().getAttribute('aria-disabled')).toBe('false');
+  });
+
+  it('does not save what is saved, so the fight does not count as older than the encounter', async () => {
+    const { update, start } = await show({ saved: {} });
+    draft.add(guard, 1);
+    saves.send();
+    update.mockClear();
+    await update$();
+
+    await press();
+
+    expect(update).not.toHaveBeenCalled();
+    expect(start).toHaveBeenCalled();
+  });
+
+  it('waits for a save that is on its way, and saves what was changed meanwhile', async () => {
+    const { update, start } = await show({ saved: {} });
+    const first = new Subject<EncounterResponse>();
+    update.mockReturnValueOnce(first);
+    draft.add(guard, 1);
+    saves.send();
+    draft.add(guard, 1);
+    await update$();
+
+    await press();
+    expect(start).not.toHaveBeenCalled();
+
+    first.next(response());
+    first.complete();
+    await update$();
+
+    expect(update).toHaveBeenCalledTimes(2);
+    expect(start).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    [403, "You don't run the campaign of Ambush any more, so its fight can't start there. Choose another campaign for it, or none."],
+    [400, "Ambush can't be started, because the campaign has ended."],
+    [500, "Couldn't start Ambush."],
+  ])('says in words why the server did not start it (%d)', async (status, message) => {
+    const { start } = await show({ saved: {} });
+    start.mockReturnValue(throwError(() => new HttpErrorResponse({ status })));
+    draft.add(guard, 1);
+    await update$();
+
+    await press();
+
+    expect(problem()).toBe(message);
+  });
+
+  it.each([
+    [[], 'Start fight', ''],
+    [[{ encounterId: 7, status: 'ACTIVE' as const }], 'Save and open the fight', 'Changes here reach it only after you restart it.'],
+    [[{ encounterId: 7, status: 'COMPLETED' as const }], 'Start again', 'The last one stays as it ended.'],
+    [[{ encounterId: 8, status: 'ACTIVE' as const }], 'Start fight', ''],
+  ])('says what a press leads to: %j', async (runs, label, note) => {
+    await show({ saved: {}, runs });
+    draft.add(guard, 1);
+    await update$();
+
+    expect(button().textContent!.trim()).toBe(label);
+    expect(text()).toContain(note);
+  });
+});

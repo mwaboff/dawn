@@ -18,7 +18,7 @@ const ENCOUNTERS = `${API}/encounters?page=0&size=100&creatorId=1`;
 
 @Component({
   template: `
-    <app-encounter-switcher [runId]="runId()" [editPath]="editPath" newPath="/encounters/new" (opened)="runId.set($event.id)" />
+    <app-encounter-switcher [runId]="runId()" [editPath]="editPath" newPath="/encounters/new" listPath="/encounters" (opened)="runId.set($event.id)" />
   `,
   imports: [EncounterSwitcher],
   providers: [FightList],
@@ -30,7 +30,7 @@ class Host {
 
 function encounter(id: number, name: string, overrides: Partial<EncounterResponse> = {}): EncounterResponse {
   return {
-    id, name, adversaries: [{}], suggestedBattlePoints: 14, spentBattlePoints: 9, lowestTier: 1, highestTier: 2, lastModifiedAt: '2026-01-01', ...overrides,
+    id, name, adversaries: [{}], partySize: 4, suggestedBattlePoints: 14, spentBattlePoints: 9, lowestTier: 1, highestTier: 2, lastModifiedAt: '2026-01-01', ...overrides,
   } as EncounterResponse;
 }
 
@@ -174,6 +174,15 @@ describe('EncounterSwitcher', () => {
       expect(status('Ford')).toBe('2 of 2 standing');
       expect(status('Weir')).toBe('9 of 14 points, tier 1–2');
       expect(status('Crows')).toBe('Ended December 22, 2 of 2 standing');
+    });
+
+    it('gives no budget for an encounter saved without a number of players', async () => {
+      await setUp();
+      nameButton().click();
+      await settle();
+      await loadLists([FORD], [encounter(50, 'Weir', { partySize: undefined })]);
+
+      expect(row('Weir').querySelector('.row__status')!.textContent).toBe('9 points, tier 1–2');
     });
 
     it("has Edit and Start again only for the GM's own encounters", async () => {
@@ -549,6 +558,39 @@ describe('EncounterSwitcher', () => {
 
       expect(document.querySelector('.list__problems')!.textContent).toContain('Tower was ended somewhere else, so it was not restarted.');
       expect(labels('Tower')).toEqual(['Reopen']);
+    });
+  });
+
+  describe("in a campaign", () => {
+    async function openFor(runs: EncounterRunResponse[], encounters: EncounterResponse[]): Promise<void> {
+      fixture.debugElement.children[0].injector.get(FightList).setCampaign(7);
+      fixture.componentInstance.runId.set(null);
+      fixture.detectChanges();
+      http.expectOne(`${RUNS}?campaignId=7`).flush(runs);
+      await answer(ENCOUNTERS, { content: encounters, totalPages: 1 });
+    }
+    const ready = () => [...document.querySelectorAll('.list__group')]
+      .filter(group => group.querySelector('h3')!.textContent === 'Ready')
+      .flatMap(group => [...group.querySelectorAll('h4')].map(({ textContent }) => textContent));
+    const note = () => [...document.querySelectorAll('.list__note')].map(line => line.textContent!.replace(/\s+/g, ' ').trim());
+    const newLink = () => document.querySelector('.list__new')!.getAttribute('href');
+
+    it("lists only the campaign's own encounters as ready, and makes new ones for it", async () => {
+      await openFor([], [encounter(1, 'Ours', { campaignId: 7 }), encounter(2, 'Theirs', { campaignId: 8 }), encounter(3, 'Loose')]);
+
+      expect(ready()).toEqual(['Ours']);
+      expect(note()).toEqual([]);
+      expect(newLink()).toBe('/encounters/new?campaign=7');
+    });
+
+    it('says where the other encounters are when none is ready for the campaign', async () => {
+      await openFor([], [encounter(3, 'Loose')]);
+
+      expect(ready()).toEqual([]);
+      expect(note()).toEqual([
+        'No encounter is ready for this campaign. To add one you have already, open it from Encounters and choose this campaign.',
+      ]);
+      expect(document.querySelector('.list__link')!.getAttribute('href')).toBe('/encounters');
     });
   });
 });

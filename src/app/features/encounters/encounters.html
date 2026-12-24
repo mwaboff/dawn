@@ -10,6 +10,10 @@
     </div>
   </header>
 
+  @if (starts.problem()) {
+    <app-save-problem class="encounters-start-problem" [message]="starts.problem()" />
+  }
+
   @if (deleteError()) {
     <p class="encounters-delete-error" role="alert">Couldn't delete this encounter — try again.</p>
   }
@@ -72,25 +76,31 @@
             <div class="roster-info">
               <div class="roster-name-row">
                 <a
-                  [routerLink]="runPath(encounter.id)"
+                  [routerLink]="editPath(encounter.id)"
                   class="roster-character-name roster-entry-link"
-                  [attr.aria-label]="'Run ' + encounter.name"
+                  [attr.aria-label]="'Open ' + encounter.name"
                 >{{ encounter.name }}</a>
               </div>
               <p class="roster-class">
                 {{ getTierRangeLabel(encounter) }}
                 <span class="roster-class-sep" aria-hidden="true"> · </span>
-                <span [class.encounters-points--over]="isOverBudget(encounter)">
-                  {{ encounter.spentBattlePoints }}/{{ encounter.suggestedBattlePoints }} pts
-                </span>
+                @if (encounter.partySize) {
+                  <span [class.encounters-points--over]="isOverBudget(encounter)">
+                    {{ encounter.spentBattlePoints }}/{{ encounter.suggestedBattlePoints }} pts
+                  </span>
+                } @else {
+                  <span>{{ encounter.spentBattlePoints }} pts, players not set</span>
+                }
               </p>
             </div>
             <button
               type="button"
-              class="encounters-edit-btn"
-              [attr.aria-label]="'Edit ' + encounter.name"
-              (click)="onEdit(encounter.id)"
-            >Edit</button>
+              class="encounters-start-btn"
+              [disabled]="encounter.adversaries.length === 0"
+              [attr.aria-disabled]="starts.startingId() !== null"
+              [attr.aria-label]="(isFighting(encounter) ? 'Open the fight of ' : 'Start a fight of ') + encounter.name"
+              (click)="starts.start(encounter)"
+            >{{ starts.startingId() === encounter.id ? 'Starting…' : isFighting(encounter) ? 'Open fight' : 'Start fight' }}</button>
             <button
               type="button"
               class="encounters-copy-btn"

@@ -1,0 +1,28 @@
+@if (shown()) {
+  <div class="campaign__line">
+    <label class="campaign__label" for="encounter-campaign">Campaign</label>
+    <select id="encounter-campaign" class="form-select campaign__select" (change)="onChange($event)">
+      <option value="" [selected]="draft().campaignId() === undefined">No campaign</option>
+      @for (option of options(); track option.id) {
+        <option [value]="option.id" [selected]="option.id === draft().campaignId()">{{ option.name }}</option>
+      }
+    </select>
+  </div>
+}
+@if (failed()) {
+  <app-save-problem message="Couldn't load your campaigns." retryLabel="Try again to load your campaigns" (retry)="retry.emit()" />
+}
+
+@if (hasNoCharacters()) {
+  <p class="campaign__note">This campaign has no characters yet. Set players and tier yourself.</p>
+}
+@if (party(); as party) {
+  @if (spansTiers()) {
+    <p class="campaign__note">Levels {{ party.lowestLevel }} to {{ party.highestLevel }}, so check the tier.</p>
+  }
+  @if (differs()) {
+    <button type="button" class="campaign__use" (click)="useParty()">
+      Use {{ party.size === 1 ? '1 player' : party.size + ' players' }}, tier {{ party.tier }}
+    </button>
+  }
+}

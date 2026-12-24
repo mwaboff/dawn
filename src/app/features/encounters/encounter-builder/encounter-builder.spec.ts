@@ -10,6 +10,8 @@ import { EncounterBuilder } from './encounter-builder';
 import { EncounterService } from '../../../shared/services/encounter.service';
 import { AdversaryService } from '../../../shared/services/adversary.service';
 import { EnvironmentService } from '../../../shared/services/environment.service';
+import { CampaignService } from '../../../shared/services/campaign.service';
+import { EncounterRunService } from '../../../shared/services/encounter-run.service';
 import { EncounterResponse } from '../../../shared/models/encounter-api.model';
 import { EnvironmentResponse } from '../../../shared/models/environment-api.model';
 import { AdversaryData } from '../../../shared/components/adversary-card/adversary-card.model';
@@ -47,9 +49,15 @@ function setup(id: string | null): { fixture: ComponentFixture<EncounterBuilder>
     providers: [
       provideHttpClient(),
       provideHttpClientTesting(),
-      { provide: ActivatedRoute, useValue: { snapshot: { paramMap: convertToParamMap(id ? { id } : {}) } } },
+      {
+        provide: ActivatedRoute,
+        useValue: { snapshot: { paramMap: convertToParamMap(id ? { id } : {}), queryParamMap: convertToParamMap({}) } },
+      },
     ],
   });
+  vi.spyOn(TestBed.inject(CampaignService), 'getMyCampaigns')
+    .mockReturnValue(of({ content: [], totalElements: 0, totalPages: 0, currentPage: 0, pageSize: 100 }));
+  vi.spyOn(TestBed.inject(EncounterRunService), 'getRuns').mockReturnValue(of([]));
   vi.spyOn(TestBed.inject(AdversaryService), 'getAllAdversaries').mockReturnValue(of([]));
   vi.spyOn(TestBed.inject(EnvironmentService), 'getAllEnvironments').mockReturnValue(of([]));
   const fixture = TestBed.createComponent(EncounterBuilder);

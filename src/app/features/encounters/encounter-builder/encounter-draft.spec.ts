@@ -106,11 +106,126 @@ describe('EncounterDraft', () => {
     it('switches back what is pressed twice', () => {
       const draft = new EncounterDraft();
 
-      draft.toggle('bonusDamage');
-      draft.toggle('lowerTier');
-      draft.toggle('bonusDamage');
+      draft.toggleBonusDamage();
+      draft.toggleBonusDamage();
 
-      expect(draft.adjustments()).toMatchObject({ bonusDamage: false, lowerTier: true });
+      expect(draft.adjustments()).toMatchObject({ bonusDamage: false });
+    });
+  });
+
+  describe('lower tier', () => {
+    const point = (draft: EncounterDraft) => !!draft.budget().adjustments.lowerTier;
+    const stored = (draft: EncounterDraft) => draft.toSend().payload.adjustmentLowerTier;
+
+    it('follows from the party’s tier and what is in the fight', () => {
+      const draft = new EncounterDraft();
+      draft.add(guard, 1);
+      expect(point(draft)).toBe(false);
+
+      draft.chooseTier(2);
+      expect([point(draft), stored(draft), draft.lowerTierName()]).toEqual([true, true, 'Bladed Guard']);
+
+      draft.step(guard.id, -1);
+      expect([point(draft), stored(draft)]).toEqual([false, false]);
+    });
+
+    it('counts a tier changed for one copy', () => {
+      const draft = loaded({ tier: 2, adversaries: [entry(1, guard, { tierOverride: 2 })] });
+      expect(point(draft)).toBe(false);
+
+      draft.changeTier(draft.rows()[0].copies[0].localId, undefined);
+
+      expect(point(draft)).toBe(true);
+    });
+
+    it('is in the numbers of a pick from below the tier, once', () => {
+      const draft = new EncounterDraft();
+      draft.chooseTier(2);
+
+      expect(draft.budgetWith()({ adversary: ogre, count: 2, points: 10 }).adjustments.lowerTier).toBe(true);
+    });
+
+    it('keeps what was saved while there is no tier to go by', () => {
+      const draft = loaded({ adjustmentLowerTier: true, adversaries: [entry(1, { ...guard, tier: undefined })] });
+
+      expect([draft.tier(), point(draft), stored(draft), draft.hasUnsavedChanges()]).toEqual([undefined, true, true, false]);
+    });
+
+    it.each([
+      ['the highest in the fight', false, 1],
+      ['none, when that would take the saved point away', true, undefined],
+    ])('gives an encounter saved without a tier %s, without calling it changed', (_, saved, tier) => {
+      const draft = loaded({ adjustmentLowerTier: saved, adversaries: [entry(1, guard)] });
+
+      expect([draft.tier(), stored(draft), draft.hasUnsavedChanges()]).toEqual([tier, saved, false]);
+    });
+
+    it('calls it unsaved when the saved point and the saved tier disagree', () => {
+      const draft = loaded({ tier: 2, adjustmentLowerTier: false, adversaries: [entry(1, guard)] });
+
+      expect([point(draft), draft.hasUnsavedChanges()]).toEqual([true, true]);
+    });
+  });
+
+  describe('campaign', () => {
+    const party = { characters: 5, size: 5, tier: 3, lowestLevel: 5, highestLevel: 6 };
+
+    it('fills in players and tier', () => {
+      const draft = new EncounterDraft();
+
+      draft.chooseCampaign(3, party);
+
+      expect([draft.partySize(), draft.tier(), draft.campaignId()]).toEqual([5, 3, 3]);
+    });
+
+    it('leaves what the GM set, until asked', () => {
+      const draft = new EncounterDraft();
+      draft.changePartySize(-1);
+      draft.chooseTier(1);
+
+      draft.chooseCampaign(3, party);
+      expect([draft.partySize(), draft.tier()]).toEqual([3, 1]);
+
+      draft.useParty(party);
+      expect([draft.partySize(), draft.tier()]).toEqual([5, 3]);
+    });
+
+    it('takes nothing back when the campaign is removed', () => {
+      const draft = new EncounterDraft();
+      draft.chooseCampaign(3, party);
+
+      draft.chooseCampaign(undefined, null);
+
+      expect([draft.partySize(), draft.tier(), draft.campaignId()]).toEqual([5, 3, undefined]);
+    });
+
+    it('does not change the players of a saved encounter', () => {
+      const draft = loaded({ partySize: 2, campaignId: 3 });
+
+      draft.meetParty(party);
+
+      expect([draft.partySize(), draft.tier(), draft.hasUnsavedChanges()]).toEqual([2, 3, false]);
+    });
+
+    it('is not a change on a new encounter that came with it', () => {
+      const draft = new EncounterDraft();
+      draft.startIn(3);
+      draft.meetParty(party);
+
+      expect([draft.partySize(), draft.tier(), draft.hasUnsavedChanges()]).toEqual([5, 3, false]);
+      expect(draft.toSend().payload).toMatchObject({ campaignId: 3, partySize: 5, tier: 3 });
+    });
+
+    it('is sent only when it changed, and its removal is said outright', () => {
+      const draft = loaded({ campaignId: 3 });
+      expect(draft.toSend()).toMatchObject({ clearsCampaign: false });
+      expect(draft.toSend().payload).not.toHaveProperty('campaignId');
+
+      draft.chooseCampaign(4, null);
+      expect(draft.toSend().payload.campaignId).toBe(4);
+
+      draft.chooseCampaign(undefined, null);
+      expect(draft.toSend().clearsCampaign).toBe(true);
     });
   });
 

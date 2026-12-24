@@ -1,0 +1,35 @@
+@if (starts.problem(); as problem) {
+  <app-save-problem class="encounters__problem" [message]="problem" />
+}
+
+@if (encounters.error()) {
+  <app-save-problem message="Couldn't load your encounters." retryLabel="Try again to load your encounters" (retry)="encounters.reload()" />
+} @else if (!encounters.hasValue()) {
+  <p class="encounters__note" role="status">Loading encounters…</p>
+} @else if (rows().length === 0) {
+  <p class="encounters__note">
+    You have no encounters for this campaign yet. To add one you have already, open it from
+    <a class="encounters__link" [routerLink]="listPath">Encounters</a> and choose this campaign.
+  </p>
+} @else {
+  <ol class="roster-list">
+    @for (row of rows(); track row.encounter.id) {
+      <li class="roster-entry encounters__entry">
+        <div class="roster-info">
+          <a class="roster-character-name encounters__name" [routerLink]="editPath(row.encounter.id)">{{ row.encounter.name }}</a>
+          <p class="roster-class">{{ row.summary }}</p>
+        </div>
+        @if (!campaign().isEnded) {
+          <button
+            type="button"
+            class="btn btn--primary btn--sm encounters__start"
+            [disabled]="row.encounter.adversaries.length === 0"
+            [attr.aria-disabled]="starts.startingId() !== null"
+            [attr.aria-label]="(row.isFighting ? 'Open the fight of ' : 'Start a fight of ') + row.encounter.name"
+            (click)="starts.start(row.encounter)"
+          >{{ starts.startingId() === row.encounter.id ? 'Starting…' : row.isFighting ? 'Open fight' : 'Start fight' }}</button>
+        }
+      </li>
+    }
+  </ol>
+}

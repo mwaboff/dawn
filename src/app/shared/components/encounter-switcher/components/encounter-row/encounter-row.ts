@@ -66,6 +66,8 @@ export class EncounterRow {
     if (state === 'inProgress' && run) return fightStanding(run);
     if (state === 'finished' && run) return `Ended ${shortDate(run.endedAt)}, ${fightStanding(run)}`;
     if (!own || this.isEmpty()) return 'No adversaries yet';
+    // Without a number of players there is no budget to compare with.
+    if (own.partySize == null) return `${own.spentBattlePoints} points, ${tierRangeLabel(own).toLowerCase()}`;
     return `${own.spentBattlePoints} of ${own.suggestedBattlePoints} points, ${tierRangeLabel(own).toLowerCase()}`;
   });
   /** A fight keeps its own copy of the adversaries, so an edit doesn't show in it. */

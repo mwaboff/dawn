@@ -1,5 +1,6 @@
-import { ChangeDetectionStrategy, Component, computed, inject, linkedSignal, output, signal, viewChild, viewChildren } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, computed, inject, linkedSignal, output, signal, viewChild, viewChildren } from '@angular/core';
 
+import { LastFight } from '../../../../shared/services/last-fight.service';
 import { isLookUpKey } from '../../components/rules-reference/is-look-up-key';
 import { RulesReference } from '../../components/rules-reference/rules-reference';
 import { CampaignFights } from '../campaign-fights.service';
@@ -25,7 +26,8 @@ import { StageTabs } from './stage-tabs/stage-tabs';
   imports: [EncounterBuilderPanel, GmNotesPanel, RulesReference, StageTabs],
   host: { '(document:keydown)': 'onKeydown($event)' },
 })
-export class TableStage {
+export class TableStage implements OnInit {
+  private readonly lastFight = inject(LastFight);
   private readonly fights = inject(CampaignFights);
   private readonly notes = inject(GmNotes);
 
@@ -53,6 +55,11 @@ export class TableStage {
   private readonly rulesTab = viewChild<RulesReference>('rulesTab');
   private readonly rulesBeside = viewChildren<RulesReference>('rulesBeside');
   protected readonly rules = new RulesLookUp({ active: this.active, opened: this.opened, rulesTab: this.rulesTab, rulesBeside: this.rulesBeside });
+
+  ngOnInit(): void {
+    // "Start fight" in the builder or in a list of encounters leads here.
+    if (this.lastFight.takeShowRequest()) this.active.set('fight');
+  }
 
   lookUp(): void {
     this.lookingUp.emit();

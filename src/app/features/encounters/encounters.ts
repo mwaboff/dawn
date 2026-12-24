@@ -12,7 +12,9 @@ import { tierRangeLabel } from '../../shared/utils/encounter-tier.utils';
 import { fightName } from '../../shared/utils/fight-name.utils';
 import { ConfirmDialog } from '../../shared/components/confirm-dialog/confirm-dialog';
 import { InlineDeleteConfirm } from '../../shared/components/inline-delete-confirm/inline-delete-confirm';
+import { SaveProblem } from '../../shared/components/save-problem/save-problem';
 import { ENCOUNTER_NEW_PATH, encounterEditPath, encounterRunPath } from './encounter-routes';
+import { ListFightStarts, isFighting } from './list-fight-starts.service';
 
 /** One in-progress fight paired with the saved encounter it was started from, for display. */
 export interface ActiveRunEntry {
@@ -29,7 +31,8 @@ export interface ActiveRunEntry {
   selector: 'app-encounters',
   templateUrl: './encounters.html',
   styleUrl: './encounters.css',
-  imports: [RouterLink, ConfirmDialog, InlineDeleteConfirm],
+  imports: [RouterLink, ConfirmDialog, InlineDeleteConfirm, SaveProblem],
+  providers: [ListFightStarts],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class Encounters implements OnInit {
@@ -37,6 +40,7 @@ export class Encounters implements OnInit {
   private readonly authService = inject(AuthService);
   private readonly encounterService = inject(EncounterService);
   private readonly encounterRunService = inject(EncounterRunService);
+  readonly starts = inject(ListFightStarts);
   private readonly destroyRef = inject(DestroyRef);
 
   readonly newEncounterPath = ENCOUNTER_NEW_PATH;
@@ -88,23 +92,21 @@ export class Encounters implements OnInit {
     return tierRangeLabel(encounter);
   }
 
+  /** Without a number of players there is no budget to be over. */
   isOverBudget(encounter: EncounterResponse): boolean {
-    return encounter.spentBattlePoints > encounter.suggestedBattlePoints;
+    return encounter.partySize != null && encounter.spentBattlePoints > encounter.suggestedBattlePoints;
+  }
+
+  isFighting(encounter: EncounterResponse): boolean {
+    return isFighting(encounter, this.activeRuns());
   }
 
   onCreate(): void {
     this.router.navigate([this.newEncounterPath]);
   }
 
-  onEdit(id: number): void {
-    this.router.navigate([encounterEditPath(id)]);
-  }
-
-  /** The card's own primary action -- bound to a real `routerLink` in the template (see
-   * `.roster-entry-link`), not a `(click)` handler, so the whole row is a valid, keyboard-operable
-   * anchor rather than a `(click)` on a non-interactive element. */
-  runPath(id: number): string {
-    return encounterRunPath(id);
+  editPath(id: number): string {
+    return encounterEditPath(id);
   }
 
   onResume(run: EncounterRunResponse): void {

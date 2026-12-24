@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy, Component, DestroyRef, ElementRef, OnInit, inject, linkedSignal, signal, viewChild,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { catchError, of } from 'rxjs';
 
@@ -11,9 +12,13 @@ import { SaveProblem } from '../../../shared/components/save-problem/save-proble
 import { SavingSpinner } from '../../../shared/components/saving-spinner/saving-spinner';
 import { EncounterService } from '../../../shared/services/encounter.service';
 import { ENCOUNTERS_LIST_PATH, encounterEditPath } from '../encounter-routes';
+import { BudgetBar } from './components/budget-bar/budget-bar';
+import { CampaignLine } from './components/campaign-line/campaign-line';
 import { EnvironmentList } from './components/environment-list/environment-list';
 import { FightPanel } from './components/fight-panel/fight-panel';
 import { Pane, PaneSwitch } from './components/pane-switch/pane-switch';
+import { StartFight } from './components/start-fight/start-fight';
+import { EncounterCampaigns } from './encounter-campaigns.service';
 import { EncounterDraft } from './encounter-draft';
 import { EncounterSave } from './encounter-save';
 
@@ -28,16 +33,23 @@ const MAX_NAME_LENGTH = 200;
   selector: 'app-encounter-builder',
   templateUrl: './encounter-builder.html',
   styleUrl: './encounter-builder.css',
-  imports: [Bestiary, ConfirmDialog, EnvironmentList, FightPanel, PaneSwitch, RouterLink, SaveProblem, SavingSpinner],
+  imports: [
+    Bestiary, BudgetBar, CampaignLine, ConfirmDialog, EnvironmentList, FightPanel, PaneSwitch, RouterLink, SaveProblem,
+    SavingSpinner, StartFight,
+  ],
+  providers: [EncounterCampaigns],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: 'page-fill', '(window:beforeunload)': 'onBeforeUnload($event)' },
+  host: { class: 'page-fill', '(keydown.escape)': 'onEscape($event)', '(window:beforeunload)': 'onBeforeUnload($event)' },
 })
 export class EncounterBuilder implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly encounterService = inject(EncounterService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly campaigns = inject(EncounterCampaigns);
 
+  private readonly fightPanel = viewChild(FightPanel);
+  private readonly budgetBar = viewChild(BudgetBar, { read: ElementRef });
   private readonly environmentList = viewChild(EnvironmentList);
   private readonly saveButton = viewChild<ElementRef<HTMLElement>>('saveButton');
 
@@ -45,11 +57,12 @@ export class EncounterBuilder implements OnInit {
   readonly maxNameLength = MAX_NAME_LENGTH;
 
   readonly draft = new EncounterDraft();
-  private readonly saves = new EncounterSave(this.draft, this.encounterService);
+  readonly saves = new EncounterSave(this.draft, this.encounterService);
   readonly encounterId = this.saves.encounterId;
   readonly saving = this.saves.saving;
   readonly saveStatus = this.saves.status;
   readonly saveMessage = this.saves.message;
+  readonly saveFailureMessage = this.saves.failureMessage;
 
   readonly loading = signal(false);
   readonly loadError = signal(false);
@@ -71,10 +84,24 @@ export class EncounterBuilder implements OnInit {
 
   ngOnInit(): void {
     const idParam = this.route.snapshot.paramMap.get('id');
-    if (idParam === null) return;
+    if (idParam === null) {
+      // "New encounter" on a campaign's GM screen or page names the campaign in the address.
+      const campaignId = Number(this.route.snapshot.queryParamMap.get('campaign'));
+      if (campaignId) this.draft.startIn(campaignId);
+      this.loadCampaigns();
+      return;
+    }
 
     this.encounterId.set(Number(idParam));
     this.load();
+  }
+
+  loadCampaigns(): void {
+    this.campaigns.load().pipe(takeUntilDestroyed(this.destroyRef)).subscribe(list => {
+      // An address can name a campaign that is not this GM's.
+      if (list && this.encounterId() === null && !this.campaigns.find(this.draft.campaignId())) this.draft.startIn(undefined);
+      this.draft.meetParty(this.campaigns.party(this.draft.campaignId()));
+    });
   }
 
   load(): void {
@@ -85,7 +112,9 @@ export class EncounterBuilder implements OnInit {
       .pipe(catchError(() => { this.loadError.set(true); return of(null); }))
       .subscribe(response => {
         this.loading.set(false);
-        if (response) this.draft.load(response);
+        if (!response) return;
+        this.draft.load(response);
+        this.loadCampaigns();
       });
   }
 
@@ -98,6 +127,23 @@ export class EncounterBuilder implements OnInit {
     this.pane.set('environments');
     // On a phone, the button that was pressed is now hidden.
     this.environmentList()?.focusSearch();
+  }
+
+  /** On a phone: "This fight" over the list, and back. */
+  toggleFight(): void {
+    if (this.pane() === 'fight') {
+      this.pane.set(this.list());
+      return;
+    }
+    this.pane.set('fight');
+    this.fightPanel()?.focusTitle();
+  }
+
+  onEscape(event: Event): void {
+    if (event.defaultPrevented || this.pane() !== 'fight') return;
+    event.preventDefault();
+    this.toggleFight();
+    this.budgetBar()?.nativeElement.querySelector('button').focus();
   }
 
   onNameInput(event: Event): void {
@@ -138,7 +184,7 @@ export class EncounterBuilder implements OnInit {
    * A new encounter takes its edit address once nothing is waiting to be saved, so the move asks
    * nothing. The form stays as it is: see `EncounterBuilderPage`.
    */
-  private onSaved(id: number): void {
+  onSaved(id: number): void {
     if (this.destroyRef.destroyed || this.hasUnsavedChanges()) return;
 
     if (this.answerLeaving()) {

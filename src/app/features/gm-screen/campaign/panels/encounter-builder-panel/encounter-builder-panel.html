@@ -2,5 +2,5 @@
 @if (shownId === undefined) {
   <p class="gm-panel__note">Loading encounters…</p>
 } @else {
-  <app-encounter-switcher [runId]="shownId" [editPath]="editPath" [newPath]="newPath" density="compact" (opened)="onOpened($event)" />
+  <app-encounter-switcher [runId]="shownId" [editPath]="editPath" [newPath]="newPath" [listPath]="listPath" density="compact" (opened)="onOpened($event)" />
 }

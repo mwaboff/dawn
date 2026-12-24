@@ -16,6 +16,7 @@ class SwitcherStub {
   readonly runId = input<number | null>();
   readonly editPath = input<(id: number) => string>();
   readonly newPath = input<string>();
+  readonly listPath = input<string>();
   readonly density = input<string>();
   readonly opened = output<EncounterRunResponse>();
 }

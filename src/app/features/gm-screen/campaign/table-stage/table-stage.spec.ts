@@ -3,6 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { EncounterRunResponse } from '../../../../shared/models/encounter-run-api.model';
+import { LastFight } from '../../../../shared/services/last-fight.service';
 import { CampaignFights } from '../campaign-fights.service';
 import { GmNotes, NotesStatus } from '../gm-notes.service';
 import { EncounterBuilderPanel } from '../panels/encounter-builder-panel/encounter-builder-panel';
@@ -50,6 +51,7 @@ describe('TableStage', () => {
       providers: [
         { provide: CampaignFights, useValue: { inProgress, hasFailedMarks } },
         { provide: GmNotes, useValue: { status: notesStatus, tooLongBy } },
+        { provide: LastFight, useValue: { takeShowRequest: () => false } },
       ],
     });
     TestBed.overrideComponent(TableStage, {
@@ -71,6 +73,27 @@ describe('TableStage', () => {
     document.body.append(element);
     fixture.detectChanges();
   }
+
+  it('opens on the fight when one was started elsewhere', () => {
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      imports: [TableStage],
+      providers: [
+        { provide: CampaignFights, useValue: { inProgress, hasFailedMarks } },
+        { provide: GmNotes, useValue: { status: notesStatus, tooLongBy } },
+        { provide: LastFight, useValue: { takeShowRequest: () => true } },
+      ],
+    });
+    TestBed.overrideComponent(TableStage, {
+      remove: { imports: [GmNotesPanel, EncounterBuilderPanel] },
+      add: { imports: [NotesStub, FightStub] },
+    });
+    fixture = TestBed.createComponent(TableStage);
+    fixture.detectChanges();
+    element = fixture.nativeElement;
+
+    expect(panel().id).toBe('stage-panel-fight');
+  });
 
   it('starts with Notes, then Rules, and has Fight last', () => {
     expect(labels()).toEqual(['Notes', 'Rules', 'Fight']);

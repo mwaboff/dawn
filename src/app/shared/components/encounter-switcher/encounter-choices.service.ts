@@ -1,14 +1,13 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { EMPTY, Observable, Subject, catchError, defer, finalize, switchMap, tap, timeout } from 'rxjs';
+import { EMPTY, Observable, Subject, catchError, defer, finalize, switchMap, tap } from 'rxjs';
 
 import { AuthService } from '../../../core/services/auth.service';
 import { EncounterResponse } from '../../models/encounter-api.model';
 import { EncounterRunResponse } from '../../models/encounter-run-api.model';
-import { EncounterRunService } from '../../services/encounter-run.service';
 import { EncounterService } from '../../services/encounter.service';
-import { ANSWER_TIMEOUT_MS } from '../../utils/save-queue';
 import { ReopenRefused, failedRestartText, isRefused } from '../encounter-run/fight-refusals';
+import { FightStarter } from '../encounter-run/fight-starter';
 import { UNCONFIRMED_TEXT } from '../encounter-run/fight-state';
 import { Fights } from '../encounter-run/fights';
 import { EncounterChoice } from './encounter-choice';
@@ -19,7 +18,7 @@ import { FightList } from './fight-list';
 export class EncounterChoices {
   readonly fightList = inject(FightList);
   private readonly fights = inject(Fights);
-  private readonly runService = inject(EncounterRunService);
+  private readonly starter = inject(FightStarter);
   private readonly encounterService = inject(EncounterService);
   private readonly authService = inject(AuthService);
 
@@ -52,14 +51,7 @@ export class EncounterChoices {
 
   /** The server gives back the fight in progress if there is one already, so trying again is safe. */
   start({ encounterId, name }: EncounterChoice): Observable<EncounterRunResponse> {
-    const campaignId = this.fightList.campaignId();
-    const started$ = this.runService.startRun(encounterId, { campaignId }).pipe(
-      timeout(ANSWER_TIMEOUT_MS),
-      tap(run => {
-        this.fightList.add(run);
-        this.fights.get(run.id).checkForEarlierMarks(run);
-      }),
-    );
+    const started$ = this.starter.start(encounterId, this.fightList.campaignId()).pipe(tap(run => this.fightList.add(run)));
     return this.act(encounterId, started$, error => {
       if (isRefused(error)) return `${name} can't be started, because the campaign has ended.`;
       // It may have started all the same, and then the list has it.

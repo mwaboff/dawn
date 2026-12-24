@@ -1,5 +1,6 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { computed, signal } from '@angular/core';
-import { Observable, catchError, of, tap } from 'rxjs';
+import { Observable, ReplaySubject, catchError, of, tap } from 'rxjs';
 
 import { EncounterResponse } from '../../../shared/models/encounter-api.model';
 import { EncounterService } from '../../../shared/services/encounter.service';
@@ -17,6 +18,10 @@ const SAVE_MESSAGES: Record<SaveStatus, string> = {
   failed: '',
 };
 
+const FAILED = "Couldn't save. Your changes are still here.";
+/** The server refuses a campaign the user does not run. */
+const FAILED_CAMPAIGN = "Couldn't save: you don't run that campaign any more. Choose another, or none.";
+
 /** Sends the builder's draft to the server, and says how that stands. */
 export class EncounterSave {
   /** Null until a new encounter has been saved. */
@@ -24,44 +29,57 @@ export class EncounterSave {
   readonly saving = signal(false);
 
   /** What was on screen when a save last failed, so the next edit takes the message down. */
-  private readonly onScreenAtFailure = signal<string | null>(null);
+  private readonly failure = signal<{ text: string; message: string } | null>(null);
+  private last: Observable<EncounterResponse | null> = of(null);
 
   readonly status = computed<SaveStatus>(() => {
     if (this.saving()) return 'saving';
     if (!this.draft.hasUnsavedChanges()) return this.encounterId() === null ? 'none' : 'saved';
-    return this.onScreenAtFailure() === this.draft.text() ? 'failed' : 'unsaved';
+    return this.failure()?.text === this.draft.text() ? 'failed' : 'unsaved';
   });
   readonly message = computed(() => SAVE_MESSAGES[this.status()]);
+  readonly failureMessage = computed(() => this.failure()?.message ?? FAILED);
 
   constructor(private readonly draft: EncounterDraft, private readonly encounterService: EncounterService) {}
 
+  /** The save that is on its way, or the last one. */
+  pending(): Observable<EncounterResponse | null> {
+    return this.last;
+  }
+
   /**
-   * Gives null when it failed. The response is not copied back into the form: the GM may have typed more
-   * since sending.
+   * Sends at once, and gives null when it failed. The response is not copied back into the form: the GM may
+   * have typed more since sending.
    */
   send(): Observable<EncounterResponse | null> {
     this.saving.set(true);
-    this.onScreenAtFailure.set(null);
+    this.failure.set(null);
 
     const sent = this.draft.toSend();
-    const { payload } = sent;
+    const { payload, clearsCampaign } = sent;
     const id = this.encounterId();
     const request$ = id === null
       ? this.encounterService.createEncounter(payload)
-      // The server reads a missing environment as "leave it alone", so removing one is said outright.
-      : this.encounterService.updateEncounter(id, { ...payload, clearEnvironment: payload.environmentId === undefined });
+      // The server reads a missing value as "leave it alone", so removing one is said outright.
+      : this.encounterService.updateEncounter(id, {
+        ...payload, clearEnvironment: payload.environmentId === undefined, clearCampaign: clearsCampaign || undefined,
+      });
 
-    return request$.pipe(
-      catchError(() => of(null)),
+    const done = new ReplaySubject<EncounterResponse | null>(1);
+    this.last = done;
+    request$.pipe(
+      catchError((error: unknown) => {
+        const refused = error instanceof HttpErrorResponse && error.status === 403 && payload.campaignId !== undefined;
+        this.failure.set({ text: this.draft.text(), message: refused ? FAILED_CAMPAIGN : FAILED });
+        return of(null);
+      }),
       tap(response => {
         this.saving.set(false);
-        if (!response) {
-          this.onScreenAtFailure.set(this.draft.text());
-          return;
-        }
+        if (!response) return;
         this.encounterId.set(response.id);
         this.draft.markSaved(sent, response);
       }),
-    );
+    ).subscribe(done);
+    return done;
   }
 }

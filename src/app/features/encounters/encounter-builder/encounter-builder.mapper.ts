@@ -36,6 +36,8 @@ export interface EncounterBuilderFormState {
   partySize: number;
   adjustments: ChosenAdjustments;
   environmentId: number | undefined;
+  campaignId: number | undefined;
+  tier: number | undefined;
   roster: readonly FightCopy[];
 }
 
@@ -45,6 +47,8 @@ export function buildEncounterPayload(state: EncounterBuilderFormState): CreateE
     // Sent even when empty: the server reads a missing description as "leave it alone".
     description: state.description.trim(),
     environmentId: state.environmentId,
+    campaignId: state.campaignId,
+    tier: state.tier,
     partySize: state.partySize,
     // The server works out the other two adjustments from the roster.
     adjustmentEasier: !!state.adjustments.easier,
