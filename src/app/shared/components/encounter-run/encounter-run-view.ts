@@ -84,8 +84,7 @@ export class EncounterRunView implements HoldsChanges {
   constructor() {
     effect(() => {
       const fight = this.fight();
-      // Signing out leaves an empty fight for a moment, which nobody needs to load.
-      if (!this.signOut.isSignedOut) untracked(() => fight.load());
+      untracked(() => fight.load());
     });
     onPageReturn(() => {
       if (this.run()) this.fight().load();

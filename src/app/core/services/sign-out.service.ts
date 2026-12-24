@@ -33,8 +33,11 @@ export class SignOut {
   /** Until this is over, the page can't be used, and no page asks anything itself. */
   readonly isUnderway = signal(false);
   readonly question = signal<Question | null>(null);
-  /** From then on nothing can be saved, so there is no reason left to stay on the page. */
-  isSignedOut = false;
+  /**
+   * From then on nothing can be saved, so there is no reason left to stay on the page. It is hidden,
+   * because without a user it would say that access is denied.
+   */
+  readonly isSignedOut = signal(false);
   private readonly answers = new Subject<boolean>();
 
   async start(): Promise<void> {
@@ -44,7 +47,7 @@ export class SignOut {
       await this.unsavedChanges.saveAll();
       if (await this.mayLoseChanges() && await this.endSession()) await this.leavePage();
     } finally {
-      this.isSignedOut = false;
+      this.isSignedOut.set(false);
       this.isUnderway.set(false);
     }
   }
@@ -64,7 +67,7 @@ export class SignOut {
     do {
       try {
         await firstValueFrom(this.authService.logout().pipe(timeout(PATIENCE_MS)), { defaultValue: undefined });
-        this.isSignedOut = true;
+        this.isSignedOut.set(true);
         this.unsavedChanges.giveUp();
         return true;
       } catch (error) {

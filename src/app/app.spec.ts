@@ -53,6 +53,23 @@ describe('App', () => {
     expect(page.querySelector<HTMLElement>('app-footer')?.inert).toBe(true);
   });
 
+  it('hides the page once the user is signed out, until the start page is there', async () => {
+    const fixture = TestBed.createComponent(App);
+    const signOut = TestBed.inject(SignOut);
+    const main = (fixture.nativeElement as HTMLElement).querySelector('main')!;
+    signOut.isUnderway.set(true);
+    await fixture.whenStable();
+    expect(main.style.visibility).toBe('');
+
+    signOut.isSignedOut.set(true);
+    await fixture.whenStable();
+    expect(main.style.visibility).toBe('hidden');
+
+    signOut.isSignedOut.set(false);
+    await fixture.whenStable();
+    expect(main.style.visibility).toBe('');
+  });
+
   it('skips to the content without following the link, which would open the home page', () => {
     const page = TestBed.createComponent(App).nativeElement as HTMLElement;
     document.body.appendChild(page);

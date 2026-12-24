@@ -567,14 +567,16 @@ describe('CampaignGmScreen', () => {
 
       it('does not bring up Fear again after the GM left without it', async () => {
         typeNotes();
+        const changes = TestBed.inject(UnsavedChanges);
         fixture.componentRef.injector.get(GmScreenContext).setFear(5);
         httpTesting.expectOne(r => r.method === 'PATCH' && r.url.endsWith('/fear')).flush('no', { status: 500, statusText: 'Refused' });
+        expect(changes.text()).toBe('Fear 5');
+
         const answer = component.canLeave();
         component.onLeavingAnswered(true);
         await answer;
-        fixture.destroy();
 
-        expect(TestBed.inject(UnsavedChanges).text()).toBe('');
+        expect(changes.text()).toBe('');
       });
 
       it('keeps the failed mark when the GM stays', async () => {

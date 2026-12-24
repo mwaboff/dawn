@@ -11,5 +11,5 @@ export interface HoldsChanges {
 /** While the user is signing out, `SignOut` asks instead, and no page is left before it is done. */
 export const unsavedChangesGuard: CanDeactivateFn<HoldsChanges> = page => {
   const signOut = inject(SignOut);
-  return signOut.isUnderway() ? signOut.isSignedOut : page.canLeave();
+  return signOut.isUnderway() ? signOut.isSignedOut() : page.canLeave();
 };

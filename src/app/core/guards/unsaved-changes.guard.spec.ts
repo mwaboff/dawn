@@ -22,7 +22,7 @@ describe('unsavedChangesGuard', () => {
     signOut.isUnderway.set(true);
     expect(leave(true)).toBe(false);
 
-    signOut.isSignedOut = true;
+    signOut.isSignedOut.set(true);
     expect(leave(false)).toBe(true);
   });
 
