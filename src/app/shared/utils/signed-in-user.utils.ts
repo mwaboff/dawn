@@ -20,7 +20,7 @@ const ASK_AGAIN_MS = 5_000;
  *
  * Call it once for the whole app, where `inject` works.
  */
-export function checkUserOnRestoredPage(): void {
+export function watchSignedInUser(): void {
   if (!isPlatformBrowser(inject(PLATFORM_ID))) return;
 
   const authService = inject(AuthService);
@@ -51,6 +51,8 @@ export function checkUserOnRestoredPage(): void {
           isAnswered = user !== null || !isSameUser;
           isLoadingAgain = !isSameUser;
           if (isSameUser) setVisible(true);
+          // The sign-in page has nothing to show again to somebody who is signed in.
+          else if (location.pathname === '/auth') location.assign('/');
           else location.reload();
         }),
         // Stops when the user has signed out in the app meanwhile.

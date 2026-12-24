@@ -4,6 +4,7 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { appConfig } from '../../app.config';
 import { environment } from '../../../environments/environment';
 import { areQueuesWaiting } from '../../shared/utils/save-queue';
 import { AuthService } from '../services/auth.service';
@@ -29,8 +30,8 @@ describe('sameUserInterceptor', () => {
   });
 
   afterEach(() => {
-    areQueuesWaiting.next(false);
     server.verify();
+    areQueuesWaiting.next(false);
   });
 
   it('sends a change at once while the user is known', () => {
@@ -57,6 +58,22 @@ describe('sameUserInterceptor', () => {
 
     server.expectNone(url);
     expect(failed.mock.calls[0][0].status).toBe(401);
+  });
+
+  it('holds back choosing a username like any other change', () => {
+    areQueuesWaiting.next(true);
+    http.post(`${environment.apiUrl}/auth/choose-username`, {}).subscribe();
+    server.expectNone(`${environment.apiUrl}/auth/choose-username`);
+  });
+
+  it('is part of the app', () => {
+    TestBed.resetTestingModule().configureTestingModule({ providers: [...appConfig.providers, provideHttpClientTesting()] });
+    server = TestBed.inject(HttpTestingController);
+    areQueuesWaiting.next(true);
+
+    TestBed.inject(HttpClient).post(url, {}).subscribe();
+
+    server.expectNone(url);
   });
 
   it('holds back neither what only reads nor signing out', () => {

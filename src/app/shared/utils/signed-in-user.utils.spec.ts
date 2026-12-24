@@ -4,10 +4,10 @@ import { EMPTY, Observable, Subject, defer, of } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AuthService } from '../../core/services/auth.service';
-import { checkUserOnRestoredPage } from './restored-page.utils';
+import { watchSignedInUser } from './signed-in-user.utils';
 import { ANSWER_TIMEOUT_MS, SaveQueue, areQueuesWaiting } from './save-queue';
 
-describe('checkUserOnRestoredPage', () => {
+describe('watchSignedInUser', () => {
   const user = signal<{ id: number } | null>(null);
   const askServer = vi.fn<() => Observable<{ id: number } | null>>();
   const reload = vi.fn();
@@ -28,7 +28,7 @@ describe('checkUserOnRestoredPage', () => {
     askServer.mockReset();
     user.set({ id: 1 });
     TestBed.configureTestingModule({ providers: [{ provide: AuthService, useValue: { user, checkSession: () => defer(askServer) } }] });
-    TestBed.runInInjectionContext(() => checkUserOnRestoredPage());
+    TestBed.runInInjectionContext(() => watchSignedInUser());
   });
 
   afterEach(() => {
@@ -121,6 +121,17 @@ describe('checkUserOnRestoredPage', () => {
       expect(isVisible()).toBe(false);
       expect(reload).toHaveBeenCalledTimes(1);
       expect(areQueuesWaiting.value).toBe(true);
+    });
+
+    it('leaves the sign-in page for the home page', () => {
+      const assign = vi.fn();
+      vi.stubGlobal('location', { pathname: '/auth', assign, reload });
+      askServer.mockImplementation(() => answer({ id: 2 }));
+
+      signInElsewhere(2);
+
+      expect(assign).toHaveBeenCalledWith('/');
+      expect(reload).not.toHaveBeenCalled();
     });
 
     it('asks nothing when it is the same user', () => {
