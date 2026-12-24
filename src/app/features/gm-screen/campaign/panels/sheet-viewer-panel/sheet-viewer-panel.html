@@ -24,6 +24,9 @@
             <span class="stat-row__identity">
               <span class="stat-row__name">{{ member.name }}</span>
               <span class="stat-row__secondary">Level {{ member.level }}</span>
+              @if (sheetFor(member.id) && hasFailed(member.id)) {
+                <span class="party__status">Couldn't refresh</span>
+              }
             </span>
 
             @if (sheetFor(member.id); as s) {

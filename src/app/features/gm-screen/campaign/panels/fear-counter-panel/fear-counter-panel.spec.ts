@@ -79,13 +79,39 @@ describe('FearCounterPanel', () => {
     httpMock.expectOne(FEAR_URL).flush(campaign(4));
   });
 
-  it('rolls the local value back when the save fails', () => {
-    setUp(3);
+  describe('when the save fails', () => {
+    const buttons = () => Array.from<HTMLButtonElement>(fixture.nativeElement.querySelectorAll('app-save-problem button'));
 
-    component.adjust(1);
-    httpMock.expectOne(FEAR_URL).flush('boom', { status: 500, statusText: 'Server Error' });
+    beforeEach(() => {
+      setUp(3);
+      component.adjust(1);
+      httpMock.expectOne(FEAR_URL).flush('boom', { status: 500, statusText: 'Server Error' });
+      fixture.detectChanges();
+    });
 
-    expect(component.fear()).toBe(3);
+    it('keeps the value and says so', () => {
+      expect(component.fear()).toBe(4);
+      expect(fixture.nativeElement.querySelector('[role="alert"]').textContent).toBe('Fear not saved.');
+    });
+
+    it('sends the value again on "Try again"', () => {
+      buttons()[0].click();
+      fixture.detectChanges();
+
+      expect(buttons()).toEqual([]);
+      const request = httpMock.expectOne(FEAR_URL);
+      expect(request.request.body).toEqual({ fear: 4 });
+      request.flush(campaign(4));
+    });
+
+    it('goes back to the saved value', () => {
+      buttons()[1].click();
+      fixture.detectChanges();
+
+      expect(component.fear()).toBe(3);
+      expect(buttons()).toEqual([]);
+      httpMock.expectOne('http://localhost:8080/api/dh/campaigns/7').flush(campaign(3));
+    });
   });
 
   it('clamps at 12 and issues no request', () => {

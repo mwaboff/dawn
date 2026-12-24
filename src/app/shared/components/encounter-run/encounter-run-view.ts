@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
 
 import { HoldsChanges } from '../../../core/guards/unsaved-changes.guard';
+import { AuthService } from '../../../core/services/auth.service';
 import { EncounterRunResponse } from '../../models/encounter-run-api.model';
 import { CardSkeleton } from '../card-skeleton/card-skeleton';
 import { CardError } from '../card-error/card-error';
@@ -11,13 +12,14 @@ import { RunEnvironmentPanel } from './components/run-environment-panel/run-envi
 import { RunLifecycleActions } from './components/run-lifecycle-actions/run-lifecycle-actions';
 import { fightName } from '../../utils/fight-name.utils';
 import { onPageReturn } from '../../utils/page-return.utils';
-import { adversaryName } from './fight-state';
+import { adversaryName, losingChangesText } from './fight-state';
 import { Fights } from './fights';
 
 /** Asked before something that loses what the GM entered. */
 interface Question {
   readonly title: string;
-  readonly message: string;
+  /** Read while it shows, because another change can still fail then. */
+  readonly message: () => string;
   readonly confirmLabel: string;
   readonly cancelLabel: string;
   readonly answer: (yes: boolean) => void;
@@ -43,6 +45,7 @@ interface Question {
 })
 export class EncounterRunView implements HoldsChanges {
   private readonly fights = inject(Fights);
+  private readonly authService = inject(AuthService);
   private isDestroyed = false;
 
   /**
@@ -105,8 +108,12 @@ export class EncounterRunView implements HoldsChanges {
     });
   }
 
-  /** Changes that are only waiting are still saved after the GM has left. */
+  /**
+   * Changes that are only waiting are still saved after the GM has left. After signing out, failed
+   * ones are kept for when the GM signs in again, and there is nothing here to stay for.
+   */
   canLeave(): boolean | Promise<boolean> {
+    if (!this.authService.user()) return true;
     const answer = this.canLoseFailedChanges('Leave without saving?', 'Leave');
     if (typeof answer === 'boolean') return answer;
     return answer.then(yes => {
@@ -119,7 +126,7 @@ export class EncounterRunView implements HoldsChanges {
 
   readonly mayRestart = () => this.ask({
     title: `Restart ${this.title()}?`,
-    message: 'This clears all HP, Stress, tokens and notes, and brings back everyone who was defeated. '
+    message: () => 'This clears all HP, Stress, tokens and notes, and brings back everyone who was defeated. '
       + 'Adversaries added during the fight are taken out. Changes saved to the encounter since then come in. '
       + "You can't undo this.",
     confirmLabel: 'Restart',
@@ -162,15 +169,7 @@ export class EncounterRunView implements HoldsChanges {
 
   private canLoseFailedChanges(title: string, confirmLabel: string): boolean | Promise<boolean> {
     if (!this.fight().hasFailedChanges()) return true;
-    return this.ask({ title, message: this.failedChangesText(), confirmLabel, cancelLabel: 'Stay' });
-  }
-
-  private failedChangesText(): string {
-    const failed = this.fight().failedLabels();
-    const names = this.adversaries()
-      .filter(row => failed.has(row.id))
-      .map(row => `${adversaryName(row)} (${failed.get(row.id)?.join(', ')})`);
-    return `These changes are not saved and will be lost: ${names.join('; ')}.`;
+    return this.ask({ title, message: () => losingChangesText(this.fight().failedText()), confirmLabel, cancelLabel: 'Stay' });
   }
 
   private ask(question: Omit<Question, 'answer'>): Promise<boolean> {

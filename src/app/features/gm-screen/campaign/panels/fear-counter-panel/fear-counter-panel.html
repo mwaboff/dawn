@@ -1,6 +1,7 @@
 <span class="fear__label">Fear</span>
 
 <button
+  #less
   type="button"
   class="fear__step"
   [disabled]="fear() === 0"
@@ -14,6 +15,7 @@
 </p>
 
 <button
+  #more
   type="button"
   class="fear__step"
   [disabled]="fear() === max"
@@ -30,3 +32,9 @@
 <span class="fear__save" aria-hidden="true">
   <span class="fear__save-dot" [class.is-saving]="saving()"></span>
 </span>
+
+@if (failed()) {
+  <app-save-problem class="fear__problem" message="Fear not saved." retryLabel="Try again to save Fear" (retry)="onRetry()">
+    <button type="button" class="btn btn--secondary btn--sm" (click)="onDropChange()">Use saved value</button>
+  </app-save-problem>
+}

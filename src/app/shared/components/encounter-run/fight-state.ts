@@ -8,6 +8,7 @@ import {
   EncounterRunResponse,
   UpdateEncounterRunAdversaryRequest,
 } from '../../models/encounter-run-api.model';
+import { fightName } from '../../utils/fight-name.utils';
 import { SaveQueue } from '../../utils/save-queue';
 
 type Field = keyof UpdateEncounterRunAdversaryRequest;
@@ -44,6 +45,11 @@ export function adversaryName(row: EncounterRunAdversaryResponse): string {
   return row.label ?? row.adversary?.name ?? 'Adversary';
 }
 
+/** Tells a GM who is about to give up failed changes which ones. */
+export function losingChangesText(failedText: string): string {
+  return `These changes are not saved and will be lost: ${failedText}.`;
+}
+
 /**
  * One fight: what the server last said, and on top of it the GM's changes that are not saved yet.
  * An answer always carries the whole fight. A change stays on screen until it is saved or given up,
@@ -77,6 +83,18 @@ export class FightState {
       labels.set(rowId, [...(labels.get(rowId) ?? []), LABELS[field]]);
     }
     return labels;
+  });
+  /** The same for the GM to read, such as "Grub (Stress, Note), Wolf (HP) in Mill cellar". Empty if nothing failed. */
+  readonly failedText = computed(() => {
+    const run = this.run();
+    const failed = this.failedLabels();
+    if (!run || failed.size === 0) return '';
+
+    const names = [...run.adversaries]
+      .sort((a, b) => a.displayOrder - b.displayOrder)
+      .filter(row => failed.has(row.id))
+      .map(row => `${adversaryName(row)} (${failed.get(row.id)?.join(', ')})`);
+    return `${names.join(', ')} in ${fightName(run)}`;
   });
 
   /**

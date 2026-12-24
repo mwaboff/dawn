@@ -1,10 +1,12 @@
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
-import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { HttpTestingController, TestRequest, provideHttpClientTesting } from '@angular/common/http/testing';
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 
 import { CampaignResponse } from '../../../shared/models/campaign-api.model';
 import { GmScreenContext } from './gm-screen-context.service';
+
+const CAMPAIGN_URL = 'http://localhost:8080/api/dh/campaigns/7';
 
 function campaign(overrides: Partial<CampaignResponse> = {}): CampaignResponse {
   return {
@@ -40,28 +42,19 @@ describe('GmScreenContext', () => {
     httpMock.verify();
   });
 
-  it('seeds campaign, id, fear and notes from setCampaign', () => {
-    context.setCampaign(campaign({ gmNotes: 'the door is a mimic' }));
+  it('seeds campaign, id and fear from setCampaign', () => {
+    context.setCampaign(campaign());
 
     expect(context.campaignId()).toBe(7);
     expect(context.fear()).toBe(3);
-    expect(context.gmNotes()).toBe('the door is a mimic');
   });
 
-  it('treats absent gmNotes as an empty string', () => {
+  it('shows another GM’s Fear when an answer brings it', () => {
     context.setCampaign(campaign());
 
-    expect(context.gmNotes()).toBe('');
-  });
+    context.patchCampaign(campaign({ fear: 9 }));
 
-  it('leaves local fear and notes untouched when patching the campaign', () => {
-    context.setCampaign(campaign());
-    context.gmNotes.set('typed since the save started');
-
-    context.patchCampaign(campaign({ fear: 9, gmNotes: '' }));
-
-    expect(context.campaign()?.fear).toBe(9);
-    expect(context.gmNotes()).toBe('typed since the save started');
+    expect(context.fear()).toBe(9);
   });
 
   it('keeps expanded collections a patch response omits', () => {
@@ -89,29 +82,73 @@ describe('GmScreenContext', () => {
     expect(context.campaignId()).toBe(7);
   });
 
-  it('tracks saving keys independently', () => {
-    context.markSaving('fear');
-    context.markSaving('gmNotes');
-    context.clearSaving('fear');
+  describe('saving Fear', () => {
+    const fearRequest = () => httpMock.expectOne(`${CAMPAIGN_URL}/fear`);
+    const fail = (request: TestRequest) => request.flush('boom', { status: 500, statusText: 'Server Error' });
 
-    expect(context.isSaving('fear')).toBe(false);
-    expect(context.isSaving('gmNotes')).toBe(true);
+    beforeEach(() => context.setCampaign(campaign()));
+
+    it('sends the last value once the save before it is answered', () => {
+      context.setFear(4);
+      const first = fearRequest();
+      context.setFear(5);
+      context.setFear(6);
+      first.flush(campaign({ fear: 4 }));
+
+      expect(context.fear()).toBe(6);
+      expect(context.fearSaving()).toBe(true);
+      const last = fearRequest();
+      expect(last.request.body).toEqual({ fear: 6 });
+      last.flush(campaign({ fear: 6 }));
+      expect(context.fearSaving()).toBe(false);
+      expect(context.isFearUnsaved()).toBe(false);
+    });
+
+    it('keeps the value after a failure, also when another answer comes in', () => {
+      context.setFear(4);
+      fail(fearRequest());
+      context.patchCampaign(campaign({ fear: 9 }));
+
+      expect(context.fear()).toBe(4);
+      expect(context.fearFailed()).toBe(true);
+      expect(context.isFearUnsaved()).toBe(true);
+    });
+
+    it('is no longer failed once a newer value is saved', () => {
+      context.setFear(4);
+      const first = fearRequest();
+      context.setFear(5);
+      fail(first);
+      fearRequest().flush(campaign({ fear: 5 }));
+
+      expect(context.fearFailed()).toBe(false);
+      expect(context.fear()).toBe(5);
+    });
+
+    it('shows the server’s Fear after the change is dropped', () => {
+      context.setFear(4);
+      fail(fearRequest());
+      context.dropFearChange();
+      expect(context.fear()).toBe(3);
+      expect(context.fearFailed()).toBe(false);
+
+      httpMock.expectOne(CAMPAIGN_URL).flush(campaign({ fear: 8 }));
+      expect(context.fear()).toBe(8);
+    });
+
+    it('falls back on the last answer when the campaign cannot be loaded', () => {
+      context.setFear(4);
+      fail(fearRequest());
+      context.dropFearChange();
+      fail(httpMock.expectOne(CAMPAIGN_URL));
+
+      expect(context.fear()).toBe(3);
+    });
   });
 
-  it('refreshCampaign re-fetches and reseeds the campaign', () => {
-    context.setCampaign(campaign());
-
-    context.refreshCampaign();
-    const request = httpMock.expectOne(
-      r => r.url === 'http://localhost:8080/api/dh/campaigns/7',
-    );
-    request.flush(campaign({ fear: 11 }));
-
-    expect(context.fear()).toBe(11);
-  });
-
-  it('refreshCampaign is a no-op before a campaign is set', () => {
-    context.refreshCampaign();
+  it('saves no Fear before a campaign is set', () => {
+    context.setFear(4);
+    context.dropFearChange();
 
     httpMock.expectNone(() => true);
   });

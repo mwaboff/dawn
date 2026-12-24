@@ -41,7 +41,7 @@ export interface PartyGroup {
 /**
  * Every campaign character as a vitals-first roster, because mid-combat the GM's question is
  * "what is everyone's Evasion and who is bloodied", not "show me one sheet". Each row expands into
- * the full stat block; sheets are fetched once and cached for the life of the panel.
+ * the full stat block; sheets are fetched once and kept until the GM refreshes them.
  */
 @Component({
   selector: 'app-sheet-viewer-panel',
@@ -100,17 +100,19 @@ export class SheetViewerPanel {
     this.expandedId.update(current => (current === id ? null : id));
   }
 
-  /** Drops every cached sheet so the next render refetches -- vitals go stale within a scene. */
+  /** Vitals go stale within a scene. The old ones stay on screen until the new ones arrive. */
   refresh(): void {
-    this.sheets.set(new Map());
-    this.failedIds.set(new Set());
-    this.loadMissing(this.groups().flatMap(group => group.members.map(member => member.id)));
+    this.load(this.groups().flatMap(group => group.members.map(member => member.id)));
   }
 
   private loadMissing(ids: readonly number[]): void {
     const sheets = this.sheets();
+    this.load(ids.filter(id => !sheets.has(id)));
+  }
+
+  private load(ids: readonly number[]): void {
     const loading = this.loadingIds();
-    const pending = ids.filter(id => !sheets.has(id) && !loading.has(id));
+    const pending = ids.filter(id => !loading.has(id));
     if (pending.length === 0) return;
 
     this.loadingIds.update(current => new Set([...current, ...pending]));
@@ -126,6 +128,7 @@ export class SheetViewerPanel {
     return this.characterSheetService.getCharacterSheet(id, EXPAND_FIELDS).pipe(
       tap(response => {
         this.sheets.update(current => new Map(current).set(id, withCardBonuses(response)));
+        this.failedIds.update(current => new Set([...current].filter(failed => failed !== id)));
         this.settle(id);
       }),
       catchError(() => {

@@ -119,6 +119,29 @@ describe('CountdownRow', () => {
     );
   });
 
+  it('says that the value is not saved, and offers another try', () => {
+    setUp(countdown());
+    fixture.componentRef.setInput('failure', 'save');
+    fixture.detectChanges();
+    let retries = 0;
+    fixture.componentInstance.retry.subscribe(() => retries++);
+
+    const problem: HTMLElement = fixture.nativeElement.querySelector('app-save-problem');
+    problem.querySelector('button')?.click();
+
+    expect(problem.textContent).toContain('Not saved.');
+    expect(problem.querySelector('button')?.getAttribute('aria-label')).toBe('Try again to save The ritual completes');
+    expect(retries).toBe(1);
+  });
+
+  it('says that the countdown is not deleted', () => {
+    setUp(countdown());
+    fixture.componentRef.setInput('failure', 'delete');
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('app-save-problem').textContent).toContain('Not deleted.');
+  });
+
   it('renders the note when one is set', () => {
     setUp(countdown({ note: 'The gate opens' }));
     expect(fixture.nativeElement.querySelector('.cd-row__note').textContent.trim()).toBe(

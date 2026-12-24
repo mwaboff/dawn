@@ -1,46 +1,48 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, PLATFORM_ID, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, Injector, PLATFORM_ID, computed, inject, signal, viewChild } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { EMPTY, catchError, debounceTime, switchMap, tap } from 'rxjs';
 
-import { CampaignService } from '../../../../../shared/services/campaign.service';
-import { SavingSpinner } from '../../../../../shared/components/saving-spinner/saving-spinner';
-import { GmScreenContext } from '../../gm-screen-context.service';
+import { SaveProblem } from '../../../../../shared/components/save-problem/save-problem';
+import { focusAfterRender } from '../../../../../shared/utils/focus.utils';
+import { GmNotes, NOTES_MAX } from '../../gm-notes.service';
 
-const NOTES_MAX = 50_000;
 const NARROW_BREAKPOINT = 700;
 
 /**
- * GM-only session notes. This panel does NOT decide whether the user may see it -- the campaign
- * page shell gates the whole screen on `canManage`. `gmNotes` being absent from the payload means
- * *either* empty *or* not permitted, so it can never be read as a permission signal here.
+ * GM-only session notes; {@link GmNotes} saves them. This panel does NOT decide whether the user may
+ * see it -- the campaign page shell gates the whole screen on `canManage`. `gmNotes` being absent from
+ * the payload means *either* empty *or* not permitted, so it can never be read as a permission signal.
  */
 @Component({
   selector: 'app-gm-notes-panel',
   templateUrl: './gm-notes-panel.html',
   styleUrl: './gm-notes-panel.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [SavingSpinner],
+  imports: [SaveProblem],
   host: { '(window:resize)': 'onResize()' },
 })
 export class GmNotesPanel {
-  private readonly context = inject(GmScreenContext);
-  private readonly campaignService = inject(CampaignService);
-  private readonly destroyRef = inject(DestroyRef);
+  protected readonly notes = inject(GmNotes);
+  private readonly injector = inject(Injector);
   private readonly platformId = inject(PLATFORM_ID);
 
+  private readonly input = viewChild<ElementRef<HTMLTextAreaElement>>('input');
+
   readonly maxLength = NOTES_MAX;
-  readonly notes = this.context.gmNotes;
-  readonly charCount = computed(() => this.notes().length);
-  readonly saving = computed(() => this.context.isSaving('gmNotes'));
-  readonly savedAt = signal<number | null>(null);
+  readonly charCount = computed(() => this.notes.text().length);
+
+  readonly failure = computed(() => {
+    const reason = this.notes.refusedBecause();
+    const text = this.notes.keptOnDevice()
+      ? 'Your text is kept on this device.'
+      : 'Keep this page open, or your text is lost.';
+    return `Not saved${reason ? `, because ${reason}` : ''}. ${text}`;
+  });
 
   private readonly narrow = signal(false);
   readonly rows = computed(() => (this.narrow() ? 6 : 12));
 
   constructor() {
     this.onResize();
-    this.initSavePipeline();
   }
 
   onResize(): void {
@@ -48,37 +50,23 @@ export class GmNotesPanel {
     this.narrow.set(window.innerWidth < NARROW_BREAKPOINT);
   }
 
-  onInput(value: string): void {
-    this.context.gmNotes.set(value.slice(0, NOTES_MAX));
-    this.savedAt.set(null);
-    this.context.notesSave$.next();
+  onRetry(): void {
+    this.notes.retry();
+    this.returnToText();
   }
 
-  private initSavePipeline(): void {
-    this.context.notesSave$
-      .pipe(
-        debounceTime(800),
-        switchMap(() => {
-          const id = this.context.campaignId();
-          if (id === null) return EMPTY;
-          const snapshot = this.context.campaign()?.gmNotes ?? '';
-          this.context.markSaving('gmNotes');
-          return this.campaignService.updateGmNotes(id, this.notes()).pipe(
-            tap(response => {
-              this.context.patchCampaign(response);
-              this.context.clearSaving('gmNotes');
-              this.savedAt.set(Date.now());
-            }),
-            catchError(() => {
-              this.context.gmNotes.set(snapshot);
-              this.context.clearSaving('gmNotes');
-              this.savedAt.set(null);
-              return EMPTY;
-            }),
-          );
-        }),
-        takeUntilDestroyed(this.destroyRef),
-      )
-      .subscribe();
+  onKeepBoth(): void {
+    this.notes.keepBoth();
+    this.returnToText();
+  }
+
+  onUseTheirs(): void {
+    this.notes.useTheirs();
+    this.returnToText();
+  }
+
+  /** The button that was pressed is gone, and the focus with it. */
+  private returnToText(): void {
+    focusAfterRender(() => this.input(), this.injector);
   }
 }

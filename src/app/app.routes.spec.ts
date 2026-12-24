@@ -61,13 +61,13 @@ describe('App Routes', () => {
     const router = TestBed.inject(Router);
     await navigateAndFlushSession(router, url);
     const builder = router.routerState.snapshot.root.firstChild?.firstChild?.routeConfig;
-    expect(builder?.canDeactivate).toContain(unsavedChangesGuard);
+    expect(builder?.canDeactivate).toEqual([unsavedChangesGuard]);
   });
 
   it('should ask before leaving a fight with unsaved changes', () => {
     const guardedRoute = routes.find(r => r.path === '' && r.canActivateChild);
     const runRoute = guardedRoute?.children?.find(r => r.path === 'encounters/:id/run');
-    expect(runRoute?.canDeactivate).toContain(unsavedChangesGuard);
+    expect(runRoute?.canDeactivate).toEqual([unsavedChangesGuard]);
   });
 
   it('should have preferences route as child', () => {
@@ -84,6 +84,12 @@ describe('App Routes', () => {
     const characterRoutes = children.filter(r => r.path === 'character/:id');
     expect(characterRoutes.length).toBe(2);
     expect(characterRoutes[0]?.canMatch).toContain(classicSheetGuard);
+  });
+
+  it('should ask before unsaved notes on the campaign gm-screen are lost', () => {
+    const children = routes.find(r => r.path === '' && r.canActivateChild)?.children ?? [];
+
+    expect(children.find(r => r.path === 'campaign/:id/gm-screen')?.canDeactivate).toEqual([unsavedChangesGuard]);
   });
 
   it('should have campaign/:id/gm-screen route declared before campaign/:id', () => {
