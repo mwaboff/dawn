@@ -85,6 +85,34 @@ describe('AuthService', () => {
     });
   });
 
+  describe('what the other tabs learn', () => {
+    const answerSession = (body: UserResponse | null, status = 200) => {
+      service.checkSession().subscribe();
+      httpMock.expectOne('http://localhost:8080/api/auth/me').flush(body, { status, statusText: 'x' });
+    };
+
+    afterEach(() => {
+      vi.restoreAllMocks();
+      localStorage.clear();
+    });
+
+    it('should note who signed in last, also after signing out', () => {
+      answerSession(mockUser);
+      expect(localStorage.getItem('last-login')).toBe('1');
+
+      answerSession(null, 401);
+      expect(localStorage.getItem('last-login')).toBe('1');
+    });
+
+    it('should sign in all the same when the browser blocks storage', () => {
+      vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('blocked'); });
+
+      answerSession(mockUser);
+
+      expect(service.user()).toEqual(mockUser);
+    });
+  });
+
   describe('chooseUsername', () => {
     it('should update user after choosing username', () => {
       service.chooseUsername({ username: 'newname' }).subscribe(user => {
