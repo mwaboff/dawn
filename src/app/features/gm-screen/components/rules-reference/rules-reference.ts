@@ -1,6 +1,5 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, Injector, afterNextRender, computed, inject, output, signal, untracked, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, Injector, afterNextRender, computed, inject, output, signal, untracked, viewChild } from '@angular/core';
 
-import { EscapeStack } from '../../../../shared/services/escape-stack.service';
 import { hostWidth } from '../../../../shared/utils/host-width.utils';
 import { STATIC_GM_PANELS } from '../../content/panel-registry';
 import { RulePlace } from '../../models/gm-panel.model';
@@ -39,11 +38,6 @@ export class RulesReference {
   /** What the GM pressed in the list, for the way back. */
   private openedFrom: Element | null = null;
 
-  private readonly escapeStack = inject(EscapeStack);
-  /** The rules' place among what is open. It takes no key itself: {@link onEscape} hears it in here. */
-  private readonly lookedUp = () => false;
-  private removeFromStack?: () => void;
-
   protected readonly query = signal('');
   /** What the GM opened. With room for both, a first topic is shown until then. */
   protected readonly place = signal<RulePlace | null>(null);
@@ -63,20 +57,14 @@ export class RulesReference {
     ].filter(Boolean).join('. ');
   });
 
-  constructor() {
-    inject(DestroyRef).onDestroy(() => this.removeFromStack?.());
-  }
-
   /** For the host's keyboard shortcut. */
   focusSearch(): void {
-    this.moveToFront();
     this.showOnPage();
     this.search().nativeElement.focus({ preventScroll: true });
     this.search().nativeElement.select();
   }
 
   openTopic(topicId: string): void {
-    this.moveToFront();
     this.place.set({ topicId });
   }
 
@@ -93,9 +81,10 @@ export class RulesReference {
    * too, but only after the dice, if they are open, have taken the focus away. Then nobody is told.
    */
   protected onEscape(event: Event): void {
-    if (event.defaultPrevented) return;
-    // What was opened after the rules closes before the host leads away from them.
-    if (!this.escapeStack.isCovered(this.lookedUp)) this.escaped.emit(event as KeyboardEvent);
+    const { repeat, isComposing } = event as KeyboardEvent;
+    // A held key, or one that only drops a half-typed word, is not for closing or clearing.
+    if (event.defaultPrevented || repeat || isComposing) return;
+    this.escaped.emit(event as KeyboardEvent);
     if (event.defaultPrevented || !this.query() || event.target !== this.search().nativeElement) return;
     event.preventDefault();
     this.clearSearch();
@@ -131,11 +120,6 @@ export class RulesReference {
     const target = isInList ? openedFrom : this.search().nativeElement;
     this.place.set(null);
     afterNextRender(() => target.focus({ preventScroll: true }), { injector: this.injector });
-  }
-
-  private moveToFront(): void {
-    this.removeFromStack?.();
-    this.removeFromStack = this.escapeStack.add(this.lookedUp);
   }
 
   /** On a small screen the page scrolls, and may be somewhere else. */

@@ -37,7 +37,8 @@
   .print-this .gm-panel__table-wrap { overflow: visible; }
   .print-this h2,
   .print-this h3,
-  .print-this h4 { break-after: avoid; }
+  .print-this h4,
+  .print-this dt { break-after: avoid; }
   .print-this tr,
   .print-this li { break-inside: avoid; }
 }

@@ -6,8 +6,15 @@ export type OnEscape = (event: KeyboardEvent) => boolean | void;
 
 /**
  * Everything that is open and closes on Escape, in the order it was opened. One Escape goes to the last one,
- * wherever the focus is. An element with its own use for the key calls `preventDefault`, and then nothing
- * here closes.
+ * wherever the focus is. A held key, and one that belongs to an input method, close nothing.
+ *
+ * What opens calls `add` (a dialog gets this from `appModalFocus`) and removes itself when it is gone.
+ * Handle `(keydown.escape)` on an element, with `preventDefault`, only for a use inside that element, such
+ * as clearing a search box, never to close something.
+ *
+ * - Forget to join: a handler on an element beats everything opened later, and one on `document` comes
+ *   after this list, so what is in the list closes first.
+ * - Forget to leave: the dead entry swallows one Escape each time, for as long as the app is open.
  *
  * A dialog that covers the page stays in front of whatever is opened behind it, such as dice that are rolled
  * from inside it.
@@ -41,7 +48,7 @@ export class EscapeStack {
   }
 
   private onKeydown(event: KeyboardEvent): void {
-    if (event.key !== 'Escape' || event.defaultPrevented) return;
+    if (event.key !== 'Escape' || event.defaultPrevented || event.repeat || event.isComposing) return;
     const frontFirst = [...this.open, ...this.dialogs].reverse();
     if (frontFirst.some(onEscape => onEscape(event) !== false)) event.preventDefault();
   }

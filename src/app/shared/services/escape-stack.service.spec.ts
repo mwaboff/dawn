@@ -52,6 +52,17 @@ describe('EscapeStack', () => {
     expect(closed).toEqual([]);
   });
 
+  it.each([
+    ['a held key', { repeat: true }],
+    ['a key that belongs to an input method', { isComposing: true }],
+  ])('closes nothing with %s', (_, how) => {
+    stack.add(close('first'));
+
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true, ...how }));
+
+    expect(closed).toEqual([]);
+  });
+
   it('keeps a dialog in front of what is opened behind it', () => {
     const dialog = close('dialog');
     const dice = close('dice');

@@ -30,13 +30,16 @@ function isRadio(element: HTMLElement): element is HTMLInputElement {
  * focused before the modal opened on destroy, locks body scroll, and emits `escape` on Escape
  * for the host to decide what closing means (e.g. skip while a submit is in flight).
  *
- * Applied directly to the dialog's `role="dialog"` element. It hears Tab and Escape wherever the focus
- * is, because a click on the dialog's text, or a button that disables itself, moves the focus to the page
- * behind. With several dialogs open, only the last one answers.
+ * Applied directly to the dialog's `role="dialog"` element. A click on the dialog's text, or a button that
+ * disables itself, moves the focus to the page behind, so it also hears both keys from there: Tab on the
+ * document, and Escape through the {@link EscapeStack}. With the focus inside, it takes Escape on the
+ * element, before a handler on anything around the dialog can. With several dialogs open, only the last
+ * one answers from outside.
  */
 @Directive({
   selector: '[appModalFocus]',
   host: {
+    '(keydown)': 'onKeyInside($event)',
     '(document:keydown)': 'onKeydown($event)',
   },
 })
@@ -71,6 +74,12 @@ export class ModalFocusDirective implements OnInit, AfterViewInit, OnDestroy {
     this.removeFromStack?.();
     document.body.style.overflow = this.previousBodyOverflow ?? '';
     this.openerElement?.focus();
+  }
+
+  onKeyInside(event: KeyboardEvent): void {
+    if (event.key !== 'Escape' || event.defaultPrevented || event.repeat || event.isComposing) return;
+    event.preventDefault();
+    this.escape.emit();
   }
 
   onKeydown(event: KeyboardEvent): void {

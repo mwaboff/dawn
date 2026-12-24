@@ -16,6 +16,11 @@ describe('Navbar', () => {
   let authService: AuthService;
   let httpMock: HttpTestingController;
   let router: Router;
+  /** Once what was opened has joined the list that Escape goes to. */
+  const press = (event: KeyboardEvent) => {
+    fixture.detectChanges();
+    document.dispatchEvent(event);
+  };
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
@@ -232,7 +237,7 @@ describe('Navbar', () => {
 
     it('should close user menu on Escape key', () => {
       component.isUserMenuOpen.set(true);
-      component.onKeydown(new KeyboardEvent('keydown', { key: 'Escape' }));
+      press(new KeyboardEvent('keydown', { key: 'Escape' }));
       expect(component.isUserMenuOpen()).toBe(false);
     });
 
@@ -240,7 +245,7 @@ describe('Navbar', () => {
       component.isUserMenuOpen.set(true);
       const escape = new KeyboardEvent('keydown', { key: 'Escape', cancelable: true });
       escape.preventDefault();
-      component.onKeydown(escape);
+      press(escape);
 
       expect(component.isUserMenuOpen()).toBe(true);
     });
@@ -251,7 +256,7 @@ describe('Navbar', () => {
       component.isUserMenuOpen.set(true);
       fixture.detectChanges();
 
-      component.onKeydown(new KeyboardEvent('keydown', { key: 'Escape' }));
+      press(new KeyboardEvent('keydown', { key: 'Escape' }));
 
       const userBtn = fixture.nativeElement.querySelector('.nav-user-btn');
       expect(document.activeElement).toBe(userBtn);
@@ -382,7 +387,7 @@ describe('Navbar', () => {
       signIn();
       choose([campaign(1), campaign(2)]);
 
-      component.onKeydown(new KeyboardEvent('keydown', { key: 'Escape' }));
+      press(new KeyboardEvent('keydown', { key: 'Escape' }));
       fixture.detectChanges();
 
       expect(listed()).toEqual([]);
@@ -580,7 +585,7 @@ describe('Navbar', () => {
     it('should close dropdown when Escape key is pressed', () => {
       component.isDropdownOpen.set(true);
       const event = new KeyboardEvent('keydown', { key: 'Escape' });
-      component.onKeydown(event);
+      press(event);
       expect(component.isDropdownOpen()).toBe(false);
     });
 
@@ -590,7 +595,7 @@ describe('Navbar', () => {
       component.isDropdownOpen.set(true);
       fixture.detectChanges();
 
-      component.onKeydown(new KeyboardEvent('keydown', { key: 'Escape' }));
+      press(new KeyboardEvent('keydown', { key: 'Escape' }));
 
       const createBtn = fixture.nativeElement.querySelector('.nav-create-btn');
       expect(document.activeElement).toBe(createBtn);
@@ -602,10 +607,10 @@ describe('Navbar', () => {
 
     it('marks the key as used only when it closes something', () => {
       const unused = escape();
-      component.onKeydown(unused);
+      press(unused);
       component.isDropdownOpen.set(true);
       const used = escape();
-      component.onKeydown(used);
+      press(used);
 
       expect([unused.defaultPrevented, used.defaultPrevented]).toEqual([false, true]);
     });
@@ -615,7 +620,7 @@ describe('Navbar', () => {
       const event = escape();
       event.preventDefault();
 
-      component.onKeydown(event);
+      press(event);
 
       expect(component.isDropdownOpen()).toBe(true);
     });
@@ -688,7 +693,7 @@ describe('Navbar', () => {
 
     it('should close mobile menu on Escape key', () => {
       component.isMobileMenuOpen.set(true);
-      component.onKeydown(new KeyboardEvent('keydown', { key: 'Escape' }));
+      press(new KeyboardEvent('keydown', { key: 'Escape' }));
       expect(component.isMobileMenuOpen()).toBe(false);
     });
 
@@ -697,7 +702,7 @@ describe('Navbar', () => {
       component.isMobileMenuOpen.set(true);
       fixture.detectChanges();
 
-      component.onKeydown(new KeyboardEvent('keydown', { key: 'Escape' }));
+      press(new KeyboardEvent('keydown', { key: 'Escape' }));
 
       const burgerBtn = fixture.nativeElement.querySelector('.nav-burger');
       expect(document.activeElement).toBe(burgerBtn);

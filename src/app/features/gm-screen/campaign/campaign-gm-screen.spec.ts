@@ -112,8 +112,30 @@ describe('CampaignGmScreen', () => {
 
     press('app-table-top', 'Look up a rule');
     expect(el.querySelector('#stage-tab-rules')!.ariaSelected).toBe('true');
+    // The dice tray moves off the search and the list.
+    expect(el.querySelector('app-table-top')!.classList).toContain('is-on-rules');
     press('app-pinned-rules', 'Short Rest & Long Rest');
     expect(el.querySelector('app-rules-topic h2')?.textContent).toBe('Short Rest & Long Rest');
+  });
+
+  it('closes an untouched countdown window when "/" looks up a rule', () => {
+    setup();
+    document.body.append(el);
+    const authService = TestBed.inject(AuthService);
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    (authService as any)['currentUser'].set({ id: 1, username: 'gm_user', email: '', role: 'USER', createdAt: '', lastModifiedAt: '' });
+    fixture.detectChanges();
+    httpTesting.expectOne(r => r.url.includes('/campaigns/1')).flush(buildCampaign());
+    fixture.detectChanges();
+    Array.from(el.querySelectorAll<HTMLElement>('app-countdown-bar button')).find(button => button.textContent!.includes('+ Add'))!.click();
+    fixture.detectChanges();
+    expect(el.querySelector('app-popover')).toBeTruthy();
+
+    document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: '/', bubbles: true, cancelable: true }));
+    fixture.detectChanges();
+
+    expect(el.querySelector('app-popover')).toBeNull();
+    el.remove();
   });
 
   it.each([

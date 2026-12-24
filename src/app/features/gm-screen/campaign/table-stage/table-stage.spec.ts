@@ -1,7 +1,9 @@
+import { BreakpointObserver } from '@angular/cdk/layout';
 import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { DiceRollerService } from '../../../../core/services/dice-roller.service';
 import { EncounterRunResponse } from '../../../../shared/models/encounter-run-api.model';
 import { CampaignFights } from '../campaign-fights.service';
 import { GmNotes, NotesStatus } from '../gm-notes.service';
@@ -307,6 +309,29 @@ describe('TableStage', () => {
         run(() => beside()!.querySelector<HTMLElement>('[aria-label="Close rules"]')!.click());
 
         expect(document.activeElement).toBe(tabs()[2]);
+      });
+
+      it('go back on Escape also after a look-up in their own tab', () => {
+        open(1);
+        press('/');
+        open(0);
+        notes().focus();
+        search(beside()!).focus();
+        press('Escape');
+
+        expect(document.activeElement).toBe(notes());
+      });
+
+      it('close the dice on a phone when a rule is looked up', () => {
+        const dice = TestBed.inject(DiceRollerService);
+        const isPhone = vi.spyOn(TestBed.inject(BreakpointObserver), 'isMatched').mockReturnValue(false);
+        dice.isOpen.set(true);
+        run(() => stage().lookUp());
+        expect(dice.isOpen()).toBe(true);
+
+        isPhone.mockReturnValue(true);
+        run(() => stage().lookUp());
+        expect(dice.isOpen()).toBe(false);
       });
 
       it('stay as they are on Escape if they were open before', () => {

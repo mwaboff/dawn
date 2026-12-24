@@ -1,6 +1,9 @@
+import { BreakpointObserver } from '@angular/cdk/layout';
 import { isPlatformBrowser } from '@angular/common';
-import { ElementRef, Injector, PLATFORM_ID, Signal, WritableSignal, afterNextRender, computed, inject } from '@angular/core';
+import { DestroyRef, ElementRef, Injector, PLATFORM_ID, Signal, WritableSignal, afterNextRender, computed, inject } from '@angular/core';
 
+import { DiceRollerService } from '../../../../core/services/dice-roller.service';
+import { EscapeStack } from '../../../../shared/services/escape-stack.service';
 import { hostWidth } from '../../../../shared/utils/host-width.utils';
 import { createStoredIds } from '../../../../shared/utils/stored-ids';
 import { isInField } from '../../components/rules-reference/is-look-up-key';
@@ -11,6 +14,9 @@ import { STAGE_TABS, StageTabId } from './stage-tab.model';
 const ROOM_FOR_RULES = 720;
 
 const RULES_BESIDE_AT_FIRST: readonly string[] = ['notes'];
+
+/** Where the dice tray is as wide as the screen. */
+const PHONE = '(max-width: 720px)';
 
 /** Where the GM was before going to the rules. */
 interface CameFrom {
@@ -43,6 +49,15 @@ export class RulesLookUp {
   private readonly savedTabs = createStoredIds({ storageKey: 'rules-beside', isBrowser: isPlatformBrowser(inject(PLATFORM_ID)) });
   private readonly hasRoom = computed(() => this.width() >= ROOM_FOR_RULES);
   private cameFrom: CameFrom | null = null;
+  private readonly breakpoints = inject(BreakpointObserver);
+  private readonly dice = inject(DiceRollerService);
+  private readonly escapeStack = inject(EscapeStack);
+  /**
+   * Where the rules stand among what is open: one place for the whole stage, because only the rules on
+   * screen can hear the key. It takes none itself, {@link onEscape} gets it from them.
+   */
+  private readonly lookedUp = () => false;
+  private leaveStack?: () => void;
 
   /** The opened tabs that have the rules beside them. */
   readonly tabsWithRules = computed<readonly StageTabId[]>(() => {
@@ -50,7 +65,9 @@ export class RulesLookUp {
     return this.hasRoom() ? STAGE_TABS.map(({ id }) => id).filter(id => id !== 'rules' && saved.includes(id) && this.stage.opened().has(id)) : [];
   });
 
-  constructor(private readonly stage: StageForRules) {}
+  constructor(private readonly stage: StageForRules) {
+    inject(DestroyRef).onDestroy(() => this.leaveStack?.());
+  }
 
   /** Goes to the search of the rules: beside the open tab, or in their own. */
   lookUp(): void {
@@ -88,6 +105,8 @@ export class RulesLookUp {
 
   /** Undoes the look-up: the focus goes back, and rules that were opened for it close. */
   onEscape(event: KeyboardEvent): void {
+    // What was opened after the look-up closes first.
+    if (this.escapeStack.isCovered(this.lookedUp)) return;
     const { cameFrom } = this;
     const tab = this.stage.active();
     const isInOwnTab = tab === 'rules';
@@ -101,6 +120,10 @@ export class RulesLookUp {
   }
 
   private show(): void {
+    this.leaveStack?.();
+    this.leaveStack = this.escapeStack.add(this.lookedUp);
+    // The tray would lie over the rules.
+    if (this.breakpoints.isMatched(PHONE)) this.dice.close();
     const tab = this.stage.active();
     const isInSight = tab === 'rules' || this.isBeside(tab);
     const element = document.activeElement;

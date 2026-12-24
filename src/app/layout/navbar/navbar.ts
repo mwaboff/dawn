@@ -73,7 +73,7 @@ export class Navbar {
   constructor() {
     const escapeStack = inject(EscapeStack);
     effect(onCleanup => {
-      if (this.isAnyMenuOpen()) onCleanup(escapeStack.add(event => this.onKeydown(event)));
+      if (this.isAnyMenuOpen()) onCleanup(escapeStack.add(() => this.closeOpenMenu()));
     });
 
     // Skipped is a link to the page already shown, which must close the menus too.
@@ -145,10 +145,8 @@ export class Navbar {
     }
   }
 
-  onKeydown(event: KeyboardEvent): void {
-    if (event.key !== 'Escape' || event.defaultPrevented) return;
-    // So that nothing behind the menu closes with it.
-    if (this.isAnyMenuOpen()) event.preventDefault();
+  /** For Escape. */
+  private closeOpenMenu(): void {
     if (this.isDropdownOpen()) {
       this.closeDropdown();
       this.createBtnRef()?.nativeElement.focus();
