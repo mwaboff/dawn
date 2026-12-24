@@ -3,6 +3,7 @@ import { rxResource } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 
 import { AuthService } from '../../../../core/services/auth.service';
+import { FightList } from '../../../../shared/components/encounter-switcher/fight-list';
 import { SaveProblem } from '../../../../shared/components/save-problem/save-problem';
 import { CampaignResponse } from '../../../../shared/models/campaign-api.model';
 import { EncounterResponse } from '../../../../shared/models/encounter-api.model';
@@ -10,7 +11,6 @@ import { EncounterService } from '../../../../shared/services/encounter.service'
 import { pointsText } from '../../../../shared/utils/encounter-points.utils';
 import { tierRangeLabel } from '../../../../shared/utils/encounter-tier.utils';
 import { encounterFight } from '../../../encounters/encounter-fight';
-import { EncounterFights } from '../../../encounters/encounter-fights.service';
 import { ENCOUNTERS_LIST_PATH, encounterEditPath } from '../../../encounters/encounter-routes';
 import { ListFightStarts } from '../../../encounters/list-fight-starts.service';
 
@@ -20,12 +20,12 @@ import { ListFightStarts } from '../../../encounters/list-fight-starts.service';
   templateUrl: './campaign-encounters.html',
   styleUrl: './campaign-encounters.css',
   imports: [RouterLink, SaveProblem],
-  providers: [EncounterFights, ListFightStarts],
+  providers: [FightList, ListFightStarts],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CampaignEncounters {
   private readonly encounterService = inject(EncounterService);
-  private readonly fights = inject(EncounterFights);
+  private readonly fights = inject(FightList);
   private readonly authService = inject(AuthService);
   readonly starts = inject(ListFightStarts);
 
@@ -44,13 +44,16 @@ export class CampaignEncounters {
   readonly rows = computed(() => (this.encounters.hasValue() ? this.encounters.value() : []).map(encounter => ({
     encounter,
     summary: summaryOf(encounter),
-    fight: encounterFight(encounter.id, encounter.campaignId, this.fights.runs()),
+    fight: encounterFight(encounter.id, encounter.campaignId, this.fights.all()),
   })));
 
   constructor() {
     effect(() => {
       const campaignId = this.campaign().id;
-      untracked(() => this.fights.load(campaignId));
+      untracked(() => {
+        this.fights.setCampaign(campaignId);
+        this.fights.reload();
+      });
     });
   }
 }

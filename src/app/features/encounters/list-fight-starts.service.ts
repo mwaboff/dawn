@@ -2,16 +2,16 @@ import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core'
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import { startFailedText } from '../../shared/components/encounter-run/fight-refusals';
+import { FightList } from '../../shared/components/encounter-switcher/fight-list';
 import { EncounterResponse } from '../../shared/models/encounter-api.model';
 import { EncounterFight, encounterFight } from './encounter-fight';
-import { EncounterFights } from './encounter-fights.service';
 import { FightLauncher } from './fight-launcher.service';
 
 /** The fight button of a row in a list of encounters. Provided by the component that shows the list. */
 @Injectable()
 export class ListFightStarts {
   private readonly launcher = inject(FightLauncher);
-  private readonly fights = inject(EncounterFights);
+  private readonly fights = inject(FightList);
   private readonly destroyRef = inject(DestroyRef);
 
   /** The encounter whose fight is on its way. */
@@ -22,7 +22,7 @@ export class ListFightStarts {
     const failure = this.failure();
     if (!failure) return '';
     const { id, campaignId } = failure.encounter;
-    return encounterFight(id, campaignId, this.fights.runs()).run ? '' : failure.text;
+    return encounterFight(id, campaignId, this.fights.all()).run ? '' : failure.text;
   });
 
   /** Opens the fight that is in progress, or else starts one. */

@@ -64,5 +64,17 @@ describe('EncounterSave', () => {
     vi.advanceTimersByTime(ANSWER_TIMEOUT_MS);
 
     expect([saves.saving(), saves.status()]).toEqual([false, 'failed']);
+    expect(saves.failureMessage()).toBe("Couldn't save. Your changes are still here.");
+  });
+
+  it('does not say that a new encounter was not saved when only the answer is missing', () => {
+    vi.useFakeTimers();
+    const createEncounter = vi.fn().mockReturnValue(NEVER);
+    const saves = new EncounterSave(new EncounterDraft(), { createEncounter } as unknown as EncounterService);
+    saves.send().subscribe();
+
+    vi.advanceTimersByTime(ANSWER_TIMEOUT_MS);
+
+    expect(saves.failureMessage()).toContain('It may be there already.');
   });
 });

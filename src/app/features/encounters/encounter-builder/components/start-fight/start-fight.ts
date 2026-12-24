@@ -5,15 +5,16 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Observable, of, switchMap } from 'rxjs';
 
 import { startFailedText } from '../../../../../shared/components/encounter-run/fight-refusals';
+import { FightList } from '../../../../../shared/components/encounter-switcher/fight-list';
 import { SaveProblem } from '../../../../../shared/components/save-problem/save-problem';
 import { SavingSpinner } from '../../../../../shared/components/saving-spinner/saving-spinner';
 import { encounterFight } from '../../../encounter-fight';
-import { EncounterFights } from '../../../encounter-fights.service';
 import { FightLauncher } from '../../../fight-launcher.service';
 import { EncounterDraft } from '../../encounter-draft';
 import { EncounterSave } from '../../encounter-save';
 
 const SAVE_FAILED = 'The fight did not start, because the encounter could not be saved.';
+const SAVE_UNCONFIRMED = 'The fight did not start, because the save was not confirmed.';
 
 /**
  * The fight button at the foot of the builder: saves what is not saved, then opens the fight in progress, or
@@ -24,12 +25,12 @@ const SAVE_FAILED = 'The fight did not start, because the encounter could not be
   templateUrl: './start-fight.html',
   styleUrl: './start-fight.css',
   imports: [SaveProblem, SavingSpinner],
-  providers: [EncounterFights],
+  providers: [FightList],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class StartFight {
   private readonly launcher = inject(FightLauncher);
-  private readonly fights = inject(EncounterFights);
+  private readonly fights = inject(FightList);
   private readonly destroyRef = inject(DestroyRef);
 
   readonly draft = input.required<EncounterDraft>();
@@ -50,7 +51,7 @@ export class StartFight {
   });
 
   readonly fight = computed(() =>
-    encounterFight(this.saves().encounterId(), this.draft().campaignId(), this.fights.runs()));
+    encounterFight(this.saves().encounterId(), this.draft().campaignId(), this.fights.all()));
   readonly isEmpty = computed(() => this.draft().counts().size === 0);
   readonly label = computed(() => {
     if (this.isEmpty()) return 'Add an adversary first';
@@ -62,7 +63,11 @@ export class StartFight {
     effect(() => {
       const encounterId = this.saves().encounterId();
       const campaignId = this.draft().campaignId();
-      if (encounterId !== null) untracked(() => this.fights.load(campaignId));
+      if (encounterId === null) return;
+      untracked(() => {
+        this.fights.setCampaign(campaignId);
+        this.fights.reload();
+      });
     });
   }
 
@@ -80,7 +85,7 @@ export class StartFight {
       switchMap(() => this.save(encounterId() === null || this.draft().lacksPartySize())),
       switchMap(isSaved => {
         if (!isSaved) {
-          this.fail({ text: SAVE_FAILED });
+          this.fail({ text: this.saves().isUnconfirmed() ? SAVE_UNCONFIRMED : SAVE_FAILED });
           return of(null);
         }
         if (!shown) return this.launcher.start(encounterId()!, this.draft().campaignId());
@@ -92,7 +97,10 @@ export class StartFight {
       // The GM may have typed since, and chosen to stay when asked about that.
       next: run => {
         this.starting.set(false);
-        if (run) this.fights.add(run);
+        if (!run) return;
+        this.fights.add(run);
+        // Before the first answer the list takes nothing in.
+        this.fights.reload();
       },
       error: (error: unknown) => {
         this.fail({ text: startFailedText(this.draft().name(), error), isStart: true });

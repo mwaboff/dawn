@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, ElementRef, Injector, computed, inject, input, output, signal, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
+import { isEditedSince } from '../../../../utils/encounter-edits.utils';
 import { pointsText } from '../../../../utils/encounter-points.utils';
 import { tierRangeLabel } from '../../../../utils/encounter-tier.utils';
 import { fightStanding } from '../../../../utils/fight-name.utils';
@@ -69,10 +70,9 @@ export class EncounterRow {
     if (!own || this.isEmpty()) return 'No adversaries yet';
     return `${pointsText(own, 'long')}, ${tierRangeLabel(own).toLowerCase()}`;
   });
-  /** A fight keeps its own copy of the adversaries, so an edit doesn't show in it. */
   readonly isEditedSince = computed(() => {
     const { state, run, own } = this.choice();
-    return state === 'inProgress' && !!run && !!own && own.lastModifiedAt > run.startedAt;
+    return state === 'inProgress' && !!run && !!own && isEditedSince(run, own);
   });
 
   private readonly mainButton = viewChild<ElementRef<HTMLElement>>('mainButton');

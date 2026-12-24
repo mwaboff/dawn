@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
-import { Subject, of, throwError } from 'rxjs';
+import { Subject, of, throwError, TimeoutError } from 'rxjs';
 import { vi } from 'vitest';
 
 import { AdversaryData } from '../../../../../shared/components/adversary-card/adversary-card.model';
@@ -39,7 +39,7 @@ describe('StartFight', () => {
     const encounters = TestBed.inject(EncounterService);
     const create = vi.spyOn(encounters, 'createEncounter').mockReturnValue(of(response()));
     const update = vi.spyOn(encounters, 'updateEncounter').mockReturnValue(of(response()));
-    const getRuns = vi.spyOn(TestBed.inject(EncounterRunService), 'getRuns').mockReturnValue(of(runs as EncounterRunResponse[]));
+    const getRuns = vi.spyOn(TestBed.inject(EncounterRunService), 'getRuns').mockReturnValue(of(runs.map(run => ({ adversaries: [], ...run })) as EncounterRunResponse[]));
     const open = vi.spyOn(TestBed.inject(FightLauncher), 'open').mockImplementation(() => undefined);
     const start = vi.spyOn(TestBed.inject(FightLauncher), 'start').mockReturnValue(new Subject<EncounterRunResponse>());
 
@@ -173,7 +173,7 @@ describe('StartFight', () => {
     expect(text()).toContain(note);
   });
 
-  const live = { id: 42, encounterId: 7, status: 'ACTIVE' as const };
+  const live = { id: 42, encounterId: 7, status: 'ACTIVE' as const, adversaries: [] };
 
   it('saves, then opens the fight in progress, and starts nothing', async () => {
     const { update, start, open } = await show({ saved: {}, runs: [live] });
@@ -199,8 +199,8 @@ describe('StartFight', () => {
   });
 
   it('knows about the fight it started, also if the GM stayed', async () => {
-    const { start, getRuns } = await show();
-    start.mockReturnValue(of({ id: 42, encounterId: 7, status: 'ACTIVE' } as EncounterRunResponse));
+    const { start, getRuns } = await show({ saved: {} });
+    start.mockReturnValue(of(live as unknown as EncounterRunResponse));
     // It knows from the answer, also when it can't load the fights again.
     getRuns.mockReturnValue(throwError(() => new Error('down')));
     draft.add(guard, 1);
@@ -211,10 +211,34 @@ describe('StartFight', () => {
     expect(button().textContent!.trim()).toBe('Save and open the fight');
   });
 
+  it('looks for the fight after the first start of a new encounter', async () => {
+    const { start, getRuns } = await show();
+    start.mockReturnValue(of(live as unknown as EncounterRunResponse));
+    getRuns.mockReturnValue(of([live as unknown as EncounterRunResponse]));
+    draft.add(guard, 1);
+    await update$();
+
+    await press();
+
+    expect(button().textContent!.trim()).toBe('Save and open the fight');
+  });
+
+  it('does not claim that a new encounter was not saved when the answer is missing', async () => {
+    const { create, start } = await show();
+    create.mockReturnValue(throwError(() => new TimeoutError()));
+    draft.add(guard, 1);
+    await update$();
+
+    await press();
+
+    expect(problem()).toBe('The fight did not start, because the save was not confirmed.');
+    expect(start).not.toHaveBeenCalled();
+  });
+
   it('looks again when the answer to a start did not come, and finds the fight', async () => {
     const { start, getRuns } = await show({ saved: {} });
     start.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 0 })));
-    getRuns.mockReturnValue(of([live as EncounterRunResponse]));
+    getRuns.mockReturnValue(of([live as unknown as EncounterRunResponse]));
     draft.add(guard, 1);
     await update$();
 

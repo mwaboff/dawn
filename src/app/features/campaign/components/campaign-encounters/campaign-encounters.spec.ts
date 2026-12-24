@@ -37,7 +37,7 @@ describe('CampaignEncounters', () => {
     });
     const load = vi.spyOn(TestBed.inject(EncounterService), 'getOwnEncounters')
       .mockReturnValue(fails ? throwError(() => new Error('down')) : of(encounters));
-    const getRuns = vi.spyOn(TestBed.inject(EncounterRunService), 'getRuns').mockReturnValue(of(runs as EncounterRunResponse[]));
+    const getRuns = vi.spyOn(TestBed.inject(EncounterRunService), 'getRuns').mockReturnValue(of(runs.map(run => ({ adversaries: [], ...run })) as EncounterRunResponse[]));
     const start = vi.spyOn(TestBed.inject(FightLauncher), 'start').mockReturnValue(new Subject<EncounterRunResponse>());
     const open = vi.spyOn(TestBed.inject(FightLauncher), 'open').mockImplementation(() => undefined);
     fixture = TestBed.createComponent(CampaignEncounters);
@@ -70,6 +70,19 @@ describe('CampaignEncounters', () => {
     expect(start).not.toHaveBeenCalled();
   });
 
+  it('looks for the fight as soon as a start fails', async () => {
+    const { start, getRuns } = await show();
+    const answer$ = new Subject<EncounterRunResponse>();
+    start.mockReturnValue(answer$);
+    button()!.click();
+    getRuns.mockReturnValue(of([{ id: 42, encounterId: 3, campaignId: 7, status: 'ACTIVE', adversaries: [] } as unknown as EncounterRunResponse]));
+
+    answer$.error(new HttpErrorResponse({ status: 0 }));
+    fixture.detectChanges();
+
+    expect(button()!.textContent!.trim()).toBe('Open fight');
+  });
+
   it('says that a start failed only while no fight of it can be found', async () => {
     const { start, getRuns } = await show();
     const answer$ = new Subject<EncounterRunResponse>();
@@ -81,7 +94,7 @@ describe('CampaignEncounters', () => {
     fixture.detectChanges();
     expect(problem()).toContain("Couldn't start");
 
-    getRuns.mockReturnValue(of([{ id: 42, encounterId: 3, campaignId: 7, status: 'ACTIVE' } as EncounterRunResponse]));
+    getRuns.mockReturnValue(of([{ id: 42, encounterId: 3, campaignId: 7, status: 'ACTIVE', adversaries: [] } as unknown as EncounterRunResponse]));
     window.dispatchEvent(new Event('blur'));
     window.dispatchEvent(new Event('focus'));
     fixture.detectChanges();

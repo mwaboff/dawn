@@ -15,9 +15,9 @@ import { ConfirmDialog } from '../../shared/components/confirm-dialog/confirm-di
 import { InlineDeleteConfirm } from '../../shared/components/inline-delete-confirm/inline-delete-confirm';
 import { SaveProblem } from '../../shared/components/save-problem/save-problem';
 import { EncounterFight, encounterFight } from './encounter-fight';
-import { EncounterFights } from './encounter-fights.service';
 import { ENCOUNTER_NEW_PATH, encounterEditPath } from './encounter-routes';
 import { FightLauncher } from './fight-launcher.service';
+import { FightList } from '../../shared/components/encounter-switcher/fight-list';
 import { ListFightStarts } from './list-fight-starts.service';
 
 /** One in-progress fight paired with the saved encounter it was started from, for display. */
@@ -36,7 +36,7 @@ export interface ActiveRunEntry {
   templateUrl: './encounters.html',
   styleUrl: './encounters.css',
   imports: [RouterLink, ConfirmDialog, InlineDeleteConfirm, SaveProblem],
-  providers: [EncounterFights, ListFightStarts],
+  providers: [FightList, ListFightStarts],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class Encounters implements OnInit {
@@ -45,7 +45,7 @@ export class Encounters implements OnInit {
   private readonly encounterService = inject(EncounterService);
   private readonly encounterRunService = inject(EncounterRunService);
   readonly starts = inject(ListFightStarts);
-  private readonly fights = inject(EncounterFights);
+  private readonly fights = inject(FightList);
   private readonly launcher = inject(FightLauncher);
   private readonly destroyRef = inject(DestroyRef);
 
@@ -64,7 +64,7 @@ export class Encounters implements OnInit {
   readonly deleteError = signal(false);
   private deleteErrorTimeout?: ReturnType<typeof setTimeout>;
 
-  readonly activeRuns = computed(() => this.fights.runs().filter(({ status }) => status === 'ACTIVE'));
+  readonly activeRuns = this.fights.inProgress;
   readonly activeRunEntries = computed<ActiveRunEntry[]>(() =>
     this.activeRuns().map(run => ({ run, encounterName: fightName(run) })),
   );
@@ -83,7 +83,7 @@ export class Encounters implements OnInit {
 
   ngOnInit(): void {
     this.load();
-    this.fights.load();
+    this.fights.reload();
   }
 
   /**
@@ -103,7 +103,7 @@ export class Encounters implements OnInit {
   }
 
   fightOf({ id, campaignId }: EncounterResponse): EncounterFight {
-    return encounterFight(id, campaignId, this.fights.runs());
+    return encounterFight(id, campaignId, this.fights.all());
   }
 
   pointsOf(encounter: EncounterResponse): string {
