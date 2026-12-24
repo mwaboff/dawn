@@ -43,7 +43,7 @@ export interface UpdateCountdownRequest {
 
 /**
  * The trigger text shown beside each countdown, so a GM never has to remember which kind
- * advances when. Quoted from the SRD's advancement rules.
+ * advances when. From the advancement rules; its line breaks are shown.
  */
 export const COUNTDOWN_TYPE_OPTIONS: readonly {
   value: CountdownType;
@@ -54,12 +54,12 @@ export const COUNTDOWN_TYPE_OPTIONS: readonly {
   {
     value: 'PROGRESS',
     label: 'Progress',
-    trigger: 'Toward something good. Crit 3 · Succ+Hope 2 · Succ+Fear 1 · failures 0.',
+    trigger: 'Toward something good. Tick down:\n3 on a critical success\n2 on a success with Hope\n1 on a success with Fear\n0 on a failure',
   },
   {
     value: 'CONSEQUENCE',
     label: 'Consequence',
-    trigger: 'Toward something bad. Fail+Fear 3 · Fail+Hope 2 · Succ+Fear 1 · successes 0.',
+    trigger: 'Toward something bad. Tick down:\n3 on a failure with Fear\n2 on a failure with Hope\n1 on a success with Fear\n0 on a success with Hope or a critical success',
   },
   { value: 'LONG_TERM', label: 'Long-term', trigger: 'Tick down 1 on a long rest.' },
 ];
