@@ -1,0 +1,11 @@
+:host { outline: none; }
+
+/* In view wherever the player has scrolled to, beside the dice button. */
+.unsaved-edits {
+  position: fixed;
+  right: var(--shell-pad-inline);
+  bottom: 1.5rem;
+  z-index: 1000;
+  max-width: calc(100vw - 2 * var(--shell-pad-inline) - 4.5rem);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, .5);
+}

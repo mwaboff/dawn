@@ -1,0 +1,19 @@
+@if (failed(); as names) {
+  <app-save-problem
+    class="unsaved-edits"
+    [message]="'Not saved: ' + names"
+    [retryLabel]="'Try again to save ' + names"
+    (retry)="onRetry()"
+  />
+}
+@if (isLeaving()) {
+  <app-confirm-dialog
+    title="Leave without saving?"
+    [message]="question()"
+    confirmLabel="Leave"
+    cancelLabel="Stay"
+    surface="sheet"
+    (confirmed)="answered.emit(true)"
+    (cancelled)="answered.emit(false)"
+  />
+}

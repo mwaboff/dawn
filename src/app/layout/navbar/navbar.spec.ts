@@ -1,5 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter, Router } from '@angular/router';
+import { provideRouter, Router, UrlTree } from '@angular/router';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting, HttpTestingController } from '@angular/common/http/testing';
 import { vi } from 'vitest';
@@ -184,6 +184,17 @@ describe('Navbar', () => {
       fixture.nativeElement.querySelector('.nav-logo').click();
       fixture.detectChanges();
       expect(component.isUserMenuOpen()).toBe(false);
+    });
+
+    it('goes to the start page inside the app, so that a page can finish or ask first', () => {
+      const navigate = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
+      const click = new MouseEvent('click', { bubbles: true, cancelable: true });
+      fixture.detectChanges();
+
+      fixture.nativeElement.querySelector('.nav-logo').dispatchEvent(click);
+
+      expect(click.defaultPrevented).toBe(true);
+      expect(router.serializeUrl(navigate.mock.calls[0][0] as UrlTree)).toBe('/');
     });
 
     it('should close user menu on Escape key', () => {

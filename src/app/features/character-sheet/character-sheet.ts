@@ -1,7 +1,7 @@
-import { Component, OnInit, ChangeDetectionStrategy, DestroyRef, inject, signal, computed } from '@angular/core';
+import { Component, OnInit, ChangeDetectionStrategy, DestroyRef, inject, signal, computed, effect } from '@angular/core';
 import { DecimalPipe, LowerCasePipe } from '@angular/common';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { Observable, Subject, EMPTY, catchError, concatMap, debounce, filter, finalize, race, tap, timer } from 'rxjs';
+import { Observable, Subject, EMPTY, catchError, concatMap, debounce, filter, finalize, race, tap, throwError, timeout, timer } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CharacterSheetService } from '../../core/services/character-sheet.service';
 import { AuthService } from '../../core/services/auth.service';
@@ -22,6 +22,9 @@ import { MartialStancePanel } from './components/martial-stance-panel/martial-st
 import { TransformationPanel } from './components/transformation-panel/transformation-panel';
 import { CompanionPanel, CompanionStressChangedEvent } from './components/companion-panel/companion-panel';
 import { CompanionCreateSubmission, CompanionUpdateSubmission } from './components/companion-panel/components/companion-form-modal/companion-form-modal';
+import { UnsavedEdits } from './components/unsaved-edits/unsaved-edits';
+import { HoldsChanges } from '../../core/guards/unsaved-changes.guard';
+import { ANSWER_TIMEOUT_MS } from '../../shared/utils/save-queue';
 import { ChangeKeeper, UnsavedChanges } from '../../shared/services/unsaved-changes.service';
 import { CompanionService } from '../../shared/services/companion.service';
 import { CompanionApiResponse } from '../../shared/models/companion-api.model';
@@ -95,6 +98,15 @@ const FIELD_LABELS: Partial<Record<SheetField, string>> = {
   notes: 'Notes',
 };
 
+function fieldNames(fields: readonly SheetField[]): string {
+  return [...new Set(fields.map(field => FIELD_LABELS[field] ?? 'Other changes'))].join(', ');
+}
+
+/** Lets an edit without an answer fail, so that it doesn't hold up the ones after it. */
+function answeredInTime<T>(request$: Observable<T>): Observable<T> {
+  return request$.pipe(timeout({ first: ANSWER_TIMEOUT_MS, with: () => throwError(() => new Error('No answer')) }));
+}
+
 function pickFields(values: SheetValues, keep: (field: SheetField) => boolean): SheetValues {
   return Object.fromEntries(Object.entries(values).filter(([field]) => keep(field as SheetField)));
 }
@@ -104,9 +116,14 @@ function pickFields(values: SheetValues, keep: (field: SheetField) => boolean): 
   templateUrl: './character-sheet.html',
   styleUrls: ['./character-sheet.css', './character-sheet-layout.css', './character-sheet-panels.css', './character-sheet-equipment.css', './character-sheet-notes.css', './character-sheet-restricted.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [SavingSpinner, RouterLink, FormatTextPipe, InventorySection, ModifierIndicator, DiceRoller, DecimalPipe, LowerCasePipe, BeastformSection, MartialStancePanel, TransformationPanel, ResourceTracker, CompanionPanel, ItemFormModal, RestrictedCardPlaceholder, LockIcon, PrayerDiceTracker],
+  imports: [SavingSpinner, RouterLink, FormatTextPipe, InventorySection, ModifierIndicator, DiceRoller, DecimalPipe, LowerCasePipe, BeastformSection, MartialStancePanel, TransformationPanel, ResourceTracker, CompanionPanel, ItemFormModal, RestrictedCardPlaceholder, LockIcon, PrayerDiceTracker, UnsavedEdits],
+  host: {
+    '(window:beforeunload)': 'onBeforeUnload($event)',
+    // A phone can close a page it has hidden without another word.
+    '(document:visibilitychange)': 'saveTyped()',
+  },
 })
-export class CharacterSheet implements ChangeKeeper, OnInit {
+export class CharacterSheet implements ChangeKeeper, HoldsChanges, OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly characterSheetService = inject(CharacterSheetService);
@@ -127,8 +144,8 @@ export class CharacterSheet implements ChangeKeeper, OnInit {
   readonly creatingItemKind = signal<ItemKind | null>(null);
   /** The sheet as the server last confirmed it. */
   private readonly savedSheet = signal<CharacterSheetResponse | null>(null);
-  /** Values on screen that the server hasn't confirmed. A failed save drops them, so what shows
-   * again is the saved value. */
+  /** Values on screen that the server hasn't confirmed. When saving fails, an edit stays here. Every
+   * other change is dropped, so what shows again is the saved value. */
   private readonly unsavedValues = signal<SheetValues>({});
   /** The sheet as shown. Change it through `edit` or `save`. `protected` so
    * `CharacterSheetBeta` can read it for a beta-only action, the same reason `loadCharacterSheet`
@@ -159,9 +176,14 @@ export class CharacterSheet implements ChangeKeeper, OnInit {
 
   private readonly edited$ = new Subject<SheetValues>();
   private readonly pauseEnded$ = new Subject<void>();
-  /** Edits whose delayed save hasn't been sent. Kept apart from the values shown, which can also
+  /** Edits whose delayed save hasn't been sent, or has failed. Kept apart from the values shown, which can also
    * include the cost of an action the server may still reject. */
   private waitingEdits: SheetValues = {};
+  /** What the player is told about, from the moment a save fails until it works or they try again. */
+  private readonly failedFields = signal<readonly SheetField[]>([]);
+  readonly failedText = computed(() => fieldNames(this.failedFields()));
+  /** Set while the player is asked whether to leave without those edits. */
+  readonly answerLeaving = signal<((leave: boolean) => void) | null>(null);
   /** Taken off the sheet when their save failed, and not saved since. */
   private lostValues: SheetValues = {};
   private lastSaveNumber = 0;
@@ -412,6 +434,10 @@ export class CharacterSheet implements ChangeKeeper, OnInit {
 
   constructor() {
     inject(UnsavedChanges).watch(this);
+    effect(() => {
+      // Nothing is left to lose, so go where the player was heading.
+      if (this.answerLeaving() && !this.failedText()) this.onLeavingAnswered(true);
+    });
   }
 
   ngOnInit(): void {
@@ -1122,6 +1148,9 @@ export class CharacterSheet implements ChangeKeeper, OnInit {
     this.companionError.set(null);
   }
 
+  /** Decides when the request of a change goes out. `CharacterSheetBeta` makes it wait its turn. */
+  protected readonly send: SendRequest = request$ => request$;
+
   /**
    * Shows `values` at once and saves them together in one request. If the save fails they go back
    * to the last saved values. `request` is only needed where the endpoint wants something other
@@ -1129,20 +1158,24 @@ export class CharacterSheet implements ChangeKeeper, OnInit {
    *
    * An edit still waiting to be saved is already part of the values shown, so this save carries it.
    * If the save fails, the edit is shown and queued again on its own.
-   *
-   * The request goes out at once. `CharacterSheetBeta` passes a `send` that makes it wait its turn.
    */
   protected save(
     values: SheetValues,
     request: UpdateCharacterSheetRequest = values,
-    send: SendRequest = request$ => request$,
+    send = this.send,
   ): Observable<unknown> {
     const carriedEdits = this.takeWaitingEdits(Object.keys(values) as SheetField[]);
     return this.showUntilSettled(
       values,
       send(this.characterSheetService.updateCharacterSheet(this.rawSheet()!.id, request)),
       () => values,
-    ).pipe(tap({ error: () => this.edit(pickFields(carriedEdits, field => !this.isUnsaved(field))) }));
+    ).pipe(tap({
+      error: () => {
+        this.stopShowing(values);
+        this.lostValues = { ...this.lostValues, ...values };
+        this.edit(pickFields(carriedEdits, field => !this.isUnsaved(field)));
+      },
+    }));
   }
 
   /**
@@ -1159,12 +1192,53 @@ export class CharacterSheet implements ChangeKeeper, OnInit {
     );
   }
 
-  private saveNotes(notes: string): Observable<unknown> {
-    return this.showUntilSettled(
-      { notes },
-      this.characterSheetService.updateCharacterSheetNotes(this.rawSheet()!.id, { notes }),
-      response => ({ notes: response.notes ?? '' }),
-    );
+  private saveEdits(edits: SheetValues): Observable<unknown> {
+    const { id } = this.rawSheet()!;
+    const { notes } = edits;
+    const saved$ = notes === undefined
+      ? this.showUntilSettled(edits, this.send(answeredInTime(this.characterSheetService.updateCharacterSheet(id, edits))), () => edits)
+      : this.showUntilSettled(
+        edits,
+        answeredInTime(this.characterSheetService.updateCharacterSheetNotes(id, { notes })),
+        response => ({ notes: response.notes ?? '' }),
+      );
+    return saved$.pipe(tap({ error: () => this.keepFailed(edits) }));
+  }
+
+  /** Leaves edits on screen that couldn't be saved. A newer value of the same field is sent by itself. */
+  private keepFailed(edits: SheetValues): void {
+    const failed = pickFields(edits, field => this.unsavedValues()[field] === edits[field]);
+    this.waitingEdits = { ...this.waitingEdits, ...failed };
+    this.failedFields.update(fields => [...new Set([...fields, ...Object.keys(failed) as SheetField[]])]);
+  }
+
+  retryFailedEdits(): void {
+    const failed = pickFields(this.waitingEdits, field => this.failedFields().includes(field));
+    this.failedFields.set([]);
+    this.edited$.next(failed);
+    this.saveTyped();
+  }
+
+  /** What is still being saved goes on after the page is left, so only a failed edit is asked about. */
+  canLeave(): boolean | Promise<boolean> {
+    this.onLeavingAnswered(false);
+    if (!this.failedText() || !this.authService.user()) return true;
+    return new Promise(resolve => this.answerLeaving.set(resolve));
+  }
+
+  onLeavingAnswered(leave: boolean): void {
+    if (leave) {
+      this.stopShowing(this.takeWaitingEdits(this.failedFields()));
+      this.failedFields.set([]);
+    }
+    this.answerLeaving()?.(leave);
+    this.answerLeaving.set(null);
+  }
+
+  /** The browser cuts off what is on its way, so it has to ask. Until the player answers, most edits are saved. */
+  onBeforeUnload(event: BeforeUnloadEvent): void {
+    this.saveTyped();
+    if (this.authService.user() && (this.isSaving() || this.failedText())) event.preventDefault();
   }
 
   private showUntilSettled(
@@ -1179,22 +1253,18 @@ export class CharacterSheet implements ChangeKeeper, OnInit {
         this.accept(confirmed(response), saveNumber);
         this.stopShowing(sent);
       },
-      error: () => {
-        this.stopShowing(sent);
-        this.lostValues = { ...this.lostValues, ...sent };
-      },
     }));
   }
 
-  /** From the edit on, so also during the pause before it is sent. */
+  /** From the edit on, so also during the pause before it is sent. A failed edit waits for the player instead. */
   isSaving(): boolean {
-    return Object.keys(this.unsavedValues()).length > 0;
+    const isIdle = (field: string) => field in this.waitingEdits && this.failedFields().includes(field as SheetField);
+    return Object.keys(this.unsavedValues()).some(field => !isIdle(field));
   }
 
   unsavedText(): string {
-    const fields = Object.keys({ ...this.lostValues, ...this.unsavedValues() }) as SheetField[];
-    const labels = new Set(fields.map(field => FIELD_LABELS[field] ?? 'Other changes'));
-    return labels.size > 0 ? `${this.rawSheet()?.name} (${[...labels].join(', ')})` : '';
+    const names = fieldNames(Object.keys({ ...this.lostValues, ...this.unsavedValues() }) as SheetField[]);
+    return names && `${this.rawSheet()?.name} (${names})`;
   }
 
   saveTyped(): void {
@@ -1207,6 +1277,7 @@ export class CharacterSheet implements ChangeKeeper, OnInit {
     (Object.keys(newest) as SheetField[]).forEach(field => this.acceptedSaves.set(field, saveNumber));
     this.savedSheet.update(sheet => sheet && { ...sheet, ...newest });
     this.lostValues = pickFields(this.lostValues, field => !(field in values));
+    this.failedFields.update(fields => fields.filter(field => !(field in values)));
   }
 
   /** Goes back to showing the saved value of each field, unless it has changed since it was sent. */
@@ -1215,8 +1286,9 @@ export class CharacterSheet implements ChangeKeeper, OnInit {
       pickFields(unsaved, field => !(field in sent) || unsaved[field] !== sent[field]));
   }
 
-  /** Shows `values` at once and saves them after a pause in editing. */
+  /** Shows `values` at once and saves them after a pause in editing. Does nothing for a reader. */
   private edit(values: SheetValues): void {
+    if (!('notes' in values) && !this.isOwner()) return;
     this.unsavedValues.update(unsaved => ({ ...unsaved, ...values }));
     this.waitingEdits = { ...this.waitingEdits, ...values };
     this.edited$.next(values);
@@ -1243,17 +1315,17 @@ export class CharacterSheet implements ChangeKeeper, OnInit {
   }
 
   private saveSection(section: SaveSection): Observable<unknown> {
-    if (!(section === 'notes' ? this.canAccessNotes() : this.isOwner())) return EMPTY;
     const edits = this.takeWaitingEdits(SECTION_FIELDS[section]);
     if (Object.keys(edits).length === 0) return EMPTY;
+    // The player's session can have ended since the edit.
+    if (!(section === 'notes' ? this.canAccessNotes() : this.isOwner())) {
+      this.keepFailed(edits);
+      return EMPTY;
+    }
 
     this.markSaving(section);
-    return (edits.notes === undefined ? this.save(edits) : this.saveNotes(edits.notes)).pipe(
-      tap({
-        next: () => { if (section === 'notes' && !this.isUnsaved('notes')) this.notesSavedAt.set(Date.now()); },
-        // The caption describes a roll that is no longer on the sheet, unless a newer one is.
-        error: () => { if (section === 'prayerDice' && !this.isUnsaved('prayerDice')) this.lastPrayerDiceRoll.set(null); },
-      }),
+    return this.saveEdits(edits).pipe(
+      tap(() => { if (section === 'notes' && !this.isUnsaved('notes')) this.notesSavedAt.set(Date.now()); }),
       catchError(() => EMPTY),
       finalize(() => this.clearSaving(section)),
     );

@@ -730,6 +730,12 @@
       </section>
     }
     <app-dice-roller />
+    <app-unsaved-edits
+      [failed]="failedText()"
+      [isLeaving]="answerLeaving() !== null"
+      (retry)="retryFailedEdits()"
+      (answered)="onLeavingAnswered($event)"
+    />
 
     @if (askedPress(); as press) {
       <app-press-question [press]="press" (answered)="onActionPress($event)" (cancelled)="askedPress.set(null)" />

@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, linkedSignal, sig
 import { DecimalPipe, LowerCasePipe, NgTemplateOutlet } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { EMPTY, Observable, catchError, map, of, tap, timeout } from 'rxjs';
-import { CharacterSheet, SendRequest, SheetValues } from '../character-sheet/character-sheet';
+import { CharacterSheet, SendRequest } from '../character-sheet/character-sheet';
 import { SavingSpinner } from '../../shared/components/saving-spinner/saving-spinner';
 import { ResourceTracker } from '../../shared/components/resource-tracker/resource-tracker';
 import { FormatTextPipe } from '../../shared/pipes/format-text.pipe';
@@ -17,10 +17,11 @@ import { ItemCreatedEvent, ItemFormModal } from '../character-sheet/components/i
 import { InventorySectionBeta } from './components/inventory-section-beta/inventory-section-beta';
 import { ItemKind } from '../../shared/utils/item-routes.utils';
 import { ANSWER_TIMEOUT_MS, SaveQueue } from '../../shared/utils/save-queue';
-import { CharacterSheetResponse, UpdateCharacterSheetRequest } from '../create-character/models/character-sheet-api.model';
+import { CharacterSheetResponse } from '../create-character/models/character-sheet-api.model';
 import { ModifierIndicator } from '../character-sheet/components/modifier-indicator/modifier-indicator';
 import { RestrictedCardPlaceholder } from '../character-sheet/components/restricted-card-placeholder/restricted-card-placeholder';
 import { PrayerDiceTracker } from '../character-sheet/components/prayer-dice-tracker/prayer-dice-tracker';
+import { UnsavedEdits } from '../character-sheet/components/unsaved-edits/unsaved-edits';
 import { LockIcon } from '../../shared/components/lock-icon/lock-icon';
 import { DiceRoller } from '../../shared/components/dice-roller/dice-roller';
 import { CollapsibleCardGroup } from './components/collapsible-card-group/collapsible-card-group';
@@ -130,6 +131,7 @@ interface DomainCardEntry {
     PrayerDiceTracker,
     NgTemplateOutlet,
     WeaponRolls,
+    UnsavedEdits,
   ],
 })
 export class CharacterSheetBeta extends CharacterSheet {
@@ -279,13 +281,7 @@ export class CharacterSheetBeta extends CharacterSheet {
   }
 
   /** Every change takes its turn, because a card press builds on the values before it. */
-  protected override save(
-    values: SheetValues,
-    request: UpdateCharacterSheetRequest = values,
-    send: SendRequest = request$ => this.saveQueue.add(request$),
-  ): Observable<unknown> {
-    return super.save(values, request, send);
-  }
+  protected override readonly send: SendRequest = request$ => this.saveQueue.add(request$);
 
   /** Says on the sheet that a change was lost. */
   private recoverFromFailedSave(): Observable<unknown> {
