@@ -32,6 +32,7 @@ export class FightPanel {
 
   readonly environmentsWanted = output<void>();
 
+  private readonly title = viewChild.required<ElementRef<HTMLElement>>('title');
   private readonly notesBox = viewChild<ElementRef<HTMLElement>>('notesBox');
   private readonly chooseButton = viewChild.required<ElementRef<HTMLElement>>('chooseButton');
 
@@ -61,6 +62,10 @@ export class FightPanel {
         this.host.querySelector('.fight__row--added')?.scrollIntoView?.({ block: 'nearest' });
       }, { injector: this.injector });
     });
+  }
+
+  focusTitle(): void {
+    focusAfterRender(this.title, this.injector);
   }
 
   openNotes(): void {

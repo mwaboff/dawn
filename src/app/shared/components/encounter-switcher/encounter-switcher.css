@@ -1,9 +1,10 @@
 :host {
   position: relative; /* Holds the hidden status line, which would make the page longer. */
   display: block;
+  height: 100%;
 }
 
-.switcher__top { scroll-margin-top: calc(var(--run-view-sticky-top, 0px) + 1rem); }
+.switcher__top { scroll-margin-top: calc(var(--fight-top, 0px) + 1rem); }
 
 .switcher__heading {
   min-width: 0;

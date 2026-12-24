@@ -2,14 +2,17 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { computed, signal } from '@angular/core';
 import { AsyncSubject, EMPTY, Observable, TimeoutError, catchError, filter, finalize, of, switchMap, tap, throwError, timeout } from 'rxjs';
 
+import { EncounterResponse } from '../../models/encounter-api.model';
 import { EncounterRunService } from '../../services/encounter-run.service';
 import {
   EncounterRunAdversaryResponse,
   EncounterRunResponse,
   UpdateEncounterRunAdversaryRequest,
 } from '../../models/encounter-run-api.model';
+import { isEditedSince } from '../../utils/encounter-edits.utils';
 import { fightName } from '../../utils/fight-name.utils';
 import { ANSWER_TIMEOUT_MS, SaveQueue } from '../../utils/save-queue';
+import { nameInFight } from './adversary-names';
 import { ReopenRefused, isRefused } from './fight-refusals';
 
 type Field = keyof UpdateEncounterRunAdversaryRequest;
@@ -48,10 +51,6 @@ const FIELDS = Object.keys(LABELS) as Field[];
 
 const TYPING_PAUSE_MS = 500;
 
-export function adversaryName(row: EncounterRunAdversaryResponse): string {
-  return row.label ?? row.adversary?.name ?? 'Adversary';
-}
-
 /**
  * One fight: what the server last said, and on top of it the GM's changes that are not saved yet.
  * An answer always carries the whole fight. A change stays on screen until it is saved or given up,
@@ -82,8 +81,8 @@ export class FightState {
 
   /** The GM ended the fight and went on to something else, and then a change before the end could not be saved. */
   readonly endCalledOff = signal(false);
-  /** The GM pressed Start, and got a fight that was in progress already, with marks in it. */
-  readonly hasEarlierMarks = signal(false);
+  /** The GM pressed Start, and got a fight that was in progress already: what to say about it, or nothing. */
+  readonly earlierText = signal('');
 
   /** What could not be saved, by adversary, such as "Stress" and "Note". */
   readonly failedLabels = computed(() => labelsOf(this.failedChanges()));
@@ -220,10 +219,17 @@ export class FightState {
 
   /**
    * Call it with the answer to Start. The server doesn't say whether the fight is new, but a new one has no marks.
-   * One without marks looks as the GM expects, whoever started it.
+   * One without marks looks as the GM expects, unless the encounter was edited since: see {@link checkForLaterEdits}.
    */
   checkForEarlierMarks(started: EncounterRunResponse): void {
-    this.hasEarlierMarks.set(started.adversaries.some(hasMarks));
+    this.earlierText.set(earlierFightText(started, false));
+  }
+
+  /** Call it after {@link checkForEarlierMarks}, with the encounter as the server has it now. */
+  checkForLaterEdits(started: EncounterRunResponse, encounter: EncounterResponse): void {
+    // By now the fight may have been restarted, with the edits in it.
+    const now = this.answer() ?? started;
+    if (isEditedSince(now, encounter)) this.earlierText.set(earlierFightText(now, true));
   }
 
   hasFailedChanges(): boolean {
@@ -267,7 +273,7 @@ export class FightState {
     this.endCalledOff.set(false);
     changed$.pipe(
       tap(run => {
-        this.hasEarlierMarks.set(false);
+        this.earlierText.set('');
         this.show(run);
       }),
       finalize(() => this.underway.set(null)),
@@ -380,7 +386,7 @@ export class FightState {
     else if (isRestarted(before, answer)) text = `This fight was restarted${by('restarting')}.`;
     else if (gone.length > 0) text = 'An adversary was removed somewhere else.';
 
-    if (hasEnded || isRestarted(before, answer)) this.hasEarlierMarks.set(false);
+    if (hasEnded || isRestarted(before, answer)) this.earlierText.set('');
     if (text) this.notice.set(this.noticeAbout(text, lost));
     else if (before.status === 'COMPLETED' && !hasEnded) this.notice.set(null);
     this.giveUp(lost);
@@ -404,7 +410,7 @@ export class FightState {
       text: lost.length > 0 ? `${text} What you changed after that was not saved.` : text,
       unsavedNotes: lost.flatMap(({ rowId, field, value }) => {
         const row = this.findRow(rowId);
-        return row && field === 'note' && value ? [{ name: adversaryName(row), note: String(value) }] : [];
+        return row && field === 'note' && value ? [{ name: nameInFight(this.run()?.adversaries ?? [], row.id), note: String(value) }] : [];
       }),
     };
   }
@@ -417,7 +423,7 @@ export class FightState {
     const names = [...run.adversaries]
       .sort((a, b) => a.displayOrder - b.displayOrder)
       .filter(row => labels.has(row.id))
-      .map(row => `${adversaryName(row)} (${labels.get(row.id)?.join(', ')})`);
+      .map(row => `${nameInFight(run.adversaries, row.id)} (${labels.get(row.id)?.join(', ')})`);
     return `${names.join(', ')} in ${fightName(run)}`;
   }
 
@@ -472,7 +478,15 @@ function isRestarted(before: EncounterRunResponse, after: EncounterRunResponse):
 }
 
 function hasMarks(row: EncounterRunAdversaryResponse): boolean {
-  return row.hitPointsMarked > 0 || row.stressMarked > 0 || row.tokens > 0 || row.isDefeated || !!row.note;
+  return row.hitPointsMarked > 0 || row.stressMarked > 0 || row.tokens > 0 || row.isDefeated || !!row.note
+    || row.spotlightsTaken > 0 || row.conditions.length > 0;
+}
+
+function earlierFightText(run: EncounterRunResponse, lacksChanges: boolean): string {
+  const isMarked = run.adversaries.some(hasMarks);
+  if (!isMarked && !lacksChanges) return '';
+  const marks = isMarked ? ', so its marks are still here' : '';
+  return `This fight was already in progress${marks}.${lacksChanges ? " It doesn't have your latest changes." : ''}`;
 }
 
 /** Deleted, or no longer this user's to see. */

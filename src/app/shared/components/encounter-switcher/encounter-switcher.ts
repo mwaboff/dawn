@@ -23,7 +23,7 @@ import { EncounterChoices } from './encounter-choices.service';
  * The page provides a `FightList` and shows the fight that {@link opened} hands it:
  *
  * @example
- * <app-encounter-switcher [runId]="runId()" [editPath]="editPath" [newPath]="newPath" (opened)="runId.set($event.id)" />
+ * <app-encounter-switcher [runId]="runId()" [editPath]="editPath" [newPath]="newPath" [listPath]="listPath" (opened)="runId.set($event.id)" />
  */
 @Component({
   selector: 'app-encounter-switcher',
@@ -44,7 +44,7 @@ export class EncounterSwitcher implements HoldsChanges {
   readonly runId = input.required<number | null>();
   readonly editPath = input.required<(encounterId: number) => string>();
   readonly newPath = input.required<string>();
-  readonly density = input<'comfortable' | 'compact'>('comfortable');
+  readonly listPath = input.required<string>();
 
   /** The GM wants this fight on screen. */
   readonly opened = output<EncounterRunResponse>();

@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, Injector, computed, effect, inject, input, output, signal, untracked, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, Injector, afterNextRender, computed, effect, inject, input, output, signal, untracked, viewChild } from '@angular/core';
 
 import { HoldsChanges } from '../../../core/guards/unsaved-changes.guard';
 import { AuthService } from '../../../core/services/auth.service';
@@ -8,16 +8,16 @@ import { CardSkeleton } from '../card-skeleton/card-skeleton';
 import { CardError } from '../card-error/card-error';
 import { ConfirmDialog } from '../confirm-dialog/confirm-dialog';
 import { SaveProblem } from '../save-problem/save-problem';
-import { RunAdversaryRow } from './components/run-adversary-row/run-adversary-row';
-import { RunEnvironmentPanel } from './components/run-environment-panel/run-environment-panel';
-import { RunLifecycleActions } from './components/run-lifecycle-actions/run-lifecycle-actions';
+import { RunFoot } from './components/run-foot/run-foot';
+import { RunRoster } from './components/run-roster/run-roster';
+import { RunStage } from './components/run-stage/run-stage';
 import { focusAfterRender } from '../../utils/focus.utils';
 import { fightName } from '../../utils/fight-name.utils';
 import { onPageReturn } from '../../utils/page-return.utils';
 import { losingChangesText } from '../../services/unsaved-changes.service';
 import { RESTART_CONSEQUENCES } from './fight-refusals';
-import { adversaryName } from './fight-state';
 import { Fights } from './fights';
+import { OpenId, ShownFight } from './shown-fight';
 
 /** Asked before something that loses what the GM entered. */
 interface Question {
@@ -30,13 +30,15 @@ interface Question {
 }
 
 /**
- * The screen a GM actually fights an encounter on: live HP/Stress/Tokens per adversary, the
- * scene's environment stat block, and ending and reopening the run as a whole. What the host puts
- * inside the tag, such as the fight's name, comes first in the header. It shows from the start, also
- * while the fight loads and when that fails.
+ * The screen a GM actually fights an encounter on: the roster with everyone's marks, and beside it the stat
+ * block the GM is reading. What the host puts inside the tag, such as the fight's name, comes first in the
+ * header. It shows from the start, also while the fight loads and when that fails.
  *
- * {@link Fights} holds the fight: `FightState` loads it and saves every change. The environment stat
- * block and the controls for the run as a whole have a component each.
+ * {@link Fights} holds the fight: `FightState` loads it and saves every change. {@link ShownFight} is what
+ * the roster and the stat block see of it.
+ *
+ * It fills the height its host gives it, and then scrolls inside. Without one it grows, and the stat block
+ * stays beside the roster while the page scrolls.
  *
  * Campaign-free by construction -- no `GmScreenContext`, no `ActivatedRoute` reads here.
  * `EncounterSwitcher` hosts it, for the GM screen and the `/encounters/:id/run` page. A fight that has ended stays on screen,
@@ -46,7 +48,7 @@ interface Question {
   selector: 'app-encounter-run-view',
   templateUrl: './encounter-run-view.html',
   styleUrl: './encounter-run-view.css',
-  imports: [CardSkeleton, CardError, ConfirmDialog, SaveProblem, RunAdversaryRow, RunEnvironmentPanel, RunLifecycleActions],
+  imports: [CardSkeleton, CardError, ConfirmDialog, SaveProblem, RunFoot, RunRoster, RunStage],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class EncounterRunView implements HoldsChanges {
@@ -61,25 +63,21 @@ export class EncounterRunView implements HoldsChanges {
    * `@for (id of [runId]; track id)`, so that no question or message carries over to the next one.
    */
   readonly runId = input.required<number>();
-  readonly density = input<'comfortable' | 'compact'>('comfortable');
   /** The GM wants another fight of the same encounter instead of this one. */
   readonly otherFightOpened = output<EncounterRunResponse>();
 
   readonly fight = computed(() => this.fights.get(this.runId()));
   readonly run = computed(() => this.fight().run());
-  /** The server takes no changes to a fight that has ended. */
-  readonly isReadonly = computed(() => this.run()?.status === 'COMPLETED' || this.fight().underway() !== null);
+  readonly shown = new ShownFight(this.fight);
+  /** On a small screen the stat block takes the place of the roster while the GM reads it. */
+  readonly isReading = signal(false);
 
   readonly question = signal<Question | null>(null);
   private readonly header = viewChild<ElementRef<HTMLElement>>('header');
-  private readonly actions = viewChild(RunLifecycleActions);
-
-  /** Polite live region text -- lets a screen-reader GM hear the result of a click. */
-  readonly announcement = signal('');
-
-  readonly adversaries = computed(() =>
-    [...(this.run()?.adversaries ?? [])].sort((a, b) => a.displayOrder - b.displayOrder),
-  );
+  private readonly messages = viewChild<ElementRef<HTMLElement>>('messages');
+  private readonly foot = viewChild(RunFoot);
+  private readonly roster = viewChild(RunRoster);
+  private readonly stage = viewChild(RunStage);
 
   constructor() {
     effect(() => {
@@ -89,11 +87,17 @@ export class EncounterRunView implements HoldsChanges {
     onPageReturn(() => {
       if (this.run()) this.fight().load();
     });
+    effect(() => {
+      const fight = this.fight();
+      // Any of these can take the message away that has the keyboard focus, by a button in it or by itself.
+      [fight.notice, fight.earlierText, fight.endCalledOff, fight.signedOut, fight.outOfDate, fight.unconfirmed].forEach(changed => changed());
+      if (this.messages()?.nativeElement.contains(document.activeElement)) untracked(() => this.keepFocus());
+    });
     // Nobody is left to answer, so whatever was asked doesn't happen.
     inject(DestroyRef).onDestroy(() => {
       this.isDestroyed = true;
       this.question()?.answer(false);
-      untracked(this.fight).hasEarlierMarks.set(false);
+      untracked(this.fight).earlierText.set('');
     });
   }
 
@@ -140,7 +144,7 @@ export class EncounterRunView implements HoldsChanges {
     if (!yes) return;
     // The button goes with its message.
     this.header()?.nativeElement.focus();
-    this.actions()?.restart();
+    this.foot()?.restart();
   }
 
   onAnswered(yes: boolean): void {
@@ -149,32 +153,34 @@ export class EncounterRunView implements HoldsChanges {
     question?.answer(yes);
   }
 
-  onHpChange(rowId: number, value: number): void {
-    const row = this.fight().change(rowId, ({ hitPointsMarked, hitPointMax, isDefeated }) => {
-      const wasFull = hitPointsMarked >= hitPointMax;
-      const isFull = value >= hitPointMax;
-      // Below full, Defeated is the GM's own choice and stays.
-      return { hitPointsMarked: value, isDefeated: isFull || (isDefeated && !wasFull) };
-    });
-    if (!row) return;
-
-    const defeated = row.isDefeated ? ' Defeated.' : '';
-    this.announcement.set(`${adversaryName(row)} marked ${value} of ${row.hitPointMax} HP.${defeated}`);
+  onOpened(id: OpenId): void {
+    this.shown.open(id);
+    this.isReading.set(true);
+    afterNextRender(() => {
+      if (!this.roster()?.isInSight()) this.stage()?.focusBack();
+    }, { injector: this.injector });
   }
 
-  onStressChange(rowId: number, value: number): void {
-    const row = this.fight().change(rowId, () => ({ stressMarked: value }));
-    if (row) this.announcement.set(`${adversaryName(row)} marked ${value} of ${row.stressMax} Stress.`);
+  backToRoster(): void {
+    this.isReading.set(false);
+    afterNextRender(() => this.roster()?.focusOpen(), { injector: this.injector });
   }
 
-  onTokensAdded(rowId: number, count: number): void {
-    const row = this.fight().change(rowId, ({ tokens }) => ({ tokens: Math.max(0, tokens + count) }));
-    if (row) this.announcement.set(`${adversaryName(row)} has ${row.tokens} token${row.tokens === 1 ? '' : 's'}.`);
+  onEscape(event: Event): void {
+    if (event.defaultPrevented || this.roster()?.isInSight()) return;
+    event.preventDefault();
+    this.backToRoster();
   }
 
-  onDefeatToggle(rowId: number): void {
-    const row = this.fight().change(rowId, ({ isDefeated }) => ({ isDefeated: !isDefeated }));
-    if (row) this.announcement.set(`${adversaryName(row)} ${row.isDefeated ? 'defeated' : 'revived'}.`);
+  /** Goes on where the GM is reading, unless the focused message is still there. */
+  private keepFocus(): void {
+    afterNextRender(() => {
+      if (document.activeElement !== document.body) return;
+      if (this.roster()?.isInSight()) this.roster()?.focusOpen();
+      else this.stage()?.focusBack();
+      // A fight without anyone in it.
+      if (document.activeElement === document.body) this.header()?.nativeElement.focus();
+    }, { injector: this.injector });
   }
 
   private canLoseFailedChanges(title: string, confirmLabel: string): boolean | Promise<boolean> {

@@ -532,7 +532,7 @@ describe('CampaignGmScreen', () => {
           id: 5, encounterId: 1, encounterName: 'Mill cellar', startedById: 1, status: 'ACTIVE', startedAt: '', createdAt: '', lastModifiedAt: '',
           adversaries: [{
             id: 50, adversaryId: 1, label: 'Grub', hitPointsMarked: 0, hitPointMax: 6, stressMarked: 0, stressMax: 3,
-            tokens: 0, isDefeated: false, displayOrder: 0,
+            tokens: 0, spotlightsTaken: 0, conditions: [], isDefeated: false, displayOrder: 0,
           }],
         });
         fight.change(50, () => ({ tokens: 2 }));

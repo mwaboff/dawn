@@ -53,6 +53,7 @@
   gap: var(--space-5) var(--space-9);
   padding: var(--space-5) var(--space-9);
 }
+.builder__budget { display: none; }
 .builder__switch { grid-area: switch; }
 .builder__list { grid-area: list; }
 .builder__fight { grid-area: fight; }
@@ -77,9 +78,27 @@
     grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
     grid-template-areas: 'switch' 'list';
     gap: var(--space-4);
-    padding: 0 var(--space-5) var(--space-3);
+    padding: 0 var(--space-5);
+    overflow: hidden;
   }
-  .builder__fight { grid-area: list; visibility: hidden; }
+  .builder__budget { display: block; flex: none; }
+
+  /* A sheet from below, over the list and its switch. */
+  .builder__fight {
+    grid-area: 1 / 1 / -1 / -1;
+    z-index: 1;
+    margin: var(--space-2) calc(-1 * var(--space-5)) 0;
+    border-width: 1px 0 0;
+    border-radius: 12px 12px 0 0;
+    visibility: hidden;
+    transform: translateY(100%);
+    transition: transform .22s ease-out, visibility 0s .22s;
+  }
+  .builder__panes--fight .builder__switch,
   .builder__panes--fight .builder__list { visibility: hidden; }
-  .builder__panes--fight .builder__fight { visibility: visible; }
+  .builder__panes--fight .builder__fight { visibility: visible; transform: none; transition: transform .22s ease-out; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .builder__fight { transition: none; }
 }

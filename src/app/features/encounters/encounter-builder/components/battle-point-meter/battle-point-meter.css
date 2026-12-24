@@ -55,6 +55,9 @@
   pointer-events: none;
 }
 
+:host(.meter--compact) .meter__bar { height: .625rem; }
+:host(.meter--compact) .meter__points { display: none; }
+
 .meter__preview { min-height: 1.5rem; margin: var(--space-2) 0 0; font-size: var(--text-sm); line-height: 1.5rem; color: var(--color-parchment-a70); }
 .meter__hint--touch { display: none; }
 @media (pointer: coarse) {

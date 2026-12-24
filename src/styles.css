@@ -18,7 +18,6 @@
 @import "./app/shared/styles/gm-panel.css";
 @import "./app/shared/styles/expandable-card.css";
 @import "./app/shared/styles/density.css";
-@import "./app/shared/styles/stat-row.css";
 @import "./app/shared/styles/switch.css";
 @import "./app/shared/styles/dialog.css";
 @import "./app/shared/styles/card-accents.css";
@@ -601,7 +600,7 @@ h1, h2, h3, h4, h5, h6 {
 
 .resource-row { display: flex; align-items: center; gap: var(--row-gap); margin-bottom: var(--row-gap); }
 .resource-row__label { font-size: var(--text-xs); text-transform: uppercase; letter-spacing: .1em; color: var(--color-accent-a75); min-width: 3rem; }
-.resource-row__boxes { display: flex; gap: 4px; flex-wrap: wrap; }
+.resource-row__boxes { display: flex; gap: var(--mark-line-gap, 4px) var(--mark-gap, 4px); flex-wrap: wrap; }
 .resource-row__count { font-family: var(--font-body); font-size: var(--text-sm); color: var(--color-parchment-a65); }
 
 /* An empty outline has to stand out from the page by 3:1, or an unmarked box can't be seen. */
@@ -629,7 +628,7 @@ h1, h2, h3, h4, h5, h6 {
 .resource-box--companion.resource-box--hope:hover::before { border-color: var(--color-card-companion); background: color-mix(in srgb, var(--color-card-companion) 12%, transparent); }
 .resource-box--companion.resource-box--hope.resource-box--marked::before { background: var(--color-card-companion); border-color: var(--color-card-companion); }
 
-.resource-box--sm { width: 22px; height: 22px; }
+.resource-box--sm { width: var(--mark-size, 22px); height: var(--mark-size, 22px); }
 .resource-box--round { border-radius: 50%; }
 
 /* Fear tokens, struck like coins. Pointing at one shows what a click would add or take away. */

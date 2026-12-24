@@ -13,14 +13,6 @@ export class EnvironmentService {
   private readonly http = inject(HttpClient);
   private readonly baseUrl = `${environment.apiUrl}/dh/environments`;
 
-  /** Single environment stat block, expanded with features -- used by the encounter run view. */
-  getEnvironment(id: number): Observable<CardData> {
-    const params = new HttpParams().set('expand', 'features');
-    return this.http
-      .get<EnvironmentResponse>(`${this.baseUrl}/${id}`, { params, withCredentials: true })
-      .pipe(map(mapEnvironmentToCardData));
-  }
-
   /** Every environment the signed-in user may use, with full stat blocks. */
   getAllEnvironments(): Observable<CardData[]> {
     return loadAllPages(page => this.getEnvironmentsPaginated({ page, size: MAX_PAGE_SIZE })).pipe(

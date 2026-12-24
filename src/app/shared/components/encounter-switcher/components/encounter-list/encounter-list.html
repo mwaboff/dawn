@@ -32,7 +32,7 @@
   } @empty {
     @if (hasSearch()) {
       <p class="list__note">No encounter has “{{ query() }}” in its name.</p>
-    } @else if (!data.loading() && !data.loadFailed()) {
+    } @else if (!data.loading() && !data.loadFailed() && !isReadyElsewhere()) {
       <p class="list__note">You have no encounters yet. Make one to run it here.</p>
     }
   }
@@ -41,7 +41,15 @@
     <p class="list__note" role="status">Loading encounters…</p>
   }
 
-  <a class="btn btn--secondary btn--sm list__new" [routerLink]="newPath()" target="_blank" rel="noopener" aria-label="New encounter (opens in a new tab)">
+  @if (isReadyElsewhere() && !data.loading() && !data.loadFailed()) {
+    <p class="list__note">
+      No encounter is ready for this campaign. To add one you have already, open it from
+      <a class="list__link" [routerLink]="listPath()" target="_blank" rel="noopener" aria-label="Encounters (opens in a new tab)">Encounters</a>
+      and choose this campaign.
+    </p>
+  }
+
+  <a class="btn btn--secondary btn--sm list__new" [routerLink]="newPath()" [queryParams]="newQuery()" target="_blank" rel="noopener" aria-label="New encounter (opens in a new tab)">
     New encounter
   </a>
 
