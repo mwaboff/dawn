@@ -18,37 +18,51 @@ export interface RuleResult {
 }
 
 /** Words that say nothing about a rule. Without this, "hope and fear" would miss "Hope & Fear". */
-const SMALL_WORDS = new Set(['a', 'an', 'and', 'the', 'of', 'to', 'in', 'on', 'for', 'is', 'how', 'do', 'does', 'what', '&']);
+const SMALL_WORDS = new Set([
+  'a', 'an', 'and', 'the', 'of', 'to', 'in', 'on', 'for', 'is', 'how', 'do', 'does', 'what', '&',
+  'much', 'many', 'when', 'i', 'get', 'can', 'my', 'they', 'are', 'with',
+]);
+
+/** A long list of near matches hides the good ones. */
+const NEAR_SHOWN = 5;
 
 /** The topics are constants, so each is taken apart only once. */
 const rowsOfTopic = new WeakMap<GmPanelDef, readonly RuleHit[]>();
 
 /**
- * Finds the topics that contain every word typed, in any order, best first. If none does, those with the
- * most of the words. A word matches from its start, so "roll" finds "rolls", and "far" doesn't find "warfare".
+ * Finds the topics that contain every word typed, in any order, best first. If none does, a few of those with
+ * the most of the words. A word matches from its start, so "roll" finds "rolls", and "far" doesn't find "warfare".
  */
 export function searchRules(query: string): readonly RuleResult[] {
   const words = searchWords(query);
   if (words.length === 0) return [];
   const phrase = plain(query).split(' ').filter(Boolean).join(' ');
 
+  let matches = topicsWithMost(words);
+  const isNear = matches[0]?.found.length !== words.length;
+  // In a near match, one or two letters at the end are most likely a word still being typed.
+  if (isNear && words[words.length - 1].length <= 2) matches = topicsWithMost(words.slice(0, -1));
+
+  const ranked = matches.map(({ topic, found }) => {
+    const hits = matchingRows(topic, rowsOf(topic), found);
+    const startAt = hasAll(topic.title, found) ? undefined : hits[0]?.position;
+    const inNames = found.filter(word => [topic.title, ...rowsOf(topic).map(row => row.label)].some(name => has(name, word)));
+    return { inNames: inNames.length, rank: rankOf(topic, found, phrase), result: { topic, hits, startAt, isNear } };
+  });
+  const sorted = isNear
+    ? ranked.sort((a, b) => b.inNames - a.inNames || a.rank - b.rank).slice(0, NEAR_SHOWN)
+    : ranked.sort((a, b) => a.rank - b.rank);
+  return sorted.map(({ result }) => result);
+}
+
+/** The topics that have the most of the words, each with those it has. None if no topic has any. */
+function topicsWithMost(words: readonly string[]): readonly { topic: GmPanelDef; found: readonly string[] }[] {
   const topics = STATIC_GM_PANELS.map(topic => {
     const everything = everythingIn(topic);
     return { topic, found: words.filter(word => has(everything, word)) };
   });
   const most = Math.max(...topics.map(({ found }) => found.length));
-  if (most === 0) return [];
-  const isNear = most < words.length;
-
-  return topics
-    .filter(({ found }) => found.length === most)
-    .map(({ topic, found }) => {
-      const hits = matchingRows(topic, rowsOf(topic), found);
-      const startAt = hasAll(topic.title, found) ? undefined : hits[0]?.position;
-      return { rank: rankOf(topic, found, phrase), result: { topic, hits, startAt, isNear } };
-    })
-    .sort((a, b) => a.rank - b.rank)
-    .map(({ result }) => result);
+  return most === 0 ? [] : topics.filter(({ found }) => found.length === most);
 }
 
 /** The words to look for, in lower case. */
@@ -78,19 +92,23 @@ export function markWords(text: string, words: readonly string[]): readonly { te
 
 /**
  * The rows that match best, those whose name matches first and the closest name before the others. A topic
- * with a matching title needs a row only for the other words, and a word in a row's name counts twice.
+ * with a matching title needs a row only for the other words.
  */
 function matchingRows(topic: GmPanelDef, rows: readonly RuleHit[], words: readonly string[]): readonly RuleHit[] {
   const missing = words.filter(word => !has(topic.title, word));
   const wanted = missing.length > 0 ? missing : words;
-  // A row named after a word of the title, such as "Help an Ally", counts even without one of the other words.
-  const isNamedAfter = (row: RuleHit) => !has(topic.title, plain(row.label)) && words.some(word => plain(row.label).startsWith(word));
   const byName = (a: RuleHit, b: RuleHit) =>
-    countIn(b.label, wanted) - countIn(a.label, wanted) ||
-    Number(isNamedAfter(b)) - Number(isNamedAfter(a)) ||
-    (hasAll(a.label, wanted) ? a.label.length - b.label.length : 0);
+    countIn(b.label, wanted) - countIn(a.label, wanted) || (hasAll(a.label, wanted) ? a.label.length - b.label.length : 0);
   if (missing.length === 0) return rows.filter(row => hasAll(rowText(row), words)).sort(byName);
-  const score = (row: RuleHit) => countIn(rowText(row), missing) + countIn(row.label, missing) + (isNamedAfter(row) ? 2 : 0);
+
+  // A word of the title says little about a row, unless the row is named after it, as "Help an Ally" is.
+  // A row whose whole name is in the title, as "Short rest" is, says nothing that the title doesn't.
+  const isNamedAfter = (row: RuleHit, word: string) => plain(row.label).startsWith(word) && !has(topic.title, plain(row.label));
+  // A point for each word that counts and is in the row, and one more if it is in the row's name.
+  const score = (row: RuleHit) => {
+    const counted = words.filter(word => missing.includes(word) || isNamedAfter(row, word));
+    return countIn(rowText(row), counted) + countIn(row.label, counted);
+  };
   const best = Math.max(...rows.map(score));
 
   return best === 0 ? [] : rows.filter(row => score(row) === best).sort(byName);

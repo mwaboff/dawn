@@ -3,5 +3,8 @@
 </button>
 
 @if (open()) {
-  <app-gm-panel-blocks class="cd-help" [blocks]="blocks" />
+  <div class="cd-help">
+    <p class="gm-panel__note">"Ticks as" sets when a countdown advances.</p>
+    <app-gm-panel-blocks [blocks]="blocks" />
+  </div>
 }

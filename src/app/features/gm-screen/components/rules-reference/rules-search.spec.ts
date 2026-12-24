@@ -114,6 +114,12 @@ describe('searchRules', () => {
     ['consequence countdown', 'countdowns'],
     ['chase', 'countdowns'],
     ['loop', 'countdowns'],
+    ['how much fear', 'hope-fear'],
+    ['how much fear do i get', 'hope-fear'],
+    ['how much fear on a long rest', 'rests'],
+    ['when does a countdown tick', 'countdowns'],
+    ['how many stress', 'stress'],
+    ['saving throw', 'teamwork-rolls'],
   ])('answers "%s" with the topic %s first', (query, id) => {
     expect(ids(query)[0]).toBe(id);
   });
@@ -126,14 +132,33 @@ describe('searchRules', () => {
   it('shows the topics with the most words, marked as near, only if none has them all', () => {
     expect(first('agility zebra')).toMatchObject({ topic: { id: 'traits' }, isNear: true });
     expect(searchRules('hidden').some(({ isNear }) => isNear)).toBe(false);
-    // "stress" alone is in many topics, and no other word narrows them down.
-    expect(ids('zebra stress')).toEqual(ids('stress'));
     expect(ids('zebra')).toEqual([]);
+  });
+
+  it('keeps near matches to five, those that name the words first', () => {
+    expect(ids('attack of opportunity').length).toBe(5);
+    expect(ids('attack of opportunity')[0]).toBe('attacks');
+    // "stress" is in many topics, and only one is named for it.
+    expect(ids('zebra stress')[0]).toBe('stress');
+  });
+
+  it('waits with near matches for a last word of one or two letters', () => {
+    expect(ids('loot t')).toEqual([]);
+    expect(ids('loot the d')).toEqual([]);
+    expect(ids('climb up')).toEqual(ids('climb'));
+    expect(ids('tier 4')).toContain('improvised-adversaries');
   });
 
   it('counts a word in the name of a row for more than one in its text', () => {
     expect(labels('help another player')[0]).toBe('Help an Ally');
     expect(labels('group check')).toEqual(['Group Action Roll']);
+    // "PC attacks" mentions an adversary, too.
+    expect(labels('how does an adversary attack')).toEqual(['Adversary attacks']);
+    expect(labels('success')[0]).toBe('Critical Success');
+  });
+
+  it('opens at the top if the only rows named for a word have names that the title has', () => {
+    expect(first('heal on short rest').startAt).toBeUndefined();
   });
 
   it('finds nothing without a word', () => {

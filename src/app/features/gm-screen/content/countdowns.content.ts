@@ -45,7 +45,7 @@ export const COUNTDOWN_PANELS: readonly GmPanelDef[] = [
           kind: 'text',
           paragraphs: [
             'Progress countdowns run toward something good, consequence countdowns toward something bad.',
-            'A looping countdown starts over once its effect fires. An increasing one starts 1 higher each time; a decreasing one starts 1 lower, and ends for good when it runs out.',
+            'A looping countdown starts over once its effect fires. An increasing one starts 1 higher each time, a decreasing one 1 lower. When a decreasing one’s start reaches 0, something big happens.',
           ],
         },
         { kind: 'text', paragraphs: ['Three things to decide'] },
@@ -55,7 +55,7 @@ export const COUNTDOWN_PANELS: readonly GmPanelDef[] = [
             { key: 'Activation', value: 'What moment in the fiction starts it? "The PCs sneak into the enemy camp."' },
             {
               key: 'Advancement',
-              value: 'What makes it tick down? Every action roll, or only certain roll results — that’s what "Ticks as" sets.',
+              value: 'What makes it tick down? Every action roll, or only certain roll results.',
             },
             { key: 'Effect', value: "What happens at 0? An enemy's big move, reinforcements, the bridge finally giving way." },
           ],
