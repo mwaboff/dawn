@@ -24,7 +24,7 @@ function campaign(id: number, overrides: Partial<CampaignResponse> = {}): Campai
 }
 
 /** The page under the app's own routes and router settings, which is where switching happens. */
-describe('CampaignGmScreenPage', () => {
+describe('CampaignGmScreen, going from one campaign to another', () => {
   let harness: RouterTestingHarness;
   let httpMock: HttpTestingController;
   let router: Router;

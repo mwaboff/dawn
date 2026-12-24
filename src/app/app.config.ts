@@ -1,8 +1,9 @@
 import { ApplicationConfig, provideBrowserGlobalErrorListeners } from '@angular/core';
-import { provideRouter, withComponentInputBinding, withRouterConfig, TitleStrategy } from '@angular/router';
+import { provideRouter, withComponentInputBinding, withRouterConfig, RouteReuseStrategy, TitleStrategy } from '@angular/router';
 import { provideHttpClient, withFetch } from '@angular/common/http';
 
 import { routes } from './app.routes';
+import { PageReuseStrategy } from './core/services/page-reuse-strategy.service';
 import { PageTitleStrategy } from './core/services/page-title-strategy.service';
 
 export const appConfig: ApplicationConfig = {
@@ -16,6 +17,7 @@ export const appConfig: ApplicationConfig = {
       withRouterConfig({ canceledNavigationResolution: 'computed' }),
     ),
     provideHttpClient(withFetch()),
-    { provide: TitleStrategy, useClass: PageTitleStrategy }
+    { provide: TitleStrategy, useClass: PageTitleStrategy },
+    { provide: RouteReuseStrategy, useClass: PageReuseStrategy }
   ]
 };

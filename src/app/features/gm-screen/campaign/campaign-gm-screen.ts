@@ -1,4 +1,4 @@
-import { Component, ChangeDetectionStrategy, DestroyRef, OnInit, inject, input, signal, computed, effect } from '@angular/core';
+import { Component, ChangeDetectionStrategy, DestroyRef, OnInit, inject, input, signal, computed, effect, numberAttribute } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
 import { catchError, of } from 'rxjs';
@@ -48,8 +48,8 @@ export class CampaignGmScreen implements OnInit, HoldsChanges {
   private readonly live = inject(CampaignLive);
   private readonly destroyRef = inject(DestroyRef);
 
-  /** One screen shows one campaign: {@link CampaignGmScreenPage} builds another one for another id. */
-  readonly id = input.required<number>();
+  /** From the address. Not a number when it is not a usable id. One screen shows one campaign: see {@link PageReuseStrategy}. */
+  readonly id = input.required({ transform: numberAttribute });
 
   readonly campaign = signal<CampaignResponse | null>(null);
   readonly loading = signal(true);
