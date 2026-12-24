@@ -53,6 +53,33 @@ describe('FightPanel', () => {
     expect(text('.fight__row--added .row__name')).toContain('Giant Rat');
   });
 
+  it('brings the added row into view by scrolling its own list, and nothing else', async () => {
+    const scrollIntoView = vi.fn();
+    HTMLElement.prototype.scrollIntoView = scrollIntoView;
+    const body: HTMLElement = fixture.nativeElement.querySelector('.fight__body');
+    Object.defineProperty(body, 'scrollTop', { value: 0, writable: true });
+    let rowTop = 350;
+    const rects = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      return (this === body ? { top: 100, bottom: 300 } : { top: rowTop, bottom: rowTop + 40 }) as DOMRect;
+    });
+    const add = async () => {
+      fixture.componentRef.setInput('lastAdded', { adversary: rat, count: 4 });
+      await fixture.whenStable();
+    };
+
+    draft.add(rat, 4);
+    await add();
+    expect(body.scrollTop).toBe(90);
+
+    rowTop = 60;
+    await add();
+    expect(body.scrollTop).toBe(50);
+
+    expect(scrollIntoView).not.toHaveBeenCalled();
+    rects.mockRestore();
+    delete (HTMLElement.prototype as Partial<HTMLElement>).scrollIntoView;
+  });
+
   describe('scene', () => {
     beforeEach(async () => {
       draft.setEnvironment({ id: 9, name: 'Collapsing Bridge', description: '', cardType: 'environment' });
