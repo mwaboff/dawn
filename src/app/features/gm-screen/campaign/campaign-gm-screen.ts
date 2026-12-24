@@ -7,7 +7,6 @@ import { AuthService } from '../../../core/services/auth.service';
 import { CampaignResponse } from '../../../shared/models/campaign-api.model';
 import { GmScreenContext } from './gm-screen-context.service';
 import { GmNotes } from './gm-notes.service';
-import { GmScreenLayout } from './gm-screen-layout.service';
 import { LiveStatus } from './live-status/live-status';
 import { CampaignCountdowns } from './campaign-countdowns.service';
 import { CampaignFights } from './campaign-fights.service';
@@ -22,6 +21,7 @@ import { PartyCharacter } from './panels/sheet-viewer-panel/components/party-cha
 import { PressedCharacter, SheetViewerPanel } from './panels/sheet-viewer-panel/sheet-viewer-panel';
 import { TableStage } from './table-stage/table-stage';
 import { TableTop } from './table-top/table-top';
+import { ScreenLayout } from '../../../shared/services/screen-layout.service';
 import { isCampaignGameMaster } from '../../../shared/utils/campaign-access.utils';
 
 /** Unsaved notes normally stay on the device. This is for when it couldn't keep them. */
@@ -52,9 +52,9 @@ export class CampaignGmScreen implements OnInit, HoldsChanges {
   private readonly fights = inject(Fights);
   private readonly live = inject(CampaignLive);
   private readonly destroyRef = inject(DestroyRef);
-  private readonly screen = inject(GmScreenLayout);
+  private readonly screen = inject(ScreenLayout);
 
-  protected readonly layout = this.screen.layout;
+  protected readonly layout = this.screen.kind;
   protected readonly isPhone = this.screen.isPhone;
 
   /** From the address. Not a number when it is not a usable id. One screen shows one campaign: see {@link PageReuseStrategy}. */

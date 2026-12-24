@@ -102,6 +102,7 @@
 /* The list of a phone: a card for each, its name and button above what it is about. */
 :host(.is-list) {
   flex-direction: column;
+  flex-wrap: nowrap;
   align-items: stretch;
   justify-content: flex-start;
   gap: 0;
@@ -110,11 +111,16 @@
   overflow-y: auto;
 }
 
+/* Large enough to read from the table. */
 :host(.is-list) .countdowns__chip {
   --chip-name-max: none;
+  --chip-name-size: 1rem;
+  --chip-value-size: 1.75rem;
+  --chip-now-size: 1.25rem;
+  --chip-tick-width: 64px;
   flex: none;
   max-width: none;
-  height: 56px;
+  min-height: 56px;
   border-radius: 6px 6px 0 0;
 }
 
@@ -132,4 +138,10 @@
 
 :host(.is-list) .countdowns__add { align-self: center; flex: none; padding: 0 1rem; }
 
-:host(.is-list) .countdowns__problem { position: static; margin-bottom: 12px; order: -1; }
+/* At the foot of what is in view, so that no countdown moves under the finger when a save fails. */
+:host(.is-list) .countdowns__problem {
+  position: sticky;
+  bottom: 0;
+  order: 1;
+  margin-top: auto;
+}

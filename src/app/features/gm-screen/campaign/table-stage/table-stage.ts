@@ -1,12 +1,12 @@
 import { isPlatformBrowser } from '@angular/common';
 import { ChangeDetectionStrategy, Component, PLATFORM_ID, computed, effect, inject, linkedSignal, output, signal, untracked, viewChild, viewChildren } from '@angular/core';
 
+import { ScreenLayout } from '../../../../shared/services/screen-layout.service';
 import { isLookUpKey } from '../../components/rules-reference/is-look-up-key';
 import { RulesReference } from '../../components/rules-reference/rules-reference';
 import { CampaignCountdowns } from '../campaign-countdowns.service';
 import { CampaignFights } from '../campaign-fights.service';
 import { GmNotes } from '../gm-notes.service';
-import { GmScreenLayout } from '../gm-screen-layout.service';
 import { EncounterBuilderPanel } from '../panels/encounter-builder-panel/encounter-builder-panel';
 import { GmNotesPanel } from '../panels/gm-notes-panel/gm-notes-panel';
 import { RulesLookUp } from './rules-look-up';
@@ -40,7 +40,7 @@ export class TableStage {
   private readonly fights = inject(CampaignFights);
   private readonly notes = inject(GmNotes);
   private readonly countdowns = inject(CampaignCountdowns);
-  protected readonly isPhone = inject(GmScreenLayout).isPhone;
+  protected readonly isPhone = inject(ScreenLayout).isPhone;
 
   /** The rules were asked for. Comes before they are shown, for whatever covers them to make way. */
   readonly lookingUp = output<void>();

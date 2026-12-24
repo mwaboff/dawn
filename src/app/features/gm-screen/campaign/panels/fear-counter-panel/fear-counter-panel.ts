@@ -2,9 +2,9 @@ import { ChangeDetectionStrategy, Component, ElementRef, Injector, inject, viewC
 
 import { ResourceTracker } from '../../../../../shared/components/resource-tracker/resource-tracker';
 import { SaveProblem } from '../../../../../shared/components/save-problem/save-problem';
+import { ScreenLayout } from '../../../../../shared/services/screen-layout.service';
 import { focusAfterRender } from '../../../../../shared/utils/focus.utils';
 import { GmScreenContext } from '../../gm-screen-context.service';
-import { GmScreenLayout } from '../../gm-screen-layout.service';
 
 /** Daggerheart caps the Fear pool at 12; the backend rejects anything outside 0-12. */
 const FEAR_MAX = 12;
@@ -21,7 +21,7 @@ const FEAR_MAX = 12;
 export class FearCounterPanel {
   private readonly context = inject(GmScreenContext);
   private readonly injector = inject(Injector);
-  protected readonly isPhone = inject(GmScreenLayout).isPhone;
+  protected readonly isPhone = inject(ScreenLayout).isPhone;
 
   private readonly more = viewChild<ElementRef<HTMLButtonElement>>('more');
 

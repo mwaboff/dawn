@@ -59,6 +59,8 @@ describe('CampaignGmScreen', () => {
   }
 
   afterEach(() => {
+    // Or a test that makes the window a phone's leaves it that way for the next one.
+    vi.restoreAllMocks();
     // Once the campaign resolves, the Countdowns and Encounters panels load their own lists, and the
     // page checks the campaign once more.
     // That belongs to each panel's own spec, not the shell's, so drain it here rather than
@@ -313,6 +315,33 @@ describe('CampaignGmScreen', () => {
     fixture.detectChanges();
 
     expect(el.querySelector('app-table-top')).toBeTruthy();
+  });
+
+  it('has one thing at a time on a phone, under the name and Fear, and no menu', () => {
+    vi.spyOn(BreakpointObserver.prototype, 'observe').mockReturnValue(of({ matches: true, breakpoints: {} }));
+    setup();
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    (TestBed.inject(AuthService) as any)['currentUser'].set({ id: 1, username: 'gm_user', email: '', role: 'USER', createdAt: '', lastModifiedAt: '' });
+    fixture.detectChanges();
+    httpTesting.expectOne(r => r.url.includes('/campaigns/1')).flush(buildCampaign());
+    fixture.detectChanges();
+    const open = (tab: string) => {
+      el.querySelector<HTMLButtonElement>(`#stage-tab-${tab}`)!.click();
+      fixture.detectChanges();
+    };
+    const isOut = (selector: string) => !!el.querySelector(selector)!.closest('[inert]');
+    const parts = () => ['aside', 'app-countdown-bar', 'app-fear-counter-panel'].map(isOut);
+
+    expect(el.querySelector('.table')!.classList).toContain('page-bare');
+    expect(el.querySelector('a[aria-label="Back to campaign"]')).toBeTruthy();
+    expect(el.querySelector('.top__reorder')).toBeTruthy();
+    // The party, the countdowns and Fear: true where it is out of reach.
+    expect(parts()).toEqual([false, true, false]);
+    open('countdowns');
+    expect(parts()).toEqual([true, false, false]);
+    // The rules take the whole screen.
+    open('rules');
+    expect(parts()).toEqual([true, true, true]);
   });
 
   describe('keeping itself current', () => {

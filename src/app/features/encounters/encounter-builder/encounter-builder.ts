@@ -10,6 +10,7 @@ import { ConfirmDialog } from '../../../shared/components/confirm-dialog/confirm
 import { SaveProblem } from '../../../shared/components/save-problem/save-problem';
 import { SavingSpinner } from '../../../shared/components/saving-spinner/saving-spinner';
 import { EncounterService } from '../../../shared/services/encounter.service';
+import { ScreenLayout } from '../../../shared/services/screen-layout.service';
 import { ENCOUNTERS_LIST_PATH, encounterEditPath } from '../encounter-routes';
 import { EnvironmentList } from './components/environment-list/environment-list';
 import { FightPanel } from './components/fight-panel/fight-panel';
@@ -41,13 +42,15 @@ const SAVE_MESSAGES: Record<SaveStatus, string> = {
   styleUrl: './encounter-builder.css',
   imports: [Bestiary, ConfirmDialog, EnvironmentList, FightPanel, PaneSwitch, RouterLink, SaveProblem, SavingSpinner],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: 'page-fill', '(window:beforeunload)': 'onBeforeUnload($event)' },
+  host: { class: 'page-fill', '[class.page-bare]': 'isPhone()', '(window:beforeunload)': 'onBeforeUnload($event)' },
 })
 export class EncounterBuilder implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly encounterService = inject(EncounterService);
   private readonly destroyRef = inject(DestroyRef);
+  /** A phone gives the lists the height of the menu; the builder's own bar leads back. */
+  protected readonly isPhone = inject(ScreenLayout).isPhone;
 
   private readonly environmentList = viewChild(EnvironmentList);
   private readonly saveButton = viewChild<ElementRef<HTMLElement>>('saveButton');

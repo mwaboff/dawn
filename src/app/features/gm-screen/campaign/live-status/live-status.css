@@ -41,3 +41,8 @@
 @media (prefers-reduced-motion: reduce) {
   .live-status__icon.is-checking { animation: none; opacity: .5; }
 }
+
+/* Taller for a finger, without taking more room. */
+@media (pointer: coarse) {
+  .live-status__check { margin-block: -10px; padding-block: 10px; }
+}

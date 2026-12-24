@@ -1,11 +1,16 @@
 :host {
-  display: block;
+  display: flex;
+  /* The page sets this to `row` where height is short. */
+  flex-direction: var(--pins-direction, column);
+  align-items: baseline;
+  gap: .5rem;
   margin-top: .75rem;
   padding-top: .6rem;
   border-top: 1px solid var(--gm-border);
 }
 
 .pins__title {
+  flex: none;
   margin: 0;
   font-size: 1.0625rem;
   font-weight: 600;
@@ -16,7 +21,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
-  margin: .5rem 0 0;
+  margin: 0;
   padding: 0;
   list-style: none;
 }

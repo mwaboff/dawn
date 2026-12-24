@@ -12,13 +12,15 @@ import { StageTabs } from './stage-tabs';
   imports: [StageTabs],
   template: `
     <textarea></textarea>
-    <app-stage-tabs [tabs]="order.tabs()" [(active)]="active" [marks]="marks()" [isReordered]="order.isChanged()" (moved)="order.move($event)" (orderReset)="order.reset()" />
+    <app-stage-tabs #row [tabs]="order.tabs()" [(active)]="active" [marks]="marks()" [isBar]="isBar()" [isReordered]="order.isChanged()" (moved)="order.move($event)" (orderReset)="order.reset()" (reorderFinished)="finished()" />
   `,
 })
 class Host {
   readonly order = createTabOrder({ tabs: STAGE_TABS, name: 'test', isBrowser: true });
   readonly active = signal<StageTabId>('notes');
   readonly marks = signal<StageTabMarks>({});
+  readonly isBar = signal(false);
+  readonly finished = vi.fn();
 }
 
 describe('StageTabs', () => {
@@ -203,6 +205,21 @@ describe('StageTabs', () => {
     await dragTab(2, 0);
 
     expect(labels()).toEqual(['Fight, 1 in progress', 'Notes', 'Rules']);
+  });
+
+  it('leaves the button for the order to the page when it is a bar, and says when the GM is done', async () => {
+    const host = fixture.componentInstance;
+    host.isBar.set(true);
+    await fixture.whenStable();
+    expect(button('Reorder tabs')).toBeUndefined();
+
+    fixture.debugElement.query(By.directive(StageTabs)).componentInstance.startReordering();
+    await fixture.whenStable();
+    expect(document.activeElement).toBe(button('Move Notes later'));
+
+    await click('Done');
+    expect(host.finished).toHaveBeenCalledOnce();
+    expect(isReordering()).toBe(false);
   });
 
   describe('dragging', () => {

@@ -4,7 +4,7 @@
     <h1 class="top__name" [title]="campaign.name">{{ campaign.name }}</h1>
 
     <div class="top__messages">
-      <app-countdown-news (lastSeen)="countdownBar().focusCountdown($event)" />
+      <app-countdown-news (lastSeen)="onNewsSeen($event)" />
       @if (stopped(); as message) {
         <app-save-problem [message]="message" />
       }

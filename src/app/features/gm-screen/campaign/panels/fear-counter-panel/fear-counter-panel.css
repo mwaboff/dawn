@@ -109,6 +109,26 @@
 :host(.is-phone) .fear__save { position: absolute; right: 2px; }
 :host(.is-phone) .fear__problem { left: var(--table-pad); }
 
+/* Upright, it takes the row of the name above, and leaves the open tab free. */
+@media (orientation: portrait) {
+  :host(.is-phone) .fear__problem {
+    z-index: 4;
+    top: auto;
+    bottom: calc(100% + 2px);
+    flex-wrap: nowrap;
+    gap: 6px;
+    width: calc(100vw - 2 * var(--table-pad));
+    max-width: none;
+    padding-left: var(--space-2);
+  }
+
+  /* One line each, or it would not fit the row. */
+  :host(.is-phone) .fear__problem .btn {
+    padding-inline: var(--space-2);
+    white-space: nowrap;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .fear__step,
   .fear__save-dot { transition: none; }

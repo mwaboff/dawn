@@ -2,7 +2,7 @@
   display: flex;
   align-items: center;
   gap: .25rem;
-  height: 45px;
+  height: 2.8125rem;
   border-bottom: 1px solid var(--gm-border);
 }
 
@@ -115,10 +115,15 @@
   background: var(--color-bg-darker);
 }
 
-:host(.is-bar) .tabs__list { flex: 1 1 100%; }
+:host(.is-bar) .tabs__list {
+  flex: 1 1 100%;
+  flex-wrap: wrap;
+}
 
+/* With large text the tabs take a second row rather than run into each other. */
 :host(.is-bar) .tabs__item {
   flex: 1 1 auto;
+  min-width: max-content;
   min-height: 58px;
   margin: 0;
   border: none;
@@ -163,6 +168,7 @@
 :host(.is-bar) .tabs__item.is-movable {
   display: grid;
   flex: 1 1 0;
+  min-width: 4rem;
   grid-template-columns: 1fr 1fr;
   align-content: center;
   gap: 4px 2px;

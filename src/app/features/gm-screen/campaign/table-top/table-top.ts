@@ -4,13 +4,13 @@ import { RouterLink } from '@angular/router';
 import { DiceRollerService } from '../../../../core/services/dice-roller.service';
 import { DiceRoller } from '../../../../shared/components/dice-roller/dice-roller';
 import { SaveProblem } from '../../../../shared/components/save-problem/save-problem';
+import { ScreenLayout } from '../../../../shared/services/screen-layout.service';
 import { focusAfterRender } from '../../../../shared/utils/focus.utils';
 import { CampaignCountdowns } from '../campaign-countdowns.service';
 import { CampaignLive, LiveConnection } from '../campaign-live.service';
 import { CountdownBar } from '../countdown-bar/countdown-bar';
 import { CountdownNews } from '../countdown-bar/components/countdown-news/countdown-news';
 import { GmScreenContext } from '../gm-screen-context.service';
-import { GmScreenLayout } from '../gm-screen-layout.service';
 import { LiveStatus } from '../live-status/live-status';
 import { FearCounterPanel } from '../panels/fear-counter-panel/fear-counter-panel';
 import { StageTabId } from '../table-stage/stage-tab.model';
@@ -45,9 +45,9 @@ export class TableTop {
   protected readonly campaign = inject(GmScreenContext).campaign;
   private readonly live = inject(CampaignLive);
   private readonly countdowns = inject(CampaignCountdowns);
-  private readonly screen = inject(GmScreenLayout);
+  private readonly screen = inject(ScreenLayout);
   private readonly injector = inject(Injector);
-  protected readonly layout = this.screen.layout;
+  protected readonly layout = this.screen.kind;
   protected readonly isPhone = this.screen.isPhone;
 
   /** The open tab of the stage, which on a phone can be the countdowns. */
@@ -77,5 +77,11 @@ export class TableTop {
 
   focusReorder(): void {
     focusAfterRender(() => this.reorderButton(), this.injector);
+  }
+
+  /** The keyboard goes on from the countdown that the message was about, or from the row it was in. */
+  protected onNewsSeen(id: number): void {
+    if (this.isListClosed()) this.focusReorder();
+    else this.countdownBar().focusCountdown(id);
   }
 }

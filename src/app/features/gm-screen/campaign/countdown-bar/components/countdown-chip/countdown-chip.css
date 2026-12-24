@@ -36,12 +36,12 @@
 
 .chip__value {
   font-family: var(--font-display);
-  font-size: 1.3rem;
+  font-size: var(--chip-value-size, 1.3rem);
   line-height: 1;
   color: var(--color-accent-bright);
 }
 
-:host(.is-now) .chip__value { font-size: 1rem; color: var(--color-fear-text); }
+:host(.is-now) .chip__value { font-size: var(--chip-now-size, 1rem); color: var(--color-fear-text); }
 
 .chip__name {
   display: -webkit-box;
@@ -49,22 +49,16 @@
   overflow: hidden;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
-  font-size: .8125rem;
+  font-size: var(--chip-name-size, .8125rem);
   line-height: 1.2;
   overflow-wrap: anywhere;
 }
 
 .chip__tick {
-  flex: 0 0 44px;
+  flex: 0 0 var(--chip-tick-width, 44px);
   border-left: 1px solid var(--gm-border);
   font-weight: 600;
 }
 
 .chip__tick:hover:not([aria-disabled='true']) { background: rgba(212, 160, 86, .12); }
 .chip__tick[aria-disabled='true'] { color: var(--color-parchment-a50); cursor: default; }
-
-/* In the list of a phone there is room to read it from the table. */
-:host-context(app-countdown-bar.is-list) .chip__name { font-size: 1rem; }
-:host-context(app-countdown-bar.is-list) .chip__value { font-size: 1.75rem; }
-:host-context(app-countdown-bar.is-list):host(.is-now) .chip__value { font-size: 1.25rem; }
-:host-context(app-countdown-bar.is-list) .chip__tick { flex-basis: 64px; }

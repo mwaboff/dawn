@@ -9,13 +9,15 @@
 
 section:first-child > .list__title { margin-top: 0; }
 
+/* Two columns, and one where large text leaves no room for two. */
 .list__pins {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(auto-fit, minmax(max(8.5rem, 40%), 1fr));
   gap: 6px;
 }
 
 .list__pin {
+  overflow-wrap: anywhere;
   min-height: 44px;
   padding: .3rem .65rem;
   border: 1px solid var(--color-accent-a30);
@@ -59,6 +61,8 @@ section:first-child > .list__title { margin-top: 0; }
 
 .list__topic {
   flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
   min-height: 40px;
   padding: .3rem 0;
   border: none;

@@ -82,8 +82,11 @@ app-dice-roller {
   app-countdown-bar { flex-basis: 100%; justify-content: flex-start; }
 }
 
+/* Smaller than a desktop: large text may need a second line. The name gives way first. */
 @media (max-width: 1099px) {
   app-dice-roller { --dice-tray-max-height: 90vh; }
+  .top__row { flex-wrap: wrap; }
+  .top__name { flex: 1 1 6rem; max-width: max-content; }
 }
 
 /* A phone: the page places the name, Fear and the countdown tab in its grid. */
@@ -111,7 +114,8 @@ app-dice-roller {
 /* A long name takes two lines rather than be cut off. */
 :host(.is-phone) .top__name {
   display: -webkit-box;
-  flex: 1 1 0;
+  flex: 1 1 3rem;
+  max-width: none;
   min-width: 0;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
@@ -121,6 +125,7 @@ app-dice-roller {
 }
 
 :host(.is-phone) .top__messages { flex: none; }
+:host(.is-phone) .top__messages app-save-problem { padding-block: 0; }
 
 /* A message takes the place of the name, and one about a countdown that of the buttons too. */
 :host(.is-phone) .has-news .top__messages,
@@ -158,5 +163,10 @@ app-countdown-bar.is-closed { opacity: 0; }
 
 /* A tablet: the name gives way to a message, on the same line. */
 @media (max-width: 1099px) {
-  :host(:not(.is-phone)) :is(.has-news, .has-stopped) .top__messages { flex-basis: 20rem; }
+  :host(:not(.is-phone)) :is(.has-news, .has-stopped) .top__messages { flex-basis: 14rem; }
+}
+
+/* The way back, taller for a finger without taking more room. A phone's is already. */
+@media (pointer: coarse) {
+  :host(:not(.is-phone)) .top__back { margin-block: -11px; padding-block: 11px; }
 }

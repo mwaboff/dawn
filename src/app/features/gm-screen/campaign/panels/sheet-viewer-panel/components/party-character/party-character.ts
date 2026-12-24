@@ -4,10 +4,10 @@ import { RouterLink } from '@angular/router';
 
 import { DiceRollerService } from '../../../../../../../core/services/dice-roller.service';
 import { ResourceTracker } from '../../../../../../../shared/components/resource-tracker/resource-tracker';
+import { ScreenLayout } from '../../../../../../../shared/services/screen-layout.service';
 import { characterSheetPath } from '../../../../../../character-sheet/character-sheet-routes';
 import { injectNow } from '../../../../data-age';
 import { GmScreenContext } from '../../../../gm-screen-context.service';
-import { GmScreenLayout } from '../../../../gm-screen-layout.service';
 import { PartySheets } from '../../../../party-sheets.service';
 import { hpLeftText, partyNumbers, stressLeftText } from '../../party-numbers';
 import { injectStaleText } from '../../stale-text';
@@ -33,7 +33,7 @@ export class PartyCharacter {
   private readonly partySheets = inject(PartySheets);
   private readonly staleText = injectStaleText();
   private readonly now = injectNow();
-  private readonly screen = inject(GmScreenLayout);
+  private readonly screen = inject(ScreenLayout);
   private readonly dice = inject(DiceRollerService);
 
   readonly characterId = input.required<number>();
@@ -45,7 +45,7 @@ export class PartyCharacter {
 
   protected readonly titleId = `party-character-${nextTitleId++}`;
   /** It covers everything then, so the focus stays inside. */
-  protected readonly coversAll = computed(() => this.screen.isPhone() || this.screen.layout() === 'upright');
+  protected readonly coversAll = computed(() => this.screen.isPhone() || this.screen.kind() === 'upright');
 
   readonly member = computed(() => {
     const campaign = this.context.campaign();

@@ -1,10 +1,10 @@
-/* One height, about 101px, whatever it says: the name and what changed, then two lines of three. */
+/* One height, about 101px at the usual font size, whatever it says: the name and what changed, then two lines of three. */
 :host {
   display: block;
   min-width: 0;
   padding: 2px 4px 4px 9px;
   border-top: 1px solid var(--gm-border);
-  line-height: 18px;
+  line-height: 1.125rem;
   white-space: nowrap;
   font-variant-numeric: lining-nums;
   container-type: inline-size;
@@ -27,7 +27,7 @@
   display: flex;
   align-items: center;
   gap: .5rem;
-  height: 22px;
+  height: 1.375rem;
   margin-bottom: 2px;
 }
 
@@ -41,7 +41,7 @@
   font-family: var(--font-display);
   font-size: 1rem;
   font-weight: 600;
-  line-height: 22px;
+  line-height: 1.375rem;
   text-align: left;
   text-overflow: ellipsis;
   text-decoration: underline;
@@ -75,7 +75,7 @@
 .card__grid {
   display: grid;
   grid-template-columns: minmax(0, 1.35fr) minmax(0, 1.1fr) minmax(0, 1fr);
-  grid-template-rows: 36px 32px;
+  grid-template-rows: 2.25rem 2rem;
   gap: 2px 10px;
 }
 
@@ -95,7 +95,7 @@
 .card__cell .card__big {
   align-self: flex-start;
   font-size: 1.25rem;
-  line-height: 20px;
+  line-height: 1.25rem;
 }
 
 .card__cell b.is-danger { color: var(--color-error-text-on-dark); }
@@ -105,39 +105,51 @@ app-resource-tracker {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   align-content: center;
-  height: 16px;
+  height: 1rem;
 }
 
 .card__waiting {
   display: flex;
   align-items: center;
-  height: 70px;
+  height: 4.375rem;
   margin: 0;
   color: var(--gm-dim);
   font-style: italic;
 }
 
 /* A narrow card has no room for what changed beside the name, so it goes under it. One height still. */
-@container (max-width: 219px) {
+@container (max-width: 13.6875rem) {
   .card__head {
     flex-direction: column;
     align-items: flex-start;
     gap: 0;
-    height: 40px;
+    height: 2.5rem;
   }
 
   .card__name { max-width: 100%; }
-  .card__note { margin-left: 0; line-height: 18px; }
+  .card__note { margin-left: 0; line-height: 1.125rem; }
 }
 
-/* Such cards, and the smallest phones, have no room for three columns. */
-@container (max-width: 299px) {
+/* Such cards, and the smallest phones, have no room for three columns. The widths are in rem, so that large
+   text counts too. */
+@container (max-width: 18.6875rem) {
   .card__grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    grid-template-rows: 36px repeat(2, 32px);
+    grid-template-rows: 2.25rem repeat(2, 2rem);
   }
 
   /* HP beside Stress, and Armor beside Hope. */
   .card__cell:nth-child(3) { order: 1; }
   .card__cell:nth-child(6) { order: 2; }
+}
+
+/* A finger gets the whole card, not only the name. */
+@media (pointer: coarse) {
+  :host { position: relative; }
+
+  .card__name::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+  }
 }

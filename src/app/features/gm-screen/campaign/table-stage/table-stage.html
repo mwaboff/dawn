@@ -11,11 +11,11 @@
 
 <!-- Not in the order of the tabs: moving a panel on the page would lose its scroll place. -->
 <div class="stage__panels">
-  <section id="stage-panel-notes" class="stage__panel" role="tabpanel" aria-labelledby="stage-tab-notes" [class.makes-room]="rules.isBeside('notes')" [class.is-closed]="active() !== 'notes'" [attr.inert]="active() === 'notes' ? null : ''">
+  <section id="stage-panel-notes" class="stage__panel" role="tabpanel" aria-labelledby="stage-tab-notes" [class.makes-room]="rules.makesRoom('notes')" [class.is-closed]="active() !== 'notes'" [attr.inert]="active() === 'notes' && !rules.isOver('notes') ? null : ''">
     <app-gm-notes-panel />
   </section>
 
-  <section id="stage-panel-fight" class="stage__panel" role="tabpanel" aria-labelledby="stage-tab-fight" [class.makes-room]="rules.isBeside('fight')" [class.is-closed]="active() !== 'fight'" [attr.inert]="active() === 'fight' ? null : ''">
+  <section id="stage-panel-fight" class="stage__panel" role="tabpanel" aria-labelledby="stage-tab-fight" [class.makes-room]="rules.makesRoom('fight')" [class.is-closed]="active() !== 'fight'" [attr.inert]="active() === 'fight' && !rules.isOver('fight') ? null : ''">
     @if (opened().has('fight')) {
       <app-encounter-builder-panel />
     }
@@ -29,7 +29,8 @@
 
   <!-- One for each tab, so that it is as the GM left it when they come back. -->
   @for (tab of rules.tabsWithRules(); track tab) {
-    <aside class="stage__beside" aria-label="Rules" [class.is-closed]="active() !== tab" [attr.inert]="active() === tab ? null : ''">
+    @let isShown = active() === tab && rules.isShown(tab);
+    <aside class="stage__beside" aria-label="Rules" [class.is-full]="!rules.makesRoom(tab)" [class.is-closed]="!isShown" [attr.inert]="isShown ? null : ''">
       <app-rules-reference #rulesBeside class="stage__rules" (focusin)="rules.onFocus($event)" (escaped)="rules.onEscape($event)">
         <button type="button" class="btn btn--secondary btn--sm" aria-label="Close rules" (click)="rules.close()">Close</button>
       </app-rules-reference>

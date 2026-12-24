@@ -26,6 +26,13 @@
 
 .stage__rules { height: 100%; }
 
+/* Without room beside the tab they lie over all of it. */
+.stage__beside.is-full {
+  z-index: 1;
+  width: 100%;
+  background: var(--color-bg-dark);
+}
+
 .stage__panel {
   grid-area: 1 / 1;
   min-width: 0;
@@ -66,4 +73,5 @@
 }
 
 :host(.is-phone) #stage-panel-rules { padding: 0; }
+:host(.is-phone) .stage__beside { padding-inline: var(--table-pad); }
 :host(.is-phone) .stage__rules { border: none; border-radius: 0; }
