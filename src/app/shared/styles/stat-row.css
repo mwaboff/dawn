@@ -38,9 +38,9 @@
 .stat-row__item--compact .stat-row__toggle { min-height: 42px; padding: .3rem .5rem; }
 
 /* Two real children stack here: the name line, then the secondary line beneath it. Both are always
-   present as *direct* children of this element, because `RunStatRow` projects `[row-identity]`/`[row-secondary]` as two separate
-   `<ng-content>` slots landing side by side here (see that component's doc for why that split
-   matters). Because both are genuine flex items of this column, they stack because flexbox always
+   present as *direct* children of this element, because `RunStatRow` projects
+   `[row-identity]`/`[row-secondary]` as two separate `<ng-content>` slots landing side by side here
+   (see that component's doc for why that split matters). Because both are genuine flex items of this column, they stack because flexbox always
    blockifies a flex item's outer display regardless of what the item's own `display` says -- not
    because either child happens to be `display: flex`/block on its own. A version of this column
    with only one child (everything nested inside it) briefly shipped and was fragile: nothing here

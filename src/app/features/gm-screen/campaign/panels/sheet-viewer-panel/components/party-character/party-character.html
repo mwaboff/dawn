@@ -7,10 +7,12 @@
       }
     </div>
     <p class="character__note">{{ stale() }}</p>
-    @if (member()) {
-      <a class="character__link" [routerLink]="sheetPath()" target="_blank" rel="noopener">Full sheet<span class="sr-only"> (opens in a new tab)</span></a>
-    }
-    <button #closeButton type="button" class="character__close" (click)="close()">Close</button>
+    <div class="character__actions">
+      @if (member()) {
+        <a class="character__link" [routerLink]="sheetPath()" target="_blank" rel="noopener">Full sheet<span class="sr-only"> (opens in a new tab)</span></a>
+      }
+      <button #closeButton type="button" class="character__close" (click)="close()">Close</button>
+    </div>
   </header>
 
   <div class="character__body">
@@ -34,7 +36,7 @@
         <dl class="character__numbers">
           <div><dt>Evasion</dt><dd>{{ n.evasion }}</dd></div>
           <div><dt>Thresholds</dt><dd>{{ n.thresholds ?? 'unknown' }}</dd></div>
-          <div><dt>Hope</dt><dd>{{ s.hopeMarked }} of {{ s.hopeMax.modified }}</dd></div>
+          <div><dt>Hope</dt><dd>{{ n.hope }} of {{ n.hopeMax }}</dd></div>
         </dl>
 
         <app-party-member-detail [sheet]="s" />

@@ -10,6 +10,9 @@
 .resource-box--xs.resource-box--hope::before { width: 70%; height: auto; aspect-ratio: 1; border-width: 1px; border-color: color-mix(in srgb, var(--color-hope) 60%, transparent); border-radius: 1px; }
 .resource-box--xs.resource-box--hope.resource-box--marked::before { background: var(--color-hope); border-color: var(--color-hope); }
 
+/* The small marks show Stress in its own colour, which has to be seen from a chair. */
+.resource-box--xs.resource-box--stress.resource-box--marked { background: var(--color-stress); border-color: var(--color-stress); }
+
 .resource-box--armor { border-color: color-mix(in srgb, var(--color-armor) 70%, transparent); border-radius: 2px 2px 50% 50%; }
 .resource-box--armor.resource-box--marked { background: var(--color-armor); border-color: var(--color-armor); }
 

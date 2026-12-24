@@ -53,6 +53,12 @@
   white-space: nowrap;
 }
 
+.character__actions {
+  display: flex;
+  flex: none;
+  gap: .75rem;
+}
+
 .character__link,
 .character__close {
   display: inline-flex;
@@ -76,6 +82,8 @@
 .character__close:hover { background: var(--color-accent-a10); }
 
 .character__body {
+  /* Holds the screen reader texts, which would make the page longer. */
+  position: relative;
   flex: 1;
   min-height: 0;
   overflow-y: auto;
@@ -128,7 +136,10 @@ app-party-member-detail { max-width: 48rem; }
     border-radius: 0;
   }
 
-  .character__head { flex-wrap: wrap; row-gap: 0; }
-  .character__identity { flex: 1 1 10rem; }
+  /* A name too long to stand beside the buttons takes their line too, and they go under it. */
+  .character__head { flex-wrap: wrap; row-gap: .25rem; }
+  .character__identity { flex: 1 1 auto; }
+  .character__name { overflow-wrap: anywhere; white-space: normal; }
   .character__note { order: 1; flex: 1 0 100%; }
+  .character__actions { margin-left: auto; }
 }

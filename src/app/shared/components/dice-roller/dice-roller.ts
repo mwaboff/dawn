@@ -189,7 +189,7 @@ export class DiceRoller implements OnDestroy {
   }
 
   onEscape(event?: Event): void {
-    if (!this.service.isOpen()) return;
+    if (!this.service.isOpen() || event?.defaultPrevented) return;
     // So that nothing behind the tray closes with it.
     event?.preventDefault();
     this.service.close();

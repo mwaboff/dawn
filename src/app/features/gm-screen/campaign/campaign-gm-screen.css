@@ -20,6 +20,8 @@
 .table__character { grid-area: 3 / 1; }
 
 .table__party {
+  /* Or the screen reader texts, which are absolutely positioned, make the page longer. */
+  position: relative;
   grid-area: 3 / 2;
   min-height: 0;
   padding: 0 var(--table-pad) .75rem 0;

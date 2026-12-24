@@ -7,6 +7,7 @@ import { CampaignGmScreen } from './campaign-gm-screen';
 import { CampaignResponse } from '../../../shared/models/campaign-api.model';
 import { Fights } from '../../../shared/components/encounter-run/fights';
 import { AuthService } from '../../../core/services/auth.service';
+import { GmScreenContext } from './gm-screen-context.service';
 
 function buildCampaign(overrides: Partial<CampaignResponse> = {}): CampaignResponse {
   return {
@@ -106,6 +107,85 @@ describe('CampaignGmScreen', () => {
     expect(component.openCharacter()?.id).toBe(43);
     component.onCharacterPressed({ id: 43, origin });
     expect(component.openCharacter()).toBeNull();
+  });
+
+  describe('a character opened from the party', () => {
+    const brenna = { id: 42, name: 'Brenna', level: 3, ownerId: 2, createdAt: '', lastModifiedAt: '' };
+    const stage = () => el.querySelector('app-table-stage')!;
+    const characterWindow = () => el.querySelector('app-party-character');
+    const escape = () => new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+    const answerCampaign = () => httpTesting.expectOne(r => r.url.endsWith('/campaigns/1'))
+      .flush(buildCampaign({ playerCharacters: [brenna] }));
+
+    /** Opens the page and presses Brenna's name. */
+    function pressName(): HTMLButtonElement {
+      setup();
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      (TestBed.inject(AuthService) as any)['currentUser'].set({ id: 1, username: 'gm_user', email: '', role: 'USER', createdAt: '', lastModifiedAt: '' });
+      document.body.append(el);
+      fixture.detectChanges();
+      answerCampaign();
+      // The first check. A save waits for its answer.
+      answerCampaign();
+      fixture.detectChanges();
+
+      const name = el.querySelector<HTMLButtonElement>('aside .card__name')!;
+      name.click();
+      fixture.detectChanges();
+      return name;
+    }
+
+    afterEach(() => {
+      vi.restoreAllMocks();
+      httpTesting.match(r => r.url.includes('/character-sheets/'));
+      el.remove();
+      localStorage.clear();
+    });
+
+    it.each([
+      ['"Close"', () => el.querySelector<HTMLButtonElement>('.character__close')!.click()],
+      ['Escape', () => document.body.dispatchEvent(escape())],
+    ])('lies over an inert stage until %s closes it', (_, close) => {
+      const name = pressName();
+      expect(characterWindow()).toBeTruthy();
+      expect(stage().hasAttribute('inert')).toBe(true);
+
+      close();
+      fixture.detectChanges();
+
+      expect(characterWindow()).toBeNull();
+      expect(stage().hasAttribute('inert')).toBe(false);
+      expect(document.activeElement).toBe(name);
+    });
+
+    it('gives the focus to "Party" when the character has left the campaign', () => {
+      pressName();
+      fixture.debugElement.injector.get(GmScreenContext).setCampaign(buildCampaign());
+      fixture.detectChanges();
+
+      document.body.dispatchEvent(escape());
+      fixture.detectChanges();
+
+      expect(document.activeElement).toBe(el.querySelector('#party-title'));
+    });
+
+    it('stays open when Escape answers "Leave without saving?"', async () => {
+      vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('full'); });
+      pressName();
+      const input = el.querySelector<HTMLTextAreaElement>('#gm-notes-textarea')!;
+      input.value = 'typed';
+      input.dispatchEvent(new Event('input'));
+      const answer = component.canLeave();
+      fixture.detectChanges();
+
+      el.querySelector('app-confirm-dialog button')!.dispatchEvent(escape());
+      fixture.detectChanges();
+
+      expect(await answer).toBe(false);
+      expect(characterWindow()).toBeTruthy();
+      fixture.destroy();
+      httpTesting.match(r => r.url.includes('/gm-notes')).forEach(request => request.flush(buildCampaign()));
+    });
   });
 
   it('should offer the dice roller to a game master but not on an access-denied screen', () => {

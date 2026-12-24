@@ -57,6 +57,13 @@ describe('PartySheets', () => {
     expect([...party.sheets().keys()]).toEqual([1, 2]);
   });
 
+  it('adds the Hope slots that companions give to each sheet', () => {
+    request(1).flush({ id: 1, name: '', level: 1, lastModifiedAt: 'monday', companionGrantedHopeSlots: 1 });
+    answer(request(2));
+
+    expect([1, 2].map(id => party.sheets().get(id)?.companionHopeSlots)).toEqual([1, 0]);
+  });
+
   it('keeps the old sheet until the new one arrives', () => {
     loadBoth();
     setMembers([member(1, 'tuesday')], [member(2)]);

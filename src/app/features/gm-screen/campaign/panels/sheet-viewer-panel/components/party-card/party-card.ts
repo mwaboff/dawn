@@ -1,8 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed, input, linkedSignal, output } from '@angular/core';
 
 import { ResourceTracker } from '../../../../../../../shared/components/resource-tracker/resource-tracker';
-import { CharacterSheetView } from '../../../../../../character-sheet/models/character-sheet-view.model';
 import { FlashOnChange } from '../../../../flash-on-change.directive';
+import { PartySheet } from '../../../../party-sheets.service';
 import { PartyNumbers, armorSlots, hpLeftText, partyNumbers, stressLeftText } from '../../party-numbers';
 import { RecentChange, changeText, followChange } from '../../recent-change';
 
@@ -25,7 +25,7 @@ import { RecentChange, changeText, followChange } from '../../recent-change';
 export class PartyCard {
   readonly name = input.required<string>();
   /** Null until it has loaded once. */
-  readonly sheet = input.required<CharacterSheetView | null>();
+  readonly sheet = input.required<PartySheet | null>();
   readonly hasFailed = input(false);
   /** Why the numbers may be old, and how old. Empty while they are current. */
   readonly stale = input('');

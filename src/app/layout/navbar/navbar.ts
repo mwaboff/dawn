@@ -138,7 +138,11 @@ export class Navbar {
   }
 
   onKeydown(event: KeyboardEvent): void {
-    if (event.key !== 'Escape') return;
+    if (event.key !== 'Escape' || event.defaultPrevented) return;
+    const isAnythingOpen = this.isDropdownOpen() || this.isUserMenuOpen() || this.isMobileMenuOpen()
+      || this.gmScreen.isOpen() || this.gmScreen.loading();
+    // So that nothing behind the menu closes with it.
+    if (isAnythingOpen) event.preventDefault();
     if (this.isDropdownOpen()) {
       this.closeDropdown();
       this.createBtnRef()?.nativeElement.focus();

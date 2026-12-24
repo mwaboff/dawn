@@ -30,6 +30,9 @@ const EXPAND_FIELDS = [
   'modifiers',
 ];
 
+/** A sheet as this page shows it, with the Hope slots that companions add to the sheet's own maximum. */
+export type PartySheet = CharacterSheetView & { readonly companionHopeSlots: number };
+
 /** Four at a time: enough to fill a typical party in one round trip without flooding the API. */
 const FETCH_CONCURRENCY = 4;
 
@@ -45,7 +48,7 @@ export class PartySheets {
   private readonly characterSheetService = inject(CharacterSheetService);
   private readonly destroyRef = inject(DestroyRef);
 
-  private readonly loadedSheets = signal<ReadonlyMap<number, CharacterSheetView>>(new Map());
+  private readonly loadedSheets = signal<ReadonlyMap<number, PartySheet>>(new Map());
   private readonly failed = signal<ReadonlyMap<number, number | null>>(new Map());
 
   readonly sheets = this.loadedSheets.asReadonly();
@@ -109,7 +112,7 @@ export class PartySheets {
         this.currentLoads.delete(id);
         this.dates.set(id, response.lastModifiedAt);
         this.currentAt.set(id, Date.now());
-        this.loadedSheets.update(current => new Map(current).set(id, withCardBonuses(response)));
+        this.loadedSheets.update(current => new Map(current).set(id, toPartySheet(response)));
         this.setFailed(id, false);
       }),
       catchError(() => {
@@ -137,10 +140,10 @@ export class PartySheets {
  * Counts what the player's cards give at the moment, as the beta sheet does while its card buttons
  * are shown.
  */
-function withCardBonuses(response: CharacterSheetResponse): CharacterSheetView {
+function toPartySheet(response: CharacterSheetResponse): PartySheet {
   const bonuses = cardBonuses(response);
   const view = inFixedOrder(mapToCharacterSheetView(response, bonuses));
   const experiences = experienceStats(view.experiences, bonuses)
     .map(({ modifier, ...experience }) => ({ ...experience, modifier: modifier.modified }));
-  return { ...view, experiences };
+  return { ...view, experiences, companionHopeSlots: response.companionGrantedHopeSlots ?? 0 };
 }

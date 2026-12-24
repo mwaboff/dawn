@@ -161,6 +161,18 @@ describe('SheetViewerPanel', () => {
     expect(count('.resource-box--round:not(.resource-box--stress)')).toBe(7);
   });
 
+  it('draws a companion’s Hope slot, and reads Hope out with its maximum', () => {
+    httpMock.expectOne(r => r.url === BRENNA_URL).flush({ ...sheet(), hopeMarked: 7, companionGrantedHopeSlots: 1 });
+    httpMock.expectOne(r => r.url === MARROW_URL).flush(sheet(43, 'Old Marrow'));
+    fixture.detectChanges();
+    const [brenna, marrow] = cards();
+
+    expect(brenna.querySelectorAll('.resource-box--hope.resource-box--marked')).toHaveLength(7);
+    expect(brenna.querySelectorAll('.resource-box--hope')).toHaveLength(7);
+    expect(textOf(brenna)).toContain('Hope 7 of 7');
+    expect(textOf(marrow)).toContain('Hope 4 of 6');
+  });
+
   it('counts effects that are on and bonuses that depend on the loadout', () => {
     const add = (target: string, value: number) => modify({ target, operation: 'ADD', value });
     const card = (id: number, only: FeatureActionResponse) => ({

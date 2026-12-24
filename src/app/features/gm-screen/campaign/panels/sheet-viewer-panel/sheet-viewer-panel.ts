@@ -1,10 +1,9 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 
 import { CampaignCharacterSheet } from '../../../../../shared/models/campaign-api.model';
-import { CharacterSheetView } from '../../../../character-sheet/models/character-sheet-view.model';
 import { injectNow } from '../../data-age';
 import { GmScreenContext } from '../../gm-screen-context.service';
-import { PartySheets } from '../../party-sheets.service';
+import { PartySheet, PartySheets } from '../../party-sheets.service';
 import { PartyCard } from './components/party-card/party-card';
 import { injectStaleText } from './stale-text';
 
@@ -50,7 +49,7 @@ export class SheetViewerPanel {
 
   readonly hasMembers = computed(() => this.groups().length > 0);
 
-  sheetFor(id: number): CharacterSheetView | null {
+  sheetFor(id: number): PartySheet | null {
     return this.partySheets.sheets().get(id) ?? null;
   }
 

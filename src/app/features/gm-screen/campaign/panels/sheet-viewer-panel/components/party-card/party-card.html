@@ -30,8 +30,8 @@
         <span class="sr-only">{{ s.stressMarked }} of {{ s.stressMax.modified }} Stress marked</span>
       </div>
       <div class="card__cell">
-        <span>Hope <b [appFlashOnChange]="n.hope">{{ n.hope }}</b></span>
-        <app-resource-tracker size="xs" variant="hope" [max]="s.hopeMax.modified" [marked]="s.hopeMarked" [showCount]="false" [readonly]="true" aria-hidden="true" />
+        <span>Hope <b [appFlashOnChange]="n.hope">{{ n.hope }}</b><span class="sr-only"> of {{ n.hopeMax }}</span></span>
+        <app-resource-tracker size="xs" variant="hope" [max]="s.hopeMax.modified" [bonusCount]="s.companionHopeSlots" [marked]="n.hope" [showCount]="false" [readonly]="true" aria-hidden="true" />
       </div>
     </div>
   }

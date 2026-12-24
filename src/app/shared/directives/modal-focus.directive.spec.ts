@@ -121,7 +121,9 @@ describe('ModalFocusDirective', () => {
     fixture.detectChanges();
 
     const panel: HTMLElement = fixture.nativeElement.querySelector('.host-panel');
-    panel.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    const escape = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+    panel.dispatchEvent(escape);
+    expect(escape.defaultPrevented).toBe(true);
 
     expect(host.escapeCount).toBe(1);
   });

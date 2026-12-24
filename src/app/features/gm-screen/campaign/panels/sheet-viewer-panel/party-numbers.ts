@@ -1,4 +1,5 @@
 import { CharacterSheetView } from '../../../../character-sheet/models/character-sheet-view.model';
+import { PartySheet } from '../../party-sheets.service';
 
 /** What a party card shows of a sheet. HP, Stress and armor are what is left; Hope is what is held. */
 export interface PartyNumbers {
@@ -7,18 +8,22 @@ export interface PartyNumbers {
   readonly stressLeft: number;
   readonly armorLeft: number;
   readonly hope: number;
+  readonly hopeMax: number;
   readonly evasion: number;
   /** Major and Severe. Null if the armor they come from is from a book the GM doesn't have. */
   readonly thresholds: string | null;
 }
 
-export function partyNumbers(sheet: CharacterSheetView): PartyNumbers {
+export function partyNumbers(sheet: PartySheet): PartyNumbers {
+  const hopeMax = sheet.hopeMax.modified + sheet.companionHopeSlots;
   return {
     level: sheet.level,
     hpLeft: left(sheet.hitPointMax.modified, sheet.hitPointMarked),
     stressLeft: left(sheet.stressMax.modified, sheet.stressMarked),
     armorLeft: left(armorSlots(sheet), sheet.armorMarked),
-    hope: sheet.hopeMarked,
+    // A slot can be lost with its Hope still on the sheet.
+    hope: Math.min(sheet.hopeMarked, hopeMax),
+    hopeMax,
     evasion: sheet.evasion.modified,
     thresholds: sheet.armorRestricted
       ? null

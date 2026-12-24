@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { PartyNumbers } from './party-numbers';
 import { CHANGE_SHOWN_MS, RecentChange, changeText, followChange } from './recent-change';
 
-const start: PartyNumbers = { level: 3, hpLeft: 5, stressLeft: 4, armorLeft: 3, hope: 2, evasion: 11, thresholds: '8 / 16' };
+const start: PartyNumbers = { level: 3, hpLeft: 5, stressLeft: 4, armorLeft: 3, hope: 2, hopeMax: 6, evasion: 11, thresholds: '8 / 16' };
 
 /** Loads one sheet after another, each at its time, and gives what the card remembers then. */
 function loads(...steps: [at: number, numbers: Partial<PartyNumbers>][]): RecentChange {

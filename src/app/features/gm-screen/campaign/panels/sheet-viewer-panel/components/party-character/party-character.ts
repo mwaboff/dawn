@@ -5,6 +5,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { map } from 'rxjs';
 
+import { DiceRollerService } from '../../../../../../../core/services/dice-roller.service';
 import { ResourceTracker } from '../../../../../../../shared/components/resource-tracker/resource-tracker';
 import { characterSheetPath } from '../../../../../../character-sheet/character-sheet-routes';
 import { injectNow } from '../../../../data-age';
@@ -37,6 +38,8 @@ export class PartyCharacter {
   private readonly partySheets = inject(PartySheets);
   private readonly staleText = injectStaleText();
   private readonly now = injectNow();
+  private readonly breakpoints = inject(BreakpointObserver);
+  private readonly dice = inject(DiceRollerService);
 
   readonly characterId = input.required<number>();
   /** The name that opened it, which gets the focus back. */
@@ -48,7 +51,7 @@ export class PartyCharacter {
   protected readonly titleId = `party-character-${nextTitleId++}`;
   /** It covers everything then, so the focus stays inside. */
   protected readonly coversAll = toSignal(
-    inject(BreakpointObserver).observe(ONE_COLUMN).pipe(map(state => state.matches)),
+    this.breakpoints.observe(ONE_COLUMN).pipe(map(state => state.matches)),
     { initialValue: false },
   );
 
@@ -72,6 +75,8 @@ export class PartyCharacter {
   protected readonly stressLeftText = stressLeftText;
 
   constructor() {
+    // The dice would stay open out of sight, and take the first Escape.
+    if (this.breakpoints.isMatched(ONE_COLUMN)) this.dice.close();
     afterNextRender(() => this.closeButton().nativeElement.focus({ preventScroll: true }));
   }
 

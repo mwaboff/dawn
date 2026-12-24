@@ -78,6 +78,16 @@ describe('DiceRoller', () => {
     expect(service.isOpen()).toBe(false);
   });
 
+  it('leaves an Escape that something in front of it has used', () => {
+    const event = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+    event.preventDefault();
+    service.toggle();
+
+    document.body.dispatchEvent(event);
+
+    expect(service.isOpen()).toBe(true);
+  });
+
   it('menu renders when isOpen is true', () => {
     service.isOpen.set(true);
     fixture.detectChanges();
