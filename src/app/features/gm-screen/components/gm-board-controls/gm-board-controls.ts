@@ -1,8 +1,7 @@
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 
 /**
- * The board's sticky command bar: search, bulk collapse, layout reset, and a projected slot for
- * whatever the host page wants pinned above the panels (the campaign page pins Fear there).
+ * The board's sticky command bar: search, bulk collapse and layout reset.
  */
 @Component({
   selector: 'app-gm-board-controls',

@@ -187,6 +187,197 @@ describe('CampaignCountdowns', () => {
     });
   });
 
+  describe('reaching zero', () => {
+    const note = 'The tower door seals.';
+    const ending = countdown({ currentValue: 1, note });
+    const looping = countdown({ currentValue: 1, startingValue: 3, loopBehavior: 'LOOP', note });
+    const texts = () => tracker.notices().map(({ text }) => text);
+
+    it('says so at once, with what happens then', () => {
+      load(ending);
+      tracker.setValue(1, 0);
+
+      expect(texts()).toEqual(['The ritual completes reached zero. The tower door seals.']);
+      valueOf(1).flush({ ...ending, currentValue: 0 });
+      expect(texts()).toHaveLength(1);
+    });
+
+    it('takes it back when the GM undoes the tick', () => {
+      load(ending);
+      tracker.setValue(1, 0);
+      valueOf(1).flush({ ...ending, currentValue: 0 });
+      tracker.setValue(1, 1);
+
+      expect(texts()).toEqual([]);
+      valueOf(1).flush(ending);
+    });
+
+    it('says that a loop fired once the server has started it over', () => {
+      load(looping);
+      tracker.setValue(1, 0);
+      expect(texts()).toEqual([]);
+
+      valueOf(1).flush({ ...looping, currentValue: 3 });
+      expect(texts()).toEqual(['The ritual completes reached zero and starts again at 3. The tower door seals.']);
+    });
+
+    it('keeps saying so while the new round is ticked down', () => {
+      load(looping);
+      tracker.setValue(1, 0);
+      valueOf(1).flush({ ...looping, currentValue: 3 });
+      tracker.setValue(1, 2);
+      valueOf(1).flush({ ...looping, currentValue: 2 });
+
+      expect(texts()).toHaveLength(1);
+    });
+
+    it('says when a shrinking loop has run out', () => {
+      const shrinking = countdown({ currentValue: 1, startingValue: 1, loopBehavior: 'LOOP_DECREASING' });
+      load(shrinking);
+      tracker.setValue(1, 0);
+      valueOf(1).flush({ ...shrinking, currentValue: 0, startingValue: 0 });
+
+      expect(texts()).toEqual(['The ritual completes reached zero for the last time.']);
+    });
+
+    it('says nothing when a loop was undone before it was saved', () => {
+      load(looping);
+      tracker.setValue(1, 0);
+      const zero = valueOf(1);
+      tracker.setValue(1, 1);
+      zero.flush({ ...looping, currentValue: 3 });
+
+      expect(texts()).toEqual([]);
+      valueOf(1).flush(looping);
+    });
+
+    it('says so when a tick that seemed to fail had fired after all', () => {
+      load(looping);
+      tracker.setValue(1, 0);
+      fail(valueOf(1));
+      tracker.retry(1);
+      load({ ...looping, currentValue: 3 });
+
+      expect(texts()).toHaveLength(1);
+    });
+
+    it('says nothing about one that was at zero already, or that another GM brought there', () => {
+      load(countdown({ currentValue: 0 }));
+      tracker.reload();
+      load(countdown({ currentValue: 0 }), countdown({ id: 2, currentValue: 0 }));
+
+      expect(texts()).toEqual([]);
+    });
+
+    it('keeps every one until the GM has seen it, newest first', () => {
+      load(ending, countdown({ id: 2, name: 'Fog', currentValue: 1 }));
+      tracker.setValue(1, 0);
+      tracker.setValue(2, 0);
+      valueOf(1).flush({ ...ending, currentValue: 0 });
+      valueOf(2).flush(countdown({ id: 2, name: 'Fog', currentValue: 0 }));
+      expect(texts()).toEqual(['Fog reached zero.', 'The ritual completes reached zero. The tower door seals.']);
+
+      tracker.dismissNotice(2);
+      expect(tracker.notices().map(({ id }) => id)).toEqual([1]);
+    });
+
+    it('drops it together with the countdown', () => {
+      load(ending);
+      tracker.setValue(1, 0);
+      valueOf(1).flush({ ...ending, currentValue: 0 });
+      tracker.remove(1);
+      httpMock.expectOne(`${BASE_URL}/1`).flush(null);
+
+      expect(texts()).toEqual([]);
+    });
+  });
+
+  describe('editing', () => {
+    const request = { name: 'Third Toll', type: 'STANDARD', loopBehavior: 'NONE', startingValue: 5, note: 'Water rises.' } as const;
+    const edit = () => httpMock.expectOne(r => r.method === 'PUT' && r.url === `${BASE_URL}/1`);
+
+    it('takes over what the server saved', () => {
+      load(countdown());
+      tracker.edit(1, request).subscribe();
+      const put = edit();
+      expect(put.request.body).toEqual(request);
+      put.flush(countdown({ ...request, currentValue: 5 }));
+
+      expect(tracker.countdowns()[0]).toMatchObject({ ...request, currentValue: 5 });
+    });
+
+    it('waits for a tick on its way, and keeps one made meanwhile within the new size', () => {
+      load(countdown());
+      tracker.setValue(1, 7);
+      tracker.edit(1, request).subscribe();
+      httpMock.expectNone(r => r.method === 'PUT');
+      valueOf(1).flush(countdown({ currentValue: 7 }));
+      tracker.setValue(1, 6);
+      edit().flush(countdown({ ...request, currentValue: 5 }));
+
+      expect(tracker.countdowns()[0]).toMatchObject({ name: 'Third Toll', currentValue: 5 });
+      valueOf(1).flush(countdown({ ...request, currentValue: 5 }));
+    });
+
+    it('is not undone by a list that was on its way', () => {
+      load(countdown());
+      tracker.reload();
+      const slow = list();
+      tracker.edit(1, request).subscribe();
+      edit().flush(countdown({ ...request }));
+      slow.flush([countdown()]);
+
+      expect(tracker.countdowns()[0].name).toBe('Third Toll');
+    });
+
+    it('leaves the countdown as it was when it fails', () => {
+      load(countdown());
+      let failed = false;
+      tracker.edit(1, request).subscribe({ error: () => (failed = true) });
+      fail(edit());
+
+      expect(failed).toBe(true);
+      expect(tracker.countdowns()[0].name).toBe('The ritual completes');
+    });
+  });
+
+  it('says that another GM deleted the countdown', () => {
+    load(countdown());
+    tracker.setValue(1, 7);
+    fail(valueOf(1), 404);
+    load();
+
+    expect(tracker.notices().map(({ text }) => text)).toEqual(['The ritual completes was deleted by another GM.']);
+    expect(tracker.hasUnsavedValues()).toBe(false);
+  });
+
+  describe('what would be lost', () => {
+    it('names values that failed to save, not deletes that failed', () => {
+      load(countdown(), countdown({ id: 2, name: 'Fog' }), countdown({ id: 3, name: 'Ferry' }));
+      expect(tracker.failedText()).toBe('');
+
+      tracker.setValue(1, 7);
+      fail(valueOf(1));
+      tracker.setValue(2, 7);
+      fail(valueOf(2));
+      tracker.remove(3);
+      fail(httpMock.expectOne(`${BASE_URL}/3`));
+
+      expect(tracker.failedText()).toBe('Countdown: The ritual completes; Countdown: Fog');
+    });
+
+    it('counts a value as unsaved from the click until the server has it', () => {
+      load(countdown());
+      expect(tracker.hasUnsavedValues()).toBe(false);
+
+      tracker.setValue(1, 7);
+      expect(tracker.hasUnsavedValues()).toBe(true);
+
+      valueOf(1).flush(countdown({ currentValue: 7 }));
+      expect(tracker.hasUnsavedValues()).toBe(false);
+    });
+  });
+
   describe('coming back to the page', () => {
     function comeBack(): void {
       window.dispatchEvent(new Event('blur'));

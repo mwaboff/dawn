@@ -12,6 +12,7 @@ import { EncounterResponse } from '../../../../../shared/models/encounter-api.mo
 import { EncounterRunResponse } from '../../../../../shared/models/encounter-run-api.model';
 import { PaginatedResponse } from '../../../../../shared/models/api.model';
 import { EncounterRunView } from '../../../../../shared/components/encounter-run/encounter-run-view';
+import { CampaignFights } from '../../campaign-fights.service';
 import { GmScreenContext } from '../../gm-screen-context.service';
 import { encounterEditPath } from '../../../../encounters/encounter-routes';
 import { EncounterBuilderPanel } from './encounter-builder-panel';
@@ -91,11 +92,15 @@ describe('EncounterBuilderPanel', () => {
   function setUp(seedCampaign = true): void {
     TestBed.configureTestingModule({
       imports: [EncounterBuilderPanel],
-      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([]), GmScreenContext, { provide: AuthService, useValue: { user } }],
+      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([]), GmScreenContext, CampaignFights, { provide: AuthService, useValue: { user } }],
     });
     context = TestBed.inject(GmScreenContext);
     if (seedCampaign) context.setCampaign(campaign());
     httpMock = TestBed.inject(HttpTestingController);
+    // The page loads the fights in progress before the tab with this panel is opened.
+    TestBed.inject(CampaignFights);
+    TestBed.tick();
+    if (seedCampaign) httpMock.expectOne(RUNS_URL).flush([]);
     fixture = TestBed.createComponent(EncounterBuilderPanel);
     component = fixture.componentInstance;
     fixture.detectChanges();
@@ -127,6 +132,37 @@ describe('EncounterBuilderPanel', () => {
     flushList([encounter()], []);
 
     expect(component.encounters()).toHaveLength(1);
+  });
+
+  it('tells the page when the fight on screen has ended', () => {
+    setUp();
+    flushList([encounter()], [run()]);
+    const fights = TestBed.inject(CampaignFights);
+    expect(fights.inProgress()).toHaveLength(1);
+
+    httpMock.expectOne(runUrl(42)).flush(run({ status: 'COMPLETED' }));
+    fixture.detectChanges();
+
+    expect(fights.inProgress()).toEqual([]);
+  });
+
+  it('tells the page when a mark in the fight on screen is not saved, and when it is gone', () => {
+    setUp();
+    flushList([encounter()], [run()]);
+    const adversary = { id: 50, label: 'Grub', tokens: 0, displayOrder: 0 } as EncounterRunResponse['adversaries'][number];
+    httpMock.expectOne(runUrl(42)).flush(run({ adversaries: [adversary] }));
+    fixture.detectChanges();
+    const fights = TestBed.inject(CampaignFights);
+    const fight = fixture.debugElement.query(By.directive(EncounterRunView)).componentInstance.fight();
+
+    fight.change(50, () => ({ tokens: 2 }));
+    httpMock.expectOne(r => r.url.includes('/adversaries/50')).flush('no', { status: 500, statusText: 'Server Error' });
+    fixture.detectChanges();
+    expect(fights.hasFailedMarks()).toBe(true);
+
+    fight.giveUpFailedChanges();
+    fixture.detectChanges();
+    expect(fights.hasFailedMarks()).toBe(false);
   });
 
   it('issues no requests when the campaign id is not yet known', () => {
@@ -429,7 +465,7 @@ describe('EncounterBuilderPanel', () => {
   });
 
   it('ignores a Resume click while the post-Back refresh is still in flight', () => {
-    // The GET fired by `onBackToList()` hasn't resolved yet here -- `activeRunList` is still the
+    // The GET fired by `onBackToList()` hasn't resolved yet here -- the list of fights is still the
     // pre-Back snapshot. Acting on it now would be exactly the race a GM could hit by clicking
     // Resume in the instant before the fresh list lands.
     setUp();

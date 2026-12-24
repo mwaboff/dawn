@@ -23,11 +23,6 @@
   z-index: 2;
 }
 
-/* Mirrors `.gm-screen-back` (shared/styles/gm-screen-shell.css) token-for-token -- same
-   font/size/tracking/case/colour treatment, so the two read as one convention -- but declared
-   locally rather than reused. That shared stylesheet is GM-screen chrome; this page isn't part
-   of the GM screen, so borrowing its class would widen what that stylesheet means for a page it
-   was never meant to style. */
 .run-page-back {
   display: inline-block;
   margin-bottom: .35rem;

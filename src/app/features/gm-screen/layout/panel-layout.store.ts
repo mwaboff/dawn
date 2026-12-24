@@ -4,7 +4,7 @@ import { GmPanelDef } from '../models/gm-panel.model';
 const KEY_PREFIX = 'oh-sheet:';
 
 export interface PanelLayoutStoreOptions {
-  /** Middle part of the storage keys, e.g. `gm-screen` or `gm-screen-campaign`. */
+  /** Middle part of the storage keys, e.g. `gm-screen`. */
   readonly storageKey: string;
   readonly panels: Signal<readonly GmPanelDef[]>;
   readonly isBrowser: boolean;

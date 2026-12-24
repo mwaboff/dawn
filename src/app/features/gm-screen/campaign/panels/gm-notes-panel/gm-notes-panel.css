@@ -2,6 +2,8 @@
   display: flex;
   flex-direction: column;
   gap: .5rem;
+  min-height: 100%;
+  font-size: 16px;
 }
 
 /* As tall as the line about a failed save, so that the text doesn't move when that appears. */
@@ -34,11 +36,14 @@
 }
 
 .notes__label {
-  font-family: var(--font-display);
-  font-size: var(--text-xs);
-  letter-spacing: .1em;
-  text-transform: uppercase;
-  color: rgba(245, 230, 211, .68);
+  font-size: .9375rem;
+  color: var(--color-parchment);
+}
+
+.notes__private {
+  margin-left: .5rem;
+  font-size: var(--text-sm);
+  color: var(--color-parchment-a70);
 }
 
 /* Makes room for "Show" on the same line, so that the text doesn't move under the cursor. */
@@ -50,8 +55,10 @@
 }
 
 .notes__input {
+  flex: 1 0 22rem;
   width: 100%;
-  padding: .6rem .7rem;
+  /* The box fills the column, the lines stay short enough to read. */
+  padding: 1rem max(1.1rem, 100% - 80ch) 1rem 1.1rem;
   background: rgba(12, 9, 8, .55);
   border: 1px solid rgba(212, 160, 86, .25);
   border-radius: 4px;
@@ -60,8 +67,8 @@
   /* Stays px, not rem: a user with a smaller browser default font would still drop below 16px
      and re-trigger iOS Safari's zoom-on-focus, which this field's absolute floor prevents. */
   font-size: 16px;
-  line-height: 1.55;
-  resize: vertical;
+  line-height: 1.7;
+  resize: none;
 }
 
 .notes__input:focus-visible {

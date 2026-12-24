@@ -45,9 +45,15 @@ describe('GmNotesPanel', () => {
     fixture.detectChanges();
   });
 
-  it('shows the notes and how long they are', () => {
+  it('shows the notes', () => {
     expect(input().value).toBe('the door is a mimic');
-    expect(element.querySelector('.notes__count')?.textContent).toBe('19 / 50000');
+  });
+
+  it.each([[44_999, undefined], [45_000, '45000 / 50000']])('with %i characters, the count is %s', (length, count) => {
+    notes.text.set('x'.repeat(length));
+    fixture.detectChanges();
+
+    expect(element.querySelector('.notes__count')?.textContent).toBe(count);
   });
 
   it('passes on what is typed, and saves when the GM leaves the box', () => {
@@ -178,9 +184,5 @@ describe('GmNotesPanel', () => {
 
     expect(alert()).toBe('Too long to save. Take out at least 20 characters.');
     expect(status()).toBe('');
-  });
-
-  it('uses 12 rows on a wide viewport', () => {
-    expect(fixture.componentInstance.rows()).toBe(12);
   });
 });

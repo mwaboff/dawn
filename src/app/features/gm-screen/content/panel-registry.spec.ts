@@ -80,10 +80,9 @@ describe('STATIC_GM_PANELS', () => {
     }
   });
 
-  it('files every panel under a known category, and never the campaign one', () => {
+  it('files every panel under a known category', () => {
     for (const panel of STATIC_GM_PANELS) {
       expect(PANEL_CATEGORY_ORDER, panel.id).toContain(panel.category);
-      expect(panel.category, panel.id).not.toBe('This Campaign');
     }
   });
 

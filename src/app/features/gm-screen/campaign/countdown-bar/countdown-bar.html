@@ -1,0 +1,85 @@
+@for (countdown of tracker.countdowns(); track countdown.id; let index = $index) {
+  <app-countdown-chip
+    #chip
+    class="countdowns__chip"
+    [class.is-left-out]="index >= shownCount()"
+    [countdown]="countdown"
+    [isUnsaved]="tracker.failures().has(countdown.id)"
+    (tick)="change(countdown.id, -1)"
+    (opened)="open({ kind: 'details', id: countdown.id, inList: false }, $event)"
+  />
+}
+
+@if (hidden().length; as count) {
+  <button
+    #more
+    type="button"
+    class="btn btn--secondary btn--sm countdowns__more"
+    [class.has-problem]="hasHiddenFailure()"
+    aria-haspopup="dialog"
+    [attr.aria-label]="count + ' more countdowns' + (hasHiddenFailure() ? ', not all saved' : '')"
+    (click)="open({ kind: 'all' }, more)"
+  >{{ count }} more</button>
+}
+
+@if (isFirstLoad()) {
+  <span class="countdowns__loading">Loading countdowns&hellip;</span>
+}
+<button #add type="button" class="countdowns__add" aria-haspopup="dialog" aria-label="Add countdown" (click)="open({ kind: 'new' }, add)">
+  {{ tracker.countdowns().length || isFirstLoad() ? '+ Add' : 'Add countdown' }}
+</button>
+
+@if (problem(); as message) {
+  <app-save-problem class="countdowns__problem" [message]="message" [retryLabel]="'Try again. ' + message" (retry)="onRetry()" />
+}
+
+<p class="sr-only" aria-live="polite">{{ announcement() }}</p>
+
+@for (opener of openers(); track opener) {
+  @if (window(); as window) {
+    <app-popover
+      [title]="title()"
+      [origin]="opener"
+      [closeOnOutsideClick]="window.kind === 'all' || window.kind === 'details'"
+      (closed)="close()"
+    >
+      @switch (window.kind) {
+        @case ('all') {
+          <ul class="countdowns__list">
+            @for (countdown of tracker.countdowns(); track countdown.id) {
+              <li>
+                <app-countdown-chip
+                  [countdown]="countdown"
+                  [isUnsaved]="tracker.failures().has(countdown.id)"
+                  (tick)="change(countdown.id, -1)"
+                  (opened)="show({ kind: 'details', id: countdown.id, inList: true })"
+                />
+              </li>
+            }
+          </ul>
+        }
+        @case ('new') {
+          <app-countdown-form (saved)="onFormDone()" (cancelled)="close()" />
+        }
+        @case ('edit') {
+          <app-countdown-form [countdown]="current()" (saved)="onFormDone()" (cancelled)="onFormDone()" />
+        }
+        @case ('details') {
+          @if (current(); as countdown) {
+            <app-countdown-details
+              [countdown]="countdown"
+              [failure]="tracker.failures().get(countdown.id)"
+              (changed)="change(countdown.id, $event)"
+              (retry)="tracker.retry(countdown.id)"
+              (edited)="show({ kind: 'edit', id: countdown.id, inList: window.inList })"
+              (deleted)="onDeleted(countdown.id)"
+            />
+            @if (window.inList) {
+              <button type="button" class="countdowns__back" (click)="show({ kind: 'all' })">All countdowns</button>
+            }
+          }
+        }
+      }
+    </app-popover>
+  }
+}

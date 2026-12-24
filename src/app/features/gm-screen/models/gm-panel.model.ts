@@ -1,13 +1,4 @@
-import { Type } from '@angular/core';
-
-/**
- * Shared contract for the GM screen panel dashboard. Both the public `/gm-screen` page and the
- * campaign `/campaign/:id/gm-screen` page render `GmPanelDef[]` through the same grid component,
- * so this file is the single place a panel's shape is defined.
- *
- * Treat this file as frozen: the layout engine, the static content registry and the campaign
- * panels are all authored against it in parallel.
- */
+/** The shape of the rules reference panels on the `/gm-screen` page. */
 
 /**
  * How many grid columns a panel occupies. Steps down as columns run out and collapses to 1 below
@@ -21,7 +12,6 @@ export type PanelColSpan = 1 | 2 | 3;
  * reordering cannot both be authoritative, and grouping is what makes 24 panels legible.
  */
 export type PanelCategory =
-  | 'This Campaign'
   | 'Rolls & Resolution'
   | 'Combat'
   | 'Conditions & Resources'
@@ -31,7 +21,6 @@ export type PanelCategory =
   | 'Tables';
 
 export const PANEL_CATEGORY_ORDER: readonly PanelCategory[] = [
-  'This Campaign',
   'Rolls & Resolution',
   'Combat',
   'Conditions & Resources',
@@ -54,16 +43,10 @@ export type GmContentBlock =
   | { kind: 'steps'; items: readonly { label: string; detail?: string }[] }
   | { kind: 'callout'; tone: 'hope' | 'fear' | 'neutral'; text: string };
 
-/**
- * A panel is either pure data (rules reference) or a component (campaign tools).
- *
- * Component bodies are instantiated with `NgComponentOutlet` using the host view's injector, so a
- * campaign panel can simply `inject(GmScreenContext)` and resolve the instance provided by the
- * campaign page shell. The public page never provides that token and never lists these panels.
- */
-export type GmPanelBody =
-  | { kind: 'static'; blocks: readonly GmContentBlock[] }
-  | { kind: 'component'; component: Type<unknown> };
+export interface GmPanelBody {
+  readonly kind: 'static';
+  readonly blocks: readonly GmContentBlock[];
+}
 
 export interface GmPanelDef {
   /** Stable identifier. Used as the localStorage order key and the panel's DOM id. Never rename. */
@@ -73,8 +56,7 @@ export interface GmPanelDef {
   readonly colSpan: PanelColSpan;
   /**
    * Sort weight when the user has no stored order, and the anchor used to slot a newly shipped
-   * panel into an existing stored order. Reference panels use 10, 20, 30...; campaign panels use
-   * negatives so they sort above the reference on first load.
+   * panel into an existing stored order. Panels use 10, 20, 30...
    */
   readonly defaultOrder: number;
   readonly body: GmPanelBody;

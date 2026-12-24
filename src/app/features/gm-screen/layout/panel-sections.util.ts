@@ -17,7 +17,7 @@ export interface PanelSection {
  * Order within a section follows the flat list, so drag-to-reorder still works; order *of* the
  * sections is fixed by `PANEL_CATEGORY_ORDER` rather than by the panels, because a section whose
  * position shifted every time a panel moved would defeat the point of grouping. Empty categories
- * are dropped -- the public GM screen has no `This Campaign` panels.
+ * are dropped.
  */
 export function groupIntoSections(panels: readonly GmPanelDef[]): readonly PanelSection[] {
   const buckets = new Map<PanelCategory, { panels: GmPanelDef[]; indices: number[] }>();

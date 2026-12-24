@@ -1,0 +1,32 @@
+@if (campaign(); as campaign) {
+  <header class="top__row">
+    <a class="top__back" [routerLink]="['/campaign', campaign.id]" aria-label="Back to campaign"><span aria-hidden="true">&lsaquo;</span> Campaign</a>
+    <h1 class="top__name" [title]="campaign.name">{{ campaign.name }}</h1>
+
+    <div class="top__messages">
+      <app-countdown-news (lastSeen)="countdownBar().focusCountdown($event)" />
+      @if (stopped(); as message) {
+        <app-save-problem [message]="message" />
+      }
+    </div>
+
+    <a class="btn btn--secondary btn--sm top__button" routerLink="/gm-screen" target="_blank" rel="noopener" aria-label="Rules reference (opens in a new tab)">
+      Rules reference <span aria-hidden="true">&#8599;</span>
+    </a>
+    <button
+      #diceButton
+      type="button"
+      class="btn btn--secondary btn--sm top__button"
+      aria-controls="dice-roller-menu"
+      [attr.aria-expanded]="dice.isOpen()"
+      (click)="dice.toggle()"
+    >Dice</button>
+  </header>
+  <app-dice-roller [opener]="diceButton" />
+}
+
+<div class="top__bar">
+  <app-fear-counter-panel />
+  <app-live-status />
+  <app-countdown-bar />
+</div>

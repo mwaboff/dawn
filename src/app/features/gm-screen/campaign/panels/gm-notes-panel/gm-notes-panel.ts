@@ -1,11 +1,11 @@
-import { ChangeDetectionStrategy, Component, ElementRef, Injector, PLATFORM_ID, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
-import { isPlatformBrowser } from '@angular/common';
+import { ChangeDetectionStrategy, Component, ElementRef, Injector, computed, effect, inject, untracked, viewChild } from '@angular/core';
 
 import { SaveProblem } from '../../../../../shared/components/save-problem/save-problem';
 import { focusAfterRender } from '../../../../../shared/utils/focus.utils';
 import { GmNotes, NOTES_MAX } from '../../gm-notes.service';
 
-const NARROW_BREAKPOINT = 700;
+/** With this many characters left or fewer, the GM sees the count. */
+const COUNT_FROM = 5_000;
 
 /**
  * GM-only session notes; {@link GmNotes} saves them. This panel does NOT decide whether the user may
@@ -18,17 +18,16 @@ const NARROW_BREAKPOINT = 700;
   styleUrl: './gm-notes-panel.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [SaveProblem],
-  host: { '(window:resize)': 'onResize()' },
 })
 export class GmNotesPanel {
   protected readonly notes = inject(GmNotes);
   private readonly injector = inject(Injector);
-  private readonly platformId = inject(PLATFORM_ID);
 
   private readonly input = viewChild<ElementRef<HTMLTextAreaElement>>('input');
 
   readonly maxLength = NOTES_MAX;
   readonly charCount = computed(() => this.notes.text().length);
+  readonly showsCount = computed(() => this.charCount() >= NOTES_MAX - COUNT_FROM);
 
   readonly failure = computed(() => {
     const reason = this.notes.refusedBecause();
@@ -38,22 +37,12 @@ export class GmNotesPanel {
     return `Not saved${reason ? `, because ${reason}` : ''}. ${text}`;
   });
 
-  private readonly narrow = signal(false);
-  readonly rows = computed(() => (this.narrow() ? 6 : 12));
-
   constructor() {
-    this.onResize();
-
     // Every check offers newer notes again, so they appear soon after the GM leaves the box.
     effect(() => {
       const input = this.input()?.nativeElement;
       if (this.notes.newer() && input && input !== document.activeElement) untracked(() => this.notes.showNewer());
     });
-  }
-
-  onResize(): void {
-    if (!isPlatformBrowser(this.platformId)) return;
-    this.narrow.set(window.innerWidth < NARROW_BREAKPOINT);
   }
 
   onRetry(): void {

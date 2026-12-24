@@ -1,10 +1,10 @@
-<app-live-status />
-
 @if (!hasMembers()) {
   <p class="gm-panel__note">No characters have joined this campaign yet.</p>
 } @else {
   @for (group of groups(); track group.label) {
-    <h4 class="gm-panel__section-heading">{{ group.label }}</h4>
+    @if (groups().length > 1) {
+      <h3 class="gm-panel__section-heading">{{ group.label }}</h3>
+    }
 
     <ul class="party">
       @for (member of group.members; track member.id) {

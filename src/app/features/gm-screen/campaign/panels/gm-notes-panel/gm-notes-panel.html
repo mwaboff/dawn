@@ -1,5 +1,5 @@
 <div class="notes__head" [class.notes__head--newer]="notes.newer()">
-  <label class="notes__label" for="gm-notes-textarea">Private to game masters</label>
+  <label class="notes__label" for="gm-notes-textarea">Session notes <span class="notes__private">Only game masters see them</span></label>
 
   @if (notes.tooLongBy(); as extra) {
     <p class="notes__alert" role="alert">Too long to save. Take out at least {{ extra }} characters.</p>
@@ -29,18 +29,19 @@
   #input
   id="gm-notes-textarea"
   class="notes__input"
-  [rows]="rows()"
   [value]="notes.text()"
   (input)="notes.type(input.value)"
   (blur)="notes.save()"
   placeholder="Session prep, secrets, NPC threads&hellip;"
 ></textarea>
 
-<span class="notes__count">{{ charCount() }} / {{ maxLength }}</span>
+@if (showsCount()) {
+  <span class="notes__count">{{ charCount() }} / {{ maxLength }}</span>
+}
 
 @if (notes.status() === 'changed') {
   <section class="notes__changed" aria-labelledby="gm-notes-changed">
-    <h4 id="gm-notes-changed" class="notes__changed-title">These notes were changed somewhere else.</h4>
+    <h2 id="gm-notes-changed" class="notes__changed-title">These notes were changed somewhere else.</h2>
 
     @if (notes.theirs(); as theirs) {
       <p class="notes__hint">Your text above is not saved yet. This is the other version:</p>

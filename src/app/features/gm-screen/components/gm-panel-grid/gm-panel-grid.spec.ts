@@ -1,5 +1,4 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { Component } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { CdkDragDrop } from '@angular/cdk/drag-drop';
 import { GmPanelGrid } from './gm-panel-grid';
@@ -8,9 +7,6 @@ import {
   ResizeObserverStubHandle,
   installResizeObserverStub,
 } from '../../../../shared/testing/resize-observer.stub';
-
-@Component({ selector: 'app-fear-panel', template: '<span class="fear-marker">FEAR</span>' })
-class FearPanel {}
 
 const PANELS: readonly GmPanelDef[] = [
   {
@@ -36,7 +32,7 @@ const PANELS: readonly GmPanelDef[] = [
     category: 'Combat',
     colSpan: 1,
     defaultOrder: 30,
-    body: { kind: 'component', component: FearPanel },
+    body: { kind: 'static', blocks: [{ kind: 'text', paragraphs: ['Spend it on moves'] }] },
   },
 ];
 
@@ -79,9 +75,9 @@ describe('GmPanelGrid', () => {
     expect(card('conditions').classList.contains('gm-panel--wide')).toBe(false);
   });
 
-  it('renders static bodies as blocks and component bodies through an outlet', () => {
+  it('renders the body of each panel', () => {
     expect(card('conditions').textContent).toContain('Vulnerable and Restrained');
-    expect(card('fear-counter').querySelector('.fear-marker')).not.toBeNull();
+    expect(card('fear-counter').textContent).toContain('Spend it on moves');
   });
 
   it('marks non-matching panels with a class but keeps them in the DOM', () => {
@@ -212,8 +208,8 @@ describe('GmPanelGrid', () => {
   describe('sections', () => {
     const MIXED: readonly GmPanelDef[] = [
       { ...PANELS[0], category: 'Tables' },
-      { ...PANELS[1], category: 'This Campaign' },
-      { ...PANELS[2], category: 'This Campaign' },
+      { ...PANELS[1], category: 'GM Moves' },
+      { ...PANELS[2], category: 'GM Moves' },
     ];
 
     let mixed: ComponentFixture<GmPanelGrid>;
@@ -232,7 +228,7 @@ describe('GmPanelGrid', () => {
       const titles = Array.from(mixedHost.querySelectorAll('.gm-section__title')).map(
         h => h.textContent,
       );
-      expect(titles).toEqual(['This Campaign', 'Tables']);
+      expect(titles).toEqual(['GM Moves', 'Tables']);
       expect(
         Array.from(mixedHost.querySelectorAll<HTMLElement>('.gm-panel')).map(c => c.id),
       ).toEqual(['thresholds', 'fear-counter', 'conditions']);

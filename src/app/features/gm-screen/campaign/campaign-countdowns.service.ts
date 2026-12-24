@@ -3,7 +3,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { EMPTY, Observable, Subject, catchError, defer, switchMap, tap } from 'rxjs';
 
-import { CountdownResponse, CreateCountdownRequest } from '../../../shared/models/countdown-api.model';
+import { CountdownResponse, CreateCountdownRequest, UpdateCountdownRequest } from '../../../shared/models/countdown-api.model';
 import { CountdownService } from '../../../shared/services/countdown.service';
 import { onPageReturn } from '../../../shared/utils/page-return.utils';
 import { SaveQueue } from '../../../shared/utils/save-queue';
@@ -13,6 +13,14 @@ const VALUE = 'value';
 
 /** What couldn't be done to a countdown. */
 export type CountdownFailure = 'save' | 'delete';
+
+/** Something that happened to a countdown and that the GM has to see, wherever they are looking. */
+export interface CountdownNotice {
+  readonly id: number;
+  readonly text: string;
+  /** Whether putting a segment back undoes it. A loop has started over by then. */
+  readonly undoable: boolean;
+}
 
 /**
  * The campaign's countdowns and their saves. Provided by the campaign page, like {@link GmScreenContext}.
@@ -29,6 +37,8 @@ export class CampaignCountdowns {
   readonly loading = signal(true);
   readonly loadFailed = signal(false);
   readonly failures = signal<ReadonlyMap<number, CountdownFailure>>(new Map());
+  /** Newest first. Each stays until the GM has seen it. */
+  readonly notices = signal<readonly CountdownNotice[]>([]);
 
   private readonly queues = new Map<number, SaveQueue>();
   private readonly adds = new SaveQueue(() => EMPTY, this.context.isSameUser);
@@ -51,6 +61,12 @@ export class CampaignCountdowns {
     this.loads.next();
   }
 
+  /** Counts from the value it has now, because a second quick click comes before the page shows the first. */
+  change(id: number, by: number): void {
+    const countdown = this.find(id);
+    if (countdown) this.setValue(id, countdown.currentValue + by);
+  }
+
   setValue(id: number, value: number): void {
     const countdown = this.find(id);
     if (!countdown) return;
@@ -58,7 +74,37 @@ export class CampaignCountdowns {
     if (currentValue === countdown.currentValue) return;
 
     this.replace({ ...countdown, currentValue });
+    if (currentValue > 0) this.notices.update(all => all.filter(notice => notice.id !== id || !notice.undoable));
+    // A loop is only sure once the server has answered: see `save`.
+    else if (countdown.loopBehavior === 'NONE') this.announceZero(countdown);
     this.save(id, currentValue);
+  }
+
+  /** Changes what a countdown is, not where it stands. */
+  edit(id: number, request: UpdateCountdownRequest): Observable<CountdownResponse> {
+    return this.queueOf(id).add(this.countdownService.updateCountdown(id, request).pipe(
+      tap({
+        next: saved => this.takeSaved(saved),
+        error: (error: unknown) => this.reloadIfGone(id, error),
+      }),
+    ));
+  }
+
+  dismissNotice(id: number): void {
+    this.notices.update(all => all.filter(notice => notice.id !== id));
+  }
+
+  /** What could not be saved, by name. Empty if nothing. */
+  failedText(): string {
+    return this.countdowns()
+      .filter(({ id }) => this.failures().get(id) === 'save')
+      .map(({ name }) => `Countdown: ${name}`)
+      .join('; ');
+  }
+
+  /** True while a value is waiting, on its way or failed. */
+  hasUnsavedValues(): boolean {
+    return this.countdowns().some(({ id }) => this.queues.get(id)?.isUnsaved(VALUE));
   }
 
   add(request: CreateCountdownRequest): Observable<CountdownResponse> {
@@ -75,6 +121,7 @@ export class CampaignCountdowns {
     const countdown = this.find(id);
     if (!countdown) return;
     this.setFailure(id, null);
+    this.dismissNotice(id);
     this.deletedIds.add(id);
     this.countdowns.update(all => all.filter(item => item !== countdown));
 
@@ -112,17 +159,37 @@ export class CampaignCountdowns {
     // Not tied to the page: a save that is waiting when the GM leaves still has to finish.
     this.queueOf(id).addLatest(VALUE, this.countdownService.updateCountdownValue(id, value)).subscribe({
       next: saved => {
-        this.newerThanLoad.add(id);
         this.setFailure(id, null);
-        this.confirmed.set(id, saved);
-        this.replace(this.withUnsavedValue(saved));
+        this.takeSaved(saved);
+        const wasUndoneMeanwhile = this.queueOf(id).isUnsaved(VALUE);
+        if (value === 0 && saved.loopBehavior !== 'NONE' && !wasUndoneMeanwhile) this.announceZero(saved);
       },
       error: (error: unknown) => {
         this.setFailure(id, 'save');
-        // Another GM deleted it.
-        if (isGone(error)) this.reload();
+        this.reloadIfGone(id, error);
       },
     });
+  }
+
+  private takeSaved(saved: CountdownResponse): void {
+    this.newerThanLoad.add(saved.id);
+    this.confirmed.set(saved.id, saved);
+    this.replace(this.withUnsavedValue(saved));
+  }
+
+  private reloadIfGone(id: number, error: unknown): void {
+    if (!isGone(error)) return;
+    const name = this.find(id)?.name;
+    if (name) this.notify({ id, text: `${name} was deleted by another GM.`, undoable: false });
+    this.reload();
+  }
+
+  private announceZero(countdown: CountdownResponse): void {
+    this.notify({ id: countdown.id, text: zeroText(countdown), undoable: countdown.loopBehavior === 'NONE' });
+  }
+
+  private notify(notice: CountdownNotice): void {
+    this.notices.update(all => [notice, ...all.filter(({ id }) => id !== notice.id)]);
   }
 
   private load(): Observable<unknown> {
@@ -159,6 +226,7 @@ export class CampaignCountdowns {
     if (this.didFireAfterAll(loaded)) {
       this.queueOf(id).giveUp(VALUE);
       this.setFailure(id, null);
+      this.announceZero(loaded);
     }
     if (!this.queueOf(id).isUnsaved(VALUE)) this.confirmed.set(id, loaded);
     return this.withUnsavedValue(loaded);
@@ -175,7 +243,7 @@ export class CampaignCountdowns {
   private withUnsavedValue(countdown: CountdownResponse): CountdownResponse {
     const mine = this.find(countdown.id);
     if (!mine || !this.queueOf(countdown.id).isUnsaved(VALUE)) return countdown;
-    return { ...countdown, currentValue: mine.currentValue };
+    return { ...countdown, currentValue: Math.min(mine.currentValue, countdown.startingValue) };
   }
 
   private queueOf(id: number): SaveQueue {
@@ -208,6 +276,12 @@ export class CampaignCountdowns {
 
 function firesAtZero({ currentValue, loopBehavior }: CountdownResponse): boolean {
   return currentValue === 0 && loopBehavior !== 'NONE';
+}
+
+/** @param countdown as it is after a loop has started over */
+function zeroText({ name, loopBehavior, startingValue, note }: CountdownResponse): string {
+  const next = startingValue === 0 ? ' for the last time' : ` and starts again at ${startingValue}`;
+  return `${name} reached zero${loopBehavior === 'NONE' ? '' : next}. ${note ?? ''}`.trim();
 }
 
 function isGone(error: unknown): boolean {

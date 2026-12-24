@@ -42,4 +42,16 @@ describe('App', () => {
     expect(navLogo).toBeTruthy();
     expect(navLogo?.textContent).toContain('Oh Sheet');
   });
+
+  it('skips to the content without following the link, which would open the home page', () => {
+    const page = TestBed.createComponent(App).nativeElement as HTMLElement;
+    document.body.appendChild(page);
+    const click = new MouseEvent('click', { bubbles: true, cancelable: true });
+
+    page.querySelector('.skip-link')?.dispatchEvent(click);
+
+    expect(click.defaultPrevented).toBe(true);
+    expect(document.activeElement?.id).toBe('main-content');
+    page.remove();
+  });
 });

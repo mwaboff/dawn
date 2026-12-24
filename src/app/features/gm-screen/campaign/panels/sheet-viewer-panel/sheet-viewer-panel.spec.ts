@@ -1,7 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { signal } from '@angular/core';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 
 import { CampaignResponse } from '../../../../../shared/models/campaign-api.model';
@@ -9,7 +8,6 @@ import { DomainCardResponse } from '../../../../../shared/models/domain-card-api
 import { FeatureActionResponse } from '../../../../../shared/models/feature-action-api.model';
 import { action, modify, saved, studyChoice } from '../../../../character-sheet-beta/utils/actions/testing/action-fixtures';
 import { CharacterSheetResponse } from '../../../../create-character/models/character-sheet-api.model';
-import { CampaignLive } from '../../campaign-live.service';
 import { GmScreenContext } from '../../gm-screen-context.service';
 import { PartySheets } from '../../party-sheets.service';
 import { SheetViewerPanel } from './sheet-viewer-panel';
@@ -100,10 +98,7 @@ describe('SheetViewerPanel', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
       imports: [SheetViewerPanel],
-      providers: [
-        provideHttpClient(), provideHttpClientTesting(), GmScreenContext, PartySheets,
-        { provide: CampaignLive, useValue: { connection: signal('live'), lastChecked: signal(0), checkingNow: signal(false) } },
-      ],
+      providers: [provideHttpClient(), provideHttpClientTesting(), GmScreenContext, PartySheets],
     });
     TestBed.inject(GmScreenContext).setCampaign(campaign());
     party = TestBed.inject(PartySheets);

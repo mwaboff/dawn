@@ -1,0 +1,100 @@
+:host {
+  display: flex;
+  flex: 1 1 0;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  min-width: 0;
+  min-height: 44px;
+  /* Too many chips for the moment it takes to count them again must not widen the page on a phone.
+     The margin leaves room for the focus ring. */
+  margin-inline: -4px;
+  padding-inline: 4px;
+  overflow-x: clip;
+}
+
+/* A short name takes less than 150px, and a long one shares what is left. */
+.countdowns__chip {
+  --chip-name-max: 13.5rem;
+  flex: 1 1 150px;
+  max-width: max-content;
+}
+
+.countdowns__chip.is-left-out { display: none; }
+
+/* The least that each chip needs. */
+:host(.is-measuring) .countdowns__chip {
+  display: flex;
+  flex: none;
+  width: max-content;
+  max-width: 150px;
+}
+
+.countdowns__loading {
+  font-size: var(--text-sm);
+  color: var(--color-parchment-a70);
+  white-space: nowrap;
+}
+
+/* The widths of the next two are also in `chips-that-fit.ts`. */
+
+.countdowns__more {
+  flex: none;
+  width: 80px;
+  min-height: 44px;
+  padding-inline: 0;
+  white-space: nowrap;
+}
+
+.countdowns__more.has-problem { border-color: var(--color-error-text-on-dark); color: var(--color-error-text-on-dark); }
+
+.countdowns__add {
+  flex: none;
+  min-width: 64px;
+  min-height: 44px;
+  padding: 0 .25rem;
+  border: none;
+  background: none;
+  color: var(--color-accent-bright);
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.countdowns__add:hover { text-decoration: underline; text-underline-offset: 3px; }
+
+/* Hangs below the bar of the page, so that the chips stay where they are when it appears. */
+.countdowns__problem {
+  position: absolute;
+  z-index: 2;
+  top: calc(100% + 4px);
+  right: var(--table-pad);
+  max-width: 21rem;
+}
+
+.countdowns__list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.countdowns__back {
+  margin-top: .75rem;
+  padding: .25rem 0;
+  border: none;
+  background: none;
+  color: var(--color-accent-bright);
+  font: inherit;
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
+/* No room beside the line about Fear. */
+@media (max-width: 767px) {
+  :host { flex-wrap: wrap; }
+  .countdowns__problem { position: static; flex: 0 1 auto; order: 1; }
+}

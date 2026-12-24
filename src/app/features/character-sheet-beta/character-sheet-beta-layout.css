@@ -37,11 +37,6 @@
 .hope-stress-grid { display: flex; flex-direction: column; gap: var(--space-3); }
 .hope-stress-track { display: flex; align-items: center; gap: .6rem; }
 .hope-stress-track__label { font-size: var(--text-xs); text-transform: uppercase; letter-spacing: .1em; min-width: 3rem; font-weight: 600; }
-/* `--color-hope`/`--color-stress` were never defined anywhere in this codebase -- the `var(...,
-   fallback)` wrapper always resolved to its fallback. Read the fallback's own token instead of its
-   literal value, though: `--ca` (this file's alias for --color-accent) and --color-damage-severe
-   (declared on :host above) are the exact same colours already in scope, and a bare hex here would
-   be a palette literal. */
 .hope-stress-track__label--hope { color: var(--ca); }
 .hope-stress-track__label--stress { color: var(--color-damage-severe); }
 .hope-stress-divider { height: 1px; background: linear-gradient(to right, transparent, rgba(212,160,86,.15) 20%, rgba(212,160,86,.15) 80%, transparent); }

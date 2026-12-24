@@ -1,10 +1,5 @@
-/* Page chrome shared by `/gm-screen` and `/campaign/:id/gm-screen`: the board's own width, padding
- * and header typography. The page surface itself is not here -- it is global (`body` in
- * `styles.css`), so this file owns only what makes the GM screen a GM screen.
- *
- * Global rather than per-component because the two pages previously drifted apart -- different
- * max widths, one centred title and one left-aligned. A GM opening either one should not be able
- * to tell them apart except by what is on the board.
+/* Page chrome of the public `/gm-screen`: the board's width, padding and header typography. The page
+ * surface itself is not here -- it is global (`body` in `styles.css`).
  */
 
 .gm-screen-shell {
@@ -36,23 +31,6 @@
   text-transform: uppercase;
   color: var(--color-accent);
 }
-
-.gm-screen-back {
-  display: inline-block;
-  margin-bottom: .35rem;
-  font-family: var(--font-display);
-  font-size: .72rem;
-  font-weight: 600;
-  letter-spacing: .12em;
-  text-transform: uppercase;
-  color: var(--color-accent);
-  text-decoration: none;
-  opacity: .85;
-  transition: opacity .2s ease;
-}
-
-.gm-screen-back:hover,
-.gm-screen-back:focus-visible { opacity: 1; }
 
 .gm-screen-title {
   margin: 0;

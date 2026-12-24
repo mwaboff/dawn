@@ -1,16 +1,13 @@
-/* Global chrome for GM screen panels.
- *
- * This lives in shared/styles rather than a component stylesheet because campaign panel
- * components are instantiated through NgComponentOutlet inside the grid: their own emulated
- * encapsulation would not reach markup the grid owns, and the grid's would not reach theirs.
- * A single global vocabulary keeps every panel visually identical regardless of who renders it.
+/* Global chrome for the panels of the rules reference, and the text styles that the campaign's GM
+ * screen shares with them.
  *
  * Layout (grid columns, masonry row spans, drag states) belongs to the grid component's own
  * stylesheet. Only shared chrome lives here.
  */
 
-.gm-panel {
-  /* Local aliases mirroring the character sheet, so panels read as part of the same surface. */
+/* Aliases mirroring the character sheet, so panels read as part of the same surface. For the whole
+   page, because the campaign's GM screen shows this content outside a panel. */
+:root {
   --gm-accent: var(--color-accent);
   --gm-parchment: var(--color-parchment);
   --gm-border: rgba(212, 160, 86, .2);
@@ -19,7 +16,9 @@
   /* The dimmest tier still cleared for body copy: ~7:1 on the panel background. Anything below
      .68 alpha drops under WCAG AA here, so secondary text stops at this token. */
   --gm-dim: rgba(245, 230, 211, .68);
+}
 
+.gm-panel {
   display: flex;
   flex-direction: column;
   background: rgba(26, 20, 18, .72);

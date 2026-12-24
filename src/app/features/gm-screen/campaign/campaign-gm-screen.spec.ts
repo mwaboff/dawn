@@ -1,4 +1,4 @@
-import { describe, it, expect, afterEach, vi } from 'vitest';
+import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
@@ -7,9 +7,6 @@ import { CampaignGmScreen } from './campaign-gm-screen';
 import { CampaignResponse } from '../../../shared/models/campaign-api.model';
 import { Fights } from '../../../shared/components/encounter-run/fights';
 import { AuthService } from '../../../core/services/auth.service';
-import { GmPanelGrid } from '../components/gm-panel-grid/gm-panel-grid';
-import { CAMPAIGN_GM_PANELS } from './campaign-panels';
-import { STATIC_GM_PANELS } from '../content/panel-registry';
 
 function buildCampaign(overrides: Partial<CampaignResponse> = {}): CampaignResponse {
   return {
@@ -80,7 +77,7 @@ describe('CampaignGmScreen', () => {
     expect(component).toBeTruthy();
   });
 
-  it('should render the campaign panels and static panels together for a game master', () => {
+  it('shows the bar, the party and the notes to a game master', () => {
     setup();
     const authService = TestBed.inject(AuthService);
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -90,26 +87,11 @@ describe('CampaignGmScreen', () => {
     httpTesting.expectOne(r => r.url.includes('/campaigns/1')).flush(buildCampaign());
     fixture.detectChanges();
 
-    const grid = fixture.debugElement.query(node => node.componentInstance instanceof GmPanelGrid);
-    expect(grid).toBeTruthy();
-    expect(grid.componentInstance.panels().length).toBe(CAMPAIGN_GM_PANELS.length + STATIC_GM_PANELS.length);
-  });
-
-  it('should pin Fear into the board bar rather than the scrolling grid', () => {
-    setup();
-    const authService = TestBed.inject(AuthService);
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    (authService as any)['currentUser'].set({ id: 1, username: 'gm_user', email: '', role: 'USER', createdAt: '', lastModifiedAt: '' });
-
-    fixture.detectChanges();
-    httpTesting.expectOne(r => r.url.includes('/campaigns/1')).flush(buildCampaign());
-    fixture.detectChanges();
-
-    // Projected through the grid into the sticky bar, so it stays on screen while the board scrolls.
-    const fear = el.querySelector('app-gm-board-controls app-fear-counter-panel');
-    expect(fear).toBeTruthy();
-    expect(fear?.textContent).toContain('3');
-    expect(el.querySelector('.gm-grid app-fear-counter-panel')).toBeNull();
+    expect(el.querySelector('h1')?.textContent).toBe('Test Campaign');
+    expect(el.querySelector('.fear__value')?.textContent).toBe('3');
+    expect(el.querySelector('aside h2')?.textContent).toBe('Party');
+    expect(el.querySelector('#gm-notes-textarea')).toBeTruthy();
+    expect(el.querySelector('a[href="/gm-screen"]')).toBeTruthy();
   });
 
   it('should offer the dice roller to a game master but not on an access-denied screen', () => {
@@ -139,8 +121,8 @@ describe('CampaignGmScreen', () => {
     httpTesting.expectOne(r => r.url.includes('/campaigns/1')).flush(buildCampaign());
     fixture.detectChanges();
 
-    expect(el.querySelector('.gm-screen-error-title')?.textContent?.trim()).toBe('Access Denied');
-    expect(el.querySelector('app-gm-panel-grid')).toBeFalsy();
+    expect(el.querySelector('.error__title')?.textContent?.trim()).toBe('Access Denied');
+    expect(el.querySelector('app-table-top')).toBeFalsy();
   });
 
   it('should show the screen for an admin even when not in gameMasterIds', () => {
@@ -153,7 +135,7 @@ describe('CampaignGmScreen', () => {
     httpTesting.expectOne(r => r.url.includes('/campaigns/1')).flush(buildCampaign());
     fixture.detectChanges();
 
-    expect(el.querySelector('app-gm-panel-grid')).toBeTruthy();
+    expect(el.querySelector('app-table-top')).toBeTruthy();
   });
 
   describe('keeping itself current', () => {
@@ -189,7 +171,7 @@ describe('CampaignGmScreen', () => {
       checkAgain().flush('no', { status, statusText: 'Refused' });
       fixture.detectChanges();
 
-      expect(el.querySelector('app-gm-board-controls app-save-problem')?.textContent).toContain(reason);
+      expect(el.querySelector('.top__messages app-save-problem')?.textContent).toContain(reason);
       expect(el.querySelector<HTMLTextAreaElement>('#gm-notes-textarea')?.value).toBe('typed');
       fixture.destroy();
       httpTesting.match(r => r.url.includes('/gm-notes')).forEach(request => request.flush(buildCampaign()));
@@ -215,12 +197,70 @@ describe('CampaignGmScreen', () => {
       expect(closeTab()).toBe(false);
     });
 
+    describe('with a change that could not be saved', () => {
+      const FAILED = { status: 500, statusText: 'Server Error' };
+      const question = () => el.querySelector('app-confirm-dialog')?.textContent;
+
+      function failFear(): void {
+        el.querySelector<HTMLButtonElement>('[aria-label="Gain a Fear"]')!.click();
+        httpTesting.expectOne(r => r.url.endsWith('/fear')).flush('no', FAILED);
+      }
+
+      beforeEach(() => {
+        openPage();
+        checkAgain().flush(buildCampaign());
+        httpTesting.expectOne(r => r.url.includes('/countdowns')).flush([
+          { id: 8, campaignId: 1, name: 'Ritual', type: 'STANDARD', loopBehavior: 'NONE', startingValue: 6, currentValue: 5, displayOrder: 0 },
+        ]);
+        fixture.detectChanges();
+      });
+
+      it('names Fear and countdowns in the one question, and keeps both when the GM stays', async () => {
+        failFear();
+        el.querySelector<HTMLButtonElement>('[aria-label="Tick Ritual down by 1"]')!.click();
+        httpTesting.expectOne(r => r.url.endsWith('/countdowns/8/value')).flush('no', FAILED);
+        const answer = component.canLeave();
+        fixture.detectChanges();
+
+        expect(question()).toContain('Fear 4; Countdown: Ritual');
+        expect(el.querySelectorAll('app-confirm-dialog')).toHaveLength(1);
+        component.onLeavingAnswered(false);
+        fixture.detectChanges();
+        expect(await answer).toBe(false);
+        expect(el.querySelector('.fear__value')?.textContent).toBe('4');
+        expect(el.querySelector('.chip__value')?.textContent).toBe('4');
+        expect(el.querySelector('[aria-label="Try again to save Fear"]')).toBeTruthy();
+        expect(el.querySelector('[aria-label="Try again. Ritual is not saved."]')).toBeTruthy();
+      });
+
+      it('goes on by itself once Fear is saved after all', async () => {
+        failFear();
+        fixture.detectChanges();
+        const answer = component.canLeave();
+        el.querySelector<HTMLButtonElement>('[aria-label="Try again to save Fear"]')!.click();
+        httpTesting.expectOne(r => r.url.endsWith('/fear')).flush(buildCampaign({ fear: 4 }));
+        fixture.detectChanges();
+
+        expect(await answer).toBe(true);
+      });
+
+      it('holds up closing the tab while a countdown is being saved', () => {
+        el.querySelector<HTMLButtonElement>('[aria-label="Tick Ritual down by 1"]')!.click();
+        const event = new Event('beforeunload', { cancelable: true });
+        window.dispatchEvent(event);
+
+        expect(event.defaultPrevented).toBe(true);
+        expect(component.canLeave()).toBe(true);
+      });
+    });
+
     it('does not check for a user who is not a game master', () => {
       setup();
       fixture.detectChanges();
       checkAgain().flush(buildCampaign());
+      fixture.detectChanges();
 
-      httpTesting.expectNone(r => r.url.endsWith('/campaigns/1'));
+      httpTesting.expectNone(() => true);
     });
 
     it('does nothing with a campaign that arrives after the GM left', () => {
@@ -436,6 +476,6 @@ describe('CampaignGmScreen', () => {
       .flush('Not Found', { status: 404, statusText: 'Not Found' });
     fixture.detectChanges();
 
-    expect(el.querySelector('.gm-screen-error-title')?.textContent?.trim()).toBe('Campaign Not Found');
+    expect(el.querySelector('.error__title')?.textContent?.trim()).toBe('Campaign Not Found');
   });
 });

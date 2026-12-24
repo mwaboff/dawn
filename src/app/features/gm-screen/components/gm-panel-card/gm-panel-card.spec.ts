@@ -1,11 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { Component } from '@angular/core';
 import { GmPanelCard } from './gm-panel-card';
 import { GmPanelDef } from '../../models/gm-panel.model';
-
-@Component({ selector: 'app-tool', template: '<span class="tool-marker">TOOL</span>' })
-class Tool {}
 
 const STATIC_PANEL: GmPanelDef = {
   id: 'conditions',
@@ -95,14 +91,5 @@ describe('GmPanelCard', () => {
     const moves = host.querySelectorAll<HTMLButtonElement>('.gm-panel__head-actions button');
     expect(moves[0].disabled).toBe(true);
     expect(moves[1].disabled).toBe(true);
-  });
-
-  it('renders a component body through an outlet', () => {
-    fixture.componentRef.setInput('panel', {
-      ...STATIC_PANEL,
-      body: { kind: 'component', component: Tool },
-    });
-    fixture.detectChanges();
-    expect(host.querySelector('.tool-marker')).not.toBeNull();
   });
 });

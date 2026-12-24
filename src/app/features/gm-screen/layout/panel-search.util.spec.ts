@@ -1,5 +1,4 @@
 import { describe, it, expect } from 'vitest';
-import { Component } from '@angular/core';
 import { GmContentBlock, GmPanelDef } from '../models/gm-panel.model';
 import { matchesFilter, panelSearchText } from './panel-search.util';
 
@@ -14,9 +13,6 @@ function staticPanel(blocks: readonly GmContentBlock[], keywords?: readonly stri
     keywords,
   };
 }
-
-@Component({ selector: 'app-noop', template: '' })
-class Noop {}
 
 describe('panelSearchText', () => {
   it('flattens every block variant plus title and keywords', () => {
@@ -54,19 +50,6 @@ describe('panelSearchText', () => {
   it('memoizes by panel identity', () => {
     const panel = staticPanel([{ kind: 'text', paragraphs: ['one'] }]);
     expect(panelSearchText(panel)).toBe(panelSearchText(panel));
-  });
-
-  it('indexes only the title and keywords for component panels', () => {
-    const panel: GmPanelDef = {
-      id: 'fear-counter',
-      title: 'Fear',
-      category: 'This Campaign',
-      colSpan: 1,
-      defaultOrder: -400,
-      body: { kind: 'component', component: Noop },
-      keywords: ['tracker'],
-    };
-    expect(panelSearchText(panel)).toBe('fear tracker');
   });
 });
 

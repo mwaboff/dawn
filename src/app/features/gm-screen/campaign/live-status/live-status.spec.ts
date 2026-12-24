@@ -2,6 +2,8 @@ import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { CampaignCountdowns } from '../campaign-countdowns.service';
+import { CampaignFights } from '../campaign-fights.service';
 import { CampaignLive, LiveConnection } from '../campaign-live.service';
 import { LiveStatus } from './live-status';
 
@@ -9,6 +11,8 @@ describe('LiveStatus', () => {
   let fixture: ComponentFixture<LiveStatus>;
   let element: HTMLElement;
   let live: ReturnType<typeof liveStub>;
+  const reloadCountdowns = vi.fn();
+  const reloadFights = vi.fn();
 
   function liveStub() {
     return {
@@ -29,7 +33,11 @@ describe('LiveStatus', () => {
   beforeEach(() => {
     vi.useFakeTimers();
     live = liveStub();
-    TestBed.configureTestingModule({ imports: [LiveStatus], providers: [{ provide: CampaignLive, useValue: live }] });
+    TestBed.configureTestingModule({ imports: [LiveStatus], providers: [
+      { provide: CampaignLive, useValue: live },
+      { provide: CampaignCountdowns, useValue: { reload: reloadCountdowns } },
+      { provide: CampaignFights, useValue: { reload: reloadFights } },
+    ] });
     fixture = TestBed.createComponent(LiveStatus);
     element = fixture.nativeElement;
     fixture.detectChanges();
@@ -39,17 +47,17 @@ describe('LiveStatus', () => {
 
   it('counts how long ago the last check was', () => {
     wait(3_000);
-    expect(age()).toBe('Updated 3 s ago');
+    expect(age()).toBe('Fear and party: 3 s ago');
 
     live.lastChecked.set(Date.now());
     fixture.detectChanges();
-    expect(age()).toBe('Updated 0 s ago');
+    expect(age()).toBe('Fear and party: 0 s ago');
   });
 
   it.each([[59_000, '59 s'], [60_000, '1 min'], [3_599_000, '59 min'], [7_200_000, '2 h']])('after %i ms says %s', (ms, text) => {
     wait(ms);
 
-    expect(age()).toBe(`Updated ${text} ago`);
+    expect(age()).toBe(`Fear and party: ${text} ago`);
   });
 
   it('says how old the numbers are when checks fail', () => {
@@ -72,6 +80,8 @@ describe('LiveStatus', () => {
     live.checkingNow.set(true);
     fixture.detectChanges();
     expect(live.checkNow).toHaveBeenCalledOnce();
+    expect(reloadCountdowns).toHaveBeenCalledOnce();
+    expect(reloadFights).toHaveBeenCalledOnce();
     expect(announced()).toBe('Checking');
     expect(button().disabled).toBe(false);
 

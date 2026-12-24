@@ -93,6 +93,11 @@ export class GmScreenContext {
     });
   }
 
+  /** What could not be saved, by name. Empty if nothing. */
+  failedText(): string {
+    return this.fearFailed() ? `Fear ${this.fear()}` : '';
+  }
+
   /** Drops a change that couldn't be saved and shows the server's Fear again. */
   dropFearChange(): void {
     const campaign = this.campaign();

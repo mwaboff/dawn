@@ -1,0 +1,17 @@
+<div class="tabs" role="tablist" aria-label="GM screen">
+  @for (tab of tabs(); track tab.id; let index = $index) {
+    <button
+      #tab
+      type="button"
+      role="tab"
+      class="tabs__tab"
+      [id]="'stage-tab-' + tab.id"
+      [attr.aria-controls]="'stage-panel-' + tab.id"
+      [attr.aria-selected]="tab.id === active()"
+      [attr.tabindex]="tab.id === active() ? 0 : -1"
+      (click)="active.set(tab.id)"
+      (keydown)="onKeydown($event, index)"
+    >{{ tab.label }}@if (marks()[tab.id]; as mark) {<span class="tabs__mark" [class.is-problem]="mark.isProblem">, {{ mark.text }}</span>}</button>
+  }
+</div>
+<p class="sr-only" role="status">{{ announcement() }}</p>

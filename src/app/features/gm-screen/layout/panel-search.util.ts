@@ -40,9 +40,7 @@ export function panelSearchText(panel: GmPanelDef): string {
   if (cached !== undefined) return cached;
 
   const parts: string[] = [panel.title, ...(panel.keywords ?? [])];
-  if (panel.body.kind === 'static') {
-    for (const block of panel.body.blocks) collectBlockText(block, parts);
-  }
+  for (const block of panel.body.blocks) collectBlockText(block, parts);
 
   const text = parts.join(' ').toLowerCase();
   searchTextCache.set(panel, text);
