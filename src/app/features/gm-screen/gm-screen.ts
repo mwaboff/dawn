@@ -1,16 +1,25 @@
-import { Component, ChangeDetectionStrategy } from '@angular/core';
+import { Component, ChangeDetectionStrategy, inject, viewChild } from '@angular/core';
+import { DiceRollerService } from '../../core/services/dice-roller.service';
 import { DiceRoller } from '../../shared/components/dice-roller/dice-roller';
-import { GmPanelGrid } from './components/gm-panel-grid/gm-panel-grid';
-import { STATIC_GM_PANELS } from './content/panel-registry';
+import { isLookUpKey } from './components/rules-reference/is-look-up-key';
+import { RulesReference } from './components/rules-reference/rules-reference';
 
+/** The public rules reference. "/" goes to its search box, as on the campaign's GM screen. */
 @Component({
   selector: 'app-gm-screen',
   templateUrl: './gm-screen.html',
   styleUrl: './gm-screen.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [GmPanelGrid, DiceRoller],
-  host: { class: 'gm-screen-shell' },
+  imports: [RulesReference, DiceRoller],
+  host: { '(document:keydown)': 'onKeydown($event)' },
 })
 export class GmScreen {
-  protected readonly staticPanels = STATIC_GM_PANELS;
+  protected readonly dice = inject(DiceRollerService);
+  private readonly rules = viewChild.required(RulesReference);
+
+  protected onKeydown(event: KeyboardEvent): void {
+    if (!isLookUpKey(event)) return;
+    event.preventDefault();
+    this.rules().focusSearch();
+  }
 }

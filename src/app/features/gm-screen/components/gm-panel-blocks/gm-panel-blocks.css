@@ -1,6 +1,44 @@
-/* Chrome lives in the global shared/styles/gm-panel.css. `display: contents` keeps the host
-   element out of the way so blocks are direct flex children of `.gm-panel__body` and inherit
-   its gap. */
+/* Chrome lives in the global shared/styles/gm-panel.css. */
 :host {
-  display: contents;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  max-width: 44rem;
+}
+
+:host,
+.block { gap: .85rem; }
+
+.block {
+  display: flex;
+  flex-direction: column;
+}
+
+/* The width is that of the nearest container, which is the topic. */
+@container (min-width: 860px) {
+  :host(.has-halves) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 2rem;
+    max-width: none;
+  }
+
+  :host(.has-halves) .block:not(.is-half) { grid-column: 1 / -1; }
+  /* So that the rows of both tables start at the same height. */
+  .is-half thead th { white-space: nowrap; }
+}
+
+:where(.block > *) { margin: 0; }
+
+.is-found {
+  outline: none;
+  background: rgba(230, 181, 109, .15);
+  border-left: 3px solid var(--color-accent-bright);
+  margin-left: -11px;
+  padding-left: 8px;
+}
+
+/* A row can't paint outside its table, which scrolls. Wins over the stripes of the table. */
+.gm-panel__table tbody tr.is-found {
+  border-left: none;
+  background: rgba(230, 181, 109, .2);
+  box-shadow: inset 3px 0 var(--color-accent-bright);
 }

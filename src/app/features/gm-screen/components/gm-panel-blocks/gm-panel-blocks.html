@@ -1,79 +1,89 @@
-@for (block of blocks(); track $index) {
-  @switch (block.kind) {
-    @case ('text') {
-      @for (paragraph of block.paragraphs; track $index) {
-        <p>{{ paragraph }}</p>
-      }
-    }
-    @case ('list') {
-      @if (block.ordered) {
-        <ol class="gm-panel__list">
-          @for (item of block.items; track $index) {
-            <li>{{ item }}</li>
+@for (block of blocks(); track $index; let b = $index) {
+  <div class="block" [class.is-half]="isHalf(block)" tabindex="-1" [attr.data-block]="b">
+    @switch (block.kind) {
+      @case ('text') {
+        @for (paragraph of block.paragraphs; track $index) {
+          @if (isHeading(paragraph)) {
+            <h3 class="gm-panel__section-heading" [appFoundRow]="isHighlighted(b, $index)">{{ paragraph }}</h3>
+          } @else {
+            <p [appFoundRow]="isHighlighted(b, $index)">{{ paragraph }}</p>
           }
-        </ol>
-      } @else {
-        <ul class="gm-panel__list">
-          @for (item of block.items; track $index) {
-            <li>{{ item }}</li>
-          }
-        </ul>
-      }
-    }
-    @case ('keyValue') {
-      <dl class="gm-panel__kv">
-        @for (entry of block.entries; track $index) {
-          <div class="gm-panel__kv-row">
-            <dt class="gm-panel__kv-key">{{ entry.key }}</dt>
-            <dd class="gm-panel__kv-value">{{ entry.value }}</dd>
-          </div>
         }
-      </dl>
-    }
-    @case ('table') {
-      <div class="gm-panel__table-wrap">
-        <table class="gm-panel__table" [class.gm-panel__table--dense]="block.dense">
-          <caption class="sr-only">GM reference table</caption>
-          <thead>
-            <tr>
-              @for (header of block.headers; track $index) {
-                <th scope="col">{{ header }}</th>
-              }
-            </tr>
-          </thead>
-          <tbody>
-            @for (row of block.rows; track $index) {
+      }
+      @case ('list') {
+        @if (block.ordered) {
+          <ol class="gm-panel__list">
+            @for (item of block.items; track $index) {
+              <li [appFoundRow]="isHighlighted(b, $index)">{{ item }}</li>
+            }
+          </ol>
+        } @else {
+          <ul class="gm-panel__list">
+            @for (item of block.items; track $index) {
+              <li [appFoundRow]="isHighlighted(b, $index)">{{ item }}</li>
+            }
+          </ul>
+        }
+      }
+      @case ('keyValue') {
+        <dl class="gm-panel__kv">
+          @for (entry of block.entries; track $index) {
+            <div class="gm-panel__kv-row" [appFoundRow]="isHighlighted(b, $index)">
+              <dt class="gm-panel__kv-key">{{ entry.key }}</dt>
+              <dd class="gm-panel__kv-value">{{ entry.value }}</dd>
+            </div>
+          }
+        </dl>
+      }
+      @case ('table') {
+        <div class="gm-panel__table-wrap">
+          <table class="gm-panel__table" [class.gm-panel__table--dense]="block.dense">
+            <thead>
               <tr>
-                @for (cell of row; track $index) {
-                  <td>{{ cell }}</td>
+                @for (header of block.headers; track $index) {
+                  <th scope="col">{{ header }}</th>
                 }
               </tr>
-            }
-          </tbody>
-        </table>
-      </div>
+            </thead>
+            <tbody>
+              @for (row of block.rows; track $index) {
+                <tr [appFoundRow]="isHighlighted(b, $index)">
+                  @for (cell of row; track $index) {
+                    @if ($first) {
+                      <th scope="row">{{ cell }}</th>
+                    } @else {
+                      <td>{{ breakable(cell) }}</td>
+                    }
+                  }
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+      @case ('steps') {
+        <ol class="gm-panel__steps">
+          @for (step of block.items; track $index) {
+            <li [appFoundRow]="isHighlighted(b, $index)">
+              <span class="gm-panel__step-label">{{ step.label }}</span>
+              @if (step.detail) {
+                <span class="gm-panel__step-detail">{{ step.detail }}</span>
+              }
+            </li>
+          }
+        </ol>
+      }
+      @case ('callout') {
+        <p
+          class="gm-panel__callout"
+          [class.gm-panel__callout--hope]="block.tone === 'hope'"
+          [class.gm-panel__callout--fear]="block.tone === 'fear'"
+          [class.gm-panel__callout--neutral]="block.tone === 'neutral'"
+          [appFoundRow]="isHighlighted(b, 0)"
+        >
+          {{ block.text }}
+        </p>
+      }
     }
-    @case ('steps') {
-      <ol class="gm-panel__steps">
-        @for (step of block.items; track $index) {
-          <li>
-            <span class="gm-panel__step-label">{{ step.label }}</span>
-            @if (step.detail) {
-              <span class="gm-panel__step-detail">{{ step.detail }}</span>
-            }
-          </li>
-        }
-      </ol>
-    }
-    @case ('callout') {
-      <p
-        class="gm-panel__callout"
-        [class.gm-panel__callout--hope]="block.tone === 'hope'"
-        [class.gm-panel__callout--fear]="block.tone === 'fear'"
-        [class.gm-panel__callout--neutral]="block.tone === 'neutral'"
-      >
-        {{ block.text }}
-      </p>
-    }
-  }
+  </div>
 }

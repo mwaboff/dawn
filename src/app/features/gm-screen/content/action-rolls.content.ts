@@ -5,7 +5,6 @@ export const ACTION_ROLL_PANELS: readonly GmPanelDef[] = [
     id: 'action-roll-results',
     title: 'Action Roll Results',
     category: 'Rolls & Resolution',
-    colSpan: 2,
     defaultOrder: 10,
     keywords: [
       'crit',
@@ -18,7 +17,6 @@ export const ACTION_ROLL_PANELS: readonly GmPanelDef[] = [
       'gm turn',
     ],
     body: {
-      kind: 'static',
       blocks: [
         {
           kind: 'callout',
@@ -44,12 +42,9 @@ export const ACTION_ROLL_PANELS: readonly GmPanelDef[] = [
     id: 'roll-result-examples',
     title: 'Roll Results in Play',
     category: 'Rolls & Resolution',
-    colSpan: 1,
     defaultOrder: 12,
-    defaultCollapsed: true,
     keywords: ['example', 'worked example', 'narrate', 'describe', 'inspiration', 'how it sounds'],
     body: {
-      kind: 'static',
       blocks: [
         {
           kind: 'keyValue',
@@ -83,11 +78,9 @@ export const ACTION_ROLL_PANELS: readonly GmPanelDef[] = [
     id: 'difficulty',
     title: 'Difficulty Ladder',
     category: 'Rolls & Resolution',
-    colSpan: 1,
     defaultOrder: 20,
     keywords: ['dc', 'target number', 'trait roll', 'very easy', 'nearly impossible'],
     body: {
-      kind: 'static',
       blocks: [
         {
           kind: 'table',
@@ -115,11 +108,9 @@ export const ACTION_ROLL_PANELS: readonly GmPanelDef[] = [
     id: 'range',
     title: 'Range',
     category: 'Rolls & Resolution',
-    colSpan: 1,
     defaultOrder: 30,
     keywords: ['melee', 'very close', 'close', 'far', 'very far', 'distance', 'movement', 'feet'],
     body: {
-      kind: 'static',
       blocks: [
         {
           kind: 'keyValue',
@@ -138,12 +129,9 @@ export const ACTION_ROLL_PANELS: readonly GmPanelDef[] = [
     id: 'advantage',
     title: 'Advantage & Disadvantage',
     category: 'Rolls & Resolution',
-    colSpan: 1,
     defaultOrder: 40,
-    defaultCollapsed: true,
     keywords: ['d6', 'advantage die', 'disadvantage die', 'stack', 'cancel', 'd20'],
     body: {
-      kind: 'static',
       blocks: [
         {
           kind: 'table',

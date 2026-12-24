@@ -13,6 +13,7 @@ describe('DiceRollerService', () => {
   });
 
   afterEach(() => {
+    vi.restoreAllMocks();
     localStorage.clear();
   });
 
@@ -456,6 +457,15 @@ describe('DiceRollerService', () => {
       const freshService = TestBed.inject(DiceRollerService);
 
       expect(freshService.theme()).toBe('tavern-scroll');
+    });
+
+    it('falls back to tavern-scroll if the browser blocks storage', () => {
+      vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+        throw new DOMException('Access is denied', 'SecurityError');
+      });
+      TestBed.resetTestingModule();
+
+      expect(TestBed.inject(DiceRollerService).theme()).toBe('tavern-scroll');
     });
 
     it('falls back to tavern-scroll for an unknown localStorage value', () => {

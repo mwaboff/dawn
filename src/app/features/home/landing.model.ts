@@ -120,7 +120,7 @@ export const LANDING_FEATURES: LandingFeature[] = [
   },
   {
     title: 'GM Screen',
-    description: 'Rolls, conditions, ranges and GM moves on panels you can drag into your own layout.',
+    description: 'Look up rolls, conditions, rests and GM moves in the middle of a session, and pin what you need most.',
     iconPaths: ['M3 5h7v14H3zM14 5h7v6h-7zM14 15h7v4h-7z'],
   },
   {
