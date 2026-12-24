@@ -126,9 +126,9 @@ export class StageTabs {
   }
 
   private onKeydownWhileReordering(event: KeyboardEvent): void {
-    // A dialog lies over the row, and answers its own Escape.
-    const isInDialog = (event.target as Element).closest?.('[aria-modal="true"]');
-    if (event.key !== 'Escape' || event.defaultPrevented || isInDialog) return;
+    // What lies over the row answers its own Escape: a dialog, or a character that has made the row inert.
+    const isCovered = (event.target as Element).closest?.('[aria-modal="true"]') || this.host.closest('[inert]');
+    if (event.key !== 'Escape' || event.defaultPrevented || isCovered) return;
     event.preventDefault();
     this.finishReordering();
   }

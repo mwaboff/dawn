@@ -157,6 +157,14 @@ describe('StageTabs', () => {
     expect(isReordering()).toBe(true);
   });
 
+  it('leaves Escape to what has made the row inert, such as an open character', async () => {
+    await click('Reorder tabs');
+    element.querySelector('app-stage-tabs')!.parentElement!.setAttribute('inert', '');
+
+    expect(press('Escape', document.body).defaultPrevented).toBe(false);
+    expect(isReordering()).toBe(true);
+  });
+
   it('cancels no other key, so that Enter, Space and Tab still work', async () => {
     expect(press('Enter', button('Reorder tabs')).defaultPrevented).toBe(false);
     await click('Reorder tabs');
