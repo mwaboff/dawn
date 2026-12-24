@@ -1,5 +1,6 @@
 import {
-  ChangeDetectionStrategy, Component, DestroyRef, ElementRef, Injector, afterNextRender, computed, effect, inject, input, output, signal, viewChild,
+  ChangeDetectionStrategy, Component, DestroyRef, ElementRef, Injector, afterNextRender, computed, effect, inject, input, output, signal, untracked,
+  viewChild,
 } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { LiveAnnouncer } from '@angular/cdk/a11y';
@@ -41,6 +42,8 @@ export class Bestiary {
   readonly inFight = input<ReadonlyMap<number, number>>(new Map());
   /** Leave it out where there is no budget. */
   readonly pointsLeftWith = input<PointsLeftWith>();
+  /** The list shows this tier from when it is known, until the GM chooses tiers. */
+  readonly startTier = input<number>();
 
   readonly picked = output<BestiaryPick>();
   /** What "Add" would add in the row that is pointed at or has focus; null when there is none. */
@@ -60,6 +63,7 @@ export class Bestiary {
   /** `filters` after a pause in typing, so the list is not redrawn and read out at every letter. */
   private readonly appliedFilters = signal(NO_FILTERS);
   private typingTimeout?: ReturnType<typeof setTimeout>;
+  private tiersChosen = false;
 
   private readonly entries = computed(() =>
     toBestiaryEntries(this.adversaries.hasValue() ? this.adversaries.value() : [], this.partySize()));
@@ -102,6 +106,15 @@ export class Bestiary {
 
   constructor() {
     effect(() => {
+      const tier = this.startTier();
+      if (tier === undefined || this.tiersChosen) return;
+      untracked(() => {
+        this.filters.update(filters => ({ ...filters, tiers: [tier] }));
+        this.applyFilters();
+      });
+    });
+
+    effect(() => {
       const preview = this.preview();
       if (!preview) this.pointedId.set(null);
       this.previewed.emit(preview);
@@ -125,6 +138,7 @@ export class Bestiary {
 
   onFiltersChange(filters: BestiaryFilters): void {
     const typing = filters.search !== '' && filters.search !== this.filters().search;
+    this.tiersChosen ||= filters.tiers !== this.filters().tiers;
     this.filters.set(filters);
     clearTimeout(this.typingTimeout);
     if (typing) this.typingTimeout = setTimeout(() => this.applyFilters(), TYPING_PAUSE_MS);

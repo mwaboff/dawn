@@ -1,5 +1,6 @@
 import { CampaignResponse } from '../../../../shared/models/campaign-api.model';
 import { EncounterResponse } from '../../../../shared/models/encounter-api.model';
+import { pointsText } from '../../../../shared/utils/encounter-points.utils';
 import { tierRangeLabel } from '../../../../shared/utils/encounter-tier.utils';
 import { ITEM_KIND_TITLES, OwnedCustomItem, ownedItemKey } from '../../models/custom-item.model';
 import { RosterPanelItem } from './roster-panel.model';
@@ -19,7 +20,7 @@ export function encounterToRosterItem(encounter: EncounterResponse): RosterPanel
     id: encounter.id,
     name: encounter.name,
     metaPrimary: tierRangeLabel(encounter),
-    metaSecondary: `${encounter.spentBattlePoints}/${encounter.suggestedBattlePoints} pts`,
+    metaSecondary: pointsText(encounter),
   };
 }
 

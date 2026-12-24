@@ -21,14 +21,8 @@
   .switch__button--beside { border-color: var(--color-accent); color: var(--color-accent-bright); }
 }
 
-.switch__button--fight { display: none; }
-
-.switch__left { display: block; font-family: var(--font-body); font-size: var(--text-xs); font-variant-numeric: lining-nums; color: var(--color-parchment); }
-.switch__left--over { color: var(--color-error-text-on-dark); }
-
 /* The width at which the page drops to one pane, see encounter-builder.css. */
 @media (max-width: 767px) {
   .switch { gap: 0; }
-  .switch__button { flex: 1; min-height: 3rem; padding-inline: var(--space-1); font-size: .8125rem; }
-  .switch__button--fight { display: block; }
+  .switch__button { flex: 1; min-height: 3rem; padding-inline: var(--space-1); font-size: var(--text-sm); }
 }

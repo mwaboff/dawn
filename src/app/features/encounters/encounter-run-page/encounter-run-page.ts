@@ -54,6 +54,7 @@ export class EncounterRunPage implements HoldsChanges {
 
   readonly encountersListPath = ENCOUNTERS_LIST_PATH;
   readonly newPath = ENCOUNTER_NEW_PATH;
+  readonly listPath = ENCOUNTERS_LIST_PATH;
   readonly editPath = encounterEditPath;
 
   private readonly switcher = viewChild(EncounterSwitcher);

@@ -42,9 +42,18 @@
   .filters__range { height: 2.75rem; }
 }
 
+.filters__line { display: contents; }
+
 /* In a narrow list the types follow the range on the same lines, so that all of them show in little height. */
 .filters__types { display: contents; }
 .filters__types .filters__title { display: none; }
+
+/* On a phone each row scrolls sideways, so that the filters take two lines and the list gets the room. */
+@media (max-width: 767px) {
+  .filters__line,
+  .filters__types { display: flex; flex-basis: 100%; flex-wrap: nowrap; gap: var(--space-3); min-width: 0; padding: 3px; margin: -3px; overflow-x: auto; scrollbar-width: none; }
+  .filters__line > *, .filters__line .filters__group { flex: none; flex-wrap: nowrap; }
+}
 
 @container bestiary (min-width: 30rem) {
   .filters__title { min-width: 2.25rem; }

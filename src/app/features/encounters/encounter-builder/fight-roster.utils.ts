@@ -14,6 +14,20 @@ export function typeOf(copy: FightCopy): AdversaryTypeKey | undefined {
   return copy.adversary.adversaryType as AdversaryTypeKey | undefined;
 }
 
+/** The first one from below the party's tier. One the user may not see has no tier to compare. */
+export function firstBelow(roster: Roster, tier: number): FightCopy | undefined {
+  return inFight(roster).find(copy => (tierOf(copy) ?? tier) < tier);
+}
+
+export function highestTier(roster: Roster): number | undefined {
+  const tiers = inFight(roster).map(tierOf).filter(tier => tier !== undefined);
+  return tiers.length ? Math.max(...tiers) : undefined;
+}
+
+function tierOf(copy: FightCopy): number | undefined {
+  return copy.tierOverride ?? copy.adversary.tier;
+}
+
 /** A name or a changed tier: something the GM would have to do again if this copy were lost. */
 export function isPersonal(copy: FightCopy): boolean {
   return !!copy.label || copy.tierOverride !== undefined;

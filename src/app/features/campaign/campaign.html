@@ -160,6 +160,24 @@
     @if (canManage()) {
       <div class="campaign-divider">
         <div class="campaign-divider-line"></div>
+        <span class="campaign-divider-label">Encounters</span>
+        <div class="campaign-divider-line"></div>
+      </div>
+
+      <div class="campaign-section">
+        <app-campaign-encounters [campaign]="c" />
+      </div>
+
+      @if (!c.isEnded) {
+        <div class="campaign-action-row">
+          <a class="campaign-action-btn" [routerLink]="newEncounterPath" [queryParams]="{ campaign: c.id }">
+            New Encounter
+          </a>
+        </div>
+      }
+
+      <div class="campaign-divider">
+        <div class="campaign-divider-line"></div>
         <span class="campaign-divider-label">Invite</span>
         <div class="campaign-divider-line"></div>
       </div>

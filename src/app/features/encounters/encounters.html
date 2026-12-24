@@ -10,6 +10,10 @@
     </div>
   </header>
 
+  @if (starts.problem()) {
+    <app-save-problem class="encounters-start-problem" [message]="starts.problem()" />
+  }
+
   @if (deleteError()) {
     <p class="encounters-delete-error" role="alert">Couldn't delete this encounter — try again.</p>
   }
@@ -18,7 +22,7 @@
     <p class="encounters-delete-error" role="alert">Couldn't discard this run — try again.</p>
   }
 
-  @if (!activeRunsLoading() && activeRunEntries().length > 0) {
+  @if (activeRunEntries().length > 0) {
     <section class="active-runs" aria-labelledby="active-runs-heading">
       <span id="active-runs-heading" class="active-runs-eyebrow">In Progress</span>
       <ol class="active-runs-list">
@@ -34,7 +38,12 @@
               </div>
             </div>
             <div class="active-runs-actions">
-              <button type="button" class="btn btn--primary btn--sm" (click)="onResume(entry.run)">Resume</button>
+              <button
+                type="button"
+                class="btn btn--primary btn--sm"
+                [attr.aria-label]="'Open fight: ' + entry.encounterName"
+                (click)="onOpen(entry.run)"
+              >Open fight</button>
               <button
                 type="button"
                 class="btn btn--danger-ghost btn--sm"
@@ -68,29 +77,30 @@
     } @else {
       <ol class="roster-list">
         @for (encounter of encounters(); track encounter.id) {
+          @let fight = fightOf(encounter);
           <li class="roster-entry">
             <div class="roster-info">
               <div class="roster-name-row">
                 <a
-                  [routerLink]="runPath(encounter.id)"
+                  [routerLink]="editPath(encounter.id)"
                   class="roster-character-name roster-entry-link"
-                  [attr.aria-label]="'Run ' + encounter.name"
+                  [attr.aria-label]="'Open ' + encounter.name"
                 >{{ encounter.name }}</a>
               </div>
               <p class="roster-class">
                 {{ getTierRangeLabel(encounter) }}
                 <span class="roster-class-sep" aria-hidden="true"> · </span>
-                <span [class.encounters-points--over]="isOverBudget(encounter)">
-                  {{ encounter.spentBattlePoints }}/{{ encounter.suggestedBattlePoints }} pts
-                </span>
+                <span [class.encounters-points--over]="isOverBudget(encounter)">{{ pointsOf(encounter) }}</span>
               </p>
             </div>
             <button
               type="button"
-              class="encounters-edit-btn"
-              [attr.aria-label]="'Edit ' + encounter.name"
-              (click)="onEdit(encounter.id)"
-            >Edit</button>
+              class="encounters-start-btn"
+              [disabled]="!fight.run && encounter.adversaries.length === 0"
+              [attr.aria-disabled]="starts.startingId() !== null"
+              [attr.aria-label]="fight.label + ': ' + encounter.name"
+              (click)="starts.press(encounter, fight)"
+            >{{ starts.startingId() === encounter.id ? 'Starting…' : fight.label }}</button>
             <button
               type="button"
               class="encounters-copy-btn"

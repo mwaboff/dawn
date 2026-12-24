@@ -8,11 +8,17 @@ import { EncounterService } from '../../shared/services/encounter.service';
 import { EncounterRunService } from '../../shared/services/encounter-run.service';
 import { EncounterResponse } from '../../shared/models/encounter-api.model';
 import { EncounterRunResponse } from '../../shared/models/encounter-run-api.model';
+import { pointsText } from '../../shared/utils/encounter-points.utils';
 import { tierRangeLabel } from '../../shared/utils/encounter-tier.utils';
 import { fightName } from '../../shared/utils/fight-name.utils';
 import { ConfirmDialog } from '../../shared/components/confirm-dialog/confirm-dialog';
 import { InlineDeleteConfirm } from '../../shared/components/inline-delete-confirm/inline-delete-confirm';
-import { ENCOUNTER_NEW_PATH, encounterEditPath, encounterRunPath } from './encounter-routes';
+import { SaveProblem } from '../../shared/components/save-problem/save-problem';
+import { EncounterFight, encounterFight } from './encounter-fight';
+import { ENCOUNTER_NEW_PATH, encounterEditPath } from './encounter-routes';
+import { FightLauncher } from './fight-launcher.service';
+import { FightList } from '../../shared/components/encounter-switcher/fight-list';
+import { ListFightStarts } from './list-fight-starts.service';
 
 /** One in-progress fight paired with the saved encounter it was started from, for display. */
 export interface ActiveRunEntry {
@@ -29,7 +35,8 @@ export interface ActiveRunEntry {
   selector: 'app-encounters',
   templateUrl: './encounters.html',
   styleUrl: './encounters.css',
-  imports: [RouterLink, ConfirmDialog, InlineDeleteConfirm],
+  imports: [RouterLink, ConfirmDialog, InlineDeleteConfirm, SaveProblem],
+  providers: [FightList, ListFightStarts],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class Encounters implements OnInit {
@@ -37,6 +44,9 @@ export class Encounters implements OnInit {
   private readonly authService = inject(AuthService);
   private readonly encounterService = inject(EncounterService);
   private readonly encounterRunService = inject(EncounterRunService);
+  readonly starts = inject(ListFightStarts);
+  private readonly fights = inject(FightList);
+  private readonly launcher = inject(FightLauncher);
   private readonly destroyRef = inject(DestroyRef);
 
   readonly newEncounterPath = ENCOUNTER_NEW_PATH;
@@ -54,8 +64,7 @@ export class Encounters implements OnInit {
   readonly deleteError = signal(false);
   private deleteErrorTimeout?: ReturnType<typeof setTimeout>;
 
-  readonly activeRuns = signal<EncounterRunResponse[]>([]);
-  readonly activeRunsLoading = signal(true);
+  readonly activeRuns = this.fights.inProgress;
   readonly activeRunEntries = computed<ActiveRunEntry[]>(() =>
     this.activeRuns().map(run => ({ run, encounterName: fightName(run) })),
   );
@@ -74,7 +83,7 @@ export class Encounters implements OnInit {
 
   ngOnInit(): void {
     this.load();
-    this.loadActiveRuns();
+    this.fights.reload();
   }
 
   /**
@@ -88,27 +97,29 @@ export class Encounters implements OnInit {
     return tierRangeLabel(encounter);
   }
 
+  /** Without a number of players there is no budget to be over. */
   isOverBudget(encounter: EncounterResponse): boolean {
-    return encounter.spentBattlePoints > encounter.suggestedBattlePoints;
+    return encounter.partySize != null && encounter.spentBattlePoints > encounter.suggestedBattlePoints;
+  }
+
+  fightOf({ id, campaignId }: EncounterResponse): EncounterFight {
+    return encounterFight(id, campaignId, this.fights.all());
+  }
+
+  pointsOf(encounter: EncounterResponse): string {
+    return pointsText(encounter);
   }
 
   onCreate(): void {
     this.router.navigate([this.newEncounterPath]);
   }
 
-  onEdit(id: number): void {
-    this.router.navigate([encounterEditPath(id)]);
+  editPath(id: number): string {
+    return encounterEditPath(id);
   }
 
-  /** The card's own primary action -- bound to a real `routerLink` in the template (see
-   * `.roster-entry-link`), not a `(click)` handler, so the whole row is a valid, keyboard-operable
-   * anchor rather than a `(click)` on a non-interactive element. */
-  runPath(id: number): string {
-    return encounterRunPath(id);
-  }
-
-  onResume(run: EncounterRunResponse): void {
-    this.router.navigate([encounterRunPath(run.encounterId)], { queryParams: { fight: run.id } });
+  onOpen(run: EncounterRunResponse): void {
+    this.launcher.open(run);
   }
 
   onCopy(id: number): void {
@@ -185,7 +196,7 @@ export class Encounters implements OnInit {
     // successful discard from a failed one.
     this.encounterRunService.deleteRun(runId).subscribe({
       next: () => {
-        this.activeRuns.update(list => list.filter(r => r.id !== runId));
+        this.fights.remove(runId);
         this.resetDiscardState();
       },
       error: () => {
@@ -200,18 +211,6 @@ export class Encounters implements OnInit {
   private resetDiscardState(): void {
     this.pendingDiscardId.set(null);
     this.discardingId.set(null);
-  }
-
-  private loadActiveRuns(): void {
-    this.encounterRunService
-      .getRuns({ status: 'ACTIVE' })
-      .pipe(catchError(() => of(null)))
-      .subscribe(runs => {
-        if (runs) {
-          this.activeRuns.set(runs);
-        }
-        this.activeRunsLoading.set(false);
-      });
   }
 
   private load(): void {

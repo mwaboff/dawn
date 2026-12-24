@@ -1,0 +1,8 @@
+:host { display: block; padding-block: var(--space-4) var(--space-6); }
+
+.start__note { margin: 0 0 var(--space-3); font-size: var(--text-sm); line-height: 1.4; color: var(--color-parchment-a70); }
+.start__problem { margin-bottom: var(--space-3); }
+
+.start__button { display: flex; align-items: center; justify-content: center; gap: var(--space-3); width: 100%; min-height: 2.875rem; }
+.start__button[aria-disabled='true'] { opacity: .7; cursor: progress; }
+.start__button:disabled { opacity: .5; cursor: not-allowed; }

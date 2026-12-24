@@ -11,6 +11,28 @@
   />
   <span class="settings__note">Base {{ base() }}</span>
 </div>
+@if (lacksPartySize()) {
+  <p class="settings__warning">No number of players is saved yet. These numbers are for {{ partySize() }}; Save keeps it.</p>
+}
+
+<div class="settings__line">
+  <span class="settings__label" aria-hidden="true">Tier</span>
+  <div class="flow-segmented" role="group" aria-label="Party’s tier">
+    @for (option of tiers; track option) {
+      <button
+        type="button"
+        class="flow-segmented__choice settings__choice"
+        [class.flow-segmented__choice--active]="tier() === option"
+        [attr.aria-label]="'Tier ' + option"
+        [attr.aria-pressed]="tier() === option"
+        (click)="tierChosen.emit(option)"
+      >{{ option }}</button>
+    }
+  </div>
+</div>
+@if (asksTier()) {
+  <p class="settings__warning">Choose the party’s tier, to count adversaries from below it.</p>
+}
 
 <div class="settings__line">
   <span class="settings__label" aria-hidden="true">Difficulty</span>
@@ -29,15 +51,8 @@
 
 <div class="settings__line">
   <span class="settings__label">Damage</span>
-  <button type="button" class="settings__toggle" [attr.aria-pressed]="!!adjustments().bonusDamage" (click)="toggled.emit('bonusDamage')">
+  <button type="button" class="settings__toggle" [attr.aria-pressed]="!!adjustments().bonusDamage" (click)="bonusDamageToggled.emit()">
     1d4 more on every hit
-  </button>
-</div>
-
-<div class="settings__line">
-  <span class="settings__label">Tier</span>
-  <button type="button" class="settings__toggle" [attr.aria-pressed]="!!adjustments().lowerTier" (click)="toggled.emit('lowerTier')">
-    One is from a lower tier
   </button>
 </div>
 
