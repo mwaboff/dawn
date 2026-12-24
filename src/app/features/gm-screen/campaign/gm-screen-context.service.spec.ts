@@ -3,6 +3,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, TestRequest, provideHttpClientTesting } from '@angular/common/http/testing';
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 
+import { AuthService } from '../../../core/services/auth.service';
 import { CampaignResponse } from '../../../shared/models/campaign-api.model';
 import { GmScreenContext } from './gm-screen-context.service';
 
@@ -47,6 +48,35 @@ describe('GmScreenContext', () => {
 
     expect(context.campaignId()).toBe(7);
     expect(context.fear()).toBe(3);
+  });
+
+  function signIn(id: number): void {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    (TestBed.inject(AuthService) as any)['currentUser'].set({ id });
+  }
+
+  it('does not send a change that waits under another login', () => {
+    signIn(1);
+    context.setCampaign(campaign());
+    context.setFear(4);
+    const first = httpMock.expectOne(request => request.method === 'PATCH');
+    context.setFear(5);
+
+    signIn(2);
+    first.flush(campaign({ fear: 4 }));
+
+    httpMock.expectNone(request => request.method === 'PATCH');
+    expect(context.fearFailed()).toBe(true);
+  });
+
+  it('sends nothing when a page saves once more after someone else signed in', () => {
+    signIn(1);
+    context.setCampaign(campaign());
+
+    signIn(2);
+    context.setFear(5);
+
+    httpMock.expectNone(request => request.method === 'PATCH');
   });
 
   it('shows another GM’s Fear when an answer brings it', () => {

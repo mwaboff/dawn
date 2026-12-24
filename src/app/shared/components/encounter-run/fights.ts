@@ -37,9 +37,9 @@ export class Fights {
 
   /** Without a signed-in user this is an empty fight, never one that is kept for the user before. */
   get(runId: number): FightState {
-    if (!this.authService.user()) return new FightState(runId, this.runService);
+    if (!this.authService.user()) return this.newFight(runId);
 
-    const fight = this.fights.get(runId) ?? new FightState(runId, this.runService);
+    const fight = this.fights.get(runId) ?? this.newFight(runId);
     this.fights.set(runId, fight);
     return fight;
   }
@@ -55,6 +55,11 @@ export class Fights {
    */
   giveUpFailedChanges(): void {
     this.all().forEach(fight => fight.giveUpFailedChanges());
+  }
+
+  private newFight(runId: number): FightState {
+    const userId = this.authService.user()?.id;
+    return new FightState(runId, this.runService, () => this.authService.user()?.id === userId);
   }
 
   private forgetAll(): void {

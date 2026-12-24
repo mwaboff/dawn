@@ -4,6 +4,7 @@ import { EnvironmentInjector, createEnvironmentInjector } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+import { AuthService } from '../../../core/services/auth.service';
 import { CampaignResponse } from '../../../shared/models/campaign-api.model';
 import { CountdownResponse } from '../../../shared/models/countdown-api.model';
 import { CampaignCountdowns } from './campaign-countdowns.service';
@@ -58,6 +59,20 @@ describe('CampaignCountdowns', () => {
       expect(last.request.body).toEqual({ currentValue: 5 });
       last.flush(countdown({ currentValue: 5 }));
       expect(values()).toEqual([5]);
+    });
+
+    it('does not send a value that waits under another login', () => {
+      load(countdown());
+      tracker.setValue(1, 7);
+      const first = valueOf(1);
+      tracker.setValue(1, 6);
+
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      (TestBed.inject(AuthService) as any)['currentUser'].set({ id: 2 });
+      first.flush(countdown({ currentValue: 7 }));
+
+      httpMock.expectNone(`${BASE_URL}/1/value`);
+      expect(tracker.failures().get(1)).toBe('save');
     });
 
     it('does not make one countdown wait for another', () => {

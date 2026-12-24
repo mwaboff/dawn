@@ -284,7 +284,7 @@ describe('CampaignGmScreen', () => {
 
         expect(component.canLeave()).toBe(true);
         fixture.destroy();
-        httpTesting.expectOne(r => r.url.includes('/gm-notes')).flush('no', { status: 401, statusText: 'Unauthorized' });
+        httpTesting.expectNone(r => r.url.includes('/gm-notes'));
 
         signIn();
         fixture = TestBed.createComponent(CampaignGmScreen);

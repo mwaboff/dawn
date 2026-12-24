@@ -1,4 +1,5 @@
-import { EMPTY, Observable, Observer, Subject, TimeoutError, catchError, concatMap, defer, tap, timeout } from 'rxjs';
+import { HttpErrorResponse } from '@angular/common/http';
+import { EMPTY, Observable, Observer, Subject, TimeoutError, catchError, concatMap, defer, tap, throwError, timeout } from 'rxjs';
 
 /** Long enough for a slow connection. A request this small that takes longer is most likely lost. */
 export const ANSWER_TIMEOUT_MS = 10_000;
@@ -23,8 +24,13 @@ export class SaveQueue {
   /**
    * @param recover runs after a failed press or a missing answer, before the next request goes out.
    *   It must not fail or wait forever, because the queue waits for it.
+   * @param isSameUser tells whether the user this queue belongs to is still the one signed in. If not,
+   *   a request isn't sent, but fails as if the server had answered 401. Presses don't use this.
    */
-  constructor(private readonly recover: () => Observable<unknown>) {
+  constructor(
+    private readonly recover: () => Observable<unknown>,
+    private readonly isSameUser: () => boolean = () => true,
+  ) {
     // Never cut short: what is waiting when the user leaves the page still has to be sent. The
     // queue holds nothing but its own subject, so it goes when the page does.
     this.turns.pipe(concatMap(turn => turn)).subscribe();
@@ -33,7 +39,7 @@ export class SaveQueue {
   /** For a change that stands on its own, such as a value the user set. */
   add<T>(request$: Observable<T>): Observable<T> {
     return new Observable(caller => {
-      this.turns.next(request$.pipe(
+      this.turns.next(defer(() => (this.isSameUser() ? request$ : throwError(signedOut))).pipe(
         timeout({ first: ANSWER_TIMEOUT_MS }),
         tap(caller),
         catchError((error: unknown) => (error instanceof TimeoutError ? this.recover() : EMPTY)),
@@ -110,4 +116,8 @@ export class SaveQueue {
       )));
     });
   }
+}
+
+function signedOut(): HttpErrorResponse {
+  return new HttpErrorResponse({ status: 401 });
 }
