@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, linkedSignal, output } from '@angular/core';
 
 import { CampaignCountdowns } from '../../../campaign-countdowns.service';
 
@@ -16,6 +16,8 @@ export class CountdownNews {
   readonly lastSeen = output<number>();
 
   readonly latest = computed(() => this.tracker.notices().at(0));
+  /** A long text is cut off until the GM presses it. */
+  readonly isExpanded = linkedSignal({ source: this.latest, computation: () => false });
   readonly others = computed(() => this.tracker.notices().length - 1);
 
   onSeen(id: number): void {

@@ -146,6 +146,25 @@ describe('EncounterBuilderPanel', () => {
     expect(fights.inProgress()).toEqual([]);
   });
 
+  it('tells the page when a mark in the fight on screen is not saved, and when it is gone', () => {
+    setUp();
+    flushList([encounter()], [run()]);
+    const adversary = { id: 50, label: 'Grub', tokens: 0, displayOrder: 0 } as EncounterRunResponse['adversaries'][number];
+    httpMock.expectOne(runUrl(42)).flush(run({ adversaries: [adversary] }));
+    fixture.detectChanges();
+    const fights = TestBed.inject(CampaignFights);
+    const fight = fixture.debugElement.query(By.directive(EncounterRunView)).componentInstance.fight();
+
+    fight.change(50, () => ({ tokens: 2 }));
+    httpMock.expectOne(r => r.url.includes('/adversaries/50')).flush('no', { status: 500, statusText: 'Server Error' });
+    fixture.detectChanges();
+    expect(fights.hasFailedMarks()).toBe(true);
+
+    fight.giveUpFailedChanges();
+    fixture.detectChanges();
+    expect(fights.hasFailedMarks()).toBe(false);
+  });
+
   it('issues no requests when the campaign id is not yet known', () => {
     setUp(false);
     httpMock.expectNone(ENCOUNTERS_URL);

@@ -26,6 +26,7 @@ describe('CountdownBar', () => {
   let element: HTMLElement;
   let httpMock: HttpTestingController;
   let resize: (width: number) => void;
+  let chipWidth: number;
 
   async function setUp(count: number): Promise<void> {
     TestBed.inject(GmScreenContext).setCampaign({ id: 7, fear: 0 } as CampaignResponse);
@@ -41,7 +42,7 @@ describe('CountdownBar', () => {
   const title = () => popover()?.querySelector('h2')?.textContent?.trim();
   const button = (label: string, root: ParentNode = element) =>
     Array.from(root.querySelectorAll('button')).find(each => (each.ariaLabel ?? each.textContent?.trim()) === label || each.textContent?.trim() === label)!;
-  const names = (root: ParentNode = element) => Array.from(root.querySelectorAll('.chip__name'), name => name.textContent);
+  const names = (root: ParentNode = element) => Array.from(root.querySelectorAll('app-countdown-chip:not(.is-left-out) .chip__name'), name => name.textContent);
   const values = () => Array.from(element.querySelectorAll('.chip__value'), value => value.textContent);
   async function press(target: HTMLElement): Promise<void> {
     target.focus();
@@ -54,6 +55,10 @@ describe('CountdownBar', () => {
   }
 
   beforeEach(() => {
+    chipWidth = 150;
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      return new DOMRect(0, 0, this.localName === 'app-countdown-chip' ? chipWidth : 0, 0);
+    });
     vi.stubGlobal('ResizeObserver', class {
       constructor(callback: (entries: { contentRect: { width: number } }[]) => void) {
         resize = width => callback([{ contentRect: { width } }]);
@@ -77,6 +82,21 @@ describe('CountdownBar', () => {
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
     httpMock.verify();
+  });
+
+  it('says that it is loading, not that there are none', async () => {
+    TestBed.inject(GmScreenContext).setCampaign({ id: 7, fear: 0 } as CampaignResponse);
+    fixture = TestBed.createComponent(CountdownBar);
+    element = fixture.nativeElement;
+    fixture.autoDetectChanges();
+    const add = () => element.querySelector('.countdowns__add')?.textContent?.trim();
+    expect(element.textContent).toContain('Loading countdowns');
+    expect(add()).toBe('+ Add');
+
+    httpMock.expectOne(LIST_URL).flush([]);
+    await fixture.whenStable();
+    expect(element.textContent).not.toContain('Loading');
+    expect(add()).toBe('Add countdown');
   });
 
   it('ticks with one click, and counts quick ones', async () => {
@@ -171,6 +191,27 @@ describe('CountdownBar', () => {
       expect(button('6 more')).toBeTruthy();
     });
 
+    it('fits more of them when their names are short', async () => {
+      chipWidth = 105;
+      TestBed.inject(CampaignCountdowns).countdowns.update(all => [...all]);
+      await fixture.whenStable();
+
+      expect(names()).toHaveLength(3);
+      expect(button('7 more')).toBeTruthy();
+    });
+
+    it('opens the list with one click after another GM deleted the countdown in the window', async () => {
+      await press(button('8 more'));
+      await press(button('Countdown 9, 5 left', popover()!));
+      TestBed.inject(CampaignCountdowns).reload();
+      httpMock.expectOne(LIST_URL).flush(Array.from({ length: 8 }, (_, index) => countdown(index + 1)));
+      await fixture.whenStable();
+      expect(popover()).toBeNull();
+
+      await press(button('6 more'));
+      expect(title()).toBe('Countdowns');
+    });
+
     it('shows all of them in the window, and ticks there', async () => {
       await press(button('8 more'));
       expect(title()).toBe('Countdowns');
@@ -220,6 +261,26 @@ describe('CountdownBar', () => {
 
       await press(button('Countdown 1, 5 left'));
       expect(popover()).toBeNull();
+    });
+
+    /** As a mouse does it: the click beside the window and the one on the chip come before the page is drawn. */
+    const pressOther = () => press(button('Countdown 2, 5 left'));
+
+    it('asks nothing about the next countdown that was asked about this one', async () => {
+      await press(popover()!.querySelector<HTMLElement>('[aria-label="Delete Countdown 1"]')!);
+      await pressOther();
+
+      expect(title()).toBe('Countdown 2');
+      expect(button('Yes', popover()!)).toBeUndefined();
+      expect(popover()!.querySelector('[aria-label="Delete Countdown 2"]')).toBeTruthy();
+    });
+
+    it('moves the keyboard into the next window, and back to the next chip', async () => {
+      await pressOther();
+      expect(document.activeElement).toBe(button('Tick 1', popover()!));
+
+      await escape();
+      expect(document.activeElement).toBe(button('Countdown 2, 5 left'));
     });
 
     it('edits it and comes back to it', async () => {

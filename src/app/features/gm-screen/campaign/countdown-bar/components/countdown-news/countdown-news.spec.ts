@@ -17,10 +17,10 @@ describe('CountdownNews', () => {
     notices.set(all);
     fixture.detectChanges();
   }
-  const read = () => element.querySelector('[role="status"]')?.textContent;
+  const read = () => element.querySelector('[role="status"]')?.textContent?.trim();
   const others = () => element.querySelector('.news__others')?.textContent;
   function ok(): void {
-    element.querySelector('button')!.click();
+    element.querySelector<HTMLButtonElement>('.news__ok')!.click();
     fixture.detectChanges();
   }
 
@@ -48,6 +48,18 @@ describe('CountdownNews', () => {
     ok();
     expect(read()).toBe('');
     expect(lastSeen).toHaveBeenCalledExactlyOnceWith(3);
+  });
+
+  it('shows the whole of a long text when it is pressed, and the next one short again', () => {
+    show(notice(4, 'Fog reached 0. '.repeat(40)), notice(3, 'Ritual reached 0.'));
+    const text = () => element.querySelector<HTMLButtonElement>('.news__text')!;
+    expect(text().getAttribute('aria-expanded')).toBe('false');
+
+    text().click();
+    fixture.detectChanges();
+    expect(text().getAttribute('aria-expanded')).toBe('true');
+    ok();
+    expect(text().getAttribute('aria-expanded')).toBe('false');
   });
 
   it('loses none when several reach zero', () => {

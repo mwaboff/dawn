@@ -1,7 +1,7 @@
-import { ChangeDetectionStrategy, Component, ElementRef, input, model, viewChildren } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, computed, input, model, viewChildren } from '@angular/core';
 
 import { isRovingTabKey, nextRovingTabIndex } from '../../../../../shared/utils/roving-tabindex.utils';
-import { StageTab, StageTabId } from '../stage-tab.model';
+import { StageTab, StageTabId, StageTabMarks } from '../stage-tab.model';
 
 /** The row of tabs. The arrow keys, Home and End move along it, Enter and Space open a tab. */
 @Component({
@@ -13,7 +13,15 @@ import { StageTab, StageTabId } from '../stage-tab.model';
 export class StageTabs {
   readonly tabs = input.required<readonly StageTab[]>();
   readonly active = model.required<StageTabId>();
-  readonly fightsInProgress = input(0);
+  readonly marks = input<StageTabMarks>({});
+
+  /** What went wrong in a tab out of sight, where a screen reader hears nothing of it. */
+  readonly announcement = computed(() =>
+    this.tabs()
+      .filter(({ id }) => id !== this.active() && this.marks()[id]?.isProblem)
+      .map(({ id, label }) => `${label}, ${this.marks()[id]?.text}`)
+      .join('. '),
+  );
 
   private readonly buttons = viewChildren<ElementRef<HTMLButtonElement>>('tab');
 

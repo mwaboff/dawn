@@ -13,13 +13,30 @@
   overflow-x: clip;
 }
 
-/* `chips-that-fit.ts` counts on 150px for a chip, and on the widths of the two buttons below. A short
-   name takes less, and a long one what is left. */
+/* A short name takes less than 150px, and a long one shares what is left. */
 .countdowns__chip {
   --chip-name-max: 13.5rem;
   flex: 1 1 150px;
   max-width: max-content;
 }
+
+.countdowns__chip.is-left-out { display: none; }
+
+/* The least that each chip needs. */
+:host(.is-measuring) .countdowns__chip {
+  display: flex;
+  flex: none;
+  width: max-content;
+  max-width: 150px;
+}
+
+.countdowns__loading {
+  font-size: var(--text-sm);
+  color: var(--color-parchment-a70);
+  white-space: nowrap;
+}
+
+/* The widths of the next two are also in `chips-that-fit.ts`. */
 
 .countdowns__more {
   flex: none;

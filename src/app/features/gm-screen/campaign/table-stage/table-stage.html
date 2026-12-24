@@ -1,12 +1,12 @@
-<app-stage-tabs [tabs]="tabs" [(active)]="active" [fightsInProgress]="fightsInProgress().length" />
+<app-stage-tabs [tabs]="tabs" [(active)]="active" [marks]="marks()" />
 
 <!-- Not in the order of the tabs: moving a panel on the page would lose its scroll place. -->
 <div class="stage__panels">
-  <section id="stage-panel-notes" class="stage__panel" role="tabpanel" aria-labelledby="stage-tab-notes" [class.is-closed]="active() !== 'notes'">
+  <section id="stage-panel-notes" class="stage__panel" role="tabpanel" aria-labelledby="stage-tab-notes" [class.is-closed]="active() !== 'notes'" [attr.inert]="active() === 'notes' ? null : ''">
     <app-gm-notes-panel />
   </section>
 
-  <section id="stage-panel-fight" class="stage__panel" role="tabpanel" aria-labelledby="stage-tab-fight" [class.is-closed]="active() !== 'fight'">
+  <section id="stage-panel-fight" class="stage__panel" role="tabpanel" aria-labelledby="stage-tab-fight" [class.is-closed]="active() !== 'fight'" [attr.inert]="active() === 'fight' ? null : ''">
     @if (opened().has('fight')) {
       <app-encounter-builder-panel />
     }

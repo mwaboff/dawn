@@ -1,8 +1,12 @@
 <!-- Always on the page, because a screen reader only reads out what changes in it. -->
-<p class="news__text" role="status" [title]="latest()?.text ?? ''">{{ latest()?.text }}</p>
+<div class="news__message" role="status">
+  @if (latest(); as notice) {
+    <button type="button" class="news__text" [class.is-expanded]="isExpanded()" [attr.aria-expanded]="isExpanded()" (click)="isExpanded.set(!isExpanded())">{{ notice.text }}</button>
+  }
+</div>
 @if (latest(); as notice) {
   @if (others() > 0) {
     <span class="news__others">{{ others() }} more</span>
   }
-  <button type="button" class="btn btn--secondary btn--sm" aria-label="OK, hide this message" (click)="onSeen(notice.id)">OK</button>
+  <button type="button" class="btn btn--secondary btn--sm news__ok" aria-label="OK, hide this message" (click)="onSeen(notice.id)">OK</button>
 }

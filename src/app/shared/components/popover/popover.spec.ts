@@ -117,6 +117,27 @@ describe('Popover', () => {
     expect(panel()).not.toBeNull();
   });
 
+  it('closes on a tap on the dimmed page of a phone, unless the host says no', async () => {
+    const shade = () => document.querySelector<HTMLElement>('.popover__shade')!;
+    host.closeOnOutsideClick.set(false);
+    await open();
+    await clickOn(shade());
+    expect(panel()).not.toBeNull();
+
+    host.closeOnOutsideClick.set(true);
+    await fixture.whenStable();
+    await clickOn(shade());
+    expect(panel()).toBeNull();
+  });
+
+  it('gives the focus back to its button also when that never had it', async () => {
+    element('opener').click();
+    await fixture.whenStable();
+    await clickOn(document.querySelector<HTMLElement>('.popover__close')!);
+
+    expect(document.activeElement?.id).toBe('opener');
+  });
+
   it('is closed, not opened again, by a second click on its button', async () => {
     await open();
 

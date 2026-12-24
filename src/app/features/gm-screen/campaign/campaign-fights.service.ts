@@ -17,6 +17,8 @@ export class CampaignFights {
 
   /** Newest first, apart from those started or reopened here since. */
   readonly inProgress = signal<readonly EncounterRunResponse[]>([]);
+  /** Whether marks in the fight on screen could not be saved. Its panel knows. */
+  readonly hasFailedMarks = signal(false);
   /** Counts what may change the list, so that an answer from before the last change is left out. */
   private changes = 0;
 
@@ -25,6 +27,11 @@ export class CampaignFights {
       if (this.context.campaignId() !== null) untracked(() => this.reload());
     });
     onPageReturn(() => this.reload());
+  }
+
+  /** The fights that were known stay when it fails. Coming back to the page tries again. */
+  reload(): void {
+    this.load().subscribe({ error: () => undefined });
   }
 
   load(): Observable<readonly EncounterRunResponse[]> {
@@ -47,10 +54,5 @@ export class CampaignFights {
     if (isListed === isInProgress) return;
     this.changes++;
     this.inProgress.update(all => (isInProgress ? [...all, run] : all.filter(({ id }) => id !== run.id)));
-  }
-
-  /** The fights that were known stay when it fails. Coming back to the page tries again. */
-  private reload(): void {
-    this.load().subscribe({ error: () => undefined });
   }
 }

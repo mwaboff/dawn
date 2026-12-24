@@ -26,8 +26,9 @@
   scrollbar-color: var(--color-accent-a30) transparent;
 }
 
-/* Not `display: none`, which makes some browsers forget the scroll place. */
-.stage__panel.is-closed { visibility: hidden; }
+/* Not `display: none`, which makes some browsers forget the scroll place, and not `visibility`, which a
+   button with a transition gives up only slowly. `inert` keeps clicks and keys out. */
+.stage__panel.is-closed { opacity: 0; }
 
 @media (max-width: 1099px) {
   /* The page scrolls as a whole here, and a longer tab out of sight must not make it longer. */

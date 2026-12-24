@@ -258,8 +258,9 @@ describe('CampaignGmScreen', () => {
       setup();
       fixture.detectChanges();
       checkAgain().flush(buildCampaign());
+      fixture.detectChanges();
 
-      httpTesting.expectNone(r => r.url.endsWith('/campaigns/1'));
+      httpTesting.expectNone(() => true);
     });
 
     it('does nothing with a campaign that arrives after the GM left', () => {

@@ -69,11 +69,15 @@
     </p>
   }
 
+  <p class="cd-form__hint" role="status">
+    @if (saving()) { Saving. This stays open until the server has answered. }
+  </p>
+
   <div class="cd-form__actions">
     <button type="submit" class="btn btn--primary btn--sm" [attr.aria-disabled]="saving()">
       {{ countdown() ? 'Save' : 'Add countdown' }}
     </button>
-    <button type="button" class="btn btn--secondary btn--sm" (click)="cancelled.emit()">Cancel</button>
+    <button type="button" class="btn btn--secondary btn--sm" [attr.aria-disabled]="saving()" (click)="cancelled.emit()">Cancel</button>
   </div>
 </form>
 

@@ -118,6 +118,7 @@ export class EncounterBuilderPanel {
       const run = this.runView()?.run();
       if (run) untracked(() => this.campaignFights.update(run));
     });
+    effect(() => this.campaignFights.hasFailedMarks.set(!!this.runView()?.fight().failedText()));
   }
 
   /** Whether `encounterId` already has an ACTIVE run tagged to this campaign. */

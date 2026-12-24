@@ -1,10 +1,10 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, Injector, computed, inject, signal, viewChild, viewChildren } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, Injector, computed, inject, signal, viewChild, viewChildren } from '@angular/core';
 
 import { Popover } from '../../../../shared/components/popover/popover';
 import { SaveProblem } from '../../../../shared/components/save-problem/save-problem';
 import { focusAfterRender } from '../../../../shared/utils/focus.utils';
 import { CampaignCountdowns } from '../campaign-countdowns.service';
-import { chipsThatFit } from './chips-that-fit';
+import { countFittingChips } from './chips-that-fit';
 import { CountdownChip } from './components/countdown-chip/countdown-chip';
 import { CountdownDetails } from './components/countdown-details/countdown-details';
 import { CountdownForm } from './components/countdown-form/countdown-form';
@@ -30,15 +30,15 @@ export class CountdownBar {
   private readonly injector = inject(Injector);
 
   private readonly chips = viewChildren('chip', { read: CountdownChip });
+  private readonly chipElements = viewChildren<string, ElementRef<HTMLElement>>('chip', { read: ElementRef });
   private readonly moreButton = viewChild<ElementRef<HTMLElement>>('more');
   private readonly addButton = viewChild<ElementRef<HTMLElement>>('add');
   private readonly popover = viewChild(Popover);
   private readonly form = viewChild(CountdownForm);
 
-  private readonly width = signal(Infinity);
-  private readonly fitting = computed(() => chipsThatFit(this.width(), this.tracker.countdowns().length));
-  readonly shown = computed(() => this.tracker.countdowns().slice(0, this.fitting()));
-  readonly hidden = computed(() => this.tracker.countdowns().slice(this.fitting()));
+  /** Every countdown has a chip, and this many are on screen. */
+  readonly shownCount = countFittingChips(this.chipElements, this.tracker.countdowns);
+  readonly hidden = computed(() => this.tracker.countdowns().slice(this.shownCount()));
   readonly hasHiddenFailure = computed(() => this.hidden().some(({ id }) => this.tracker.failures().has(id)));
 
   private readonly failed = computed(() => this.tracker.countdowns().filter(({ id }) => this.tracker.failures().has(id)));
@@ -51,13 +51,23 @@ export class CountdownBar {
     return this.tracker.countdowns().length > 0 ? 'The countdowns may be out of date.' : "Couldn't load the countdowns.";
   });
 
-  readonly window = signal<CountdownWindow | null>(null);
+  private readonly opened = signal<CountdownWindow | null>(null);
   /** The button the window belongs to. */
-  readonly opener = signal<HTMLElement | null>(null);
-  /** The countdown in the window. Missing when another GM deleted it. */
+  private readonly opener = signal<HTMLElement | null>(null);
+  /** The countdown in the window. */
   readonly current = computed(() => {
-    const window = this.window();
-    return window && 'id' in window ? this.tracker.countdowns().find(({ id }) => id === window.id) : undefined;
+    const opened = this.opened();
+    return opened && 'id' in opened ? this.tracker.countdowns().find(({ id }) => id === opened.id) : undefined;
+  });
+  /** Closed as well when another GM deleted the countdown in it. */
+  readonly window = computed(() => {
+    const opened = this.opened();
+    return opened && 'id' in opened && !this.current() ? null : opened;
+  });
+  /** The button of an open window, as a list, so that another button gets a window of its own. */
+  readonly openers = computed(() => {
+    const opener = this.opener();
+    return this.window() && opener ? [opener] : [];
   });
   readonly title = computed(() => {
     switch (this.window()?.kind) {
@@ -68,19 +78,14 @@ export class CountdownBar {
     }
   });
 
+  readonly isFirstLoad = computed(() => this.tracker.loading() && this.tracker.countdowns().length === 0);
+
   /** Lets a screen reader hear the result of a tick. Reaching zero has a message of its own. */
   readonly announcement = signal('');
 
-  constructor() {
-    if (typeof ResizeObserver === 'undefined') return;
-    const observer = new ResizeObserver(([entry]) => this.width.set(entry.contentRect.width));
-    observer.observe(inject<ElementRef<HTMLElement>>(ElementRef).nativeElement);
-    inject(DestroyRef).onDestroy(() => observer.disconnect());
-  }
-
   /** Puts the keyboard at a countdown, or at the nearest thing to it when it has no chip. */
   focusCountdown(id: number): void {
-    const chip = this.chips().find(({ countdown }) => countdown().id === id);
+    const chip = this.chips().slice(0, this.shownCount()).find(({ countdown }) => countdown().id === id);
     if (chip) chip.focus();
     else (this.moreButton() ?? this.addButton())?.nativeElement.focus();
   }
@@ -96,18 +101,18 @@ export class CountdownBar {
       return;
     }
     this.opener.set(opener);
-    this.window.set(window);
+    this.opened.set(window);
   }
 
   /** Shows something else in the window that is open. */
   show(window: CountdownWindow): void {
-    this.window.set(window);
+    this.opened.set(window);
     this.popover()?.focusContent();
   }
 
   /** An answer that is still coming has to find the form, or a failure would go unseen. */
   close(): void {
-    if (!this.form()?.saving()) this.window.set(null);
+    if (!this.form()?.saving()) this.opened.set(null);
   }
 
   change(id: number, by: number): void {
@@ -130,7 +135,7 @@ export class CountdownBar {
   onFormDone(): void {
     const window = this.window();
     if (window?.kind === 'edit') this.show({ ...window, kind: 'details' });
-    else this.window.set(null);
+    else this.opened.set(null);
   }
 
   onDeleted(id: number): void {
@@ -140,7 +145,7 @@ export class CountdownBar {
       this.show({ kind: 'all' });
       return;
     }
-    this.window.set(null);
+    this.opened.set(null);
     focusAfterRender(() => this.addButton(), this.injector);
   }
 }

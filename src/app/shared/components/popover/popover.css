@@ -1,9 +1,13 @@
+/* No box of its own, which would take a gap in the row of the button. */
+:host { display: contents; }
+
 .popover {
   position: relative;
   display: flex;
   flex-direction: column;
   width: 22.5rem;
   max-width: calc(100vw - 16px);
+  /* Where there is less room than this, the overlay gives it what there is, and the content scrolls. */
   max-height: min(40rem, calc(100dvh - 16px));
   margin-block: 6px;
   border: 1px solid var(--color-accent-a30);
@@ -51,7 +55,16 @@
 .popover__close:hover { color: var(--color-parchment); }
 .popover__close:focus-visible { outline-offset: -4px; }
 
+.popover__shade { display: none; }
+
 @media (max-width: 720px) {
+  .popover__shade {
+    position: fixed;
+    inset: 0;
+    display: block;
+    background: rgba(10, 8, 6, .6);
+  }
+
   .popover {
     position: fixed;
     inset: auto 0 0;
@@ -61,6 +74,6 @@
     margin: 0;
     border-width: 1px 0 0;
     border-radius: 12px 12px 0 0;
-    box-shadow: 0 0 0 100vmax rgba(10, 8, 6, .6);
+    box-shadow: none;
   }
 }

@@ -11,6 +11,7 @@
       [attr.tabindex]="tab.id === active() ? 0 : -1"
       (click)="active.set(tab.id)"
       (keydown)="onKeydown($event, index)"
-    >{{ tab.label }}@if (tab.id === 'fight' && fightsInProgress() > 0) {<span class="tabs__mark">, {{ fightsInProgress() }} in progress</span>}</button>
+    >{{ tab.label }}@if (marks()[tab.id]; as mark) {<span class="tabs__mark" [class.is-problem]="mark.isProblem">, {{ mark.text }}</span>}</button>
   }
 </div>
+<p class="sr-only" role="status">{{ announcement() }}</p>

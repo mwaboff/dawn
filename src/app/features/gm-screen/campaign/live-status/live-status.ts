@@ -1,8 +1,13 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
 
+import { CampaignCountdowns } from '../campaign-countdowns.service';
+import { CampaignFights } from '../campaign-fights.service';
 import { CampaignLive } from '../campaign-live.service';
 
-/** How old the campaign on screen is, and a button to check it now. */
+/**
+ * How old the campaign on screen is, and a button to check it now. The button also loads countdowns and
+ * fights, which are not checked regularly, so the time doesn't speak for them.
+ */
 @Component({
   selector: 'app-live-status',
   templateUrl: './live-status.html',
@@ -11,6 +16,8 @@ import { CampaignLive } from '../campaign-live.service';
 })
 export class LiveStatus {
   protected readonly live = inject(CampaignLive);
+  private readonly countdowns = inject(CampaignCountdowns);
+  private readonly fights = inject(CampaignFights);
 
   private readonly now = signal(Date.now());
   private readonly wasPressed = signal(false);
@@ -18,7 +25,7 @@ export class LiveStatus {
   /** Counts every second, so it must stay outside the text that is read out. */
   readonly age = computed(() => {
     const age = shortTime(this.now() - this.live.lastChecked());
-    return this.live.connection() === 'live' ? `Updated ${age} ago` : `Not updating, ${age} old`;
+    return this.live.connection() === 'live' ? `Fear and party: ${age} ago` : `Not updating, ${age} old`;
   });
 
   readonly announcement = computed(() => {
@@ -35,6 +42,8 @@ export class LiveStatus {
   onCheckNow(): void {
     this.wasPressed.set(true);
     this.live.checkNow();
+    this.countdowns.reload();
+    this.fights.reload();
   }
 }
 

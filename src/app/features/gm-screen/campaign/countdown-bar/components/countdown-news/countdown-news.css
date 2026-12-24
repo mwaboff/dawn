@@ -5,17 +5,31 @@
   min-width: 0;
 }
 
+.news__message {
+  max-height: 40dvh;
+  min-width: 0;
+  overflow-y: auto;
+}
+
 .news__text {
   display: -webkit-box;
   overflow: hidden;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
-  margin: 0;
+  padding: 0;
+  border: none;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+  font-family: inherit;
   font-size: var(--text-sm);
   line-height: 1.35;
   color: var(--color-fear-text);
   overflow-wrap: anywhere;
 }
+
+.news__text.is-expanded { -webkit-line-clamp: none; white-space: pre-wrap; }
+.news__text:focus-visible { outline-offset: -2px; }
 
 .news__others {
   flex: none;
@@ -23,4 +37,4 @@
   color: var(--color-parchment-a70);
 }
 
-.btn { flex: none; }
+.news__ok { flex: none; }

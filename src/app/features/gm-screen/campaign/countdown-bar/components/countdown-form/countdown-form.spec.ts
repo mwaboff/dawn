@@ -63,6 +63,7 @@ describe('CountdownForm', () => {
       campaignId: 7, name: 'Reinforcements', startingValue: 6, type: 'STANDARD', loopBehavior: 'NONE', note: 'Four guards arrive',
     });
     expect(saved).not.toHaveBeenCalled();
+    expect(element.querySelector('[role="status"]')?.textContent).toContain('stays open until the server has answered');
     answer.next(RITUAL);
     expect(saved).toHaveBeenCalledOnce();
   });

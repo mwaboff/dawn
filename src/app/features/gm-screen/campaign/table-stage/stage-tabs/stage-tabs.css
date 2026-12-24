@@ -25,3 +25,5 @@
   font-family: var(--font-body);
   font-size: var(--text-sm);
 }
+
+.tabs__mark.is-problem { color: var(--color-error-text-on-dark); }

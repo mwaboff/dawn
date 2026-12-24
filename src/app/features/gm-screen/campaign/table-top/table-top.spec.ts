@@ -8,6 +8,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { CampaignResponse } from '../../../../shared/models/campaign-api.model';
 import { CountdownResponse } from '../../../../shared/models/countdown-api.model';
 import { CampaignCountdowns } from '../campaign-countdowns.service';
+import { CampaignFights } from '../campaign-fights.service';
 import { CampaignLive, LiveConnection } from '../campaign-live.service';
 import { GmScreenContext } from '../gm-screen-context.service';
 import { TableTop } from './table-top';
@@ -26,7 +27,7 @@ describe('TableTop', () => {
     TestBed.configureTestingModule({
       imports: [TableTop],
       providers: [
-        provideRouter([]), provideHttpClient(), provideHttpClientTesting(), GmScreenContext, CampaignCountdowns,
+        provideRouter([]), provideHttpClient(), provideHttpClientTesting(), GmScreenContext, CampaignCountdowns, CampaignFights,
         { provide: CampaignLive, useValue: { connection, lastChecked: signal(0), checkingNow: signal(false), checkNow: vi.fn() } },
       ],
     });

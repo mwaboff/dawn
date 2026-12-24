@@ -6,8 +6,8 @@ import { CdkConnectedOverlay, ConnectedPosition } from '@angular/cdk/overlay';
 let nextTitleId = 0;
 
 /**
- * A small window beside the button that opened it, and a sheet at the bottom of the screen on phones.
- * The page behind it stays usable. The host decides when it is there:
+ * A small window beside the button that opened it, with the page behind it still usable. On phones it is a
+ * sheet at the bottom of the screen, in front of the dimmed page. The host decides when it is there:
  *
  * @example
  * <button #opener (click)="open.set(!open())">Third Toll</button>
@@ -16,7 +16,8 @@ let nextTitleId = 0;
  * }
  *
  * Opening it moves the focus to its first control, or to the one marked `cdkFocusInitial`. Closing it
- * gives the focus back, unless the user has gone on to something else.
+ * gives the focus back to its button, unless the user has gone on to something else. For another button,
+ * build it anew (`@for` with `track`), so that nothing of the last one stays in it.
  */
 @Component({
   selector: 'app-popover',
@@ -46,12 +47,11 @@ export class Popover {
   private readonly trap = viewChild(CdkTrapFocus);
 
   constructor() {
-    const opener = document.activeElement;
     this.focusContent();
     inject(DestroyRef).onDestroy(() => {
       const focused = document.activeElement;
       const isUnclaimed = !focused || focused === document.body || this.panel()?.nativeElement.contains(focused);
-      if (isUnclaimed && opener instanceof HTMLElement) opener.focus();
+      if (isUnclaimed) this.origin().focus();
     });
   }
 
@@ -66,6 +66,11 @@ export class Popover {
     if (event.key !== 'Escape') return;
     event.preventDefault();
     this.closed.emit();
+  }
+
+  /** The dimmed page takes the tap, so that nothing on it is pressed by accident. */
+  protected onShadeClick(): void {
+    if (this.closeOnOutsideClick()) this.closed.emit();
   }
 
   /** The button itself is left to the host, which would otherwise open again what was just closed. */

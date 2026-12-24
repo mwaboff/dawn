@@ -1,7 +1,8 @@
-@for (countdown of shown(); track countdown.id) {
+@for (countdown of tracker.countdowns(); track countdown.id; let index = $index) {
   <app-countdown-chip
     #chip
     class="countdowns__chip"
+    [class.is-left-out]="index >= shownCount()"
     [countdown]="countdown"
     [isUnsaved]="tracker.failures().has(countdown.id)"
     (tick)="change(countdown.id, -1)"
@@ -21,8 +22,11 @@
   >{{ count }} more</button>
 }
 
+@if (isFirstLoad()) {
+  <span class="countdowns__loading">Loading countdowns&hellip;</span>
+}
 <button #add type="button" class="countdowns__add" aria-haspopup="dialog" aria-label="Add countdown" (click)="open({ kind: 'new' }, add)">
-  {{ tracker.countdowns().length ? '+ Add' : 'Add countdown' }}
+  {{ tracker.countdowns().length || isFirstLoad() ? '+ Add' : 'Add countdown' }}
 </button>
 
 @if (problem(); as message) {
@@ -31,11 +35,11 @@
 
 <p class="sr-only" aria-live="polite">{{ announcement() }}</p>
 
-@if (window(); as window) {
-  @if (!('id' in window) || current()) {
+@for (opener of openers(); track opener) {
+  @if (window(); as window) {
     <app-popover
       [title]="title()"
-      [origin]="opener()!"
+      [origin]="opener"
       [closeOnOutsideClick]="window.kind === 'all' || window.kind === 'details'"
       (closed)="close()"
     >

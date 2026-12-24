@@ -126,8 +126,9 @@ export class CampaignGmScreen implements OnInit, HoldsChanges {
       .subscribe(campaign => {
         if (campaign) {
           this.campaign.set(campaign);
-          this.gmScreenContext.setCampaign(campaign);
           if (this.canManage()) {
+            // Starts the page's services, which load more. The server refuses that to a player.
+            this.gmScreenContext.setCampaign(campaign);
             this.gmNotes.open(campaign);
             this.live.start();
           }

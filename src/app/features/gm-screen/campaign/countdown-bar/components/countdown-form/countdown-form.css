@@ -26,6 +26,10 @@
   color: var(--color-parchment-a70);
 }
 
+.cd-form__hint:empty { display: none; }
+
+.cd-form__actions .btn[aria-disabled='true'] { opacity: .5; cursor: default; }
+
 .cd-form__note { resize: vertical; }
 
 .cd-form__actions {
