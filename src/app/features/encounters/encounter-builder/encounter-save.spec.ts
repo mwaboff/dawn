@@ -299,6 +299,67 @@ describe('EncounterSave', () => {
     });
   });
 
+  describe('after a change of campaign that got no answer', () => {
+    /** `saved` is the campaign before it, or none. The save for `chosen` gets no answer. */
+    function lost(saved: number | undefined, chosen: number | undefined) {
+      const context = open(saved);
+      context.updateEncounter.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 0 })));
+      context.draft.chooseCampaign(chosen, null);
+      context.saves.send().subscribe();
+      context.draft.chooseCampaign(saved, null);
+      return context;
+    }
+
+    it.each([
+      ['another campaign', 4],
+      ['no campaign', undefined],
+    ])('sends the one on screen, when the server turns out to have %s', (_, arrived) => {
+      const { saves, updateEncounter, getEncounter } = lost(3, arrived);
+      // The answer comes after the press.
+      const answer = new Subject<EncounterResponse>();
+      getEncounter.mockReturnValue(answer);
+
+      saves.send().subscribe();
+      answer.next(stored(arrived));
+      answer.complete();
+
+      expect(updateEncounter.mock.lastCall![1]).toMatchObject({ campaignId: 3 });
+    });
+
+    it.each([
+      ['campaign 3', 3, { campaignId: 3 }],
+      ['no campaign', undefined, { clearCampaign: true }],
+    ])('says outright %s when the question gets no answer', (_, saved, expected) => {
+      const { saves, updateEncounter, getEncounter } = lost(saved, 4);
+      getEncounter.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 0 })));
+
+      saves.send().subscribe();
+
+      expect(updateEncounter.mock.lastCall![1]).toMatchObject(expected);
+    });
+
+    it('leaves it out again once a later question is answered', () => {
+      const { saves, updateEncounter, getEncounter } = lost(3, 4);
+      updateEncounter.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 0 })));
+      getEncounter.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 0 })));
+      saves.send().subscribe();
+
+      saves.send().subscribe();
+
+      expect('campaignId' in updateEncounter.mock.lastCall![1]).toBe(false);
+    });
+  });
+
+  it('leaves the campaign out when only the question gets no answer', () => {
+    const { draft, saves, updateEncounter, getEncounter } = open(3);
+    getEncounter.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 0 })));
+    draft.changePartySize(1);
+
+    saves.send().subscribe();
+
+    expect('campaignId' in updateEncounter.mock.calls[0][1]).toBe(false);
+  });
+
   it('asks nothing before the first save of a new encounter', () => {
     const createEncounter = vi.fn().mockReturnValue(of(stored()));
     const getEncounter = vi.fn();

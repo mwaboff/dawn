@@ -50,6 +50,8 @@ export class EncounterSave {
   /** The question to the server that is on its way. */
   private asking: Observable<EncounterResponse | null> | null = null;
   private unanswered: SentDraft[] = [];
+  /** The last question got no answer. */
+  private unheard = false;
 
   readonly status = computed<SaveStatus>(() => {
     if (this.saving()) return 'saving';
@@ -95,6 +97,7 @@ export class EncounterSave {
     saved$.pipe(
       switchMap(() => this.encounterService.getEncounter(id, BUILDER_EXPAND).pipe(timeout(ANSWER_TIMEOUT_MS))),
       map(response => {
+        this.unheard = false;
         const found = this.draft.catchUp(response, this.unanswered);
         this.elsewhere.set(found === 'changed' ? { newer: response } : null);
         // What was sent before has no say over a version that came after it.
@@ -104,6 +107,7 @@ export class EncounterSave {
         return response;
       }),
       catchError((error: unknown) => {
+        this.unheard = true;
         if (error instanceof HttpErrorResponse && error.status === 404) this.elsewhere.set({ newer: null });
         return of(null);
       }),
@@ -150,7 +154,8 @@ export class EncounterSave {
   }
 
   private post(sent: SentDraft): Observable<EncounterResponse | null> {
-    const { payload, clearsCampaign } = sent;
+    // With no answer now or to an earlier save, the server may hold either campaign.
+    const { payload, clearsCampaign } = this.draft.toRequest(sent, this.unheard && this.unanswered.length > 0);
     const id = this.encounterId();
     const request$ = id === null
       ? this.encounterService.createEncounter(payload)

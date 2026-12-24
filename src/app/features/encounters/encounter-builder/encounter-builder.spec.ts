@@ -628,6 +628,7 @@ describe('EncounterBuilder', () => {
       press(context.fixture, button);
 
       expect(context.fixture.nativeElement.querySelector('[role="alert"]')).toBeNull();
+      expect(document.activeElement).toBe(context.fixture.nativeElement.querySelector('.builder__save'));
       expect([context.component.draft.name(), statusText(context.fixture)]).toEqual([name, status]);
     });
 

@@ -226,14 +226,14 @@ describe('EncounterDraft', () => {
 
     it('is sent only when it changed, and its removal is said outright', () => {
       const draft = loaded({ campaignId: 3 });
-      expect(draft.toSend()).toMatchObject({ clearsCampaign: false });
-      expect(draft.toSend().payload).not.toHaveProperty('campaignId');
+      expect(draft.toRequest(draft.toSend())).toMatchObject({ clearsCampaign: false });
+      expect(draft.toRequest(draft.toSend()).payload).not.toHaveProperty('campaignId');
 
       draft.chooseCampaign(4, null);
-      expect(draft.toSend().payload.campaignId).toBe(4);
+      expect(draft.toRequest(draft.toSend()).payload.campaignId).toBe(4);
 
       draft.chooseCampaign(undefined, null);
-      expect(draft.toSend().clearsCampaign).toBe(true);
+      expect(draft.toRequest(draft.toSend()).clearsCampaign).toBe(true);
     });
   });
 
@@ -394,7 +394,7 @@ describe('EncounterDraft', () => {
 
       draft.saveOver(newer({ campaignId: 3 }));
 
-      expect(draft.toSend().clearsCampaign).toBe(true);
+      expect(draft.toRequest(draft.toSend()).clearsCampaign).toBe(true);
       expect(draft.catchUp(newer({ campaignId: 3 }), [])).toBe('same');
       expect(draft.hasUnsavedChanges()).toBe(true);
     });

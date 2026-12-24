@@ -186,11 +186,16 @@ export class EncounterDraft {
   toSend(): SentDraft {
     if (!this.name().trim()) this.name.set(this.saved().name || NEW_ENCOUNTER_NAME);
     return {
-      ...onlyChangedCampaign(this.payload(), this.saved()),
+      payload: this.payload(),
       text: this.text(),
       budgetInputs: this.budgetInputs(),
       roster: this.roster(),
     };
+  }
+
+  /** What the server is asked to store. Read once it is as well known as it gets what the server holds. */
+  toRequest(sent: SentDraft, isCampaignUnknown = false) {
+    return onlyChangedCampaign(sent.payload, this.saved(), isCampaignUnknown);
   }
 
   /** Changes made since sending stay, and count as unsaved. */
