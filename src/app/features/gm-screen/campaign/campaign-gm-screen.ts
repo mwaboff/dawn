@@ -114,8 +114,9 @@ export class CampaignGmScreen implements OnInit, HoldsChanges {
     this.answerLeaving.set(null);
   }
 
+  /** Fear can still be waiting for a check, and closing the page would drop it. After a link it is still sent. */
   onBeforeUnload(event: BeforeUnloadEvent): void {
-    if (this.leavingWarning()) event.preventDefault();
+    if (this.leavingWarning() || this.gmScreenContext.fearSaving()) event.preventDefault();
   }
 
   private loadCampaign(id: number): void {

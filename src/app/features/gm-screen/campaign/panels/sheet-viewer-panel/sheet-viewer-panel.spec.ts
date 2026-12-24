@@ -115,7 +115,6 @@ describe('SheetViewerPanel', () => {
   });
 
   afterEach(() => {
-    vi.unstubAllGlobals();
     httpMock.verify();
   });
 
@@ -196,7 +195,6 @@ describe('SheetViewerPanel', () => {
   });
 
   it('marks the one value that changed, and leaves the open row and the focus alone', () => {
-    vi.stubGlobal('matchMedia', () => ({ matches: false }));
     flushAll();
     const row: HTMLElement = fixture.nativeElement.querySelector('.stat-row__item');
     const toggle = row.querySelector<HTMLButtonElement>('.stat-row__toggle')!;

@@ -1,4 +1,6 @@
-import { Directive, ElementRef, effect, inject, input } from '@angular/core';
+import { Directive, ElementRef, effect, inject, input, untracked } from '@angular/core';
+
+import { PreferencesService } from '../../../core/services/preferences.service';
 
 const HIGHLIGHT = 'var(--color-accent-a30)';
 
@@ -8,19 +10,19 @@ export class FlashOnChange {
   readonly value = input.required<string | number>({ alias: 'appFlashOnChange' });
 
   constructor() {
+    const preferences = inject(PreferencesService);
     const element = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
     let previous: string | number | null = null;
 
     effect(() => {
       const value = this.value();
-      if (previous !== null && value !== previous) flash(element);
+      if (previous !== null && value !== previous) flash(element, untracked(preferences.effectiveMotion) === 'reduced');
       previous = value;
     });
   }
 }
 
-function flash(element: HTMLElement): void {
-  const isCalm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+function flash(element: HTMLElement, isCalm: boolean): void {
   element.animate(
     [
       { backgroundColor: HIGHLIGHT },

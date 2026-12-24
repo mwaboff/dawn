@@ -155,6 +155,14 @@ describe('CampaignLive', () => {
       noCheck();
     });
 
+    it('stops when the page is left between two checks', () => {
+      open();
+      expect(vi.getTimerCount()).toBeGreaterThan(0);
+      TestBed.resetTestingModule();
+
+      expect(vi.getTimerCount()).toBe(0);
+    });
+
     it('stops when nobody is signed in', () => {
       open();
       user.set(null);

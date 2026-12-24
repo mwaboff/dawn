@@ -224,6 +224,24 @@ describe('GmNotes', () => {
       expect(notes.status()).toBe('failed');
     });
 
+    it('make the GM choose again, also about a text that another tab once took over from here', () => {
+      typeAndPause('one');
+      refuse(sent(), 401);
+      // The GM signs in in another tab, which takes over the copy and saves it.
+      localStorage.clear();
+      typeAndPause('one two');
+      refuse(sent(), 409);
+      httpMock.expectOne(CAMPAIGN_URL).flush(campaign('one', 4));
+      sent().flush(campaign('one two', 5));
+      notes.takeIn(campaign('theirs', 6));
+      notes.showNewer();
+
+      typeAndPause('theirs and mine');
+      refuse(sent(), 409);
+      httpMock.expectOne(CAMPAIGN_URL).flush(campaign('one', 7));
+      expect(notes.status()).toBe('changed');
+    });
+
     it('are nothing to show when only spaces at the end differ', () => {
       notes.takeIn(campaign('start  ', 4));
       expect(notes.newer()).toBeNull();

@@ -115,11 +115,11 @@ export class GmNotes implements OnDestroy {
 
   /**
    * Looks for newer notes in an answer that was loaded in the background, and only offers them as
-   * `newer`. While something typed here is unsaved, its save finds out about them and asks the GM.
+   * `newer`. That stays empty while something typed here is unsaved: its save finds out and asks.
    */
   takeIn(campaign: CampaignResponse): void {
     const stored = storedNotes(campaign);
-    if (this.status() !== 'saved' || stored.version <= this.version) return;
+    if (stored.version <= this.version) return;
 
     if (isSameText(stored.text, this.text())) {
       this.startFrom({ text: this.text(), version: stored.version });
