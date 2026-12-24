@@ -12,7 +12,7 @@ export const ADVERSARY_PANELS: readonly GmPanelDef[] = [
         {
           kind: 'callout',
           tone: 'neutral',
-          text: 'Starting Battle Points = (3 × the number of PCs in combat) + 2',
+          text: 'Starting Battle Points = (3 × PCs in the fight) + 2',
         },
         {
           kind: 'text',
@@ -23,12 +23,12 @@ export const ADVERSARY_PANELS: readonly GmPanelDef[] = [
           dense: true,
           headers: ['Adjustment', 'Factor'],
           rows: [
-            ['−1', 'For a less difficult or shorter fight'],
-            ['−2', 'If you use 2 or more Solo adversaries'],
-            ['−2', "If you add +1d4 (or a flat +2) to all adversaries' damage rolls"],
-            ['+1', 'If you use an adversary from a lower tier'],
-            ['+1', "If you don't use Bruisers, Hordes, Leaders, or Solos"],
-            ['+2', 'For a more dangerous or longer fight'],
+            ['−1', 'An easier or shorter fight'],
+            ['−2', '2 or more Solos'],
+            ['−2', "+1d4 (or a flat +2) on every adversary’s damage"],
+            ['+1', 'Any lower-tier adversary'],
+            ['+1', "No Bruisers, Hordes, Leaders, or Solos"],
+            ['+2', 'A deadlier or longer fight'],
           ],
         },
         {
@@ -40,7 +40,7 @@ export const ADVERSARY_PANELS: readonly GmPanelDef[] = [
           dense: true,
           headers: ['Cost', 'Adversary Type'],
           rows: [
-            ['1', 'Group of Minions equal to the size of the party'],
+            ['1', 'A party-sized group of Minions'],
             ['1', 'Social or Support'],
             ['2', 'Horde, Ranged, Skulk, or Standard'],
             ['3', 'Leader'],

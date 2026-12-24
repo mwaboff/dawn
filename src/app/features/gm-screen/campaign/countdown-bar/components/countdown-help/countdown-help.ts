@@ -7,9 +7,7 @@ import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
  * Extracted from {@link CountdownForm} rather than left inline -- it is static reference content
  * with a single toggle, and it was the bulk of that template.
  *
- * Rules text is drawn from the Daggerheart Core Rulebook (pp. 162-164), which is substantially
- * fuller on countdowns than the SRD; the starting-value guidance and the chase variant appear
- * only there.
+ * Rules: core rulebook, pp. 162-164.
  */
 @Component({
   selector: 'app-countdown-help',
