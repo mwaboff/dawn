@@ -17,6 +17,7 @@ function buildRunResponse(overrides: Partial<EncounterRunResponse> = {}): Encoun
   return {
     id: 10,
     encounterId: 1,
+    encounterName: 'Goblin Ambush',
     startedById: 1,
     status: 'ACTIVE',
     startedAt: '2026-01-01T00:00:00',
@@ -318,13 +319,13 @@ describe('Encounters', () => {
       expect(discardBtn.textContent?.trim()).toBe('Discard Run');
     });
 
-    it('resumes an active run by navigating to its encounter\'s run route', () => {
+    it('resumes the fight itself, not just its encounter', () => {
       const router = TestBed.inject(Router);
       const navigateSpy = vi.spyOn(router, 'navigate');
 
       component.onResume(buildRunResponse({ id: 10, encounterId: 7 }));
 
-      expect(navigateSpy).toHaveBeenCalledWith(['/encounters/7/run']);
+      expect(navigateSpy).toHaveBeenCalledWith(['/encounters/7/run'], { queryParams: { fight: 10 } });
     });
 
     it('removes the run from the rendered list after a confirmed discard', () => {

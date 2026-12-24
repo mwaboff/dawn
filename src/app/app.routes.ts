@@ -137,6 +137,7 @@ export const routes: Routes = [
         // a 3-segment URL -- but this order is verified by app.routes.spec.ts, not assumed.
         path: 'campaign/:id/gm-screen',
         loadComponent: () => import('./features/gm-screen/campaign/campaign-gm-screen').then(m => m.CampaignGmScreen),
+        canDeactivate: [unsavedChangesGuard],
         title: 'Campaign GM Screen'
       },
       {

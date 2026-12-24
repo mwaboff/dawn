@@ -7,6 +7,15 @@
   flex-wrap: wrap;
 }
 
+.run-lifecycle-actions:focus { outline: none; }
+
+.run-lifecycle-actions__ended {
+  margin: 0;
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  color: var(--color-parchment);
+}
+
 .run-lifecycle-actions__edit-wrap { position: relative; display: flex; align-items: center; }
 
 .run-lifecycle-actions__new-tab-icon { margin-left: .35rem; }
@@ -48,23 +57,3 @@
 }
 .run-lifecycle-actions__edit-note-dismiss:hover { color: var(--color-parchment); }
 .run-lifecycle-actions__edit-note-dismiss:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 1px; }
-
-/* Pushed to the far side of the cluster and set off with its own rule, rather than sitting next
-   to Complete/Reset/Edit -- Complete is the button a GM reaches for every single fight, Reset and
-   Edit are both recoverable-in-spirit; this is the only one of the four with no way back, so it
-   gets the most physical distance from where a thumb naturally lands after tapping any of the
-   others. */
-.run-lifecycle-actions__delete-wrap {
-  display: flex;
-  align-items: center;
-  margin-left: auto;
-  padding-left: .75rem;
-  border-left: 1px solid rgba(212, 160, 86, .2);
-}
-
-.run-lifecycle-actions__error {
-  margin: 0;
-  font-family: var(--font-body);
-  font-size: var(--text-sm);
-  color: #d49090;
-}

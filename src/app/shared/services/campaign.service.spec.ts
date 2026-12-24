@@ -194,6 +194,15 @@ describe('CampaignService', () => {
     req.flush({ id: 3 });
   });
 
+  it('should save the GM notes with the version they started from', () => {
+    service.updateGmNotes(5, 'The door is a mimic', 3).subscribe();
+
+    const req = httpTesting.expectOne('http://localhost:8080/api/dh/campaigns/5/gm-notes');
+    expect(req.request.method).toBe('PATCH');
+    expect(req.request.body).toEqual({ gmNotes: 'The door is a mimic', gmNotesVersion: 3 });
+    req.flush({});
+  });
+
   it('should update whether a character can create companions', () => {
     service.updateCharacterCompanionsEnabled(3, 10, { enabled: true }).subscribe();
 

@@ -34,6 +34,8 @@ export interface EncounterRunAdversaryResponse {
 export interface EncounterRunResponse {
   id: number;
   encounterId: number;
+  /** Left out when the caller may not see the encounter's content. For display use `fightName`. */
+  encounterName?: string;
   /** Null for a standalone run -- a campaign is never required to start or play one. */
   campaignId?: number;
   /** The source encounter's environment. */

@@ -1,0 +1,268 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, TestRequest, provideHttpClientTesting } from '@angular/common/http/testing';
+import { EnvironmentInjector, createEnvironmentInjector } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+
+import { CampaignResponse } from '../../../shared/models/campaign-api.model';
+import { CountdownResponse } from '../../../shared/models/countdown-api.model';
+import { CampaignCountdowns } from './campaign-countdowns.service';
+import { GmScreenContext } from './gm-screen-context.service';
+
+const BASE_URL = 'http://localhost:8080/api/dh/countdowns';
+const LIST_URL = `${BASE_URL}?campaignId=7`;
+
+function countdown(overrides: Partial<CountdownResponse> = {}): CountdownResponse {
+  return {
+    id: 1, campaignId: 7, name: 'The ritual completes', type: 'CONSEQUENCE', loopBehavior: 'NONE',
+    startingValue: 8, currentValue: 8, displayOrder: 0, createdAt: '', lastModifiedAt: '', ...overrides,
+  };
+}
+
+describe('CampaignCountdowns', () => {
+  let tracker: CampaignCountdowns;
+  let httpMock: HttpTestingController;
+
+  const values = () => tracker.countdowns().map(({ currentValue }) => currentValue);
+  const list = () => httpMock.expectOne(LIST_URL);
+  const valueOf = (id: number) => httpMock.expectOne(`${BASE_URL}/${id}/value`);
+  const fail = (request: TestRequest, status = 500) => request.flush('boom', { status, statusText: 'Error' });
+
+  function load(...countdowns: CountdownResponse[]): void {
+    list().flush(countdowns);
+  }
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [provideHttpClient(), provideHttpClientTesting(), GmScreenContext, CampaignCountdowns],
+    });
+    TestBed.inject(GmScreenContext).setCampaign({ id: 7, fear: 0 } as CampaignResponse);
+    httpMock = TestBed.inject(HttpTestingController);
+    tracker = TestBed.inject(CampaignCountdowns);
+    TestBed.tick();
+  });
+
+  afterEach(() => httpMock.verify());
+
+  describe('ticking', () => {
+    it('shows the value at once and sends only the last one that waited', () => {
+      load(countdown());
+      tracker.setValue(1, 7);
+      const first = valueOf(1);
+      tracker.setValue(1, 6);
+      tracker.setValue(1, 5);
+      first.flush(countdown({ currentValue: 7 }));
+
+      expect(values()).toEqual([5]);
+      const last = valueOf(1);
+      expect(last.request.body).toEqual({ currentValue: 5 });
+      last.flush(countdown({ currentValue: 5 }));
+      expect(values()).toEqual([5]);
+    });
+
+    it('does not make one countdown wait for another', () => {
+      load(countdown(), countdown({ id: 2 }));
+      tracker.setValue(1, 7);
+      tracker.setValue(2, 6);
+
+      const [first, second] = [valueOf(1), valueOf(2)];
+      second.flush(countdown({ id: 2, currentValue: 6 }));
+      first.flush(countdown({ currentValue: 7 }));
+      expect(values()).toEqual([7, 6]);
+    });
+
+    it('sends nothing beyond 0 or the start', () => {
+      load(countdown({ currentValue: 0 }), countdown({ id: 2 }));
+      tracker.setValue(1, -1);
+      tracker.setValue(2, 9);
+
+      expect(values()).toEqual([0, 8]);
+    });
+
+    it('takes over the value a countdown looped to', () => {
+      load(countdown({ currentValue: 1, startingValue: 3, loopBehavior: 'LOOP' }));
+      tracker.setValue(1, 0);
+      valueOf(1).flush(countdown({ currentValue: 3, startingValue: 3, loopBehavior: 'LOOP' }));
+
+      expect(values()).toEqual([3]);
+    });
+
+    it('still sends a value that waits when the page is left', () => {
+      load(countdown());
+      const page = createEnvironmentInjector([CampaignCountdowns], TestBed.inject(EnvironmentInjector));
+      const leaving = page.get(CampaignCountdowns);
+      TestBed.tick();
+      load(countdown());
+      leaving.setValue(1, 7);
+      const first = valueOf(1);
+      leaving.setValue(1, 6);
+      page.destroy();
+      first.flush(countdown({ currentValue: 7 }));
+
+      valueOf(1).flush(countdown({ currentValue: 6 }));
+    });
+  });
+
+  describe('a failed tick', () => {
+    it('keeps the value, says so, and saves it on a retry', () => {
+      load(countdown());
+      tracker.setValue(1, 7);
+      fail(valueOf(1));
+      expect(values()).toEqual([7]);
+      expect(tracker.failures().get(1)).toBe('save');
+
+      tracker.retry(1);
+      const request = valueOf(1);
+      expect(request.request.body).toEqual({ currentValue: 7 });
+      request.flush(countdown({ currentValue: 7 }));
+      expect(tracker.failures().size).toBe(0);
+    });
+
+    it('loads the list again when another GM deleted the countdown', () => {
+      load(countdown(), countdown({ id: 2 }));
+      tracker.setValue(1, 7);
+      fail(valueOf(1), 404);
+      load(countdown({ id: 2 }));
+
+      expect(tracker.countdowns().map(({ id }) => id)).toEqual([2]);
+    });
+
+    describe('to 0 on a countdown that loops', () => {
+      const looping = countdown({ currentValue: 1, startingValue: 3, loopBehavior: 'LOOP_INCREASING' });
+
+      beforeEach(() => {
+        load(looping);
+        tracker.setValue(1, 0);
+        fail(valueOf(1));
+        tracker.retry(1);
+      });
+
+      it('is not sent again when it had looped after all', () => {
+        load({ ...looping, currentValue: 4, startingValue: 4 });
+
+        expect(values()).toEqual([4]);
+        expect(tracker.failures().size).toBe(0);
+      });
+
+      it('is sent again when nothing had changed', () => {
+        load(looping);
+
+        const request = valueOf(1);
+        expect(request.request.body).toEqual({ currentValue: 0 });
+        request.flush({ ...looping, currentValue: 4, startingValue: 4 });
+        expect(values()).toEqual([4]);
+      });
+
+      it('gives way to a value the GM sets in the meantime', () => {
+        const slow = list();
+        tracker.setValue(1, 2);
+        slow.flush([looping]);
+
+        const request = valueOf(1);
+        expect(request.request.body).toEqual({ currentValue: 2 });
+        request.flush({ ...looping, currentValue: 2 });
+      });
+
+      it('waits for another try when the list could not be loaded', () => {
+        fail(list());
+
+        expect(values()).toEqual([0]);
+        expect(tracker.failures().get(1)).toBe('save');
+      });
+    });
+  });
+
+  describe('coming back to the page', () => {
+    function comeBack(): void {
+      window.dispatchEvent(new Event('blur'));
+      window.dispatchEvent(new Event('focus'));
+    }
+
+    it('shows what other GMs changed', () => {
+      load(countdown());
+      comeBack();
+      load(countdown({ currentValue: 2 }), countdown({ id: 2, currentValue: 4 }));
+
+      expect(values()).toEqual([2, 4]);
+    });
+
+    it('keeps a value that is not saved', () => {
+      load(countdown(), countdown({ id: 2 }));
+      tracker.setValue(1, 7);
+      fail(valueOf(1));
+      comeBack();
+      load(countdown({ currentValue: 3 }), countdown({ id: 2, currentValue: 3 }));
+
+      expect(values()).toEqual([7, 3]);
+    });
+
+    it('keeps a value that was saved while the list was on its way', () => {
+      load(countdown());
+      comeBack();
+      const slow = list();
+      tracker.setValue(1, 7);
+      valueOf(1).flush(countdown({ currentValue: 7 }));
+      slow.flush([countdown()]);
+
+      expect(values()).toEqual([7]);
+    });
+
+    it('keeps the list when it cannot be loaded', () => {
+      load(countdown());
+      comeBack();
+      fail(list());
+
+      expect(values()).toEqual([8]);
+      expect(tracker.loadFailed()).toBe(true);
+    });
+  });
+
+  describe('adding and deleting', () => {
+    const request = { campaignId: 7, name: 'Guards', type: 'STANDARD', loopBehavior: 'NONE', startingValue: 4 } as const;
+
+    it('keeps a new countdown that a list on its way does not know', () => {
+      load(countdown());
+      tracker.reload();
+      const slow = list();
+      tracker.add(request).subscribe();
+      httpMock.expectOne(BASE_URL).flush(countdown({ id: 9 }));
+      slow.flush([countdown()]);
+
+      expect(tracker.countdowns().map(({ id }) => id)).toEqual([1, 9]);
+    });
+
+    it('does not bring back a deleted countdown with a list that was on its way', () => {
+      load(countdown(), countdown({ id: 2 }));
+      tracker.reload();
+      const slow = list();
+      tracker.remove(1);
+      httpMock.expectOne(`${BASE_URL}/1`).flush(null);
+      slow.flush([countdown(), countdown({ id: 2 })]);
+
+      expect(tracker.countdowns().map(({ id }) => id)).toEqual([2]);
+    });
+
+    it('puts a countdown back in its place when deleting it fails, without undoing other changes', () => {
+      load(countdown(), countdown({ id: 2, displayOrder: 1 }));
+      tracker.remove(1);
+      tracker.setValue(2, 5);
+      valueOf(2).flush(countdown({ id: 2, displayOrder: 1, currentValue: 5 }));
+      fail(httpMock.expectOne(`${BASE_URL}/1`));
+
+      expect(values()).toEqual([8, 5]);
+      expect(tracker.failures().get(1)).toBe('delete');
+
+      tracker.retry(1);
+      httpMock.expectOne(`${BASE_URL}/1`).flush(null);
+      expect(values()).toEqual([5]);
+    });
+
+    it('is content when the countdown was already gone', () => {
+      load(countdown());
+      tracker.remove(1);
+      fail(httpMock.expectOne(`${BASE_URL}/1`), 404);
+
+      expect(values()).toEqual([]);
+    });
+  });
+});

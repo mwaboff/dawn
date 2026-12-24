@@ -31,10 +31,19 @@
 }
 
 .cd-row__controls {
+  position: relative;
   display: flex;
   align-items: center;
   gap: .4rem;
   flex-wrap: wrap;
+}
+
+/* Hangs below the buttons, so that they stay where they are, and in reach, when it appears. */
+.cd-row__problem {
+  position: absolute;
+  z-index: 1;
+  top: 100%;
+  right: 0;
 }
 
 .cd-row__readout {

@@ -1,19 +1,20 @@
 import { Injectable, inject, signal } from '@angular/core';
-import { Subject } from 'rxjs';
+import { EMPTY } from 'rxjs';
 
 import { CampaignService } from '../../../shared/services/campaign.service';
 import { CampaignResponse } from '../../../shared/models/campaign-api.model';
+import { SaveQueue } from '../../../shared/utils/save-queue';
+
+const FEAR = 'fear';
 
 /**
  * Shared state for the campaign GM screen panels.
  *
  * Deliberately NOT `providedIn: 'root'`: the campaign page shell lists it in its `providers`, so
  * each campaign page gets a fresh instance and the public `/gm-screen` page never provides it.
- * Panels are instantiated through `NgComponentOutlet` and receive no inputs -- this is the only
- * thing they inject.
  *
- * `fear` and `gmNotes` are the *local* (optimistically updated) values; `campaign()` holds the
- * last server-confirmed state and is what a failed save rolls back to.
+ * `campaign()` holds what the server last answered. `fear` is what the GM sees: ahead of the server
+ * while a change is being saved, and also after that failed.
  */
 @Injectable()
 export class GmScreenContext {
@@ -22,23 +23,27 @@ export class GmScreenContext {
   readonly campaign = signal<CampaignResponse | null>(null);
   readonly campaignId = signal<number | null>(null);
   readonly fear = signal(0);
-  readonly gmNotes = signal('');
+  readonly fearSaving = signal(false);
+  readonly fearFailed = signal(false);
 
-  readonly fearSave$ = new Subject<void>();
-  readonly notesSave$ = new Subject<void>();
+  /**
+   * Everything saved on the campaign itself: Fear and the notes. Load the campaign again through this
+   * queue too, or an answer from before the last save can put old values back.
+   *
+   * There is nothing to recover after a missing answer: the change stays on screen as unsaved, and
+   * saving it a second time does no harm.
+   */
+  readonly saves = new SaveQueue(() => EMPTY);
 
-  private readonly savingKeys = signal<ReadonlySet<string>>(new Set());
-
-  /** Called by the page shell once the campaign loads, and after every successful save. */
+  /** Called by the page shell once the campaign loads. */
   setCampaign(campaign: CampaignResponse): void {
     this.campaign.set(campaign);
     this.campaignId.set(campaign.id);
     this.fear.set(campaign.fear);
-    this.gmNotes.set(campaign.gmNotes ?? '');
   }
 
   /**
-   * Merges a save response without clobbering whatever the user has typed since.
+   * Takes in an answer, except for Fear while the GM's own change to it isn't saved.
    *
    * The PATCH endpoints answer with an *un-expanded* campaign, so `playerCharacters`,
    * `nonPlayerCharacters` and friends are absent from the payload rather than empty. Assigning the
@@ -52,29 +57,47 @@ export class GmScreenContext {
       return { ...current, ...(Object.fromEntries(present) as Partial<CampaignResponse>) };
     });
     this.campaignId.set(campaign.id);
+    if (!this.isFearUnsaved()) this.fear.set(campaign.fear);
   }
 
-  refreshCampaign(): void {
+  /** True while a change to Fear is waiting, on its way or failed. */
+  isFearUnsaved(): boolean {
+    return this.saves.isUnsaved(FEAR);
+  }
+
+  setFear(fear: number): void {
     const id = this.campaignId();
     if (id === null) return;
-    this.campaignService
-      .getCampaign(id, 'playerCharacters,nonPlayerCharacters,characterSummaries')
-      .subscribe({ next: campaign => this.setCampaign(campaign) });
-  }
 
-  markSaving(key: string): void {
-    this.savingKeys.update(keys => new Set(keys).add(key));
-  }
-
-  clearSaving(key: string): void {
-    this.savingKeys.update(keys => {
-      const next = new Set(keys);
-      next.delete(key);
-      return next;
+    this.fear.set(fear);
+    this.fearSaving.set(true);
+    this.fearFailed.set(false);
+    // Not tied to the page: a save that is waiting when the GM leaves still has to finish.
+    this.saves.addLatest(FEAR, this.campaignService.updateFear(id, fear)).subscribe({
+      next: campaign => {
+        this.fearSaving.set(this.isFearUnsaved());
+        this.fearFailed.set(false);
+        this.patchCampaign(campaign);
+      },
+      error: () => {
+        this.fearSaving.set(false);
+        this.fearFailed.set(true);
+      },
     });
   }
 
-  isSaving(key: string): boolean {
-    return this.savingKeys().has(key);
+  /** Drops a change that couldn't be saved and shows the server's Fear again. */
+  dropFearChange(): void {
+    const campaign = this.campaign();
+    if (campaign === null) return;
+
+    this.saves.giveUp(FEAR);
+    this.fearFailed.set(false);
+    this.fear.set(campaign.fear);
+    // The last answer can be old by now. If this fails too, it is still the best one there is.
+    this.saves.add(this.campaignService.getCampaign(campaign.id)).subscribe({
+      next: latest => this.patchCampaign(latest),
+      error: () => undefined,
+    });
   }
 }

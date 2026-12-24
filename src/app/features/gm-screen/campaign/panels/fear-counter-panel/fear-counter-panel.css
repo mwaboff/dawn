@@ -1,6 +1,7 @@
 /* Fear is pinned into the board's sticky bar rather than living in the scrolling grid: it changes
    several times a scene, so it has to stay on screen. Laid out as a horizontal strip to suit. */
 :host {
+  position: relative;
   display: flex;
   align-items: center;
   gap: .5rem;
@@ -8,6 +9,15 @@
   border: 1px solid rgba(122, 111, 212, .45);
   border-radius: .4rem;
   background: rgba(122, 111, 212, .1);
+}
+
+/* Hangs below the bar, so that the buttons stay where they are when it appears. */
+.fear__problem {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  width: max-content;
+  max-width: calc(100vw - 5rem);
 }
 
 .fear__label {

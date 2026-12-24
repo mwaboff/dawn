@@ -1,10 +1,11 @@
-import { describe, it, expect, afterEach } from 'vitest';
+import { describe, it, expect, afterEach, vi } from 'vitest';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, ActivatedRoute } from '@angular/router';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { CampaignGmScreen } from './campaign-gm-screen';
 import { CampaignResponse } from '../../../shared/models/campaign-api.model';
+import { Fights } from '../../../shared/components/encounter-run/fights';
 import { AuthService } from '../../../core/services/auth.service';
 import { GmPanelGrid } from '../components/gm-panel-grid/gm-panel-grid';
 import { CAMPAIGN_GM_PANELS } from './campaign-panels';
@@ -149,6 +150,200 @@ describe('CampaignGmScreen', () => {
     fixture.detectChanges();
 
     expect(el.querySelector('app-gm-panel-grid')).toBeTruthy();
+  });
+
+  it('leaves a copy of notes on the device alone when the user is no longer a game master', () => {
+    localStorage.setItem('gm-notes:2:1:0', JSON.stringify({ text: 'typed', version: 0, unanswered: null }));
+    setup();
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    (TestBed.inject(AuthService) as any)['currentUser'].set({ id: 2, username: 'player1', email: '', role: 'USER', createdAt: '', lastModifiedAt: '' });
+    fixture.detectChanges();
+    httpTesting.expectOne(r => r.url.includes('/campaigns/1')).flush(buildCampaign());
+    fixture.detectChanges();
+
+    httpTesting.expectNone(r => r.url.includes('/gm-notes'));
+    expect(localStorage.getItem('gm-notes:2:1:0')).toContain('typed');
+    localStorage.clear();
+  });
+
+  describe('leaving with unsaved notes', () => {
+    function signIn(user: object | null = { id: 1, username: 'gm_user', email: '', role: 'USER', createdAt: '', lastModifiedAt: '' }): void {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      (TestBed.inject(AuthService) as any)['currentUser'].set(user);
+    }
+
+    function typeNotes(): void {
+      setup();
+      signIn();
+      fixture.detectChanges();
+      httpTesting.expectOne(r => r.url.includes('/campaigns/1')).flush(buildCampaign());
+      fixture.detectChanges();
+      const input: HTMLTextAreaElement = el.querySelector('#gm-notes-textarea')!;
+      input.value = 'typed';
+      input.dispatchEvent(new Event('input'));
+    }
+
+    afterEach(() => {
+      vi.restoreAllMocks();
+      fixture.destroy();
+      httpTesting.match(r => r.url.includes('/gm-notes')).forEach(request => request.flush(buildCampaign()));
+      localStorage.clear();
+    });
+
+    it('does not ask when the device keeps a copy', () => {
+      typeNotes();
+
+      expect(component.canLeave()).toBe(true);
+    });
+
+    it('asks when the device could not keep a copy', async () => {
+      vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('full'); });
+      typeNotes();
+
+      const answer = component.canLeave();
+      fixture.detectChanges();
+      expect(el.querySelector('app-confirm-dialog')).toBeTruthy();
+      component.onLeavingAnswered(false);
+      fixture.detectChanges();
+
+      expect(await answer).toBe(false);
+      expect(el.querySelector('app-confirm-dialog')).toBeNull();
+    });
+
+    it('goes on by itself once the notes are saved while it asks', async () => {
+      vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('full'); });
+      typeNotes();
+      const answer = component.canLeave();
+      el.querySelector('#gm-notes-textarea')!.dispatchEvent(new Event('blur'));
+      httpTesting.expectOne(r => r.url.includes('/gm-notes')).flush(buildCampaign({ gmNotes: 'typed', gmNotesVersion: 1 }));
+      fixture.detectChanges();
+
+      expect(await answer).toBe(true);
+      expect(el.querySelector('app-confirm-dialog')).toBeNull();
+    });
+
+    describe('and a fight', () => {
+      /** The page and the fight outlive each other, so any run will do. */
+      function failMark(): void {
+        const fight = TestBed.inject(Fights).get(5);
+        fight.load();
+        httpTesting.expectOne(r => r.url.endsWith('/encounter-runs/5')).flush({
+          id: 5, encounterId: 1, encounterName: 'Mill cellar', startedById: 1, status: 'ACTIVE', startedAt: '', createdAt: '', lastModifiedAt: '',
+          adversaries: [{
+            id: 50, adversaryId: 1, label: 'Grub', hitPointsMarked: 0, hitPointMax: 6, stressMarked: 0, stressMax: 3,
+            tokens: 0, isDefeated: false, displayOrder: 0,
+          }],
+        });
+        fight.change(50, () => ({ tokens: 2 }));
+      }
+
+      const answerMark = (status: number) =>
+        httpTesting.expectOne(r => r.url.includes('/adversaries/50')).flush('no', { status, statusText: 'Refused' });
+      const question = () => el.querySelector('app-confirm-dialog')?.textContent;
+
+      it('does not ask while a mark is still being saved', () => {
+        typeNotes();
+        failMark();
+
+        expect(component.canLeave()).toBe(true);
+        answerMark(500);
+      });
+
+      it('names a mark that failed, and lets go of it when the GM leaves', async () => {
+        typeNotes();
+        failMark();
+        answerMark(500);
+
+        const answer = component.canLeave();
+        fixture.detectChanges();
+        expect(question()).toContain('Grub (Tokens) in Mill cellar');
+        expect(question()).not.toContain('notes');
+        component.onLeavingAnswered(true);
+
+        expect(await answer).toBe(true);
+        expect(component.canLeave()).toBe(true);
+      });
+
+      it('keeps the failed mark when the GM stays', async () => {
+        typeNotes();
+        failMark();
+        answerMark(500);
+        const answer = component.canLeave();
+        component.onLeavingAnswered(false);
+
+        expect(await answer).toBe(false);
+        expect(TestBed.inject(Fights).failedText()).toBe('Grub (Tokens) in Mill cellar');
+      });
+
+      it('does not ask after signing out, and keeps notes and marks for the next time', () => {
+        vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('full'); });
+        typeNotes();
+        failMark();
+        answerMark(500);
+        signIn(null);
+
+        expect(component.canLeave()).toBe(true);
+        fixture.destroy();
+        httpTesting.expectOne(r => r.url.includes('/gm-notes')).flush('no', { status: 401, statusText: 'Unauthorized' });
+
+        signIn();
+        fixture = TestBed.createComponent(CampaignGmScreen);
+        fixture.detectChanges();
+        httpTesting.expectOne(r => r.url.includes('/campaigns/1')).flush(buildCampaign());
+        fixture.detectChanges();
+
+        expect(fixture.nativeElement.querySelector('#gm-notes-textarea').value).toBe('typed');
+        expect(TestBed.inject(Fights).failedText()).toBe('Grub (Tokens) in Mill cellar');
+      });
+
+      it('names both in one question', () => {
+        vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('full'); });
+        typeNotes();
+        failMark();
+        answerMark(500);
+        component.canLeave();
+        fixture.detectChanges();
+
+        expect(question()).toContain('Your last notes');
+        expect(question()).toContain('Grub (Tokens) in Mill cellar');
+        expect(el.querySelectorAll('app-confirm-dialog')).toHaveLength(1);
+      });
+
+      it('answers an open question with "stay" when the GM tries to leave again', async () => {
+        typeNotes();
+        failMark();
+        answerMark(500);
+        const first = component.canLeave();
+        const second = component.canLeave();
+        component.onLeavingAnswered(true);
+
+        expect(await first).toBe(false);
+        expect(await second).toBe(true);
+      });
+
+      it('can also ask on a page that shows no campaign', () => {
+        setup();
+        signIn();
+        failMark();
+        fixture.detectChanges();
+        httpTesting.expectOne(r => r.url.includes('/campaigns/1')).flush('no', { status: 500, statusText: 'Refused' });
+        answerMark(500);
+        component.canLeave();
+        fixture.detectChanges();
+
+        expect(question()).toContain('Grub (Tokens) in Mill cellar');
+      });
+    });
+
+    it('holds up closing the tab when the device could not keep a copy', () => {
+      vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('full'); });
+      typeNotes();
+      const event = new Event('beforeunload', { cancelable: true });
+
+      window.dispatchEvent(event);
+
+      expect(event.defaultPrevented).toBe(true);
+    });
   });
 
   it('should show a load-error state when the campaign fails to load', () => {
