@@ -103,7 +103,7 @@ export class CountdownBar {
   /** When it ticks and what happens at zero. */
   protected about({ type, note }: CountdownResponse): string {
     const trigger = COUNTDOWN_TYPE_OPTIONS.find(({ value }) => value === type)?.trigger;
-    return note ? `${trigger} At zero: ${note}` : `${trigger}`;
+    return note ? `${trigger}\nAt zero: ${note}` : `${trigger}`;
   }
 
   /** Puts the keyboard at a countdown, or at the nearest thing to it when it has no chip. */

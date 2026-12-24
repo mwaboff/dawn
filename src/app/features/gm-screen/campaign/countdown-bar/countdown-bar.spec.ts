@@ -114,7 +114,7 @@ describe('CountdownBar', () => {
 
     expect(names()).toEqual(['Countdown 1', 'Countdown 2', 'Countdown 3']);
     expect(Array.from(element.querySelectorAll('.countdowns__about'), about => about.textContent)).toEqual([
-      'Tick down 1 on every action roll. At zero: The bridge falls.',
+      'Tick down 1 on every action roll.\nAt zero: The bridge falls.',
       'Tick down 1 on a long rest.',
       'Tick down 1 on every action roll.',
     ]);
