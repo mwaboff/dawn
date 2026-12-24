@@ -1,3 +1,4 @@
+import { BreakpointObserver } from '@angular/cdk/layout';
 import { ChangeDetectionStrategy, Component, ElementRef, Injector, computed, inject, input, output, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
@@ -14,6 +15,9 @@ import { GmScreenContext } from '../gm-screen-context.service';
 import { LiveStatus } from '../live-status/live-status';
 import { FearCounterPanel } from '../panels/fear-counter-panel/fear-counter-panel';
 import { StageTabId } from '../table-stage/stage-tab.model';
+
+/** Where the countdowns stand under Fear, as in `table-top.css`. */
+const BAR_UNDER_FEAR = '(max-width: 1279px)';
 
 /** What the GM reads when the page has stopped updating itself. What they typed stays on screen. */
 const STOPPED: Partial<Record<LiveConnection, string>> = {
@@ -54,6 +58,7 @@ export class TableTop {
   private readonly live = inject(CampaignLive);
   private readonly countdowns = inject(CampaignCountdowns);
   private readonly screen = inject(ScreenLayout);
+  private readonly breakpoints = inject(BreakpointObserver);
   private readonly injector = inject(Injector);
   protected readonly layout = this.screen.kind;
   protected readonly isPhone = this.screen.isPhone;
@@ -83,6 +88,14 @@ export class TableTop {
 
   focusReorder(): void {
     focusAfterRender(() => this.reorderButton(), this.injector);
+  }
+
+  /**
+   * The dice tray would lie over a countdown's window on the Rules tab, where it is on the right, and where
+   * the countdowns stand under Fear, on the left.
+   */
+  protected onWindowOpened(): void {
+    if (this.openTab() === 'rules' || this.breakpoints.isMatched(BAR_UNDER_FEAR)) this.dice.close();
   }
 
   /** For the rules: a countdown's window would lie over them. */

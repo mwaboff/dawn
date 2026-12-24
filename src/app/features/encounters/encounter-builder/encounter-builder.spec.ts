@@ -88,6 +88,11 @@ function pick(fixture: ComponentFixture<EncounterBuilder>, adversary: AdversaryD
   fixture.debugElement.query(By.directive(Bestiary)).componentInstance.picked.emit({ adversary, count, points: 2 });
 }
 
+/** The budget bar is on screen where the window is narrow enough for the sheet, which the test browser can't say. */
+function showBar(fixture: ComponentFixture<EncounterBuilder>, isShown: boolean): void {
+  Object.defineProperty(fixture.nativeElement.querySelector('app-budget-bar'), 'offsetParent', { value: isShown ? document.body : null });
+}
+
 /** An edit-mode builder that has loaded `overrides`. */
 function setupLoaded(overrides: Partial<EncounterResponse> = {}) {
   const context = setup('7');
@@ -533,6 +538,7 @@ describe('EncounterBuilder', () => {
       };
       component.pane.set('fight');
       fixture.detectChanges();
+      showBar(fixture, true);
       const later = vi.fn();
       const remove = TestBed.inject(EscapeStack).add(later);
 
@@ -544,6 +550,18 @@ describe('EncounterBuilder', () => {
       escape();
       expect(component.pane()).toBe('adversaries');
     });
+  });
+
+  it('uses up no Escape once a wider window shows no sheet', () => {
+    const { fixture, component } = setup(null);
+    component.pane.set('fight');
+    fixture.detectChanges();
+    showBar(fixture, false);
+    const event = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+
+    document.body.dispatchEvent(event);
+
+    expect(event.defaultPrevented).toBe(false);
   });
 
   describe('a campaign named in the address', () => {

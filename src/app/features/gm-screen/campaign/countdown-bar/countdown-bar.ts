@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, ElementRef, Injector, afterRenderEffect, computed, inject, input, signal, viewChild, viewChildren } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, Injector, afterRenderEffect, computed, inject, input, output, signal, viewChild, viewChildren } from '@angular/core';
 
 import { Popover } from '../../../../shared/components/popover/popover';
 import { SaveProblem } from '../../../../shared/components/save-problem/save-problem';
@@ -34,6 +34,8 @@ export class CountdownBar {
   private readonly injector = inject(Injector);
 
   readonly isList = input(false);
+  /** A small window is about to show. */
+  readonly windowOpened = output<void>();
 
   private readonly chips = viewChildren('chip', { read: CountdownChip });
   private readonly chipElements = viewChildren<string, ElementRef<HTMLElement>>('chip', { read: ElementRef });
@@ -114,6 +116,7 @@ export class CountdownBar {
   open(window: CountdownWindow, opener: HTMLElement): void {
     if (this.form()?.form.dirty) {
       // Another window would take the place of what was typed.
+      this.windowOpened.emit();
       this.popover()?.focusContent();
       return;
     }
@@ -121,6 +124,7 @@ export class CountdownBar {
       this.close();
       return;
     }
+    this.windowOpened.emit();
     this.opener.set(opener);
     this.opened.set(window);
   }

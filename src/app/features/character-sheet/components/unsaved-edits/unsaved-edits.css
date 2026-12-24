@@ -13,7 +13,7 @@
 }
 
 /* The dice tray of a phone takes the bottom of the screen. The line goes under the menu while it is open. */
-@media (max-width: 720px) {
+@media (max-width: 720px) and (orientation: portrait) {
   .unsaved-edits.is-over-dice { top: calc(var(--nav-height) + .5rem); bottom: auto; }
 }
 

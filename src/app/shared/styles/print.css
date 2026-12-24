@@ -2,7 +2,9 @@
 @media print {
   body:has(.print-this) :not(.print-this, .print-this *, :has(.print-this)),
   body:has(.print-this)::before,
-  body:has(.print-this)::after { display: none !important; }
+  body:has(.print-this)::after,
+  body:has(.print-this) :has(.print-this)::before,
+  body:has(.print-this) :has(.print-this)::after { display: none !important; }
 
   /* The boxes around it give up their height, their scrolling and their frame. */
   body:has(.print-this) :has(.print-this) {
@@ -21,6 +23,9 @@
   html:has(.print-this),
   body:has(.print-this),
   body:has(.print-this) :has(.print-this) { height: auto !important; background: #fff !important; }
+
+  /* A control that only acts, and says nothing on paper. */
+  .print-this .no-print { display: none !important; }
 
   /* What scrolls inside it runs on over the pages. */
   .print-this,

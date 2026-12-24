@@ -1,6 +1,6 @@
 import { CdkDrag, CdkDragDrop, CdkDragHandle, CdkDragMove, CdkDragStart, CdkDropList } from '@angular/cdk/drag-drop';
 import { DOCUMENT } from '@angular/common';
-import { ChangeDetectionStrategy, Component, ElementRef, Injector, afterNextRender, computed, effect, inject, input, model, output, signal, viewChild, viewChildren } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, Injector, afterNextRender, computed, effect, inject, input, model, output, signal, viewChild, viewChildren } from '@angular/core';
 
 import { EscapeStack } from '../../../../../shared/services/escape-stack.service';
 import { focusAfterRender } from '../../../../../shared/utils/focus.utils';
@@ -60,8 +60,9 @@ export class StageTabs {
   private readonly reorderButton = viewChild<ElementRef<HTMLButtonElement>>('reorder');
   /** Set from the start of a drag until the next press, so that letting go doesn't open the tab. */
   private hasDragged = false;
-  /** Set while a tab is being dragged. */
-  private isDragging = false;
+  private readonly escapeStack = inject(EscapeStack);
+  /** Set while a tab is being dragged, which is in the list so that Escape closes nothing then. */
+  private endDrag?: () => void;
   private focusedBeforePress: HTMLElement | null = null;
   /** How far the dragged tab can go to each side and still be in the row. */
   private reach = { left: 0, right: 0 };
@@ -77,11 +78,10 @@ export class StageTabs {
       }, { injector: this.injector });
     });
 
-    const escapeStack = inject(EscapeStack);
     effect(onCleanup => {
-      // In the middle of a drag the key does nothing: the buttons would go from under the dragged tab.
-      if (this.isReordering()) onCleanup(escapeStack.add(() => { if (!this.isDragging) this.finishReordering(); }));
+      if (this.isReordering()) onCleanup(this.escapeStack.add(() => this.finishReordering()));
     });
+    inject(DestroyRef).onDestroy(() => this.endDrag?.());
   }
 
   onKeydown(event: KeyboardEvent, index: number): void {
@@ -141,7 +141,8 @@ export class StageTabs {
 
   protected onDragStart({ source }: CdkDragStart): void {
     this.hasDragged = true;
-    this.isDragging = true;
+    this.endDrag?.();
+    this.endDrag = this.escapeStack.add(() => undefined);
     const row = this.row().nativeElement.getBoundingClientRect();
     const tab = source.getPlaceholderElement().getBoundingClientRect();
     this.reach = { left: row.left - tab.left, right: row.right - tab.right };
@@ -158,7 +159,7 @@ export class StageTabs {
 
   /** A drag takes the focus. It goes back to the notes, say, or else to the tab that was dragged. */
   protected onDrop({ previousIndex, currentIndex, item }: CdkDragDrop<unknown>): void {
-    this.isDragging = false;
+    this.endDrag?.();
     const before = this.focusedBeforePress;
     const isElsewhere = before && before !== this.document.body && !this.host.contains(before);
     this.move(previousIndex, currentIndex, isElsewhere ? before : item.element.nativeElement.querySelector('button'));

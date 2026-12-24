@@ -643,7 +643,7 @@ h1, h2, h3, h4, h5, h6 {
 }
 
 /* The "Not saved" line of a character sheet goes above the dice tray of a phone, which ends below it. */
-@media (max-width: 720px) {
+@media (max-width: 720px) and (orientation: portrait) {
   app-dice-roller:has(~ app-unsaved-edits.has-line) { --dice-tray-max-height: calc(100dvh - 16rem); }
 }
 

@@ -167,6 +167,20 @@ describe('StageTabs', () => {
     expect(isReordering()).toBe(false);
   });
 
+  it('closes nothing that is open with Escape in the middle of a drag, without "Reorder" too', async () => {
+    const earlier = vi.fn();
+    const remove = TestBed.inject(EscapeStack).add(earlier);
+    start(drag()[0]);
+
+    expect(press('Escape', notes()).defaultPrevented).toBe(true);
+    expect(earlier).not.toHaveBeenCalled();
+
+    await dragTab(0, 1);
+    press('Escape', notes());
+    expect(earlier).toHaveBeenCalledTimes(1);
+    remove();
+  });
+
   it('leaves Escape to what was opened after reordering', async () => {
     await click('Reorder tabs');
     const later = vi.fn();

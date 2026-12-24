@@ -95,7 +95,7 @@ export class EncounterBuilder implements ChangeKeeper, OnInit {
     // The sheet that a phone lays over the lists.
     const escapeStack = inject(EscapeStack);
     effect(onCleanup => {
-      if (this.pane() === 'fight') onCleanup(escapeStack.add(() => this.closeFight()));
+      if (this.pane() === 'fight') onCleanup(escapeStack.add(() => this.closeFight(), () => this.budgetBar()?.nativeElement.offsetParent !== null));
     });
     inject(UnsavedChanges).watch(this);
   }
