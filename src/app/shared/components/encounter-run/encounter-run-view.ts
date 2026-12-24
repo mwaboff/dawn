@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, Injector, a
 
 import { HoldsChanges } from '../../../core/guards/unsaved-changes.guard';
 import { AuthService } from '../../../core/services/auth.service';
+import { SignOut } from '../../../core/services/sign-out.service';
 import { EncounterRunResponse } from '../../models/encounter-run-api.model';
 import { CardSkeleton } from '../card-skeleton/card-skeleton';
 import { CardError } from '../card-error/card-error';
@@ -13,8 +14,8 @@ import { RunStage } from './components/run-stage/run-stage';
 import { focusAfterRender } from '../../utils/focus.utils';
 import { fightName } from '../../utils/fight-name.utils';
 import { onPageReturn } from '../../utils/page-return.utils';
+import { losingChangesText } from '../../services/unsaved-changes.service';
 import { RESTART_CONSEQUENCES } from './fight-refusals';
-import { losingChangesText } from './fight-state';
 import { Fights } from './fights';
 import { OpenId, ShownFight } from './shown-fight';
 
@@ -53,6 +54,7 @@ interface Question {
 export class EncounterRunView implements HoldsChanges {
   private readonly fights = inject(Fights);
   private readonly authService = inject(AuthService);
+  private readonly signOut = inject(SignOut);
   private readonly injector = inject(Injector);
   private isDestroyed = false;
 
@@ -122,7 +124,7 @@ export class EncounterRunView implements HoldsChanges {
     const answer = this.canLoseFailedChanges('End this fight without saving?', 'End fight');
     if (typeof answer === 'boolean') return answer;
     return answer.then(yes => {
-      if (!yes && this.isDestroyed) this.fight().endCalledOff.set(true);
+      if (!yes && (this.isDestroyed || this.signOut.isUnderway())) this.fight().endCalledOff.set(true);
       return yes;
     });
   };
@@ -188,7 +190,8 @@ export class EncounterRunView implements HoldsChanges {
 
   private ask(question: Omit<Question, 'answer'>): Promise<boolean> {
     this.question()?.answer(false);
-    if (this.isDestroyed) return Promise.resolve(false);
+    // Signing out has a question of its own.
+    if (this.isDestroyed || this.signOut.isUnderway()) return Promise.resolve(false);
     return new Promise(answer => this.question.set({ ...question, answer }));
   }
 }

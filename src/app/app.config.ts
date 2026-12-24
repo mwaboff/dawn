@@ -4,6 +4,7 @@ import { provideHttpClient, withFetch, withInterceptors } from '@angular/common/
 
 import { routes } from './app.routes';
 import { sameUserInterceptor } from './core/interceptors/same-user.interceptor';
+import { watchChanges } from './core/interceptors/unsaved-changes.interceptor';
 import { PageReuseStrategy } from './core/services/page-reuse-strategy.service';
 import { PageTitleStrategy } from './core/services/page-title-strategy.service';
 
@@ -17,7 +18,8 @@ export const appConfig: ApplicationConfig = {
       // the history entry instead, so Back would then go somewhere else.
       withRouterConfig({ canceledNavigationResolution: 'computed' }),
     ),
-    provideHttpClient(withFetch(), withInterceptors([sameUserInterceptor])),
+    // watchChanges first: it also has to see a change that sameUserInterceptor holds back.
+    provideHttpClient(withFetch(), withInterceptors([watchChanges, sameUserInterceptor])),
     { provide: TitleStrategy, useClass: PageTitleStrategy },
     { provide: RouteReuseStrategy, useClass: PageReuseStrategy }
   ]
