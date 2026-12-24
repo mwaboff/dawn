@@ -28,8 +28,6 @@
 .adversary-card__type-badge--elite { --tc: var(--color-accent-bright); border-width: 2px; font-weight: 900; }
 .adversary-card__type-badge--solo { border-width: 3px; letter-spacing: .22em; }
 
-.adversary-card__body { padding: .75rem 1rem 1rem; }
-
 .adversary-card__body { padding: 1rem 1.5rem 1.25rem; display: flex; flex-flow: column; gap: .75rem; }
 /* Nothing stands above it when the card shows only the details. */
 .adversary-card__body > :first-child { border-top: 0; padding-top: 0; }

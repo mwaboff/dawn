@@ -49,6 +49,7 @@ export class EncounterBuilder implements OnInit {
   private readonly encounterService = inject(EncounterService);
   private readonly destroyRef = inject(DestroyRef);
 
+  private readonly environmentList = viewChild(EnvironmentList);
   private readonly saveButton = viewChild<ElementRef<HTMLElement>>('saveButton');
 
   readonly encountersListPath = ENCOUNTERS_LIST_PATH;
@@ -112,6 +113,8 @@ export class EncounterBuilder implements OnInit {
 
   showEnvironments(): void {
     this.pane.set('environments');
+    // On a phone, the button that was pressed is now hidden.
+    this.environmentList()?.focusSearch();
   }
 
   onNameInput(event: Event): void {

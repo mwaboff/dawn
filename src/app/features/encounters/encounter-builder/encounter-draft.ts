@@ -177,8 +177,10 @@ export class EncounterDraft {
       hidden: hiddenShare(visibleTypes(sent.roster), response.partySize ?? 0, toSavedBudget(response)),
     });
 
-    const gone = new Set(sent.roster.filter(copy => copy.removedAt !== undefined).map(copy => copy.localId));
-    this.roster.update(roster => roster.filter(copy => copy.removedAt === undefined || !gone.has(copy.localId)));
+    const wasInFight = new Map(sent.roster.map(copy => [copy.localId, copy.removedAt === undefined]));
+    this.roster.update(roster => roster
+      .filter(copy => copy.removedAt === undefined || wasInFight.get(copy.localId) !== false)
+      .map(copy => wasInFight.get(copy.localId) ? { ...copy, isNew: undefined } : copy));
   }
 }
 

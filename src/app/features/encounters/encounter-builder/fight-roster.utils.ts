@@ -26,7 +26,7 @@ export function addCopies(roster: Roster, adversary: AdversaryData, count: numbe
     .sort((a, b) => b.removedAt! - a.removedAt!)
     .slice(0, count);
   const added = Array.from({ length: count - back.length }, (): FightCopy => ({
-    localId: `new-${nextCopyId++}`, adversaryId: adversary.id, adversary,
+    localId: `new-${nextCopyId++}`, adversaryId: adversary.id, adversary, isNew: true,
   }));
   return [...bringBack(roster, copy => back.includes(copy)), ...added];
 }
@@ -38,12 +38,26 @@ export function removeCopies(roster: Roster, adversaryId: number, count: number)
     ...newestFirst.filter(copy => !isPersonal(copy)),
     ...newestFirst.filter(isPersonal),
   ].slice(0, count);
-  return leaving.reduce((rest, copy) => removeCopy(rest, copy.localId), [...roster]);
+  return takeOut(roster, leaving);
 }
 
 export function removeCopy(roster: Roster, localId: string): FightCopy[] {
-  const removedAt = Math.max(0, ...roster.map(copy => copy.removedAt ?? 0)) + 1;
-  return roster.map(copy => (copy.localId === localId ? { ...copy, removedAt } : copy));
+  return takeOut(roster, roster.filter(copy => copy.localId === localId));
+}
+
+/**
+ * Copies that were just added and have nothing of their own are dropped, or Undo would bring back more
+ * than there was. Those that go last stay, taken out, because an empty row still offers Undo.
+ */
+function takeOut(roster: Roster, leaving: Roster): FightCopy[] {
+  const last = Math.max(0, ...roster.map(copy => copy.removedAt ?? 0));
+  const isLeft = (adversaryId: number) =>
+    inFight(roster).some(copy => copy.adversaryId === adversaryId && !leaving.includes(copy));
+  return roster.flatMap(copy => {
+    const order = leaving.indexOf(copy);
+    if (order < 0) return copy;
+    return copy.isNew && !isPersonal(copy) && isLeft(copy.adversaryId) ? [] : { ...copy, removedAt: last + 1 + order };
+  });
 }
 
 export function undoRemovals(roster: Roster, adversaryId: number): FightCopy[] {

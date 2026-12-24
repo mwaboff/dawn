@@ -62,6 +62,7 @@ describe('FightPanel', () => {
     it('is shown, at no cost', () => {
       expect(text('.fight__environment-name')).toBe('Collapsing Bridge');
       expect(draft.budget().spent).toBe(0);
+      expect(fixture.nativeElement.querySelector('.fight__choose').getAttribute('aria-label')).toBe('Change the environment');
     });
 
     it('can be removed, and focus stays there', async () => {

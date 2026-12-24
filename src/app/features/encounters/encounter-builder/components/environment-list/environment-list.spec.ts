@@ -114,10 +114,13 @@ describe('EnvironmentList', () => {
   it('can load again after a failure', async () => {
     vi.spyOn(service, 'getAllEnvironments').mockReturnValueOnce(throwError(() => new Error('boom')));
     await show();
+    document.body.append(fixture.nativeElement);
     expect(text('app-save-problem')).toContain("Couldn't load the environments.");
 
     await click('app-save-problem button');
 
     expect(names()).toHaveLength(3);
+    expect(document.activeElement?.textContent).toBe('3 environments');
+    fixture.nativeElement.remove();
   });
 });

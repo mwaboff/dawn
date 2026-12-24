@@ -36,6 +36,7 @@ export class EnvironmentList {
   /** Nothing when the chosen one is taken out again. */
   readonly chosen = output<CardData | undefined>();
 
+  private readonly searchBox = viewChild.required<ElementRef<HTMLElement>>('searchBox');
   private readonly summaryText = viewChild.required<ElementRef<HTMLElement>>('summaryText');
 
   readonly environments = rxResource({
@@ -67,6 +68,11 @@ export class EnvironmentList {
     const total = this.entries().length;
     return this.hasFilters() ? `${this.visible().length} of ${total} environments` : `${total} environments`;
   });
+
+  /** For a button elsewhere that opens this list. */
+  focusSearch(): void {
+    focusAfterRender(this.searchBox, this.injector);
+  }
 
   onSearchInput(event: Event): void {
     this.search.set((event.target as HTMLInputElement).value);

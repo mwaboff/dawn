@@ -2,6 +2,7 @@ import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { AdversaryData } from '../../../../../shared/components/adversary-card/adversary-card.model';
+import { EncounterResponse } from '../../../../../shared/models/encounter-api.model';
 import { EncounterDraft } from '../../encounter-draft';
 import { FightRow } from './fight-row';
 
@@ -95,10 +96,10 @@ describe('FightRow', () => {
 
     for (const copy of draft.rows()[0].copies) draft.nameCopy(copy.localId, 'Grim');
     await press('Remove 1 Bladed Guard');
-    expect(text('.row__removal')).toBe('2 removed: “Grim”Undo');
+    expect(text('.row__removal')).toBe('Removed: “Grim”Undo');
 
     await press('Undo');
-    expect(text('.stepper__value')).toBe('3');
+    expect(text('.stepper__value')).toBe('2');
   });
 
   describe('its copies', () => {
@@ -156,6 +157,7 @@ describe('FightRow', () => {
 
   it('only lets an adversary the user may not see be taken out, and put back', async () => {
     await show(hidden, 2);
+    draft.markSaved(draft.toSend(), { partySize: 4 } as EncounterResponse);
     expect(text('.row__facts')).toBe('From Another Book');
     expect(find('.row__name--button')).toBeNull();
 

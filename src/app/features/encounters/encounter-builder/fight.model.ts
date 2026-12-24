@@ -9,6 +9,8 @@ export interface FightCopy {
   adversary: AdversaryData;
   label?: string;
   tierOverride?: number;
+  /** Added since the last save. */
+  isNew?: boolean;
   /** Taken out, but not saved yet, so that it can come back as it was. Higher was taken out later. */
   removedAt?: number;
 }

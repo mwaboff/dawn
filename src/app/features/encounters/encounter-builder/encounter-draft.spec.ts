@@ -163,6 +163,19 @@ describe('EncounterDraft', () => {
     });
   });
 
+  it('takes copies for saved ones once they are, except what was added while the save was on its way', () => {
+    const draft = new EncounterDraft();
+    draft.add(guard, 2);
+    const sent = draft.toSend();
+    draft.add(guard, 1);
+    draft.markSaved(sent, response());
+
+    for (let press = 0; press < 3; press++) draft.step(guard.id, -1);
+    draft.undoRemovals(guard.id);
+
+    expect(draft.counts().get(guard.id)).toBe(2);
+  });
+
   it('sends back exactly what was loaded, with names, tiers and order', () => {
     const adversaries = [
       entry(1, guard, { label: 'Grim' }), entry(2, rat), entry(3, guard, { tierOverride: 3 }),

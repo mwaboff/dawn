@@ -19,7 +19,7 @@
           No environment
         }
       </div>
-      <button #chooseButton type="button" class="btn btn--secondary btn--sm fight__choose" aria-label="Choose an environment" (click)="environmentsWanted.emit()">
+      <button #chooseButton type="button" class="btn btn--secondary btn--sm fight__choose" [attr.aria-label]="draft().environment() ? 'Change the environment' : 'Choose an environment'" (click)="environmentsWanted.emit()">
         {{ draft().environment() ? 'Change' : 'Choose' }}
       </button>
     </div>

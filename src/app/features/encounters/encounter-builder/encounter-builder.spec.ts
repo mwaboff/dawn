@@ -309,8 +309,11 @@ describe('EncounterBuilder', () => {
       fixture.detectChanges();
       expect(component.draft.rows()).toHaveLength(1);
 
+      document.body.append(fixture.nativeElement);
       fixture.nativeElement.querySelector('app-save-problem button').click();
 
+      expect(document.activeElement?.className).toContain('builder__save');
+      fixture.nativeElement.remove();
       expect(component.draft.rows()).toHaveLength(0);
       expect(statusText(fixture)).toBe('Saved');
     });
@@ -472,6 +475,20 @@ describe('EncounterBuilder', () => {
 
       expect(hidden(fixture)).toEqual(['app-bestiary']);
       expect(fixture.debugElement.query(By.directive(Bestiary)).componentInstance).toBe(bestiary);
+    });
+
+    it('moves focus from "Choose" to the search of the environments', () => {
+      const { fixture } = setup(null);
+      document.body.append(fixture.nativeElement);
+      fixture.detectChanges();
+      const choose: HTMLButtonElement = fixture.nativeElement.querySelector('[aria-label="Choose an environment"]');
+
+      choose.focus();
+      choose.click();
+      fixture.detectChanges();
+
+      expect(document.activeElement?.className).toContain('environments__search');
+      fixture.nativeElement.remove();
     });
 
     it('goes back from the fight to the list that was there', () => {

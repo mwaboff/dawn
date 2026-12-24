@@ -1,6 +1,6 @@
 import { AdversaryData } from '../../../shared/components/adversary-card/adversary-card.model';
 import {
-  addCopies, changeCopy, inFight, removeCopies, stepDown, stepUp, toFightRows, undoRemovals,
+  addCopies, changeCopy, inFight, removeCopies, removeCopy, stepDown, stepUp, toFightRows, undoRemovals,
 } from './fight-roster.utils';
 import { FightCopy } from './fight.model';
 
@@ -65,6 +65,30 @@ describe('undoRemovals', () => {
 
     expect(names(undone)).toBe('AB');
     expect(inFight(undone).some(copy => copy.adversaryId === rat.id)).toBe(false);
+  });
+});
+
+describe('Undo after copies that were just added', () => {
+  const undo = (roster: readonly FightCopy[]) => names(undoRemovals(roster, wolf.id));
+
+  it('brings back what there was before them', () => {
+    const roster = removeCopies(addCopies(wolves('----'), wolf, 1), wolf.id, 1);
+
+    expect(undo(removeCopies(roster, wolf.id, 4))).toBe('----');
+  });
+
+  it('still brings back those that went last, so that no row disappears', () => {
+    const three = addCopies([], wolf, 3);
+
+    expect(undo(removeCopies(removeCopies(three, wolf.id, 2), wolf.id, 1))).toBe('-');
+    expect(undo(removeCopies(three, wolf.id, 3))).toBe('---');
+  });
+
+  it('brings back one with a name', () => {
+    const [first, second] = addCopies([], wolf, 2);
+    const roster = changeCopy([first, second], second.localId, { label: 'B' });
+
+    expect(undo(removeCopies(removeCopy(roster, second.localId), wolf.id, 1))).toBe('-B');
   });
 });
 
