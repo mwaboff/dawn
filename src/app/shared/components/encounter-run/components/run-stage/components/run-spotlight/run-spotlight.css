@@ -5,7 +5,7 @@
 .spotlight__button.is-paid { background: var(--color-fear-wash); border: 1px solid color-mix(in srgb, var(--color-fear) 60%, transparent); color: var(--color-fear-text); }
 .spotlight__button.is-paid:hover { border-color: var(--color-fear); box-shadow: none; }
 .spotlight__state { color: var(--color-parchment); }
-.spotlight__back { min-height: 34px; padding: 0; line-height: 1.15; text-align: left; border: none; background: none; font: inherit; color: var(--color-accent-bright); cursor: pointer; }
+.spotlight__back { min-height: 34px; padding: 0; border: none; background: none; font: inherit; line-height: 1.15; text-align: left; color: var(--color-accent-bright); cursor: pointer; }
 /* Below, so that the line is as wide with it as without. */
 .spotlight__returned { display: block; font-size: .8125rem; }
 .spotlight__back:hover { text-decoration: underline; text-underline-offset: 3px; }
