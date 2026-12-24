@@ -137,6 +137,18 @@ describe('Fights', () => {
     expect(fights.failedText()).toBe('Adversary (HP) in Mill cellar');
   });
 
+  it('shows a guest nothing, also when a save is answered after signing out', () => {
+    mark(5);
+    user.set(null);
+    TestBed.tick();
+    expectSave(5).flush(buildRun(5, 3));
+
+    expect(fights.get(5).run()).toBeNull();
+    user.set({ id: 1 });
+    TestBed.tick();
+    expect(fights.get(5).run()?.adversaries[0].hitPointsMarked).toBe(3);
+  });
+
   it('keeps nothing for another user', () => {
     mark(5);
     expectSave(5).flush('no', { status: 401, statusText: 'Unauthorized' });

@@ -95,8 +95,8 @@ export class EncounterRunView implements HoldsChanges {
 
   constructor() {
     effect(() => {
-      this.runId();
-      untracked(() => this.fight().load());
+      const fight = this.fight();
+      untracked(() => fight.load());
     });
     onPageReturn(() => {
       if (this.run()) this.fight().load();
