@@ -52,6 +52,13 @@
 
 .switcher__list { max-width: 820px; }
 
+/* At the bottom of a phone: as wide as the room beside "End GM turn", and the list comes up from below. */
+.switcher__heading.is-below { flex: 1; }
+.is-below .switcher__name { width: 100%; }
+.is-below .switcher__arrow { margin-left: auto; transform: scaleY(-1); }
+
+@media (max-width: 1099px), (pointer: coarse) { .switcher__name { min-height: 44px; } }
+
 /* The width of the fight, as in the fight view. */
 @container run-view (max-width: 500px) {
   .switcher__name {

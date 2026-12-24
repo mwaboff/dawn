@@ -29,6 +29,14 @@ export interface RosterEntry extends AdversaryGroup {
   readonly id: number;
   readonly defeatedCount: number;
   readonly isDefeated: boolean;
+  /** In this GM turn. */
+  readonly spotlightsTaken: number;
+  /** The same in words, empty if it has not acted. */
+  readonly acted: string;
+  /** By name, the ones that change rolls first. */
+  readonly conditions: readonly string[];
+  /** Every Stress is marked, which makes it Vulnerable. */
+  readonly hasFullStress: boolean;
   readonly statBlock?: AdversaryData;
   readonly numbers?: FightNumbers;
 }
@@ -42,6 +50,9 @@ function entryOf({ name, creatures, isMinions }: AdversaryGroup): RosterEntry {
   const [first] = creatures;
   const statBlock = first.adversary && mapAdversaryToAdversaryData(first.adversary);
   const defeatedCount = creatures.filter(row => row.isDefeated).length;
+  const hasFullStress = !isMinions && first.stressMax > 0 && first.stressMarked >= first.stressMax;
+  const spotlightsTaken = creatures.reduce((sum, row) => sum + row.spotlightsTaken, 0);
+  const spotlightLimit = relentlessNumber(statBlock?.features?.map(feature => feature.name) ?? []);
   return {
     id: first.id,
     name,
@@ -49,9 +60,35 @@ function entryOf({ name, creatures, isMinions }: AdversaryGroup): RosterEntry {
     isMinions,
     defeatedCount,
     isDefeated: defeatedCount === creatures.length,
+    spotlightsTaken,
+    acted: actedText(spotlightsTaken, spotlightLimit),
+    conditions: conditionsOf(creatures, hasFullStress),
+    hasFullStress,
     statBlock,
     numbers: statBlock && !statBlock.restricted ? numbersOf(first, statBlock) : undefined,
   };
+}
+
+/** The book's own conditions, in the order in which a GM has to know them. */
+export const CONDITIONS: readonly string[] = ['Vulnerable', 'Restrained', 'Hidden'];
+
+function conditionsOf(creatures: readonly EncounterRunAdversaryResponse[], hasFullStress: boolean): string[] {
+  const names = creatures.flatMap(row => row.conditions.flatMap(({ name }) => name ?? []));
+  const all = [...new Set(hasFullStress ? ['Vulnerable', ...names] : names)];
+  const place = (name: string) => (CONDITIONS.includes(name) ? CONDITIONS.indexOf(name) : CONDITIONS.length);
+  return all.sort((a, b) => place(a) - place(b));
+}
+
+function actedText(taken: number, limit?: number): string {
+  if (taken === 0) return '';
+  if (limit !== undefined) return `Acted ${taken} of ${limit}`;
+  return taken === 1 ? 'Acted' : `Acted ${taken} times`;
+}
+
+/** "Relentless (3)" allows three spotlights in a GM turn. Some say "(X)", which only the GM can count. */
+function relentlessNumber(featureNames: readonly string[]): number | undefined {
+  const number = featureNames.map(name => /^Relentless \((\d+)\)/.exec(name)?.[1]).find(found => found !== undefined);
+  return number === undefined ? undefined : Number(number);
 }
 
 function numbersOf(row: EncounterRunAdversaryResponse, statBlock: AdversaryData): FightNumbers {

@@ -13,14 +13,14 @@ import { LastFight } from '../../../../../shared/services/last-fight.service';
  * the GM last opened on this device, or else with the newest one in progress, or else with the list of encounters.
  */
 @Component({
-  selector: 'app-encounter-builder-panel',
-  templateUrl: './encounter-builder-panel.html',
+  selector: 'app-gm-fight-panel',
+  templateUrl: './gm-fight-panel.html',
   styles: ':host { display: block; height: 100%; }',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [EncounterSwitcher],
   providers: [{ provide: FightList, useExisting: CampaignFights }],
 })
-export class EncounterBuilderPanel {
+export class GmFightPanel {
   private readonly context = inject(GmScreenContext);
   private readonly fights = inject(CampaignFights);
   private readonly lastFight = inject(LastFight);

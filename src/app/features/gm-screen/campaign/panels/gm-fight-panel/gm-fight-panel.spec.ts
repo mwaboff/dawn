@@ -10,7 +10,7 @@ import { EncounterRunResponse } from '../../../../../shared/models/encounter-run
 import { LastFight } from '../../../../../shared/services/last-fight.service';
 import { CampaignFights } from '../../campaign-fights.service';
 import { GmScreenContext } from '../../gm-screen-context.service';
-import { EncounterBuilderPanel } from './encounter-builder-panel';
+import { GmFightPanel } from './gm-fight-panel';
 
 @Component({ selector: 'app-encounter-switcher', template: '' })
 class SwitcherStub {
@@ -24,12 +24,12 @@ class SwitcherStub {
 
 const run = (id: number) => ({ id }) as EncounterRunResponse;
 
-describe('EncounterBuilderPanel', () => {
+describe('GmFightPanel', () => {
   const user = signal({ id: 1 });
   const hasLoaded = signal(true);
   const loadFailed = signal(false);
   const inProgress = signal<EncounterRunResponse[]>([]);
-  let fixture: ComponentFixture<EncounterBuilderPanel>;
+  let fixture: ComponentFixture<GmFightPanel>;
 
   const switcher = (): SwitcherStub | undefined => fixture.debugElement.query(By.directive(SwitcherStub))?.componentInstance;
 
@@ -37,17 +37,17 @@ describe('EncounterBuilderPanel', () => {
   function openTab(before: () => void = () => undefined): void {
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
-      imports: [EncounterBuilderPanel],
+      imports: [GmFightPanel],
       providers: [
         GmScreenContext,
         { provide: CampaignFights, useValue: { hasLoaded, loadFailed, inProgress } },
         { provide: AuthService, useValue: { user } },
       ],
     });
-    TestBed.overrideComponent(EncounterBuilderPanel, { remove: { imports: [EncounterSwitcher] }, add: { imports: [SwitcherStub] } });
+    TestBed.overrideComponent(GmFightPanel, { remove: { imports: [EncounterSwitcher] }, add: { imports: [SwitcherStub] } });
     TestBed.inject(GmScreenContext).setCampaign({ id: 7 } as CampaignResponse);
     before();
-    fixture = TestBed.createComponent(EncounterBuilderPanel);
+    fixture = TestBed.createComponent(GmFightPanel);
     fixture.detectChanges();
   }
 

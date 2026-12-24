@@ -1,11 +1,12 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { computed, signal } from '@angular/core';
-import { AsyncSubject, EMPTY, Observable, TimeoutError, catchError, filter, finalize, of, switchMap, tap, throwError, timeout } from 'rxjs';
+import { AsyncSubject, EMPTY, Observable, TimeoutError, catchError, defer, filter, finalize, of, switchMap, tap, throwError, timeout } from 'rxjs';
 
 import { EncounterResponse } from '../../models/encounter-api.model';
 import { EncounterRunService } from '../../services/encounter-run.service';
 import {
   EncounterRunAdversaryResponse,
+  EncounterRunConditionResponse,
   EncounterRunResponse,
   UpdateEncounterRunAdversaryRequest,
 } from '../../models/encounter-run-api.model';
@@ -14,14 +15,18 @@ import { fightName } from '../../utils/fight-name.utils';
 import { ANSWER_TIMEOUT_MS, SaveQueue } from '../../utils/save-queue';
 import { nameInFight } from './adversary-names';
 import { ReopenRefused, isRefused } from './fight-refusals';
+import { SpotlightPayments } from './spotlight-payments';
 
-type Field = keyof UpdateEncounterRunAdversaryRequest;
+type Field = keyof UpdateEncounterRunAdversaryRequest | 'condition';
 
 /** A value the GM set that the server has not confirmed yet. */
 interface Change {
   readonly rowId: number;
   readonly field: Field;
+  /** For a condition, whether the adversary has it. */
   readonly value: string | number | boolean;
+  /** Which condition. */
+  readonly condition?: string;
   readonly state: 'typing' | 'saving' | 'failed';
 }
 
@@ -40,14 +45,15 @@ export interface FightNotice {
   readonly unsavedNotes: readonly { readonly name: string; readonly note: string }[];
 }
 
-const LABELS: Record<Field, string> = {
+const LABELS: Record<keyof UpdateEncounterRunAdversaryRequest, string> = {
   hitPointsMarked: 'HP',
   isDefeated: 'Defeated',
   stressMarked: 'Stress',
   tokens: 'Tokens',
   note: 'Note',
+  spotlightsTaken: 'Spotlight',
 };
-const FIELDS = Object.keys(LABELS) as Field[];
+const FIELDS = Object.keys(LABELS) as (keyof UpdateEncounterRunAdversaryRequest)[];
 
 const TYPING_PAUSE_MS = 500;
 
@@ -88,6 +94,8 @@ export class FightState {
   readonly failedLabels = computed(() => labelsOf(this.failedChanges()));
   /** The same for the GM to read, such as "Grub (Stress, Note), Wolf (HP) in Mill cellar". Empty if nothing failed. */
   readonly failedText = computed(() => this.textOf(this.failedChanges()));
+
+  readonly payments = new SpotlightPayments();
 
   /**
    * Everything about this fight goes through here, in order. That includes loading it: an answer
@@ -145,6 +153,26 @@ export class FightState {
       if (value !== undefined && value !== row[field]) this.save({ rowId, field, value, state: 'saving' });
     }
     return this.findRow(rowId);
+  }
+
+  /** Puts a condition on an adversary, or takes it off. */
+  setCondition(rowId: number, condition: string, isOn: boolean): void {
+    this.save({ rowId, field: 'condition', condition, value: isOn, state: 'saving' });
+  }
+
+  /**
+   * Ends the GM turn: nobody has been in the spotlight. One request clears all of them, also those that
+   * another GM set and that are not on screen here. If it fails, each one can be saved again on its own.
+   */
+  endTurn(): void {
+    const cleared = (this.run()?.adversaries ?? []).filter(row => row.spotlightsTaken > 0)
+      .map(({ id }): Change => ({ rowId: id, field: 'spotlightsTaken', value: 0, state: 'saving' }));
+    cleared.forEach(change => this.put(change));
+    this.payments.clear();
+    this.saves.add(this.runService.endGmTurn(this.runId)).subscribe({
+      next: run => this.onSaved(cleared, run),
+      error: (error: unknown) => this.onSaveFailed(cleared, error),
+    });
   }
 
   /** Keeps a note from the first key on, and saves it when the GM pauses. */
@@ -332,31 +360,56 @@ export class FightState {
 
   private save(change: Change): void {
     this.put(change);
-    const request: UpdateEncounterRunAdversaryRequest = { [change.field]: change.value };
-
-    this.saves.addLatest(keyOf(change), this.runService.updateAdversary(this.runId, change.rowId, request)).subscribe({
-      next: run => {
-        this.changes.update(changes => changes.filter(other => other !== change));
-        this.fill(run);
-      },
-      error: (error: unknown) => {
-        // A newer change to the same value has its own answer coming.
-        if (!this.changes().includes(change)) return;
-        this.put({ ...change, state: 'failed' });
-        if (isSignedOut(error)) this.signedOut.set(true);
-        if (mayHaveChangedElsewhere(error)) this.load();
-      },
+    this.saves.addLatest(keyOf(change), this.requestFor(change)).subscribe({
+      next: run => this.onSaved([change], run),
+      error: (error: unknown) => this.onSaveFailed([change], error),
     });
   }
 
-  private fill(answer: EncounterRunResponse): void {
+  private onSaved(saved: readonly Change[], run: EncounterRunResponse): void {
+    this.changes.update(changes => changes.filter(change => !saved.includes(change)));
+    this.fill(run, saved);
+  }
+
+  private onSaveFailed(failed: readonly Change[], error: unknown): void {
+    // A newer change to the same value has its own answer coming.
+    const latest = failed.filter(change => this.changes().includes(change));
+    if (latest.length === 0) return;
+    latest.forEach(change => this.put({ ...change, state: 'failed' }));
+    if (isSignedOut(error)) this.signedOut.set(true);
+    if (mayHaveChangedElsewhere(error)) this.load();
+  }
+
+  private requestFor({ rowId, field, value, condition }: Change): Observable<EncounterRunResponse> {
+    if (condition === undefined) return this.runService.updateAdversary(this.runId, rowId, { [field]: value });
+    if (value) return this.runService.addCondition(this.runId, rowId, condition);
+    return this.removeCondition(rowId, condition);
+  }
+
+  /** The server gives a condition its id, so the answer to adding it may have to be loaded first. */
+  private removeCondition(rowId: number, condition: string): Observable<EncounterRunResponse> {
+    const idIn = (run: EncounterRunResponse | null) => run?.adversaries.find(({ id }) => id === rowId)?.conditions.find(isNamed(condition))?.id;
+    return defer(() => {
+      const id = idIn(this.answer());
+      if (id !== undefined) return this.runService.removeCondition(this.runId, rowId, id);
+      return this.runService.getRun(this.runId).pipe(switchMap(run => {
+        const loadedId = idIn(run);
+        return loadedId === undefined ? of(run) : this.runService.removeCondition(this.runId, rowId, loadedId);
+      }));
+    });
+  }
+
+  /** @param saved the changes that this is the answer to */
+  private fill(answer: EncounterRunResponse, saved: readonly Change[] = []): void {
     const before = this.answer();
+    const isTurnChanged = before && this.isTurnChangedElsewhere(before, answer, saved);
     if (before) this.explain(before, answer);
+    if (isTurnChanged) this.payments.clear();
 
     // A save whose answer got lost may have arrived all the same.
-    this.giveUp(this.failedChanges().filter(({ rowId, field, value }) =>
-      answer.adversaries.some(row => row.id === rowId && (row[field] ?? '') === value),
-    ));
+    this.giveUp(this.failedChanges().filter(change =>
+      answer.adversaries.some(row => row.id === change.rowId && isIn(row, change)),
+    ), answer);
     this.show(answer);
   }
 
@@ -367,6 +420,18 @@ export class FightState {
     this.outOfDate.set(false);
     this.signedOut.set(false);
     this.unconfirmed.set(null);
+  }
+
+  /**
+   * Whether somebody else ended the GM turn or took a spotlight back: some adversary has fewer than it had,
+   * and not because of a change made here. What was paid here is then no longer known to belong to a spotlight.
+   */
+  private isTurnChangedElsewhere(before: EncounterRunResponse, answer: EncounterRunResponse, saved: readonly Change[]): boolean {
+    const own = [...this.changes(), ...saved].filter(({ field }) => field === 'spotlightsTaken');
+    return isRestarted(before, answer) || before.adversaries.some(({ id, spotlightsTaken }) => {
+      const expected = Math.min(spotlightsTaken, ...own.filter(({ rowId }) => rowId === id).map(({ value }) => Number(value)));
+      return (spotlightsIn(answer, id) ?? expected) < expected;
+    });
   }
 
   /** The server takes no marks in a fight that has ended. */
@@ -387,16 +452,17 @@ export class FightState {
     else if (gone.length > 0) text = 'An adversary was removed somewhere else.';
 
     if (hasEnded || isRestarted(before, answer)) this.earlierText.set('');
-    if (text) this.notice.set(this.noticeAbout(text, lost));
+    const returnedFear = this.giveUp(lost, answer);
+    if (text) this.notice.set(this.noticeAbout(text, lost, returnedFear));
     else if (before.status === 'COMPLETED' && !hasEnded) this.notice.set(null);
-    this.giveUp(lost);
   }
 
   private onLoadFailed(error: unknown): void {
     this.loading.set(false);
     if (isGone(error)) {
-      this.notice.set(this.noticeAbout('This fight was deleted, or you can no longer open it.', this.changes()));
-      this.giveUpEverything();
+      const lost = this.changes();
+      const returnedFear = this.giveUp(lost);
+      this.notice.set(this.noticeAbout('This fight was deleted, or you can no longer open it.', lost, returnedFear));
       this.answer.set(null);
     } else if (!this.answer()) {
       this.loadFailed.set(true);
@@ -405,9 +471,13 @@ export class FightState {
     }
   }
 
-  private noticeAbout(text: string, lost: readonly Change[]): FightNotice {
+  private noticeAbout(text: string, lost: readonly Change[], returnedFear: number): FightNotice {
     return {
-      text: lost.length > 0 ? `${text} What you changed after that was not saved.` : text,
+      text: [
+        text,
+        lost.length > 0 && 'What you changed after that was not saved.',
+        returnedFear > 0 && `${returnedFear} Fear came back, because the spotlight it paid for was not saved.`,
+      ].filter(Boolean).join(' '),
       unsavedNotes: lost.flatMap(({ rowId, field, value }) => {
         const row = this.findRow(rowId);
         return row && field === 'note' && value ? [{ name: nameInFight(this.run()?.adversaries ?? [], row.id), note: String(value) }] : [];
@@ -433,7 +503,7 @@ export class FightState {
 
   private withChanges(row: EncounterRunAdversaryResponse): EncounterRunAdversaryResponse {
     const changes = this.changes().filter(change => change.rowId === row.id);
-    return changes.length > 0 ? changes.reduce((shown, { field, value }) => ({ ...shown, [field]: value }), row) : row;
+    return changes.length > 0 ? changes.reduce(withChange, row) : row;
   }
 
   private findRow(rowId: number): EncounterRunAdversaryResponse | undefined {
@@ -444,13 +514,24 @@ export class FightState {
     return this.changes().filter(change => change.state === 'failed');
   }
 
-  /** Lets the server's value show again. A save that is still waiting is not sent. */
-  private giveUp(lost: readonly Change[]): void {
+  /**
+   * Lets the server's value show again. A save that is still waiting is not sent. The Fear that was paid for
+   * a spotlight the server never had comes back.
+   *
+   * @param answer the newest one, if it isn't on screen yet
+   * @returns how much Fear came back
+   */
+  private giveUp(lost: readonly Change[], answer = this.answer()): number {
+    const payments = lost.filter(({ field }) => field === 'spotlightsTaken').flatMap(({ rowId, value }) => {
+      const saved = Math.max(spotlightsIn(this.answer(), rowId) ?? 0, spotlightsIn(answer, rowId) ?? 0);
+      return this.payments.remove(rowId, Number(value) - saved);
+    });
     for (const change of lost) {
       this.saves.giveUp(keyOf(change));
       if (change.state === 'typing') clearTimeout(this.typingTimers.get(change.rowId));
     }
     this.changes.update(changes => changes.filter(change => !lost.includes(change)));
+    return this.payments.returnFear(payments);
   }
 
   /** Takes the place of an earlier change to the same value. */
@@ -459,16 +540,36 @@ export class FightState {
   }
 }
 
+function spotlightsIn(run: EncounterRunResponse | null, rowId: number): number | undefined {
+  return run?.adversaries.find(({ id }) => id === rowId)?.spotlightsTaken;
+}
+
 function labelsOf(changes: readonly Change[]): Map<number, string[]> {
   const labels = new Map<number, string[]>();
-  for (const { rowId, field } of changes) {
-    labels.set(rowId, [...(labels.get(rowId) ?? []), LABELS[field]]);
+  for (const { rowId, field, condition = '' } of changes) {
+    labels.set(rowId, [...(labels.get(rowId) ?? []), field === 'condition' ? condition : LABELS[field]]);
   }
   return labels;
 }
 
-function keyOf({ rowId, field }: Change): string {
-  return `${rowId}-${field}`;
+function keyOf({ rowId, field, condition = '' }: Change): string {
+  return `${rowId}-${field}-${condition.toLowerCase()}`;
+}
+
+function withChange(row: EncounterRunAdversaryResponse, { field, value, condition }: Change): EncounterRunAdversaryResponse {
+  if (condition === undefined) return { ...row, [field]: value };
+  if (value) return row.conditions.some(isNamed(condition)) ? row : { ...row, conditions: [...row.conditions, { id: 0, name: condition }] };
+  return { ...row, conditions: row.conditions.filter(other => !isNamed(condition)(other)) };
+}
+
+/** Whether the server has this change. */
+function isIn(row: EncounterRunAdversaryResponse, { field, value, condition = '' }: Change): boolean {
+  return (field === 'condition' ? row.conditions.some(isNamed(condition)) : (row[field] ?? '')) === value;
+}
+
+/** The server doesn't tell upper and lower case apart either. */
+function isNamed(condition: string): (other: EncounterRunConditionResponse) => boolean {
+  return ({ name }) => name?.toLowerCase() === condition.toLowerCase();
 }
 
 /** A restart replaces every adversary. */

@@ -15,7 +15,7 @@
       @if (fight().entryOf(id); as entry) {
         <app-run-adversary-block [fight]="fight()" [entry]="entry" />
       } @else if (fight().environment(); as environment) {
-        <app-run-environment-block [card]="environment" />
+        <app-run-environment-block [fight]="fight()" [card]="environment" />
       }
     </div>
   }

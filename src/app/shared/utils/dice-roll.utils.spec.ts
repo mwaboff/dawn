@@ -1,5 +1,5 @@
 import { DieResult } from '../models/dice-roller.model';
-import { highestDie, rollRange } from './dice-roll.utils';
+import { countedDie, highestDie, lowestDie, rollRange } from './dice-roll.utils';
 
 describe('highestDie', () => {
   it('finds the highest die', () => {
@@ -16,6 +16,25 @@ describe('highestDie', () => {
 
   it('is undefined without dice', () => {
     expect(highestDie([])).toBeUndefined();
+  });
+});
+
+describe('lowestDie', () => {
+  it('finds the lowest die, the first of several tied ones', () => {
+    const dice: DieResult[] = [{ type: 'd20', value: 4 }, { type: 'd20', value: 2 }, { type: 'd20', value: 2 }];
+
+    expect(lowestDie(dice)).toBe(dice[1]);
+    expect(lowestDie([])).toBeUndefined();
+  });
+});
+
+describe('countedDie', () => {
+  it('is the highest, the lowest, or none in particular', () => {
+    const dice: DieResult[] = [{ type: 'd20', value: 4 }, { type: 'd20', value: 17 }];
+
+    expect(countedDie(dice, { takeHighest: true })).toBe(dice[1]);
+    expect(countedDie(dice, { takeLowest: true })).toBe(dice[0]);
+    expect(countedDie(dice, {})).toBeUndefined();
   });
 });
 

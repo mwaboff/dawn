@@ -11,14 +11,14 @@ import { LastFight } from '../../../../shared/services/last-fight.service';
 import { CampaignFights } from '../campaign-fights.service';
 import { GmNotes, NotesStatus } from '../gm-notes.service';
 import { GmScreenContext } from '../gm-screen-context.service';
-import { EncounterBuilderPanel } from '../panels/encounter-builder-panel/encounter-builder-panel';
+import { GmFightPanel } from '../panels/gm-fight-panel/gm-fight-panel';
 import { GmNotesPanel } from '../panels/gm-notes-panel/gm-notes-panel';
 import { TableStage } from './table-stage';
 
 @Component({ selector: 'app-gm-notes-panel', template: '<textarea></textarea>' })
 class NotesStub {}
 
-@Component({ selector: 'app-encounter-builder-panel', template: '<input />' })
+@Component({ selector: 'app-gm-fight-panel', template: '<input />' })
 class FightStub {}
 
 describe('TableStage', () => {
@@ -70,7 +70,7 @@ describe('TableStage', () => {
       ],
     });
     TestBed.overrideComponent(TableStage, {
-      remove: { imports: [GmNotesPanel, EncounterBuilderPanel] },
+      remove: { imports: [GmNotesPanel, GmFightPanel] },
       add: { imports: [NotesStub, FightStub] },
     });
     render();
@@ -153,10 +153,10 @@ describe('TableStage', () => {
   });
 
   it('loads a tab when it is first opened', () => {
-    expect(element.querySelector('app-encounter-builder-panel')).toBeNull();
+    expect(element.querySelector('app-gm-fight-panel')).toBeNull();
 
     open(2);
-    expect(panel().querySelector('app-encounter-builder-panel')).toBeTruthy();
+    expect(panel().querySelector('app-gm-fight-panel')).toBeTruthy();
   });
 
   it('keeps what was typed in a tab when it is left', () => {
@@ -254,7 +254,7 @@ describe('TableStage', () => {
 
       expect(labels()).toEqual(['Notes', 'Fight', 'Rules']);
       expect(selected()).toBe('Fight');
-      expect(panel().querySelector('app-encounter-builder-panel')).toBeTruthy();
+      expect(panel().querySelector('app-gm-fight-panel')).toBeTruthy();
     });
 
     it('opens on the first of them if no tab has been used', () => {
@@ -267,7 +267,7 @@ describe('TableStage', () => {
 
     it('moves only the tab: what is in the panels stays, and in its place', () => {
       open(2);
-      const panels = () => Array.from(element.querySelectorAll('app-gm-notes-panel, app-encounter-builder-panel, [role="tabpanel"]'));
+      const panels = () => Array.from(element.querySelectorAll('app-gm-notes-panel, app-gm-fight-panel, [role="tabpanel"]'));
       const before = panels();
 
       press('Reorder tabs');
@@ -575,11 +575,11 @@ describe('TableStage', () => {
 
       it('do not build the fight anew', () => {
         open(2);
-        const fight = panel().querySelector('app-encounter-builder-panel');
+        const fight = panel().querySelector('app-gm-fight-panel');
         press('/');
         press('Escape');
 
-        expect(panel().querySelector('app-encounter-builder-panel')).toBe(fight);
+        expect(panel().querySelector('app-gm-fight-panel')).toBe(fight);
       });
 
       it('remember for each tab whether they are open', () => {

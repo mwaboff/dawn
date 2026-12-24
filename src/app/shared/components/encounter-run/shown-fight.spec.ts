@@ -5,8 +5,10 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 
 import { EncounterRunAdversaryResponse, EncounterRunResponse } from '../../models/encounter-run-api.model';
+import { FeatureCost } from '../../utils/feature-cost.utils';
 import { EncounterRunService } from '../../services/encounter-run.service';
-import { buildMinions, buildRun, buildRunAdversary } from '../../testing/build-fight';
+import { buildMinions, buildRun, buildRunAdversary, buildStatBlock } from '../../testing/build-fight';
+import { FearChange } from './fight-fear';
 import { FightState } from './fight-state';
 import { ShownFight } from './shown-fight';
 
@@ -271,6 +273,245 @@ describe('ShownFight', () => {
 
     expect(saveAll()).toEqual([[1, { hitPointsMarked: 1 }], [1, { isDefeated: true }], [2, { stressMarked: 1 }]]);
     expect(shown.notSaved(entry(1))).toEqual([]);
+  });
+
+  describe('the GM turn', () => {
+    const fear = signal(5);
+    let isDropped = signal(false);
+    const setFear = (value: number): FearChange => {
+      fear.set(value);
+      return { isDropped: (isDropped = signal(false)) };
+    };
+    const now = (id = 1) => ({ spotlights: row(id).spotlightsTaken, stress: row(id).stressMarked, fear: fear() });
+    const stress = (amount: number, spotlightsOwner = false): FeatureCost => ({ resource: 'stress', amount, spotlightsOwner });
+
+    beforeEach(() => {
+      fear.set(5);
+      shown = new ShownFight(signal(fight), { fear, setFear });
+    });
+
+    function loadInCampaign(adversaries: EncounterRunAdversaryResponse[]): void {
+      load(adversaries, { campaignId: 7 });
+    }
+
+    const two = () => [buildRunAdversary({ id: 1 }), buildRunAdversary({ id: 2, displayOrder: 1 })];
+
+    it('has a first spotlight for free, and the others for 1 Fear', () => {
+      loadInCampaign(two());
+
+      shown.spotlight(entry(1));
+      expect([now(1).fear, shown.announcement()]).toEqual([5, 'Marsh Warden 1 has the spotlight.']);
+      shown.spotlight(entry(2));
+      shown.spotlight(entry(2));
+
+      expect(now(2)).toMatchObject({ spotlights: 2, fear: 3 });
+      expect(shown.actedCount()).toBe(2);
+      expect(shown.announcement()).toBe('Marsh Warden 2 has the spotlight for 1 Fear.');
+      saveAll();
+    });
+
+    it('has no free spotlight for one that always costs a Fear', () => {
+      const adversary = buildStatBlock({ features: [{ name: 'Slow', description: 'You must spend a Fear to spotlight the Warden.' }] });
+      loadInCampaign([buildRunAdversary({ adversary })]);
+
+      shown.spotlight(entry(1));
+
+      expect(now()).toMatchObject({ spotlights: 1, fear: 4 });
+      saveAll();
+    });
+
+    it('gives the spotlight without enough Fear too, takes none, and returns none', () => {
+      loadInCampaign(two());
+      fear.set(0);
+      shown.spotlight(entry(1));
+
+      shown.spotlight(entry(2));
+      expect(now(2)).toMatchObject({ spotlights: 1, fear: 0 });
+      shown.takeBackSpotlight(entry(2));
+
+      expect(now(2)).toMatchObject({ spotlights: 0, fear: 0 });
+      saveAll();
+    });
+
+    it('takes back one spotlight after the other, each with what was paid for it', () => {
+      loadInCampaign([buildRunAdversary()]);
+      shown.spotlight(entry(1));
+      shown.spotlight(entry(1));
+      shown.pay(stress(2, true), entry(1));
+      expect(now()).toEqual({ spotlights: 3, stress: 2, fear: 4 });
+
+      shown.takeBackSpotlight(entry(1));
+      expect(now()).toEqual({ spotlights: 2, stress: 0, fear: 4 });
+      expect(shown.announcement()).toBe('Spotlight of Marsh Warden taken back, and 2 Stress.');
+      shown.takeBackSpotlight(entry(1));
+      expect(now()).toEqual({ spotlights: 1, stress: 0, fear: 5 });
+      shown.takeBackSpotlight(entry(1));
+      shown.takeBackSpotlight(entry(1));
+      expect(now()).toEqual({ spotlights: 0, stress: 0, fear: 5 });
+      saveAll();
+    });
+
+    it('returns no Fear that the GM has got back in the Fear counter, because it could not be saved', () => {
+      loadInCampaign(two());
+      shown.spotlight(entry(1));
+      shown.spotlight(entry(2));
+      expect(shown.returnedCost(entry(2))).toMatchObject({ resource: 'fear', amount: 1 });
+
+      isDropped.set(true);
+      fear.set(5);
+      expect(shown.returnedCost(entry(2))).toBeUndefined();
+      shown.takeBackSpotlight(entry(2));
+
+      expect(now(2)).toMatchObject({ spotlights: 0, fear: 5 });
+      saveAll();
+    });
+
+    it('pays for a feature with one click, and only if there is enough', () => {
+      loadInCampaign([buildRunAdversary({ stressMarked: 1 })]);
+
+      shown.pay({ resource: 'fear', amount: 2 }, entry(1));
+      shown.pay({ resource: 'fear', amount: 4 }, entry(1));
+      shown.pay(stress(2), entry(1));
+      expect(now()).toEqual({ spotlights: 0, stress: 1, fear: 3 });
+      expect([shown.canPay(stress(1), entry(1)), shown.canPay(stress(2), entry(1))]).toEqual([true, false]);
+
+      shown.pay(stress(1), entry(1));
+      shown.pay({ resource: 'hitPoints', amount: 1 }, entry(1));
+
+      expect(row(1)).toMatchObject({ stressMarked: 2, hitPointsMarked: 1, spotlightsTaken: 0 });
+      saveAll();
+    });
+
+    it('marks the Stress of the first Minion standing that has room, and takes it back from the same one', () => {
+      const [first, second, third] = buildMinions(1, 2, 3);
+      loadInCampaign([{ ...first, isDefeated: true }, { ...second, stressMarked: 1 }, third]);
+
+      shown.pay(stress(1, true), entry(1));
+      expect([row(3).stressMarked, shown.actedCount()]).toEqual([1, 1]);
+      shown.takeBackSpotlight(entry(1));
+
+      expect([row(2).stressMarked, row(3).stressMarked, shown.actedCount()]).toEqual([1, 0, 0]);
+      saveAll();
+    });
+
+    it('has no Fear to spend in a fight without a campaign, and marks all the same', () => {
+      load(two());
+      shown.spotlight(entry(1));
+      shown.spotlight(entry(2));
+
+      expect(shown.fear()).toBeUndefined();
+      expect(shown.canPay({ resource: 'fear', amount: 1 })).toBe(false);
+      expect(now(2)).toMatchObject({ spotlights: 1, fear: 5 });
+      saveAll();
+    });
+
+    it('ends for everyone, and goes on where it was when the GM takes that back', () => {
+      loadInCampaign(two());
+      shown.spotlight(entry(1));
+      shown.spotlight(entry(2));
+      saveAll();
+      expect(shown.canTakeBackEnd()).toBe(false);
+
+      shown.endTurn();
+      expect([shown.actedCount(), shown.canTakeBackEnd(), fear()]).toEqual([0, true, 4]);
+      shown.takeBackEnd();
+      expect([now(1).spotlights, now(2).spotlights, shown.canTakeBackEnd()]).toEqual([1, 1, false]);
+
+      shown.takeBackSpotlight(entry(2));
+      expect(fear()).toBe(5);
+      http.expectOne(`${runUrl}/end-gm-turn`).flush(fight.run()!);
+      saveAll();
+    });
+
+    it('returns nothing of the last turn in the next one', () => {
+      loadInCampaign(two());
+      shown.spotlight(entry(1));
+      shown.spotlight(entry(2));
+      saveAll();
+      shown.endTurn();
+      http.expectOne(`${runUrl}/end-gm-turn`).flush(fight.run()!);
+      // This spotlight is another GM's.
+      loadInCampaign([buildRunAdversary({ id: 1 }), buildRunAdversary({ id: 2, displayOrder: 1, spotlightsTaken: 1 })]);
+
+      expect(shown.returnedCost(entry(2))).toBeUndefined();
+      shown.takeBackSpotlight(entry(2));
+
+      expect(now(2)).toMatchObject({ spotlights: 0, fear: 4 });
+      saveAll();
+    });
+
+    it('returns no more Fear than the GM can hold', () => {
+      loadInCampaign(two());
+      shown.spotlight(entry(1));
+      shown.spotlight(entry(2));
+      fear.set(12);
+
+      shown.takeBackSpotlight(entry(2));
+
+      expect(fear()).toBe(12);
+      saveAll();
+    });
+
+    it('returns the same to another view of the fight, but no Fear where it is not counted', () => {
+      loadInCampaign(two());
+      shown.spotlight(entry(1));
+      shown.spotlight(entry(2));
+
+      expect(new ShownFight(signal(fight)).returnedCost(entry(2))).toBeUndefined();
+      shown = new ShownFight(signal(fight), { fear, setFear });
+      expect(shown.returnedCost(entry(2))).toEqual({ resource: 'fear', amount: 1 });
+      shown.takeBackSpotlight(entry(2));
+
+      expect(now(2)).toMatchObject({ spotlights: 0, fear: 5 });
+      saveAll();
+    });
+
+    it('stays ended once somebody is in the spotlight again, also if another GM did that', () => {
+      loadInCampaign(two());
+      shown.spotlight(entry(1));
+      saveAll();
+      shown.endTurn();
+      http.expectOne(`${runUrl}/end-gm-turn`).flush(fight.run()!);
+      expect(shown.canTakeBackEnd()).toBe(true);
+
+      loadInCampaign([buildRunAdversary({ id: 1 }), buildRunAdversary({ id: 2, displayOrder: 1, spotlightsTaken: 1 })]);
+      expect(shown.canTakeBackEnd()).toBe(false);
+      loadInCampaign(two());
+
+      expect(shown.canTakeBackEnd()).toBe(false);
+    });
+
+    it('says which rows could not be restored', () => {
+      loadInCampaign(two());
+      shown.spotlight(entry(1));
+      shown.spotlight(entry(2));
+      saveAll();
+      shown.endTurn();
+      http.expectOne(`${runUrl}/end-gm-turn`).flush(fight.run()!);
+
+      shown.takeBackEnd();
+      http.expectOne(`${runUrl}/adversaries/1`).flush(fight.run()!);
+      http.expectOne(`${runUrl}/adversaries/2`).flush('no', { status: 500, statusText: 'Refused' });
+
+      expect([shown.notSaved(entry(1)), shown.notSaved(entry(2))]).toEqual([[], ['Spotlight']]);
+    });
+
+    it('puts a condition on a row, and takes it off everyone in it', () => {
+      const [first, second] = buildMinions(1, 2);
+      const hiddenSecond = { ...second, conditions: [{ id: 5, name: 'Hidden' }] };
+      loadInCampaign([{ ...first, conditions: [{ id: 4, name: 'Hidden' }] }, hiddenSecond]);
+
+      shown.setCondition(entry(1), 'Hidden', false);
+      expect(entry(1).conditions).toEqual([]);
+      http.expectOne(`${runUrl}/adversaries/1/conditions/4`).flush(buildRun({ campaignId: 7, adversaries: [first, hiddenSecond] }));
+      expect(entry(1).conditions).toEqual([]);
+      http.expectOne(`${runUrl}/adversaries/2/conditions/5`).flush(fight.run()!);
+
+      shown.setCondition(entry(1), 'Soaked', true);
+      expect(entry(1).conditions).toEqual(['Soaked']);
+      expect(shown.announcement()).toBe('Reed Imp is Soaked.');
+      http.expectOne(`${runUrl}/adversaries/1/conditions`).flush(fight.run()!);
+    });
   });
 
   it('takes no changes once the fight has ended', () => {

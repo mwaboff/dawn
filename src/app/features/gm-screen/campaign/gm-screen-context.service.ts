@@ -1,7 +1,8 @@
-import { Injectable, inject, signal } from '@angular/core';
+import { Injectable, OnDestroy, WritableSignal, inject, signal } from '@angular/core';
 import { EMPTY } from 'rxjs';
 
 import { AuthService } from '../../../core/services/auth.service';
+import { FearChange, FightFear } from '../../../shared/components/encounter-run/fight-fear';
 import { CampaignService } from '../../../shared/services/campaign.service';
 import { CampaignResponse } from '../../../shared/models/campaign-api.model';
 import { ChangeKeeper, UnsavedChanges } from '../../../shared/services/unsaved-changes.service';
@@ -19,7 +20,7 @@ const FEAR = 'fear';
  * while a change is being saved, and also after that failed.
  */
 @Injectable()
-export class GmScreenContext implements ChangeKeeper {
+export class GmScreenContext implements ChangeKeeper, FightFear, OnDestroy {
   private readonly campaignService = inject(CampaignService);
   private readonly authService = inject(AuthService);
 
@@ -32,6 +33,9 @@ export class GmScreenContext implements ChangeKeeper {
   readonly fear = signal(0);
   readonly fearSaving = signal(false);
   readonly fearFailed = signal(false);
+  /** `isDropped` of every change to Fear that isn't saved, oldest first. */
+  private unsavedFear: WritableSignal<boolean>[] = [];
+  private isLeft = false;
 
   /**
    * Everything saved on the campaign itself: Fear and the notes. Load the campaign again through this
@@ -44,6 +48,11 @@ export class GmScreenContext implements ChangeKeeper {
 
   constructor() {
     inject(UnsavedChanges).watch(this);
+  }
+
+  ngOnDestroy(): void {
+    this.isLeft = true;
+    if (this.fearFailed()) this.dropUnsavedFear();
   }
 
   /** Called by the page shell once the campaign loads. */
@@ -77,16 +86,21 @@ export class GmScreenContext implements ChangeKeeper {
     return this.saves.isUnsaved(FEAR);
   }
 
-  setFear(fear: number): void {
+  setFear(fear: number): FearChange {
+    const isDropped = signal(false);
     const id = this.campaignId();
-    if (id === null) return;
+    // What a page that was left knows of the Fear may be old, and would be saved over the Fear of now.
+    if (id === null || this.isLeft) return { isDropped: signal(true) };
 
+    this.unsavedFear.push(isDropped);
     this.fear.set(fear);
     this.fearSaving.set(true);
     this.fearFailed.set(false);
     // Not tied to the page: a save that is waiting when the GM leaves still has to finish.
     this.saves.addLatest(FEAR, this.campaignService.updateFear(id, fear)).subscribe({
       next: campaign => {
+        // Each save sends all of the Fear, so those before it are saved too.
+        this.unsavedFear = this.unsavedFear.slice(this.unsavedFear.indexOf(isDropped) + 1);
         this.fearSaving.set(this.isFearUnsaved());
         this.fearFailed.set(false);
         this.patchCampaign(campaign);
@@ -96,8 +110,11 @@ export class GmScreenContext implements ChangeKeeper {
         if (this.fear() !== fear) return;
         this.fearSaving.set(false);
         this.fearFailed.set(true);
+        // Nobody can try it again.
+        if (this.isLeft) this.dropUnsavedFear();
       },
     });
+    return { isDropped };
   }
 
   /** What could not be saved, by name. Empty if nothing. */
@@ -118,6 +135,8 @@ export class GmScreenContext implements ChangeKeeper {
     if (!this.fearFailed()) return;
     this.saves.giveUp(FEAR);
     this.fearFailed.set(false);
+    this.fear.update(fear => this.campaign()?.fear ?? fear);
+    this.dropUnsavedFear();
   }
 
   /** Drops a change that couldn't be saved and shows the server's Fear again. */
@@ -128,10 +147,16 @@ export class GmScreenContext implements ChangeKeeper {
     this.saves.giveUp(FEAR);
     this.fearFailed.set(false);
     this.fear.set(campaign.fear);
+    this.dropUnsavedFear();
     // The last answer can be old by now. If this fails too, it is still the best one there is.
     this.saves.add(this.campaignService.getCampaign(campaign.id)).subscribe({
       next: latest => this.patchCampaign(latest),
       error: () => undefined,
     });
+  }
+
+  private dropUnsavedFear(): void {
+    this.unsavedFear.forEach(isDropped => isDropped.set(true));
+    this.unsavedFear = [];
   }
 }

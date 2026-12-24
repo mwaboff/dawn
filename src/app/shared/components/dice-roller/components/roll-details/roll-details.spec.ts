@@ -69,9 +69,16 @@ describe('RollDetails', () => {
   it('shows every die and marks only the highest', () => {
     show({ takeHighest: true, diceResults: FIVE_D20, total: 18 });
 
-    const marked = Array.from(element.querySelectorAll('.die'), die => die.classList.contains('die--highest'));
+    const marked = Array.from(element.querySelectorAll('.die'), die => die.classList.contains('die--counted'));
     expect(faces()).toEqual(['4', '11', '18', '7', '2']);
     expect(marked).toEqual([false, false, true, false, false]);
+  });
+
+  it('marks the lowest die, and says so in words, when that one counts', () => {
+    show({ takeLowest: true, diceResults: FIVE_D20, total: 2 });
+
+    expect(Array.from(element.querySelectorAll('.die'), die => die.classList.contains('die--counted'))).toEqual([false, false, false, false, true]);
+    expect(note()).toBe('lowest of 5d20');
   });
 
   it('says in words that the highest die counts', () => {
@@ -83,14 +90,14 @@ describe('RollDetails', () => {
   it('marks no die when the dice are added up', () => {
     show({ showDice: true, diceResults: FIVE_D20, total: 42 });
 
-    expect(element.querySelector('.die--highest')).toBeNull();
+    expect(element.querySelector('.die--counted')).toBeNull();
   });
 
   it('keeps the dice blank and unmarked while they roll', () => {
     show({ takeHighest: true, diceResults: FIVE_D20, total: 18 }, true);
 
     expect(faces()).toEqual(['', '', '', '', '']);
-    expect(element.querySelector('.die--highest')).toBeNull();
+    expect(element.querySelector('.die--counted')).toBeNull();
     expect(element.querySelector('.sr-only')).toBeNull();
   });
 

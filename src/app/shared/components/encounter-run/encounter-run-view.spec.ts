@@ -1,10 +1,12 @@
 import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest';
-import { Component } from '@angular/core';
+import { BreakpointObserver } from '@angular/cdk/layout';
+import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideHttpClient } from '@angular/common/http';
+import { of } from 'rxjs';
 
 import { AuthService } from '../../../core/services/auth.service';
 import { SignOut } from '../../../core/services/sign-out.service';
@@ -12,6 +14,7 @@ import { EscapeStack } from '../../services/escape-stack.service';
 import { ScreenLayout } from '../../services/screen-layout.service';
 import { DiceRollerService } from '../../../core/services/dice-roller.service';
 import { EncounterRunView } from './encounter-run-view';
+import { FIGHT_FEAR } from './fight-fear';
 import { RunFoot } from './components/run-foot/run-foot';
 import { EncounterRunResponse } from '../../models/encounter-run-api.model';
 import { EnvironmentResponse } from '../../models/environment-api.model';
@@ -134,11 +137,41 @@ describe('EncounterRunView', () => {
       await host.whenStable();
       httpTesting.expectOne(`${runsBaseUrl}/5`).flush(buildRun());
       host.detectChanges();
-      expect(header().textContent).toBe('Mill cellar');
+      expect(header().firstElementChild.textContent).toBe('Mill cellar');
       expect(document.activeElement).toBe(header());
       host.nativeElement.remove();
     });
   });
+
+  it.each([true, false])('should be laid out for a phone: %s', matches => {
+    const observe = vi.spyOn(BreakpointObserver.prototype, 'observe').mockReturnValue(of({ matches, breakpoints: {} }));
+    setup();
+    observe.mockRestore();
+    flushRun();
+
+    expect(fixture.nativeElement.querySelector('.run-view').classList.contains('is-phone')).toBe(matches);
+  });
+
+  it('should take the Fear for a spotlight from the counter of the page, and only for a fight of a campaign', () => {
+    const fear = signal(3);
+    const setFear = vi.fn(() => ({ isDropped: signal(false) }));
+    TestBed.configureTestingModule({ providers: [{ provide: FIGHT_FEAR, useValue: { fear, setFear } }] });
+    setup();
+    flushRun(buildRun({ campaignId: 7, adversaries: [buildRunAdversary({ id: 1, spotlightsTaken: 1 }), buildRunAdversary({ id: 2, displayOrder: 1 })] }));
+
+    press('.spotlight__button');
+
+    expect(setFear).toHaveBeenCalledWith(2);
+    answerSaves([{ spotlightsTaken: 2 }]);
+    flushAgain(buildRun());
+    expect(fixture.nativeElement.querySelector('.spotlight__button').textContent).toBe('Spotlight');
+    expect(fixture.componentInstance.shown.fear()).toBeUndefined();
+  });
+
+  function flushAgain(run: EncounterRunResponse): void {
+    fixture.componentInstance.fight().load();
+    flushRun(run);
+  }
 
   it.each([undefined, buildEnvironment()])('should say that a fight has no adversaries, with or without an environment', environment => {
     setup();
@@ -442,6 +475,29 @@ describe('EncounterRunView', () => {
       expect(await canLeave).toBe(true);
       fixture.detectChanges();
       expect(marked('Marsh Warden HP', roster())).toBe(0);
+    });
+
+    it('should give back the Fear for a spotlight that was not saved', async () => {
+      const fear = signal(8);
+      const setFear = (value: number) => {
+        fear.set(value);
+        return { isDropped: signal(false) };
+      };
+      TestBed.configureTestingModule({ providers: [{ provide: FIGHT_FEAR, useValue: { fear, setFear } }] });
+      setup();
+      signIn();
+      flushRun(buildRun({ campaignId: 7, adversaries: [buildRunAdversary({ id: 1, spotlightsTaken: 1 })] }));
+      press('.spotlight__button');
+      save().flush('boom', { status: 500, statusText: 'Server Error' });
+      fixture.detectChanges();
+      expect(fear()).toBe(7);
+
+      const canLeave = fixture.componentInstance.canLeave();
+      fixture.detectChanges();
+      press('.dialog-btn--confirm');
+
+      expect(await canLeave).toBe(true);
+      expect(fear()).toBe(8);
     });
 
     it('should also name a change that fails while it asks', () => {

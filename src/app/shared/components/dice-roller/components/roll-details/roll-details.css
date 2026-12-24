@@ -19,7 +19,7 @@
 
 .modifier { color: var(--ink); font-family: var(--fb); font-weight: 700; }
 
-.die--highest {
+.die--counted {
   --die-face: var(--ink);
   --die-ink: var(--crit-color);
   transform: scale(1.2);

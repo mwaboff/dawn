@@ -12,7 +12,7 @@ import { CampaignCountdowns } from '../campaign-countdowns.service';
 import { CampaignFights } from '../campaign-fights.service';
 import { GmNotes } from '../gm-notes.service';
 import { GmScreenContext } from '../gm-screen-context.service';
-import { EncounterBuilderPanel } from '../panels/encounter-builder-panel/encounter-builder-panel';
+import { GmFightPanel } from '../panels/gm-fight-panel/gm-fight-panel';
 import { GmNotesPanel } from '../panels/gm-notes-panel/gm-notes-panel';
 import { RulesLookUp } from './rules-look-up';
 import { PHONE_TABS, STAGE_TABS, StageTabId, StageTabMark, StageTabMarks } from './stage-tab.model';
@@ -34,7 +34,7 @@ import { createTabOrder } from './tab-order';
   templateUrl: './table-stage.html',
   styleUrl: './table-stage.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [EncounterBuilderPanel, GmNotesPanel, RulesReference, StageTabs],
+  imports: [GmFightPanel, GmNotesPanel, RulesReference, StageTabs],
   host: {
     '[class.is-phone]': 'isPhone()',
     '[class.is-reading-rules]': "active() === 'rules'",

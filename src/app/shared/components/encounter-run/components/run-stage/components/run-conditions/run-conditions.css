@@ -1,0 +1,22 @@
+:host { display: block; margin-top: 4px; padding-bottom: 10px; border-bottom: 1px solid var(--run-rule); }
+
+.conditions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.conditions__label { margin-right: 4px; font-size: .8125rem; color: var(--color-parchment-a70); }
+
+.conditions__chip { min-height: 30px; padding: 0 11px; border: 1px solid color-mix(in srgb, var(--color-parchment) 30%, transparent); border-radius: 15px; background: none; font: inherit; font-size: .875rem; color: var(--color-parchment-a85); cursor: pointer; }
+.conditions__chip:hover:not([aria-disabled='true']) { border-color: var(--color-accent); background: color-mix(in srgb, var(--color-accent) 8%, transparent); }
+.conditions__chip.is-on { border-color: var(--color-parchment); background: color-mix(in srgb, var(--color-parchment) 14%, transparent); color: var(--color-parchment); }
+/* The Stress does it, and the chip has the same size as before. */
+.conditions__chip.is-fixed { border-color: var(--color-stress); }
+.conditions__chip[aria-disabled='true'] { cursor: default; }
+.conditions__chip--add { border-style: dashed; }
+
+.conditions__form { display: inline-flex; gap: 6px; }
+.conditions__name { width: 11rem; min-height: 30px; }
+.conditions__save { --control-min-h: 30px; }
+
+@media (max-width: 1099px), (pointer: coarse) {
+  .conditions__chip { min-height: 44px; border-radius: 22px; }
+  .conditions__name { min-height: 44px; font-size: 1rem; }
+  .conditions__save { --control-min-h: 44px; }
+}

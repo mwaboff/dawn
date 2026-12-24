@@ -4,7 +4,7 @@
   <!-- A view for each fight, so that no question or message of one shows in another. -->
   @for (shownId of [id]; track shownId) {
     <app-encounter-run-view [runId]="shownId" (otherFightOpened)="onOtherFightOpened($event)">
-      <h2 class="switcher__heading">
+      <h2 class="switcher__heading" [class.is-below]="isPhone()">
         <button
           #nameButton
           type="button"
@@ -12,7 +12,7 @@
           aria-haspopup="dialog"
           [attr.aria-expanded]="isListOpen()"
           [attr.aria-label]="name() + (standing() && ', ' + standing()) + '. Switch encounter'"
-          (click)="isListOpen() ? closeList() : isListOpen.set(true)"
+          (click)="isListOpen() ? closeList() : openList()"
         >
           <span class="switcher__fight">{{ name() }}</span>
           <svg class="switcher__arrow" viewBox="0 0 12 8" width="12" height="8" aria-hidden="true">

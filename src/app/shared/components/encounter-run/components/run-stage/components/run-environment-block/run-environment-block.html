@@ -9,5 +9,6 @@
       <div><span class="block__label">Difficulty</span><span class="block__number">{{ difficulty }}</span></div>
     </div>
   }
-  <app-environment-details [card]="card()" />
+  <app-environment-details [card]="card()" [beside]="costs" />
+  <ng-template #costs let-feature><app-run-costs [fight]="fight()" [feature]="feature" /></ng-template>
 </article>

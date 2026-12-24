@@ -1,4 +1,4 @@
-import { DICE_SIDES, DiceSelection, DieResult, RollRequest } from '../models/dice-roller.model';
+import { DICE_SIDES, DiceSelection, DieResult, RollReadingOptions, RollRequest } from '../models/dice-roller.model';
 
 type Range = readonly [min: number, max: number];
 
@@ -10,9 +10,20 @@ export function highestDie(dice: readonly DieResult[]): DieResult | undefined {
   );
 }
 
+/** The lowest die of a roll; the first one when several tie. */
+export function lowestDie(dice: readonly DieResult[]): DieResult | undefined {
+  return dice.reduce<DieResult | undefined>((lowest, die) => (lowest && lowest.value <= die.value ? lowest : die), undefined);
+}
+
+/** The one die that counts, or undefined when all of them do. */
+export function countedDie(dice: readonly DieResult[], { takeHighest, takeLowest }: RollReadingOptions): DieResult | undefined {
+  if (takeHighest) return highestDie(dice);
+  return takeLowest ? lowestDie(dice) : undefined;
+}
+
 /** The lowest and highest results a request can give. */
 export function rollRange(request: RollRequest): Range {
-  const ranges: Range[] = request.takeHighest
+  const ranges: Range[] = request.takeHighest || request.takeLowest
     ? [[1, Math.max(1, ...request.dice.map(({ type }) => DICE_SIDES[type]))]]
     : request.dice.map(poolRange);
 

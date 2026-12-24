@@ -6,6 +6,7 @@ import { provideRouter } from '@angular/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AuthService } from '../../../core/services/auth.service';
+import { DiceRollerService } from '../../../core/services/dice-roller.service';
 import { EncounterResponse } from '../../models/encounter-api.model';
 import { EncounterRunResponse } from '../../models/encounter-run-api.model';
 import { ANSWER_TIMEOUT_MS } from '../../utils/save-queue';
@@ -151,6 +152,16 @@ describe('EncounterSwitcher', () => {
         [group.querySelector('h3')!.textContent, ...[...group.querySelectorAll('h4')].map(({ textContent }) => textContent)]);
       expect(groups).toEqual([['In progress', 'Ford', 'Tower', 'Mill cellar'], ['Ready', 'Weir'], ['Finished', 'Crows']]);
       expect(row('Mill cellar').textContent).toContain('On screen');
+    });
+
+    it('closes the dice, which would lie over it', async () => {
+      await setUp();
+      const dice = TestBed.inject(DiceRollerService);
+      dice.isOpen.set(true);
+
+      await openList();
+
+      expect(dice.isOpen()).toBe(false);
     });
 
     it('closes when the GM goes to something else with a key, and leaves the focus there', async () => {

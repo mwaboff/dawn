@@ -1,13 +1,11 @@
 import { ChangeDetectionStrategy, Component, ElementRef, Injector, inject, viewChild } from '@angular/core';
 
+import { FEAR_MAX } from '../../../../../shared/components/encounter-run/fight-fear';
 import { ResourceTracker } from '../../../../../shared/components/resource-tracker/resource-tracker';
 import { SaveProblem } from '../../../../../shared/components/save-problem/save-problem';
 import { ScreenLayout } from '../../../../../shared/services/screen-layout.service';
 import { focusAfterRender } from '../../../../../shared/utils/focus.utils';
 import { GmScreenContext } from '../../gm-screen-context.service';
-
-/** Daggerheart caps the Fear pool at 12; the backend rejects anything outside 0-12. */
-const FEAR_MAX = 12;
 
 /** The campaign's Fear: a number to read, twelve tokens to set it with one click, and a step either way. */
 @Component({

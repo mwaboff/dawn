@@ -17,7 +17,7 @@
 
   <section id="stage-panel-fight" class="stage__panel" [class.print-this]="active() === 'fight'" role="tabpanel" aria-labelledby="stage-tab-fight" [class.makes-room]="rules.makesRoom('fight')" [class.is-closed]="active() !== 'fight'" [attr.inert]="active() === 'fight' && !rules.isOver('fight') ? null : ''">
     @if (opened().has('fight')) {
-      <app-encounter-builder-panel />
+      <app-gm-fight-panel />
     }
   </section>
 

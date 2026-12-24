@@ -264,6 +264,25 @@ describe('EncounterRunService', () => {
     });
   });
 
+  it.each([
+    { name: 'end the GM turn', call: () => service.endGmTurn(1), method: 'POST', path: '/1/end-gm-turn', body: {} },
+    { name: 'add a condition by name', call: () => service.addCondition(1, 9, 'Soaked'), method: 'POST', path: '/1/adversaries/9/conditions', body: { name: 'Soaked' } },
+    { name: 'remove a condition by its id', call: () => service.removeCondition(1, 9, 4), method: 'DELETE', path: '/1/adversaries/9/conditions/4', body: null },
+  ])('should $name and answer with the whole run', ({ call, method, path, body }) => {
+    let result: EncounterRunResponse | undefined;
+    call().subscribe(run => (result = run));
+
+    const { request, flush } = open(`${runsBaseUrl}${path}`);
+    expect([request.method, request.body, request.withCredentials]).toEqual([method, body, true]);
+    flush(buildRunResponse());
+    expect(result?.id).toBe(1);
+  });
+
+  function open(url: string) {
+    const test = httpTesting.expectOne(url);
+    return { request: test.request, flush: (run: EncounterRunResponse) => test.flush(run) };
+  }
+
   it('should propagate HTTP errors', () => {
     let error: HttpErrorResponse | undefined;
     service.getRun(1).subscribe({ error: e => (error = e) });

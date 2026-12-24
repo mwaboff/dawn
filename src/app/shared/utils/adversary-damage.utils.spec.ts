@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { DamageSource, isWeakenedHorde, minionNumber, shownDamage } from './adversary-damage.utils';
+import { DamageSource, isWeakenedHorde, minionNumber, shownDamage, spelledOutDamage } from './adversary-damage.utils';
 
 function source(overrides: Partial<DamageSource> = {}): DamageSource {
   return { printed: '2d6+3 phy', featureNames: [], hitPointsMarked: 0, hitPointMax: 5, ...overrides };
@@ -33,6 +33,14 @@ describe('the damage of an adversary', () => {
 
   it('of a Minion stays the printed one in another tier', () => {
     expect(shownDamage(source({ printed: '3 phy', featureNames: ['Minion (4)'], tierDamage: '3d8+3 to 3d12+5' }))).toEqual({ damage: '3 phy' });
+  });
+});
+
+describe('spelledOutDamage', () => {
+  it('has the kind of damage as a word', () => {
+    expect(spelledOutDamage('about half of 3d8+3 to 3d12+5 phy')).toBe('about half of 3d8+3 to 3d12+5 physical');
+    expect(spelledOutDamage('1d6 mag')).toBe('1d6 magic');
+    expect(spelledOutDamage('1d6')).toBe('1d6');
   });
 });
 

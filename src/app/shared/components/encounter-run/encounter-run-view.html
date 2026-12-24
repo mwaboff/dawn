@@ -1,6 +1,9 @@
-<div class="run-view">
+<div class="run-view" [class.is-phone]="screen.isPhone()">
   <header #header class="run-view__header" tabindex="-1">
     <ng-content />
+    @if (run() && !shown.isReadonly()) {
+      <app-run-turn [fight]="shown" />
+    }
   </header>
 
   @if (fight().loading()) {

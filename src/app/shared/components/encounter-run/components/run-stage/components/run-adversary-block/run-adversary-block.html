@@ -1,8 +1,11 @@
 <article [class.is-defeated]="entry().isDefeated">
   <div class="block__head">
-    <h3 class="block__name">{{ entry().name }}</h3>
+    <h3 #title class="block__name" tabindex="-1">{{ entry().name }}</h3>
     <p class="block__kind">{{ kind() }}</p>
     <p class="block__short-numbers">{{ shortNumbers() }}</p>
+    @if (fight().run()?.status !== 'COMPLETED') {
+      <app-run-spotlight [fight]="fight()" [entry]="entry()" (buttonsGone)="title.focus()" />
+    }
   </div>
 
   <app-run-marks [fight]="fight()" [entry]="entry()" />
@@ -10,14 +13,13 @@
   @if (restrictedMessage(); as message) {
     <p class="block__text">{{ message }}</p>
   }
-  @if (attack(); as attack) {
-    <p class="block__attack">
-      <b>{{ entry().statBlock?.weaponName }}</b> {{ attack }}
-      <span class="block__change">{{ damageChange() }}</span>
-    </p>
+  @if (entry().numbers) {
+    <app-run-attack [fight]="fight()" [entry]="entry()" />
   }
+  <app-run-conditions [fight]="fight()" [entry]="entry()" />
   @if (entry().statBlock?.features; as features) {
-    <app-stat-block-features [features]="features" />
+    <app-stat-block-features [features]="features" [beside]="costs" />
+    <ng-template #costs let-feature><app-run-costs [fight]="fight()" [entry]="entry()" [feature]="feature" /></ng-template>
   }
   @if (experiences(); as experiences) {
     <p class="block__text">Experiences: {{ experiences }}</p>

@@ -25,6 +25,8 @@ export type AdvantageState = 'advantage' | 'disadvantage';
 export interface RollReadingOptions {
   /** The result is the highest die instead of the sum. Every die is still shown. */
   takeHighest?: boolean;
+  /** The same with the lowest die. */
+  takeLowest?: boolean;
   /** Show every die in `dice` under the total, and any modifier. */
   showDice?: boolean;
   /** Names the damage next to the total. An either/or weapon's type is chosen before rolling. */

@@ -14,6 +14,7 @@ import { CampaignFights } from './campaign-fights.service';
 import { CampaignLive, GM_SCREEN_EXPAND } from './campaign-live.service';
 import { PartySheets } from './party-sheets.service';
 import { ConfirmDialog } from '../../../shared/components/confirm-dialog/confirm-dialog';
+import { FIGHT_FEAR } from '../../../shared/components/encounter-run/fight-fear';
 import { Fights } from '../../../shared/components/encounter-run/fights';
 import { losingChangesText } from '../../../shared/services/unsaved-changes.service';
 import { HoldsChanges } from '../../../core/guards/unsaved-changes.guard';
@@ -42,7 +43,7 @@ const NOTES_WARNING = 'Your last notes are not saved yet, and this device could 
   host: { '(window:beforeunload)': 'onBeforeUnload($event)' },
   // Component-scoped so each campaign page gets its own context; the public
   // /gm-screen page never provides these tokens at all.
-  providers: [GmScreenContext, GmNotes, CampaignCountdowns, CampaignFights, PartySheets, CampaignLive],
+  providers: [GmScreenContext, { provide: FIGHT_FEAR, useExisting: GmScreenContext }, GmNotes, CampaignCountdowns, CampaignFights, PartySheets, CampaignLive],
 })
 export class CampaignGmScreen implements OnInit, HoldsChanges {
   private readonly campaignService = inject(CampaignService);
@@ -130,8 +131,9 @@ export class CampaignGmScreen implements OnInit, HoldsChanges {
 
   onLeavingAnswered(leave: boolean): void {
     if (leave) {
-      this.fights.giveUpFailedChanges();
+      // Before the fights, which give back the Fear of spotlights that were not saved.
       this.gmScreenContext.giveUpFailedChange();
+      this.fights.giveUpFailedChanges();
       this.countdowns.giveUpFailedValues();
     }
     this.answerLeaving()?.(leave);
