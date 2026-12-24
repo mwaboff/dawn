@@ -79,7 +79,8 @@
 }
 
 .tabs__move { font-size: 1.125rem; }
-.tabs__move[aria-disabled='true'] { opacity: .4; cursor: default; }
+.tabs__move[aria-disabled='true'],
+.tabs__finish [aria-disabled='true'] { opacity: .4; cursor: default; }
 
 .tabs__reorder {
   border-color: transparent;
@@ -98,6 +99,11 @@
   .tabs__move,
   .tabs__reorder { height: 2.625rem; }
   .tabs__reorder { min-width: 2.75rem; }
+}
+
+/* Wider than a phone, their words stay on one line, which keeps them inside the row. */
+@media (min-width: 600px) {
+  .tabs__finish .btn { white-space: nowrap; }
 }
 
 /* A phone: the two buttons go under the name, so that the row fits and keeps its height. */
@@ -139,6 +145,7 @@
   background: var(--color-wood);
   box-shadow: 0 6px 18px rgba(0, 0, 0, .5);
   cursor: grabbing;
+  translate: var(--tabs-nudge) 0;
 }
 
 .tabs__item.cdk-drag-placeholder { opacity: 0; }

@@ -1,4 +1,4 @@
-<div class="tabs">
+<div #row class="tabs" [style.--tabs-nudge.px]="nudge()">
   <div
     class="tabs__list"
     cdkDropList
@@ -8,7 +8,7 @@
     (cdkDropListDropped)="onDrop($event)"
   >
     @for (tab of tabs(); track tab.id; let index = $index, isFirst = $first, isLast = $last) {
-      <div class="tabs__item" [class.is-movable]="isReordering()" cdkDrag cdkDragLockAxis="x" cdkDragPreviewContainer="parent" [cdkDragStartDelay]="dragStartDelay" (cdkDragStarted)="onDragStart()">
+      <div class="tabs__item" [class.is-movable]="isReordering()" cdkDrag cdkDragLockAxis="x" cdkDragPreviewContainer="parent" [cdkDragStartDelay]="dragStartDelay" (cdkDragStarted)="onDragStart($event)" (cdkDragMoved)="onDragMove($event)">
         @if (isReordering()) {
           <button type="button" class="tabs__move" data-move [attr.aria-label]="'Move ' + tab.label + ' earlier'" [attr.aria-disabled]="isFirst" (click)="move(index, index - 1)">&lsaquo;</button>
           <span cdkDragHandle class="tabs__name" [id]="'stage-tab-' + tab.id">{{ tab.label }}</span>
@@ -33,7 +33,7 @@
 
   @if (isReordering()) {
     <div class="tabs__finish">
-      <button type="button" class="btn btn--secondary btn--sm" (click)="resetOrder()">Reset order</button>
+      <button type="button" class="btn btn--secondary btn--sm" [attr.aria-disabled]="!isReordered()" (click)="resetOrder()">Reset order</button>
       <button type="button" class="btn btn--primary btn--sm" (click)="finishReordering()">Done</button>
     </div>
   } @else {

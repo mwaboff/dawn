@@ -1,4 +1,4 @@
-import { CdkDrag, CdkDragDrop, CdkDragHandle, CdkDropList } from '@angular/cdk/drag-drop';
+import { CdkDrag, CdkDragDrop, CdkDragHandle, CdkDragMove, CdkDragStart, CdkDropList } from '@angular/cdk/drag-drop';
 import { DOCUMENT } from '@angular/common';
 import { ChangeDetectionStrategy, Component, ElementRef, Injector, afterNextRender, computed, effect, inject, input, model, output, signal, viewChild, viewChildren } from '@angular/core';
 
@@ -25,6 +25,8 @@ export class StageTabs {
   readonly tabs = input.required<readonly StageTab[]>();
   readonly active = model.required<StageTabId>();
   readonly marks = input<StageTabMarks>({});
+  /** The tabs are not in their first order, so there is something to reset. */
+  readonly isReordered = input.required<boolean>();
 
   readonly moved = output<TabMove>();
   readonly orderReset = output<void>();
@@ -34,6 +36,8 @@ export class StageTabs {
   protected readonly change = signal('');
   /** A touch starts a drag after a long press, so that a tap opens the tab and a swipe scrolls. */
   protected readonly dragStartDelay = { touch: 300, mouse: 0 };
+  /** Shifts the dragged tab back into the row, when the pointer has gone on past an end. */
+  protected readonly nudge = signal(0);
 
   /** What went wrong in a tab out of sight, where a screen reader hears nothing of it. */
   readonly announcement = computed(() =>
@@ -47,10 +51,13 @@ export class StageTabs {
   private readonly document = inject(DOCUMENT);
   private readonly injector = inject(Injector);
   private readonly buttons = viewChildren<ElementRef<HTMLButtonElement>>('tabButton');
+  private readonly row = viewChild.required<ElementRef<HTMLElement>>('row');
   private readonly reorderButton = viewChild<ElementRef<HTMLButtonElement>>('reorder');
   /** Set from the start of a drag until the next press, so that letting go doesn't open the tab. */
   private hasDragged = false;
   private focusedBeforePress: HTMLElement | null = null;
+  /** How far the dragged tab can go to each side and still be in the row. */
+  private reach = { left: 0, right: 0 };
 
   constructor() {
     effect(onCleanup => {
@@ -85,6 +92,7 @@ export class StageTabs {
   }
 
   protected resetOrder(): void {
+    if (!this.isReordered()) return;
     this.orderReset.emit();
     afterNextRender(() => this.change.set(`Order reset: ${this.tabs().map(tab => tab.label).join(', ')}`), { injector: this.injector });
   }
@@ -114,8 +122,20 @@ export class StageTabs {
     this.hasDragged = false;
   }
 
-  protected onDragStart(): void {
+  protected onDragStart({ source }: CdkDragStart): void {
     this.hasDragged = true;
+    const row = this.row().nativeElement.getBoundingClientRect();
+    const tab = source.getPlaceholderElement().getBoundingClientRect();
+    this.reach = { left: row.left - tab.left, right: row.right - tab.right };
+    this.nudge.set(0);
+  }
+
+  /**
+   * Keeps the dragged tab in the row. Only what is drawn is held back: the CDK's boundary would hold the
+   * pointer too, and then a wide tab cannot reach a narrow one at the end.
+   */
+  protected onDragMove({ distance }: CdkDragMove): void {
+    this.nudge.set(Math.min(this.reach.right, Math.max(this.reach.left, distance.x)) - distance.x);
   }
 
   /** A drag takes the focus. It goes back to the notes, say, or else to the tab that was dragged. */
@@ -126,9 +146,8 @@ export class StageTabs {
   }
 
   private onKeydownWhileReordering(event: KeyboardEvent): void {
-    // What lies over the row answers its own Escape: a dialog, or a character that has made the row inert.
-    const isCovered = (event.target as Element).closest?.('[aria-modal="true"]') || this.host.closest('[inert]');
-    if (event.key !== 'Escape' || event.defaultPrevented || isCovered) return;
+    // A window that is open lies in front of the row, wherever the focus is, and answers Escape first.
+    if (event.key !== 'Escape' || event.defaultPrevented || this.document.querySelector('[role="dialog"]')) return;
     event.preventDefault();
     this.finishReordering();
   }

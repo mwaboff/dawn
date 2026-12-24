@@ -76,6 +76,15 @@ describe('createTabOrder', () => {
     expect(ids()).toEqual(['fight', 'rules', 'notes']);
   });
 
+  it('knows whether the order is the first one', () => {
+    const order = create();
+    expect(order.isChanged()).toBe(false);
+    order.move({ id: 'fight', before: 'notes' });
+    expect(order.isChanged()).toBe(true);
+    order.move({ id: 'fight', before: null });
+    expect(order.isChanged()).toBe(false);
+  });
+
   it('forgets the order on reset', () => {
     const order = create();
     order.move({ id: 'fight', before: 'notes' });

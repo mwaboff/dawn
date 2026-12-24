@@ -12,7 +12,7 @@ import { StageTabs } from './stage-tabs';
   imports: [StageTabs],
   template: `
     <textarea></textarea>
-    <app-stage-tabs [tabs]="order.tabs()" [(active)]="active" [marks]="marks()" (moved)="order.move($event)" (orderReset)="order.reset()" />
+    <app-stage-tabs [tabs]="order.tabs()" [(active)]="active" [marks]="marks()" [isReordered]="order.isChanged()" (moved)="order.move($event)" (orderReset)="order.reset()" />
   `,
 })
 class Host {
@@ -48,11 +48,16 @@ describe('StageTabs', () => {
     return event;
   }
   const drag = () => fixture.debugElement.queryAll(By.directive(CdkDrag)).map(each => each.injector.get(CdkDrag));
+  /** The CDK has put a placeholder where the tab was, which the test browser cannot do for it. */
+  function start(item: CdkDrag): void {
+    vi.spyOn(item, 'getPlaceholderElement').mockReturnValue(item.element.nativeElement);
+    item.started.emit({ source: item } as never);
+  }
   /** What the CDK reports from a drag; the test browser has no layout to drag across. */
   async function dragTab(previousIndex: number, currentIndex: number): Promise<void> {
     const item = drag()[previousIndex];
     item.element.nativeElement.dispatchEvent(new Event('pointerdown', { bubbles: true }));
-    item.started.emit({ source: item } as never);
+    start(item);
     (document.activeElement as HTMLElement).blur();
     const list = fixture.debugElement.query(By.directive(CdkDropList)).injector.get(CdkDropList);
     list.dropped.emit({ previousIndex, currentIndex, item } as CdkDragDrop<unknown>);
@@ -147,22 +152,28 @@ describe('StageTabs', () => {
     expect(press('Escape').defaultPrevented).toBe(false);
   });
 
-  it('leaves Escape to a dialog that lies over the page', async () => {
+  it('leaves Escape to a window in front, wherever the focus is', async () => {
     await click('Reorder tabs');
     const dialog = document.createElement('div');
-    dialog.setAttribute('aria-modal', 'true');
+    dialog.setAttribute('role', 'dialog');
     element.append(dialog);
 
-    expect(press('Escape', dialog).defaultPrevented).toBe(false);
+    expect(press('Escape', notes()).defaultPrevented).toBe(false);
     expect(isReordering()).toBe(true);
+
+    dialog.remove();
+    expect(press('Escape', notes()).defaultPrevented).toBe(true);
+    expect(isReordering()).toBe(false);
   });
 
-  it('leaves Escape to what has made the row inert, such as an open character', async () => {
+  it('offers "Reset order" only when there is something to reset', async () => {
     await click('Reorder tabs');
-    element.querySelector('app-stage-tabs')!.parentElement!.setAttribute('inert', '');
+    expect(button('Reset order').getAttribute('aria-disabled')).toBe('true');
+    await click('Reset order');
+    expect(said()).toBe('');
 
-    expect(press('Escape', document.body).defaultPrevented).toBe(false);
-    expect(isReordering()).toBe(true);
+    await click('Move Fight earlier');
+    expect(button('Reset order').getAttribute('aria-disabled')).toBe('false');
   });
 
   it('cancels no other key, so that Enter, Space and Tab still work', async () => {
@@ -201,6 +212,24 @@ describe('StageTabs', () => {
       expect(labels()).toEqual(['Fight', 'Notes', 'Rules']);
       expect(said()).toBe('Fight is now tab 1 of 3');
       expect(document.activeElement).toBe(button('Fight'));
+    });
+
+    it('keeps the dragged tab in the row, while the pointer goes on', () => {
+      const [item] = drag();
+      const rect = (left: number, right: number) => ({ left, right }) as DOMRect;
+      vi.spyOn(element.querySelector('.tabs')!, 'getBoundingClientRect').mockReturnValue(rect(100, 500));
+      vi.spyOn(item.element.nativeElement, 'getBoundingClientRect').mockReturnValue(rect(100, 200));
+      const nudge = () => element.querySelector<HTMLElement>('.tabs')!.style.getPropertyValue('--tabs-nudge');
+      const moveBy = (x: number) => {
+        fixture.debugElement.query(By.directive(CdkDrag)).triggerEventHandler('cdkDragMoved', { source: item, distance: { x, y: 0 } });
+        fixture.detectChanges();
+        return nudge();
+      };
+      start(item);
+
+      expect(moveBy(250)).toBe('0px');
+      expect(moveBy(340)).toBe('-40px');
+      expect(moveBy(-30)).toBe('30px');
     });
 
     it('gives the focus back to the notes, say, if it was there', async () => {

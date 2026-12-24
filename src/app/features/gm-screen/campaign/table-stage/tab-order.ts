@@ -11,6 +11,8 @@ export interface TabMove {
 
 export interface TabOrder {
   readonly tabs: Signal<readonly StageTab[]>;
+  /** The GM's order differs from the first one. */
+  readonly isChanged: Signal<boolean>;
   /** The tab to open the page on: the one used last, or the first in the GM's order. */
   opensOn(): StageTabId;
   use(id: StageTabId): void;
@@ -34,6 +36,7 @@ export function createTabOrder({ tabs, name, isBrowser }: TabOrderOptions): TabO
 
   return {
     tabs: inOrder,
+    isChanged: computed(() => inOrder().some((tab, index) => tab !== tabs[index])),
     opensOn: () => (tabs.find(tab => tab.id === lastUsed.ids()?.[0]) ?? inOrder()[0]).id,
     use: id => lastUsed.update(() => [id]),
     // Moves the one tab in what is saved now, which another browser tab may have changed.
