@@ -98,7 +98,7 @@ function matchingRows(topic: GmPanelDef, rows: readonly RuleHit[], words: readon
   const missing = words.filter(word => !has(topic.title, word));
   const wanted = missing.length > 0 ? missing : words;
   const byName = (a: RuleHit, b: RuleHit) =>
-    countIn(b.label, wanted) - countIn(a.label, wanted) || (hasAll(a.label, wanted) ? a.label.length - b.label.length : 0);
+    countIn(b.label, wanted) - countIn(a.label, wanted) || (countIn(a.label, wanted) > 0 ? a.label.length - b.label.length : 0);
   if (missing.length === 0) return rows.filter(row => hasAll(rowText(row), words)).sort(byName);
 
   // A word of the title says little about a row, unless the row is named after it, as "Help an Ally" is.

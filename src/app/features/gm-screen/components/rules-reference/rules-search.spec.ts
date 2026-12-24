@@ -125,7 +125,10 @@ describe('searchRules', () => {
   });
 
   it.each([
-    ['how much fear on a long rest', 'rests', 'GM Fear'],
+    ['how much fear on a long rest', 'rests', 'Fear you gain'],
+    ['fear on short rest', 'rests', 'Fear you gain'],
+    ['gm fear', 'hope-fear', 'A roll with Fear gives the GM 1 Fear. Unless a feature costs more, 1 Fear lets you:'],
+    ['how far is close', 'range', 'Close'],
     ['death saving throw', 'death-moves', undefined],
     ['knock down', 'conditions', undefined],
     // A near match. Without the order by names, "Range" would come first.
@@ -134,7 +137,7 @@ describe('searchRules', () => {
     const { topic, hits, startAt } = first(query);
 
     expect(topic.id).toBe(id);
-    expect(startAt && hits[0].label).toBe(row);
+    expect(startAt && (hits[0].label || hits[0].text)).toBe(row);
   });
 
   it('matches words from their start', () => {

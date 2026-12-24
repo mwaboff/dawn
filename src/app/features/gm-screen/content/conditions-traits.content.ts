@@ -136,6 +136,7 @@ export const CONDITIONS_TRAITS_PANELS: readonly GmPanelDef[] = [
       'spotlight',
       'starting fear',
       'max fear',
+      'gm fear',
     ],
     body: {
       blocks: [
