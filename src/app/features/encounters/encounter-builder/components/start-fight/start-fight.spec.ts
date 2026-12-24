@@ -211,14 +211,20 @@ describe('StartFight', () => {
     expect(button().textContent!.trim()).toBe('Save and open the fight');
   });
 
-  it('looks for the fight after the first start of a new encounter', async () => {
+  it('looks again after a first start when the fights of the new encounter did not load', async () => {
     const { start, getRuns } = await show();
-    start.mockReturnValue(of(live as unknown as EncounterRunResponse));
-    getRuns.mockReturnValue(of([live as unknown as EncounterRunResponse]));
+    const answer$ = new Subject<EncounterRunResponse>();
+    start.mockReturnValue(answer$);
+    getRuns.mockReturnValue(throwError(() => new Error('down')));
     draft.add(guard, 1);
     await update$();
-
     await press();
+    expect(getRuns).toHaveBeenCalled();
+    getRuns.mockReturnValue(of([live as unknown as EncounterRunResponse]));
+
+    answer$.next(live as unknown as EncounterRunResponse);
+    answer$.complete();
+    await update$();
 
     expect(button().textContent!.trim()).toBe('Save and open the fight');
   });
