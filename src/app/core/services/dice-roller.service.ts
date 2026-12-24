@@ -132,9 +132,18 @@ export class DiceRollerService {
 
   private loadTheme(): DiceRollerTheme {
     if (!isPlatformBrowser(this.platformId)) return 'tavern-scroll';
-    const raw = localStorage.getItem(this.storageKey);
+    const raw = this.savedTheme();
     return (DICE_ROLLER_THEMES as readonly string[]).includes(raw as string)
       ? (raw as DiceRollerTheme)
       : 'tavern-scroll';
+  }
+
+  /** A browser that blocks storage throws here, which must not blank every page that has dice. */
+  private savedTheme(): string | null {
+    try {
+      return localStorage.getItem(this.storageKey);
+    } catch {
+      return null;
+    }
   }
 }
