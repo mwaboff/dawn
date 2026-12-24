@@ -28,10 +28,8 @@ export class InlineDeleteConfirm {
    * of towering over them. */
   readonly size = input<'md' | 'sm'>('md');
   /** Defaults to the terse "Delete?" every existing call site relies on. A caller whose delete has
-   * consequences beyond the item itself (the run screen's Delete Encounter also destroys the
-   * in-progress run's live HP/Stress/tokens/notes -- see `RunLifecycleActions`) can override this
-   * with copy that names what's actually at stake, rather than every consequential delete forking
-   * its own confirm UI. */
+   * consequences beyond the item itself can override this with copy that names what's actually at
+   * stake, rather than every consequential delete forking its own confirm UI. */
   readonly confirmText = input(DEFAULT_CONFIRM_TEXT);
 
   /** `.roster-inline-confirm` is `flex-shrink: 0` globally (`shared/styles/roster.css`) on purpose

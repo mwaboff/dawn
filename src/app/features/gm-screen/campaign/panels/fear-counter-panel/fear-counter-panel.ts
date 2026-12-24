@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, ElementRef, Injector, inject, viewC
 
 import { ResourceTracker } from '../../../../../shared/components/resource-tracker/resource-tracker';
 import { SaveProblem } from '../../../../../shared/components/save-problem/save-problem';
+import { ScreenLayout } from '../../../../../shared/services/screen-layout.service';
 import { focusAfterRender } from '../../../../../shared/utils/focus.utils';
 import { GmScreenContext } from '../../gm-screen-context.service';
 
@@ -15,10 +16,12 @@ const FEAR_MAX = 12;
   styleUrl: './fear-counter-panel.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [ResourceTracker, SaveProblem],
+  host: { '[class.is-phone]': 'isPhone()' },
 })
 export class FearCounterPanel {
   private readonly context = inject(GmScreenContext);
   private readonly injector = inject(Injector);
+  protected readonly isPhone = inject(ScreenLayout).isPhone;
 
   private readonly more = viewChild<ElementRef<HTMLButtonElement>>('more');
 

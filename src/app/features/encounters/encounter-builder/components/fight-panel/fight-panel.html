@@ -1,13 +1,19 @@
-<h2 class="fight__title" id="this-fight">This fight</h2>
+<h2 #title class="fight__title" id="this-fight" tabindex="-1">This fight</h2>
 <app-battle-point-meter [rows]="draft().rows()" [budget]="draft().budget()" [preview]="preview()" [(pointedId)]="pointedId" />
 
-<div class="fight__body">
+<div #body class="fight__body">
+  <ng-content select="[fight-top]" />
   <app-fight-settings
     [partySize]="draft().partySize()"
     [budget]="draft().budget()"
+    [tier]="draft().tier()"
+    [lowerTierName]="draft().lowerTierName()"
+    [asksTier]="draft().tier() === undefined && draft().counts().size > 0"
+    [lacksPartySize]="draft().lacksPartySize()"
     (partySizeStepped)="draft().changePartySize($event)"
+    (tierChosen)="draft().chooseTier($event)"
     (difficultyChosen)="draft().chooseDifficulty($event)"
-    (toggled)="draft().toggle($event)"
+    (bonusDamageToggled)="draft().toggleBonusDamage()"
   >
     <div class="fight__scene">
       <span class="fight__label">Scene</span>
@@ -62,3 +68,4 @@
     <button type="button" class="fight__link fight__add-notes" (click)="openNotes()">Add notes</button>
   }
 </div>
+<ng-content select="[fight-foot]" />

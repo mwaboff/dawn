@@ -68,6 +68,11 @@ export class RulesReference {
     this.place.set({ topicId });
   }
 
+  /** The GM is searching or reading here. A host that runs out of room then keeps this in sight. */
+  isInUse(): boolean {
+    return this.query() !== '' || this.place() !== null || this.host.contains(document.activeElement);
+  }
+
   /** Moves the focus to the open topic, once it is on the page. */
   focusTopic(): void {
     afterNextRender(() => {

@@ -26,12 +26,26 @@ export class EncounterList {
   readonly shownRunId = input.required<number | null>();
   readonly editPath = input.required<(encounterId: number) => string>();
   readonly newPath = input.required<string>();
+  /** Where all of the GM's encounters are. */
+  readonly listPath = input.required<string>();
 
   readonly picked = output<PickedChoice>();
 
   readonly titles = TITLES;
   readonly query = signal('');
-  private readonly all = computed(() => groupChoices(this.data.encounters() ?? [], this.data.fightList.all(), this.shownRunId()));
+  private readonly all = computed(() =>
+    groupChoices(this.data.encounters() ?? [], this.data.fightList.all(), this.shownRunId(), this.data.fightList.campaignId()));
+  /** Nothing is ready for this campaign, but the GM has encounters that could be. */
+  readonly isReadyElsewhere = computed(() => {
+    const campaignId = this.data.fightList.campaignId();
+    if (campaignId === undefined || this.all().some(({ state }) => state === 'ready')) return false;
+    return (this.data.encounters() ?? []).some(encounter => encounter.campaignId !== campaignId);
+  });
+  /** A new encounter is made for the campaign the list is of. */
+  readonly newQuery = computed(() => {
+    const campaign = this.data.fightList.campaignId();
+    return campaign === undefined ? {} : { campaign };
+  });
   readonly count = computed(() => this.all().reduce((sum, { choices }) => sum + choices.length, 0));
   readonly hasSearch = computed(() => this.count() > MAX_WITHOUT_SEARCH);
   readonly groups = computed(() => {

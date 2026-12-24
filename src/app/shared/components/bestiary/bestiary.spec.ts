@@ -18,10 +18,11 @@ const ADVERSARIES: AdversaryData[] = [
 
 @Component({
   imports: [Bestiary],
-  template: `<app-bestiary [partySize]="4" [inFight]="inFight()" [pointsLeftWith]="pointsLeftWith()" (picked)="onPicked($event)" (previewed)="preview = $event" />`,
+  template: `<app-bestiary [partySize]="4" [startTier]="startTier()" [inFight]="inFight()" [pointsLeftWith]="pointsLeftWith()" (picked)="onPicked($event)" (previewed)="preview = $event" />`,
 })
 class TestHost {
   readonly picks = signal<BestiaryPick[]>([]);
+  readonly startTier = signal<number | undefined>(undefined);
   readonly budget = signal<number | undefined>(undefined);
   /** False stands for a fight that never took the adversary. */
   accepts = true;
@@ -124,6 +125,31 @@ describe('Bestiary', () => {
     element.remove();
     vi.useRealTimers();
     vi.unstubAllGlobals();
+  });
+
+  describe('the tier to start on', () => {
+    beforeEach(() => create());
+
+    async function startOn(tier: number): Promise<void> {
+      host.startTier.set(tier);
+      await settle();
+    }
+
+    it('shows that tier from when it is known, and follows it', async () => {
+      await startOn(2);
+      expect(names()).toEqual(['Wolf Lord']);
+
+      await startOn(1);
+      expect(names()).toEqual(['Bandit', 'Dire Wolf']);
+    });
+
+    it('leaves the tiers the GM chose', async () => {
+      await click(element.querySelector<HTMLElement>('[aria-label="Tier 1"]')!);
+
+      await startOn(2);
+
+      expect(names()).toEqual(['Bandit', 'Dire Wolf']);
+    });
   });
 
   describe('rows', () => {

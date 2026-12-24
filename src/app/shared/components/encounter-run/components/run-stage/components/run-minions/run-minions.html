@@ -1,0 +1,30 @@
+<ol class="minions">
+  @for (creature of entry().creatures; track creature.id; let index = $index) {
+    <li class="minion" [class.is-defeated]="creature.isDefeated">
+      <span class="minion__number">{{ index + 1 }}</span>
+      <app-resource-tracker
+        class="minion__hp"
+        size="sm"
+        shape="round"
+        [max]="creature.hitPointMax"
+        [marked]="creature.hitPointsMarked"
+        [ariaLabel]="entry().name + ' #' + (index + 1) + ' HP'"
+        [showCount]="false"
+        [readonly]="fight().isReadonly()"
+        (markedChange)="fight().markCreatureHp(creature.id, $event)"
+      />
+      <app-resource-tracker
+        class="minion__stress"
+        size="sm"
+        shape="round"
+        variant="stress"
+        [max]="creature.stressMax"
+        [marked]="creature.stressMarked"
+        [ariaLabel]="entry().name + ' #' + (index + 1) + ' Stress'"
+        [showCount]="false"
+        [readonly]="fight().isReadonly()"
+        (markedChange)="fight().markCreatureStress(creature.id, $event)"
+      />
+    </li>
+  }
+</ol>

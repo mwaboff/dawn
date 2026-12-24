@@ -1,13 +1,11 @@
-import { BreakpointObserver } from '@angular/cdk/layout';
 import { CdkTrapFocus } from '@angular/cdk/a11y';
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterNextRender, computed, inject, input, output, viewChild } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
-import { map } from 'rxjs';
 
 import { DiceRollerService } from '../../../../../../../core/services/dice-roller.service';
 import { ResourceTracker } from '../../../../../../../shared/components/resource-tracker/resource-tracker';
 import { EscapeStack } from '../../../../../../../shared/services/escape-stack.service';
+import { ScreenLayout } from '../../../../../../../shared/services/screen-layout.service';
 import { characterSheetPath } from '../../../../../../character-sheet/character-sheet-routes';
 import { injectNow } from '../../../../data-age';
 import { GmScreenContext } from '../../../../gm-screen-context.service';
@@ -16,15 +14,12 @@ import { hpLeftText, partyNumbers, stressLeftText } from '../../party-numbers';
 import { injectStaleText } from '../../stale-text';
 import { PartyMemberDetail } from '../party-member-detail/party-member-detail';
 
-/** Where the GM screen becomes one column, with the party above the stage. */
-const ONE_COLUMN = '(max-width: 1099px)';
-
 /** Ids must be unique in the document. */
 let nextTitleId = 0;
 
 /**
- * One character in full, over the stage, with the party still in view beside it. In one column it
- * covers the screen. The GM screen page decides when it is there, one per character.
+ * One character in full, over the stage, with the party still in view beside it. Where the party isn't
+ * beside the stage, it covers the screen. The GM screen page decides when it is there, one per character.
  */
 @Component({
   selector: 'app-party-character',
@@ -32,13 +27,14 @@ let nextTitleId = 0;
   styleUrl: './party-character.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [CdkTrapFocus, PartyMemberDetail, ResourceTracker, RouterLink],
+  host: { '[class.covers-all]': 'coversAll()' },
 })
 export class PartyCharacter {
   private readonly context = inject(GmScreenContext);
   private readonly partySheets = inject(PartySheets);
   private readonly staleText = injectStaleText();
   private readonly now = injectNow();
-  private readonly breakpoints = inject(BreakpointObserver);
+  private readonly screen = inject(ScreenLayout);
   private readonly dice = inject(DiceRollerService);
 
   readonly characterId = input.required<number>();
@@ -50,10 +46,7 @@ export class PartyCharacter {
 
   protected readonly titleId = `party-character-${nextTitleId++}`;
   /** It covers everything then, so the focus stays inside. */
-  protected readonly coversAll = toSignal(
-    this.breakpoints.observe(ONE_COLUMN).pipe(map(state => state.matches)),
-    { initialValue: false },
-  );
+  protected readonly coversAll = computed(() => this.screen.isPhone() || this.screen.kind() === 'upright');
 
   readonly member = computed(() => {
     const campaign = this.context.campaign();
@@ -76,7 +69,7 @@ export class PartyCharacter {
 
   constructor() {
     // The dice would stay open out of sight.
-    if (this.breakpoints.isMatched(ONE_COLUMN)) this.dice.close();
+    if (this.coversAll()) this.dice.close();
     inject(DestroyRef).onDestroy(inject(EscapeStack).add(() => this.close()));
     afterNextRender(() => this.closeButton().nativeElement.focus({ preventScroll: true }));
   }

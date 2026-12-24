@@ -42,3 +42,12 @@
   background: rgba(230, 181, 109, .2);
   box-shadow: inset 3px 0 var(--color-accent-bright);
 }
+
+/* On a phone the widest table, of five columns, needs less space between them to fit. */
+@container (max-width: 330px) {
+  .gm-panel__table th,
+  .gm-panel__table td {
+    padding-inline: var(--space-1);
+    font-size: .85rem;
+  }
+}

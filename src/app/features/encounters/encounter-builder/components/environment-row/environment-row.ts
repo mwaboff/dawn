@@ -1,14 +1,14 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 
 import { CardData } from '../../../../../shared/components/daggerheart-card/daggerheart-card.model';
-import { RunEnvironmentDetail } from '../../../../../shared/components/encounter-run/components/run-environment-panel/components/run-environment-detail/run-environment-detail';
+import { EnvironmentDetails } from '../../../../../shared/components/environment-details/environment-details';
 
 /** One environment: a button to use it as the scene, and its stat block when open. */
 @Component({
   selector: 'app-environment-row',
   templateUrl: './environment-row.html',
   styleUrl: './environment-row.css',
-  imports: [RunEnvironmentDetail],
+  imports: [EnvironmentDetails],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class EnvironmentRow {
@@ -25,6 +25,4 @@ export class EnvironmentRow {
     const difficulty = metadata?.['difficulty'] ?? metadata?.['difficultySpecial'];
     return [subtitle, `tier ${metadata?.['tier']}`, difficulty && `Difficulty ${difficulty}`].filter(Boolean).join(', ');
   });
-  readonly impulses = computed(() => this.card().metadata?.['impulses'] as string | undefined);
-  readonly potentialAdversaries = computed(() => this.card().metadata?.['potentialAdversaries'] as string | undefined);
 }

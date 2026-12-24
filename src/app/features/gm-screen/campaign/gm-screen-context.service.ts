@@ -4,6 +4,7 @@ import { EMPTY } from 'rxjs';
 import { AuthService } from '../../../core/services/auth.service';
 import { CampaignService } from '../../../shared/services/campaign.service';
 import { CampaignResponse } from '../../../shared/models/campaign-api.model';
+import { ChangeKeeper, UnsavedChanges } from '../../../shared/services/unsaved-changes.service';
 import { SaveQueue } from '../../../shared/utils/save-queue';
 
 const FEAR = 'fear';
@@ -18,7 +19,7 @@ const FEAR = 'fear';
  * while a change is being saved, and also after that failed.
  */
 @Injectable()
-export class GmScreenContext {
+export class GmScreenContext implements ChangeKeeper {
   private readonly campaignService = inject(CampaignService);
   private readonly authService = inject(AuthService);
 
@@ -40,6 +41,10 @@ export class GmScreenContext {
    * saving it a second time does no harm.
    */
   readonly saves = new SaveQueue(() => EMPTY, this.isSameUser);
+
+  constructor() {
+    inject(UnsavedChanges).watch(this);
+  }
 
   /** Called by the page shell once the campaign loads. */
   setCampaign(campaign: CampaignResponse): void {
@@ -87,6 +92,8 @@ export class GmScreenContext {
         this.patchCampaign(campaign);
       },
       error: () => {
+        // A newer change has its own answer coming.
+        if (this.fear() !== fear) return;
         this.fearSaving.set(false);
         this.fearFailed.set(true);
       },
@@ -96,6 +103,21 @@ export class GmScreenContext {
   /** What could not be saved, by name. Empty if nothing. */
   failedText(): string {
     return this.fearFailed() ? `Fear ${this.fear()}` : '';
+  }
+
+  isSaving(): boolean {
+    return this.fearSaving();
+  }
+
+  unsavedText(): string {
+    return this.isFearUnsaved() ? `Fear ${this.fear()}` : '';
+  }
+
+  /** For a GM who leaves although Fear could not be saved. */
+  giveUpFailedChange(): void {
+    if (!this.fearFailed()) return;
+    this.saves.giveUp(FEAR);
+    this.fearFailed.set(false);
   }
 
   /** Drops a change that couldn't be saved and shows the server's Fear again. */

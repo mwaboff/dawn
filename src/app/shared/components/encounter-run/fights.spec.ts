@@ -6,6 +6,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 
 import { AuthService } from '../../../core/services/auth.service';
 import { EncounterRunResponse } from '../../models/encounter-run-api.model';
+import { UnsavedChanges } from '../../services/unsaved-changes.service';
 import { Fights } from './fights';
 
 const runsUrl = 'http://localhost:8080/api/dh/encounter-runs';
@@ -25,7 +26,7 @@ function buildRun(id: number, hitPointsMarked = 0): EncounterRunResponse {
       hitPointMax: 6,
       stressMarked: 0,
       stressMax: 3,
-      tokens: 0,
+      tokens: 0, spotlightsTaken: 0, conditions: [],
       isDefeated: false,
       displayOrder: 0,
     }],
@@ -187,5 +188,22 @@ describe('Fights', () => {
 
     expect(fights.failedText()).toBe('');
     expect(fights.get(5).run()).toBeNull();
+  });
+
+  it('names what is being saved in every fight for a GM who signs out, and gives it up', () => {
+    open(6);
+    mark(5);
+    fights.get(6).typeNote(60, 'angry');
+    const changes = TestBed.inject(UnsavedChanges);
+    expect(changes.isSaving()).toBe(true);
+    expect(changes.text()).toBe('Adversary (HP) in Mill cellar; Adversary (Note) in Mill cellar');
+
+    fights.saveTyped();
+    const saves = [expectSave(5), expectSave(6)];
+    changes.giveUp();
+
+    expect(changes.isSaving()).toBe(false);
+    expect(changes.text()).toBe('');
+    saves.forEach((save, index) => save.flush(buildRun(5 + index)));
   });
 });

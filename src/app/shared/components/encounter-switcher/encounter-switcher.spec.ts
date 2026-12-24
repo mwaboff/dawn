@@ -18,7 +18,7 @@ const ENCOUNTERS = `${API}/encounters?page=0&size=100&creatorId=1`;
 
 @Component({
   template: `
-    <app-encounter-switcher [runId]="runId()" [editPath]="editPath" newPath="/encounters/new" (opened)="runId.set($event.id)" />
+    <app-encounter-switcher [runId]="runId()" [editPath]="editPath" newPath="/encounters/new" listPath="/encounters" (opened)="runId.set($event.id)" />
   `,
   imports: [EncounterSwitcher],
   providers: [FightList],
@@ -30,7 +30,7 @@ class Host {
 
 function encounter(id: number, name: string, overrides: Partial<EncounterResponse> = {}): EncounterResponse {
   return {
-    id, name, adversaries: [{}], suggestedBattlePoints: 14, spentBattlePoints: 9, lowestTier: 1, highestTier: 2, lastModifiedAt: '2026-01-01', ...overrides,
+    id, name, adversaries: [0, 1].map(order => ({ adversaryId: 5, label: `Wolf ${order}` })), partySize: 4, suggestedBattlePoints: 14, spentBattlePoints: 9, lowestTier: 1, highestTier: 2, lastModifiedAt: '2026-01-01', ...overrides,
   } as EncounterResponse;
 }
 
@@ -38,7 +38,7 @@ function encounter(id: number, name: string, overrides: Partial<EncounterRespons
 function run(id: number, encounterName: string, overrides: Partial<EncounterRunResponse> = {}): EncounterRunResponse {
   const adversaries = [0, 1].map(order => ({
     id: id * 100 + order, adversaryId: 5, adversary: { id: 5, name: 'Wolf', tier: 1, adversaryType: 'SKULK' }, label: `Wolf ${order}`,
-    hitPointsMarked: 0, hitPointMax: 6, stressMarked: 0, stressMax: 3, tokens: 0, isDefeated: false, displayOrder: order,
+    hitPointsMarked: 0, hitPointMax: 6, stressMarked: 0, stressMax: 3, tokens: 0, spotlightsTaken: 0, conditions: [], isDefeated: false, displayOrder: order,
   }));
   return { id, encounterId: id * 10, encounterName, status: 'ACTIVE', startedAt: '2026-01-02', adversaries, ...overrides } as EncounterRunResponse;
 }
@@ -98,9 +98,12 @@ describe('EncounterSwitcher', () => {
     await settle();
   };
   const problems = () => document.querySelector('.list__problems')!.textContent!.trim();
+  /** The encounter as the server has it, which is asked for after a start. */
+  const answerEncounter = (id: number, overrides: Partial<EncounterResponse> = {}) =>
+    answer(`${API}/encounters/${id}`, encounter(id, 'Weir', overrides));
   /** Marks 3 HP on the first adversary. The caller answers. */
   const mark = async (runId: number) => {
-    page().querySelectorAll<HTMLButtonElement>('.resource-box')[2].click();
+    page().querySelectorAll<HTMLButtonElement>('app-run-roster .resource-box')[2].click();
     await settle();
     return http.expectOne(`${RUNS}/${runId}/adversaries/${runId * 100}`);
   };
@@ -174,6 +177,15 @@ describe('EncounterSwitcher', () => {
       expect(status('Ford')).toBe('2 of 2 standing');
       expect(status('Weir')).toBe('9 of 14 points, tier 1–2');
       expect(status('Crows')).toBe('Ended December 22, 2 of 2 standing');
+    });
+
+    it('gives no budget for an encounter saved without a number of players', async () => {
+      await setUp();
+      nameButton().click();
+      await settle();
+      await loadLists([FORD], [encounter(50, 'Weir', { partySize: undefined })]);
+
+      expect(row('Weir').querySelector('.row__status')!.textContent).toBe('9 points, players not set, tier 1–2');
     });
 
     it("has Edit and Start again only for the GM's own encounters", async () => {
@@ -336,14 +348,14 @@ describe('EncounterSwitcher', () => {
       await openList();
       await press('Ford', 'Open');
       await answer(`${RUNS}/2`, FORD);
-      expect(page().querySelectorAll('.resource-box--marked')).toHaveLength(0);
+      expect(page().querySelectorAll('app-run-roster .resource-box--marked')).toHaveLength(0);
 
       const saved = { ...MILL, adversaries: [{ ...MILL.adversaries[0], hitPointsMarked: 3 }, MILL.adversaries[1]] };
       save.flush(saved);
       await openList([FORD, saved]);
       await press('Mill cellar', 'Open');
       await answer(`${RUNS}/1`, saved);
-      expect(page().querySelectorAll('.resource-box--marked')).toHaveLength(3);
+      expect(page().querySelectorAll('app-run-roster .resource-box--marked')).toHaveLength(3);
     });
 
     it('keeps a mark that fails after the switch out of the other fight, and shows it in the list', async () => {
@@ -389,6 +401,7 @@ describe('EncounterSwitcher', () => {
       await press('Weir', 'Start');
       await pressIn('.dialog-btn--confirm');
       await answer(`${API}/encounters/50/runs`, run(5, 'Weir'));
+      await answerEncounter(50);
       await answer(`${RUNS}/5`, run(5, 'Weir'));
       await openList([run(5, 'Weir'), MILL]);
       expect(row('Mill cellar').textContent).not.toContain('not saved');
@@ -412,6 +425,7 @@ describe('EncounterSwitcher', () => {
       const start = http.expectOne(`${API}/encounters/40/runs`);
       expect(start.request.body).toEqual({});
       start.flush(run(7, 'Crows'));
+      await answerEncounter(40);
       await settle();
       await answer(`${RUNS}/7`, run(7, 'Crows'));
 
@@ -439,6 +453,16 @@ describe('EncounterSwitcher', () => {
 
       expect(document.activeElement!.getAttribute('aria-label')).toBe('Start Weir');
       await loadLists();
+    });
+
+    it('says why a fight does not start in a campaign that the GM no longer runs', async () => {
+      await setUp();
+      await openList();
+      await press('Weir', 'Start');
+      await refuse(`${API}/encounters/50/runs`, 403);
+      await loadLists();
+
+      expect(problems()).toContain("You don't run the campaign of Weir any more");
     });
 
     it('gives up waiting for a start that is never answered, and then shows whether it started', async () => {
@@ -474,9 +498,21 @@ describe('EncounterSwitcher', () => {
       await openList();
       await press('Weir', 'Start');
       await answer(`${API}/encounters/50/runs`, started);
+      await answerEncounter(50);
       await answer(`${RUNS}/5`, started);
 
       expect(page().textContent!.includes('This fight was already in progress, so its marks are still here.')).toBe(says);
+    });
+
+    it('says that a fight that was going already lacks the latest changes', async () => {
+      await setUp();
+      await openList();
+      await press('Weir', 'Start');
+      await answer(`${API}/encounters/50/runs`, run(5, 'Weir'));
+      await answerEncounter(50, { lastModifiedAt: '2026-01-03' });
+      await answer(`${RUNS}/5`, run(5, 'Weir'));
+
+      expect(page().textContent).toContain("This fight was already in progress. It doesn't have your latest changes.");
     });
 
     it('reopens a finished fight', async () => {
@@ -549,6 +585,39 @@ describe('EncounterSwitcher', () => {
 
       expect(document.querySelector('.list__problems')!.textContent).toContain('Tower was ended somewhere else, so it was not restarted.');
       expect(labels('Tower')).toEqual(['Reopen']);
+    });
+  });
+
+  describe("in a campaign", () => {
+    async function openFor(runs: EncounterRunResponse[], encounters: EncounterResponse[]): Promise<void> {
+      fixture.debugElement.children[0].injector.get(FightList).setCampaign(7);
+      fixture.componentInstance.runId.set(null);
+      fixture.detectChanges();
+      http.expectOne(`${RUNS}?campaignId=7`).flush(runs);
+      await answer(ENCOUNTERS, { content: encounters, totalPages: 1 });
+    }
+    const ready = () => [...document.querySelectorAll('.list__group')]
+      .filter(group => group.querySelector('h3')!.textContent === 'Ready')
+      .flatMap(group => [...group.querySelectorAll('h4')].map(({ textContent }) => textContent));
+    const note = () => [...document.querySelectorAll('.list__note')].map(line => line.textContent!.replace(/\s+/g, ' ').trim());
+    const newLink = () => document.querySelector('.list__new')!.getAttribute('href');
+
+    it("lists only the campaign's own encounters as ready, and makes new ones for it", async () => {
+      await openFor([], [encounter(1, 'Ours', { campaignId: 7 }), encounter(2, 'Theirs', { campaignId: 8 }), encounter(3, 'Loose')]);
+
+      expect(ready()).toEqual(['Ours']);
+      expect(note()).toEqual([]);
+      expect(newLink()).toBe('/encounters/new?campaign=7');
+    });
+
+    it('says where the other encounters are when none is ready for the campaign', async () => {
+      await openFor([], [encounter(3, 'Loose')]);
+
+      expect(ready()).toEqual([]);
+      expect(note()).toEqual([
+        'No encounter is ready for this campaign. To add one you have already, open it from Encounters and choose this campaign.',
+      ]);
+      expect(document.querySelector('.list__link')!.getAttribute('href')).toBe('/encounters');
     });
   });
 });

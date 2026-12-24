@@ -1,8 +1,10 @@
-<p class="meter__total" role="status">
-  <b class="meter__spent" [class.meter__over]="budget().left < 0">{{ budget().spent }}</b>&ngsp;
-  <span>of {{ budget().suggested }} points</span>&ngsp;
-  <strong class="meter__left" [class.meter__over]="budget().left < 0">{{ leftLabel(budget().left) }}</strong>
-</p>
+@if (!compact()) {
+  <p class="meter__total" role="status">
+    <b class="meter__spent" [class.meter__over]="budget().left < 0">{{ budget().spent }}</b>&ngsp;
+    <span>of {{ budget().suggested }} points</span>&ngsp;
+    <strong class="meter__left" [class.meter__over]="budget().left < 0">{{ leftLabel(budget().left) }}</strong>
+  </p>
+}
 
 <div class="meter__bar" aria-hidden="true" [style.--unit.%]="percent(1)" (pointerleave)="pointedId.set(null)">
   @for (segment of segments(); track segment.key) {
@@ -24,12 +26,14 @@
   }
 </div>
 
-<p class="meter__preview">
-  @if (preview(); as next) {
-    With {{ next.label }}: {{ next.budget.spent }} of {{ next.budget.suggested }}.
-    <span [class.meter__over]="next.budget.left < 0">{{ leftLabel(next.budget.left) }}.</span>
-  } @else {
-    <span class="meter__hint meter__hint--mouse">Point at an adversary to see its cost here.</span>
-    <span class="meter__hint meter__hint--touch">Open an adversary to see its cost here.</span>
-  }
-</p>
+@if (!compact()) {
+  <p class="meter__preview">
+    @if (preview(); as next) {
+      With {{ next.label }}: {{ next.budget.spent }} of {{ next.budget.suggested }}.
+      <span [class.meter__over]="next.budget.left < 0">{{ leftLabel(next.budget.left) }}.</span>
+    } @else {
+      <span class="meter__hint meter__hint--mouse">Point at an adversary to see its cost here.</span>
+      <span class="meter__hint meter__hint--touch">Open an adversary to see its cost here.</span>
+    }
+  </p>
+}

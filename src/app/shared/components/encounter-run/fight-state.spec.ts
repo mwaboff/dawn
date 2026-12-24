@@ -19,6 +19,8 @@ function buildRow(overrides: Partial<EncounterRunAdversaryResponse> = {}): Encou
     stressMarked: 0,
     stressMax: 3,
     tokens: 0,
+    spotlightsTaken: 0,
+    conditions: [],
     isDefeated: false,
     displayOrder: 0,
     ...overrides,
@@ -664,6 +666,36 @@ describe('FightState', () => {
     expect(failed()).toEqual(['Stress']);
   });
 
+  describe('a fight that was in progress before the GM pressed Start', () => {
+    const start = (row: Partial<EncounterRunAdversaryResponse>) => {
+      open(buildRow(row));
+      fight.checkForEarlierMarks(buildRun([buildRow(row)]));
+    };
+
+    it.each<Partial<EncounterRunAdversaryResponse>>([
+      { hitPointsMarked: 1 }, { stressMarked: 1 }, { tokens: 1 }, { isDefeated: true }, { note: 'Limping' },
+      { spotlightsTaken: 1 }, { conditions: [{ id: 1, name: 'Restrained' }] },
+    ])('is recognised by %o', row => {
+      start(row);
+      expect(fight.earlierText()).toBe('This fight was already in progress, so its marks are still here.');
+    });
+
+    it('is not one without any of these', () => {
+      start({});
+      expect(fight.earlierText()).toBe('');
+    });
+
+    it.each([
+      { how: 'ended', answer: buildRun([buildRow({ tokens: 1 })], { status: 'COMPLETED' }) },
+      { how: 'restarted', answer: buildRun([buildRow({ id: 2 })]) },
+    ])('has no earlier marks to speak of once it was $how somewhere else', ({ answer }) => {
+      start({ tokens: 1 });
+      fight.load();
+      expectLoad().flush(answer);
+      expect(fight.earlierText()).toBe('');
+    });
+  });
+
   describe('opening a fight', () => {
     it('says when it cannot be loaded', () => {
       fight.load();
@@ -679,6 +711,56 @@ describe('FightState', () => {
 
       expect(fight.loadFailed()).toBe(false);
       expect(fight.notice()?.text).toBe('This fight was deleted, or you can no longer open it.');
+    });
+  });
+
+  describe('for a GM who signs out', () => {
+    beforeEach(() => {
+      fight.load();
+      expectLoad().flush(buildRun([buildRow({ label: 'Grub' })], { encounterName: 'Mill cellar' }));
+    });
+
+    it('says which one of several copies it is about', () => {
+      const guardian = { label: 'Guardian' };
+      open(buildRow(guardian), buildRow({ ...guardian, id: 2, displayOrder: 1 }));
+      markHp(1, 2);
+
+      expect(fight.unsavedText()).toContain('Guardian 2 (HP)');
+      fail(expectSave(2), 500);
+      expect(fight.failedText()).toContain('Guardian 2 (HP)');
+    });
+
+    it('names what is typed, on its way and failed', () => {
+      markHp(2);
+      fail(expectSave(), 500);
+      expect(fight.isSaving()).toBe(false);
+
+      markStress(1);
+      vi.useFakeTimers();
+      fight.typeNote(1, 'angry');
+      expect(fight.isSaving()).toBe(true);
+      expect(fight.unsavedText()).toBe('Grub (HP, Stress, Note) in Mill cellar');
+
+      fight.giveUpEverything();
+      expect(fight.unsavedText()).toBe('');
+      expectSave().flush(buildRun([buildRow()]));
+    });
+
+    it('sends typed notes at once', () => {
+      vi.useFakeTimers();
+      fight.typeNote(1, 'angry');
+
+      fight.saveNotes();
+
+      expect(expectSave().request.body).toEqual({ note: 'angry' });
+    });
+
+    it('is saving until an end has its answer', () => {
+      fight.end(() => true).subscribe();
+      expect(fight.isSaving()).toBe(true);
+
+      http.expectOne(`${runsUrl}/5/complete`).flush(buildRun([buildRow()], { status: 'COMPLETED' }));
+      expect(fight.isSaving()).toBe(false);
     });
   });
 });

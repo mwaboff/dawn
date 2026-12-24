@@ -1,87 +1,63 @@
-/* `inline-size` containment is what lets the narrow-floor rules below key off this component's
-   own rendered width rather than the viewport -- the GM screen panel hosts this same component
-   in a ~300px column on an otherwise full-width desktop, where a `@media` breakpoint would never
-   fire. Support: Chrome 105+/Safari 16+/Firefox 110+, already assumed elsewhere in this app (e.g.
-   `color-mix()` in daggerheart-card-variants.css needs Chrome 111+/Safari 16.2+). */
-:host { display: block; }
-.run-view { container-type: inline-size; container-name: run-view; }
-
-/* Sticky, so that the standing count and the controls stay in reach on a long fight. */
-.run-view__header {
-  position: sticky;
-  /* Where this pins depends on who is hosting it, so the host decides. Inside a GM screen panel the
-     panel is the scroll container and 0 is right; on the routed run page the page scrolls under the
-     fixed navbar, so 0 puts the GM's controls behind it mid-fight. The run page
-     overrides this to clear the navbar. A flat `--nav-height` here would be wrong in the panel. */
-  top: var(--run-view-sticky-top, 0);
-  z-index: 3;
+/* The rules below follow this component's own width, not the window's: beside the rules of the GM screen it
+   is narrow on a wide screen. The rows of the roster use the same container. */
+:host { display: block; height: 100%; }
+.run-view {
+  --run-rule: color-mix(in srgb, var(--color-accent) 16%, transparent);
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: .75rem;
-  margin: 0 -.25rem 1rem;
-  padding: .6rem .25rem;
-  background: var(--color-bg-dark);
-  border-bottom: 1px solid rgba(212, 160, 86, .2);
+  flex-direction: column;
+  height: 100%;
+  container: run-view / inline-size;
+  font-family: var(--font-body);
+  font-size: .9375rem;
+  line-height: 1.5;
+  color: var(--color-parchment);
 }
 
+.run-view__header { flex: none; margin-bottom: 10px; }
 .run-view__header:focus { outline: none; }
+
+/* One at a time, for a phone. */
+.run-view__fight { flex: 1; min-height: 0; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
+.run-view__fight:not(.is-reading) .run-view__stage,
+.run-view__fight.is-reading .run-view__roster { display: none; }
+
+/* Under the roster, for a mouse: a fight that is narrow because the rules are open beside it. */
+@media (min-width: 1100px) {
+  .run-view__fight { grid-template-rows: minmax(0, max-content) minmax(32%, 1fr); gap: 12px; }
+  .run-view__fight:not(.is-reading) .run-view__stage { display: block; }
+  .run-view__fight.is-reading .run-view__roster { display: flex; }
+}
+
+/* Side by side. */
+@container run-view (min-width: 720px) {
+  .run-view__fight { grid-template: minmax(0, 1fr) / 390px minmax(0, 1fr); gap: 12px; }
+  .run-view__fight:not(.is-reading) .run-view__stage { display: block; }
+  .run-view__fight.is-reading .run-view__roster { display: flex; }
+}
+@media (min-width: 1100px) {
+  @container run-view (min-width: 780px) {
+    .run-view__fight { grid-template-columns: 440px minmax(0, 1fr); gap: 16px; }
+  }
+  @container run-view (min-width: 940px) {
+    .run-view__fight { grid-template-columns: 508px minmax(0, 1fr); }
+  }
+  @container run-view (min-width: 1250px) {
+    .run-view__fight { grid-template-columns: 540px minmax(0, 1fr); gap: 20px; }
+  }
+}
 
 .run-view__messages {
   position: sticky;
   bottom: .5rem;
   z-index: 3;
+  flex: none;
   display: flex;
   flex-flow: column;
   align-items: flex-start;
   gap: .5rem;
-  margin-top: .5rem;
   max-height: 50vh;
   overflow-y: auto;
 }
+.run-view__messages:not(:empty) { margin-top: .5rem; }
 
 .run-view__unsaved-note { flex-basis: 100%; margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
-
-.run-view__no-environment {
-  margin: 0 0 1.25rem;
-  padding: .25rem;
-  font-style: italic;
-  font-size: var(--text-sm);
-  color: var(--color-parchment-a55);
-}
-
-.run-view__empty {
-  padding: 2.5rem 1rem;
-  text-align: center;
-  font-style: italic;
-  color: var(--color-parchment-a55);
-  border: 1px dashed rgba(212, 160, 86, .25);
-  border-radius: 8px;
-}
-
-/* A vertical list of full-width rows -- not a grid.
- * The earlier design put condensed *cards* in a multi-column grid because a card's whole point
- * was to be an independent tile; the party-list pattern this redesign moved to is the opposite
- * shape on purpose -- one continuous scannable column of rows, each barely taller than its own
- * text. Column-tiling full-width rows doesn't make sense (there's no "second column" for a row
- * that's meant to span the available width), so the "see the whole encounter at once" win now
- * comes from *row density* -- a collapsed row is ~48px tall, so a dozen adversaries fit in the
- * space three of the old expanded cards used to take -- rather than from column count.
- *
- * The environment (when the run has one) renders as the first row in this same list --
- * `RunStatRow`'s `environment` variant only changes its left accent, so it sits naturally among
- * the adversary rows instead of a differently-shaped container above them.
- */
-.run-view__adversaries {
-  display: flex;
-  flex-flow: column;
-  gap: .4rem;
-  margin: 0;
-  padding: 0;
-}
-.run-view__adversaries--compact { gap: .3rem; }
-
-@container run-view (max-width: 420px) {
-  .run-view__header { padding: .4rem .25rem; }
-}

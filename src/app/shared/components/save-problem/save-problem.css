@@ -19,4 +19,4 @@
   color: var(--color-error-text-on-dark);
 }
 
-.save-problem__retry { padding-inline: var(--space-3); }
+.save-problem__retry { flex: none; padding-inline: var(--space-3); }

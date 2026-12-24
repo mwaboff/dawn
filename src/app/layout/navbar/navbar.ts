@@ -1,11 +1,14 @@
-import { Component, ChangeDetectionStrategy, DestroyRef, ElementRef, signal, computed, effect, inject, viewChild, PLATFORM_ID } from '@angular/core';
+import { Component, ChangeDetectionStrategy, DestroyRef, ElementRef, Injector, signal, computed, effect, inject, viewChild, PLATFORM_ID } from '@angular/core';
 import { NgTemplateOutlet, isPlatformBrowser } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationSkipped, NavigationStart, Router, RouterLink } from '@angular/router';
 import { filter } from 'rxjs';
 import { AuthService } from '../../core/services/auth.service';
+import { SignOut } from '../../core/services/sign-out.service';
 import { ENCOUNTERS_LIST_PATH, ENCOUNTER_NEW_PATH } from '../../features/encounters/encounter-routes';
+import { focusAfterRender } from '../../shared/utils/focus.utils';
 import { ITEMS_NEW_PATH } from '../../shared/utils/item-routes.utils';
+import { ConfirmDialog } from '../../shared/components/confirm-dialog/confirm-dialog';
 import { EscapeStack } from '../../shared/services/escape-stack.service';
 import { GmScreenMenu } from './gm-screen-menu.service';
 
@@ -17,7 +20,7 @@ const SCROLLED_THRESHOLD_PX = 10;
   templateUrl: './navbar.html',
   styleUrl: './navbar.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, NgTemplateOutlet],
+  imports: [ConfirmDialog, RouterLink, NgTemplateOutlet],
   providers: [GmScreenMenu],
   host: {
     '(document:click)': 'onDocumentClick($event)'
@@ -26,10 +29,12 @@ const SCROLLED_THRESHOLD_PX = 10;
 export class Navbar {
   private readonly platformId = inject(PLATFORM_ID);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly injector = inject(Injector);
   private readonly router = inject(Router);
   private readonly isBrowser: boolean;
   readonly authService = inject(AuthService);
   readonly gmScreen = inject(GmScreenMenu);
+  readonly signOut = inject(SignOut);
   readonly encountersPath = ENCOUNTERS_LIST_PATH;
 
   /**
@@ -189,26 +194,12 @@ export class Navbar {
     this.router.navigate([ITEMS_NEW_PATH]);
   }
 
-  /** Leaves the page first: it may ask about unsaved changes, and "Stay" needs a session to save them with. */
   async onLogout(): Promise<void> {
+    const opener = this.isMobileMenuOpen() ? this.burgerBtnRef : this.userBtnRef;
     this.closeUserMenu();
     this.closeMobileMenu();
-    if (!(await this.leavePage())) return;
-
-    this.authService.logout().subscribe({
-      next: () => this.router.navigate(['/']),
-      error: (err) => { console.error('Logout failed:', err); this.router.navigate(['/']); }
-    });
+    await this.signOut.start();
+    // For a user who stayed. The button pressed is gone, so focus moves to the one that opened the menu.
+    focusAfterRender(opener, this.injector);
   }
-
-  /** @returns false if the page is still there because the user chose to stay. */
-  private leavePage(): Promise<boolean> {
-    // Without a username every address leads to the page for choosing one, which has nothing to ask.
-    if (this.authService.needsUsername()) return Promise.resolve(true);
-    // 'reload' because the router also answers false when it is asked for the page already shown.
-    return this.router.navigate(['/'], { onSameUrlNavigation: 'reload' })
-      // A start page that can't be loaded is no reason to stay signed in.
-      .catch(() => true);
-  }
-
 }

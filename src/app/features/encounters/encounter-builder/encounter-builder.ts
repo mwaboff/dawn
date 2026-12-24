@@ -1,6 +1,7 @@
 import {
-  ChangeDetectionStrategy, Component, DestroyRef, ElementRef, OnInit, computed, inject, linkedSignal, signal, viewChild,
+  ChangeDetectionStrategy, Component, DestroyRef, ElementRef, OnInit, inject, linkedSignal, signal, viewChild,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { catchError, of } from 'rxjs';
 
@@ -10,57 +11,70 @@ import { ConfirmDialog } from '../../../shared/components/confirm-dialog/confirm
 import { SaveProblem } from '../../../shared/components/save-problem/save-problem';
 import { SavingSpinner } from '../../../shared/components/saving-spinner/saving-spinner';
 import { EncounterService } from '../../../shared/services/encounter.service';
+import { ScreenLayout } from '../../../shared/services/screen-layout.service';
+import { ChangeKeeper, UnsavedChanges } from '../../../shared/services/unsaved-changes.service';
 import { ENCOUNTERS_LIST_PATH, encounterEditPath } from '../encounter-routes';
+import { BudgetBar } from './components/budget-bar/budget-bar';
+import { CampaignLine } from './components/campaign-line/campaign-line';
 import { EnvironmentList } from './components/environment-list/environment-list';
 import { FightPanel } from './components/fight-panel/fight-panel';
 import { Pane, PaneSwitch } from './components/pane-switch/pane-switch';
+import { StartFight } from './components/start-fight/start-fight';
+import { EncounterCampaigns } from './encounter-campaigns.service';
 import { EncounterDraft } from './encounter-draft';
+import { EncounterSave } from './encounter-save';
 
 /** The server's limit. */
 const MAX_NAME_LENGTH = 200;
 
-/** 'none' is a new encounter nobody has touched: there is nothing saved and nothing to lose. */
-type SaveStatus = 'none' | 'saving' | 'saved' | 'unsaved' | 'failed';
-
-/** A failed save has a line of its own, with a button. */
-const SAVE_MESSAGES: Record<SaveStatus, string> = {
-  none: '',
-  saving: '',
-  saved: 'Saved',
-  unsaved: 'Unsaved changes',
-  failed: '',
-};
-
 /**
  * Where a GM builds or changes an encounter: what there is to pick from on one side, and the fight with
- * its budget on the other. `EncounterDraft` holds the encounter; this loads and saves it.
+ * its budget on the other. `EncounterDraft` holds the encounter, this loads it, and `EncounterSave` saves it.
  */
 @Component({
   selector: 'app-encounter-builder',
   templateUrl: './encounter-builder.html',
   styleUrl: './encounter-builder.css',
-  imports: [Bestiary, ConfirmDialog, EnvironmentList, FightPanel, PaneSwitch, RouterLink, SaveProblem, SavingSpinner],
+  imports: [
+    Bestiary, BudgetBar, CampaignLine, ConfirmDialog, EnvironmentList, FightPanel, PaneSwitch, RouterLink, SaveProblem,
+    SavingSpinner, StartFight,
+  ],
+  providers: [EncounterCampaigns],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: 'page-fill', '(window:beforeunload)': 'onBeforeUnload($event)' },
+  host: {
+    class: 'page-fill',
+    '[class.page-bare]': 'isPhone()',
+    '(keydown.escape)': 'onEscape($event)',
+    '(window:beforeunload)': 'onBeforeUnload($event)',
+  },
 })
-export class EncounterBuilder implements OnInit {
+export class EncounterBuilder implements ChangeKeeper, OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly encounterService = inject(EncounterService);
   private readonly destroyRef = inject(DestroyRef);
+  /** A phone gives the lists the height of the menu; the builder's own bar leads back. */
+  protected readonly isPhone = inject(ScreenLayout).isPhone;
+  private readonly campaigns = inject(EncounterCampaigns);
 
+  private readonly fightPanel = viewChild(FightPanel);
+  private readonly budgetBar = viewChild(BudgetBar, { read: ElementRef });
   private readonly environmentList = viewChild(EnvironmentList);
   private readonly saveButton = viewChild<ElementRef<HTMLElement>>('saveButton');
 
   readonly encountersListPath = ENCOUNTERS_LIST_PATH;
   readonly maxNameLength = MAX_NAME_LENGTH;
 
-  readonly encounterId = signal<number | null>(null);
   readonly draft = new EncounterDraft();
+  readonly saves = new EncounterSave(this.draft, this.encounterService);
+  readonly encounterId = this.saves.encounterId;
+  readonly saving = this.saves.saving;
+  readonly saveStatus = this.saves.status;
+  readonly saveMessage = this.saves.message;
+  readonly saveFailureMessage = this.saves.failureMessage;
 
   readonly loading = signal(false);
   readonly loadError = signal(false);
-  readonly saving = signal(false);
 
   /** On a phone, the one pane that shows. */
   readonly pane = signal<Pane>('adversaries');
@@ -72,26 +86,35 @@ export class EncounterBuilder implements OnInit {
   readonly nextPick = signal<BestiaryPick | null>(null);
   readonly lastAdded = signal<BestiaryPick | null>(null);
 
-  /** What was on screen when a save last failed, so the next edit takes the message down. */
-  private readonly onScreenAtFailure = signal<string | null>(null);
-
   readonly hasUnsavedChanges = this.draft.hasUnsavedChanges;
-  readonly saveStatus = computed<SaveStatus>(() => {
-    if (this.saving()) return 'saving';
-    if (!this.hasUnsavedChanges()) return this.encounterId() === null ? 'none' : 'saved';
-    return this.onScreenAtFailure() === this.draft.text() ? 'failed' : 'unsaved';
-  });
-  readonly saveMessage = computed(() => SAVE_MESSAGES[this.saveStatus()]);
 
   /** Set while the leave question is on screen; answering it lets the navigation go or stops it. */
   readonly answerLeaving = signal<((leave: boolean) => void) | null>(null);
 
+  constructor() {
+    inject(UnsavedChanges).watch(this);
+  }
+
   ngOnInit(): void {
     const idParam = this.route.snapshot.paramMap.get('id');
-    if (idParam === null) return;
+    if (idParam === null) {
+      // "New encounter" on a campaign's GM screen or page names the campaign in the address.
+      const campaignId = Number(this.route.snapshot.queryParamMap.get('campaign'));
+      if (campaignId) this.draft.startIn(campaignId);
+      this.loadCampaigns();
+      return;
+    }
 
     this.encounterId.set(Number(idParam));
     this.load();
+  }
+
+  loadCampaigns(): void {
+    this.campaigns.load().pipe(takeUntilDestroyed(this.destroyRef)).subscribe(list => {
+      // An address can name a campaign that is not this GM's.
+      if (list && this.encounterId() === null && !this.campaigns.find(this.draft.campaignId())) this.draft.startIn(undefined);
+      this.draft.meetParty(this.campaigns.party(this.draft.campaignId()));
+    });
   }
 
   load(): void {
@@ -102,7 +125,9 @@ export class EncounterBuilder implements OnInit {
       .pipe(catchError(() => { this.loadError.set(true); return of(null); }))
       .subscribe(response => {
         this.loading.set(false);
-        if (response) this.draft.load(response);
+        if (!response) return;
+        this.draft.load(response);
+        this.loadCampaigns();
       });
   }
 
@@ -117,6 +142,23 @@ export class EncounterBuilder implements OnInit {
     this.environmentList()?.focusSearch();
   }
 
+  /** On a phone: "This fight" over the list, and back. */
+  toggleFight(): void {
+    if (this.pane() === 'fight') {
+      this.pane.set(this.list());
+      return;
+    }
+    this.pane.set('fight');
+    this.fightPanel()?.focusTitle();
+  }
+
+  onEscape(event: Event): void {
+    if (event.defaultPrevented || this.pane() !== 'fight') return;
+    event.preventDefault();
+    this.toggleFight();
+    this.budgetBar()?.nativeElement.querySelector('button').focus();
+  }
+
   onNameInput(event: Event): void {
     this.draft.name.set((event.target as HTMLInputElement).value);
   }
@@ -124,6 +166,15 @@ export class EncounterBuilder implements OnInit {
   canLeave(): boolean | Promise<boolean> {
     if (!this.hasUnsavedChanges()) return true;
     return new Promise(resolve => this.answerLeaving.set(resolve));
+  }
+
+  isSaving(): boolean {
+    return this.saving();
+  }
+
+  /** Empty once the form is left: the GM was asked then. */
+  unsavedText(): string {
+    return this.hasUnsavedChanges() && !this.destroyRef.destroyed ? `Encounter: ${this.draft.name().trim() || 'no name yet'}` : '';
   }
 
   onLeavingAnswered(leave: boolean): void {
@@ -139,31 +190,10 @@ export class EncounterBuilder implements OnInit {
     // There is nothing to save in a new encounter nobody has touched.
     if (this.saving() || this.saveStatus() === 'none') return;
 
-    this.saving.set(true);
-    this.onScreenAtFailure.set(null);
-
-    const sent = this.draft.toSend();
-    const { payload } = sent;
-    const id = this.encounterId();
-    const request$ = id === null
-      ? this.encounterService.createEncounter(payload)
-      // The server reads a missing environment as "leave it alone", so removing one is said outright.
-      : this.encounterService.updateEncounter(id, { ...payload, clearEnvironment: payload.environmentId === undefined });
-
-    // The response is not copied back into the form: the GM may have typed more since sending. Nor is
-    // the request cancelled on leaving, so a save the GM asked for still arrives.
-    request$
-      .pipe(catchError(() => of(null)))
-      .subscribe(response => {
-        this.saving.set(false);
-        if (!response) {
-          this.onScreenAtFailure.set(this.draft.text());
-          return;
-        }
-        this.encounterId.set(response.id);
-        this.draft.markSaved(sent, response);
-        this.onSaved(response.id);
-      });
+    // Not cancelled on leaving, so a save the GM asked for still arrives.
+    this.saves.send().subscribe(response => {
+      if (response) this.onSaved(response.id);
+    });
   }
 
   /** The button that was pressed goes away with the message. */
@@ -176,7 +206,7 @@ export class EncounterBuilder implements OnInit {
    * A new encounter takes its edit address once nothing is waiting to be saved, so the move asks
    * nothing. The form stays as it is: see `EncounterBuilderPage`.
    */
-  private onSaved(id: number): void {
+  onSaved(id: number): void {
     if (this.destroyRef.destroyed || this.hasUnsavedChanges()) return;
 
     if (this.answerLeaving()) {

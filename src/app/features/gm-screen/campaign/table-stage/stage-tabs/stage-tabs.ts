@@ -20,7 +20,7 @@ import { TabMove } from '../tab-order';
   styleUrl: './stage-tabs.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [CdkDrag, CdkDragHandle, CdkDropList],
-  host: { '(pointerdown)': 'onPress()', '(keydown)': 'onKeyPress()' },
+  host: { '[class.is-bar]': 'isBar()', '(pointerdown)': 'onPress()', '(keydown)': 'onKeyPress()' },
 })
 export class StageTabs {
   readonly tabs = input.required<readonly StageTab[]>();
@@ -28,11 +28,15 @@ export class StageTabs {
   readonly marks = input<StageTabMarks>({});
   /** The tabs are not in their first order, so there is something to reset. */
   readonly isReordered = input.required<boolean>();
+  /** A bar at the bottom of a phone. Its host has the button that starts a change of order. */
+  readonly isBar = input(false);
 
   readonly moved = output<TabMove>();
   readonly orderReset = output<void>();
+  /** A bar is done with a change of order. Its host takes the focus back. */
+  readonly reorderFinished = output<void>();
 
-  protected readonly isReordering = signal(false);
+  readonly isReordering = signal(false);
   /** The last change of order, for a screen reader. */
   protected readonly change = signal('');
   /** A touch starts a drag after a long press, so that a tap opens the tab and a swipe scrolls. */
@@ -61,6 +65,16 @@ export class StageTabs {
   private reach = { left: 0, right: 0 };
 
   constructor() {
+    // A change of layout can take away the tab that has the focus. It goes to the one that is shown.
+    effect(() => {
+      this.tabs();
+      if (!this.host.contains(this.document.activeElement)) return;
+      afterNextRender(() => {
+        if (this.document.activeElement !== this.document.body) return;
+        this.host.querySelector<HTMLElement>('[role="tab"][aria-selected="true"], [data-move][aria-disabled="false"]')?.focus();
+      }, { injector: this.injector });
+    });
+
     const escapeStack = inject(EscapeStack);
     effect(onCleanup => {
       if (this.isReordering()) onCleanup(escapeStack.add(() => this.finishReordering()));
@@ -77,7 +91,7 @@ export class StageTabs {
     if (!this.hasDragged) this.active.set(id);
   }
 
-  protected startReordering(): void {
+  startReordering(): void {
     this.change.set('');
     this.isReordering.set(true);
     afterNextRender(() => this.host.querySelector<HTMLElement>('[data-move][aria-disabled="false"]')?.focus(), { injector: this.injector });
@@ -86,7 +100,9 @@ export class StageTabs {
   protected finishReordering(): void {
     const hadFocus = this.host.contains(this.document.activeElement);
     this.isReordering.set(false);
-    if (hadFocus) focusAfterRender(() => this.reorderButton(), this.injector);
+    if (!hadFocus) return;
+    if (this.isBar()) this.reorderFinished.emit();
+    else focusAfterRender(() => this.reorderButton(), this.injector);
   }
 
   protected resetOrder(): void {

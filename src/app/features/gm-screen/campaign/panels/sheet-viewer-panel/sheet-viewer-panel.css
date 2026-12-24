@@ -14,3 +14,8 @@
   padding: 0;
   list-style: none;
 }
+
+/* Four across on a tablet held upright. A desktop's column is never this wide. */
+@container (min-width: 640px) {
+  .party { grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); column-gap: .5rem; }
+}

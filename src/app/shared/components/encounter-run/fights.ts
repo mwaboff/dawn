@@ -5,6 +5,7 @@ import { fromEvent } from 'rxjs';
 
 import { AuthService } from '../../../core/services/auth.service';
 import { EncounterRunService } from '../../services/encounter-run.service';
+import { ChangeKeeper, UnsavedChanges } from '../../services/unsaved-changes.service';
 import { FightState } from './fight-state';
 
 /**
@@ -12,7 +13,7 @@ import { FightState } from './fight-state';
  * before leaving is still saved, and a save that fails then is shown when the fight is opened again.
  */
 @Injectable({ providedIn: 'root' })
-export class Fights {
+export class Fights implements ChangeKeeper {
   private readonly runService = inject(EncounterRunService);
   private readonly authService = inject(AuthService);
 
@@ -20,6 +21,7 @@ export class Fights {
   private userId?: number;
 
   constructor() {
+    inject(UnsavedChanges).watch(this);
     if (isPlatformBrowser(inject(PLATFORM_ID))) {
       fromEvent(window, 'beforeunload').pipe(takeUntilDestroyed()).subscribe(event => {
         if (this.all().some(fight => fight.hasUnsavedChanges())) event.preventDefault();
@@ -57,13 +59,29 @@ export class Fights {
     this.all().forEach(fight => fight.giveUpFailedChanges());
   }
 
+  isSaving(): boolean {
+    return this.all().some(fight => fight.isSaving());
+  }
+
+  unsavedText(): string {
+    return this.all().map(fight => fight.unsavedText()).filter(Boolean).join('; ');
+  }
+
+  saveTyped(): void {
+    this.all().forEach(fight => fight.saveNotes());
+  }
+
+  giveUp(): void {
+    this.all().forEach(fight => fight.giveUpEverything());
+  }
+
   private newFight(runId: number): FightState {
     const userId = this.authService.user()?.id;
     return new FightState(runId, this.runService, () => this.authService.user()?.id === userId);
   }
 
   private forgetAll(): void {
-    this.all().forEach(fight => fight.giveUpEverything());
+    this.giveUp();
     this.fights.clear();
   }
 

@@ -49,6 +49,10 @@ export class EncounterService {
       params = params.set('creatorId', filters.creatorId);
     }
 
+    if (filters.campaignId !== undefined) {
+      params = params.set('campaignId', filters.campaignId);
+    }
+
     return this.http.get<PaginatedResponse<EncounterResponse>>(this.baseUrl, {
       params,
       withCredentials: true,
@@ -89,12 +93,12 @@ export class EncounterService {
    * prolific GM could still exceed one page, so this still walks pages -- just over a small,
    * bounded set instead of the full shared catalog. Centralized here so the dashboard and
    * profile previews (and, once adopted, the encounters list page) can't drift out of sync on
-   * the pagination handling.
+   * the pagination handling. With a `campaignId`, only those in that campaign.
    */
-  getOwnEncounters(userId: number): Observable<EncounterResponse[]> {
+  getOwnEncounters(userId: number, campaignId?: number): Observable<EncounterResponse[]> {
     const pageSize = 100;
     const fetchPage = (page: number): Observable<EncounterResponse[]> =>
-      this.getEncounters({ page, size: pageSize, creatorId: userId }).pipe(
+      this.getEncounters({ page, size: pageSize, creatorId: userId, campaignId }).pipe(
         switchMap(response => {
           const nextPage = page + 1;
           // A non-finite totalPages (undefined/null/NaN across the network boundary, where

@@ -9,6 +9,7 @@ import { CampaignGmScreen } from './campaign-gm-screen';
 import { CampaignResponse } from '../../../shared/models/campaign-api.model';
 import { Fights } from '../../../shared/components/encounter-run/fights';
 import { AuthService } from '../../../core/services/auth.service';
+import { UnsavedChanges } from '../../../shared/services/unsaved-changes.service';
 import { GmScreenContext } from './gm-screen-context.service';
 
 function buildCampaign(overrides: Partial<CampaignResponse> = {}): CampaignResponse {
@@ -59,6 +60,8 @@ describe('CampaignGmScreen', () => {
   }
 
   afterEach(() => {
+    // Or a test that makes the window a phone's leaves it that way for the next one.
+    vi.restoreAllMocks();
     // Once the campaign resolves, the Countdowns and Encounters panels load their own lists, and the
     // page checks the campaign once more.
     // That belongs to each panel's own spec, not the shell's, so drain it here rather than
@@ -344,6 +347,99 @@ describe('CampaignGmScreen', () => {
     expect(el.querySelector('app-table-top')).toBeTruthy();
   });
 
+  it('has one thing at a time on a phone, under the name and Fear, and no menu', () => {
+    vi.spyOn(BreakpointObserver.prototype, 'observe').mockReturnValue(of({ matches: true, breakpoints: {} }));
+    setup();
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    (TestBed.inject(AuthService) as any)['currentUser'].set({ id: 1, username: 'gm_user', email: '', role: 'USER', createdAt: '', lastModifiedAt: '' });
+    fixture.detectChanges();
+    httpTesting.expectOne(r => r.url.includes('/campaigns/1')).flush(buildCampaign());
+    fixture.detectChanges();
+    const open = (tab: string) => {
+      el.querySelector<HTMLButtonElement>(`#stage-tab-${tab}`)!.click();
+      fixture.detectChanges();
+    };
+    const isOut = (selector: string) => !!el.querySelector(selector)!.closest('[inert]');
+    const parts = () => ['aside', 'app-countdown-bar', 'app-fear-counter-panel'].map(isOut);
+
+    expect(el.querySelector('.table')!.classList).toContain('page-bare');
+    expect(el.querySelector('a[aria-label="Back to campaign"]')).toBeTruthy();
+    expect(el.querySelector('.top__reorder')).toBeTruthy();
+    // The party, the countdowns and Fear: true where it is out of reach.
+    expect(parts()).toEqual([false, true, false]);
+    open('countdowns');
+    expect(parts()).toEqual([true, false, false]);
+    // The rules take the whole screen.
+    open('rules');
+    expect(parts()).toEqual([true, true, true]);
+  });
+
+  describe('in a window smaller than a desktop', () => {
+    function show(phone: boolean): void {
+      vi.spyOn(BreakpointObserver.prototype, 'observe').mockImplementation(query =>
+        of({ matches: phone || !String(query).includes('699'), breakpoints: {} }));
+      setup();
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      (TestBed.inject(AuthService) as any)['currentUser'].set({ id: 1, username: 'gm_user', email: '', role: 'USER', createdAt: '', lastModifiedAt: '' });
+      fixture.detectChanges();
+    }
+    function load(): void {
+      httpTesting.expectOne(r => r.url.includes('/campaigns/1')).flush(buildCampaign());
+      fixture.detectChanges();
+    }
+    const table = () => el.querySelector('.table')!;
+    const button = (label: string) => Array.from(el.querySelectorAll('button')).find(({ textContent }) => textContent!.trim() === label)!;
+    const press = async (label: string) => {
+      button(label).focus();
+      button(label).click();
+      fixture.detectChanges();
+      await fixture.whenStable();
+    };
+
+    it('has the party above on a tablet held upright, with how current it is said once', () => {
+      show(false);
+      load();
+
+      expect(table().classList).toContain('is-upright');
+      expect(table().classList).not.toContain('page-bare');
+      expect(el.querySelectorAll('app-live-status')).toHaveLength(1);
+      expect(el.querySelector('aside')!.getAttribute('role')).toBeNull();
+    });
+
+    it('gives a phone its own class, and the party as the panel of its tab', () => {
+      show(true);
+      load();
+      const party = el.querySelector('aside')!;
+
+      expect(table().classList).toContain('is-phone');
+      expect(party.getAttribute('role')).toBe('tabpanel');
+      expect(party.getAttribute('aria-labelledby')).toBe(el.querySelector('#stage-tab-party')!.id);
+      expect(el.querySelectorAll('app-live-status')).toHaveLength(1);
+    });
+
+    it('reorders the tabs of a phone from the top row, which gets the focus back', async () => {
+      show(true);
+      load();
+
+      await press('Reorder tabs');
+      expect(el.querySelector('.tabs__item.is-movable')).toBeTruthy();
+      expect(button('Reorder tabs')).toBeUndefined();
+
+      await press('Done');
+      expect(el.querySelector('.tabs__item.is-movable')).toBeNull();
+      expect(document.activeElement).toBe(button('Reorder tabs'));
+    });
+
+    it('has the way back and no menu from the start on a phone', () => {
+      show(true);
+      const loading = el.querySelector('.loading')!;
+
+      expect(loading.classList).toContain('page-bare');
+      expect(loading.querySelector('a[aria-label="Back to campaign"]')!.getAttribute('href')).toBe('/campaign/1');
+      load();
+    });
+  });
+
   describe('keeping itself current', () => {
     const checkAgain = () => httpTesting.expectOne(r => r.url.endsWith('/campaigns/1'));
 
@@ -560,7 +656,7 @@ describe('CampaignGmScreen', () => {
           id: 5, encounterId: 1, encounterName: 'Mill cellar', startedById: 1, status: 'ACTIVE', startedAt: '', createdAt: '', lastModifiedAt: '',
           adversaries: [{
             id: 50, adversaryId: 1, label: 'Grub', hitPointsMarked: 0, hitPointMax: 6, stressMarked: 0, stressMax: 3,
-            tokens: 0, isDefeated: false, displayOrder: 0,
+            tokens: 0, spotlightsTaken: 0, conditions: [], isDefeated: false, displayOrder: 0,
           }],
         });
         fight.change(50, () => ({ tokens: 2 }));
@@ -591,6 +687,20 @@ describe('CampaignGmScreen', () => {
 
         expect(await answer).toBe(true);
         expect(component.canLeave()).toBe(true);
+      });
+
+      it('does not bring up Fear again after the GM left without it', async () => {
+        typeNotes();
+        const changes = TestBed.inject(UnsavedChanges);
+        fixture.componentRef.injector.get(GmScreenContext).setFear(5);
+        httpTesting.expectOne(r => r.method === 'PATCH' && r.url.endsWith('/fear')).flush('no', { status: 500, statusText: 'Refused' });
+        expect(changes.text()).toBe('Fear 5');
+
+        const answer = component.canLeave();
+        component.onLeavingAnswered(true);
+        await answer;
+
+        expect(changes.text()).toBe('');
       });
 
       it('keeps the failed mark when the GM stays', async () => {

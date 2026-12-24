@@ -64,6 +64,19 @@ describe('FightList', () => {
     expect(shown()).toEqual(['2 ACTIVE']);
   });
 
+  it('takes out a deleted fight, also of an answer that was on its way', () => {
+    list.reload();
+    answer([run(2), run(1)]);
+    list.reload();
+    const early = http.expectOne(RUNS_URL);
+
+    list.remove(2);
+
+    expect(shown()).toEqual(['1 ACTIVE']);
+    expect(early.cancelled).toBe(true);
+    answer([run(1)]);
+  });
+
   it('takes the newest of two answers', () => {
     list.reload();
     const first = http.expectOne(RUNS_URL);

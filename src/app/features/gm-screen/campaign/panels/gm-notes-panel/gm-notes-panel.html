@@ -1,4 +1,4 @@
-<div class="notes__head" [class.notes__head--newer]="notes.newer()">
+<div class="notes__head" [class.notes__head--newer]="notes.newer()" [class.notes__head--problem]="notes.tooLongBy() || notes.status() === 'failed' || notes.status() === 'changed'">
   <label class="notes__label" for="gm-notes-textarea">Session notes <span class="notes__private">Only game masters see them</span></label>
 
   @if (notes.tooLongBy(); as extra) {

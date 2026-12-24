@@ -62,6 +62,8 @@ describe('buildEncounterPayload', () => {
       partySize: 4,
       adjustments: {},
       environmentId: undefined,
+      campaignId: undefined,
+      tier: undefined,
       roster: [],
     });
     expect(payload.name).toBe('Goblin Ambush');
@@ -79,6 +81,8 @@ describe('buildEncounterPayload', () => {
       partySize: 4,
       adjustments: {},
       environmentId: 9,
+      campaignId: undefined,
+      tier: undefined,
       roster,
     });
     expect(payload.adversaries).toEqual([{ adversaryId: 5, label: 'Archer A', tierOverride: 3 }]);

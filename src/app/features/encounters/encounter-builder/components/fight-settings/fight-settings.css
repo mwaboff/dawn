@@ -3,6 +3,7 @@
 .settings__line { display: flex; align-items: center; gap: var(--space-4); min-height: 2.625rem; }
 .settings__label { flex: none; width: 4.75rem; color: var(--color-parchment-a70); }
 .settings__note { color: var(--color-parchment-a70); font-variant-numeric: lining-nums; }
+.settings__warning { margin: 0 0 var(--space-2); line-height: 1.4; color: var(--color-accent-bright); }
 
 .settings__choice { min-height: 2.125rem; padding-inline: var(--space-5); font-size: var(--text-sm); }
 

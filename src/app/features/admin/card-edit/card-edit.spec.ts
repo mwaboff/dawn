@@ -10,6 +10,7 @@ import { FeatureEditService } from '../../../shared/services/feature-edit.servic
 import { AdminLookupService } from './services/admin-lookup.service';
 import { AdminFeatureAction } from '../../../shared/models/feature-action-api.model';
 import { RawFeatureResponse } from '../../../shared/models/feature-api.model';
+import { UnsavedChanges } from '../../../shared/services/unsaved-changes.service';
 import { CARD_EDIT_SCHEMAS } from './schema/card-edit-schema';
 import { By } from '@angular/platform-browser';
 
@@ -820,6 +821,15 @@ describe('CardEdit — schema-driven orchestrator', () => {
       fixture.detectChanges();
       await expect(leaving).resolves.toBe(answer);
       expect(fixture.nativeElement.querySelector('app-confirm-dialog')).toBeNull();
+    });
+
+    it('names the changes for an admin who signs out, until the page is left', async () => {
+      await setupChanged();
+      const changes = TestBed.inject(UnsavedChanges);
+      expect(changes.text()).toBe('Changes to this card');
+
+      fixture.destroy();
+      expect(changes.text()).toBe('');
     });
 
     it('does not ask once the card is deleted', async () => {

@@ -3,8 +3,8 @@
 
 <app-navbar />
 
-<main #main id="main-content" class="page-content" tabindex="-1">
+<main #main [inert]="signOut.isUnderway()" [style.visibility]="signOut.isSignedOut() ? 'hidden' : null" id="main-content" class="page-content" tabindex="-1">
   <router-outlet />
 </main>
 
-<app-footer />
+<app-footer [inert]="signOut.isUnderway()" />
