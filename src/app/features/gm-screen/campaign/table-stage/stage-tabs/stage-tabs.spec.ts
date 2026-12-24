@@ -1,0 +1,226 @@
+import { CdkDrag, CdkDragDrop, CdkDropList } from '@angular/cdk/drag-drop';
+import { Component, signal } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { STAGE_TABS, StageTabId, StageTabMarks } from '../stage-tab.model';
+import { createTabOrder } from '../tab-order';
+import { StageTabs } from './stage-tabs';
+
+@Component({
+  imports: [StageTabs],
+  template: `
+    <textarea></textarea>
+    <app-stage-tabs [tabs]="order.tabs()" [(active)]="active" [marks]="marks()" (moved)="order.move($event)" (orderReset)="order.reset()" />
+  `,
+})
+class Host {
+  readonly order = createTabOrder({ tabs: STAGE_TABS, name: 'test', isBrowser: true });
+  readonly active = signal<StageTabId>('notes');
+  readonly marks = signal<StageTabMarks>({});
+}
+
+describe('StageTabs', () => {
+  let fixture: ComponentFixture<Host>;
+  let element: HTMLElement;
+
+  const all = (selector: string) => Array.from(element.querySelectorAll<HTMLElement>(selector));
+  const labels = () => all('.tabs__tab, .tabs__name').map(each => each.textContent);
+  const button = (name: string) =>
+    all('button').find(each => (each.getAttribute('aria-label') ?? each.textContent?.trim()) === name)!;
+  const said = () => all('[role="status"]')[1].textContent;
+  const isReordering = () => !!element.querySelector('[role="group"][aria-label="Tab order"]');
+  const notes = () => element.querySelector('textarea')!;
+
+  /** A press as a browser makes it: it takes the focus to what is pressed. */
+  async function click(name: string): Promise<void> {
+    const target = button(name);
+    target.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    target.focus();
+    target.click();
+    await fixture.whenStable();
+  }
+  function press(key: string, target: Element = document.activeElement!): KeyboardEvent {
+    const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
+    target.dispatchEvent(event);
+    fixture.detectChanges();
+    return event;
+  }
+  const drag = () => fixture.debugElement.queryAll(By.directive(CdkDrag)).map(each => each.injector.get(CdkDrag));
+  /** What the CDK reports from a drag; the test browser has no layout to drag across. */
+  async function dragTab(previousIndex: number, currentIndex: number): Promise<void> {
+    const item = drag()[previousIndex];
+    item.element.nativeElement.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    item.started.emit({ source: item } as never);
+    (document.activeElement as HTMLElement).blur();
+    const list = fixture.debugElement.query(By.directive(CdkDropList)).injector.get(CdkDropList);
+    list.dropped.emit({ previousIndex, currentIndex, item } as CdkDragDrop<unknown>);
+    await fixture.whenStable();
+  }
+
+  beforeEach(async () => {
+    localStorage.clear();
+    fixture = TestBed.createComponent(Host);
+    element = fixture.nativeElement;
+    document.body.append(element);
+    await fixture.whenStable();
+  });
+
+  afterEach(() => element.remove());
+
+  it('gives each tab a button to move it earlier and later', async () => {
+    await click('Reorder tabs');
+
+    expect(all('[data-move]').map(each => each.getAttribute('aria-label'))).toEqual([
+      'Move Notes earlier', 'Move Notes later',
+      'Move Rules earlier', 'Move Rules later',
+      'Move Fight earlier', 'Move Fight later',
+    ]);
+    expect(document.activeElement).toBe(button('Move Notes later'));
+    expect(element.querySelector('[role="tab"]')).toBeNull();
+  });
+
+  it('keeps the name of each panel while reordering', async () => {
+    await click('Reorder tabs');
+
+    expect(element.querySelector('#stage-tab-rules')?.textContent).toBe('Rules');
+  });
+
+  it('moves a tab, keeps the focus on it and says where it is now', async () => {
+    await click('Reorder tabs');
+    await click('Move Notes later');
+
+    expect(labels()).toEqual(['Rules', 'Notes', 'Fight']);
+    expect(document.activeElement).toBe(button('Move Notes later'));
+    expect(said()).toBe('Notes is now tab 2 of 3');
+
+    await click('Move Notes later');
+    expect(labels()).toEqual(['Rules', 'Fight', 'Notes']);
+    expect(said()).toBe('Notes is now tab 3 of 3');
+
+    await click('Move Notes earlier');
+    expect(labels()).toEqual(['Rules', 'Notes', 'Fight']);
+    expect(document.activeElement).toBe(button('Move Notes earlier'));
+  });
+
+  it('leaves the ends of the row where they are, without losing the focus', async () => {
+    await click('Reorder tabs');
+    expect(button('Move Notes earlier').getAttribute('aria-disabled')).toBe('true');
+    expect(button('Move Fight later').getAttribute('aria-disabled')).toBe('true');
+
+    await click('Move Notes earlier');
+    expect(labels()).toEqual(['Notes', 'Rules', 'Fight']);
+    expect(document.activeElement).toBe(button('Move Notes earlier'));
+  });
+
+  it('goes back to the first order, and says so', async () => {
+    await click('Reorder tabs');
+    await click('Move Fight earlier');
+    await click('Reset order');
+
+    expect(labels()).toEqual(['Notes', 'Rules', 'Fight']);
+    expect(said()).toBe('Order reset: Notes, Rules, Fight');
+    expect(isReordering()).toBe(true);
+  });
+
+  it('finishes with "Done", which gives the focus back to "Reorder"', async () => {
+    await click('Reorder tabs');
+    await click('Done');
+
+    expect(isReordering()).toBe(false);
+    expect(document.activeElement).toBe(button('Reorder tabs'));
+  });
+
+  it('finishes with Escape before anything else gets the key', async () => {
+    const heard = vi.fn((event: Event) => event.defaultPrevented);
+    await click('Reorder tabs');
+    notes().addEventListener('keydown', heard);
+    notes().focus();
+
+    press('Escape');
+
+    expect(isReordering()).toBe(false);
+    expect(heard).toHaveReturnedWith(true);
+    // The GM was elsewhere, and stays there.
+    expect(document.activeElement).toBe(notes());
+    expect(press('Escape').defaultPrevented).toBe(false);
+  });
+
+  it('leaves Escape to a dialog that lies over the page', async () => {
+    await click('Reorder tabs');
+    const dialog = document.createElement('div');
+    dialog.setAttribute('aria-modal', 'true');
+    element.append(dialog);
+
+    expect(press('Escape', dialog).defaultPrevented).toBe(false);
+    expect(isReordering()).toBe(true);
+  });
+
+  it('cancels no other key, so that Enter, Space and Tab still work', async () => {
+    expect(press('Enter', button('Reorder tabs')).defaultPrevented).toBe(false);
+    await click('Reorder tabs');
+
+    for (const key of ['Enter', ' ', 'Tab']) expect(press(key).defaultPrevented).toBe(false);
+  });
+
+  it('moves along the tabs with the keys in their new order', async () => {
+    await click('Reorder tabs');
+    await click('Move Fight earlier');
+    await click('Move Fight earlier');
+    await click('Done');
+    button('Fight').focus();
+
+    press('ArrowRight');
+    expect(document.activeElement).toBe(button('Notes'));
+    press('End');
+    expect(document.activeElement).toBe(button('Rules'));
+    press('Home');
+    expect(document.activeElement).toBe(button('Fight'));
+  });
+
+  it('moves a mark along with its tab', async () => {
+    fixture.componentInstance.marks.set({ fight: { text: '1 in progress', isProblem: false } });
+    await dragTab(2, 0);
+
+    expect(labels()).toEqual(['Fight, 1 in progress', 'Notes', 'Rules']);
+  });
+
+  describe('dragging', () => {
+    it('moves a tab and says where it is now', async () => {
+      await dragTab(2, 0);
+
+      expect(labels()).toEqual(['Fight', 'Notes', 'Rules']);
+      expect(said()).toBe('Fight is now tab 1 of 3');
+      expect(document.activeElement).toBe(button('Fight'));
+    });
+
+    it('gives the focus back to the notes, say, if it was there', async () => {
+      notes().focus();
+      await dragTab(2, 0);
+
+      expect(document.activeElement).toBe(notes());
+    });
+
+    it('does not open the tab it lets go of', async () => {
+      await dragTab(1, 2);
+      button('Rules').click();
+      expect(fixture.componentInstance.active()).toBe('notes');
+
+      await click('Rules');
+      expect(fixture.componentInstance.active()).toBe('rules');
+    });
+
+    it('opens a tab with the keyboard straight after', async () => {
+      await dragTab(1, 2);
+      press('Enter', button('Rules'));
+      button('Rules').click();
+
+      expect(fixture.componentInstance.active()).toBe('rules');
+    });
+
+    it('waits for a long press on a touch screen, so that a tap opens and a swipe scrolls', () => {
+      expect(drag()[0].dragStartDelay).toEqual({ touch: 300, mouse: 0 });
+    });
+  });
+});
