@@ -26,3 +26,5 @@
   gap: .4rem;
   font-size: .9rem;
 }
+
+.cd-help p { margin: 0; }

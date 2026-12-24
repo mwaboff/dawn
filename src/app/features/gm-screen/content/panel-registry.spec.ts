@@ -22,7 +22,8 @@ const EXPECTED: Readonly<Record<string, string>> = {
   'teamwork-rolls': 'keyValue:4',
   'spotlight': 'text:1 list:4 callout:1',
   'gm-moves-triggers': 'text:1 list:5 callout:1',
-  'rests': 'keyValue:4 callout:1 text:1 table:4x2 table:5x2 keyValue:3 keyValue:1 table:4x2 keyValue:1',
+  'countdowns': 'text:1 keyValue:3 table:5x3 text:2 text:1 keyValue:3 text:2 keyValue:4 text:1 text:2 keyValue:3 text:2',
+  'rests': 'table:4x2 table:5x2 text:1 keyValue:4 keyValue:1 keyValue:3 keyValue:1 table:4x2 keyValue:1',
   'environment-hazards': 'keyValue:3 text:1 list:5 text:1 table:4x2',
   'death-moves': 'callout:1 keyValue:3',
   'battle-guide': 'callout:1 text:1 table:6x2 text:1 table:6x2',
@@ -105,8 +106,8 @@ describe('STATIC_GM_PANELS', () => {
   });
 
   it.each([
-    ['Short rest', 'Short rest move'],
-    ['Long rest', 'Long rest move'],
+    ['Short rest', 'Short rest'],
+    ['Long rest', 'Long rest'],
     ['Projects', 'Projects'],
     ['Skipping days', 'Skipping days'],
   ])('leads to "%s" in the rests', (label, start) => {
@@ -119,7 +120,7 @@ describe('STATIC_GM_PANELS', () => {
   it('puts the short and the long rest side by side, and nothing else', () => {
     const halves = STATIC_GM_PANELS.flatMap(({ id, body }) => body.blocks.flatMap((block, index) => (block.kind === 'table' && block.half ? `${id} ${index}` : [])));
 
-    expect(halves).toEqual(['rests 3', 'rests 4']);
+    expect(halves).toEqual(['rests 0', 'rests 1']);
   });
 
   it('leaves it to the GM to advance countdowns after skipped days', () => {

@@ -51,8 +51,11 @@ export class RulesReference {
     const count = this.results().length;
     const place = this.place();
     const opened = this.isWide() && place ? STATIC_GM_PANELS.find(({ id }) => id === place.topicId) : undefined;
+    const found = this.results()[0]?.isNear
+      ? `${count} near ${count === 1 ? 'match' : 'matches'}`
+      : `${count} ${count === 1 ? 'topic' : 'topics'} found`;
     return [
-      this.isSearching() ? `${count} ${count === 1 ? 'topic' : 'topics'} found` : '',
+      this.isSearching() ? found : '',
       opened ? `${opened.title} is open` : '',
     ].filter(Boolean).join('. ');
   });

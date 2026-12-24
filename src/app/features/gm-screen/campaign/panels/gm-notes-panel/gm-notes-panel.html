@@ -1,4 +1,4 @@
-<div class="notes__head" [class.notes__head--newer]="notes.newer()" [class.notes__head--problem]="notes.tooLongBy() || notes.status() === 'failed' || notes.status() === 'changed'">
+<div class="notes__head no-print" [class.notes__head--newer]="notes.newer()" [class.notes__head--problem]="notes.tooLongBy() || notes.status() === 'failed' || notes.status() === 'changed'">
   <label class="notes__label" for="gm-notes-textarea">Session notes <span class="notes__private">Only game masters see them</span></label>
 
   @if (notes.tooLongBy(); as extra) {
@@ -28,19 +28,22 @@
 <textarea
   #input
   id="gm-notes-textarea"
-  class="notes__input"
+  class="notes__input no-print"
   [value]="notes.text()"
   (input)="notes.type(input.value)"
   (blur)="notes.save()"
   placeholder="Session prep, secrets, NPC threads&hellip;"
 ></textarea>
 
+<!-- A text box prints only what it shows, so paper gets the text by itself. -->
+<div class="notes__paper" aria-hidden="true">{{ notes.text() }}</div>
+
 @if (showsCount()) {
-  <span class="notes__count">{{ charCount() }} / {{ maxLength }}</span>
+  <span class="notes__count no-print">{{ charCount() }} / {{ maxLength }}</span>
 }
 
 @if (notes.status() === 'changed') {
-  <section class="notes__changed" aria-labelledby="gm-notes-changed">
+  <section class="notes__changed no-print" aria-labelledby="gm-notes-changed">
     <h2 id="gm-notes-changed" class="notes__changed-title">These notes were changed somewhere else.</h2>
 
     @if (notes.theirs(); as theirs) {

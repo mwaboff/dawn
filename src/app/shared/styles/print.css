@@ -34,7 +34,8 @@
     max-height: none !important;
   }
 
-  .print-this { height: auto !important; }
+  /* Its own room for something beside it, too. */
+  .print-this { height: auto !important; margin: 0 !important; }
 
   /* Not the marks of a fight, which are told apart by their fill. */
   .print-this,

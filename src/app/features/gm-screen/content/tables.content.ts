@@ -7,13 +7,13 @@ export const TABLES_PANELS: readonly GmPanelDef[] = [
     title: 'Gold & Average Costs',
     category: 'Tables',
     defaultOrder: 230,
-    keywords: ['coins', 'handful', 'bag', 'chest', 'currency', 'price', 'shopping', 'inn', 'mount'],
+    keywords: ['coins', 'handful', 'bag', 'chest', 'currency', 'price', 'shopping', 'inn', 'mount', 'food'],
     body: {
       blocks: [
         {
           kind: 'keyValue',
           entries: [
-            { key: '1 Handful', value: '10 coins' },
+            { key: '1 Handful', value: '10 coins (coins are an optional rule)' },
             { key: '1 Bag', value: '10 Handfuls' },
             { key: '1 Chest', value: '10 Bags' },
           ],

@@ -22,15 +22,45 @@ export const REST_PANELS: readonly GmPanelDef[] = [
       'camp',
       'montage',
       'travel',
+      'craft',
     ],
     parts: [
-      { label: 'Short rest', block: 3 },
-      { label: 'Long rest', block: 4 },
+      { label: 'Short rest', block: 0 },
+      { label: 'Long rest', block: 1 },
       { label: 'Projects', block: 6 },
       { label: 'Skipping days', block: 8 },
     ],
     body: {
       blocks: [
+        {
+          kind: 'table',
+          half: true,
+          dense: true,
+          headers: ['Short rest', 'Effect'],
+          rows: [
+            ['Tend to Wounds', 'Clear 1d4 + tier Hit Points, your own or an ally’s.'],
+            ['Clear Stress', 'Clear 1d4 + tier Stress.'],
+            ['Repair Armor', 'Clear 1d4 + tier Armor Slots, your own or an ally’s.'],
+            ['Prepare', 'Gain a Hope, or 2 each with other PCs.'],
+          ],
+        },
+        {
+          kind: 'table',
+          half: true,
+          dense: true,
+          headers: ['Long rest', 'Effect'],
+          rows: [
+            ['Tend to All Wounds', 'Clear all Hit Points, your own or an ally’s.'],
+            ['Clear All Stress', 'Clear all Stress.'],
+            ['Repair All Armor', 'Clear all Armor Slots, your own or an ally’s.'],
+            ['Prepare', 'Gain a Hope, or 2 each with other PCs.'],
+            ['Work on a Project', 'Start or continue a long task (see Projects below).'],
+          ],
+        },
+        {
+          kind: 'text',
+          paragraphs: ['Each PC takes two moves (the same one twice is fine) and describes how it looks.'],
+        },
         {
           kind: 'keyValue',
           entries: [
@@ -52,36 +82,8 @@ export const REST_PANELS: readonly GmPanelDef[] = [
           ],
         },
         {
-          kind: 'callout',
-          tone: 'fear',
-          text: 'GM Fear: 1d4 on a short rest. 1d4 + the number of PCs on a long rest, when you can also advance a long-term countdown.',
-        },
-        {
-          kind: 'text',
-          paragraphs: ['Each PC takes two moves (the same one twice is fine) and describes how it looks.'],
-        },
-        {
-          kind: 'table',
-          half: true,
-          headers: ['Short rest move', 'Effect'],
-          rows: [
-            ['Tend to Wounds', 'Clear 1d4 + tier Hit Points, your own or an ally’s.'],
-            ['Clear Stress', 'Clear 1d4 + tier Stress.'],
-            ['Repair Armor', 'Clear 1d4 + tier Armor Slots, your own or an ally’s.'],
-            ['Prepare', 'Gain a Hope. Preparing with other PCs gives each of you 2 Hope.'],
-          ],
-        },
-        {
-          kind: 'table',
-          half: true,
-          headers: ['Long rest move', 'Effect'],
-          rows: [
-            ['Tend to All Wounds', 'Clear all Hit Points, your own or an ally’s.'],
-            ['Clear All Stress', 'Clear all Stress.'],
-            ['Repair All Armor', 'Clear all Armor Slots, your own or an ally’s.'],
-            ['Prepare', 'Gain a Hope. Preparing with other PCs gives each of you 2 Hope.'],
-            ['Work on a Project', 'Start or continue a long task (see Projects below).'],
-          ],
+          kind: 'keyValue',
+          entries: [{ key: 'Fear you gain', value: '1d4 on a short rest. 1d4 + the number of PCs on a long rest, when you can also advance a long-term countdown.' }],
         },
         {
           kind: 'keyValue',
