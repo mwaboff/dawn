@@ -15,6 +15,7 @@ import { ConfirmDialog } from '../../../shared/components/confirm-dialog/confirm
 import { losingChangesText } from '../../../shared/components/encounter-run/fight-state';
 import { Fights } from '../../../shared/components/encounter-run/fights';
 import { HoldsChanges } from '../../../core/guards/unsaved-changes.guard';
+import { PinnedRulesPanel } from './panels/pinned-rules-panel/pinned-rules-panel';
 import { SheetViewerPanel } from './panels/sheet-viewer-panel/sheet-viewer-panel';
 import { TableStage } from './table-stage/table-stage';
 import { TableTop } from './table-top/table-top';
@@ -32,7 +33,7 @@ const NOTES_WARNING = 'Your last notes are not saved yet, and this device could 
   templateUrl: './campaign-gm-screen.html',
   styleUrl: './campaign-gm-screen.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ConfirmDialog, SheetViewerPanel, TableStage, TableTop],
+  imports: [ConfirmDialog, PinnedRulesPanel, SheetViewerPanel, TableStage, TableTop],
   host: { '(window:beforeunload)': 'onBeforeUnload($event)' },
   // Component-scoped so each campaign page gets its own context; the public
   // /gm-screen page never provides these tokens at all.

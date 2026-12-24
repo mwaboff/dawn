@@ -1,15 +1,15 @@
-<div class="gm-screen-body">
-
-  <header class="gm-screen-header">
-    <p class="gm-screen-eyebrow">Quick reference</p>
-    <h1 class="gm-screen-title">GM Screen</h1>
-    <p class="gm-screen-subtitle">
-      Rolls, conditions and GM moves for running the table. Drag a panel by its grip to rearrange
-      the board; your layout is remembered on this device.
-    </p>
+<div class="page page-fill">
+  <header class="page__head">
+    <div>
+      <p class="page__eyebrow">GM Screen</p>
+      <h1 class="page__title">Rules reference</h1>
+    </div>
+    <p class="page__intro">The rules a game master looks up at the table. Pinned topics are remembered on this device.</p>
+    <!-- In the header, because a floating button would lie over the list. -->
+    <button #diceButton type="button" class="btn btn--secondary btn--sm page__dice" aria-controls="dice-roller-menu" [attr.aria-expanded]="dice.isOpen()" (click)="dice.toggle()">Dice</button>
   </header>
 
-  <app-gm-panel-grid [panels]="staticPanels" storageKey="gm-screen" />
-
-  <app-dice-roller />
+  <app-rules-reference />
 </div>
+
+<app-dice-roller [opener]="diceButton" />

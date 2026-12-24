@@ -1,4 +1,4 @@
-export type StageTabId = 'notes' | 'fight';
+export type StageTabId = 'notes' | 'rules' | 'fight';
 
 export interface StageTab {
   readonly id: StageTabId;
@@ -16,5 +16,6 @@ export type StageTabMarks = Partial<Record<StageTabId, StageTabMark>>;
 /** The tabs of the GM screen, in order. Fight comes last, because most sessions have none. */
 export const STAGE_TABS: readonly StageTab[] = [
   { id: 'notes', label: 'Notes' },
+  { id: 'rules', label: 'Rules' },
   { id: 'fight', label: 'Fight' },
 ];
