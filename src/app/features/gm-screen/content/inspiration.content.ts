@@ -46,12 +46,12 @@ export const INSPIRATION_PANELS: readonly GmPanelDef[] = [
             {
               key: 'Spotlight the adversary',
               value:
-                'A second archer steps onto the balcony; the cult leader notices who broke the seal; the beast you drove off circles back with its mate; the clerk you fooled starts to wonder.',
+                'A second archer steps onto the balcony; the cult leader notices who broke the seal; the beast you drove off was running from something bigger; the clerk believes you, and wants you to meet the captain.',
             },
             {
               key: '"Fear forward"',
               value:
-                'A small problem one PC is built to solve: lamp oil spreading near the fire mage, a split trail for the tracker, a falling gate for the strongest arm.',
+                'A small problem one PC is built to solve: a jammed lock for the tinkerer, a split trail for the tracker, a falling gate for the strongest arm.',
             },
             {
               key: '…another path closes',

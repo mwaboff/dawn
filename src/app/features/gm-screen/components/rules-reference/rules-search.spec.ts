@@ -23,6 +23,7 @@ describe('searchRules', () => {
     ['projects', 'rests'],
     ['perception', 'traits'],
     ['pick lock', 'traits'],
+    ['sprint', 'traits'],
     ['climb', 'traits'],
     ['nat 20', 'attacks'],
     ['3 or higher', 'environment-hazards'],

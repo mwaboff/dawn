@@ -81,7 +81,7 @@ export const COMBAT_PANELS: readonly GmPanelDef[] = [
             {
               key: 'PC attacks',
               value:
-                'Roll the Duality Dice plus the attack’s trait (say, Strength +3). Spend Experiences, class abilities and the like before rolling. It hits if the total meets or beats the adversary’s Difficulty.',
+                'Roll the Duality Dice plus the attack’s trait (say, Strength +3). Decide on Experiences (1 Hope each), class abilities and the like before rolling. It hits if the total meets or beats the adversary’s Difficulty.',
             },
             { key: 'Unarmed attacks', value: 'Roll with Strength or Finesse. Damage is physical: one d4 per point of Proficiency.' },
             { key: 'Throwing', value: 'A Very Close attack roll made with Finesse.' },

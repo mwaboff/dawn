@@ -26,7 +26,7 @@ export const ADVERSARY_PANELS: readonly GmPanelDef[] = [
             ['−1', 'An easier or shorter fight'],
             ['−2', '2 or more Solos'],
             ['−2', "+1d4 (or a flat +2) on every adversary’s damage"],
-            ['+1', 'A lower-tier adversary'],
+            ['+1', 'Any lower-tier adversary'],
             ['+1', "No Bruisers, Hordes, Leaders, or Solos"],
             ['+2', 'A deadlier or longer fight'],
           ],

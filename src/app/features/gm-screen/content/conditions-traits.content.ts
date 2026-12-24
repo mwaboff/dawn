@@ -63,6 +63,7 @@ export const CONDITIONS_TRAITS_PANELS: readonly GmPanelDef[] = [
       'insight',
       'lockpick',
       'pick lock',
+      'sprint',
     ],
     body: {
       blocks: [
@@ -168,7 +169,7 @@ export const CONDITIONS_TRAITS_PANELS: readonly GmPanelDef[] = [
             'Adversaries, complications and GM moves can all make a PC mark Stress.',
             'Swapping a domain card outside of a rest costs Stress equal to the card’s Recall Cost.',
             'Marking your last Stress makes you Vulnerable until you clear 1 or more.',
-            'Forced to mark more Stress than you have slots for? The overflow costs 1 Hit Point, however big it is. With no free slot, you can’t choose a move that costs Stress.',
+            'Forced to mark more Stress than you have slots for? The overflow costs 1 Hit Point, however big it is. Without enough free slots, you can’t choose a move that costs Stress.',
           ],
         },
       ],
