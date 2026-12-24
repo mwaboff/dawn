@@ -1,9 +1,5 @@
-/* Global chrome for GM screen panels.
- *
- * This lives in shared/styles rather than a component stylesheet because campaign panel
- * components are instantiated through NgComponentOutlet inside the grid: their own emulated
- * encapsulation would not reach markup the grid owns, and the grid's would not reach theirs.
- * A single global vocabulary keeps every panel visually identical regardless of who renders it.
+/* Global chrome for the panels of the rules reference, and the text styles that the campaign's GM
+ * screen shares with them.
  *
  * Layout (grid columns, masonry row spans, drag states) belongs to the grid component's own
  * stylesheet. Only shared chrome lives here.

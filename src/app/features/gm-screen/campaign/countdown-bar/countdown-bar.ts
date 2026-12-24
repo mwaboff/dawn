@@ -86,8 +86,12 @@ export class CountdownBar {
   }
 
   open(window: CountdownWindow, opener: HTMLElement): void {
-    const isSame = this.opener() === opener && this.window() !== null;
-    if (isSame) {
+    if (this.form()?.form.dirty) {
+      // Another window would take the place of what was typed.
+      this.popover()?.focusContent();
+      return;
+    }
+    if (this.opener() === opener && this.window()) {
       this.close();
       return;
     }

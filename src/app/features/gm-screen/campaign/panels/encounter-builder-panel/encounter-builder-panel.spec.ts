@@ -446,7 +446,7 @@ describe('EncounterBuilderPanel', () => {
   });
 
   it('ignores a Resume click while the post-Back refresh is still in flight', () => {
-    // The GET fired by `onBackToList()` hasn't resolved yet here -- `activeRunList` is still the
+    // The GET fired by `onBackToList()` hasn't resolved yet here -- the list of fights is still the
     // pre-Back snapshot. Acting on it now would be exactly the race a GM could hit by clicking
     // Resume in the instant before the fresh list lands.
     setUp();

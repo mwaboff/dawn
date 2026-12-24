@@ -262,19 +262,21 @@ describe('CountdownBar', () => {
     });
   });
 
-  it('adds one, and a click beside the form does not lose it', async () => {
-    await setUp(0);
+  it('adds one, and a click beside the form or on a chip does not lose it', async () => {
+    await setUp(1);
     await press(button('Add countdown'));
-    document.body.click();
-    await fixture.whenStable();
     const name = popover()!.querySelector<HTMLInputElement>('#cd-name')!;
     name.value = 'Fog';
     name.dispatchEvent(new Event('input'));
+    document.body.click();
+    await press(button('Countdown 1, 5 left'));
+    expect(title()).toBe('New countdown');
+    expect(document.activeElement).toBe(name);
     popover()!.querySelector('form')!.dispatchEvent(new Event('submit'));
     httpMock.expectOne(BASE_URL).flush(countdown(3, { name: 'Fog' }));
     await fixture.whenStable();
 
     expect(popover()).toBeNull();
-    expect(names()).toEqual(['Fog']);
+    expect(names()).toEqual(['Countdown 1', 'Fog']);
   });
 });
