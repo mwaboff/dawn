@@ -602,8 +602,8 @@ describe('EntityCard', () => {
       fixture.detectChanges();
 
       // EntityCard has no opinion on WHICH actions a caller projects -- restricting the projected
-      // content to removal-only is the caller's job (see the equipped/vault/inventory slots and
-      // encounter-roster.html). This only proves the slot itself still renders on a locked card.
+      // content to removal-only is the caller's job (see the equipped/vault/inventory slots).
+      // This only proves the slot itself still renders on a locked card.
       expect(root.querySelector('.projected-action')).toBeTruthy();
     });
 

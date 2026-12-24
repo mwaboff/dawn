@@ -1,14 +1,14 @@
 import {
   buildEncounterPayload,
-  fromApiAdjustments,
   mapResponseToEnvironmentCard,
-  mapResponseToRosterInstances,
-  toApiAdjustments,
+  mapResponseToRoster,
+  toChosenAdjustments,
+  toSavedBudget,
 } from './encounter-builder.mapper';
 import { EncounterResponse } from '../../../shared/models/encounter-api.model';
 import { EnvironmentResponse } from '../../../shared/models/environment-api.model';
 import { AdversaryApiResponse } from '../../../shared/models/adversary-api.model';
-import { EncounterRosterInstance } from './models/encounter-roster-instance.model';
+import { FightCopy } from './fight.model';
 
 function buildEncounterResponse(overrides: Partial<EncounterResponse> = {}): EncounterResponse {
   return {
@@ -36,32 +36,20 @@ function buildAdversaryApiResponse(overrides: Partial<AdversaryApiResponse> = {}
   return { id: 5, name: 'Goblin Scout', tier: 1, adversaryType: 'MINION', ...overrides };
 }
 
-describe('toApiAdjustments', () => {
-  it('maps every short-form key to its adjustmentX field', () => {
-    expect(toApiAdjustments({ easier: true, twoPlusSolos: true, bonusDamage: true, lowerTier: true, noElites: true, harder: true })).toEqual({
-      adjustmentEasier: true,
-      adjustmentTwoPlusSolos: true,
-      adjustmentBonusDamage: true,
-      adjustmentLowerTier: true,
-      adjustmentNoElites: true,
-      adjustmentHarder: true,
-    });
+describe('toChosenAdjustments', () => {
+  it('leaves out the two that follow from the roster', () => {
+    const response = buildEncounterResponse({ adjustmentHarder: true, adjustmentLowerTier: true, adjustmentNoElites: true });
+
+    expect(toChosenAdjustments(response)).toEqual({ easier: false, harder: true, bonusDamage: false, lowerTier: true });
   });
 });
 
-describe('fromApiAdjustments', () => {
-  it('maps every adjustmentX field back to its short-form key', () => {
-    const response = buildEncounterResponse({
-      adjustmentEasier: true,
-      adjustmentHarder: true,
-    });
-    expect(fromApiAdjustments(response)).toEqual({
-      easier: true,
-      twoPlusSolos: false,
-      bonusDamage: false,
-      lowerTier: false,
-      noElites: false,
-      harder: true,
+describe('toSavedBudget', () => {
+  it('takes over the numbers of the server', () => {
+    const response = buildEncounterResponse({ spentBattlePoints: 14, suggestedBattlePoints: 12, adjustmentTwoPlusSolos: true });
+
+    expect(toSavedBudget(response)).toMatchObject({
+      spent: 14, suggested: 12, left: -2, adjustments: { twoPlusSolos: true, noElites: false },
     });
   });
 });
@@ -80,9 +68,10 @@ describe('buildEncounterPayload', () => {
     expect(payload.description).toBe('');
   });
 
-  it('maps roster instances to adversary entries', () => {
-    const roster: EncounterRosterInstance[] = [
-      { localId: 'a', adversaryId: 5, adversary: { id: 5, name: 'Goblin', tier: 1, adversaryType: 'MINION' }, label: 'Archer A', tierOverride: 3, displayOrder: 0 },
+  it('sends what is in the fight, without what was taken out', () => {
+    const roster: FightCopy[] = [
+      { localId: 'a', adversaryId: 5, adversary: { id: 5, name: 'Goblin', tier: 1, adversaryType: 'MINION' }, label: 'Archer A', tierOverride: 3 },
+      { localId: 'b', adversaryId: 6, adversary: { id: 6, name: 'Taken out', tier: 1, adversaryType: 'SOLO' }, removedAt: 1 },
     ];
     const payload = buildEncounterPayload({
       name: 'Goblin Ambush',
@@ -126,12 +115,12 @@ describe('mapResponseToEnvironmentCard', () => {
   });
 });
 
-describe('mapResponseToRosterInstances', () => {
+describe('mapResponseToRoster', () => {
   it('maps expanded adversary details straight from the response', () => {
     const response = buildEncounterResponse({
       adversaries: [{ id: 10, adversaryId: 5, adversary: buildAdversaryApiResponse(), displayOrder: 0 }],
     });
-    const roster = mapResponseToRosterInstances(response);
+    const roster = mapResponseToRoster(response);
     expect(roster).toHaveLength(1);
     expect(roster[0].localId).toBe('10');
     expect(roster[0].adversary.name).toBe('Goblin Scout');
@@ -144,12 +133,12 @@ describe('mapResponseToRosterInstances', () => {
         { id: 2, adversaryId: 6, adversary: buildAdversaryApiResponse({ name: 'First' }), displayOrder: 0 },
       ],
     });
-    const roster = mapResponseToRosterInstances(response);
+    const roster = mapResponseToRoster(response);
     expect(roster.map(r => r.adversary.name)).toEqual(['First', 'Second']);
   });
 
-  it('drops an instance the response carries no adversary data for', () => {
+  it('keeps an entry without adversary data, or the next save would delete it', () => {
     const response = buildEncounterResponse({ adversaries: [{ id: 10, adversaryId: 5, displayOrder: 0 }] });
-    expect(mapResponseToRosterInstances(response)).toEqual([]);
+    expect(mapResponseToRoster(response)).toMatchObject([{ adversaryId: 5, adversary: { restricted: true } }]);
   });
 });

@@ -50,12 +50,8 @@ describe('Encounter builder navigation', () => {
     const encounters = TestBed.inject(EncounterService);
     vi.spyOn(encounters, 'getEncounter').mockImplementation(id => of(encounter(id)));
     vi.spyOn(encounters, 'createEncounter').mockReturnValue(of(encounter(42)));
-    vi.spyOn(TestBed.inject(AdversaryService), 'getAdversaries').mockReturnValue(
-      of({ adversaries: [], currentPage: 0, totalPages: 0, totalElements: 0 }),
-    );
-    vi.spyOn(TestBed.inject(EnvironmentService), 'getEnvironmentsPaginated').mockReturnValue(
-      of({ cards: [], currentPage: 0, totalPages: 0, totalElements: 0 }),
-    );
+    vi.spyOn(TestBed.inject(AdversaryService), 'getAllAdversaries').mockReturnValue(of([]));
+    vi.spyOn(TestBed.inject(EnvironmentService), 'getAllEnvironments').mockReturnValue(of([]));
     router = TestBed.inject(Router);
     router.setUpLocationChangeListener();
     harness = await RouterTestingHarness.create();
@@ -76,7 +72,7 @@ describe('Encounter builder navigation', () => {
 
   const find = <T extends Element>(selector: string) => harness.fixture.nativeElement.querySelector(selector) as T;
   const nameBox = () => find<HTMLInputElement>('.builder__name-input');
-  const notesBox = () => find<HTMLTextAreaElement>('.builder__description-input');
+  const notesBox = () => find<HTMLTextAreaElement>('#encounter-notes');
   const status = () => find<HTMLElement>('.builder__state [role="status"]').textContent!.trim();
   const address = () => TestBed.inject(Location).path();
 
@@ -103,7 +99,8 @@ describe('Encounter builder navigation', () => {
     const session = new Subject<UserResponse | null>();
     checkSession.mockReturnValueOnce(session);
 
-    await click('Save Encounter');
+    await click('Add notes');
+    await click('Save');
     const box = notesBox();
     type(box, 'typed during the move');
     session.next(null);
@@ -121,6 +118,7 @@ describe('Encounter builder navigation', () => {
     await go('/encounters/22/edit');
     await go('/encounters');
     await go('/encounters/23/edit');
+    await click('Add notes');
     type(notesBox(), 'Rain');
 
     await back();
@@ -136,6 +134,7 @@ describe('Encounter builder navigation', () => {
 
   it('gives a different encounter a fresh form, after asking', async () => {
     await go('/encounters/22/edit');
+    await click('Add notes');
     type(notesBox(), 'Rain');
 
     const moving = router.navigateByUrl('/encounters/23/edit');
@@ -145,7 +144,7 @@ describe('Encounter builder navigation', () => {
     await settle();
 
     expect(nameBox().value).toBe('Beta');
-    expect(notesBox().value).toBe('');
+    expect(notesBox()).toBeNull();
     expect(status()).toBe('Saved');
   });
 

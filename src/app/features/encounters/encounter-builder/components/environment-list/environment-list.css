@@ -1,0 +1,38 @@
+/* Laid out like the bestiary it shares the pane with. */
+:host { display: flex; flex-direction: column; min-height: 0; font-family: var(--font-body); color: var(--color-parchment); }
+
+.environments__filters { display: flex; flex-wrap: wrap; gap: var(--space-3); }
+/* Not `visibility`, which would keep the box hidden, and without focus, just after the pane is shown. */
+.environments__search { transition-property: border-color, background-color, box-shadow; flex: 1 1 100%; min-width: 0; height: 2.75rem; padding-block: 0; }
+
+.environments__tiers { display: flex; align-items: center; gap: var(--space-2); }
+.environments__title { min-width: 2.25rem; font-size: var(--text-sm); color: var(--color-parchment-a70); }
+.environments__tier {
+  min-width: 2.5rem;
+  min-height: 2.25rem;
+  border: 1px solid var(--color-accent-a30);
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: var(--text-sm);
+  font-variant-numeric: lining-nums;
+  cursor: pointer;
+}
+.environments__tier:hover { border-color: var(--color-accent); }
+.environments__tier[aria-pressed='true'] {
+  border-color: var(--color-accent);
+  background: color-mix(in srgb, var(--color-accent) 22%, transparent);
+  color: var(--color-accent-bright);
+  font-weight: 600;
+}
+@media (pointer: coarse) { .environments__tier { min-height: 2.75rem; } }
+
+.environments__summary { display: flex; gap: var(--space-5); padding: var(--space-3) 0 var(--space-1); font-size: var(--text-sm); line-height: 1.5rem; color: var(--color-parchment-a70); }
+.environments__summary p { margin: 0; }
+.environments__clear { padding: 0; border: 0; background: none; color: var(--color-accent-bright); font: inherit; text-decoration: underline; text-underline-offset: .2em; cursor: pointer; }
+
+.environments__scroller { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: thin; border-top: 1px solid var(--color-accent-a30); }
+.environments__rows { margin: 0; padding: 0; list-style: none; }
+.environments__row { border-bottom: 1px solid color-mix(in srgb, var(--color-accent) 15%, transparent); }
+.environments__empty { padding: var(--space-10) 0; }

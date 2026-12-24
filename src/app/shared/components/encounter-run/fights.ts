@@ -35,7 +35,10 @@ export class Fights {
     });
   }
 
+  /** Without a signed-in user this is an empty fight, never one that is kept for the user before. */
   get(runId: number): FightState {
+    if (!this.authService.user()) return new FightState(runId, this.runService);
+
     const fight = this.fights.get(runId) ?? new FightState(runId, this.runService);
     this.fights.set(runId, fight);
     return fight;

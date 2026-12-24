@@ -3,7 +3,7 @@ import { Component, input, signal, computed, ChangeDetectionStrategy } from '@an
 import { AdversaryData } from './adversary-card.model';
 import { CardFeatureItem } from '../daggerheart-card/card-feature-item/card-feature-item';
 import { FormatTextPipe } from '../../pipes/format-text.pipe';
-import { improvisedTierStats } from '../../utils/improvised-tier-stats.utils';
+import { ELITE_ADVERSARY_TYPES } from '../../utils/battle-points.utils';
 import { titleCase } from '../../utils/text.utils';
 import { RESTRICTED_CARD_TITLE, restrictedCardMessage } from '../daggerheart-card/daggerheart-card.model';
 import { LockIcon } from '../lock-icon/lock-icon';
@@ -25,15 +25,7 @@ const ADVERSARY_TYPE_GLYPHS: Record<string, string> = {
   SOLO: '★',
 };
 
-/**
- * The rulebook's own grouping (the "no Bruisers, Hordes, Leaders, or Solos" Battle Point
- * adjustment) — the types a GM should read as heavier threats at a glance.
- */
-export const ELITE_ADVERSARY_TYPES = new Set(['BRUISER', 'HORDE', 'LEADER', 'SOLO']);
-
 type AdversaryThreatTier = 'elite' | 'minion' | 'standard';
-
-let nextInstanceId = 0;
 
 @Component({
   selector: 'app-adversary-card',
@@ -48,56 +40,12 @@ export class AdversaryCard {
   readonly collapsibleFeatures = input<boolean>(false);
   /** Leaves out the name, type, tier and numbers, for a card that opens under a row showing them. */
   readonly detailsOnly = input<boolean>(false);
-  /**
-   * Whole-card collapse, distinct from `collapsibleFeatures` (which only folds the Features
-   * list). Used by the encounter builder's browse list and roster so a long list of cards reads
-   * as scannable rows -- default false keeps `features/reference` exactly as it renders today.
-   * Projected `card-actions` content is a sibling of the toggle, not inside it, so it stays
-   * reachable (Add / Remove / retier / nickname) whether the card is expanded or not.
-   */
-  readonly collapsible = input<boolean>(false);
-  /** Smaller name type step for narrow contexts (the roster grid), where the default 1.4rem
-   * display name can overflow the header and squeeze out the projected actions next to it. */
-  readonly compact = input<boolean>(false);
-  /**
-   * A per-instance retier target (encounter roster's "retier" control). When set and different
-   * from the printed tier, the Attack Modifier/Difficulty/Thresholds swap to the book's
-   * Improvised Statistics by Tier table and a "retiered from Tier N" marker appears.
-   */
-  readonly effectiveTier = input<number | undefined>(undefined);
-
   /** Exposed for the template; the copy itself lives in `daggerheart-card.model.ts` so this face
    * and the classic/beta `DaggerheartCard`/`EntityCard` faces never drift apart. */
   readonly restrictedTitle = RESTRICTED_CARD_TITLE;
 
   private readonly featuresExpanded = signal(false);
   private readonly descriptionExpanded = signal(false);
-  private readonly cardExpanded = signal(false);
-
-  /** True whenever the body should render: always when not `collapsible`, else user-toggled. */
-  readonly isExpanded = computed(() => !this.collapsible() || this.cardExpanded());
-
-  toggleCard(): void {
-    this.cardExpanded.update(v => !v);
-  }
-
-  /** Per rendered instance, not per adversary -- the roster can hold several instances of the
-   * same catalog adversary (three Giant Mosquitoes), which would collide on a shared DOM id. */
-  private readonly instanceId = `adversary-card-${nextInstanceId++}`;
-
-  get bodyId(): string {
-    return `${this.instanceId}-body`;
-  }
-
-  private readonly retieredStats = computed(() => {
-    const tier = this.effectiveTier();
-    return tier === undefined ? undefined : improvisedTierStats(tier);
-  });
-
-  readonly isRetiered = computed(() => {
-    const tier = this.effectiveTier();
-    return tier !== undefined && tier !== this.adversary().tier;
-  });
 
   get isFeaturesExpanded(): boolean {
     return this.featuresExpanded();
@@ -118,11 +66,7 @@ export class AdversaryCard {
   }
 
   get tierLabel(): string {
-    return `Tier ${this.effectiveTier() ?? this.adversary().tier}`;
-  }
-
-  get retieredFromLabel(): string {
-    return `Retiered from Tier ${this.adversary().tier}`;
+    return `Tier ${this.adversary().tier}`;
   }
 
   restrictedMessage(expansionName: string | undefined): string {
@@ -172,18 +116,6 @@ export class AdversaryCard {
     return this.adversary().adversaryType === 'SOLO';
   }
 
-  get effectiveDifficulty(): number | undefined {
-    return this.retieredStats()?.difficulty ?? this.adversary().difficulty;
-  }
-
-  get effectiveMajorThreshold(): number | undefined {
-    return this.retieredStats()?.majorThreshold ?? this.adversary().majorThreshold;
-  }
-
-  get effectiveSevereThreshold(): number | undefined {
-    return this.retieredStats()?.severeThreshold ?? this.adversary().severeThreshold;
-  }
-
   /**
    * `notation` is the backend's already-formatted printed damage line, and for every adversary
    * (verified against the Core Rulebook's own printed stat blocks -- e.g. Acid Burrower's
@@ -198,7 +130,7 @@ export class AdversaryCard {
   }
 
   get attackModifierLabel(): string {
-    const mod = this.retieredStats()?.attackModifier ?? this.adversary().attackModifier;
+    const mod = this.adversary().attackModifier;
     if (mod === undefined || mod === null) return '';
     return this.formatModifier(mod);
   }

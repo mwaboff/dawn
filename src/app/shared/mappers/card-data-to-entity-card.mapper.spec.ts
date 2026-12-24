@@ -70,6 +70,14 @@ describe('cardDataToEntityCard', () => {
     });
   });
 
+  it.each([['environment', ['Reaction', 'Costs a Fear']], ['class', ['Costs a Fear']]])(
+    'puts when a feature is used before its tags on a card of type %s', (cardType, tags) => {
+      const features = [{ name: 'Undertow', description: '', subtitle: 'Reaction', tags: ['Costs a Fear'] }];
+      const result = cardDataToEntityCard(buildCard({ cardType: cardType as CardData['cardType'], features }));
+
+      expect(result.features?.[0].tags).toEqual(tags);
+    });
+
   describe('subtitleSecondary -> meta', () => {
     it('maps subtitleSecondary to a single bare-label meta row', () => {
       const result = cardDataToEntityCard(buildCard({ subtitleSecondary: 'Tier 3' }));

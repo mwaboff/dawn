@@ -186,6 +186,14 @@ describe('mapAdversaryToAdversaryData', () => {
   });
 
   describe('restricted', () => {
+    it('says that a feature is not available, which the server sends without a name', () => {
+      const hidden = { id: 7, name: undefined!, restricted: true, expansionName: 'Another Book' };
+
+      expect(mapAdversaryToAdversaryData(buildAdversaryResponse({ features: [hidden] })).features).toEqual([
+        { id: 7, name: 'Content Not Available', description: expect.stringContaining('Another Book') },
+      ]);
+    });
+
     it('short-circuits to a locked AdversaryData without reading any other field', () => {
       const response = buildAdversaryResponse({
         id: 99,
