@@ -1,7 +1,5 @@
 :host {
-  position: relative;
   display: flex;
-  flex: 0 1 auto;
   align-items: stretch;
   min-width: 0;
   height: 44px;
@@ -47,6 +45,7 @@
 
 .chip__name {
   display: -webkit-box;
+  max-width: var(--chip-name-max, none);
   overflow: hidden;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
@@ -63,12 +62,3 @@
 
 .chip__tick:hover:not([aria-disabled='true']) { background: rgba(212, 160, 86, .12); }
 .chip__tick[aria-disabled='true'] { color: var(--color-parchment-a50); cursor: default; }
-
-/* Hangs below, so that the buttons stay where they are, and in reach, when it appears. */
-.chip__problem {
-  position: absolute;
-  z-index: 2;
-  top: calc(100% + 4px);
-  left: 0;
-  width: max-content;
-}

@@ -16,7 +16,11 @@
 .stage__panel {
   grid-area: 1 / 1;
   min-width: 0;
-  padding-block: .75rem;
+  /* Room for focus rings and for the fight's toolbar, which is a little wider than the rest. */
+  margin-inline: -4px;
+  padding: .75rem 4px;
+  /* The fight's toolbar pins at the very top, not below the padding. */
+  --run-view-sticky-top: -.75rem;
   overflow-y: auto;
   scrollbar-width: thin;
   scrollbar-color: var(--color-accent-a30) transparent;

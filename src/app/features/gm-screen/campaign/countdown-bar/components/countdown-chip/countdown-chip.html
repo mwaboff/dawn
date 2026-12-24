@@ -4,7 +4,7 @@
   class="chip__open"
   aria-haspopup="dialog"
   [title]="countdown().name"
-  [attr.aria-label]="countdown().name + ', ' + countdown().currentValue + ' left'"
+  [attr.aria-label]="countdown().name + ', ' + countdown().currentValue + ' left' + (isUnsaved() ? ', not saved' : '')"
   (click)="opened.emit(name)"
 >
   <b class="chip__value">{{ value() }}</b>
@@ -18,12 +18,3 @@
   [attr.aria-label]="'Tick ' + countdown().name + ' down by 1'"
   (click)="tick.emit()"
 >&minus;1</button>
-
-@if (failure(); as failure) {
-  <app-save-problem
-    class="chip__problem"
-    [message]="failure === 'delete' ? 'Not deleted.' : 'Not saved.'"
-    [retryLabel]="'Try again to ' + failure + ' ' + countdown().name"
-    (retry)="onRetry()"
-  />
-}

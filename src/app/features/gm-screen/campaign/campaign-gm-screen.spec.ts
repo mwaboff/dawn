@@ -230,7 +230,7 @@ describe('CampaignGmScreen', () => {
         expect(el.querySelector('.fear__value')?.textContent).toBe('4');
         expect(el.querySelector('.chip__value')?.textContent).toBe('4');
         expect(el.querySelector('[aria-label="Try again to save Fear"]')).toBeTruthy();
-        expect(el.querySelector('[aria-label="Try again to save Ritual"]')).toBeTruthy();
+        expect(el.querySelector('[aria-label="Try again. Ritual is not saved."]')).toBeTruthy();
       });
 
       it('goes on by itself once Fear is saved after all', async () => {

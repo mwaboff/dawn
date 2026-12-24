@@ -134,6 +134,18 @@ describe('EncounterBuilderPanel', () => {
     expect(component.encounters()).toHaveLength(1);
   });
 
+  it('tells the page when the fight on screen has ended', () => {
+    setUp();
+    flushList([encounter()], [run()]);
+    const fights = TestBed.inject(CampaignFights);
+    expect(fights.inProgress()).toHaveLength(1);
+
+    httpMock.expectOne(runUrl(42)).flush(run({ status: 'COMPLETED' }));
+    fixture.detectChanges();
+
+    expect(fights.inProgress()).toEqual([]);
+  });
+
   it('issues no requests when the campaign id is not yet known', () => {
     setUp(false);
     httpMock.expectNone(ENCOUNTERS_URL);

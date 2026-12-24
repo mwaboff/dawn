@@ -1,8 +1,12 @@
 /* So that the bar can stay in view while a small screen scrolls the whole page. */
 :host { display: contents; }
 
-/* Floats above the page, and must not take a place in its layout. */
-app-dice-roller { position: absolute; }
+/* Floats above the page, and must not take a place in its layout. The tray ends below the bar, so that
+   Fear stays in reach while rolling. */
+app-dice-roller {
+  --dice-tray-max-height: calc(100dvh - 14rem);
+  position: absolute;
+}
 
 .top__row,
 .top__bar {
@@ -48,6 +52,8 @@ app-dice-roller { position: absolute; }
   min-width: 0;
 }
 
+.top__messages app-save-problem { padding-block: .35rem; padding-right: var(--space-3); }
+
 .top__button {
   flex: none;
   display: inline-flex;
@@ -55,13 +61,24 @@ app-dice-roller { position: absolute; }
   gap: .35rem;
 }
 
+/* The lines about failed saves hang below it. */
 .top__bar {
-  gap: 1.5rem;
+  position: relative;
+  z-index: 2;
+  gap: 1.25rem;
   min-height: 64px;
   border-bottom: 1px solid var(--gm-border);
 }
 
+/* No room left for countdowns beside Fear. */
+@media (max-width: 1279px) {
+  .top__bar { flex-wrap: wrap; gap: .5rem 1.25rem; padding-block: .5rem; }
+  app-dice-roller { --dice-tray-max-height: calc(100dvh - 17rem); }
+  app-countdown-bar { flex-basis: 100%; justify-content: flex-start; }
+}
+
 @media (max-width: 1099px) {
+  app-dice-roller { --dice-tray-max-height: 90vh; }
   .top__row { flex-wrap: wrap; gap: .25rem 1rem; padding-block: .6rem .4rem; }
   .top__name { flex: 1 1 12rem; }
   .top__messages { order: 1; flex-basis: 100%; justify-content: flex-start; }
@@ -70,10 +87,5 @@ app-dice-roller { position: absolute; }
     position: sticky;
     z-index: 20;
     top: var(--nav-height);
-    flex-wrap: wrap;
-    gap: .5rem 1.5rem;
-    padding-block: .5rem;
   }
-
-  app-countdown-bar { flex-basis: 100%; justify-content: flex-start; }
 }

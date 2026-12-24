@@ -3,9 +3,8 @@
     #chip
     class="countdowns__chip"
     [countdown]="countdown"
-    [failure]="tracker.failures().get(countdown.id)"
+    [isUnsaved]="tracker.failures().has(countdown.id)"
     (tick)="change(countdown.id, -1)"
-    (retry)="tracker.retry(countdown.id)"
     (opened)="open({ kind: 'details', id: countdown.id, inList: false }, $event)"
   />
 }
@@ -15,9 +14,9 @@
     #more
     type="button"
     class="btn btn--secondary btn--sm countdowns__more"
-    [class.has-problem]="hiddenProblem()"
+    [class.has-problem]="hasHiddenFailure()"
     aria-haspopup="dialog"
-    [attr.aria-label]="count + ' more countdowns' + (hiddenProblem() ? ', not all saved' : '')"
+    [attr.aria-label]="count + ' more countdowns' + (hasHiddenFailure() ? ', not all saved' : '')"
     (click)="open({ kind: 'all' }, more)"
   >{{ count }} more</button>
 }
@@ -26,13 +25,8 @@
   {{ tracker.countdowns().length ? '+ Add' : 'Add countdown' }}
 </button>
 
-@if (tracker.loadFailed()) {
-  <app-save-problem
-    class="countdowns__problem"
-    [message]="tracker.countdowns().length ? 'The countdowns may be out of date.' : 'Couldn\'t load the countdowns.'"
-    retryLabel="Try again to load the countdowns"
-    (retry)="tracker.reload()"
-  />
+@if (problem(); as message) {
+  <app-save-problem class="countdowns__problem" [message]="message" [retryLabel]="'Try again. ' + message" (retry)="onRetry()" />
 }
 
 <p class="sr-only" aria-live="polite">{{ announcement() }}</p>
@@ -52,9 +46,8 @@
               <li>
                 <app-countdown-chip
                   [countdown]="countdown"
-                  [failure]="tracker.failures().get(countdown.id)"
+                  [isUnsaved]="tracker.failures().has(countdown.id)"
                   (tick)="change(countdown.id, -1)"
-                  (retry)="tracker.retry(countdown.id)"
                   (opened)="show({ kind: 'details', id: countdown.id, inList: true })"
                 />
               </li>

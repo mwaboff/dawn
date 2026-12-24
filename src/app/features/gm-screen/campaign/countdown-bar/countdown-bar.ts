@@ -39,7 +39,17 @@ export class CountdownBar {
   private readonly fitting = computed(() => chipsThatFit(this.width(), this.tracker.countdowns().length));
   readonly shown = computed(() => this.tracker.countdowns().slice(0, this.fitting()));
   readonly hidden = computed(() => this.tracker.countdowns().slice(this.fitting()));
-  readonly hiddenProblem = computed(() => this.hidden().some(({ id }) => this.tracker.failures().has(id)));
+  readonly hasHiddenFailure = computed(() => this.hidden().some(({ id }) => this.tracker.failures().has(id)));
+
+  private readonly failed = computed(() => this.tracker.countdowns().filter(({ id }) => this.tracker.failures().has(id)));
+  /** One line for all of them, because without a connection they fail together. */
+  readonly problem = computed(() => {
+    const [first, ...others] = this.failed();
+    if (others.length > 0) return `${others.length + 1} countdowns are not saved.`;
+    if (first) return `${first.name} is not ${this.tracker.failures().get(first.id)}d.`;
+    if (!this.tracker.loadFailed()) return '';
+    return this.tracker.countdowns().length > 0 ? 'The countdowns may be out of date.' : "Couldn't load the countdowns.";
+  });
 
   readonly window = signal<CountdownWindow | null>(null);
   /** The button the window belongs to. */
@@ -100,6 +110,17 @@ export class CountdownBar {
     this.tracker.change(id, by);
     const countdown = this.tracker.countdowns().find(each => each.id === id);
     this.announcement.set(countdown?.currentValue ? `${countdown.name}, ${countdown.currentValue} left` : '');
+  }
+
+  onRetry(): void {
+    const failed = this.failed();
+    if (failed.length === 0) {
+      this.tracker.reload();
+      return;
+    }
+    failed.forEach(({ id }) => this.tracker.retry(id));
+    // The button that was pressed goes away, and the focus with it.
+    this.focusCountdown(failed[0].id);
   }
 
   onFormDone(): void {

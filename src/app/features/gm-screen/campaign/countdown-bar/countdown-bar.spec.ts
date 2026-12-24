@@ -109,11 +109,35 @@ describe('CountdownBar', () => {
     await fixture.whenStable();
     expect(values()).toEqual(['4']);
 
-    await press(button('Try again to save Countdown 1'));
+    await press(button('Try again. Countdown 1 is not saved.'));
     const request = httpMock.expectOne(`${BASE_URL}/1/value`);
     expect(request.request.body).toEqual({ currentValue: 4 });
     request.flush(countdown(1, { currentValue: 4 }));
     expect(document.activeElement).toBe(element.querySelector('.chip__open'));
+  });
+
+  it('has one line for several that failed, and tries them all again', async () => {
+    await setUp(3);
+    for (const id of [1, 3]) {
+      button(`Tick Countdown ${id} down by 1`).click();
+      httpMock.expectOne(`${BASE_URL}/${id}/value`).flush('no', FAILED);
+    }
+    await fixture.whenStable();
+
+    await press(button('Try again. 2 countdowns are not saved.'));
+    for (const id of [1, 3]) httpMock.expectOne(`${BASE_URL}/${id}/value`).flush(countdown(id, { currentValue: 4 }));
+    await fixture.whenStable();
+    expect(element.querySelector('app-save-problem')).toBeNull();
+    expect(values()).toEqual(['4', '5', '4']);
+  });
+
+  it('says that a countdown could not be deleted', async () => {
+    await setUp(1);
+    TestBed.inject(CampaignCountdowns).remove(1);
+    httpMock.expectOne(`${BASE_URL}/1`).flush('no', FAILED);
+    await fixture.whenStable();
+
+    expect(button('Try again. Countdown 1 is not deleted.')).toBeTruthy();
   });
 
   it('says when the list could not be loaded, and loads it again', async () => {
@@ -123,7 +147,7 @@ describe('CountdownBar', () => {
     await fixture.whenStable();
     expect(element.querySelector('app-save-problem')?.textContent).toContain("Couldn't load the countdowns.");
 
-    await press(button('Try again to load the countdowns'));
+    await press(button("Try again. Couldn't load the countdowns."));
     httpMock.expectOne(LIST_URL).flush([countdown(1)]);
     await fixture.whenStable();
     expect(element.querySelector('app-save-problem')).toBeNull();

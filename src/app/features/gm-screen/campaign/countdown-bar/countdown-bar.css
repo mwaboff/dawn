@@ -1,5 +1,4 @@
 :host {
-  position: relative;
   display: flex;
   flex: 1 1 0;
   align-items: center;
@@ -14,13 +13,17 @@
   overflow-x: clip;
 }
 
-/* `chips-that-fit.ts` counts on 160px for a chip, and on the widths of the two buttons below. A long
-   name takes more when there is room left. */
-.countdowns__chip { max-width: 300px; }
+/* `chips-that-fit.ts` counts on 150px for a chip, and on the widths of the two buttons below. A short
+   name takes less, and a long one what is left. */
+.countdowns__chip {
+  --chip-name-max: 13.5rem;
+  flex: 1 1 150px;
+  max-width: max-content;
+}
 
 .countdowns__more {
   flex: none;
-  width: 88px;
+  width: 80px;
   min-height: 44px;
   padding-inline: 0;
   white-space: nowrap;
@@ -45,11 +48,13 @@
 
 .countdowns__add:hover { text-decoration: underline; text-underline-offset: 3px; }
 
+/* Hangs below the bar of the page, so that the chips stay where they are when it appears. */
 .countdowns__problem {
   position: absolute;
   z-index: 2;
   top: calc(100% + 4px);
-  right: 0;
+  right: var(--table-pad);
+  max-width: 21rem;
 }
 
 .countdowns__list {
@@ -69,4 +74,10 @@
   font: inherit;
   font-size: var(--text-sm);
   cursor: pointer;
+}
+
+/* No room beside the line about Fear. */
+@media (max-width: 767px) {
+  :host { flex-wrap: wrap; }
+  .countdowns__problem { position: static; flex: 0 1 auto; order: 1; }
 }

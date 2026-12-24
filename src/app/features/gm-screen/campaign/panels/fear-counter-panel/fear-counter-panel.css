@@ -1,17 +1,17 @@
 :host {
-  position: relative;
   display: flex;
   flex: none;
   align-items: center;
   gap: .65rem;
 }
 
-/* Hangs below the bar, so that the tokens stay where they are when it appears. */
+/* Hangs below the bar of the page, so that the tokens stay where they are when it appears, and beside
+   the tabs, so that they stay in reach. */
 .fear__problem {
   position: absolute;
   z-index: 2;
   top: calc(100% + 4px);
-  left: 0;
+  left: calc(var(--table-pad) + 22rem);
   width: max-content;
   max-width: calc(100vw - 2.5rem);
 }
@@ -84,6 +84,10 @@
 @keyframes fearSavePulse {
   0%, 100% { opacity: .35; }
   50% { opacity: 1; }
+}
+
+@media (max-width: 1099px) {
+  .fear__problem { left: var(--table-pad); }
 }
 
 /* The tokens get a line of their own, so that all twelve stay in one row. */

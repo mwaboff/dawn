@@ -1,5 +1,4 @@
 import { describe, it, expect } from 'vitest';
-import { Component } from '@angular/core';
 import { GmContentBlock, GmPanelDef } from '../models/gm-panel.model';
 import { matchesFilter, panelSearchText } from './panel-search.util';
 
@@ -14,9 +13,6 @@ function staticPanel(blocks: readonly GmContentBlock[], keywords?: readonly stri
     keywords,
   };
 }
-
-@Component({ selector: 'app-noop', template: '' })
-class Noop {}
 
 describe('panelSearchText', () => {
   it('flattens every block variant plus title and keywords', () => {
