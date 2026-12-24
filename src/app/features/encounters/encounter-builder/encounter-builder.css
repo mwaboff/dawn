@@ -100,6 +100,14 @@
   .builder__panes--fight .builder__fight { visibility: visible; transform: none; transition: transform .22s ease-out; }
 }
 
+/* A phone held sideways. What stands above the list would leave it no whole row, so the page scrolls
+   instead: two rows of the list fit the window once it has, over the budget bar. */
+@media (max-width: 1099px) and (max-height: 500px) {
+  :host(.page-fill) { min-height: 43rem; }
+  /* Above the column header of the list, which is sticky too. */
+  .builder__budget { position: sticky; bottom: 0; z-index: 4; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .builder__fight { transition: none; }
 }
