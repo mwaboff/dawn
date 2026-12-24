@@ -16,11 +16,10 @@
     </li>
   }
   @for (entry of fight().entries(); track entry.id) {
-    <li>
+    <li [class.is-kept]="fight().keptId() === entry.id">
       <app-run-roster-row
         [entry]="entry"
         [isOpen]="fight().openId() === entry.id"
-        [isKept]="fight().keptId() === entry.id"
         [readonly]="fight().isReadonly()"
         [notSaved]="fight().notSaved(entry)"
         (opened)="opened.emit(entry.id)"
