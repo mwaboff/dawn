@@ -1,0 +1,11 @@
+<div class="switch" role="group" aria-label="Show">
+  @for (option of lists; track option.pane) {
+    <button type="button" class="switch__button" [class.switch__button--beside]="option.pane === list()" [attr.aria-pressed]="pane() === option.pane" (click)="pane.set(option.pane)">
+      {{ option.label }}
+    </button>
+  }
+  <button type="button" class="switch__button switch__button--fight" [attr.aria-pressed]="pane() === 'fight'" (click)="pane.set('fight')">
+    This fight
+    <span class="switch__left" [class.switch__left--over]="pointsLeft() < 0">{{ left() }}</span>
+  </button>
+</div>

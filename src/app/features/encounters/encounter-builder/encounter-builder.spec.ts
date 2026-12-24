@@ -12,9 +12,11 @@ import { AdversaryService } from '../../../shared/services/adversary.service';
 import { EnvironmentService } from '../../../shared/services/environment.service';
 import { EncounterResponse } from '../../../shared/models/encounter-api.model';
 import { EnvironmentResponse } from '../../../shared/models/environment-api.model';
-import { AdversaryBrowser } from './components/adversary-browser/adversary-browser';
-import { BattlePointMeter } from './components/battle-point-meter/battle-point-meter';
+import { AdversaryData } from '../../../shared/components/adversary-card/adversary-card.model';
+import { Bestiary } from '../../../shared/components/bestiary/bestiary';
 import { ConfirmDialog } from '../../../shared/components/confirm-dialog/confirm-dialog';
+
+const scout: AdversaryData = { id: 5, name: 'Goblin Scout', tier: 1, adversaryType: 'STANDARD' };
 
 function buildEncounterResponse(overrides: Partial<EncounterResponse> = {}): EncounterResponse {
   return {
@@ -48,16 +50,8 @@ function setup(id: string | null): { fixture: ComponentFixture<EncounterBuilder>
       { provide: ActivatedRoute, useValue: { snapshot: { paramMap: convertToParamMap(id ? { id } : {}) } } },
     ],
   });
-  // AdversaryBrowser and EnvironmentPicker fetch on their own ngOnInit -- stub them so every
-  // detectChanges() in this file doesn't leave real, un-flushed HTTP requests behind. Their own
-  // specs already cover their fetch behaviour; this file only asserts they render with the right
-  // inputs, per .agents/rules/testing.md's "don't duplicate assertions with children".
-  vi.spyOn(TestBed.inject(AdversaryService), 'getAdversaries').mockReturnValue(
-    of({ adversaries: [], currentPage: 0, totalPages: 0, totalElements: 0 }),
-  );
-  vi.spyOn(TestBed.inject(EnvironmentService), 'getEnvironmentsPaginated').mockReturnValue(
-    of({ cards: [], currentPage: 0, totalPages: 0, totalElements: 0 }),
-  );
+  vi.spyOn(TestBed.inject(AdversaryService), 'getAllAdversaries').mockReturnValue(of([]));
+  vi.spyOn(TestBed.inject(EnvironmentService), 'getAllEnvironments').mockReturnValue(of([]));
   const fixture = TestBed.createComponent(EncounterBuilder);
   return {
     fixture,
@@ -77,6 +71,10 @@ function typeInto(fixture: ComponentFixture<EncounterBuilder>, selector: string,
   field.value = value;
   field.dispatchEvent(new Event('input'));
   fixture.detectChanges();
+}
+
+function pick(fixture: ComponentFixture<EncounterBuilder>, adversary: AdversaryData, count = 1): void {
+  fixture.debugElement.query(By.directive(Bestiary)).componentInstance.picked.emit({ adversary, count, points: 2 });
 }
 
 /** An edit-mode builder that has loaded `overrides`. */
@@ -100,16 +98,32 @@ describe('EncounterBuilder', () => {
       fixture.detectChanges();
 
       expect(spy).not.toHaveBeenCalled();
-      expect(component.roster()).toEqual([]);
+      expect(component.draft.rows()).toEqual([]);
       expect(component.encounterId()).toBeNull();
     });
 
-    it('disables Save while the name is blank', () => {
-      const { fixture } = setup(null);
+    it('saves nothing while nobody has touched it', () => {
+      const { fixture, component, encounterService } = setup(null);
+      fixture.detectChanges();
+      const create = vi.spyOn(encounterService, 'createEncounter');
+
+      component.onSave();
+
+      expect(create).not.toHaveBeenCalled();
+    });
+
+    it('saves a fight without a name as "New encounter", and shows that name', () => {
+      const { fixture, component, encounterService, router } = setup(null);
+      fixture.detectChanges();
+      vi.spyOn(router, 'navigate').mockResolvedValue(true);
+      const create = vi.spyOn(encounterService, 'createEncounter').mockReturnValue(of(buildEncounterResponse({ id: 42 })));
+
+      pick(fixture, scout);
+      component.onSave();
       fixture.detectChanges();
 
-      const saveBtn: HTMLButtonElement = fixture.nativeElement.querySelector('.builder__save button');
-      expect(saveBtn.disabled).toBe(true);
+      expect(create).toHaveBeenCalledWith(expect.objectContaining({ name: 'New encounter' }));
+      expect(fixture.nativeElement.querySelector('.builder__name-input').value).toBe('New encounter');
     });
 
     it('creates the encounter and navigates to its edit route on save', () => {
@@ -120,7 +134,7 @@ describe('EncounterBuilder', () => {
         .mockReturnValue(of(buildEncounterResponse({ id: 42 })));
       const navigateSpy = vi.spyOn(router, 'navigate');
 
-      component.name.set('Goblin Ambush');
+      component.draft.name.set('Goblin Ambush');
       component.onSave();
 
       expect(createSpy).toHaveBeenCalled();
@@ -132,51 +146,23 @@ describe('EncounterBuilder', () => {
       fixture.detectChanges();
       vi.spyOn(encounterService, 'createEncounter').mockReturnValue(throwError(() => new Error('boom')));
 
-      component.name.set('Goblin Ambush');
+      component.draft.name.set('Goblin Ambush');
       component.onSave();
 
       expect(component.saveStatus()).toBe('failed');
       expect(component.saving()).toBe(false);
     });
 
-    it('adds an adversary to the roster', () => {
+    it('puts what is picked in the bestiary in the fight, and tells the bestiary', () => {
       const { fixture, component } = setup(null);
       fixture.detectChanges();
 
-      component.onAddAdversary({ id: 5, name: 'Goblin Scout', tier: 1, adversaryType: 'MINION' });
-
-      expect(component.roster()).toHaveLength(1);
-      expect(component.roster()[0].adversaryId).toBe(5);
-    });
-
-    it('removes an adversary and recomputes displayOrder', () => {
-      const { fixture, component } = setup(null);
-      fixture.detectChanges();
-      component.onAddAdversary({ id: 5, name: 'A', tier: 1, adversaryType: 'MINION' });
-      component.onAddAdversary({ id: 6, name: 'B', tier: 1, adversaryType: 'MINION' });
-      const [first] = component.roster();
-
-      component.onRemoveInstance(first.localId);
-
-      expect(component.roster()).toHaveLength(1);
-      expect(component.roster()[0].displayOrder).toBe(0);
-    });
-
-    it('passes the roster and party size through to the battle point meter', () => {
-      const { fixture, component } = setup(null);
-      fixture.detectChanges();
-      component.onAddAdversary({ id: 5, name: 'A', tier: 1, adversaryType: 'MINION' });
+      pick(fixture, scout);
+      pick(fixture, scout);
       fixture.detectChanges();
 
-      const meter = fixture.debugElement.query(sel => sel.componentInstance instanceof BattlePointMeter).componentInstance as BattlePointMeter;
-      expect(meter.instances()).toHaveLength(1);
-      expect(meter.partySize()).toBe(component.partySize());
-    });
-
-    it('renders the adversary browser', () => {
-      const { fixture } = setup(null);
-      fixture.detectChanges();
-      expect(fixture.debugElement.query(sel => sel.componentInstance instanceof AdversaryBrowser)).toBeTruthy();
+      expect(component.draft.rows()[0].copies).toHaveLength(2);
+      expect(fixture.debugElement.query(By.directive(Bestiary)).componentInstance.inFight()).toEqual(new Map([[5, 2]]));
     });
   });
 
@@ -187,8 +173,8 @@ describe('EncounterBuilder', () => {
 
       fixture.detectChanges();
 
-      expect(component.name()).toBe('Loaded Fight');
-      expect(component.partySize()).toBe(5);
+      expect(component.draft.name()).toBe('Loaded Fight');
+      expect(component.draft.partySize()).toBe(5);
       expect(component.loading()).toBe(false);
     });
 
@@ -199,6 +185,20 @@ describe('EncounterBuilder', () => {
       fixture.detectChanges();
 
       expect(component.loadError()).toBe(true);
+    });
+
+    it('can load again after a failure', () => {
+      const { fixture, component, encounterService } = setup('7');
+      vi.spyOn(encounterService, 'getEncounter')
+        .mockReturnValueOnce(throwError(() => new Error('boom')))
+        .mockReturnValueOnce(of(buildEncounterResponse({ id: 7 })));
+      fixture.detectChanges();
+
+      fixture.nativeElement.querySelector('app-save-problem button').click();
+      fixture.detectChanges();
+
+      expect(component.loadError()).toBe(false);
+      expect(component.draft.name()).toBe('Goblin Ambush');
     });
 
     it('updates in place and shows a saved confirmation instead of navigating', () => {
@@ -232,9 +232,9 @@ describe('EncounterBuilder', () => {
 
     it.each([
       ['the name', '.builder__name-input'],
-      ['the notes', '.builder__description-input'],
+      ['the notes', '#encounter-notes'],
     ])('turns into Unsaved changes while %s is being typed', (_field, selector) => {
-      const { fixture } = setupLoaded();
+      const { fixture } = setupLoaded({ description: 'Fog' });
 
       typeInto(fixture, selector, 'Ambush at the ford');
 
@@ -244,7 +244,7 @@ describe('EncounterBuilder', () => {
     it('turns into Unsaved changes when the roster changes', () => {
       const { fixture, component } = setupLoaded();
 
-      component.onAddAdversary({ id: 5, name: 'Goblin Scout', tier: 1, adversaryType: 'MINION' });
+      component.draft.add(scout, 1);
 
       expect(statusText(fixture)).toBe('Unsaved changes');
     });
@@ -258,15 +258,6 @@ describe('EncounterBuilder', () => {
       expect(statusText(fixture)).toBe('Saved');
     });
 
-    it('enables Save as soon as a name is typed, without the field losing focus', () => {
-      const { fixture } = setup(null);
-      fixture.detectChanges();
-
-      typeInto(fixture, '.builder__name-input', 'Ambush');
-
-      expect(fixture.nativeElement.querySelector('.builder__save button').disabled).toBe(false);
-    });
-
     it('keeps an edit made while a save is on its way, and still calls it unsaved', () => {
       const { fixture, component, encounterService } = setupLoaded();
       const answer = new Subject<EncounterResponse>();
@@ -277,41 +268,51 @@ describe('EncounterBuilder', () => {
       typeInto(fixture, '.builder__name-input', 'Second');
       answer.next(buildEncounterResponse({ id: 7, name: 'First' }));
 
-      expect(component.name()).toBe('Second');
+      expect(component.draft.name()).toBe('Second');
       expect(statusText(fixture)).toBe('Unsaved changes');
     });
 
     it('says a save failed and keeps what was on screen', () => {
-      const { fixture, component, encounterService } = setupLoaded();
+      const { fixture, component, encounterService } = setupLoaded({ description: 'Fog' });
       vi.spyOn(encounterService, 'updateEncounter').mockReturnValue(throwError(() => new Error('boom')));
-      typeInto(fixture, '.builder__description-input', 'Rain');
+      typeInto(fixture, '#encounter-notes', 'Rain');
 
       component.onSave();
 
-      expect(statusText(fixture)).toBe("Couldn't save. Your changes are still here.");
-      expect(component.description()).toBe('Rain');
+      fixture.detectChanges();
+      expect(fixture.nativeElement.querySelector('app-save-problem').textContent).toContain("Couldn't save. Your changes are still here.");
+      expect(component.draft.description()).toBe('Rain');
       expect(component.hasUnsavedChanges()).toBe(true);
     });
 
     it('replaces the failure message with Unsaved changes on the next edit', () => {
-      const { fixture, component, encounterService } = setupLoaded();
+      const { fixture, component, encounterService } = setupLoaded({ description: 'Fog' });
       vi.spyOn(encounterService, 'updateEncounter').mockReturnValue(throwError(() => new Error('boom')));
-      typeInto(fixture, '.builder__description-input', 'Rain');
+      typeInto(fixture, '#encounter-notes', 'Rain');
       component.onSave();
 
-      typeInto(fixture, '.builder__description-input', 'Rain and fog');
+      typeInto(fixture, '#encounter-notes', 'Rain and fog');
 
       expect(statusText(fixture)).toBe('Unsaved changes');
     });
 
-    it('keeps both of two adjustments ticked before the screen redraws', () => {
-      const { fixture, component } = setupLoaded();
-      const boxes: NodeListOf<HTMLInputElement> = fixture.nativeElement.querySelectorAll('.meter__adjustment input');
+    it('saves again from the message, and keeps rows that were taken out until it works', () => {
+      const { fixture, component, encounterService } = setupLoaded();
+      component.draft.add(scout, 2);
+      component.draft.step(scout.id, -1);
+      component.draft.step(scout.id, -1);
+      component.draft.description.set('Rain');
+      vi.spyOn(encounterService, 'updateEncounter')
+        .mockReturnValueOnce(throwError(() => new Error('boom')))
+        .mockReturnValueOnce(of(buildEncounterResponse({ id: 7 })));
+      component.onSave();
+      fixture.detectChanges();
+      expect(component.draft.rows()).toHaveLength(1);
 
-      boxes[2].click();
-      boxes[3].click();
+      fixture.nativeElement.querySelector('app-save-problem button').click();
 
-      expect(component.adjustments()).toMatchObject({ bonusDamage: true, lowerTier: true });
+      expect(component.draft.rows()).toHaveLength(0);
+      expect(statusText(fixture)).toBe('Saved');
     });
   });
 
@@ -325,8 +326,8 @@ describe('EncounterBuilder', () => {
       const { component, encounterService } = setupLoaded({ environmentId: 9, environment, description: 'Old notes' });
       const update = vi.spyOn(encounterService, 'updateEncounter').mockReturnValue(of(buildEncounterResponse({ id: 7 })));
 
-      component.onEnvironmentSelected(undefined);
-      component.description.set('');
+      component.draft.setEnvironment(undefined);
+      component.draft.description.set('');
       component.onSave();
 
       expect(update).toHaveBeenCalledWith(7, expect.objectContaining({ description: '', clearEnvironment: true }));
@@ -360,6 +361,8 @@ describe('EncounterBuilder', () => {
       vi.spyOn(context.encounterService, 'createEncounter').mockReturnValue(answer);
       const navigate = vi.spyOn(context.router, 'navigate').mockResolvedValue(true);
       typeInto(context.fixture, '.builder__name-input', 'Ambush');
+      context.fixture.nativeElement.querySelector('.fight__add-notes').click();
+      context.fixture.detectChanges();
       context.component.onSave();
       const succeed = () => answer.next(buildEncounterResponse({ id: 42 }));
       return { ...context, navigate, succeed };
@@ -369,7 +372,7 @@ describe('EncounterBuilder', () => {
       const { fixture, component, encounterService, navigate, succeed } = savingNewEncounter();
       vi.spyOn(encounterService, 'updateEncounter').mockReturnValue(of(buildEncounterResponse({ id: 42 })));
 
-      typeInto(fixture, '.builder__description-input', 'Typed during the save');
+      typeInto(fixture, '#encounter-notes', 'Typed during the save');
       succeed();
 
       expect(navigate).not.toHaveBeenCalled();
@@ -407,7 +410,7 @@ describe('EncounterBuilder', () => {
     const { fixture, component, encounterService } = setup(null);
     fixture.detectChanges();
     const create = vi.spyOn(encounterService, 'createEncounter').mockReturnValue(new Subject<EncounterResponse>());
-    component.name.set('Ambush');
+    component.draft.name.set('Ambush');
 
     component.onSave();
     component.onSave();
@@ -430,9 +433,9 @@ describe('EncounterBuilder', () => {
     });
 
     it('warns before the tab closes with unsaved changes', () => {
-      const { fixture } = setupLoaded();
+      const { fixture } = setupLoaded({ description: 'Fog' });
 
-      typeInto(fixture, '.builder__description-input', 'Rain');
+      typeInto(fixture, '#encounter-notes', 'Rain');
 
       expect(unload()).toBe(true);
     });
@@ -441,8 +444,8 @@ describe('EncounterBuilder', () => {
       ['confirmed', true],
       ['cancelled', false],
     ] as const)('asks before navigating away, and answers when the question is %s', async (output, leave) => {
-      const { fixture, component } = setupLoaded();
-      typeInto(fixture, '.builder__description-input', 'Rain');
+      const { fixture, component } = setupLoaded({ description: 'Fog' });
+      typeInto(fixture, '#encounter-notes', 'Rain');
 
       const answer = component.canLeave();
       fixture.detectChanges();
@@ -454,144 +457,32 @@ describe('EncounterBuilder', () => {
     });
   });
 
-  describe('Section collapse', () => {
-    it('does not render a collapse toggle for Battle Points -- it stays visible as the centrepiece', () => {
+  describe('panes', () => {
+    const hidden = (fixture: ComponentFixture<EncounterBuilder>) => {
+      fixture.detectChanges();
+      return [...fixture.nativeElement.querySelectorAll('.builder__list--hidden')].map(list => list.tagName.toLowerCase());
+    };
+
+    it('keeps the bestiary, with its search, while the environments show', () => {
       const { fixture } = setup(null);
       fixture.detectChanges();
+      const bestiary = fixture.debugElement.query(By.directive(Bestiary)).componentInstance;
 
-      const battlePoints = fixture.nativeElement.querySelector('section[aria-label="Battle Points"]');
-      expect(battlePoints.querySelector('.expandable-card__header')).toBeFalsy();
+      fixture.nativeElement.querySelector('[aria-label="Choose an environment"]').click();
+
+      expect(hidden(fixture)).toEqual(['app-bestiary']);
+      expect(fixture.debugElement.query(By.directive(Bestiary)).componentInstance).toBe(bestiary);
     });
 
-    it('starts with the Roster and Add Adversaries sections expanded', () => {
-      const { fixture } = setup(null);
-      fixture.detectChanges();
-
-      expect(fixture.nativeElement.querySelector('#builder-roster-body')).toBeTruthy();
-      expect(fixture.nativeElement.querySelector('#builder-adversaries-body')).toBeTruthy();
-    });
-
-    it('starts with the Environment section collapsed', () => {
-      const { fixture } = setup(null);
-      fixture.detectChanges();
-
-      const toggle: HTMLButtonElement = fixture.nativeElement.querySelector('[aria-controls="builder-environment-body"]');
-      expect(toggle.getAttribute('aria-expanded')).toBe('false');
-      expect(fixture.nativeElement.querySelector('#builder-environment-body')).toBeFalsy();
-    });
-
-    // EnvironmentPicker is content projected into CollapsibleSection, and Angular creates
-    // projected component instances (and fires their ngOnInit) as part of *this* component's own
-    // view -- CollapsibleSection's `@if` around `<ng-content>` only gates DOM insertion, not
-    // instantiation. So collapsing the section by default does not defer the fetch; it still
-    // fires on load exactly as it did before Environment defaulted to collapsed. Asserted here so
-    // this is documented rather than silently assumed.
-    it('still fetches environments on load even though the section starts collapsed', () => {
-      const { fixture } = setup(null);
-      const fetchSpy = vi.spyOn(TestBed.inject(EnvironmentService), 'getEnvironmentsPaginated');
-
-      fixture.detectChanges();
-
-      expect(fetchSpy).toHaveBeenCalled();
-    });
-
-    it('expands the Environment section on toggle, revealing the picker', () => {
-      const { fixture } = setup(null);
-      fixture.detectChanges();
-
-      const toggle: HTMLButtonElement = fixture.nativeElement.querySelector('[aria-controls="builder-environment-body"]');
-      toggle.click();
-      fixture.detectChanges();
-
-      expect(toggle.getAttribute('aria-expanded')).toBe('true');
-      expect(fixture.nativeElement.querySelector('#builder-environment-body')).toBeTruthy();
-    });
-
-    it('collapses the Roster section on toggle click, flipping aria-expanded and hiding its body', () => {
-      const { fixture } = setup(null);
-      fixture.detectChanges();
-
-      const toggle: HTMLButtonElement = fixture.nativeElement.querySelector('[aria-controls="builder-roster-body"]');
-      expect(toggle.getAttribute('aria-expanded')).toBe('true');
-
-      toggle.click();
-      fixture.detectChanges();
-
-      expect(toggle.getAttribute('aria-expanded')).toBe('false');
-      expect(fixture.nativeElement.querySelector('#builder-roster-body')).toBeFalsy();
-    });
-
-    it('expands a collapsed section again on a second click', () => {
-      const { fixture } = setup(null);
-      fixture.detectChanges();
-      const toggle: HTMLButtonElement = fixture.nativeElement.querySelector('[aria-controls="builder-adversaries-body"]');
-      toggle.click();
-      fixture.detectChanges();
-
-      toggle.click();
-      fixture.detectChanges();
-
-      expect(toggle.getAttribute('aria-expanded')).toBe('true');
-      expect(fixture.nativeElement.querySelector('#builder-adversaries-body')).toBeTruthy();
-    });
-
-    it('collapses sections independently of one another', () => {
+    it('goes back from the fight to the list that was there', () => {
       const { fixture, component } = setup(null);
-      fixture.detectChanges();
+      component.pane.set('environments');
+      expect(hidden(fixture)).toEqual(['app-bestiary']);
 
-      component.sections.toggle('roster');
-      fixture.detectChanges();
+      component.pane.set('fight');
 
-      expect(fixture.nativeElement.querySelector('#builder-roster-body')).toBeFalsy();
-      expect(fixture.nativeElement.querySelector('#builder-environment-body')).toBeFalsy();
-      expect(fixture.nativeElement.querySelector('#builder-adversaries-body')).toBeTruthy();
-    });
-  });
-
-  describe('Add-to-roster feedback', () => {
-    beforeEach(() => {
-      vi.useFakeTimers();
-    });
-
-    afterEach(() => {
-      vi.useRealTimers();
-    });
-
-    it('announces the addition by name and destination', () => {
-      const { fixture, component } = setup(null);
-      fixture.detectChanges();
-
-      component.onAddAdversary({ id: 5, name: 'Goblin Scout', tier: 1, adversaryType: 'MINION' });
-      vi.advanceTimersByTime(50);
-      fixture.detectChanges();
-
-      expect(component.addAnnouncement()).toBe('Goblin Scout added to roster');
-      const liveRegion = fixture.nativeElement.querySelector('[aria-live="polite"]');
-      expect(liveRegion.textContent.trim()).toBe('Goblin Scout added to roster');
-    });
-
-    it('marks the new instance as just-added, then clears it after the feedback window', () => {
-      const { fixture, component } = setup(null);
-      fixture.detectChanges();
-
-      component.onAddAdversary({ id: 5, name: 'Goblin Scout', tier: 1, adversaryType: 'MINION' });
-      const [instance] = component.roster();
-      expect(component.justAddedInstanceId()).toBe(instance.localId);
-
-      vi.advanceTimersByTime(1200);
-
-      expect(component.justAddedInstanceId()).toBeNull();
-    });
-
-    it('re-expands the Roster section if it was minimized when an adversary is added', () => {
-      const { fixture, component } = setup(null);
-      fixture.detectChanges();
-      component.sections.toggle('roster');
-      expect(component.sections.isCollapsed('roster')).toBe(true);
-
-      component.onAddAdversary({ id: 5, name: 'Goblin Scout', tier: 1, adversaryType: 'MINION' });
-
-      expect(component.sections.isCollapsed('roster')).toBe(false);
+      expect(hidden(fixture)).toEqual(['app-bestiary']);
+      expect(component.list()).toBe('environments');
     });
   });
 });

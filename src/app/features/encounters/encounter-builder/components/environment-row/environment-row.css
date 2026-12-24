@@ -1,0 +1,19 @@
+:host { display: block; }
+
+.row { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-5); align-items: center; padding: var(--space-3); }
+.row:hover,
+.row:focus-within { background: color-mix(in srgb, var(--color-accent) 7%, transparent); }
+
+.row__name { padding: 0; border: 0; background: none; color: inherit; font-family: var(--font-display); font-size: var(--text-base); font-weight: 600; line-height: 1.25; text-align: left; overflow-wrap: anywhere; cursor: pointer; }
+/* The whole line opens the stat block, except where the button lies on top. */
+.row__name::after { content: ''; position: absolute; inset: 0; }
+.row__name:focus-visible { outline: none; }
+.row__name:focus-visible::after { outline: 2px solid var(--color-focus-ring); outline-offset: -2px; }
+
+.row__facts { margin: 0; font-size: var(--text-sm); line-height: 1.5; color: var(--color-parchment-a70); font-variant-numeric: lining-nums; }
+.row__chosen { margin-left: var(--space-3); color: var(--color-accent-bright); }
+
+.row__use { position: relative; min-width: 5rem; min-height: 2.5rem; }
+@media (pointer: coarse) { .row__use { min-height: 2.75rem; } }
+
+.row__block { max-width: var(--card-wide-max); padding: 0 var(--space-3) var(--space-6); }

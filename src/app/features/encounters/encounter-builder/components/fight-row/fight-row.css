@@ -1,0 +1,44 @@
+:host { display: block; border-bottom: 1px solid color-mix(in srgb, var(--color-accent) 15%, transparent); }
+
+.row {
+  display: grid;
+  grid-template-columns: 1.5rem minmax(0, 1fr) auto;
+  gap: var(--space-3) var(--space-4);
+  align-items: center;
+  min-height: 3.5rem;
+  padding-block: var(--space-2);
+}
+
+.row__points { text-align: center; font-size: var(--text-md); font-weight: 600; font-variant-numeric: lining-nums; color: var(--color-accent-bright); }
+.row__points--elite { color: var(--color-elite); }
+
+.row__name { font-family: var(--font-display); font-size: .9375rem; font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; }
+.row__name--button { padding: 0; border: 0; background: none; color: inherit; text-align: left; cursor: pointer; }
+.row__name--button:hover { color: var(--color-accent-bright); }
+.row__arrow { display: inline-block; margin-left: var(--space-2); font-family: var(--font-body); color: var(--color-accent); transition: transform .15s ease; }
+.row__arrow--open { transform: rotate(90deg); }
+
+.row__facts,
+.row__removal { margin: 0; font-size: .8125rem; line-height: 1.4; color: var(--color-parchment-a70); overflow-wrap: anywhere; font-variant-numeric: lining-nums; }
+
+.row--gone .row__name,
+.row--gone .row__points { color: var(--color-parchment-a65); }
+.row--gone .row__name { text-decoration: line-through; }
+
+.row__undo { min-height: 2.25rem; }
+.row__undo-link { padding: 0 var(--space-2); border: 0; background: none; color: var(--color-accent-bright); font: inherit; text-decoration: underline; text-underline-offset: .2em; cursor: pointer; }
+
+/* As wide as the points column, so the boxes line up with the name above. */
+.copies { margin: 0; padding: 0 0 var(--space-4) calc(1.5rem + var(--space-4)); list-style: none; }
+.copies__item { display: flex; gap: var(--space-2); margin-top: var(--space-2); }
+.copies__name { flex: 1; width: 0; min-width: 0; height: 2.25rem; padding-block: 0; font-size: var(--text-sm); }
+.copies__tier { flex: none; height: 2.25rem; padding-block: 0; }
+.copies__remove { flex: none; width: 2.25rem; border: 0; background: none; color: var(--color-parchment-a70); font-size: var(--text-md); cursor: pointer; }
+.copies__remove:hover { color: var(--color-error-text-on-dark); }
+
+@media (pointer: coarse) {
+  .row__name--button { min-height: 2.75rem; }
+  .row__undo, .copies__name, .copies__tier { height: 2.75rem; }
+  .copies__remove { width: 2.75rem; }
+  .row__undo-link { padding: var(--space-3); }
+}

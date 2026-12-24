@@ -1,34 +1,32 @@
 import { mapAdversaryToAdversaryData } from '../../../shared/mappers/adversary.mapper';
 import { mapEnvironmentToCardData } from '../../../shared/mappers/environment.mapper';
-import { CardData } from '../../../shared/components/daggerheart-card/daggerheart-card.model';
-import {
-  CreateEncounterRequest,
-  EncounterAdjustmentFlags,
-  EncounterResponse,
-} from '../../../shared/models/encounter-api.model';
-import { BattlePointAdjustments } from '../../../shared/utils/battle-points.utils';
-import { EncounterRosterInstance } from './models/encounter-roster-instance.model';
+import { CardData, RESTRICTED_CARD_TITLE } from '../../../shared/components/daggerheart-card/daggerheart-card.model';
+import { CreateEncounterRequest, EncounterResponse } from '../../../shared/models/encounter-api.model';
+import { BattleBudget, ChosenAdjustments } from '../../../shared/utils/battle-points.utils';
+import { inFight } from './fight-roster.utils';
+import { FightCopy } from './fight.model';
 
-/** Bridges the meter's short-form calculator keys onto the API's `adjustmentX` boolean fields. */
-export function toApiAdjustments(local: BattlePointAdjustments): EncounterAdjustmentFlags {
+export function toChosenAdjustments(response: EncounterResponse): ChosenAdjustments {
   return {
-    adjustmentEasier: !!local.easier,
-    adjustmentTwoPlusSolos: !!local.twoPlusSolos,
-    adjustmentBonusDamage: !!local.bonusDamage,
-    adjustmentLowerTier: !!local.lowerTier,
-    adjustmentNoElites: !!local.noElites,
-    adjustmentHarder: !!local.harder,
+    easier: response.adjustmentEasier,
+    harder: response.adjustmentHarder,
+    bonusDamage: response.adjustmentBonusDamage,
+    lowerTier: response.adjustmentLowerTier,
   };
 }
 
-export function fromApiAdjustments(response: EncounterResponse): BattlePointAdjustments {
+/** The server's own numbers for the encounter as it is saved. */
+export function toSavedBudget(response: EncounterResponse): BattleBudget {
+  const { spentBattlePoints: spent, suggestedBattlePoints: suggested } = response;
   return {
-    easier: response.adjustmentEasier,
-    twoPlusSolos: response.adjustmentTwoPlusSolos,
-    bonusDamage: response.adjustmentBonusDamage,
-    lowerTier: response.adjustmentLowerTier,
-    noElites: response.adjustmentNoElites,
-    harder: response.adjustmentHarder,
+    spent,
+    suggested,
+    left: suggested - spent,
+    adjustments: {
+      ...toChosenAdjustments(response),
+      twoPlusSolos: response.adjustmentTwoPlusSolos,
+      noElites: response.adjustmentNoElites,
+    },
   };
 }
 
@@ -36,9 +34,9 @@ export interface EncounterBuilderFormState {
   name: string;
   description: string;
   partySize: number;
-  adjustments: BattlePointAdjustments;
+  adjustments: ChosenAdjustments;
   environmentId: number | undefined;
-  roster: EncounterRosterInstance[];
+  roster: readonly FightCopy[];
 }
 
 export function buildEncounterPayload(state: EncounterBuilderFormState): CreateEncounterRequest {
@@ -48,41 +46,34 @@ export function buildEncounterPayload(state: EncounterBuilderFormState): CreateE
     description: state.description.trim(),
     environmentId: state.environmentId,
     partySize: state.partySize,
-    ...toApiAdjustments(state.adjustments),
-    adversaries: state.roster.map(i => ({
-      adversaryId: i.adversaryId,
-      label: i.label,
-      tierOverride: i.tierOverride,
-    })),
+    // The server works out the other two adjustments from the roster.
+    adjustmentEasier: !!state.adjustments.easier,
+    adjustmentHarder: !!state.adjustments.harder,
+    adjustmentBonusDamage: !!state.adjustments.bonusDamage,
+    adjustmentLowerTier: !!state.adjustments.lowerTier,
+    adversaries: inFight(state.roster).map(({ adversaryId, label, tierOverride }) => ({ adversaryId, label, tierOverride })),
   };
 }
 
-/** The loaded encounter's environment, for display in the roster. Needs `?expand=environment`. */
+/** The loaded encounter's environment. Needs `?expand=environment`. */
 export function mapResponseToEnvironmentCard(response: EncounterResponse): CardData | undefined {
   return response.environment ? mapEnvironmentToCardData(response.environment) : undefined;
 }
 
 /**
- * The loaded encounter's roster. Needs `?expand=adversaryDetails`: an instance without adversary
- * data is dropped rather than rendered broken.
+ * The loaded encounter's roster, in its saved order. Needs `?expand=adversaryDetails`. An entry without
+ * adversary data is kept like one the user may not see: leaving it out would delete it on the next save.
  */
-export function mapResponseToRosterInstances(response: EncounterResponse): EncounterRosterInstance[] {
-  const sorted = response.adversaries.slice().sort((a, b) => a.displayOrder - b.displayOrder);
-  const instances: EncounterRosterInstance[] = [];
-
-  sorted.forEach(entry => {
-    if (!entry.adversary) return;
-    const adversary = mapAdversaryToAdversaryData(entry.adversary);
-
-    instances.push({
-      localId: String(entry.id),
-      adversaryId: entry.adversaryId,
-      adversary,
-      ...(entry.label !== undefined ? { label: entry.label } : {}),
-      ...(entry.tierOverride !== undefined ? { tierOverride: entry.tierOverride } : {}),
-      displayOrder: entry.displayOrder,
-    });
-  });
-
-  return instances;
+export function mapResponseToRoster(response: EncounterResponse): FightCopy[] {
+  return [...response.adversaries]
+    .sort((a, b) => a.displayOrder - b.displayOrder)
+    .map(({ id, adversaryId, adversary, label, tierOverride }) => ({
+      localId: String(id),
+      adversaryId,
+      adversary: adversary
+        ? mapAdversaryToAdversaryData(adversary)
+        : { id: adversaryId, name: RESTRICTED_CARD_TITLE, restricted: true },
+      ...(label !== undefined && { label }),
+      ...(tierOverride !== undefined && { tierOverride }),
+    }));
 }

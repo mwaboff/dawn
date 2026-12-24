@@ -1,0 +1,16 @@
+<!-- `aria-disabled` rather than `disabled`, so that the last step doesn't drop focus from the button. -->
+<button
+  type="button"
+  class="btn btn--secondary stepper__button"
+  [attr.aria-label]="lessLabel()"
+  [attr.aria-disabled]="!canLess()"
+  (click)="canLess() && less.emit()"
+>&minus;</button>
+<span class="stepper__value">{{ value() }}</span>
+<button
+  type="button"
+  class="btn btn--secondary stepper__button"
+  [attr.aria-label]="moreLabel()"
+  [attr.aria-disabled]="!canMore()"
+  (click)="canMore() && more.emit()"
+>+</button>

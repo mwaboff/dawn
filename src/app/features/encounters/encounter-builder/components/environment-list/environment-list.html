@@ -1,0 +1,58 @@
+<div class="environments__filters">
+  <input
+    type="search"
+    class="form-input environments__search"
+    autocomplete="off"
+    aria-label="Search environments by name, type, feature or description"
+    placeholder="Search names, features, types"
+    [value]="search()"
+    (input)="onSearchInput($event)"
+  />
+  <div class="environments__tiers" role="group" aria-label="Tier">
+    <span class="environments__title" aria-hidden="true">Tier</span>
+    @for (tier of tierOptions; track tier) {
+      <button
+        type="button"
+        class="environments__tier"
+        [attr.aria-label]="'Tier ' + tier"
+        [attr.aria-pressed]="tiers().includes(tier)"
+        (click)="toggleTier(tier)"
+      >{{ tier }}</button>
+    }
+  </div>
+</div>
+
+<div class="environments__summary">
+  <p #summaryText role="status" tabindex="-1">{{ summary() }}</p>
+  @if (hasFilters()) {
+    <button type="button" class="environments__clear" (click)="clearFilters()">Clear filters</button>
+  }
+</div>
+
+@if (environments.error()) {
+  <app-save-problem
+    message="Couldn't load the environments."
+    retryLabel="Try again to load the environments"
+    (retry)="retry()"
+  />
+} @else if (environments.hasValue()) {
+  <div class="environments__scroller">
+    <ul class="environments__rows" role="list" aria-label="Environments">
+      @for (card of visible(); track card.id) {
+        <li class="environments__row">
+          <app-environment-row
+            [card]="card"
+            [open]="openId() === card.id"
+            [chosen]="chosenId() === card.id"
+            (toggled)="toggleRow(card.id)"
+            (picked)="chosen.emit(chosenId() === card.id ? undefined : card)"
+          />
+        </li>
+      } @empty {
+        <li class="environments__empty">
+          {{ hasFilters() ? 'No environment matches. Try fewer words or another tier.' : 'There are no environments here yet.' }}
+        </li>
+      }
+    </ul>
+  </div>
+}

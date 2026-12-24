@@ -1,0 +1,201 @@
+import { AdversaryData } from '../../../shared/components/adversary-card/adversary-card.model';
+import { AdversaryApiResponse } from '../../../shared/models/adversary-api.model';
+import { EncounterResponse } from '../../../shared/models/encounter-api.model';
+import { EncounterDraft } from './encounter-draft';
+
+const ogre: AdversaryData = { id: 1, name: 'Cave Ogre', tier: 1, adversaryType: 'SOLO' };
+const guard: AdversaryData = { id: 2, name: 'Bladed Guard', tier: 1, adversaryType: 'STANDARD' };
+const rat: AdversaryData = { id: 3, name: 'Giant Rat', tier: 1, adversaryType: 'MINION' };
+
+function response(overrides: Partial<EncounterResponse> = {}): EncounterResponse {
+  return {
+    id: 7, name: 'Ambush', isOfficial: false, isPublic: false, creatorId: 1, adversaries: [], partySize: 4,
+    adjustmentEasier: false, adjustmentTwoPlusSolos: false, adjustmentBonusDamage: false,
+    adjustmentLowerTier: false, adjustmentNoElites: false, adjustmentHarder: false,
+    suggestedBattlePoints: 14, spentBattlePoints: 0, createdAt: '', lastModifiedAt: '', ...overrides,
+  };
+}
+
+const entry = (id: number, adversary: AdversaryData, extra: { label?: string; tierOverride?: number } = {}) => ({
+  id, adversaryId: adversary.id, adversary: adversary as AdversaryApiResponse, displayOrder: id, ...extra,
+});
+
+function loaded(overrides: Partial<EncounterResponse> = {}): EncounterDraft {
+  const draft = new EncounterDraft();
+  draft.load(response(overrides));
+  return draft;
+}
+
+describe('EncounterDraft', () => {
+  describe('budget', () => {
+    it('counts a pick with what it does to the budget itself', () => {
+      const draft = new EncounterDraft();
+      draft.add(guard, 5);
+      expect(draft.budget()).toMatchObject({ spent: 10, suggested: 15 });
+
+      const pick = { adversary: ogre, count: 1, points: 5 };
+
+      expect(draft.pointsLeftWith()(pick)).toBe(-1);
+      draft.add(ogre, 1);
+      expect(draft.budget().left).toBe(-1);
+    });
+
+    it('shows the numbers of the server for what is saved, and its own after a change', () => {
+      const draft = loaded({ adversaries: [entry(1, guard)], spentBattlePoints: 99, suggestedBattlePoints: 100 });
+      expect(draft.budget()).toMatchObject({ spent: 99, suggested: 100, left: 1 });
+
+      draft.step(guard.id, 1);
+      expect(draft.budget()).toMatchObject({ spent: 4, suggested: 15 });
+
+      draft.step(guard.id, -1);
+      expect(draft.budget().spent).toBe(99);
+    });
+
+    it('works it out itself for an encounter saved without a party size', () => {
+      expect(loaded({ partySize: undefined, suggestedBattlePoints: 2 }).budget().suggested).toBe(14);
+    });
+
+    describe('with an adversary the user may not see', () => {
+      const hidden = { id: 9, adversaryId: 9, adversary: { id: 9, restricted: true } as AdversaryApiResponse, displayOrder: 9 };
+      const withHiddenBruiser = () => loaded({
+        adversaries: [entry(1, guard), hidden], spentBattlePoints: 6, suggestedBattlePoints: 14,
+      });
+
+      it('keeps its points in every number', () => {
+        const draft = withHiddenBruiser();
+        expect(draft.budget()).toMatchObject({ spent: 6, suggested: 14 });
+        expect(draft.budgetIsGuess()).toBe(false);
+
+        draft.step(guard.id, 1);
+
+        expect(draft.budget()).toMatchObject({ spent: 8, suggested: 14 });
+        expect(draft.budgetIsGuess()).toBe(true);
+        expect(draft.pointsLeftWith()({ adversary: guard, count: 1, points: 2 })).toBe(4);
+      });
+
+      it('takes its points off when it is taken out', () => {
+        const draft = withHiddenBruiser();
+
+        draft.step(9, -1);
+
+        expect(draft.budget()).toMatchObject({ spent: 2, suggested: 15 });
+        expect(draft.budgetIsGuess()).toBe(false);
+      });
+    });
+  });
+
+  describe('counting presses', () => {
+    it('counts every press, also before the screen redraws', () => {
+      const draft = new EncounterDraft();
+      draft.add(rat, 6);
+
+      draft.step(rat.id, 1);
+      draft.step(rat.id, 1);
+
+      expect(draft.counts().get(rat.id)).toBe(12);
+    });
+
+    it('stops the party size at 1 and 12', () => {
+      const draft = new EncounterDraft();
+      for (let press = 0; press < 20; press++) draft.changePartySize(1);
+      expect(draft.partySize()).toBe(12);
+      for (let press = 0; press < 20; press++) draft.changePartySize(-1);
+      expect(draft.partySize()).toBe(1);
+    });
+
+    it('switches back what is pressed twice', () => {
+      const draft = new EncounterDraft();
+
+      draft.toggle('bonusDamage');
+      draft.toggle('lowerTier');
+      draft.toggle('bonusDamage');
+
+      expect(draft.adjustments()).toMatchObject({ bonusDamage: false, lowerTier: true });
+    });
+  });
+
+  it('is never easier and harder at once after a choice', () => {
+    const draft = loaded({ adjustmentEasier: true, adjustmentHarder: true });
+
+    draft.chooseDifficulty('harder');
+    expect(draft.adjustments()).toMatchObject({ easier: false, harder: true });
+
+    draft.chooseDifficulty('normal');
+    expect(draft.adjustments()).toMatchObject({ easier: false, harder: false });
+  });
+
+  describe('taken out', () => {
+    it('costs nothing, is not sent, and is unsaved until it is undone', () => {
+      const draft = loaded({ adversaries: [entry(1, guard, { label: 'Grim' })], spentBattlePoints: 2, suggestedBattlePoints: 15 });
+
+      draft.step(guard.id, -1);
+
+      expect(draft.budget()).toMatchObject({ spent: 0, suggested: 14 });
+      expect(draft.counts().size).toBe(0);
+      expect(draft.toSend().payload.adversaries).toEqual([]);
+      expect(draft.hasUnsavedChanges()).toBe(true);
+
+      draft.undoRemovals(guard.id);
+
+      expect(draft.hasUnsavedChanges()).toBe(false);
+    });
+
+    it('comes back in its own row when it is added again', () => {
+      const draft = loaded({ adversaries: [entry(1, guard, { label: 'Grim' })] });
+      draft.step(guard.id, -1);
+
+      draft.add(guard, 1);
+
+      expect(draft.rows()).toHaveLength(1);
+      expect(draft.rows()[0].copies[0].label).toBe('Grim');
+    });
+
+    it('is gone after a save, except what was taken out while it was on its way', () => {
+      const draft = loaded({ adversaries: [entry(1, guard), entry(2, ogre)] });
+      draft.step(guard.id, -1);
+      const sent = draft.toSend();
+      draft.step(ogre.id, -1);
+
+      draft.markSaved(sent, response());
+
+      expect(draft.rows().map(row => row.adversary.name)).toEqual(['Cave Ogre']);
+      expect(draft.hasUnsavedChanges()).toBe(true);
+    });
+  });
+
+  it('sends back exactly what was loaded, with names, tiers and order', () => {
+    const adversaries = [
+      entry(1, guard, { label: 'Grim' }), entry(2, rat), entry(3, guard, { tierOverride: 3 }),
+      entry(4, ogre, { label: ' two words ', tierOverride: 1 }), entry(5, guard),
+    ];
+    const draft = loaded({ adversaries, adjustmentEasier: true, adjustmentHarder: true, description: 'Rain', environmentId: 5 });
+
+    const { payload } = draft.toSend();
+
+    expect(draft.hasUnsavedChanges()).toBe(false);
+    expect(payload).toEqual({
+      name: 'Ambush', description: 'Rain', environmentId: 5, partySize: 4,
+      adjustmentEasier: true, adjustmentHarder: true, adjustmentBonusDamage: false, adjustmentLowerTier: false,
+      adversaries: adversaries.map(({ adversaryId, label, tierOverride }) => ({ adversaryId, label, tierOverride })),
+    });
+  });
+
+  describe('without a name', () => {
+    it('calls a new encounter "New encounter"', () => {
+      const draft = new EncounterDraft();
+      draft.add(guard, 1);
+
+      expect(draft.toSend().payload.name).toBe('New encounter');
+      expect(draft.name()).toBe('New encounter');
+    });
+
+    it('gives a saved encounter the name it had', () => {
+      const draft = loaded();
+      draft.name.set('  ');
+      expect(draft.hasUnsavedChanges()).toBe(true);
+
+      expect(draft.toSend().payload.name).toBe('Ambush');
+      expect(draft.name()).toBe('Ambush');
+    });
+  });
+});
