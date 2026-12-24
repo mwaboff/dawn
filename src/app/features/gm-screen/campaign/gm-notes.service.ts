@@ -56,7 +56,12 @@ export class GmNotes implements OnDestroy {
   /** True when closing the page now would lose text. */
   readonly wouldBeLost = computed(() => this.status() !== 'saved' && !this.keptOnDevice());
   readonly tooLongBy = computed(() => Math.max(0, this.text().length - NOTES_MAX));
+  /** Notes saved somewhere else that may take the place of these: nothing typed here is unsaved. */
+  readonly newer = computed(() => (this.status() === 'saved' ? this.foundNewer() : null));
+  /** True when the notes on screen came from somewhere else, until the GM types. */
+  readonly cameFromElsewhere = signal(false);
 
+  private readonly foundNewer = signal<StoredNotes | null>(null);
   /** The text the server has, as it was typed here. */
   private savedText = '';
   private campaignId = 0;
@@ -108,8 +113,33 @@ export class GmNotes implements OnDestroy {
     this.settle();
   }
 
+  /**
+   * Looks for newer notes in an answer that was loaded in the background, and only offers them as
+   * `newer`. While something typed here is unsaved, its save finds out about them and asks the GM.
+   */
+  takeIn(campaign: CampaignResponse): void {
+    const stored = storedNotes(campaign);
+    if (this.status() !== 'saved' || stored.version <= this.version) return;
+
+    if (isSameText(stored.text, this.text())) {
+      this.startFrom({ text: this.text(), version: stored.version });
+    } else {
+      this.foundNewer.set(stored);
+    }
+  }
+
+  showNewer(): void {
+    const newer = this.newer();
+    if (newer === null) return;
+    this.passedOnText = null;
+    this.startFrom(newer);
+    this.text.set(newer.text);
+    this.cameFromElsewhere.set(true);
+  }
+
   type(text: string): void {
     this.text.set(text);
+    this.cameFromElsewhere.set(false);
     if (this.status() === 'saved') this.status.set('saving');
     this.keepCopy();
     this.typed.next();
@@ -225,6 +255,7 @@ export class GmNotes implements OnDestroy {
   private startFrom({ text, version }: StoredNotes): void {
     this.savedText = text;
     this.version = version;
+    this.foundNewer.set(null);
   }
 
   /** Once it is known what the server has: either everything is saved, or the rest has to go out. */

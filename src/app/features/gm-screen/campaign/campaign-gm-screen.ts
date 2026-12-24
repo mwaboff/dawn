@@ -1,4 +1,5 @@
-import { Component, ChangeDetectionStrategy, OnInit, inject, signal, computed, effect } from '@angular/core';
+import { Component, ChangeDetectionStrategy, DestroyRef, OnInit, inject, signal, computed, effect } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
 import { catchError, of } from 'rxjs';
@@ -12,6 +13,9 @@ import { DiceRoller } from '../../../shared/components/dice-roller/dice-roller';
 import { GmScreenContext } from './gm-screen-context.service';
 import { GmNotes } from './gm-notes.service';
 import { CampaignCountdowns } from './campaign-countdowns.service';
+import { CampaignLive, GM_SCREEN_EXPAND, LiveConnection } from './campaign-live.service';
+import { PartySheets } from './party-sheets.service';
+import { SaveProblem } from '../../../shared/components/save-problem/save-problem';
 import { ConfirmDialog } from '../../../shared/components/confirm-dialog/confirm-dialog';
 import { losingChangesText } from '../../../shared/components/encounter-run/fight-state';
 import { Fights } from '../../../shared/components/encounter-run/fights';
@@ -22,16 +26,23 @@ import { isCampaignGameMaster } from '../../../shared/utils/campaign-access.util
 /** Unsaved notes normally stay on the device. This is for when it couldn't keep them. */
 const NOTES_WARNING = 'Your last notes are not saved yet, and this device could not keep a copy. They could be lost.';
 
+/** What the GM reads when the page has stopped updating itself. What they typed stays on screen. */
+const STOPPED: Partial<Record<LiveConnection, string>> = {
+  signedOut: 'You are signed out, so this page no longer updates. Sign in in another tab, then come back.',
+  notGameMaster: 'You are no longer a GM of this campaign, so this page no longer updates.',
+  gone: 'This campaign no longer exists, so this page no longer updates.',
+};
+
 @Component({
   selector: 'app-campaign-gm-screen',
   templateUrl: './campaign-gm-screen.html',
   styleUrl: './campaign-gm-screen.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, GmPanelGrid, FearCounterPanel, DiceRoller, ConfirmDialog],
+  imports: [RouterLink, GmPanelGrid, FearCounterPanel, DiceRoller, ConfirmDialog, SaveProblem],
   host: { class: 'gm-screen-shell', '(window:beforeunload)': 'onBeforeUnload($event)' },
   // Component-scoped so each campaign page gets its own context; the public
   // /gm-screen page never provides these tokens at all.
-  providers: [GmScreenContext, GmNotes, CampaignCountdowns],
+  providers: [GmScreenContext, GmNotes, CampaignCountdowns, PartySheets, CampaignLive],
 })
 export class CampaignGmScreen implements OnInit, HoldsChanges {
   private readonly route = inject(ActivatedRoute);
@@ -40,6 +51,8 @@ export class CampaignGmScreen implements OnInit, HoldsChanges {
   private readonly gmScreenContext = inject(GmScreenContext);
   private readonly gmNotes = inject(GmNotes);
   private readonly fights = inject(Fights);
+  private readonly live = inject(CampaignLive);
+  private readonly destroyRef = inject(DestroyRef);
 
   readonly campaign = signal<CampaignResponse | null>(null);
   readonly loading = signal(true);
@@ -50,6 +63,8 @@ export class CampaignGmScreen implements OnInit, HoldsChanges {
   readonly canManage = computed(() =>
     isCampaignGameMaster(this.campaign(), this.authService.user()?.id) || this.authService.isAdmin(),
   );
+
+  protected readonly stopped = computed(() => STOPPED[this.live.connection()]);
 
   protected readonly panels = computed(() => [...CAMPAIGN_GM_PANELS, ...STATIC_GM_PANELS]);
 
@@ -105,8 +120,9 @@ export class CampaignGmScreen implements OnInit, HoldsChanges {
 
   private loadCampaign(id: number): void {
     this.campaignService
-      .getCampaign(id, 'playerCharacters,nonPlayerCharacters,characterSummaries')
+      .getCampaign(id, GM_SCREEN_EXPAND)
       .pipe(
+        takeUntilDestroyed(this.destroyRef),
         catchError((err: HttpErrorResponse) => {
           this.errorStatus.set(err.status);
           this.loading.set(false);
@@ -117,7 +133,10 @@ export class CampaignGmScreen implements OnInit, HoldsChanges {
         if (campaign) {
           this.campaign.set(campaign);
           this.gmScreenContext.setCampaign(campaign);
-          if (this.canManage()) this.gmNotes.open(campaign);
+          if (this.canManage()) {
+            this.gmNotes.open(campaign);
+            this.live.start();
+          }
         }
         this.loading.set(false);
       });

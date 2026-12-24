@@ -17,6 +17,13 @@
 .gm-screen-skeleton-title { height: 40px; width: 40%; }
 .gm-screen-skeleton-body { height: 400px; animation-delay: 0.15s; }
 
+/* Wraps at the width of Fear, so that the rest of the bar stays on its line. */
+.gm-screen-stopped {
+  width: 0;
+  min-width: 100%;
+  margin-top: .35rem;
+}
+
 .gm-screen-error {
   position: relative;
   z-index: 1;

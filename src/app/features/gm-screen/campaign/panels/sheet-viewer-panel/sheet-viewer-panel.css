@@ -3,25 +3,12 @@
    the two used to be a copy-renamed fork with identical values, which this project's CLAUDE.md
    bans. Everything left here is specific to this panel: the list container itself (a native
    `<ul>`/`<li>` -- unlike the run screen's rows, nothing here is a custom-element child, so the
-   native list content model is valid as-is and doesn't need `role="list"`/`role="listitem"`), the
-   refresh bar, and the per-row loading/failed/detail-note text, none of which the run screen's
-   rows have an equivalent of. */
+   native list content model is valid as-is and doesn't need `role="list"`/`role="listitem"`) and
+   the per-row loading/failed/detail-note text, which the run screen's rows have no equivalent of. */
 :host {
   display: flex;
   flex-direction: column;
   gap: .6rem;
-}
-
-.party__bar { display: flex; justify-content: flex-end; }
-
-.party__refresh {
-  gap: .4rem;
-  min-width: 0;
-  padding: 0 .6rem;
-  font-family: var(--font-display);
-  font-size: var(--text-xs);
-  letter-spacing: .1em;
-  text-transform: uppercase;
 }
 
 .party {
