@@ -3,9 +3,9 @@ import { GmPanelDef } from '../models/gm-panel.model';
 /**
  * Table-facing inspiration prompts rather than hard rules: ways to hand out a consequence.
  *
- * Scoped to success with Fear in the source material, but every entry reads the same on a failure
- * with Hope — the other outcome where the PCs get a consequence — so the panel is titled for the
- * job rather than the die result. It sits next to `action-roll-results` because that is the table
+ * Meant for a success with Fear, but every entry reads the same on a failure with Hope — the other
+ * outcome where the PCs get a consequence — so the panel is titled for the job rather than the die
+ * result. It sits next to `action-roll-results` because that is the table
  * you are looking at when you need it.
  *
  * The per-trait outcome examples that used to live here were four repetitions of the same three

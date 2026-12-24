@@ -25,7 +25,7 @@ export const CONDITIONS_TRAITS_PANELS: readonly GmPanelDef[] = [
             {
               key: 'Vulnerable',
               value:
-                'You’re in a bad spot in the story. Whenever a creature becomes Vulnerable, players and GM should describe together how it happened. While you’re Vulnerable, every roll that targets you has advantage.',
+                'You’re in a bad spot in the story. When it happens to anyone, players and GM should work out together what caused it. While you’re Vulnerable, every roll that targets you has advantage.',
             },
             {
               key: 'Temporary Conditions — GM',
@@ -134,16 +134,16 @@ export const CONDITIONS_TRAITS_PANELS: readonly GmPanelDef[] = [
           kind: 'list',
           items: ['Help an Ally', 'Utilize an Experience', 'Initiate a Tag Team Roll', 'Activate a Hope Feature'],
         },
-        { kind: 'text', paragraphs: ['A roll with Fear gives the GM 1 Fear. For 1 Fear, you can:'] },
+        { kind: 'text', paragraphs: ['A roll with Fear gives the GM 1 Fear. Unless a feature costs more, 1 Fear lets you:'] },
         {
           kind: 'list',
           items: [
             'Interrupt the players with a move',
             'Add one more GM move',
             'Spotlight one more adversary in a fight',
-            'Fire an adversary’s Fear Feature',
-            'Fire an environment’s Fear Feature',
-            'Give a roll an adversary’s Experience',
+            'Use an adversary’s Fear Feature',
+            'Use an environment’s Fear Feature',
+            'Put an adversary’s Experience on its own roll',
           ],
         },
         {

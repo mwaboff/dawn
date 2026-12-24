@@ -98,7 +98,7 @@ export const TRANSFORMATIONS_STANCES_PANELS: readonly GmPanelDef[] = [
           headers: ['Tier', 'Stance', 'Effect'],
           rows: [
             ['1', 'Favored', 'Add one trait you pick to damage rolls.'],
-            ['1', 'Invigorating', 'When an attack succeeds, roll a d4; a 4 gives 1 Focus.'],
+            ['1', 'Invigorating', 'When your attack succeeds, roll a d4; a 4 gives 1 Focus.'],
             [
               '1',
               'Quick',
@@ -108,7 +108,7 @@ export const TRANSFORMATIONS_STANCES_PANELS: readonly GmPanelDef[] = [
             [
               '2',
               'Aggressive',
-              '-1 Evasion. Successful attacks roll one extra damage die and drop the lowest.',
+              '-1 Evasion. Your successful attacks roll one extra damage die and drop the lowest.',
             ],
             [
               '2',
@@ -120,14 +120,14 @@ export const TRANSFORMATIONS_STANCES_PANELS: readonly GmPanelDef[] = [
               'Defensive',
               'Attacks from Melee range roll with disadvantage against you, unless the attacker marks a Stress.',
             ],
-            ['2', 'Otherworldly', 'Choose physical or magic damage when an attack succeeds.'],
+            ['2', 'Otherworldly', 'Choose physical or magic damage when your attack succeeds.'],
             [
               '3',
               'Grappling',
               'On a Melee hit, you can spend 1 Focus or mark 1 Stress to Restrain the target or throw it up to Close range.',
             ],
             ['3', 'Scary', 'Targets you successfully attack must mark a Stress.'],
-            ['3', 'Stable', 'You can pay 1 Focus, not an Armor Slot, to cut damage.'],
+            ['3', 'Stable', 'When you reduce damage, you can spend 1 Focus in place of an Armor Slot.'],
             ['3', 'Vigilant', 'When targeted, you may mark a Stress for +d6 Evasion against that attack.'],
             [
               '4',
@@ -135,7 +135,7 @@ export const TRANSFORMATIONS_STANCES_PANELS: readonly GmPanelDef[] = [
               'When your damage is Severe, you may spend a Hope: the target marks 1 more Hit Point.',
             ],
             ['4', 'Exacting', 'A 1 on a damage die can count as that die’s maximum.'],
-            ['4', 'Honed', 'Before an attack roll, you can pay 1 Focus for +1 Proficiency on that attack.'],
+            ['4', 'Honed', 'Before an attack roll, you can spend 1 Focus for +1 Proficiency on that attack.'],
             [
               '4',
               'Isolating',

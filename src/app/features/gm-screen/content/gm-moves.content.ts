@@ -16,8 +16,8 @@ export const GM_MOVES_PANELS: readonly GmPanelDef[] = [
         {
           kind: 'list',
           items: [
-            'Go up to Close range, then make its standard attack',
-            'Go up to Close range, then use one of its actions',
+            'Move, as far as Close range, and make its standard attack',
+            'Move, as far as Close range, and use one of its actions',
             'Clear a temporary condition or effect',
             'Dash to another part of the battlefield',
           ],
@@ -86,7 +86,7 @@ export const GM_MOVES_PANELS: readonly GmPanelDef[] = [
             'Spotlight an adversary',
             'Seize a person or thing that matters',
             'Work a PC’s backstory against them',
-            'End a chance for good',
+            'Close off an opportunity forever',
           ],
         },
       ],
