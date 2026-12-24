@@ -1,8 +1,10 @@
 import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest';
+import { BreakpointObserver } from '@angular/cdk/layout';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideHttpClient } from '@angular/common/http';
+import { of } from 'rxjs';
 import { CampaignGmScreen } from './campaign-gm-screen';
 import { CampaignResponse } from '../../../shared/models/campaign-api.model';
 import { Fights } from '../../../shared/components/encounter-run/fights';
@@ -223,6 +225,20 @@ describe('CampaignGmScreen', () => {
       expect(stage().hasAttribute('inert')).toBe(false);
       expect(el.querySelector('[role="tab"][aria-selected="true"]')!.textContent).toContain('Rules');
       expect(focus).toHaveBeenCalledOnce();
+    });
+
+    it('makes way for the rules on "/" also where it covers the screen', () => {
+      // In one column the window is modal, and "/" waits for any other modal window.
+      vi.spyOn(BreakpointObserver.prototype, 'observe').mockReturnValue(of({ matches: true, breakpoints: {} }));
+      vi.spyOn(BreakpointObserver.prototype, 'isMatched').mockReturnValue(true);
+      pressName();
+      expect(characterWindow()!.querySelector('[role="dialog"]')!.getAttribute('aria-modal')).toBe('true');
+
+      document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: '/', bubbles: true }));
+      fixture.detectChanges();
+
+      expect(characterWindow()).toBeNull();
+      expect(el.querySelector('[role="tab"][aria-selected="true"]')!.textContent).toContain('Rules');
     });
 
     it('gives the focus to "Party" when the character has left the campaign', () => {
