@@ -193,7 +193,7 @@ export class EncounterDraft {
     };
   }
 
-  /** What the server is asked to store. Read once it is as well known as it gets what the server holds. */
+  /** What to send for `sent`. Call it after the question to the server: the campaign goes along only if the server holds, or may hold, another one. */
   toRequest(sent: SentDraft, isCampaignUnknown = false) {
     return onlyChangedCampaign(sent.payload, this.saved(), isCampaignUnknown);
   }
