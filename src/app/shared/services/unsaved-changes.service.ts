@@ -100,6 +100,11 @@ export class UnsavedChanges {
     this.keepers.forEach(keeper => keeper.giveUp?.());
   }
 
+  /** Emits once the pages already left have saved what is meant. Before that, a load can bring older values. */
+  whenLeftSaved(isMeant: (keeper: ChangeKeeper) => boolean): Observable<void> {
+    return this.when(() => ![...this.left].some(keeper => isMeant(keeper) && keeper.isSaving()));
+  }
+
   /** Emits once a condition holds. That can be at once. */
   when(isTrue: () => boolean): Observable<void> {
     return interval(CHECK_EVERY_MS).pipe(startWith(0), filter(isTrue), first(), map(() => undefined));

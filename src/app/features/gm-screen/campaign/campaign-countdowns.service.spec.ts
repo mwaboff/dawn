@@ -2,7 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, TestRequest, provideHttpClientTesting } from '@angular/common/http/testing';
 import { EnvironmentInjector, createEnvironmentInjector } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AuthService } from '../../../core/services/auth.service';
 import { CampaignResponse } from '../../../shared/models/campaign-api.model';
@@ -115,6 +115,56 @@ describe('CampaignCountdowns', () => {
       first.flush(countdown({ currentValue: 7 }));
 
       valueOf(1).flush(countdown({ currentValue: 6 }));
+    });
+  });
+
+  describe('coming back to a campaign whose last page is still saving', () => {
+    /** A page of its own, for a campaign of its own. */
+    function openPage(campaignId: number): { page: EnvironmentInjector; countdowns: CampaignCountdowns } {
+      const page = createEnvironmentInjector([GmScreenContext, CampaignCountdowns], TestBed.inject(EnvironmentInjector));
+      page.get(GmScreenContext).setCampaign({ id: campaignId, fear: 0 } as CampaignResponse);
+      const countdowns = page.get(CampaignCountdowns);
+      TestBed.tick();
+      return { page, countdowns };
+    }
+
+    beforeEach(() => {
+      vi.useFakeTimers();
+      load();
+    });
+
+    afterEach(() => vi.useRealTimers());
+
+    it('loads the list once the last value has been saved', () => {
+      const left = openPage(7);
+      load(countdown());
+      left.countdowns.setValue(1, 7);
+      const first = valueOf(1);
+      left.countdowns.setValue(1, 5);
+      left.page.destroy();
+
+      const { countdowns } = openPage(7);
+      vi.advanceTimersByTime(1000);
+      httpMock.expectNone(LIST_URL);
+      expect(countdowns.loading()).toBe(true);
+
+      first.flush(countdown({ currentValue: 7 }));
+      valueOf(1).flush(countdown({ currentValue: 5 }));
+      vi.advanceTimersByTime(50);
+      load(countdown({ currentValue: 5 }));
+      expect(countdowns.countdowns().map(({ currentValue }) => currentValue)).toEqual([5]);
+    });
+
+    it('loads the list of another campaign at once', () => {
+      const left = openPage(7);
+      load(countdown());
+      left.countdowns.setValue(1, 7);
+      left.page.destroy();
+
+      openPage(8);
+
+      httpMock.expectOne(`${BASE_URL}?campaignId=8`).flush([]);
+      valueOf(1).flush(countdown({ currentValue: 7 }));
     });
   });
 

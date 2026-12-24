@@ -33,6 +33,7 @@ export interface CountdownNotice {
 export class CampaignCountdowns implements ChangeKeeper {
   private readonly context = inject(GmScreenContext);
   private readonly countdownService = inject(CountdownService);
+  private readonly unsavedChanges = inject(UnsavedChanges);
 
   readonly countdowns = signal<readonly CountdownResponse[]>([]);
   readonly loading = signal(true);
@@ -51,7 +52,7 @@ export class CampaignCountdowns implements ChangeKeeper {
   private readonly deletedIds = new Set<number>();
 
   constructor() {
-    inject(UnsavedChanges).watch(this);
+    this.unsavedChanges.watch(this);
     this.loads.pipe(switchMap(() => this.load()), takeUntilDestroyed()).subscribe();
     effect(() => {
       if (this.context.campaignId() !== null) untracked(() => this.reload());
@@ -208,8 +209,9 @@ export class CampaignCountdowns implements ChangeKeeper {
     return defer(() => {
       const campaignId = this.context.campaignId();
       if (campaignId === null) return EMPTY;
-      this.newerThanLoad.clear();
-      return this.countdownService.getCountdowns(campaignId).pipe(
+      return this.unsavedChanges.whenLeftSaved(page => this.isSameCampaign(page)).pipe(
+        tap(() => this.newerThanLoad.clear()),
+        switchMap(() => this.countdownService.getCountdowns(campaignId)),
         tap(loaded => {
           this.takeLoaded(loaded);
           this.loading.set(false);
@@ -222,6 +224,11 @@ export class CampaignCountdowns implements ChangeKeeper {
         }),
       );
     });
+  }
+
+  /** A GM who comes straight back finds a new page, while the one before may still be saving. */
+  private isSameCampaign(page: ChangeKeeper): boolean {
+    return page instanceof CampaignCountdowns && page.context.campaignId() === this.context.campaignId();
   }
 
   private takeLoaded(loaded: readonly CountdownResponse[]): void {
