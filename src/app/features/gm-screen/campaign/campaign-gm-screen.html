@@ -1,59 +1,47 @@
-<div class="gm-screen-body">
+@if (loading()) {
+  <div class="loading">
+    <div class="loading__line loading__line--title"></div>
+    <div class="loading__line loading__line--body"></div>
+  </div>
+} @else if (errorStatus() === 403) {
+  <div class="error">
+    <h1 class="error__title">Access Denied</h1>
+    <p class="error__text">You do not have permission to view this campaign.</p>
+  </div>
+} @else if (errorStatus() === 404) {
+  <div class="error">
+    <h1 class="error__title">Campaign Not Found</h1>
+    <p class="error__text">This campaign may have been removed or does not exist.</p>
+  </div>
+} @else if (errorStatus()) {
+  <div class="error">
+    <h1 class="error__title">Something Went Wrong</h1>
+    <p class="error__text">Failed to load this campaign. Please try again later.</p>
+  </div>
+} @else if (!canManage()) {
+  <div class="error">
+    <h1 class="error__title">Access Denied</h1>
+    <p class="error__text">Only game masters can view this campaign's GM screen.</p>
+  </div>
+} @else {
+  <div class="table page-fill">
+    <app-table-top />
+    <app-table-stage class="table__stage" />
+    <aside class="table__party" aria-labelledby="party-title">
+      <h2 id="party-title" class="table__party-title">Party</h2>
+      <app-sheet-viewer-panel />
+    </aside>
+  </div>
+}
 
-  @if (loading()) {
-    <div class="gm-screen-loading">
-      <div class="gm-screen-skeleton gm-screen-skeleton-title"></div>
-      <div class="gm-screen-skeleton gm-screen-skeleton-body"></div>
-    </div>
-  } @else if (errorStatus() === 403) {
-    <div class="gm-screen-error">
-      <h1 class="gm-screen-error-title">Access Denied</h1>
-      <p class="gm-screen-error-text">You do not have permission to view this campaign.</p>
-    </div>
-  } @else if (errorStatus() === 404) {
-    <div class="gm-screen-error">
-      <h1 class="gm-screen-error-title">Campaign Not Found</h1>
-      <p class="gm-screen-error-text">This campaign may have been removed or does not exist.</p>
-    </div>
-  } @else if (errorStatus()) {
-    <div class="gm-screen-error">
-      <h1 class="gm-screen-error-title">Something Went Wrong</h1>
-      <p class="gm-screen-error-text">Failed to load this campaign. Please try again later.</p>
-    </div>
-  } @else if (!canManage()) {
-    <div class="gm-screen-error">
-      <h1 class="gm-screen-error-title">Access Denied</h1>
-      <p class="gm-screen-error-text">Only game masters can view this campaign's GM screen.</p>
-    </div>
-  } @else if (campaign(); as c) {
-    <header class="gm-screen-header">
-      <a class="gm-screen-back" [routerLink]="['/campaign', c.id]">&larr; Back to Campaign</a>
-      <h1 class="gm-screen-title">{{ c.name }}</h1>
-      <p class="gm-screen-subtitle">
-        Rolls, conditions and GM moves for running the table. Drag a panel by its grip to rearrange
-        the board; your layout is remembered on this device.
-      </p>
-    </header>
-
-    <app-gm-panel-grid [panels]="panels()" storageKey="gm-screen-campaign">
-      <app-fear-counter-panel gmBoardLead />
-      @if (stopped(); as message) {
-        <app-save-problem gmBoardLead class="gm-screen-stopped" [message]="message" />
-      }
-    </app-gm-panel-grid>
-
-    <app-dice-roller />
-  }
-
-  @if (answerLeaving()) {
-    <app-confirm-dialog
-      title="Leave the GM screen without saving?"
-      [message]="leavingWarning()"
-      confirmLabel="Leave"
-      cancelLabel="Stay"
-      surface="sheet"
-      (confirmed)="onLeavingAnswered(true)"
-      (cancelled)="onLeavingAnswered(false)"
-    />
-  }
-</div>
+@if (answerLeaving()) {
+  <app-confirm-dialog
+    title="Leave the GM screen without saving?"
+    [message]="leavingWarning()"
+    confirmLabel="Leave"
+    cancelLabel="Stay"
+    surface="sheet"
+    (confirmed)="onLeavingAnswered(true)"
+    (cancelled)="onLeavingAnswered(false)"
+  />
+}

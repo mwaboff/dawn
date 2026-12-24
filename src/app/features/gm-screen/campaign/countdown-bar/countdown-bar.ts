@@ -1,0 +1,121 @@
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, Injector, computed, inject, signal, viewChild, viewChildren } from '@angular/core';
+
+import { Popover } from '../../../../shared/components/popover/popover';
+import { SaveProblem } from '../../../../shared/components/save-problem/save-problem';
+import { CountdownResponse } from '../../../../shared/models/countdown-api.model';
+import { focusAfterRender } from '../../../../shared/utils/focus.utils';
+import { CampaignCountdowns } from '../campaign-countdowns.service';
+import { chipsThatFit } from './chips-that-fit';
+import { CountdownChip } from './components/countdown-chip/countdown-chip';
+import { CountdownDetails } from './components/countdown-details/countdown-details';
+import { CountdownForm } from './components/countdown-form/countdown-form';
+
+/** What the small window shows. `inList` means it was opened from the list of all countdowns. */
+type CountdownWindow =
+  | { readonly kind: 'all' | 'new' }
+  | { readonly kind: 'details' | 'edit'; readonly id: number; readonly inList: boolean };
+
+/**
+ * The campaign's countdowns as chips in one row: as many as fit, and "3 more" for the rest. Everything
+ * but a tick happens in a small window beside the button that opened it.
+ */
+@Component({
+  selector: 'app-countdown-bar',
+  templateUrl: './countdown-bar.html',
+  styleUrl: './countdown-bar.css',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [CountdownChip, CountdownDetails, CountdownForm, Popover, SaveProblem],
+})
+export class CountdownBar {
+  protected readonly tracker = inject(CampaignCountdowns);
+  private readonly injector = inject(Injector);
+
+  private readonly chips = viewChildren('chip', { read: CountdownChip });
+  private readonly moreButton = viewChild<ElementRef<HTMLElement>>('more');
+  private readonly addButton = viewChild<ElementRef<HTMLElement>>('add');
+  private readonly popover = viewChild(Popover);
+  private readonly form = viewChild(CountdownForm);
+
+  private readonly width = signal(Infinity);
+  private readonly fitting = computed(() => chipsThatFit(this.width(), this.tracker.countdowns().length));
+  readonly shown = computed(() => this.tracker.countdowns().slice(0, this.fitting()));
+  readonly hidden = computed(() => this.tracker.countdowns().slice(this.fitting()));
+  readonly hiddenProblem = computed(() => this.hidden().some(({ id }) => this.tracker.failures().has(id)));
+
+  readonly window = signal<CountdownWindow | null>(null);
+  /** The button the window belongs to. */
+  readonly opener = signal<HTMLElement | null>(null);
+  /** The countdown in the window. Missing when another GM deleted it. */
+  readonly current = computed(() => {
+    const window = this.window();
+    return window && 'id' in window ? this.tracker.countdowns().find(({ id }) => id === window.id) : undefined;
+  });
+  readonly title = computed(() => {
+    switch (this.window()?.kind) {
+      case 'all': return 'Countdowns';
+      case 'new': return 'New countdown';
+      case 'edit': return 'Edit countdown';
+      default: return this.current()?.name ?? '';
+    }
+  });
+
+  /** Lets a screen reader hear the result of a tick. Reaching zero has a message of its own. */
+  readonly announcement = signal('');
+
+  constructor() {
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(([entry]) => this.width.set(entry.contentRect.width));
+    observer.observe(inject<ElementRef<HTMLElement>>(ElementRef).nativeElement);
+    inject(DestroyRef).onDestroy(() => observer.disconnect());
+  }
+
+  /** Puts the keyboard at a countdown, or at the nearest thing to it when it has no chip. */
+  focusCountdown(id: number): void {
+    const chip = this.chips().find(({ countdown }) => countdown().id === id);
+    if (chip) chip.focus();
+    else (this.moreButton() ?? this.addButton())?.nativeElement.focus();
+  }
+
+  open(window: CountdownWindow, opener: HTMLElement): void {
+    const isSame = this.opener() === opener && this.window() !== null;
+    if (isSame) {
+      this.close();
+      return;
+    }
+    this.opener.set(opener);
+    this.window.set(window);
+  }
+
+  /** Shows something else in the window that is open. */
+  show(window: CountdownWindow): void {
+    this.window.set(window);
+    this.popover()?.focusContent();
+  }
+
+  /** An answer that is still coming has to find the form, or a failure would go unseen. */
+  close(): void {
+    if (!this.form()?.saving()) this.window.set(null);
+  }
+
+  tick({ id, name }: CountdownResponse, value: number): void {
+    this.tracker.setValue(id, value);
+    this.announcement.set(value > 0 ? `${name}, ${value} left` : '');
+  }
+
+  onFormDone(): void {
+    const window = this.window();
+    if (window?.kind === 'edit') this.show({ ...window, kind: 'details' });
+    else this.window.set(null);
+  }
+
+  onDeleted(id: number): void {
+    const window = this.window();
+    this.tracker.remove(id);
+    if (window && 'inList' in window && window.inList && this.hidden().length > 0) {
+      this.show({ kind: 'all' });
+      return;
+    }
+    this.window.set(null);
+    focusAfterRender(() => this.addButton(), this.injector);
+  }
+}

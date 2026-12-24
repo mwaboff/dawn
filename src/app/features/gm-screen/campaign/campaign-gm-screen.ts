@@ -1,54 +1,49 @@
 import { Component, ChangeDetectionStrategy, DestroyRef, OnInit, inject, input, signal, computed, effect } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { RouterLink } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
 import { catchError, of } from 'rxjs';
 import { CampaignService } from '../../../shared/services/campaign.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { CampaignResponse } from '../../../shared/models/campaign-api.model';
-import { GmPanelGrid } from '../components/gm-panel-grid/gm-panel-grid';
-import { STATIC_GM_PANELS } from '../content/panel-registry';
-import { CAMPAIGN_GM_PANELS } from './campaign-panels';
-import { DiceRoller } from '../../../shared/components/dice-roller/dice-roller';
 import { GmScreenContext } from './gm-screen-context.service';
 import { GmNotes } from './gm-notes.service';
 import { CampaignCountdowns } from './campaign-countdowns.service';
-import { CampaignLive, GM_SCREEN_EXPAND, LiveConnection } from './campaign-live.service';
+import { CampaignFights } from './campaign-fights.service';
+import { CampaignLive, GM_SCREEN_EXPAND } from './campaign-live.service';
 import { PartySheets } from './party-sheets.service';
-import { SaveProblem } from '../../../shared/components/save-problem/save-problem';
 import { ConfirmDialog } from '../../../shared/components/confirm-dialog/confirm-dialog';
 import { losingChangesText } from '../../../shared/components/encounter-run/fight-state';
 import { Fights } from '../../../shared/components/encounter-run/fights';
 import { HoldsChanges } from '../../../core/guards/unsaved-changes.guard';
-import { FearCounterPanel } from './panels/fear-counter-panel/fear-counter-panel';
+import { SheetViewerPanel } from './panels/sheet-viewer-panel/sheet-viewer-panel';
+import { TableStage } from './table-stage/table-stage';
+import { TableTop } from './table-top/table-top';
 import { isCampaignGameMaster } from '../../../shared/utils/campaign-access.utils';
 
 /** Unsaved notes normally stay on the device. This is for when it couldn't keep them. */
 const NOTES_WARNING = 'Your last notes are not saved yet, and this device could not keep a copy. They could be lost.';
 
-/** What the GM reads when the page has stopped updating itself. What they typed stays on screen. */
-const STOPPED: Partial<Record<LiveConnection, string>> = {
-  signedOut: 'You are signed out, so this page no longer updates. Sign in in another tab, then come back.',
-  notGameMaster: 'You are no longer a GM of this campaign, so this page no longer updates.',
-  gone: 'This campaign no longer exists, so this page no longer updates.',
-};
-
+/**
+ * The GM's screen for running a session: Fear and countdowns above, the party beside, and one tab at a
+ * time in the middle. On a desktop nothing but that tab and the party scrolls.
+ */
 @Component({
   selector: 'app-campaign-gm-screen',
   templateUrl: './campaign-gm-screen.html',
   styleUrl: './campaign-gm-screen.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, GmPanelGrid, FearCounterPanel, DiceRoller, ConfirmDialog, SaveProblem],
-  host: { class: 'gm-screen-shell', '(window:beforeunload)': 'onBeforeUnload($event)' },
+  imports: [ConfirmDialog, SheetViewerPanel, TableStage, TableTop],
+  host: { '(window:beforeunload)': 'onBeforeUnload($event)' },
   // Component-scoped so each campaign page gets its own context; the public
   // /gm-screen page never provides these tokens at all.
-  providers: [GmScreenContext, GmNotes, CampaignCountdowns, PartySheets, CampaignLive],
+  providers: [GmScreenContext, GmNotes, CampaignCountdowns, CampaignFights, PartySheets, CampaignLive],
 })
 export class CampaignGmScreen implements OnInit, HoldsChanges {
   private readonly campaignService = inject(CampaignService);
   private readonly authService = inject(AuthService);
   private readonly gmScreenContext = inject(GmScreenContext);
   private readonly gmNotes = inject(GmNotes);
+  private readonly countdowns = inject(CampaignCountdowns);
   private readonly fights = inject(Fights);
   private readonly live = inject(CampaignLive);
   private readonly destroyRef = inject(DestroyRef);
@@ -65,10 +60,6 @@ export class CampaignGmScreen implements OnInit, HoldsChanges {
   readonly canManage = computed(() =>
     isCampaignGameMaster(this.campaign(), this.authService.user()?.id) || this.authService.isAdmin(),
   );
-
-  protected readonly stopped = computed(() => STOPPED[this.live.connection()]);
-
-  protected readonly panels = computed(() => [...CAMPAIGN_GM_PANELS, ...STATIC_GM_PANELS]);
 
   constructor() {
     effect(() => {
@@ -93,7 +84,7 @@ export class CampaignGmScreen implements OnInit, HoldsChanges {
    * A method, because a `computed` wouldn't notice a fight that is opened later.
    */
   leavingWarning(): string {
-    const failed = this.fights.failedText();
+    const failed = [this.gmScreenContext.failedText(), this.countdowns.failedText(), this.fights.failedText()].filter(Boolean).join('; ');
     return [
       this.gmNotes.wouldBeLost() ? NOTES_WARNING : '',
       failed ? losingChangesText(failed) : '',
@@ -116,9 +107,9 @@ export class CampaignGmScreen implements OnInit, HoldsChanges {
     this.answerLeaving.set(null);
   }
 
-  /** Fear can still be waiting for a check, and closing the page would drop it. After a link it is still sent. */
+  /** Fear and countdowns can still wait for an answer, and closing the page would drop them. After a link they are still sent. */
   onBeforeUnload(event: BeforeUnloadEvent): void {
-    if (this.leavingWarning() || this.gmScreenContext.fearSaving()) event.preventDefault();
+    if (this.leavingWarning() || this.gmScreenContext.fearSaving() || this.countdowns.hasUnsavedValues()) event.preventDefault();
   }
 
   private loadCampaign(id: number): void {

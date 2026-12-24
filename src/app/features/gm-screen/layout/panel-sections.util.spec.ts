@@ -17,12 +17,12 @@ describe('groupIntoSections', () => {
   it('returns sections in PANEL_CATEGORY_ORDER regardless of panel order', () => {
     const sections = groupIntoSections([
       panel('gold', 'Tables'),
-      panel('notes', 'This Campaign'),
+      panel('rolls', 'Rolls & Resolution'),
       panel('conditions', 'Conditions & Resources'),
     ]);
 
     expect(sections.map(s => s.category)).toEqual([
-      'This Campaign',
+      'Rolls & Resolution',
       'Conditions & Resources',
       'Tables',
     ]);

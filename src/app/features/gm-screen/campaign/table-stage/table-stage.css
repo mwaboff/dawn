@@ -1,0 +1,32 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+/* All panels lie in one cell. */
+.stage__panels {
+  display: grid;
+  flex: 1;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  min-height: 0;
+}
+
+.stage__panel {
+  grid-area: 1 / 1;
+  min-width: 0;
+  padding-block: .75rem;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-accent-a30) transparent;
+}
+
+/* Not `display: none`, which makes some browsers forget the scroll place. */
+.stage__panel.is-closed { visibility: hidden; }
+
+@media (max-width: 1099px) {
+  /* The page scrolls as a whole here, and a longer tab out of sight must not make it longer. */
+  .stage__panel { overflow-y: visible; }
+  .stage__panel.is-closed { display: none; }
+}

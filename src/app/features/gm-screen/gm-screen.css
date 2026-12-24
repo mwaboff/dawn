@@ -1,5 +1,4 @@
-/* Page chrome lives in the global shared/styles/gm-screen-shell.css, shared with the campaign
-   GM screen so the two pages cannot drift apart again. */
+/* Page chrome lives in the global shared/styles/gm-screen-shell.css. */
 :host {
   display: block;
 }

@@ -6,9 +6,7 @@
   (expandAll)="setAllCollapsed(false)"
   (collapseAll)="setAllCollapsed(true)"
   (resetLayout)="resetLayout()"
->
-  <ng-content select="[gmBoardLead]" ngProjectAs="[gmBoardLead]" />
-</app-gm-board-controls>
+/>
 
 @for (section of sections(); track section.category) {
   <section class="gm-section" [class.is-filtered-out]="!sectionMatches(section)">

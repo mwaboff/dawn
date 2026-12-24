@@ -1,0 +1,80 @@
+<form class="cd-form" [formGroup]="form" (ngSubmit)="onSubmit()">
+  <div class="cd-form__field">
+    <label class="form-label" for="cd-name">What is coming?</label>
+    <input
+      cdkFocusInitial
+      id="cd-name"
+      class="form-input"
+      type="text"
+      autocomplete="off"
+      maxlength="200"
+      formControlName="name"
+      placeholder="The ritual completes"
+      aria-required="true"
+      [attr.aria-invalid]="showsError('name')"
+      [attr.aria-describedby]="showsError('name') ? 'cd-name-error' : null"
+    />
+    @if (showsError('name')) {
+      <p id="cd-name-error" class="form-error" role="alert">Give the countdown a name.</p>
+    }
+  </div>
+
+  <div class="cd-form__field">
+    <label class="form-label" for="cd-start">Starts at</label>
+    <input
+      id="cd-start"
+      class="form-input"
+      type="number"
+      min="1"
+      max="99"
+      formControlName="startingValue"
+      aria-required="true"
+      [attr.aria-invalid]="showsError('startingValue')"
+      [attr.aria-describedby]="showsError('startingValue') ? 'cd-start-error' : 'cd-start-hint'"
+    />
+    <p id="cd-start-hint" class="cd-form__hint">2 to 4 for something soon, 5 or more across a scene</p>
+    @if (showsError('startingValue')) {
+      <p id="cd-start-error" class="form-error" role="alert">Enter a number from 1 to 99.</p>
+    }
+  </div>
+
+  <div class="cd-form__pair">
+    <div class="cd-form__field">
+      <label class="form-label" for="cd-type">Ticks as</label>
+      <select id="cd-type" class="form-select" formControlName="type">
+        @for (option of typeOptions; track option.value) {
+          <option [value]="option.value">{{ option.label }}</option>
+        }
+      </select>
+    </div>
+
+    <div class="cd-form__field">
+      <label class="form-label" for="cd-loop">At zero</label>
+      <select id="cd-loop" class="form-select" formControlName="loopBehavior">
+        @for (option of loopOptions; track option.value) {
+          <option [value]="option.value">{{ option.label }}</option>
+        }
+      </select>
+    </div>
+  </div>
+
+  <div class="cd-form__field">
+    <label class="form-label" for="cd-note">What happens at zero?</label>
+    <textarea id="cd-note" class="form-input cd-form__note" rows="2" maxlength="2000" formControlName="note"></textarea>
+  </div>
+
+  @if (failed()) {
+    <p class="form-error" role="alert">
+      {{ countdown() ? 'Not saved. Your changes are still here, so try again.' : 'Not added. Check the list, then try again.' }}
+    </p>
+  }
+
+  <div class="cd-form__actions">
+    <button type="submit" class="btn btn--primary btn--sm" [attr.aria-disabled]="saving()">
+      {{ countdown() ? 'Save' : 'Add countdown' }}
+    </button>
+    <button type="button" class="btn btn--secondary btn--sm" (click)="cancelled.emit()">Cancel</button>
+  </div>
+</form>
+
+<app-countdown-help />

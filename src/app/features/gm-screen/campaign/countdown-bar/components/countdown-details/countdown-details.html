@@ -1,0 +1,51 @@
+<p class="details__left">
+  <span><b class="details__value">{{ countdown().currentValue }}</b> of {{ countdown().startingValue }} left</span>
+  <span class="details__segments" aria-hidden="true">
+    @for (filled of segments(); track $index) {
+      <span class="details__segment" [class.details__segment--filled]="filled"></span>
+    }
+  </span>
+</p>
+
+@if (failure(); as failure) {
+  <app-save-problem
+    [message]="failure === 'delete' ? 'Not deleted.' : 'Not saved.'"
+    [retryLabel]="'Try again to ' + failure + ' ' + countdown().name"
+    (retry)="onRetry()"
+  />
+}
+
+@if (spent()) {
+  <p class="gm-panel__callout gm-panel__callout--fear">Run out. This was its final event.</p>
+} @else if (atZero()) {
+  <p class="gm-panel__callout gm-panel__callout--fear">Its effect happens now.</p>
+}
+
+@if (countdown().note; as note) {
+  <p class="details__note"><b>At zero:</b> {{ note }}</p>
+}
+<p class="details__rule"><b>{{ type()?.label }}.</b> {{ type()?.trigger }}</p>
+@if (loopLabel(); as loop) {
+  <p class="details__rule details__loop">{{ loop }}.</p>
+}
+
+<!-- Not `disabled`, which would throw the keyboard focus off the button that made the last tick. -->
+<div class="details__actions">
+  <button #down type="button" class="btn btn--secondary btn--sm" [attr.aria-disabled]="atZero()" (click)="onTickDown()">Tick 1</button>
+  <button type="button" class="btn btn--secondary btn--sm" [attr.aria-disabled]="atStart()" (click)="onTickUp()">Put 1 back</button>
+  @if (!spent()) {
+    <button type="button" class="btn btn--secondary btn--sm" [attr.aria-disabled]="atStart()" (click)="onRestart()">
+      Restart at {{ countdown().startingValue }}
+    </button>
+  }
+</div>
+<div class="details__actions">
+  <button type="button" class="btn btn--secondary btn--sm" (click)="edited.emit()">Edit</button>
+  <app-inline-delete-confirm
+    [itemLabel]="countdown().name"
+    [active]="deletePending()"
+    (requested)="deletePending.set(true)"
+    (confirmed)="deleted.emit()"
+    (cancelled)="deletePending.set(false)"
+  />
+</div>

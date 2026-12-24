@@ -55,19 +55,6 @@ describe('panelSearchText', () => {
     const panel = staticPanel([{ kind: 'text', paragraphs: ['one'] }]);
     expect(panelSearchText(panel)).toBe(panelSearchText(panel));
   });
-
-  it('indexes only the title and keywords for component panels', () => {
-    const panel: GmPanelDef = {
-      id: 'fear-counter',
-      title: 'Fear',
-      category: 'This Campaign',
-      colSpan: 1,
-      defaultOrder: -400,
-      body: { kind: 'component', component: Noop },
-      keywords: ['tracker'],
-    };
-    expect(panelSearchText(panel)).toBe('fear tracker');
-  });
 });
 
 describe('matchesFilter', () => {

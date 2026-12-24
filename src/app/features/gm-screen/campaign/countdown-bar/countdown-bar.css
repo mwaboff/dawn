@@ -1,0 +1,72 @@
+:host {
+  position: relative;
+  display: flex;
+  flex: 1 1 0;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  min-width: 0;
+  min-height: 44px;
+  /* Too many chips for the moment it takes to count them again must not widen the page on a phone.
+     The margin leaves room for the focus ring. */
+  margin-inline: -4px;
+  padding-inline: 4px;
+  overflow-x: clip;
+}
+
+/* `chips-that-fit.ts` counts on 160px for a chip, and on the widths of the two buttons below. A long
+   name takes more when there is room left. */
+.countdowns__chip { max-width: 300px; }
+
+.countdowns__more {
+  flex: none;
+  width: 88px;
+  min-height: 44px;
+  padding-inline: 0;
+  white-space: nowrap;
+}
+
+.countdowns__more.has-problem { border-color: var(--color-error-text-on-dark); color: var(--color-error-text-on-dark); }
+
+.countdowns__add {
+  flex: none;
+  min-width: 64px;
+  min-height: 44px;
+  padding: 0 .25rem;
+  border: none;
+  background: none;
+  color: var(--color-accent-bright);
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.countdowns__add:hover { text-decoration: underline; text-underline-offset: 3px; }
+
+.countdowns__problem {
+  position: absolute;
+  z-index: 2;
+  top: calc(100% + 4px);
+  right: 0;
+}
+
+.countdowns__list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.countdowns__back {
+  margin-top: .75rem;
+  padding: .25rem 0;
+  border: none;
+  background: none;
+  color: var(--color-accent-bright);
+  font: inherit;
+  font-size: var(--text-sm);
+  cursor: pointer;
+}

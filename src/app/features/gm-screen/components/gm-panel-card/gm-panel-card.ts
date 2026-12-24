@@ -1,12 +1,11 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
-import { NgComponentOutlet } from '@angular/common';
 import { CdkDragHandle } from '@angular/cdk/drag-drop';
 
 import { GmPanelDef } from '../../models/gm-panel.model';
 import { GmPanelBlocks } from '../gm-panel-blocks/gm-panel-blocks';
 
 /**
- * One panel: header chrome plus either rendered content blocks or a campaign tool component.
+ * One panel: header chrome plus its content blocks.
  *
  * The host element carries the `gm-panel` class rather than a wrapper `<section>` so the grid can
  * put `cdkDrag` and `appMasonryItem` straight onto `<app-gm-panel-card>` -- masonry measures the
@@ -17,7 +16,7 @@ import { GmPanelBlocks } from '../gm-panel-blocks/gm-panel-blocks';
   templateUrl: './gm-panel-card.html',
   styleUrl: './gm-panel-card.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [NgComponentOutlet, GmPanelBlocks, CdkDragHandle],
+  imports: [GmPanelBlocks, CdkDragHandle],
   host: {
     class: 'gm-panel',
     '[class.gm-panel--wide]': 'panel().colSpan === 2',

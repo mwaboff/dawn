@@ -1,0 +1,29 @@
+<button
+  #name
+  type="button"
+  class="chip__open"
+  aria-haspopup="dialog"
+  [title]="countdown().name"
+  [attr.aria-label]="countdown().name + ', ' + countdown().currentValue + ' left'"
+  (click)="opened.emit(name)"
+>
+  <b class="chip__value">{{ value() }}</b>
+  <span class="chip__name">{{ countdown().name }}</span>
+</button>
+<!-- Not `disabled`, which would throw the keyboard focus off it when the last tick is made. -->
+<button
+  type="button"
+  class="chip__tick"
+  [attr.aria-disabled]="atZero()"
+  [attr.aria-label]="'Tick ' + countdown().name + ' down by 1'"
+  (click)="onTick()"
+>&minus;1</button>
+
+@if (failure(); as failure) {
+  <app-save-problem
+    class="chip__problem"
+    [message]="failure === 'delete' ? 'Not deleted.' : 'Not saved.'"
+    [retryLabel]="'Try again to ' + failure + ' ' + countdown().name"
+    (retry)="onRetry()"
+  />
+}

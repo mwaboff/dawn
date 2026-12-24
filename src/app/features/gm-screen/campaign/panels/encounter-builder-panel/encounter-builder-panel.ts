@@ -24,6 +24,7 @@ import { EncounterService } from '../../../../../shared/services/encounter.servi
 import { EncounterRunService } from '../../../../../shared/services/encounter-run.service';
 import { EncounterRunView } from '../../../../../shared/components/encounter-run/encounter-run-view';
 import { CardError } from '../../../../../shared/components/card-error/card-error';
+import { CampaignFights } from '../../campaign-fights.service';
 import { GmScreenContext } from '../../gm-screen-context.service';
 import { PanelEncounterRow } from './components/panel-encounter-row/panel-encounter-row';
 import { LastFight } from './last-fight.service';
@@ -64,6 +65,7 @@ export class EncounterBuilderPanel {
   private readonly context = inject(GmScreenContext);
   private readonly encounterService = inject(EncounterService);
   private readonly runService = inject(EncounterRunService);
+  private readonly campaignFights = inject(CampaignFights);
   private readonly authService = inject(AuthService);
   private readonly lastFight = inject(LastFight);
   private readonly destroyRef = inject(DestroyRef);
@@ -74,7 +76,6 @@ export class EncounterBuilderPanel {
 
   private readonly encounterList = signal<readonly EncounterResponse[]>([]);
   readonly encounters = this.encounterList.asReadonly();
-  private readonly activeRunList = signal<readonly EncounterRunResponse[]>([]);
 
   readonly loading = signal(true);
   readonly loadFailed = signal(false);
@@ -91,7 +92,7 @@ export class EncounterBuilderPanel {
   });
 
   /** True while `refreshActiveRuns()` is in flight, so a Resume click can't act on the
-   * about-to-be-replaced `activeRunList` before the fresh data lands -- see `onRun()`. */
+   * about-to-be-replaced list of fights before the fresh data lands -- see `onRun()`. */
   readonly refreshingRuns = signal(false);
 
   readonly query = signal('');
@@ -112,6 +113,10 @@ export class EncounterBuilderPanel {
     effect(() => {
       const campaignId = this.context.campaignId();
       untracked(() => this.load(campaignId));
+    });
+    effect(() => {
+      const run = this.runView()?.run();
+      if (run) untracked(() => this.campaignFights.update(run));
     });
   }
 
@@ -142,7 +147,7 @@ export class EncounterBuilderPanel {
       .pipe(
         tap(run => {
           this.startingEncounterId.set(null);
-          this.activeRunList.update(current => [...current, run]);
+          this.campaignFights.update(run);
           this.openFight(run);
         }),
         catchError(() => {
@@ -200,15 +205,15 @@ export class EncounterBuilderPanel {
   }
 
   private findActiveRun(encounterId: number): EncounterRunResponse | undefined {
-    return this.activeRunList().find(run => run.encounterId === encounterId);
+    return this.campaignFights.inProgress().find(run => run.encounterId === encounterId);
   }
 
   /**
    * `refreshingRuns` closes the window between "Back was clicked" and "the fresh list landed" --
-   * `onRun()` refuses to act on `activeRunList` while it's set, so a Resume click can't open a run
+   * `onRun()` refuses to act on the list of fights while it's set, so a Resume click can't open a run
    * that has ended just because this GET hadn't resolved yet.
    *
-   * A failed refresh must not leave `activeRunList` stale forever (a GM would be stuck retrying a
+   * A failed refresh must not leave that list stale forever (a GM would be stuck retrying a
    * dead run indefinitely with no recovery path), so failure falls back to the same full `load()`
    * that `retryLoad()` already uses -- its existing loading/error UI is the recovery
    * path here too, rather than a second bespoke error surface for this one call site. `load()`
@@ -221,13 +226,10 @@ export class EncounterBuilderPanel {
 
     this.refreshingRuns.set(true);
 
-    this.runService
-      .getRuns({ status: 'ACTIVE', campaignId })
+    this.campaignFights
+      .load()
       .pipe(
-        tap(runs => {
-          this.activeRunList.set(runs);
-          this.refreshingRuns.set(false);
-        }),
+        tap(() => this.refreshingRuns.set(false)),
         catchError(() => {
           this.refreshingRuns.set(false);
           this.load(campaignId);
@@ -246,12 +248,11 @@ export class EncounterBuilderPanel {
 
     forkJoin({
       encounters: this.encounterService.getEncounters({ size: FETCH_SIZE }),
-      runs: this.runService.getRuns({ status: 'ACTIVE', campaignId }),
+      runs: this.campaignFights.load(),
     })
       .pipe(
         tap(({ encounters, runs }) => {
           this.encounterList.set(encounters.content);
-          this.activeRunList.set(runs);
           this.loading.set(false);
           this.restoreFight(campaignId, runs);
         }),

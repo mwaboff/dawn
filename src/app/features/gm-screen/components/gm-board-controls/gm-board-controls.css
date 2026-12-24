@@ -15,8 +15,6 @@
   backdrop-filter: blur(6px);
 }
 
-.board-bar__lead:empty { display: none; }
-
 .board-bar__field {
   flex: 1 1 15rem;
   display: flex;

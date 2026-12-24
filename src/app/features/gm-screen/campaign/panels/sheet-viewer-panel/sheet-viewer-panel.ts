@@ -4,7 +4,6 @@ import { CampaignCharacterSheet } from '../../../../../shared/models/campaign-ap
 import { CharacterSheetView } from '../../../../character-sheet/models/character-sheet-view.model';
 import { FlashOnChange } from '../../flash-on-change.directive';
 import { GmScreenContext } from '../../gm-screen-context.service';
-import { LiveStatus } from '../../live-status/live-status';
 import { PartySheets } from '../../party-sheets.service';
 import { PartyMemberDetail } from './components/party-member-detail/party-member-detail';
 
@@ -23,7 +22,7 @@ export interface PartyGroup {
   templateUrl: './sheet-viewer-panel.html',
   styleUrl: './sheet-viewer-panel.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FlashOnChange, LiveStatus, PartyMemberDetail],
+  imports: [FlashOnChange, PartyMemberDetail],
 })
 export class SheetViewerPanel {
   private readonly context = inject(GmScreenContext);

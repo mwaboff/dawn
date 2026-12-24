@@ -1,0 +1,79 @@
+/* So that the bar can stay in view while a small screen scrolls the whole page. */
+:host { display: contents; }
+
+/* Floats above the page, and must not take a place in its layout. */
+app-dice-roller { position: absolute; }
+
+.top__row,
+.top__bar {
+  display: flex;
+  grid-column: 1 / -1;
+  align-items: center;
+  padding-inline: var(--table-pad);
+  background: var(--color-bg-darker);
+}
+
+.top__row {
+  gap: 1rem;
+  /* The menu covers a few pixels more than `--nav-height`. */
+  padding-top: 6px;
+  min-height: 52px;
+}
+
+.top__back {
+  flex: none;
+  font-size: var(--text-sm);
+  color: var(--color-accent-bright);
+  text-decoration: none;
+}
+
+.top__back:hover { text-decoration: underline; text-underline-offset: 3px; }
+
+.top__name {
+  flex: 0 1 auto;
+  min-width: 6rem;
+  margin: 0;
+  overflow: hidden;
+  font-size: 1.125rem;
+  font-weight: 600;
+  color: var(--color-parchment);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.top__messages {
+  display: flex;
+  flex: 1 1 0;
+  justify-content: flex-end;
+  min-width: 0;
+}
+
+.top__button {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: .35rem;
+}
+
+.top__bar {
+  gap: 1.5rem;
+  min-height: 64px;
+  border-bottom: 1px solid var(--gm-border);
+}
+
+@media (max-width: 1099px) {
+  .top__row { flex-wrap: wrap; gap: .25rem 1rem; padding-block: .6rem .4rem; }
+  .top__name { flex: 1 1 12rem; }
+  .top__messages { order: 1; flex-basis: 100%; justify-content: flex-start; }
+
+  .top__bar {
+    position: sticky;
+    z-index: 20;
+    top: var(--nav-height);
+    flex-wrap: wrap;
+    gap: .5rem 1.5rem;
+    padding-block: .5rem;
+  }
+
+  app-countdown-bar { flex-basis: 100%; justify-content: flex-start; }
+}

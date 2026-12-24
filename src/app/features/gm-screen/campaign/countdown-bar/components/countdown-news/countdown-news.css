@@ -1,0 +1,26 @@
+:host {
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+  min-width: 0;
+}
+
+.news__text {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  margin: 0;
+  font-size: var(--text-sm);
+  line-height: 1.35;
+  color: var(--color-fear-text);
+  overflow-wrap: anywhere;
+}
+
+.news__others {
+  flex: none;
+  font-size: var(--text-sm);
+  color: var(--color-parchment-a70);
+}
+
+.btn { flex: none; }

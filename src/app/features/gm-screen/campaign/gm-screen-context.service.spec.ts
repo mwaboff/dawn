@@ -112,6 +112,7 @@ describe('GmScreenContext', () => {
       expect(context.fear()).toBe(4);
       expect(context.fearFailed()).toBe(true);
       expect(context.isFearUnsaved()).toBe(true);
+      expect(context.failedText()).toBe('Fear 4');
     });
 
     it('is no longer failed once a newer value is saved', () => {
@@ -122,6 +123,7 @@ describe('GmScreenContext', () => {
       fearRequest().flush(campaign({ fear: 5 }));
 
       expect(context.fearFailed()).toBe(false);
+      expect(context.failedText()).toBe('');
       expect(context.fear()).toBe(5);
     });
 
