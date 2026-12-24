@@ -26,32 +26,7 @@
   border-bottom: 1px solid rgba(212, 160, 86, .2);
 }
 
-.run-view__heading {
-  display: flex;
-  flex-flow: column;
-  gap: .15rem;
-  min-width: 0;
-}
-
-.run-view__title {
-  margin: 0;
-  font-family: var(--font-display);
-  font-size: 1.3rem;
-  font-weight: 700;
-  letter-spacing: .04em;
-  color: var(--color-parchment);
-}
-
-/* The most-glanced-at number on the screen -- sized and coloured to read at a distance, above
-   the title's own weight rather than as a caption under it. */
-.run-view__standing {
-  margin: 0;
-  font-family: var(--font-display);
-  font-size: 1.1rem;
-  font-weight: 700;
-  letter-spacing: .02em;
-  color: var(--color-accent-bright);
-}
+.run-view__header:focus { outline: none; }
 
 .run-view__messages {
   position: sticky;
@@ -109,6 +84,4 @@
 
 @container run-view (max-width: 420px) {
   .run-view__header { padding: .4rem .25rem; }
-  .run-view__title { font-size: 1.1rem; }
-  .run-view__standing { font-size: 1rem; }
 }

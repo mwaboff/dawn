@@ -1,0 +1,39 @@
+<div #top class="switcher__top"></div>
+
+@if (runId(); as id) {
+  <!-- A view for each fight, so that no question or message of one shows in another. -->
+  @for (shownId of [id]; track shownId) {
+    <app-encounter-run-view [runId]="shownId" [density]="density()" (otherFightOpened)="onOtherFightOpened($event)">
+      <h2 class="switcher__heading">
+        <button
+          #nameButton
+          type="button"
+          class="btn btn--secondary switcher__name"
+          aria-haspopup="dialog"
+          [attr.aria-expanded]="isListOpen()"
+          [attr.aria-label]="name() + (standing() && ', ' + standing()) + '. Switch encounter'"
+          (click)="isListOpen() ? closeList() : isListOpen.set(true)"
+        >
+          <span class="switcher__fight">{{ name() }}</span>
+          <svg class="switcher__arrow" viewBox="0 0 12 8" width="12" height="8" aria-hidden="true">
+            <path d="M1 1.5l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2" />
+          </svg>
+          @if (standing()) {
+            <span class="switcher__standing">{{ standing() }}</span>
+          }
+        </button>
+      </h2>
+    </app-encounter-run-view>
+  }
+
+  @if (isListOpen()) {
+    <app-popover title="Encounters" [wide]="true" [origin]="nameButton()!.nativeElement" (closed)="closeList()">
+      <app-encounter-list [shownRunId]="id" [editPath]="editPath()" [newPath]="newPath()" (picked)="onPicked($event)" />
+    </app-popover>
+  }
+} @else {
+  <h2 class="switcher__title">Choose an encounter</h2>
+  <app-encounter-list class="switcher__list" [shownRunId]="null" [editPath]="editPath()" [newPath]="newPath()" (picked)="onPicked($event)" />
+}
+
+<p class="sr-only" aria-live="polite">{{ announcement() }}</p>
