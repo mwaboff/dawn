@@ -76,7 +76,7 @@ export const HAZARDS_DEATH_PANELS: readonly GmPanelDef[] = [
         {
           kind: 'callout',
           tone: 'fear',
-          text: 'When you mark your last Hit Point, you must make a death move.',
+          text: 'Marked your last Hit Point? You have to make a death move.',
         },
         {
           kind: 'keyValue',
@@ -88,12 +88,12 @@ export const HAZARDS_DEATH_PANELS: readonly GmPanelDef[] = [
             {
               key: 'Avoid Death',
               value:
-                'The PC drops unconscious. Roll your Hope Die; if its value is equal to or under the PC’s level, they gain a scar — cross out one Hope slot, and when they have no Hope slots left, retire the character. One Hit Point cleared by an ally is enough to wake them; otherwise they stay out until the party completes a long rest.',
+                'The PC goes unconscious; roll the Hope Die. At or under the PC’s level means a scar: cross out a Hope slot, and with none left, retire the character. An ally clearing at least 1 of their Hit Points wakes them; if none does, they stay out until the party completes a long rest.',
             },
             {
               key: 'Risk It All',
               value:
-                'Roll your Duality Dice. With Hope: clear Hit Points or Stress equal to the Hope Die value. With Fear: your character crosses through the veil of death. On a critical success: clear all Hit Points and Stress.',
+                'Roll the Duality Dice. With Hope: clear as many Hit Points or Stress as the Hope Die shows. With Fear: your character passes beyond the veil of death. Critical success: clear every Hit Point and all Stress.',
             },
           ],
         },

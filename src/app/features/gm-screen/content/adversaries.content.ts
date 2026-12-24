@@ -12,7 +12,7 @@ export const ADVERSARY_PANELS: readonly GmPanelDef[] = [
         {
           kind: 'callout',
           tone: 'neutral',
-          text: 'Starting Battle Points = (3 × the number of PCs in combat) + 2',
+          text: 'Starting Battle Points = (3 × PCs in the fight) + 2',
         },
         {
           kind: 'text',
@@ -40,7 +40,7 @@ export const ADVERSARY_PANELS: readonly GmPanelDef[] = [
           dense: true,
           headers: ['Cost', 'Adversary Type'],
           rows: [
-            ['1', 'Group of Minions equal to the size of the party'],
+            ['1', 'A party-sized group of Minions'],
             ['1', 'Social or Support'],
             ['2', 'Horde, Ranged, Skulk, or Standard'],
             ['3', 'Leader'],
