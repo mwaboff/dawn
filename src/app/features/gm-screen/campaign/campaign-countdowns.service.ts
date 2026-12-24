@@ -1,10 +1,11 @@
-import { Injectable, effect, inject, signal, untracked } from '@angular/core';
+import { DestroyRef, Injectable, effect, inject, signal, untracked } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { EMPTY, Observable, Subject, catchError, defer, switchMap, tap } from 'rxjs';
 
 import { CountdownResponse, CreateCountdownRequest, UpdateCountdownRequest } from '../../../shared/models/countdown-api.model';
 import { CountdownService } from '../../../shared/services/countdown.service';
+import { ChangeKeeper, UnsavedChanges } from '../../../shared/services/unsaved-changes.service';
 import { onPageReturn } from '../../../shared/utils/page-return.utils';
 import { SaveQueue } from '../../../shared/utils/save-queue';
 import { GmScreenContext } from './gm-screen-context.service';
@@ -29,9 +30,11 @@ export interface CountdownNotice {
  * loaded again when the GM comes back to the page; a value that isn't saved yet stays on screen.
  */
 @Injectable()
-export class CampaignCountdowns {
+export class CampaignCountdowns implements ChangeKeeper {
   private readonly context = inject(GmScreenContext);
   private readonly countdownService = inject(CountdownService);
+  private readonly unsavedChanges = inject(UnsavedChanges);
+  private readonly destroyRef = inject(DestroyRef);
 
   readonly countdowns = signal<readonly CountdownResponse[]>([]);
   readonly loading = signal(true);
@@ -50,9 +53,13 @@ export class CampaignCountdowns {
   private readonly deletedIds = new Set<number>();
 
   constructor() {
+    this.unsavedChanges.watch(this);
     this.loads.pipe(switchMap(() => this.load()), takeUntilDestroyed()).subscribe();
     effect(() => {
-      if (this.context.campaignId() !== null) untracked(() => this.reload());
+      if (this.context.campaignId() === null) return;
+      untracked(() => {
+        if (!this.takeOver()) this.reload();
+      });
     });
     onPageReturn(() => this.reload());
   }
@@ -96,15 +103,28 @@ export class CampaignCountdowns {
 
   /** What could not be saved, by name. Empty if nothing. */
   failedText(): string {
-    return this.countdowns()
-      .filter(({ id }) => this.failures().get(id) === 'save')
-      .map(({ name }) => `Countdown: ${name}`)
-      .join('; ');
+    return this.textOf(id => this.failures().get(id) === 'save');
+  }
+
+  readonly about = () => `countdowns ${this.context.campaignId()}`;
+
+  isSaving(): boolean {
+    return [this.adds, ...this.queues.values()].some(queue => queue.isBusy());
+  }
+
+  unsavedText(): string {
+    return this.textOf(id => this.isValueUnsaved(id));
+  }
+
+  /** For a GM who leaves although values could not be saved. */
+  giveUpFailedValues(): void {
+    this.failures().forEach((_, id) => this.queues.get(id)?.giveUp(VALUE));
+    this.failures.set(new Map());
   }
 
   /** True while a value is waiting, on its way or failed. */
   hasUnsavedValues(): boolean {
-    return this.countdowns().some(({ id }) => this.queues.get(id)?.isUnsaved(VALUE));
+    return this.countdowns().some(({ id }) => this.isValueUnsaved(id));
   }
 
   add(request: CreateCountdownRequest): Observable<CountdownResponse> {
@@ -212,6 +232,26 @@ export class CampaignCountdowns {
     });
   }
 
+  /**
+   * A GM who comes straight back finds a new page, while the one before may still be saving. This page
+   * then goes on with the same values and queues, and loads the list once the other one is done.
+   */
+  private takeOver(): boolean {
+    const before = this.unsavedChanges.takeOver<CampaignCountdowns>(this);
+    if (!before) return false;
+
+    before.queues.forEach((queue, id) => this.queues.set(id, queue));
+    this.countdowns.set(before.countdowns());
+    this.loading.set(before.loading());
+    this.unsavedChanges.when(() => !before.isSaving()).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
+      this.queues.forEach((queue, id) => {
+        if (queue.isUnsaved(VALUE) && !queue.isBusy()) this.setFailure(id, 'save');
+      });
+      this.reload();
+    });
+    return true;
+  }
+
   private takeLoaded(loaded: readonly CountdownResponse[]): void {
     const newer = this.countdowns().filter(({ id }) => this.newerThanLoad.has(id));
     const added = newer.filter(({ id }) => !loaded.some(item => item.id === id));
@@ -244,6 +284,17 @@ export class CampaignCountdowns {
     const mine = this.find(countdown.id);
     if (!mine || !this.queueOf(countdown.id).isUnsaved(VALUE)) return countdown;
     return { ...countdown, currentValue: Math.min(mine.currentValue, countdown.startingValue) };
+  }
+
+  private isValueUnsaved(id: number): boolean {
+    return this.queues.get(id)?.isUnsaved(VALUE) ?? false;
+  }
+
+  private textOf(isMeant: (id: number) => boolean): string {
+    return this.countdowns()
+      .filter(({ id }) => isMeant(id))
+      .map(({ name }) => `Countdown: ${name}`)
+      .join('; ');
   }
 
   private queueOf(id: number): SaveQueue {

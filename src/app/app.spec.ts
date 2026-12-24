@@ -4,6 +4,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { App } from './app';
 import { AuthService } from './core/services/auth.service';
+import { SignOut } from './core/services/sign-out.service';
 
 describe('App', () => {
   beforeEach(async () => {
@@ -41,6 +42,32 @@ describe('App', () => {
     const navLogo = compiled.querySelector('.nav-logo');
     expect(navLogo).toBeTruthy();
     expect(navLogo?.textContent).toContain('Oh Sheet');
+  });
+
+  it('takes no clicks while the user is signing out', async () => {
+    const fixture = TestBed.createComponent(App);
+    TestBed.inject(SignOut).isUnderway.set(true);
+    await fixture.whenStable();
+    const page = fixture.nativeElement as HTMLElement;
+    expect(page.querySelector('main')?.inert).toBe(true);
+    expect(page.querySelector<HTMLElement>('app-footer')?.inert).toBe(true);
+  });
+
+  it('hides the page once the user is signed out, until the start page is there', async () => {
+    const fixture = TestBed.createComponent(App);
+    const signOut = TestBed.inject(SignOut);
+    const main = (fixture.nativeElement as HTMLElement).querySelector('main')!;
+    signOut.isUnderway.set(true);
+    await fixture.whenStable();
+    expect(main.style.visibility).toBe('');
+
+    signOut.isSignedOut.set(true);
+    await fixture.whenStable();
+    expect(main.style.visibility).toBe('hidden');
+
+    signOut.isSignedOut.set(false);
+    await fixture.whenStable();
+    expect(main.style.visibility).toBe('');
   });
 
   it('skips to the content without following the link, which would open the home page', () => {

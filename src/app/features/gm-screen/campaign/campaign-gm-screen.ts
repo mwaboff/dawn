@@ -12,8 +12,8 @@ import { CampaignFights } from './campaign-fights.service';
 import { CampaignLive, GM_SCREEN_EXPAND } from './campaign-live.service';
 import { PartySheets } from './party-sheets.service';
 import { ConfirmDialog } from '../../../shared/components/confirm-dialog/confirm-dialog';
-import { losingChangesText } from '../../../shared/components/encounter-run/fight-state';
 import { Fights } from '../../../shared/components/encounter-run/fights';
+import { losingChangesText } from '../../../shared/services/unsaved-changes.service';
 import { HoldsChanges } from '../../../core/guards/unsaved-changes.guard';
 import { PinnedRulesPanel } from './panels/pinned-rules-panel/pinned-rules-panel';
 import { PartyCharacter } from './panels/sheet-viewer-panel/components/party-character/party-character';
@@ -121,7 +121,11 @@ export class CampaignGmScreen implements OnInit, HoldsChanges {
   }
 
   onLeavingAnswered(leave: boolean): void {
-    if (leave) this.fights.giveUpFailedChanges();
+    if (leave) {
+      this.fights.giveUpFailedChanges();
+      this.gmScreenContext.giveUpFailedChange();
+      this.countdowns.giveUpFailedValues();
+    }
     this.answerLeaving()?.(leave);
     this.answerLeaving.set(null);
   }

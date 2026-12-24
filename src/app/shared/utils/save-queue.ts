@@ -1,8 +1,9 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import {
-  BehaviorSubject, EMPTY, Observable, Observer, Subject, TimeoutError, catchError, concatMap, defer, first, switchMap, tap,
+  BehaviorSubject, EMPTY, Observable, Observer, Subject, TimeoutError, catchError, concatMap, defer, finalize, first, switchMap, tap,
   throwError, timeout,
 } from 'rxjs';
+
 
 /** Long enough for a slow connection. A request this small that takes longer is most likely lost. */
 export const ANSWER_TIMEOUT_MS = 10_000;
@@ -22,6 +23,7 @@ export const areQueuesWaiting = new BehaviorSubject(false);
  */
 export class SaveQueue {
   private readonly turns = new Subject<Observable<unknown>>();
+  private openTurns = 0;
   /** Presses that haven't been saved yet, oldest first. */
   private readonly openPresses = new Set<Pick<Observer<unknown>, 'error'>>();
   /** Who made the latest change to each value given to `addLatest`, until it is saved or given up. */
@@ -39,7 +41,15 @@ export class SaveQueue {
   ) {
     // Never cut short: what is waiting when the user leaves the page still has to be sent. The
     // queue holds nothing but its own subject, so it goes when the page does.
-    this.turns.pipe(concatMap(turn => turn)).subscribe();
+    this.turns.pipe(
+      tap(() => this.openTurns++),
+      concatMap(turn => turn.pipe(finalize(() => this.openTurns--))),
+    ).subscribe();
+  }
+
+  /** True while anything in this queue is waiting or on its way, a load too. */
+  isBusy(): boolean {
+    return this.openTurns > 0;
   }
 
   /** For a change that stands on its own, such as a value the user set. */

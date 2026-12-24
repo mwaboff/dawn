@@ -1,7 +1,7 @@
 import { Component, OnInit, ChangeDetectionStrategy, DestroyRef, inject, signal, computed } from '@angular/core';
 import { DecimalPipe, LowerCasePipe } from '@angular/common';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { Observable, Subject, EMPTY, catchError, concatMap, debounceTime, filter, finalize, tap } from 'rxjs';
+import { Observable, Subject, EMPTY, catchError, concatMap, debounce, filter, finalize, race, tap, timer } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CharacterSheetService } from '../../core/services/character-sheet.service';
 import { AuthService } from '../../core/services/auth.service';
@@ -22,6 +22,7 @@ import { MartialStancePanel } from './components/martial-stance-panel/martial-st
 import { TransformationPanel } from './components/transformation-panel/transformation-panel';
 import { CompanionPanel, CompanionStressChangedEvent } from './components/companion-panel/companion-panel';
 import { CompanionCreateSubmission, CompanionUpdateSubmission } from './components/companion-panel/components/companion-form-modal/companion-form-modal';
+import { ChangeKeeper, UnsavedChanges } from '../../shared/services/unsaved-changes.service';
 import { CompanionService } from '../../shared/services/companion.service';
 import { CompanionApiResponse } from '../../shared/models/companion-api.model';
 import { Experience, isExperienceComplete } from '../../shared/models/experience.model';
@@ -81,6 +82,19 @@ const SECTION_FIELDS = {
 } satisfies Record<string, SheetField[]>;
 type SaveSection = keyof typeof SECTION_FIELDS;
 
+/** What a player calls the values they change most. */
+const FIELD_LABELS: Partial<Record<SheetField, string>> = {
+  hitPointMarked: 'HP',
+  armorMarked: 'Armor',
+  hopeMarked: 'Hope',
+  stressMarked: 'Stress',
+  gold: 'Gold',
+  focusMarked: 'Focus',
+  favor: 'Favor',
+  prayerDice: 'Prayer Dice',
+  notes: 'Notes',
+};
+
 function pickFields(values: SheetValues, keep: (field: SheetField) => boolean): SheetValues {
   return Object.fromEntries(Object.entries(values).filter(([field]) => keep(field as SheetField)));
 }
@@ -92,7 +106,7 @@ function pickFields(values: SheetValues, keep: (field: SheetField) => boolean): 
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [SavingSpinner, RouterLink, FormatTextPipe, InventorySection, ModifierIndicator, DiceRoller, DecimalPipe, LowerCasePipe, BeastformSection, MartialStancePanel, TransformationPanel, ResourceTracker, CompanionPanel, ItemFormModal, RestrictedCardPlaceholder, LockIcon, PrayerDiceTracker],
 })
-export class CharacterSheet implements OnInit {
+export class CharacterSheet implements ChangeKeeper, OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly characterSheetService = inject(CharacterSheetService);
@@ -144,9 +158,12 @@ export class CharacterSheet implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
 
   private readonly edited$ = new Subject<SheetValues>();
+  private readonly pauseEnded$ = new Subject<void>();
   /** Edits whose delayed save hasn't been sent. Kept apart from the values shown, which can also
    * include the cost of an action the server may still reject. */
   private waitingEdits: SheetValues = {};
+  /** Taken off the sheet when their save failed, and not saved since. */
+  private lostValues: SheetValues = {};
   private lastSaveNumber = 0;
   /** The newest save of each field that the server accepted. */
   private readonly acceptedSaves = new Map<SheetField, number>();
@@ -392,6 +409,10 @@ export class CharacterSheet implements OnInit {
     if (!raw) return false;
     return !(raw.inventoryArmors ?? []).some(a => a.equipped);
   });
+
+  constructor() {
+    inject(UnsavedChanges).watch(this);
+  }
 
   ngOnInit(): void {
     const id = Number(this.route.snapshot.paramMap.get('id'));
@@ -1158,8 +1179,26 @@ export class CharacterSheet implements OnInit {
         this.accept(confirmed(response), saveNumber);
         this.stopShowing(sent);
       },
-      error: () => this.stopShowing(sent),
+      error: () => {
+        this.stopShowing(sent);
+        this.lostValues = { ...this.lostValues, ...sent };
+      },
     }));
+  }
+
+  /** From the edit on, so also during the pause before it is sent. */
+  isSaving(): boolean {
+    return Object.keys(this.unsavedValues()).length > 0;
+  }
+
+  unsavedText(): string {
+    const fields = Object.keys({ ...this.lostValues, ...this.unsavedValues() }) as SheetField[];
+    const labels = new Set(fields.map(field => FIELD_LABELS[field] ?? 'Other changes'));
+    return labels.size > 0 ? `${this.rawSheet()?.name} (${[...labels].join(', ')})` : '';
+  }
+
+  saveTyped(): void {
+    this.pauseEnded$.next();
   }
 
   /** Answers can arrive out of order, so a value is ignored if a newer save of it was accepted. */
@@ -1167,6 +1206,7 @@ export class CharacterSheet implements OnInit {
     const newest = pickFields(values, field => saveNumber > (this.acceptedSaves.get(field) ?? 0));
     (Object.keys(newest) as SheetField[]).forEach(field => this.acceptedSaves.set(field, saveNumber));
     this.savedSheet.update(sheet => sheet && { ...sheet, ...newest });
+    this.lostValues = pickFields(this.lostValues, field => !(field in values));
   }
 
   /** Goes back to showing the saved value of each field, unless it has changed since it was sent. */
@@ -1192,10 +1232,10 @@ export class CharacterSheet implements OnInit {
     for (const section of Object.keys(SECTION_FIELDS) as SaveSection[]) {
       this.edited$.pipe(
         filter(values => SECTION_FIELDS[section].some(field => field in values)),
-        // Must come before `debounceTime`: ending the source there sends a waiting edit at once, so
+        // Must come before `debounce`: ending the source there sends a waiting edit at once, so
         // leaving the sheet doesn't lose it. Saves already queued or in flight still finish.
         takeUntilDestroyed(this.destroyRef),
-        debounceTime(800),
+        debounce(() => race(timer(800), this.pauseEnded$)),
         // Not `switchMap`: cancelling a request doesn't stop the server from applying it.
         concatMap(() => this.saveSection(section)),
       ).subscribe();

@@ -681,4 +681,44 @@ describe('FightState', () => {
       expect(fight.notice()?.text).toBe('This fight was deleted, or you can no longer open it.');
     });
   });
+
+  describe('for a GM who signs out', () => {
+    beforeEach(() => {
+      fight.load();
+      expectLoad().flush(buildRun([buildRow({ label: 'Grub' })], { encounterName: 'Mill cellar' }));
+    });
+
+    it('names what is typed, on its way and failed', () => {
+      markHp(2);
+      fail(expectSave(), 500);
+      expect(fight.isSaving()).toBe(false);
+
+      markStress(1);
+      vi.useFakeTimers();
+      fight.typeNote(1, 'angry');
+      expect(fight.isSaving()).toBe(true);
+      expect(fight.unsavedText()).toBe('Grub (HP, Stress, Note) in Mill cellar');
+
+      fight.giveUpEverything();
+      expect(fight.unsavedText()).toBe('');
+      expectSave().flush(buildRun([buildRow()]));
+    });
+
+    it('sends typed notes at once', () => {
+      vi.useFakeTimers();
+      fight.typeNote(1, 'angry');
+
+      fight.saveNotes();
+
+      expect(expectSave().request.body).toEqual({ note: 'angry' });
+    });
+
+    it('is saving until an end has its answer', () => {
+      fight.end(() => true).subscribe();
+      expect(fight.isSaving()).toBe(true);
+
+      http.expectOne(`${runsUrl}/5/complete`).flush(buildRun([buildRow()], { status: 'COMPLETED' }));
+      expect(fight.isSaving()).toBe(false);
+    });
+  });
 });
