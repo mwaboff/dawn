@@ -1,5 +1,5 @@
 import { isPlatformBrowser } from '@angular/common';
-import { ChangeDetectionStrategy, Component, PLATFORM_ID, computed, effect, inject, linkedSignal, signal, untracked, viewChild, viewChildren } from '@angular/core';
+import { ChangeDetectionStrategy, Component, PLATFORM_ID, computed, effect, inject, linkedSignal, output, signal, untracked, viewChild, viewChildren } from '@angular/core';
 
 import { isLookUpKey } from '../../components/rules-reference/is-look-up-key';
 import { RulesReference } from '../../components/rules-reference/rules-reference';
@@ -30,6 +30,9 @@ import { createTabOrder } from './tab-order';
 export class TableStage {
   private readonly fights = inject(CampaignFights);
   private readonly notes = inject(GmNotes);
+
+  /** The rules were asked for. Comes before they are shown, for whatever covers them to make way. */
+  readonly lookingUp = output<void>();
 
   protected readonly order = createTabOrder({ tabs: STAGE_TABS, name: 'gm-tabs', isBrowser: isPlatformBrowser(inject(PLATFORM_ID)) });
 
@@ -62,10 +65,12 @@ export class TableStage {
   }
 
   lookUp(): void {
+    this.lookingUp.emit();
     this.rules.lookUp();
   }
 
   openTopic(topicId: string): void {
+    this.lookingUp.emit();
     this.rules.openTopic(topicId);
   }
 

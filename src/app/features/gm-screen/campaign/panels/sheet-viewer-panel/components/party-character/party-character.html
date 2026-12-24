@@ -1,0 +1,48 @@
+<div class="character" role="dialog" data-gives-way [attr.aria-modal]="coversAll()" [attr.aria-labelledby]="titleId" [cdkTrapFocus]="coversAll()">
+  <header class="character__head">
+    <div class="character__identity">
+      <h2 class="character__name" [id]="titleId">{{ name() }}</h2>
+      @if (sheet(); as s) {
+        <p class="character__class">Level {{ s.level }} {{ classes() }}</p>
+      }
+    </div>
+    <p class="character__note">{{ stale() }}</p>
+    <div class="character__actions">
+      @if (member()) {
+        <a class="character__link" [routerLink]="sheetPath()" target="_blank" rel="noopener">Full sheet<span class="sr-only"> (opens in a new tab)</span></a>
+      }
+      <button #closeButton type="button" class="character__close" (click)="close()">Close</button>
+    </div>
+  </header>
+
+  <div class="character__body">
+    @if (!member()) {
+      <p class="character__gone">{{ name() }} is no longer in this campaign.</p>
+    }
+
+    @if (sheet(); as s) {
+      @if (numbers(); as n) {
+        <app-resource-tracker label="HP" size="sm" shape="round" [max]="s.hitPointMax.modified" [marked]="s.hitPointMarked" [showCount]="false" [readonly]="true" aria-hidden="true">
+          <span class="character__left" [class.is-danger]="n.hpLeft <= 1">{{ hpLeftText(n.hpLeft) }}</span>
+        </app-resource-tracker>
+        <app-resource-tracker label="Stress" variant="stress" size="sm" shape="round" [max]="s.stressMax.modified" [marked]="s.stressMarked" [showCount]="false" [readonly]="true" aria-hidden="true">
+          <span class="character__left" [class.is-danger]="n.stressLeft === 0">{{ stressLeftText(n.stressLeft) }}</span>
+        </app-resource-tracker>
+        <p class="sr-only">
+          HP {{ hpLeftText(n.hpLeft) }}, {{ s.hitPointMarked }} of {{ s.hitPointMax.modified }} marked.
+          Stress {{ stressLeftText(n.stressLeft) }}, {{ s.stressMarked }} of {{ s.stressMax.modified }} marked.
+        </p>
+
+        <dl class="character__numbers">
+          <div><dt>Evasion</dt><dd>{{ n.evasion }}</dd></div>
+          <div><dt>Thresholds</dt><dd>{{ n.thresholds ?? 'unknown' }}</dd></div>
+          <div><dt>Hope</dt><dd>{{ n.hope }} of {{ n.hopeMax }}</dd></div>
+        </dl>
+
+        <app-party-member-detail [sheet]="s" />
+      }
+    } @else {
+      <p class="character__waiting">{{ hasFailed() ? "Couldn't load this sheet. Trying again." : 'Loading…' }}</p>
+    }
+  </div>
+</div>

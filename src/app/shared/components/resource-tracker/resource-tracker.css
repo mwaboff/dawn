@@ -1,5 +1,24 @@
 :host { display: block; }
 
+/* One line always: in less room the boxes get narrower, and keep their shape. */
+.resource-row--xs { margin: 0; }
+.resource-row--xs .resource-row__boxes { flex-wrap: nowrap; align-items: center; gap: 2px; min-width: 0; }
+.resource-box--xs { width: 11px; height: auto; aspect-ratio: 1; flex-shrink: 1; min-width: 0; border-width: 1px; }
+
+/* At this size a Hope slot is its diamond alone, and Hope has a colour of its own. */
+.resource-box--xs.resource-box--hope { border: none; }
+.resource-box--xs.resource-box--hope::before { width: 70%; height: auto; aspect-ratio: 1; border-width: 1px; border-color: color-mix(in srgb, var(--color-hope) 60%, transparent); border-radius: 1px; }
+.resource-box--xs.resource-box--hope.resource-box--marked::before { background: var(--color-hope); border-color: var(--color-hope); }
+
+/* The small marks show Stress in its own colour, which has to be seen from a chair. */
+.resource-box--xs.resource-box--stress.resource-box--marked { background: var(--color-stress); border-color: var(--color-stress); }
+
+.resource-box--armor { border-color: color-mix(in srgb, var(--color-armor) 70%, transparent); border-radius: 2px 2px 50% 50%; }
+.resource-box--armor.resource-box--marked { background: var(--color-armor); border-color: var(--color-armor); }
+
+/* Boxes that can't be changed don't answer to the pointer. */
+.resource-box:disabled { pointer-events: none; }
+
 /* The fill is drawn inside a gap, or the dashes would disappear into it. */
 .resource-box--extra { padding: 4px; border: 1.5px dashed var(--color-parchment-a65); background-clip: content-box; }
 
