@@ -5,7 +5,7 @@ import { mapAdversaryToAdversaryData } from '../../../../mappers/adversary.mappe
 import { focusAfterRender } from '../../../../utils/focus.utils';
 import { improvisedTierStats } from '../../../../utils/improvised-tier-stats.utils';
 import { titleCase } from '../../../../utils/text.utils';
-import { ELITE_ADVERSARY_TYPES } from '../../../adversary-card/adversary-card';
+import { ELITE_ADVERSARY_TYPES } from '../../../../utils/battle-points.utils';
 import { SaveProblem } from '../../../save-problem/save-problem';
 import { adversaryName } from '../../fight-state';
 import { RunStatRow } from '../run-stat-row/run-stat-row';
@@ -16,8 +16,8 @@ import { RunAdversaryDetail } from './components/run-adversary-detail/run-advers
  * a fight. Rebuilt on the campaign GM screen's party-list pattern (`sheet-viewer-panel.html`, via
  * the shared `RunStatRow` shell) rather than wrapping `AdversaryCard` -- a colourful, card-shaped
  * stat block reads well for one adversary at a time, but not for scanning a whole roster the way
- * this pattern's brown/yellow, numbers-first rows do. `AdversaryCard` is untouched and still used
- * by the encounter builder's roster/browse list -- this is a parallel, purpose-built presentation,
+ * this pattern's brown/yellow, numbers-first rows do. `AdversaryCard` shows a
+ * stat block in the bestiary and the reference pages -- this is a parallel, purpose-built presentation,
  * not a replacement.
  *
  * Adversaries don't use Evasion (Core ch. 4: "Adversaries don't use Evasion like PCs -- instead,

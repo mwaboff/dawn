@@ -25,8 +25,6 @@ const ADVERSARY_TYPE_GLYPHS: Record<string, string> = {
   SOLO: '★',
 };
 
-export { ELITE_ADVERSARY_TYPES };
-
 type AdversaryThreatTier = 'elite' | 'minion' | 'standard';
 
 @Component({
