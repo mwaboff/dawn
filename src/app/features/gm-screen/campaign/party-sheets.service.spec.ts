@@ -67,6 +67,32 @@ describe('PartySheets', () => {
     expect(hitPoints(1)).toBe(3);
   });
 
+  it('keeps when a sheet that now fails was last known to be current', () => {
+    vi.useFakeTimers({ now: 1_000 });
+    loadBoth();
+    vi.setSystemTime(9_000);
+    party.loadChanged();
+
+    vi.setSystemTime(13_000);
+    setMembers([member(1, 'tuesday')], [member(2)]);
+    party.loadChanged();
+    fail(request(1));
+
+    expect([...party.failedSince()]).toEqual([[1, 9_000]]);
+
+    vi.setSystemTime(17_000);
+    party.loadChanged();
+    fail(request(1));
+    expect(party.failedSince().get(1)).toBe(9_000);
+  });
+
+  it('has no such time for a sheet that never loaded', () => {
+    fail(request(1));
+    answer(request(2));
+
+    expect(party.failedSince().get(1)).toBeNull();
+  });
+
   it('does not ask twice while a sheet is on its way', () => {
     party.loadChanged();
 
@@ -95,12 +121,12 @@ describe('PartySheets', () => {
     answer(request(2), 5);
     expect(hitPoints(1)).toBe(0);
     expect(hitPoints(2)).toBe(5);
-    expect([...party.failedIds()]).toEqual([1]);
+    expect([...party.failedSince().keys()]).toEqual([1]);
 
     party.loadChanged();
     answer(request(1), 3);
     expect(hitPoints(1)).toBe(3);
-    expect(party.failedIds().size).toBe(0);
+    expect(party.failedSince().size).toBe(0);
   });
 
   it('gives up on a sheet that never answers, so that it can be asked for again', () => {
@@ -110,7 +136,7 @@ describe('PartySheets', () => {
     request(1);
     answer(request(2));
     vi.advanceTimersByTime(ANSWER_TIMEOUT_MS);
-    expect([...party.failedIds()]).toEqual([1]);
+    expect([...party.failedSince().keys()]).toEqual([1]);
 
     party.loadChanged();
     answer(request(1), 3);
@@ -128,7 +154,7 @@ describe('PartySheets', () => {
 
     expect(hitPoints(1)).toBe(3);
     expect(hitPoints(2)).toBe(4);
-    expect(party.failedIds().size).toBe(0);
+    expect(party.failedSince().size).toBe(0);
     expect(done).toHaveBeenCalledOnce();
   });
 

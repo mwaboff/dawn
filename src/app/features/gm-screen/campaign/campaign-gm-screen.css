@@ -16,6 +16,9 @@
   padding-left: var(--table-pad);
 }
 
+/* Over the stage, which keeps its place underneath. */
+.table__character { grid-area: 3 / 1; }
+
 .table__party {
   grid-area: 3 / 2;
   min-height: 0;

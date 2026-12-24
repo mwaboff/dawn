@@ -26,10 +26,15 @@
 } @else {
   <div class="table page-fill">
     <app-table-top />
-    <app-table-stage class="table__stage" />
+    <app-table-stage class="table__stage" [attr.inert]="openCharacter() ? '' : null" />
+    @if (openCharacter(); as open) {
+      @for (characterId of [open.id]; track characterId) {
+        <app-party-character class="table__character" [characterId]="characterId" [origin]="open.origin" (closed)="openCharacter.set(null)" />
+      }
+    }
     <aside class="table__party" aria-labelledby="party-title">
-      <h2 id="party-title" class="table__party-title">Party</h2>
-      <app-sheet-viewer-panel />
+      <h2 id="party-title" class="table__party-title" tabindex="-1">Party</h2>
+      <app-sheet-viewer-panel [openId]="openCharacter()?.id ?? null" (pressed)="onCharacterPressed($event)" />
     </aside>
   </div>
 }

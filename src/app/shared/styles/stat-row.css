@@ -1,19 +1,8 @@
-/* One party-list-style disclosure row: a two-line identity block (name, then a secondary line of
- * scannable metadata), read-only vitals, and a toggle. Global (unscoped, imported via
- * `src/styles.css`) rather than declared per component, because it has two real consumers with no
- * parent/child relationship that could carry a partial file between them -- the campaign GM
- * screen's `sheet-viewer-panel.html` (one plain `<button class="stat-row__toggle">` per template)
- * and the run screen's `RunStatRow`/`RunAdversaryRow`/`RunEnvironmentPanel` (split across a shell
- * + projected content, since it's a reusable component with its own `<ng-content>` slots).
- *
- * A single global stylesheet is the only place both can reach: Angular's per-component emulated
- * encapsulation means a rule declared in either consumer's own `styleUrl` can never reach the
- * other. These classes used to be copy-renamed into each side's own stylesheet with identical
- * values (`.party__row` / `.run-row__toggle`, etc.) -- exactly the fork this project's CLAUDE.md
- * bans ("never copy an existing stylesheet and rename it to create a variant"). Only genuinely
- * shared rules live here; context-specific bits (the environment row's quieter accent border, the
- * adversary row's catalog-name/skull, the party row's own loading-text/detail-note treatment,
- * which has no run-screen counterpart) stay declared next to whichever single consumer uses them.
+/* One disclosure row of a roster: a two-line identity block (name, then a secondary line of scannable
+ * metadata), read-only vitals, and a toggle. Global (unscoped, imported via `src/styles.css`), because
+ * the run screen's `RunStatRow`, `RunAdversaryRow` and `RunEnvironmentPanel` share it: a shell plus
+ * projected content, which a component's own stylesheet could not reach. Context-specific bits stay
+ * declared next to whichever single consumer uses them.
  */
 
 .stat-row__item {
@@ -49,9 +38,7 @@
 .stat-row__item--compact .stat-row__toggle { min-height: 42px; padding: .3rem .5rem; }
 
 /* Two real children stack here: the name line, then the secondary line beneath it. Both are always
-   present as *direct* children of this element -- on the party row because `sheet-viewer-panel.html`
-   writes `.stat-row__name`/`.stat-row__secondary` directly with no indirection, and on the run
-   screen's rows because `RunStatRow` projects `[row-identity]`/`[row-secondary]` as two separate
+   present as *direct* children of this element, because `RunStatRow` projects `[row-identity]`/`[row-secondary]` as two separate
    `<ng-content>` slots landing side by side here (see that component's doc for why that split
    matters). Because both are genuine flex items of this column, they stack because flexbox always
    blockifies a flex item's outer display regardless of what the item's own `display` says -- not
@@ -66,10 +53,7 @@
   flex: 1 1 auto;
 }
 
-/* Holds whatever sits beside the name on the name line (a defeated glyph, a catalog-name aside) --
-   the party row never needs more than one item here, so it skips this wrapper entirely and puts
-   `.stat-row__name` straight in `.stat-row__identity`; harmless either way since a lone child of a
-   `flex-flow: row wrap` container lays out the same as no wrapper at all. */
+/* Holds whatever sits beside the name on the name line (a defeated glyph, a catalog-name aside). */
 .stat-row__name-line {
   display: flex;
   flex-flow: row wrap;
@@ -84,7 +68,7 @@
   color: var(--color-parchment);
 }
 
-/* The second identity line -- "Level 3" on a party row, "Solo · Tier 3" on an adversary row,
+/* The second identity line -- "Solo · Tier 3" on an adversary row,
    "Event" on an environment row. Always a direct child of `.stat-row__identity` (see that rule's
    comment) -- its own `display` doesn't need to say `block` for it to start a new line; being a
    flex item of a column guarantees that already. */

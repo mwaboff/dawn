@@ -85,9 +85,9 @@
   border-radius: 8px;
 }
 
-/* A vertical list of full-width rows, matching `sheet-viewer-panel`'s `.party` -- not a grid.
+/* A vertical list of full-width rows -- not a grid.
  * The earlier design put condensed *cards* in a multi-column grid because a card's whole point
- * was to be an independent tile; the party-list pattern this redesign moved to is the opposite
+ * was to be an independent tile; the roster pattern this redesign moved to is the opposite
  * shape on purpose -- one continuous scannable column of rows, each barely taller than its own
  * text. Column-tiling full-width rows doesn't make sense (there's no "second column" for a row
  * that's meant to span the available width), so the "see the whole encounter at once" win now

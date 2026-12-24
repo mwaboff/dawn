@@ -1,5 +1,13 @@
 :host { display: block; }
 
+/* One line always: in less room the boxes get narrower. */
+.resource-row--xs { margin: 0; }
+.resource-row--xs .resource-row__boxes { flex-wrap: nowrap; gap: 1.5px; min-width: 0; }
+.resource-box--xs { width: 9px; height: 9px; flex-shrink: 1; min-width: 0; border-width: 1px; border-radius: 2px; }
+
+/* Boxes that can't be changed don't answer to the pointer. */
+.resource-box:disabled { pointer-events: none; }
+
 /* The fill is drawn inside a gap, or the dashes would disappear into it. */
 .resource-box--extra { padding: 4px; border: 1.5px dashed var(--color-parchment-a65); background-clip: content-box; }
 

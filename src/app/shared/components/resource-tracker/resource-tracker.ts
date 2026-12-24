@@ -29,8 +29,9 @@ export class ResourceTracker {
    * renders its own (differently styled) label alongside the tracker. */
   readonly label = input<string>('');
   readonly variant = input<ResourceTrackerVariant>('default');
-  /** `sm` is for places where many trackers are on screen at once. */
-  readonly size = input<'md' | 'sm'>('md');
+  /** `sm` is for places where many trackers are on screen at once. `xs` is too small to press:
+   * use it only with `readonly`. */
+  readonly size = input<'md' | 'sm' | 'xs'>('md');
   readonly shape = input<'box' | 'round'>('box');
   /** Turn off when the host shows the number itself. */
   readonly showCount = input(true);

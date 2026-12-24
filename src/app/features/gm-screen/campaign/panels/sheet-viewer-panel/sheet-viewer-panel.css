@@ -1,10 +1,3 @@
-/* The row/toggle/identity/vitals/chevron rules (`.stat-row__*`, used by `.party__row` below) now
-   live in the global `shared/styles/stat-row.css`, shared with the run screen's `RunStatRow` --
-   the two used to be a copy-renamed fork with identical values, which this project's CLAUDE.md
-   bans. Everything left here is specific to this panel: the list container itself (a native
-   `<ul>`/`<li>` -- unlike the run screen's rows, nothing here is a custom-element child, so the
-   native list content model is valid as-is and doesn't need `role="list"`/`role="listitem"`) and
-   the per-row loading/failed/detail-note text, which the run screen's rows have no equivalent of. */
 :host {
   display: flex;
   flex-direction: column;
@@ -12,28 +5,12 @@
   container-type: inline-size;
 }
 
+/* One row each in the party's column. Where the party has the whole width, they sit side by side. */
 .party {
-  display: flex;
-  flex-direction: column;
-  gap: .4rem;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(22rem, 100%), 1fr));
+  column-gap: 1.25rem;
+  margin: 0;
   padding: 0;
   list-style: none;
-}
-
-.party__status {
-  font-size: .8rem;
-  font-style: italic;
-  color: rgba(245, 230, 211, .68);
-}
-
-.party__detail-note {
-  margin: 0;
-  padding: .7rem .8rem;
-  font-style: italic;
-  color: rgba(245, 230, 211, .68);
-}
-
-@container (max-width: 640px) {
-  .stat-row__toggle { flex-wrap: wrap; }
-  .stat-row__vitals { order: 1; flex: 1 1 100%; justify-content: space-between; gap: .1rem .4rem; }
 }

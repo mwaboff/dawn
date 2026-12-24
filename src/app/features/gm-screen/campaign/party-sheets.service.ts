@@ -46,21 +46,33 @@ export class PartySheets {
   private readonly destroyRef = inject(DestroyRef);
 
   private readonly loadedSheets = signal<ReadonlyMap<number, CharacterSheetView>>(new Map());
-  private readonly failed = signal<ReadonlySet<number>>(new Set());
+  private readonly failed = signal<ReadonlyMap<number, number | null>>(new Map());
 
   readonly sheets = this.loadedSheets.asReadonly();
-  /** Whose last load failed. */
-  readonly failedIds = this.failed.asReadonly();
+  /**
+   * Whose last load failed, and when the sheet on screen was last known to be current. Null if none
+   * has loaded.
+   */
+  readonly failedSince = this.failed.asReadonly();
 
   /** The `lastModifiedAt` of each loaded sheet. */
   private readonly dates = new Map<number, string>();
+  /** When each sheet was last known to be current: it was loaded, or the campaign had its date. */
+  private readonly currentAt = new Map<number, number>();
   /** The load that each sheet is waiting for. Answers to older ones are ignored. */
   private readonly currentLoads = new Map<number, object>();
 
-  /** Loads the sheets that are missing, failed, or older than the campaign says. */
+  /**
+   * Loads the sheets that are missing, failed, or older than the campaign says. Call it with each new
+   * answer about the campaign, which is also what shows that the other sheets are still current.
+   */
   loadChanged(): void {
-    const changed = this.members().filter(({ id, lastModifiedAt }) =>
-      !this.currentLoads.has(id) && (this.failed().has(id) || this.dates.get(id) !== lastModifiedAt));
+    const changed: CampaignCharacterSheet[] = [];
+    for (const member of this.members()) {
+      if (this.currentLoads.has(member.id)) continue;
+      if (this.failed().has(member.id) || this.dates.get(member.id) !== member.lastModifiedAt) changed.push(member);
+      else this.currentAt.set(member.id, Date.now());
+    }
     this.load(changed).subscribe();
   }
 
@@ -96,6 +108,7 @@ export class PartySheets {
       tap(response => {
         this.currentLoads.delete(id);
         this.dates.set(id, response.lastModifiedAt);
+        this.currentAt.set(id, Date.now());
         this.loadedSheets.update(current => new Map(current).set(id, withCardBonuses(response)));
         this.setFailed(id, false);
       }),
@@ -112,8 +125,8 @@ export class PartySheets {
   private setFailed(id: number, hasFailed: boolean): void {
     if (this.failed().has(id) === hasFailed) return;
     this.failed.update(current => {
-      const next = new Set(current);
-      if (hasFailed) next.add(id);
+      const next = new Map(current);
+      if (hasFailed) next.set(id, this.currentAt.get(id) ?? null);
       else next.delete(id);
       return next;
     });

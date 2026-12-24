@@ -94,6 +94,20 @@ describe('CampaignGmScreen', () => {
     expect(el.querySelector('a[href="/gm-screen"]')).toBeTruthy();
   });
 
+  it('opens a character over the stage, and closes it when the same name is pressed again', () => {
+    setup();
+    fixture.detectChanges();
+    httpTesting.expectOne(r => r.url.includes('/campaigns/1')).flush(buildCampaign({ creatorId: 1 }));
+    const origin = document.createElement('button');
+
+    component.onCharacterPressed({ id: 42, origin });
+    expect(component.openCharacter()?.id).toBe(42);
+    component.onCharacterPressed({ id: 43, origin });
+    expect(component.openCharacter()?.id).toBe(43);
+    component.onCharacterPressed({ id: 43, origin });
+    expect(component.openCharacter()).toBeNull();
+  });
+
   it('should offer the dice roller to a game master but not on an access-denied screen', () => {
     setup();
     const authService = TestBed.inject(AuthService);
