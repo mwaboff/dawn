@@ -10,6 +10,9 @@ import { of } from 'rxjs';
 
 import { AuthService } from '../../../core/services/auth.service';
 import { SignOut } from '../../../core/services/sign-out.service';
+import { EscapeStack } from '../../services/escape-stack.service';
+import { ScreenLayout } from '../../services/screen-layout.service';
+import { DiceRollerService } from '../../../core/services/dice-roller.service';
 import { EncounterRunView } from './encounter-run-view';
 import { FIGHT_FEAR } from './fight-fear';
 import { RunFoot } from './components/run-foot/run-foot';
@@ -332,6 +335,44 @@ describe('EncounterRunView', () => {
         expect(escape.defaultPrevented).toBe(true);
         expect(fixture.componentInstance.isReading()).toBe(false);
         expect(document.activeElement?.textContent).toBe('Marsh Warden 1');
+      });
+
+      it('should close the stat block after what was opened later, wherever the focus is', () => {
+        const escape = () => document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+        press('.row__name');
+        const later = vi.fn();
+        const remove = TestBed.inject(EscapeStack).add(later);
+
+        escape();
+        expect(later).toHaveBeenCalled();
+        expect(fixture.componentInstance.isReading()).toBe(true);
+
+        remove();
+        escape();
+        expect(fixture.componentInstance.isReading()).toBe(false);
+      });
+
+      it('should close the dice of a phone, which would lie over the stat block', () => {
+        const dice = TestBed.inject(DiceRollerService);
+        dice.isOpen.set(true);
+        press('.row__name');
+        expect(dice.isOpen()).toBe(true);
+
+        vi.spyOn(TestBed.inject(ScreenLayout), 'isPhone').mockReturnValue(true);
+        press('.row__name');
+        expect(dice.isOpen()).toBe(false);
+      });
+
+      it('should leave Escape to others while the fight is out of reach', () => {
+        const earlier = vi.fn();
+        TestBed.inject(EscapeStack).add(earlier);
+        press('.row__name');
+        fixture.nativeElement.setAttribute('inert', '');
+
+        document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+
+        expect(earlier).toHaveBeenCalled();
+        expect(fixture.componentInstance.isReading()).toBe(true);
       });
 
       it('should leave an Escape alone that something else has used', () => {

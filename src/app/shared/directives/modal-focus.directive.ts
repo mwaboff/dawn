@@ -9,6 +9,7 @@ import {
   output,
 } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
+import { EscapeStack } from '../services/escape-stack.service';
 
 const FOCUSABLE_SELECTORS =
   'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
@@ -29,20 +30,28 @@ function isRadio(element: HTMLElement): element is HTMLInputElement {
  * focused before the modal opened on destroy, locks body scroll, and emits `escape` on Escape
  * for the host to decide what closing means (e.g. skip while a submit is in flight).
  *
- * Applied directly to the dialog's `role="dialog"` element so Tab/Escape handling only needs a
- * host-scoped `keydown` listener -- no document listener, no risk of firing across stacked modals.
+ * Applied directly to the dialog's `role="dialog"` element. A click on the dialog's text, or a button that
+ * disables itself, moves the focus to the page behind, so it also hears both keys from there: Tab on the
+ * document, and Escape through the {@link EscapeStack}. With the focus inside, it takes Escape on the
+ * element, before a handler on anything around the dialog can. With several dialogs open, only the last
+ * one answers from outside.
  */
 @Directive({
   selector: '[appModalFocus]',
   host: {
-    '(keydown)': 'onKeydown($event)',
+    '(keydown)': 'onKeyInside($event)',
+    '(document:keydown)': 'onKeydown($event)',
   },
 })
 export class ModalFocusDirective implements OnInit, AfterViewInit, OnDestroy {
   private readonly hostEl: HTMLElement = inject(ElementRef<HTMLElement>).nativeElement;
   private readonly isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
+  private readonly escapeStack = inject(EscapeStack);
 
   readonly escape = output<void>();
+
+  private readonly onEscape = () => this.escape.emit();
+  private removeFromStack?: () => void;
 
   private openerElement: HTMLElement | null = null;
   private previousBodyOverflow: string | null = null;
@@ -52,6 +61,7 @@ export class ModalFocusDirective implements OnInit, AfterViewInit, OnDestroy {
     this.openerElement = document.activeElement as HTMLElement;
     this.previousBodyOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
+    this.removeFromStack = this.escapeStack.addDialog(this.onEscape);
   }
 
   ngAfterViewInit(): void {
@@ -61,18 +71,19 @@ export class ModalFocusDirective implements OnInit, AfterViewInit, OnDestroy {
 
   ngOnDestroy(): void {
     if (!this.isBrowser) return;
+    this.removeFromStack?.();
     document.body.style.overflow = this.previousBodyOverflow ?? '';
     this.openerElement?.focus();
   }
 
+  onKeyInside(event: KeyboardEvent): void {
+    if (event.key !== 'Escape' || event.defaultPrevented || event.repeat || event.isComposing) return;
+    event.preventDefault();
+    this.escape.emit();
+  }
+
   onKeydown(event: KeyboardEvent): void {
-    if (event.key === 'Escape') {
-      // Tells a window behind this dialog that the key has been used.
-      event.preventDefault();
-      this.escape.emit();
-      return;
-    }
-    if (event.key !== 'Tab') return;
+    if (event.key !== 'Tab' || this.escapeStack.isCovered(this.onEscape)) return;
     this.trapTab(event);
   }
 
@@ -97,7 +108,11 @@ export class ModalFocusDirective implements OnInit, AfterViewInit, OnDestroy {
    */
   private trapTab(event: KeyboardEvent): void {
     const tabStops = this.tabStops();
-    if (tabStops.length === 0) return;
+    // Every button may be disabled while an answer is awaited.
+    if (tabStops.length === 0) {
+      event.preventDefault();
+      return;
+    }
     const first = tabStops[0];
     const last = tabStops[tabStops.length - 1];
     const active = document.activeElement;

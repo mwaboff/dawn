@@ -31,7 +31,7 @@
   <!-- One set of parts for every size, so that nothing is built or loaded again when the size changes. -->
   <div class="table page-fill" [class]="'is-' + layout()" [class.page-bare]="isPhone()">
     <app-table-top #top [openTab]="stage.active()" [canReorder]="!stage.isReordering()" (lookUp)="stage.lookUp()" (reorder)="stage.reorder()" />
-    <app-table-stage #stage class="table__stage" [attr.inert]="openCharacter() ? '' : null" (lookingUp)="closeCharacter()" (reorderFinished)="top.focusReorder()" />
+    <app-table-stage #stage class="table__stage" [attr.inert]="openCharacter() ? '' : null" (lookingUp)="closeCharacter(); top.makeWay()" (reorderFinished)="top.focusReorder()" />
     @if (openCharacter(); as open) {
       @for (characterId of [open.id]; track characterId) {
         <app-party-character class="table__character" [characterId]="characterId" [origin]="open.origin" (closed)="openCharacter.set(null)" />

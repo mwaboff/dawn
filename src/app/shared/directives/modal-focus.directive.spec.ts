@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { Component, PLATFORM_ID, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ModalFocusDirective } from './modal-focus.directive';
@@ -218,6 +218,44 @@ describe('ModalFocusDirective', () => {
     expect(document.activeElement).toBe(middleInput);
   });
 
+  it('hears Escape and keeps Tab after the focus has dropped to the page behind', () => {
+    host.open.set(true);
+    fixture.detectChanges();
+    (document.activeElement as HTMLElement).blur();
+
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    const tab = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true });
+    document.body.dispatchEvent(tab);
+
+    expect(host.escapeCount).toBe(1);
+    expect(tab.defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(fixture.nativeElement.querySelector('.first-btn'));
+  });
+
+  it.each([
+    ['a held key', { repeat: true }],
+    ['a key that belongs to an input method', { isComposing: true }],
+  ])('stays open on %s', (_, how) => {
+    host.open.set(true);
+    fixture.detectChanges();
+
+    document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true, ...how }));
+
+    expect(host.escapeCount).toBe(0);
+  });
+
+  it('takes Escape before a handler on anything around it', () => {
+    host.open.set(true);
+    fixture.detectChanges();
+    const around = vi.fn((event: Event) => event.defaultPrevented);
+    fixture.nativeElement.addEventListener('keydown', around);
+
+    document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+
+    expect(around).toHaveReturnedWith(true);
+    expect(host.escapeCount).toBe(1);
+  });
+
   it('does nothing on the server platform', () => {
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
@@ -248,6 +286,33 @@ describe('ModalFocusDirective with [autofocus]', () => {
     fixture.detectChanges();
 
     expect(document.activeElement).toBe(autofocusBtn);
+  });
+});
+
+describe('ModalFocusDirective with two dialogs open', () => {
+  it('leaves both keys to the one opened last', () => {
+    const lower = TestBed.createComponent(TestHost);
+    const upper = TestBed.createComponent(TestHost);
+    for (const each of [lower, upper]) {
+      each.componentInstance.open.set(true);
+      each.detectChanges();
+    }
+    (document.activeElement as HTMLElement).blur();
+
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true }));
+
+    expect([lower.componentInstance.escapeCount, upper.componentInstance.escapeCount]).toEqual([0, 1]);
+    expect(document.activeElement).toBe(upper.nativeElement.querySelector('.first-btn'));
+
+    // In the middle of the upper one, the lower one leaves Tab to the browser too.
+    const middle: HTMLElement = upper.nativeElement.querySelector('.middle-input');
+    middle.focus();
+    const tab = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true });
+    middle.dispatchEvent(tab);
+
+    expect(tab.defaultPrevented).toBe(false);
+    expect(document.activeElement).toBe(middle);
   });
 });
 

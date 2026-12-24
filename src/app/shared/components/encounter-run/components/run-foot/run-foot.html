@@ -17,11 +17,11 @@
 <div class="foot__actions">
   @if (hasEnded()) {
     <p class="foot__ended">This fight has ended. Its marks are kept.</p>
-    <button #action type="button" class="btn btn--primary btn--sm foot__action" [disabled]="underway !== null" (click)="onReopen()">
+    <button #action type="button" class="btn btn--primary btn--sm foot__action no-print" [disabled]="underway !== null" (click)="onReopen()">
       {{ underway === 'reopening' ? 'Reopening…' : 'Reopen' }}
     </button>
   } @else {
-    <button #action type="button" class="btn btn--secondary btn--sm foot__action foot__end" [disabled]="underway !== null" (click)="onEnd()">
+    <button #action type="button" class="btn btn--secondary btn--sm foot__action foot__end no-print" [disabled]="underway !== null" (click)="onEnd()">
       {{ underway === 'ending' ? 'Ending…' : 'End fight' }}
     </button>
   }

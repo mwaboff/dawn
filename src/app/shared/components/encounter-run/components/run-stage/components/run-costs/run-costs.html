@@ -2,7 +2,7 @@
   @if (item.isButton) {
     <button
       type="button"
-      class="run-button run-button--either cost"
+      class="run-button run-button--either cost no-print"
       [class.cost--fear]="item.cost.resource === 'fear'"
       [attr.aria-disabled]="!item.isEnough"
       [attr.aria-label]="(item.isEnough ? item.verb : 'Needs') + ' ' + item.amount + ' for ' + feature().name + (item.cost.spotlightsOwner ? ', and spotlight it' : '')"

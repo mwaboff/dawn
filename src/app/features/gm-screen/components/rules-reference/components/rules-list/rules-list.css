@@ -79,3 +79,10 @@ section:first-child > .list__title { margin-top: 0; }
 @media (pointer: coarse) {
   .list__topic { min-height: 46px; }
 }
+
+/* The pinned ones are in the list below as well. */
+@media print {
+  section:first-child,
+  app-pin-button { display: none; }
+  section:nth-child(2) > .list__title { margin-top: 0; }
+}

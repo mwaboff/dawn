@@ -39,6 +39,7 @@
   }
   <app-countdown-bar
     [isList]="isPhone()"
+    (windowOpened)="onWindowOpened()"
     [class.is-closed]="isListClosed()"
     [attr.inert]="isListClosed() ? '' : null"
     [attr.id]="isPhone() ? 'stage-panel-countdowns' : null"

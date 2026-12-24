@@ -96,7 +96,7 @@ describe('ModalShell', () => {
 
   it('emits dismissed on Escape', () => {
     const backdrop = el.querySelector<HTMLElement>('.dialog-backdrop')!;
-    backdrop.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    backdrop.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
 
     expect(host.dismissedCount).toBe(1);
   });
@@ -106,7 +106,7 @@ describe('ModalShell', () => {
     fixture.detectChanges();
 
     const backdrop = el.querySelector<HTMLElement>('.dialog-backdrop')!;
-    backdrop.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    backdrop.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
 
     expect(host.dismissedCount).toBe(0);
   });

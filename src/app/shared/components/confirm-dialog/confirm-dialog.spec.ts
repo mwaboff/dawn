@@ -146,7 +146,7 @@ describe('ConfirmDialog', () => {
       fixture.detectChanges();
 
       const backdrop = el.querySelector<HTMLElement>('.dialog-backdrop')!;
-      backdrop.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      backdrop.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
 
       expect(host.cancelledCount).toBe(1);
     });
@@ -157,7 +157,7 @@ describe('ConfirmDialog', () => {
       fixture.detectChanges();
 
       const backdrop = el.querySelector<HTMLElement>('.dialog-backdrop')!;
-      backdrop.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      backdrop.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
 
       expect(host.cancelledCount).toBe(0);
     });

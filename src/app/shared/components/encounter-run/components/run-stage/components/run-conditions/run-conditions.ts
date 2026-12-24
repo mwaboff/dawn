@@ -1,5 +1,6 @@
-import { ChangeDetectionStrategy, Component, ElementRef, Injector, computed, inject, input, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, Injector, computed, effect, inject, input, signal, viewChild } from '@angular/core';
 
+import { EscapeStack } from '../../../../../../services/escape-stack.service';
 import { focusAfterRender } from '../../../../../../utils/focus.utils';
 import { CONDITIONS, RosterEntry } from '../../../../roster';
 import { ShownFight } from '../../../../shown-fight';
@@ -22,6 +23,13 @@ export class RunConditions {
   readonly standard = [...CONDITIONS].reverse();
   readonly named = computed(() => this.entry().conditions.filter(condition => !CONDITIONS.includes(condition)));
   readonly isNaming = signal(false);
+
+  constructor() {
+    const escapeStack = inject(EscapeStack);
+    effect(onCleanup => {
+      if (this.isNaming()) onCleanup(escapeStack.add(() => this.stopNaming()));
+    });
+  }
 
   has(condition: string): boolean {
     return this.entry().conditions.includes(condition);
@@ -53,11 +61,6 @@ export class RunConditions {
     // One of the book's own has its chip already.
     const standard = CONDITIONS.find(condition => condition.toLowerCase() === name.toLowerCase());
     if (name) this.fight().setCondition(this.entry(), standard ?? name, true);
-    this.stopNaming();
-  }
-
-  onEscape(event: Event): void {
-    event.preventDefault();
     this.stopNaming();
   }
 

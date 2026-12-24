@@ -1,4 +1,4 @@
-<div class="unsaved-edits">
+<div class="unsaved-edits" [class.is-over-dice]="dice.isOpen()">
   @if (notice(); as text) {
     <app-save-problem [message]="text">
       <button type="button" class="btn btn--secondary btn--sm" (click)="dismissed.emit()">Dismiss</button>

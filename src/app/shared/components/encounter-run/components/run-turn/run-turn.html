@@ -1,4 +1,4 @@
-<button type="button" class="btn btn--secondary turn__end" [attr.aria-disabled]="acted() === 0 && !fight().canTakeBackEnd()" (click)="onClick($event)">
+<button type="button" class="btn btn--secondary turn__end no-print" [attr.aria-disabled]="acted() === 0 && !fight().canTakeBackEnd()" (click)="onClick($event)">
   @if (fight().canTakeBackEnd()) {
     Turn ended <span class="turn__count">Take back</span>
   } @else {

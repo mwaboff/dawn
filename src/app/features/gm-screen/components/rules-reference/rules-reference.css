@@ -80,3 +80,13 @@
   grid-area: 1 / 2 / 3 / 3;
   border-left: 1px solid var(--gm-border);
 }
+
+@media print {
+  :host,
+  :host(.is-wide) { display: block; overflow: visible; border: 0; background: none; }
+  .rules__top { display: none; }
+  .rules__list { overflow: visible; padding: 0; }
+  /* With a topic open, the topic is what was asked for. */
+  .rules__list.has-topic { display: none; }
+  :host(.is-wide) .rules__topic { --rules-pad: 0; border: 0; }
+}

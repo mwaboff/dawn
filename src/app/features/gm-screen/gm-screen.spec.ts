@@ -1,5 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { GmScreen } from './gm-screen';
 
@@ -45,6 +45,25 @@ describe('GmScreen', () => {
     expect(element.querySelector('#dice-roller-menu')).toBeTruthy();
     escape();
     expect(element.querySelector('#dice-roller-menu')).toBeNull();
+  });
+
+  it('prints the open rules, or every topic when asked to', async () => {
+    const print = vi.spyOn(window, 'print').mockImplementation(() => undefined);
+    const reference = element.querySelector('app-rules-reference')!;
+    expect(reference.classList).toContain('print-this');
+
+    Array.from(element.querySelectorAll('button')).find(button => button.textContent === 'Print all topics')!.click();
+    await fixture.whenStable();
+
+    expect(print).toHaveBeenCalledOnce();
+    expect(reference.classList).not.toContain('print-this');
+    expect(element.querySelectorAll('.print-this h2').length).toBe(25);
+
+    window.dispatchEvent(new Event('afterprint'));
+    fixture.detectChanges();
+    expect(element.querySelectorAll('.print-this h2').length).toBe(element.querySelectorAll('app-rules-reference h2').length);
+    expect(element.querySelector('.page__all')).toBeNull();
+    print.mockRestore();
   });
 
   it('opens the dice from the header', () => {

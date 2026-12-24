@@ -1,6 +1,10 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, Injector, afterNextRender, inject, input, output, viewChild } from '@angular/core';
 import { CdkTrapFocus } from '@angular/cdk/a11y';
-import { CdkConnectedOverlay, ConnectedPosition } from '@angular/cdk/overlay';
+import { CdkConnectedOverlay, ConnectedPosition, ScrollDispatcher, ViewportRuler } from '@angular/cdk/overlay';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { merge } from 'rxjs';
+
+import { EscapeStack } from '../../services/escape-stack.service';
 
 /** Ids must be unique in the document. */
 let nextTitleId = 0;
@@ -47,10 +51,16 @@ export class Popover {
   private readonly injector = inject(Injector);
   private readonly panel = viewChild<ElementRef<HTMLElement>>('panel');
   private readonly trap = viewChild(CdkTrapFocus);
+  private readonly body = viewChild<ElementRef<HTMLElement>>('body');
+  /** How far down the content was last scrolled. */
+  protected scrollPlace = 0;
 
   constructor() {
     this.focusContent();
-    inject(DestroyRef).onDestroy(() => {
+    this.keepScrollPlace();
+    const destroyRef = inject(DestroyRef);
+    destroyRef.onDestroy(inject(EscapeStack).add(() => this.closed.emit()));
+    destroyRef.onDestroy(() => {
       const focused = document.activeElement;
       const isUnclaimed = !focused || focused === document.body || this.panel()?.nativeElement.contains(focused);
       if (isUnclaimed) this.origin().focus();
@@ -64,10 +74,21 @@ export class Popover {
     }, { injector: this.injector });
   }
 
-  protected onKeydown(event: KeyboardEvent): void {
-    if (event.key !== 'Escape' || event.defaultPrevented) return;
-    event.preventDefault();
-    this.closed.emit();
+  /**
+   * When the page scrolls or changes size, the overlay measures the window again at its full height, which
+   * throws the content back to the top.
+   */
+  private keepScrollPlace(): void {
+    const scrolls = inject(ScrollDispatcher);
+    const viewport = inject(ViewportRuler);
+    const destroyRef = inject(DestroyRef);
+    // Only now, so that the overlay has measured by the time this hears of the same change.
+    afterNextRender(() => {
+      merge(scrolls.scrolled(0), viewport.change()).pipe(takeUntilDestroyed(destroyRef)).subscribe(() => {
+        const body = this.body()?.nativeElement;
+        if (body) body.scrollTop = this.scrollPlace;
+      });
+    });
   }
 
   /** The dimmed page takes the tap, so that nothing on it is pressed by accident. */

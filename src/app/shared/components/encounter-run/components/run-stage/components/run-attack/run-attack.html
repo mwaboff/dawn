@@ -5,7 +5,7 @@
 @if (hasExtraDamage()) {
   <p class="attack__extra">Extra damage: add 1d4, or 2, to each damage roll.</p>
 }
-<div class="attack__rolls">
+<div class="attack__rolls no-print">
   @if (modifier() !== undefined) {
     <span class="attack__group" role="group" [attr.aria-label]="'Attack rolls of ' + entry().name">
       <button type="button" class="run-button" (click)="onAttack()">Roll attack</button>

@@ -86,7 +86,9 @@ export class RulesReference {
    * too, but only after the dice, if they are open, have taken the focus away. Then nobody is told.
    */
   protected onEscape(event: Event): void {
-    if (event.defaultPrevented) return;
+    const { repeat, isComposing } = event as KeyboardEvent;
+    // A held key, or one that only drops a half-typed word, is not for closing or clearing.
+    if (event.defaultPrevented || repeat || isComposing) return;
     this.escaped.emit(event as KeyboardEvent);
     if (event.defaultPrevented || !this.query() || event.target !== this.search().nativeElement) return;
     event.preventDefault();

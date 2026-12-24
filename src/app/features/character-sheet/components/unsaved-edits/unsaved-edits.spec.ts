@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { DiceRollerService } from '../../../../core/services/dice-roller.service';
 import { UnsavedEdits } from './unsaved-edits';
 
 describe('UnsavedEdits', () => {
@@ -35,6 +36,19 @@ describe('UnsavedEdits', () => {
     expect(retry).toHaveBeenCalledTimes(1);
     expect(document.activeElement).toBe(host());
     host().remove();
+  });
+
+  it('gets out of the way of the dice, and says that it takes room', () => {
+    const line = () => host().querySelector('.unsaved-edits')!.classList;
+    expect(host().classList).toContain('has-line');
+    expect(line()).not.toContain('is-over-dice');
+
+    TestBed.inject(DiceRollerService).isOpen.set(true);
+    fixture.componentRef.setInput('failed', '');
+    fixture.detectChanges();
+
+    expect(line()).toContain('is-over-dice');
+    expect(host().classList).not.toContain('has-line');
   });
 
   it.each([['Leave', true], ['Stay', false]])('asks before the player leaves (%s)', (text, answer) => {

@@ -5,6 +5,7 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Observable, of } from 'rxjs';
 
+import { DiceRollerService } from '../../../core/services/dice-roller.service';
 import { HoldsChanges } from '../../../core/guards/unsaved-changes.guard';
 import { EncounterRunResponse } from '../../models/encounter-run-api.model';
 import { ScreenLayout } from '../../services/screen-layout.service';
@@ -38,6 +39,7 @@ import { EncounterChoices } from './encounter-choices.service';
 export class EncounterSwitcher implements HoldsChanges {
   private readonly choices = inject(EncounterChoices);
   private readonly fights = inject(Fights);
+  private readonly dice = inject(DiceRollerService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly injector = inject(Injector);
   protected readonly isPhone = inject(ScreenLayout).isPhone;
@@ -99,6 +101,12 @@ export class EncounterSwitcher implements HoldsChanges {
 
   canLeave(): boolean | Promise<boolean> {
     return this.view()?.canLeave() ?? true;
+  }
+
+  /** The dice would lie over the list. */
+  openList(): void {
+    this.dice.close();
+    this.isListOpen.set(true);
   }
 
   /** An answer that is still coming has to find the list, or a failure would go unseen. */

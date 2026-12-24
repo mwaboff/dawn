@@ -9,6 +9,7 @@ import { Subject, of, throwError } from 'rxjs';
 import { EncounterBuilder } from './encounter-builder';
 import { AuthService } from '../../../core/services/auth.service';
 import { EncounterService } from '../../../shared/services/encounter.service';
+import { EscapeStack } from '../../../shared/services/escape-stack.service';
 import { UnsavedChanges } from '../../../shared/services/unsaved-changes.service';
 import { AdversaryService } from '../../../shared/services/adversary.service';
 import { EnvironmentService } from '../../../shared/services/environment.service';
@@ -85,6 +86,11 @@ function typeInto(fixture: ComponentFixture<EncounterBuilder>, selector: string,
 
 function pick(fixture: ComponentFixture<EncounterBuilder>, adversary: AdversaryData, count = 1): void {
   fixture.debugElement.query(By.directive(Bestiary)).componentInstance.picked.emit({ adversary, count, points: 2 });
+}
+
+/** The budget bar is on screen where the window is narrow enough for the sheet, which the test browser can't say. */
+function showBar(fixture: ComponentFixture<EncounterBuilder>, isShown: boolean): void {
+  Object.defineProperty(fixture.nativeElement.querySelector('app-budget-bar'), 'offsetParent', { value: isShown ? document.body : null });
 }
 
 /** An edit-mode builder that has loaded `overrides`. */
@@ -523,6 +529,39 @@ describe('EncounterBuilder', () => {
       expect(hidden(fixture)).toEqual(['app-bestiary']);
       expect(component.list()).toBe('environments');
     });
+
+    it('closes "This fight" on Escape wherever the focus is, after what was opened later', () => {
+      const { fixture, component } = setup(null);
+      const escape = () => {
+        document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+        fixture.detectChanges();
+      };
+      component.pane.set('fight');
+      fixture.detectChanges();
+      showBar(fixture, true);
+      const later = vi.fn();
+      const remove = TestBed.inject(EscapeStack).add(later);
+
+      escape();
+      expect(later).toHaveBeenCalled();
+      expect(component.pane()).toBe('fight');
+
+      remove();
+      escape();
+      expect(component.pane()).toBe('adversaries');
+    });
+  });
+
+  it('uses up no Escape once a wider window shows no sheet', () => {
+    const { fixture, component } = setup(null);
+    component.pane.set('fight');
+    fixture.detectChanges();
+    showBar(fixture, false);
+    const event = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+
+    document.body.dispatchEvent(event);
+
+    expect(event.defaultPrevented).toBe(false);
   });
 
   describe('a campaign named in the address', () => {

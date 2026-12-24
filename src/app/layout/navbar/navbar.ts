@@ -1,4 +1,4 @@
-import { Component, ChangeDetectionStrategy, DestroyRef, ElementRef, Injector, signal, computed, inject, viewChild, PLATFORM_ID } from '@angular/core';
+import { Component, ChangeDetectionStrategy, DestroyRef, ElementRef, Injector, signal, computed, effect, inject, viewChild, PLATFORM_ID } from '@angular/core';
 import { NgTemplateOutlet, isPlatformBrowser } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationSkipped, NavigationStart, Router, RouterLink } from '@angular/router';
@@ -9,6 +9,7 @@ import { ENCOUNTERS_LIST_PATH, ENCOUNTER_NEW_PATH } from '../../features/encount
 import { focusAfterRender } from '../../shared/utils/focus.utils';
 import { ITEMS_NEW_PATH } from '../../shared/utils/item-routes.utils';
 import { ConfirmDialog } from '../../shared/components/confirm-dialog/confirm-dialog';
+import { EscapeStack } from '../../shared/services/escape-stack.service';
 import { GmScreenMenu } from './gm-screen-menu.service';
 
 /** How far the page scrolls before the bar goes from translucent to nearly solid. */
@@ -22,8 +23,7 @@ const SCROLLED_THRESHOLD_PX = 10;
   imports: [ConfirmDialog, RouterLink, NgTemplateOutlet],
   providers: [GmScreenMenu],
   host: {
-    '(document:click)': 'onDocumentClick($event)',
-    '(document:keydown)': 'onKeydown($event)'
+    '(document:click)': 'onDocumentClick($event)'
   }
 })
 export class Navbar {
@@ -72,7 +72,15 @@ export class Navbar {
     { label: '+ Item', onSelect: () => this.onCreateItem() },
   ];
 
+  private readonly isAnyMenuOpen = computed(() => this.isDropdownOpen() || this.isUserMenuOpen()
+    || this.isMobileMenuOpen() || this.gmScreen.isOpen() || this.gmScreen.loading());
+
   constructor() {
+    const escapeStack = inject(EscapeStack);
+    effect(onCleanup => {
+      if (this.isAnyMenuOpen()) onCleanup(escapeStack.add(() => this.closeOpenMenu()));
+    });
+
     // Skipped is a link to the page already shown, which must close the menus too.
     this.router.events.pipe(
       filter(event => event instanceof NavigationStart || event instanceof NavigationSkipped),
@@ -142,12 +150,8 @@ export class Navbar {
     }
   }
 
-  onKeydown(event: KeyboardEvent): void {
-    if (event.key !== 'Escape' || event.defaultPrevented) return;
-    const isAnythingOpen = this.isDropdownOpen() || this.isUserMenuOpen() || this.isMobileMenuOpen()
-      || this.gmScreen.isOpen() || this.gmScreen.loading();
-    // So that nothing behind the menu closes with it.
-    if (isAnythingOpen) event.preventDefault();
+  /** For Escape. */
+  private closeOpenMenu(): void {
     if (this.isDropdownOpen()) {
       this.closeDropdown();
       this.createBtnRef()?.nativeElement.focus();

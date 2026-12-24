@@ -1,0 +1,61 @@
+/* A page that marks something with `print-this` prints that alone, in black on white. */
+@media print {
+  body:has(.print-this) :not(.print-this, .print-this *, :has(.print-this)),
+  body:has(.print-this)::before,
+  body:has(.print-this)::after,
+  body:has(.print-this) :has(.print-this)::before,
+  body:has(.print-this) :has(.print-this)::after { display: none !important; }
+
+  /* The boxes around it give up their height, their scrolling and their frame. */
+  body:has(.print-this) :has(.print-this) {
+    position: static !important;
+    display: block !important;
+    overflow: visible !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    opacity: 1 !important;
+  }
+
+  html:has(.print-this),
+  body:has(.print-this),
+  body:has(.print-this) :has(.print-this) { height: auto !important; background: #fff !important; }
+
+  /* A control that only acts, and says nothing on paper. */
+  .print-this .no-print { display: none !important; }
+
+  /* What scrolls inside it runs on over the pages. */
+  .print-this,
+  .print-this * {
+    overflow: visible !important;
+    max-height: none !important;
+  }
+
+  .print-this { height: auto !important; }
+
+  /* Not the marks of a fight, which are told apart by their fill. */
+  .print-this,
+  .print-this *:not(.resource-box),
+  .print-this *:not(.resource-box)::before,
+  .print-this *::after,
+  .print-this *::marker {
+    color: #000 !important;
+    background: transparent !important;
+    border-color: #999 !important;
+    box-shadow: none !important;
+    text-shadow: none !important;
+  }
+
+  .print-this .resource-box,
+  .print-this .resource-box::before { print-color-adjust: exact; }
+
+  .print-this h2,
+  .print-this h3,
+  .print-this h4,
+  .print-this dt { break-after: avoid; }
+  .print-this tr,
+  .print-this li { break-inside: avoid; }
+}

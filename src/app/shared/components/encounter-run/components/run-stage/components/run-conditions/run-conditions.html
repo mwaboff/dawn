@@ -1,10 +1,12 @@
-<div class="conditions" role="group" [attr.aria-label]="'Conditions of ' + entry().name">
+<!-- On paper only those it is under, which could not be told apart from the others there. -->
+<div class="conditions" [class.no-print]="entry().conditions.length === 0" role="group" [attr.aria-label]="'Conditions of ' + entry().name">
   <span class="conditions__label" aria-hidden="true">Conditions</span>
   @for (condition of standard; track condition) {
     <button
       type="button"
       class="conditions__chip"
       [class.is-on]="has(condition)"
+      [class.no-print]="!has(condition)"
       [attr.aria-pressed]="has(condition)"
       [attr.aria-disabled]="fight().isReadonly() || isFixed(condition)"
       [class.is-fixed]="isFixed(condition)"
@@ -15,15 +17,15 @@
   }
   @for (condition of named(); track condition) {
     <button type="button" class="conditions__chip is-on" [attr.aria-label]="'Remove ' + condition" [attr.aria-disabled]="fight().isReadonly()" (click)="!fight().isReadonly() && remove(condition)">
-      {{ condition }} <span aria-hidden="true">×</span>
+      {{ condition }} <span class="no-print" aria-hidden="true">×</span>
     </button>
   }
   @if (isNaming()) {
-    <form class="conditions__form" (submit)="onNamed($event)" (keydown.escape)="onEscape($event)">
+    <form class="conditions__form no-print" (submit)="onNamed($event)">
       <input #name class="form-input--sm conditions__name" maxlength="100" aria-label="Name of the condition" />
       <button type="submit" class="btn btn--secondary btn--sm conditions__save">Add</button>
     </form>
   } @else if (!fight().isReadonly()) {
-    <button #add type="button" class="conditions__chip conditions__chip--add" [attr.aria-label]="'Another condition for ' + entry().name" (click)="startNaming()">Other…</button>
+    <button #add type="button" class="conditions__chip conditions__chip--add no-print" [attr.aria-label]="'Another condition for ' + entry().name" (click)="startNaming()">Other…</button>
   }
 </div>
