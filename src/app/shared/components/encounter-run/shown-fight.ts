@@ -6,7 +6,7 @@ import { BestiaryPick } from '../bestiary/bestiary.model';
 import { nameInFight, renamedText } from './adversary-names';
 import { FeatureCost, alwaysCostsFear, costText } from '../../utils/feature-cost.utils';
 import { FEAR_MAX, FearChange, FightFear } from './fight-fear';
-import { FightState } from './fight-state';
+import { AttackRoll, FightState } from './fight-state';
 import { RosterEntry, rosterOf } from './roster';
 import { Payment, Payments, isFearSpent } from './spotlight-payments';
 
@@ -66,6 +66,10 @@ export class ShownFight {
 
   /** The campaign's Fear, or undefined for a fight without a counter for it. */
   readonly fear = computed(() => (this.run()?.campaignId === undefined ? undefined : this.campaignFear?.fear()));
+  private readonly isFearNotSaved = computed(() => this.fear() !== undefined && !!this.campaignFear?.fearFailed());
+  /** What the rows say is not saved, and the Fear. */
+  readonly notSavedCount = computed(() =>
+    this.entries().reduce((sum, entry) => sum + this.notSaved(entry).length, this.isFearNotSaved() ? 1 : 0));
   /** Rows that were in the spotlight in this GM turn. */
   readonly actedCount = computed(() => this.entries().filter(entry => entry.spotlightsTaken > 0).length);
   /** Until somebody is in the spotlight again, whoever set it. */
@@ -222,6 +226,14 @@ export class ShownFight {
     this.payNow(cost, entry);
   }
 
+  lastAttackRoll(entry: RosterEntry): AttackRoll | undefined {
+    return this.fight().lastAttackRolls().get(entry.id);
+  }
+
+  keepAttackRoll(entry: RosterEntry, roll: AttackRoll): void {
+    this.fight().keepAttackRoll(entry.id, roll);
+  }
+
   setCondition(entry: RosterEntry, condition: string, isOn: boolean): void {
     if (isOn) this.fight().setCondition(entry.id, condition, true);
     else this.creaturesOf(entry).filter(({ conditions }) => conditions.some(({ name }) => name === condition))
@@ -273,6 +285,13 @@ export class ShownFight {
 
   retry(entry: RosterEntry): void {
     entry.creatures.forEach(({ id }) => this.fight().retry(id));
+  }
+
+  /** Sends everything in {@link notSavedCount} again. */
+  retryAll(): void {
+    this.announcement.set(`Saving ${this.notSavedCount()} changes again.`);
+    this.entries().forEach(entry => this.retry(entry));
+    if (this.isFearNotSaved()) this.campaignFear?.setFear(this.campaignFear.fear());
   }
 
   /** Starts from the creatures as they are now, which fast clicks may have changed since the row was drawn. */

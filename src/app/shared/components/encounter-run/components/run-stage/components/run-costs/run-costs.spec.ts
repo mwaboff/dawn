@@ -21,7 +21,7 @@ describe('RunCosts', () => {
       fear.set(value);
       return { isDropped: signal(false) };
     };
-    opened = openFight([buildRunAdversary({ stressMax: 1 })], { campaignId: 7, ...overrides }, { fear, setFear });
+    opened = openFight([buildRunAdversary({ stressMax: 1 })], { campaignId: 7, ...overrides }, { fear, fearFailed: signal(false), setFear });
     fixture = TestBed.createComponent(RunCosts);
     fixture.componentRef.setInput('feature', { name: 'Tidal Grasp', description });
     fixture.componentRef.setInput('fight', opened.shown);

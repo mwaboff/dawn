@@ -12,6 +12,7 @@ export interface FearChange {
 /** The Fear that a fight in a campaign is played with. The page that counts it provides this. */
 export interface FightFear {
   readonly fear: Signal<number>;
+  readonly fearFailed: Signal<boolean>;
   setFear(fear: number): FearChange;
 }
 

@@ -16,6 +16,14 @@
 .run-view__header { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
 .run-view__header:focus { outline: none; }
 
+/* While it is there, the name of the fight has less room and stays on one line. */
+.run-view__header.can-retry { --fight-name-wrap: nowrap; }
+.run-view__retry { display: inline-flex; flex: none; align-items: center; gap: 0 8px; min-height: 40px; margin-left: auto; padding-block: 4px; line-height: 1.2; white-space: nowrap; }
+.run-view__retry-count { font-family: var(--font-body); font-weight: 400; color: var(--color-error-text-on-dark); }
+.run-view__retry + app-run-turn { margin-left: 0; }
+@container run-view (max-width: 500px) { .run-view__retry { flex-direction: column; padding-inline: 8px; } }
+@media (max-width: 1099px), (pointer: coarse) { .run-view__retry { min-height: 44px; } }
+
 /* One at a time, for a phone. */
 .run-view__fight { flex: 1; min-height: 0; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
 .run-view__fight:not(.is-reading) .run-view__stage,
@@ -71,6 +79,9 @@
 @media (orientation: landscape) {
   .is-phone .run-view__header { justify-content: flex-start; margin-right: 264px; }
   .is-phone .run-view__header app-run-turn { margin-left: auto; }
+  .is-phone .run-view__header.can-retry { --fight-standing: none; }
+  .is-phone .run-view__retry { flex-direction: column; justify-content: center; padding-inline: 8px; }
+  .is-phone .run-view__retry + app-run-turn { margin-left: 0; }
   .is-phone app-run-foot { position: absolute; right: 0; bottom: 0; z-index: 1; max-width: 100%; padding: 0; border: none; }
   /* Longer, but then there is no turn to end. */
   .is-phone:has(.foot__ended) .run-view__header { margin-right: 400px; }

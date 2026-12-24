@@ -554,7 +554,7 @@ describe('EncounterSwitcher', () => {
 
     it('asks first, and does nothing on Cancel', async () => {
       await ask('Tower');
-      expect(row('Tower').textContent).toContain('Restart Tower? This clears all HP, Stress, tokens and notes');
+      expect(row('Tower').textContent).toContain('Restart Tower? This clears all HP, Stress, conditions, spotlights, tokens and notes');
       expect(row('Tower').textContent).toContain('Adversaries added during the fight are taken out.');
       expect(document.activeElement!.textContent).toBe('Cancel');
 

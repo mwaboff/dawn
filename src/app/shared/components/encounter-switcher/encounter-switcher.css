@@ -21,6 +21,10 @@
   text-align: left;
 }
 
+/* The fight view makes both shorter while it needs the room. */
+.switcher__fight,
+.switcher__standing { overflow: hidden; text-overflow: ellipsis; white-space: var(--fight-name-wrap, normal); }
+
 .switcher__fight {
   min-width: 0;
   font-size: 1.0625rem;
@@ -35,6 +39,7 @@
 }
 
 .switcher__standing {
+  display: var(--fight-standing, inline);
   flex: none;
   font-family: var(--font-body);
   font-weight: 400;

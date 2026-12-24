@@ -15,6 +15,7 @@ import { RunRoster } from './components/run-roster/run-roster';
 import { RunRosterProblems } from './components/run-roster-problems/run-roster-problems';
 import { RunStage } from './components/run-stage/run-stage';
 import { RunTurn } from './components/run-turn/run-turn';
+import { ignoreHeldEnter } from '../../utils/double-click.utils';
 import { focusAfterRender } from '../../utils/focus.utils';
 import { fightName } from '../../utils/fight-name.utils';
 import { onPageReturn } from '../../utils/page-return.utils';
@@ -85,6 +86,10 @@ export class EncounterRunView implements HoldsChanges {
   readonly addOrigin = signal<HTMLElement | null>(null);
   private readonly host: HTMLElement = inject(ElementRef).nativeElement;
   private readonly header = viewChild<ElementRef<HTMLElement>>('header');
+  /** One "Try again" for everything, as soon as the one beside a single value is not enough. */
+  readonly canRetryAll = computed(() => !this.shown.isReadonly() && this.shown.notSavedCount() > 1);
+  /** That button makes a long name shorter, but not the header, or the roster would get higher and move. */
+  readonly keptHeight = computed(() => (this.canRetryAll() ? untracked(this.header)?.nativeElement.getBoundingClientRect().height ?? null : null));
   private readonly messages = viewChild<ElementRef<HTMLElement>>('messages');
   private readonly foot = viewChild(RunFoot);
   private readonly roster = viewChild(RunRoster);
@@ -93,6 +98,7 @@ export class EncounterRunView implements HoldsChanges {
   private readonly escapeStack = inject(EscapeStack);
   private readonly dice = inject(DiceRollerService);
   protected readonly screen = inject(ScreenLayout);
+  protected readonly ignoreHeldEnter = ignoreHeldEnter;
   private leaveStack?: () => void;
 
   constructor() {
@@ -174,6 +180,12 @@ export class EncounterRunView implements HoldsChanges {
     // The button goes with its message.
     this.header()?.nativeElement.focus();
     this.foot()?.restart();
+  }
+
+  onRetryAll(): void {
+    this.shown.retryAll();
+    // The button goes while it saves.
+    this.header()?.nativeElement.focus();
   }
 
   onAnswered(yes: boolean): void {

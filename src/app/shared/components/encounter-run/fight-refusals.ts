@@ -19,7 +19,7 @@ export class ReopenRefused extends Error {
 }
 
 /** Follows the question "Restart Mill cellar?". */
-export const RESTART_CONSEQUENCES = 'This clears all HP, Stress, tokens and notes, and brings back everyone who was defeated. '
+export const RESTART_CONSEQUENCES = 'This clears all HP, Stress, conditions, spotlights, tokens and notes, and brings back everyone who was defeated. '
   + 'Adversaries added during the fight are taken out. Changes saved to the encounter since then come in. '
   + "You can't undo this.";
 

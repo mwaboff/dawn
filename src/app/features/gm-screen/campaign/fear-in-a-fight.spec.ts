@@ -206,6 +206,20 @@ describe('a click that pays Fear and marks the spotlight', () => {
     });
   });
 
+  it('tries both again with one call, and pays only once', () => {
+    answerFear(false);
+    answerSpotlight(false);
+    expect(shown.notSavedCount()).toBe(2);
+
+    shown.retryAll();
+    expect(shown.notSavedCount()).toBe(0);
+    answerFear(true);
+    answerSpotlight(true);
+
+    expect(saved).toEqual({ fear: 4, spotlights: 1 });
+    expect(shown.notSavedCount()).toBe(0);
+  });
+
   it('gives the Fear back when the GM goes on without a spotlight that was not saved', () => {
     answerFear(true);
     answerSpotlight(false);

@@ -204,7 +204,7 @@ describe('adversaries joining and leaving a fight', () => {
     it('gives back the Fear of a spotlight that was not saved, and says so', () => {
       const setFear = vi.fn().mockReturnValue({ isDropped: () => false });
       open(row(1), row(2));
-      fight.payments.counter = { fear: signal(2), setFear };
+      fight.payments.counter = { fear: signal(2), fearFailed: signal(false), setFear };
       fight.change(2, () => ({ spotlightsTaken: 1 }));
       fight.payments.add(2, { cost: { resource: 'fear', amount: 1 } });
       fail(save(2));
