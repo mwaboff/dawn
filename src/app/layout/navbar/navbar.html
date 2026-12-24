@@ -75,8 +75,8 @@
               <a routerLink="/preferences" class="nav-user-menu-item" (click)="closeUserMenu()">
                 Preferences
               </a>
-              <button type="button" class="nav-user-menu-item" (click)="onLogout()">
-                Logout
+              <button type="button" class="nav-user-menu-item" (click)="onLogout()" aria-live="polite">
+                {{ signOut.isUnderway() ? 'Saving…' : 'Logout' }}
               </button>
             </div>
           }
@@ -132,7 +132,9 @@
         <div class="nav-mobile-divider"></div>
         <a routerLink="/profile" class="nav-mobile-item" (click)="closeMobileMenu()">Profile</a>
         <a routerLink="/preferences" class="nav-mobile-item" (click)="closeMobileMenu()">Preferences</a>
-        <button type="button" class="nav-mobile-item" (click)="onLogout()">Logout</button>
+        <button type="button" class="nav-mobile-item" (click)="onLogout()" aria-live="polite">
+          {{ signOut.isUnderway() ? 'Saving…' : 'Logout' }}
+        </button>
       } @else {
         <a routerLink="/reference" class="nav-mobile-item" (click)="closeMobileMenu()">Reference</a>
         <a routerLink="/gm-screen" class="nav-mobile-item" (click)="closeMobileMenu()">GM Screen</a>
@@ -142,6 +144,19 @@
     </div>
   }
 </nav>
+
+<!-- Beside the bar, not in it: the bar's blur would keep the dialog inside it. -->
+@if (signOut.unsavedText(); as unsaved) {
+  <app-confirm-dialog
+    title="Sign out without saving?"
+    [message]="losingChangesText(unsaved)"
+    confirmLabel="Leave"
+    cancelLabel="Stay"
+    surface="sheet"
+    (confirmed)="signOut.answer(true)"
+    (cancelled)="signOut.answer(false)"
+  />
+}
 
 <ng-template #gmChoices let-itemClass="itemClass">
   @if (gmScreen.failed()) {

@@ -12,7 +12,8 @@ import { RunEnvironmentPanel } from './components/run-environment-panel/run-envi
 import { RunLifecycleActions } from './components/run-lifecycle-actions/run-lifecycle-actions';
 import { fightName } from '../../utils/fight-name.utils';
 import { onPageReturn } from '../../utils/page-return.utils';
-import { adversaryName, losingChangesText } from './fight-state';
+import { losingChangesText } from '../../services/unsaved-changes.service';
+import { adversaryName } from './fight-state';
 import { Fights } from './fights';
 
 /** Asked before something that loses what the GM entered. */

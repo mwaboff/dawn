@@ -7,6 +7,7 @@ import { vi } from 'vitest';
 import { of, throwError } from 'rxjs';
 import { Navbar } from './navbar';
 import { AuthService } from '../../core/services/auth.service';
+import { UnsavedChanges } from '../../shared/services/unsaved-changes.service';
 import { CampaignResponse } from '../../shared/models/campaign-api.model';
 
 describe('Navbar', () => {
@@ -48,7 +49,7 @@ describe('Navbar', () => {
     @Component({ imports: [RouterOutlet], template: '<router-outlet />' })
     class Shell {}
     let answer: boolean;
-    const guard = vi.fn(() => answer);
+    const guard = vi.fn((): boolean | Promise<boolean> => answer);
     const asksBeforeLeaving = { path: 'edit', component: Page, canDeactivate: [guard] };
 
     beforeEach(async () => {
@@ -87,12 +88,150 @@ describe('Navbar', () => {
     });
 
     it('keeps the session when the user goes somewhere else instead of answering', async () => {
+      guard.mockReturnValueOnce(new Promise(() => undefined));
       const logout = signOut();
 
       const signingOut = component.onLogout();
+      await vi.waitFor(() => expect(guard).toHaveBeenCalled());
       await router.navigateByUrl('/choose-username');
       await signingOut;
 
+      expect(logout).not.toHaveBeenCalled();
+    });
+
+    describe('while changes are being saved', () => {
+      let isSaving: boolean;
+      let unsaved: string;
+      const giveUp = vi.fn(() => (unsaved = ''));
+      const page = () => fixture.nativeElement as HTMLElement;
+      const press = (text: string) => {
+        [...page().querySelectorAll('button')].find(button => button.textContent?.trim() === text)!.click();
+        fixture.detectChanges();
+      };
+      const logOut = () => {
+        page().querySelector<HTMLButtonElement>('.nav-user-btn')!.click();
+        fixture.detectChanges();
+        press('Logout');
+      };
+      const wait = async (ms: number) => {
+        await vi.advanceTimersByTimeAsync(ms);
+        fixture.detectChanges();
+      };
+
+      beforeEach(() => {
+        vi.useFakeTimers();
+        isSaving = true;
+        unsaved = 'Fear 5';
+        giveUp.mockClear();
+        TestBed.runInInjectionContext(() => TestBed.inject(UnsavedChanges).watch({
+          isSaving: () => isSaving, unsavedText: () => unsaved, giveUp,
+        }));
+        vi.spyOn(authService, 'isLoggedIn').mockReturnValue(true);
+        fixture.detectChanges();
+      });
+
+      afterEach(() => vi.useRealTimers());
+
+      it('stays on the page and says so, then signs out', async () => {
+        const logout = signOut();
+        logOut();
+        await wait(1000);
+        expect(page().querySelector('.nav-user-menu')?.textContent).toContain('Saving…');
+        expect(router.url).toBe('/edit');
+
+        isSaving = false;
+        unsaved = '';
+        await wait(100);
+
+        expect(logout).toHaveBeenCalledTimes(1);
+        expect(page().querySelector('app-confirm-dialog')).toBeNull();
+        expect(page().querySelector('.nav-user-menu')).toBeNull();
+      });
+
+      it('signs out once after two clicks', async () => {
+        const logout = signOut();
+        logOut();
+        press('Saving…');
+        isSaving = false;
+        unsaved = '';
+        await wait(100);
+
+        expect(logout).toHaveBeenCalledTimes(1);
+      });
+
+      it('asks when no answer comes, and stays signed in on "Stay"', async () => {
+        const logout = signOut();
+        logOut();
+        await wait(5100);
+        expect(page().querySelector('app-confirm-dialog')?.textContent)
+          .toContain('These changes are not saved and will be lost: Fear 5.');
+
+        press('Stay');
+        await wait(0);
+
+        expect(page().querySelector('app-confirm-dialog')).toBeNull();
+        expect(logout).not.toHaveBeenCalled();
+        expect(giveUp).not.toHaveBeenCalled();
+        expect(router.url).toBe('/edit');
+      });
+
+      it('gives the changes up and signs out on "Leave", without asking again', async () => {
+        const logout = signOut();
+        logOut();
+        await wait(5100);
+
+        press('Leave');
+        await wait(0);
+
+        expect(giveUp).toHaveBeenCalledTimes(1);
+        expect(logout).toHaveBeenCalledTimes(1);
+      });
+
+      it('takes the question back when the answer comes after all', async () => {
+        const logout = signOut();
+        logOut();
+        await wait(5100);
+
+        isSaving = false;
+        unsaved = '';
+        await wait(100);
+
+        expect(page().querySelector('app-confirm-dialog')).toBeNull();
+        expect(logout).toHaveBeenCalledTimes(1);
+      });
+
+      it('also waits for a change made while the page was being left', async () => {
+        const logout = signOut();
+        isSaving = false;
+        unsaved = '';
+        guard.mockImplementationOnce(() => {
+          isSaving = true;
+          return true;
+        });
+        logOut();
+        await wait(1000);
+        expect(router.url).toBe('/');
+        expect(logout).not.toHaveBeenCalled();
+
+        isSaving = false;
+        await wait(50);
+        expect(logout).toHaveBeenCalledTimes(1);
+      });
+    });
+
+    it('asks about a change that was lost while the page was being left', async () => {
+      guard.mockImplementationOnce(() => {
+        TestBed.inject(UnsavedChanges).addLost('Hazel (HP)');
+        return true;
+      });
+      const logout = signOut();
+
+      const signingOut = component.onLogout();
+      await vi.waitFor(() => expect(component.signOut.unsavedText()).toBe('Hazel (HP)'));
+      expect(logout).not.toHaveBeenCalled();
+
+      component.signOut.answer(false);
+      await signingOut;
       expect(logout).not.toHaveBeenCalled();
     });
 

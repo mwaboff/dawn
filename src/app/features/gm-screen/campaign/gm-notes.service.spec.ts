@@ -629,4 +629,37 @@ describe('GmNotes', () => {
       expect(notes.wouldBeLost()).toBe(false);
     });
   });
+
+  describe('for a GM who signs out', () => {
+    it('sends what is being typed at once, and only once', () => {
+      notes.type('typed');
+      expect(notes.isSaving()).toBe(true);
+      expect(notes.unsavedText()).toBe('Notes');
+
+      notes.saveTyped();
+      notes.saveTyped();
+      sent().flush(campaign('typed', 4));
+
+      expect(notes.isSaving()).toBe(false);
+      expect(notes.unsavedText()).toBe('');
+    });
+
+    it('does not try a failed save again by itself', () => {
+      typeAndPause('typed');
+      refuse(sent(), 500);
+
+      notes.saveTyped();
+
+      httpMock.expectNone(NOTES_URL);
+      expect(notes.isSaving()).toBe(false);
+      expect(notes.unsavedText()).toBe('Notes');
+    });
+
+    it('is not saving a text that is too long', () => {
+      notes.type('x'.repeat(NOTES_MAX + 1));
+
+      expect(notes.isSaving()).toBe(false);
+      expect(notes.unsavedText()).toBe('Notes');
+    });
+  });
 });

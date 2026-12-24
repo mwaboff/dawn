@@ -188,4 +188,20 @@ describe('Fights', () => {
     expect(fights.failedText()).toBe('');
     expect(fights.get(5).run()).toBeNull();
   });
+
+  it('names what is being saved in every fight for a GM who signs out, and gives it up', () => {
+    open(6);
+    mark(5);
+    fights.get(6).typeNote(60, 'angry');
+    expect(fights.isSaving()).toBe(true);
+    expect(fights.unsavedText()).toBe('Adversary (HP) in Mill cellar; Adversary (Note) in Mill cellar');
+
+    fights.saveTyped();
+    const saves = [expectSave(5), expectSave(6)];
+    fights.giveUp();
+
+    expect(fights.isSaving()).toBe(false);
+    expect(fights.unsavedText()).toBe('');
+    saves.forEach((save, index) => save.flush(buildRun(5 + index)));
+  });
 });

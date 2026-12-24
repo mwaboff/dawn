@@ -184,4 +184,44 @@ describe('GmScreenContext', () => {
 
     httpMock.expectNone(() => true);
   });
+
+  describe('for a GM who signs out', () => {
+    const answers = (): TestRequest => httpMock.expectOne(request => request.method === 'PATCH');
+
+    beforeEach(() => {
+      context.setCampaign(campaign());
+      context.setFear(4);
+    });
+
+    it('names Fear while it is being saved and after it failed', () => {
+      expect(context.isSaving()).toBe(true);
+      expect(context.unsavedText()).toBe('Fear 4');
+
+      answers().flush('no', { status: 500, statusText: 'Refused' });
+      expect(context.isSaving()).toBe(false);
+      expect(context.unsavedText()).toBe('Fear 4');
+    });
+
+    it('does not call Fear failed while a newer change is on its way', () => {
+      const first = answers();
+      context.setFear(5);
+      first.flush('no', { status: 500, statusText: 'Refused' });
+
+      expect(context.fearFailed()).toBe(false);
+      expect(context.isSaving()).toBe(true);
+
+      answers().flush(campaign({ fear: 5 }));
+      expect(context.isSaving()).toBe(false);
+      expect(context.unsavedText()).toBe('');
+    });
+
+    it('has nothing left once it is given up', () => {
+      answers().flush('no', { status: 500, statusText: 'Refused' });
+
+      context.giveUp();
+
+      expect(context.failedText()).toBe('');
+      expect(context.unsavedText()).toBe('');
+    });
+  });
 });

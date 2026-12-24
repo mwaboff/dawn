@@ -7,6 +7,7 @@ import { Observable, Subject, debounceTime, defer, fromEvent } from 'rxjs';
 import { AuthService } from '../../../core/services/auth.service';
 import { CampaignResponse } from '../../../shared/models/campaign-api.model';
 import { CampaignService } from '../../../shared/services/campaign.service';
+import { ChangeKeeper, UnsavedChanges } from '../../../shared/services/unsaved-changes.service';
 import { GmScreenContext } from './gm-screen-context.service';
 import { NotesCopies, NotesMemory, StoredNotes } from './notes-copies';
 
@@ -39,7 +40,7 @@ export type NotesStatus = 'saved' | 'saving' | 'failed' | 'changed';
  * the old one stops. Two pages saving the same text would refuse each other.
  */
 @Injectable()
-export class GmNotes implements OnDestroy {
+export class GmNotes implements ChangeKeeper, OnDestroy {
   private readonly context = inject(GmScreenContext);
   private readonly campaignService = inject(CampaignService);
   private readonly authService = inject(AuthService);
@@ -70,12 +71,14 @@ export class GmNotes implements OnDestroy {
   private copiedText = '';
   /** What this page had typed when another tab took over its copy, and probably saved it. */
   private passedOnText: string | null = null;
+  private isTyping = false;
   private isSending = false;
   private isLeft = false;
   private copies: NotesCopies | null = null;
   private readonly typed = new Subject<void>();
 
   constructor() {
+    inject(UnsavedChanges).watch(this);
     this.typed.pipe(debounceTime(TYPING_PAUSE_MS), takeUntilDestroyed()).subscribe(() => this.save());
 
     if (isPlatformBrowser(inject(PLATFORM_ID))) {
@@ -142,11 +145,26 @@ export class GmNotes implements OnDestroy {
     this.cameFromElsewhere.set(false);
     if (this.status() === 'saved') this.status.set('saving');
     this.keepCopy();
+    this.isTyping = true;
     this.typed.next();
+  }
+
+  /** A text that is too long isn't sent, so nothing is on its way then. */
+  isSaving(): boolean {
+    return this.status() === 'saving' && this.tooLongBy() === 0 && !this.isHandedOver();
+  }
+
+  unsavedText(): string {
+    return this.status() === 'saved' || this.isHandedOver() ? '' : 'Notes';
+  }
+
+  saveTyped(): void {
+    if (this.isTyping) this.save();
   }
 
   /** Saves now instead of after a pause in the typing. */
   save(): void {
+    this.isTyping = false;
     if (this.status() === 'changed' || this.tooLongBy() > 0) return;
     if (this.isSending && this.unanswered === this.text()) return;
     if (this.unanswered === null && this.text() === this.savedText) {

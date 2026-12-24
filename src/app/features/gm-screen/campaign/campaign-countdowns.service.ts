@@ -5,6 +5,7 @@ import { EMPTY, Observable, Subject, catchError, defer, switchMap, tap } from 'r
 
 import { CountdownResponse, CreateCountdownRequest, UpdateCountdownRequest } from '../../../shared/models/countdown-api.model';
 import { CountdownService } from '../../../shared/services/countdown.service';
+import { ChangeKeeper, UnsavedChanges } from '../../../shared/services/unsaved-changes.service';
 import { onPageReturn } from '../../../shared/utils/page-return.utils';
 import { SaveQueue } from '../../../shared/utils/save-queue';
 import { GmScreenContext } from './gm-screen-context.service';
@@ -29,7 +30,7 @@ export interface CountdownNotice {
  * loaded again when the GM comes back to the page; a value that isn't saved yet stays on screen.
  */
 @Injectable()
-export class CampaignCountdowns {
+export class CampaignCountdowns implements ChangeKeeper {
   private readonly context = inject(GmScreenContext);
   private readonly countdownService = inject(CountdownService);
 
@@ -50,6 +51,7 @@ export class CampaignCountdowns {
   private readonly deletedIds = new Set<number>();
 
   constructor() {
+    inject(UnsavedChanges).watch(this);
     this.loads.pipe(switchMap(() => this.load()), takeUntilDestroyed()).subscribe();
     effect(() => {
       if (this.context.campaignId() !== null) untracked(() => this.reload());
@@ -96,15 +98,25 @@ export class CampaignCountdowns {
 
   /** What could not be saved, by name. Empty if nothing. */
   failedText(): string {
-    return this.countdowns()
-      .filter(({ id }) => this.failures().get(id) === 'save')
-      .map(({ name }) => `Countdown: ${name}`)
-      .join('; ');
+    return this.textOf(id => this.failures().get(id) === 'save');
+  }
+
+  isSaving(): boolean {
+    return [this.adds, ...this.queues.values()].some(queue => queue.isBusy());
+  }
+
+  unsavedText(): string {
+    return this.textOf(id => this.isValueUnsaved(id));
+  }
+
+  giveUp(): void {
+    this.queues.forEach(queue => queue.giveUp(VALUE));
+    this.failures.set(new Map());
   }
 
   /** True while a value is waiting, on its way or failed. */
   hasUnsavedValues(): boolean {
-    return this.countdowns().some(({ id }) => this.queues.get(id)?.isUnsaved(VALUE));
+    return this.countdowns().some(({ id }) => this.isValueUnsaved(id));
   }
 
   add(request: CreateCountdownRequest): Observable<CountdownResponse> {
@@ -244,6 +256,17 @@ export class CampaignCountdowns {
     const mine = this.find(countdown.id);
     if (!mine || !this.queueOf(countdown.id).isUnsaved(VALUE)) return countdown;
     return { ...countdown, currentValue: Math.min(mine.currentValue, countdown.startingValue) };
+  }
+
+  private isValueUnsaved(id: number): boolean {
+    return this.queues.get(id)?.isUnsaved(VALUE) ?? false;
+  }
+
+  private textOf(isMeant: (id: number) => boolean): string {
+    return this.countdowns()
+      .filter(({ id }) => isMeant(id))
+      .map(({ name }) => `Countdown: ${name}`)
+      .join('; ');
   }
 
   private queueOf(id: number): SaveQueue {

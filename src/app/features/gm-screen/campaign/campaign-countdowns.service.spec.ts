@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { AuthService } from '../../../core/services/auth.service';
 import { CampaignResponse } from '../../../shared/models/campaign-api.model';
-import { CountdownResponse } from '../../../shared/models/countdown-api.model';
+import { CountdownResponse, CreateCountdownRequest } from '../../../shared/models/countdown-api.model';
 import { CampaignCountdowns } from './campaign-countdowns.service';
 import { GmScreenContext } from './gm-screen-context.service';
 
@@ -479,6 +479,42 @@ describe('CampaignCountdowns', () => {
       fail(httpMock.expectOne(`${BASE_URL}/1`), 404);
 
       expect(values()).toEqual([]);
+    });
+  });
+
+  describe('for a GM who signs out', () => {
+    beforeEach(() => load(countdown()));
+
+    it('names a value while it is being saved and after it failed', () => {
+      tracker.setValue(1, 5);
+      expect(tracker.isSaving()).toBe(true);
+      expect(tracker.unsavedText()).toBe('Countdown: The ritual completes');
+
+      fail(valueOf(1));
+      expect(tracker.isSaving()).toBe(false);
+      expect(tracker.unsavedText()).toBe('Countdown: The ritual completes');
+    });
+
+    it('is also saving while a countdown is added or deleted', () => {
+      tracker.remove(1);
+      expect(tracker.isSaving()).toBe(true);
+      httpMock.expectOne(`${BASE_URL}/1`).flush(null);
+      expect(tracker.isSaving()).toBe(false);
+
+      tracker.add({ campaignId: 7 } as CreateCountdownRequest).subscribe();
+      expect(tracker.isSaving()).toBe(true);
+      httpMock.expectOne(BASE_URL).flush(countdown({ id: 2 }));
+      expect(tracker.isSaving()).toBe(false);
+    });
+
+    it('has nothing left once it is given up', () => {
+      tracker.setValue(1, 5);
+      fail(valueOf(1));
+
+      tracker.giveUp();
+
+      expect(tracker.failedText()).toBe('');
+      expect(tracker.unsavedText()).toBe('');
     });
   });
 });

@@ -4,6 +4,7 @@ import { EMPTY } from 'rxjs';
 import { AuthService } from '../../../core/services/auth.service';
 import { CampaignService } from '../../../shared/services/campaign.service';
 import { CampaignResponse } from '../../../shared/models/campaign-api.model';
+import { ChangeKeeper, UnsavedChanges } from '../../../shared/services/unsaved-changes.service';
 import { SaveQueue } from '../../../shared/utils/save-queue';
 
 const FEAR = 'fear';
@@ -18,7 +19,7 @@ const FEAR = 'fear';
  * while a change is being saved, and also after that failed.
  */
 @Injectable()
-export class GmScreenContext {
+export class GmScreenContext implements ChangeKeeper {
   private readonly campaignService = inject(CampaignService);
   private readonly authService = inject(AuthService);
 
@@ -40,6 +41,10 @@ export class GmScreenContext {
    * saving it a second time does no harm.
    */
   readonly saves = new SaveQueue(() => EMPTY, this.isSameUser);
+
+  constructor() {
+    inject(UnsavedChanges).watch(this);
+  }
 
   /** Called by the page shell once the campaign loads. */
   setCampaign(campaign: CampaignResponse): void {
@@ -87,6 +92,8 @@ export class GmScreenContext {
         this.patchCampaign(campaign);
       },
       error: () => {
+        // A newer change has its own answer coming.
+        if (this.isSaving()) return;
         this.fearSaving.set(false);
         this.fearFailed.set(true);
       },
@@ -98,13 +105,26 @@ export class GmScreenContext {
     return this.fearFailed() ? `Fear ${this.fear()}` : '';
   }
 
+  isSaving(): boolean {
+    return this.saves.isSaving(FEAR);
+  }
+
+  unsavedText(): string {
+    return this.isFearUnsaved() ? `Fear ${this.fear()}` : '';
+  }
+
+  giveUp(): void {
+    this.saves.giveUp(FEAR);
+    this.fearSaving.set(false);
+    this.fearFailed.set(false);
+  }
+
   /** Drops a change that couldn't be saved and shows the server's Fear again. */
   dropFearChange(): void {
     const campaign = this.campaign();
     if (campaign === null) return;
 
-    this.saves.giveUp(FEAR);
-    this.fearFailed.set(false);
+    this.giveUp();
     this.fear.set(campaign.fear);
     // The last answer can be old by now. If this fails too, it is still the best one there is.
     this.saves.add(this.campaignService.getCampaign(campaign.id)).subscribe({

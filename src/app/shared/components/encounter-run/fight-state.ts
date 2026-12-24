@@ -23,6 +23,8 @@ interface Change {
 
 type FightChange = 'ending' | 'reopening' | 'restarting';
 
+const CHANGE_LABELS: Record<FightChange, string> = { ending: 'End', reopening: 'Reopen', restarting: 'Restart' };
+
 /** Something the GM has to know about the fight as a whole. */
 export interface FightNotice {
   readonly text: string;
@@ -43,11 +45,6 @@ const TYPING_PAUSE_MS = 500;
 
 export function adversaryName(row: EncounterRunAdversaryResponse): string {
   return row.label ?? row.adversary?.name ?? 'Adversary';
-}
-
-/** Tells a GM who is about to give up failed changes which ones. */
-export function losingChangesText(failedText: string): string {
-  return `These changes are not saved and will be lost: ${failedText}.`;
 }
 
 /**
@@ -77,25 +74,9 @@ export class FightState {
   readonly unconfirmed = signal<FightChange | null>(null);
 
   /** What could not be saved, by adversary, such as "Stress" and "Note". */
-  readonly failedLabels = computed(() => {
-    const labels = new Map<number, string[]>();
-    for (const { rowId, field } of this.changes().filter(change => change.state === 'failed')) {
-      labels.set(rowId, [...(labels.get(rowId) ?? []), LABELS[field]]);
-    }
-    return labels;
-  });
+  readonly failedLabels = computed(() => labelsOf(this.failedChanges()));
   /** The same for the GM to read, such as "Grub (Stress, Note), Wolf (HP) in Mill cellar". Empty if nothing failed. */
-  readonly failedText = computed(() => {
-    const run = this.run();
-    const failed = this.failedLabels();
-    if (!run || failed.size === 0) return '';
-
-    const names = [...run.adversaries]
-      .sort((a, b) => a.displayOrder - b.displayOrder)
-      .filter(row => failed.has(row.id))
-      .map(row => `${adversaryName(row)} (${failed.get(row.id)?.join(', ')})`);
-    return `${names.join(', ')} in ${fightName(run)}`;
-  });
+  readonly failedText = computed(() => this.textOf(this.failedChanges()));
 
   /**
    * Everything about this fight goes through here, in order. That includes loading it: an answer
@@ -159,6 +140,11 @@ export class FightState {
       .forEach(change => this.save({ ...change, state: 'saving' }));
   }
 
+  /** Saves every note without waiting for the pause. */
+  saveNotes(): void {
+    this.changes().forEach(change => this.saveNote(change.rowId));
+  }
+
   /** Sends an adversary's failed changes again. */
   retry(rowId: number): void {
     this.failedChanges()
@@ -172,7 +158,7 @@ export class FightState {
    * @param mayEnd is asked at that moment, because only then it is known what failed.
    */
   end(mayEnd: () => boolean | Promise<boolean>): Observable<EncounterRunResponse> {
-    this.changes().forEach(change => this.saveNote(change.rowId));
+    this.saveNotes();
     return this.changeFight('ending', this.saves.add(of(null)).pipe(
       switchMap(() => {
         const answer = mayEnd();
@@ -208,6 +194,21 @@ export class FightState {
 
   hasUnsavedChanges(): boolean {
     return this.changes().length > 0;
+  }
+
+  /** True while something is being typed, waiting or on its way. */
+  isSaving(): boolean {
+    return this.underway() !== null || this.changes().some(change => change.state !== 'failed');
+  }
+
+  /** Like {@link failedText}, with everything that is still being saved. */
+  unsavedText(): string {
+    const run = this.run();
+    const underway = this.underway();
+    return [
+      this.textOf(this.changes()),
+      run && underway ? `${CHANGE_LABELS[underway]} ${fightName(run)}` : '',
+    ].filter(Boolean).join('; ');
   }
 
   /** For a GM who leaves although something could not be saved. */
@@ -344,6 +345,18 @@ export class FightState {
     };
   }
 
+  private textOf(changes: readonly Change[]): string {
+    const run = this.run();
+    const labels = labelsOf(changes);
+    if (!run || labels.size === 0) return '';
+
+    const names = [...run.adversaries]
+      .sort((a, b) => a.displayOrder - b.displayOrder)
+      .filter(row => labels.has(row.id))
+      .map(row => `${adversaryName(row)} (${labels.get(row.id)?.join(', ')})`);
+    return `${names.join(', ')} in ${fightName(run)}`;
+  }
+
   private withChanges(row: EncounterRunAdversaryResponse): EncounterRunAdversaryResponse {
     const changes = this.changes().filter(change => change.rowId === row.id);
     return changes.length > 0 ? changes.reduce((shown, { field, value }) => ({ ...shown, [field]: value }), row) : row;
@@ -370,6 +383,14 @@ export class FightState {
   private put(change: Change): void {
     this.changes.update(changes => [...changes.filter(other => keyOf(other) !== keyOf(change)), change]);
   }
+}
+
+function labelsOf(changes: readonly Change[]): Map<number, string[]> {
+  const labels = new Map<number, string[]>();
+  for (const { rowId, field } of changes) {
+    labels.set(rowId, [...(labels.get(rowId) ?? []), LABELS[field]]);
+  }
+  return labels;
 }
 
 function keyOf({ rowId, field }: Change): string {

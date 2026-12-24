@@ -1,9 +1,10 @@
 import { ApplicationConfig, provideBrowserGlobalErrorListeners } from '@angular/core';
 import { provideRouter, withComponentInputBinding, withRouterConfig, TitleStrategy } from '@angular/router';
-import { provideHttpClient, withFetch } from '@angular/common/http';
+import { provideHttpClient, withFetch, withInterceptors } from '@angular/common/http';
 
 import { routes } from './app.routes';
 import { PageTitleStrategy } from './core/services/page-title-strategy.service';
+import { watchChanges } from './shared/services/unsaved-changes.service';
 
 export const appConfig: ApplicationConfig = {
   providers: [
@@ -15,7 +16,7 @@ export const appConfig: ApplicationConfig = {
       // the history entry instead, so Back would then go somewhere else.
       withRouterConfig({ canceledNavigationResolution: 'computed' }),
     ),
-    provideHttpClient(withFetch()),
+    provideHttpClient(withFetch(), withInterceptors([watchChanges])),
     { provide: TitleStrategy, useClass: PageTitleStrategy }
   ]
 };
