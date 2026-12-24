@@ -28,7 +28,14 @@
       <span role="status">{{ saveMessage() }}</span>
     </div>
     <button #saveButton type="button" class="btn btn--primary builder__save" [attr.aria-disabled]="saving()" (click)="onSave()">Save</button>
-    @if (saveStatus() === 'failed') {
+    @if (saves.elsewhere(); as elsewhere) {
+      <app-save-problem class="builder__problem" [message]="saves.elsewhereMessage()">
+        @if (elsewhere.newer) {
+          <button type="button" class="btn btn--secondary btn--sm" (click)="chooseVersion('newer')">Load newer version</button>
+          <button type="button" class="btn btn--secondary btn--sm" (click)="chooseVersion('this')">Keep mine</button>
+        }
+      </app-save-problem>
+    } @else if (saveStatus() === 'failed') {
       <app-save-problem
         class="builder__problem"
         [message]="saveFailureMessage()"

@@ -70,7 +70,7 @@ export const HAZARDS_DEATH_PANELS: readonly GmPanelDef[] = [
     title: 'Death Moves',
     category: 'Hazards & Death',
     defaultOrder: 160,
-    keywords: ['dying', 'dead', 'scar', 'unconscious', 'last hit point', 'retire', 'veil of death', 'knock out', 'knocked out', 'death saving throw'],
+    keywords: ['dying', 'dead', 'scar', 'unconscious', 'last hit point', 'retire', 'veil of death', 'knock out', 'knocked out', 'death saving throw', '0 hp'],
     body: {
       blocks: [
         {

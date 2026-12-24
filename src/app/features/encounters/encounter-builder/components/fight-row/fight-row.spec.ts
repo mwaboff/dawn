@@ -157,7 +157,7 @@ describe('FightRow', () => {
 
   it('only lets an adversary the user may not see be taken out, and put back', async () => {
     await show(hidden, 2);
-    draft.markSaved(draft.toSend(), { partySize: 4 } as EncounterResponse);
+    draft.markSaved(draft.toSend(), { name: 'Ambush', partySize: 4, adversaries: [] } as unknown as EncounterResponse);
     expect(text('.row__facts')).toBe('From Another Book');
     expect(find('.row__name--button')).toBeNull();
 

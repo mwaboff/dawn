@@ -9,6 +9,7 @@ export const ACTION_ROLL_PANELS: readonly GmPanelDef[] = [
     keywords: [
       'crit',
       'critical',
+      'critical hit',
       'duality dice',
       'hope die',
       'fear die',
@@ -79,7 +80,7 @@ export const ACTION_ROLL_PANELS: readonly GmPanelDef[] = [
     title: 'Difficulty Ladder',
     category: 'Rolls & Resolution',
     defaultOrder: 20,
-    keywords: ['dc', 'target number', 'trait roll', 'very easy', 'nearly impossible'],
+    keywords: ['dc', 'target number', 'trait roll', 'very easy', 'nearly impossible', 'how hard should it be'],
     body: {
       blocks: [
         {

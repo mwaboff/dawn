@@ -6,7 +6,7 @@ import { EncounterResponse } from '../../../shared/models/encounter-api.model';
 import { ChosenAdjustments } from '../../../shared/utils/battle-points.utils';
 import { assumedTier, draftPoints, lowerTierPoint } from './draft-budget';
 import {
-  buildEncounterPayload, mapResponseToEnvironmentCard, mapResponseToRoster, toChosenAdjustments,
+  buildEncounterPayload, heldText, mapResponseToEnvironmentCard, mapResponseToRoster, toChosenAdjustments,
 } from './encounter-builder.mapper';
 import {
   addCopies, changeCopy, firstBelow, removeCopies, removeCopy, stepDown, stepUp, toFightRows, undoRemovals,
@@ -55,7 +55,7 @@ export class EncounterDraft {
   }));
 
   /** A new encounter starts from the blank form. */
-  private readonly saved = signal<SavedEncounter>({ text: this.text(), name: '', budgetInputs: '' });
+  private readonly saved = signal<SavedEncounter>({ text: this.text(), held: '', name: '', budgetInputs: '' });
   readonly hasUnsavedChanges = computed(() => this.text() !== this.saved().text);
   readonly lacksPartySize = computed(() => !!this.saved().lacksPartySize);
   readonly editedAt = computed(() => this.saved().editedAt);
@@ -186,11 +186,16 @@ export class EncounterDraft {
   toSend(): SentDraft {
     if (!this.name().trim()) this.name.set(this.saved().name || NEW_ENCOUNTER_NAME);
     return {
-      ...onlyChangedCampaign(this.payload(), this.saved()),
+      payload: this.payload(),
       text: this.text(),
       budgetInputs: this.budgetInputs(),
       roster: this.roster(),
     };
+  }
+
+  /** What to send for `sent`. Call it after the question to the server: the campaign goes along only if the server holds, or may hold, another one. */
+  toRequest(sent: SentDraft, isCampaignUnknown = false) {
+    return onlyChangedCampaign(sent.payload, this.saved(), isCampaignUnknown);
   }
 
   /** Changes made since sending stay, and count as unsaved. */
@@ -204,6 +209,40 @@ export class EncounterDraft {
     this.roster.update(roster => roster
       .filter(copy => copy.removedAt === undefined || wasInFight.get(copy.localId) !== false)
       .map(copy => wasInFight.get(copy.localId) ? { ...copy, isNew: undefined } : copy));
+  }
+
+  /**
+   * Takes in what the server holds now, where that loses nothing that is on screen. `sent` is what was
+   * saved without an answer: it may have arrived. 'recognised' is this screen's own work, 'changed' is
+   * other work while there is unsaved work here.
+   */
+  catchUp(response: EncounterResponse, sent: readonly SentDraft[]): 'same' | 'recognised' | 'loaded' | 'changed' {
+    const held = heldText(response);
+    const own = held === this.text() ? this.toSend() : sent.find(save => save.text === held);
+    if (held === this.saved().held) {
+      this.saved.update(saved => ({ ...saved, editedAt: response.lastModifiedAt }));
+    } else if (own) {
+      this.markSaved(own, response);
+      return 'recognised';
+    } else if (this.hasUnsavedChanges()) {
+      return 'changed';
+    } else {
+      this.load(response);
+      return 'loaded';
+    }
+    return 'same';
+  }
+
+  /** The GM keeps what is on screen over what the server holds, so all of it is unsaved. */
+  saveOver(response: EncounterResponse): void {
+    this.saved.update(saved => ({
+      ...saved,
+      text: '',
+      held: heldText(response),
+      campaignId: response.campaignId ?? undefined,
+      editedAt: response.lastModifiedAt,
+      budget: undefined,
+    }));
   }
 
   private isLowerTier(added?: AdversaryData): boolean {
