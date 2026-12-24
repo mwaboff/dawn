@@ -1,6 +1,6 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter, ActivatedRoute } from '@angular/router';
+import { provideRouter } from '@angular/router';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { CampaignGmScreen } from './campaign-gm-screen';
@@ -36,24 +36,26 @@ describe('CampaignGmScreen', () => {
   let el: HTMLElement;
   let httpTesting: HttpTestingController;
 
-  function setup(routeId = '1') {
+  function setup(): void {
     TestBed.configureTestingModule({
       imports: [CampaignGmScreen],
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
         provideRouter([]),
-        {
-          provide: ActivatedRoute,
-          useValue: { snapshot: { paramMap: { get: () => routeId } } },
-        },
       ],
     });
 
-    fixture = TestBed.createComponent(CampaignGmScreen);
+    fixture = createScreen();
     component = fixture.componentInstance;
     el = fixture.nativeElement;
     httpTesting = TestBed.inject(HttpTestingController);
+  }
+
+  function createScreen(): ComponentFixture<CampaignGmScreen> {
+    const screen = TestBed.createComponent(CampaignGmScreen);
+    screen.componentRef.setInput('id', 1);
+    return screen;
   }
 
   afterEach(() => {
@@ -192,6 +194,25 @@ describe('CampaignGmScreen', () => {
       fixture.destroy();
       httpTesting.match(r => r.url.includes('/gm-notes')).forEach(request => request.flush(buildCampaign()));
       localStorage.clear();
+    });
+
+    it('holds up closing the tab until a change to Fear is saved, but not a link', () => {
+      openPage();
+      const closeTab = () => {
+        const event = new Event('beforeunload', { cancelable: true });
+        window.dispatchEvent(event);
+        return event.defaultPrevented;
+      };
+      expect(closeTab()).toBe(false);
+
+      // It waits for the first check.
+      el.querySelector<HTMLButtonElement>('[aria-label="Gain a Fear"]')!.click();
+      expect(closeTab()).toBe(true);
+      expect(component.canLeave()).toBe(true);
+
+      checkAgain().flush(buildCampaign());
+      httpTesting.expectOne(r => r.url.endsWith('/fear')).flush(buildCampaign({ fear: 4 }));
+      expect(closeTab()).toBe(false);
     });
 
     it('does not check for a user who is not a game master', () => {
@@ -349,7 +370,7 @@ describe('CampaignGmScreen', () => {
         httpTesting.expectOne(r => r.url.includes('/gm-notes')).flush('no', { status: 401, statusText: 'Unauthorized' });
 
         signIn();
-        fixture = TestBed.createComponent(CampaignGmScreen);
+        fixture = createScreen();
         fixture.detectChanges();
         httpTesting.expectOne(r => r.url.includes('/campaigns/1')).flush(buildCampaign());
         fixture.detectChanges();

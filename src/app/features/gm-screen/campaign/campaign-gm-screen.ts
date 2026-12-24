@@ -1,6 +1,6 @@
-import { Component, ChangeDetectionStrategy, DestroyRef, OnInit, inject, signal, computed, effect } from '@angular/core';
+import { Component, ChangeDetectionStrategy, DestroyRef, OnInit, inject, input, signal, computed, effect } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { RouterLink } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
 import { catchError, of } from 'rxjs';
 import { CampaignService } from '../../../shared/services/campaign.service';
@@ -45,7 +45,6 @@ const STOPPED: Partial<Record<LiveConnection, string>> = {
   providers: [GmScreenContext, GmNotes, CampaignCountdowns, PartySheets, CampaignLive],
 })
 export class CampaignGmScreen implements OnInit, HoldsChanges {
-  private readonly route = inject(ActivatedRoute);
   private readonly campaignService = inject(CampaignService);
   private readonly authService = inject(AuthService);
   private readonly gmScreenContext = inject(GmScreenContext);
@@ -53,6 +52,9 @@ export class CampaignGmScreen implements OnInit, HoldsChanges {
   private readonly fights = inject(Fights);
   private readonly live = inject(CampaignLive);
   private readonly destroyRef = inject(DestroyRef);
+
+  /** One screen shows one campaign: {@link CampaignGmScreenPage} builds another one for another id. */
+  readonly id = input.required<number>();
 
   readonly campaign = signal<CampaignResponse | null>(null);
   readonly loading = signal(true);
@@ -76,7 +78,7 @@ export class CampaignGmScreen implements OnInit, HoldsChanges {
   }
 
   ngOnInit(): void {
-    const id = Number(this.route.snapshot.paramMap.get('id'));
+    const id = this.id();
     if (!id) {
       this.errorStatus.set(404);
       this.loading.set(false);
