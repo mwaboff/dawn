@@ -161,6 +161,16 @@ describe('FeatureActions', () => {
       expect(document.querySelector('.reason-tip')).toBeNull();
     });
 
+    it('hides the reason on Escape, wherever the focus is', () => {
+      chips()[0].click();
+      fixture.detectChanges();
+
+      document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+      fixture.detectChanges();
+
+      expect(document.querySelector('.reason-tip')).toBeNull();
+    });
+
     it('shows the reason beside the button even when that scrolls off the screen', () => {
       const button = vi.spyOn(find('app-reason-tip'), 'getBoundingClientRect');
       const scrollButtonTo = (top: number) => {

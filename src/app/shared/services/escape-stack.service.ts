@@ -4,6 +4,12 @@ import { DestroyRef, Injectable, inject } from '@angular/core';
 /** What Escape does to one open thing. `false`: the key was not for it, and the one opened before it gets it. */
 export type OnEscape = (event: KeyboardEvent) => boolean | void;
 
+interface Entry {
+  readonly onEscape: OnEscape;
+  /** False while what was added stays listed but has nothing for the key to close. */
+  readonly isThere: () => boolean;
+}
+
 /**
  * Everything that is open and closes on Escape, in the order it was opened. One Escape goes to the last one,
  * wherever the focus is. A held key, and one that belongs to an input method, close nothing.
@@ -21,8 +27,8 @@ export type OnEscape = (event: KeyboardEvent) => boolean | void;
  */
 @Injectable({ providedIn: 'root' })
 export class EscapeStack {
-  private readonly open: OnEscape[] = [];
-  private readonly dialogs: OnEscape[] = [];
+  private readonly open: Entry[] = [];
+  private readonly dialogs: Entry[] = [];
 
   constructor() {
     const document = inject(DOCUMENT);
@@ -31,33 +37,39 @@ export class EscapeStack {
     inject(DestroyRef).onDestroy(() => document.removeEventListener('keydown', onKeydown));
   }
 
-  /** Call when something opens, and call what this returns when it is gone. */
-  add(onEscape: OnEscape): () => void {
-    return addTo(this.open, onEscape);
+  /**
+   * Call when something opens, and call what this returns when it is gone. `isThere` is for what can stay
+   * listed with nothing to close, such as a stat block that no longer covers anything after a resize.
+   */
+  add(onEscape: OnEscape, isThere: () => boolean = () => true): () => void {
+    return addTo(this.open, { onEscape, isThere });
   }
 
   /** The same for a dialog that covers the page. */
   addDialog(onEscape: OnEscape): () => void {
-    return addTo(this.dialogs, onEscape);
+    return addTo(this.dialogs, { onEscape, isThere: () => true });
   }
 
   /** Whether something lies in front of the one that was added with `onEscape`, or anything at all if that one is not open. */
   isCovered(onEscape: OnEscape): boolean {
-    const front = this.dialogs.at(-1) ?? this.open.at(-1);
-    return front !== undefined && front !== onEscape;
+    const front = this.frontFirst().at(0);
+    return front !== undefined && front.onEscape !== onEscape;
   }
 
   private onKeydown(event: KeyboardEvent): void {
     if (event.key !== 'Escape' || event.defaultPrevented || event.repeat || event.isComposing) return;
-    const frontFirst = [...this.open, ...this.dialogs].reverse();
-    if (frontFirst.some(onEscape => onEscape(event) !== false)) event.preventDefault();
+    if (this.frontFirst().some(({ onEscape }) => onEscape(event) !== false)) event.preventDefault();
+  }
+
+  private frontFirst(): Entry[] {
+    return [...this.open, ...this.dialogs].reverse().filter(({ isThere }) => isThere());
   }
 }
 
-function addTo(list: OnEscape[], onEscape: OnEscape): () => void {
-  list.push(onEscape);
+function addTo(list: Entry[], entry: Entry): () => void {
+  list.push(entry);
   return () => {
-    const at = list.indexOf(onEscape);
+    const at = list.indexOf(entry);
     if (at >= 0) list.splice(at, 1);
   };
 }

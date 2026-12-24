@@ -9,6 +9,7 @@ import { Subject, of, throwError } from 'rxjs';
 import { EncounterBuilder } from './encounter-builder';
 import { AuthService } from '../../../core/services/auth.service';
 import { EncounterService } from '../../../shared/services/encounter.service';
+import { EscapeStack } from '../../../shared/services/escape-stack.service';
 import { UnsavedChanges } from '../../../shared/services/unsaved-changes.service';
 import { AdversaryService } from '../../../shared/services/adversary.service';
 import { EnvironmentService } from '../../../shared/services/environment.service';
@@ -522,6 +523,26 @@ describe('EncounterBuilder', () => {
 
       expect(hidden(fixture)).toEqual(['app-bestiary']);
       expect(component.list()).toBe('environments');
+    });
+
+    it('closes "This fight" on Escape wherever the focus is, after what was opened later', () => {
+      const { fixture, component } = setup(null);
+      const escape = () => {
+        document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+        fixture.detectChanges();
+      };
+      component.pane.set('fight');
+      fixture.detectChanges();
+      const later = vi.fn();
+      const remove = TestBed.inject(EscapeStack).add(later);
+
+      escape();
+      expect(later).toHaveBeenCalled();
+      expect(component.pane()).toBe('fight');
+
+      remove();
+      escape();
+      expect(component.pane()).toBe('adversaries');
     });
   });
 

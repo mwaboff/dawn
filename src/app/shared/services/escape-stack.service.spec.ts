@@ -40,6 +40,20 @@ describe('EscapeStack', () => {
     expect(closed).toEqual(['first']);
   });
 
+  it('skips what has nothing to close just now, also when asked what lies in front', () => {
+    const first = close('first');
+    let isThere = false;
+    stack.add(first);
+    stack.add(close('second'), () => isThere);
+
+    expect(stack.isCovered(first)).toBe(false);
+    escape();
+    isThere = true;
+    escape();
+
+    expect(closed).toEqual(['first', 'second']);
+  });
+
   it('leaves a key alone that something on the page has used', () => {
     const input = document.createElement('input');
     input.addEventListener('keydown', event => event.preventDefault());
