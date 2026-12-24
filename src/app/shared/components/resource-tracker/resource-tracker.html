@@ -2,25 +2,34 @@
   @if (label()) {
     <span class="resource-row__label">{{ label() }}</span>
   }
-  <div class="resource-row__boxes">
+  <div class="resource-row__boxes" role="group" [attr.aria-label]="boxAriaLabel() || null" (focusout)="focusedBox.set(null)">
     @for (i of boxNumbers(); track i) {
       <button
+        #box
         type="button"
         class="resource-box"
         [class.resource-box--hope]="variant() === 'hope'"
         [class.resource-box--stress]="variant() === 'stress'"
+        [class.resource-box--fear]="variant() === 'fear'"
+        [class.resource-box--sm]="size() === 'sm'"
+        [class.resource-box--round]="shape() === 'round'"
         [class.resource-box--companion]="isBonusBox(i)"
         [class.resource-box--extra]="isExtraMark(i)"
         [class.resource-box--marked]="i <= marked()"
         [attr.id]="boxId(i)"
+        [attr.tabindex]="i === tabStop() ? 0 : -1"
         (click)="toggle(i)"
+        (focus)="focusedBox.set(i)"
+        (keydown)="onKeydown($event, i)"
         [attr.aria-label]="ariaLabelFor(i)"
         [attr.aria-pressed]="i <= marked()"
         [disabled]="readonly()"
       ></button>
     }
   </div>
-  <span class="resource-row__count">{{ marked() }}/{{ totalBoxes() }}</span>
+  @if (showCount()) {
+    <span class="resource-row__count">{{ marked() }}/{{ totalBoxes() }}</span>
+  }
   <ng-content />
 </div>
 @if (extraMarks(); as extra) {
