@@ -8,7 +8,8 @@ import { HoldsChanges } from '../../../core/guards/unsaved-changes.guard';
 /**
  * The builder's page, for a new encounter and for a saved one. The router keeps this page when
  * only the address changes, so the form, and whatever is being typed in it, stays put when a new
- * encounter gets its own address. It is replaced when the address names a different encounter.
+ * encounter gets its own address. It is replaced when that address is of a different encounter, as
+ * after a jump in the history. Going from one saved encounter to another builds the whole page anew.
  */
 @Component({
   selector: 'app-encounter-builder-page',
