@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { LowerCasePipe } from '@angular/common';
 import { Router, RouterLink } from '@angular/router';
 import { catchError, of } from 'rxjs';
 
@@ -35,7 +36,7 @@ export interface ActiveRunEntry {
   selector: 'app-encounters',
   templateUrl: './encounters.html',
   styleUrl: './encounters.css',
-  imports: [RouterLink, ConfirmDialog, InlineDeleteConfirm, SaveProblem],
+  imports: [LowerCasePipe, RouterLink, ConfirmDialog, InlineDeleteConfirm, SaveProblem],
   providers: [FightList, ListFightStarts],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -102,7 +103,7 @@ export class Encounters implements OnInit {
   }
 
   pointsOf(encounter: EncounterResponse): string {
-    return pointsText(encounter);
+    return pointsText(encounter, 'long');
   }
 
   onCreate(): void {

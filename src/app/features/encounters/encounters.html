@@ -2,11 +2,10 @@
 
   <header class="page-header">
     <div class="page-header__identity">
-      <span class="page-header__eyebrow">Battle Ready</span>
       <h1 class="page-header__title">Encounters</h1>
     </div>
     <div class="page-header__actions">
-      <a [routerLink]="newEncounterPath" class="encounters-create-btn">+ New Encounter</a>
+      <a [routerLink]="newEncounterPath" class="encounters-create-btn">New encounter</a>
     </div>
   </header>
 
@@ -19,7 +18,7 @@
   }
 
   @if (discardError()) {
-    <p class="encounters-delete-error" role="alert">Couldn't discard this run — try again.</p>
+    <p class="encounters-delete-error" role="alert">Couldn't delete this fight — try again.</p>
   }
 
   @if (activeRunEntries().length > 0) {
@@ -48,9 +47,9 @@
                 type="button"
                 class="btn btn--danger-ghost btn--sm"
                 [disabled]="discardingId() === entry.run.id"
-                [attr.aria-label]="'Discard the in-progress run of ' + entry.encounterName"
+                [attr.aria-label]="'Delete fight: ' + entry.encounterName"
                 (click)="onDiscardRequest(entry.run.id)"
-              >{{ discardingId() === entry.run.id ? 'Discarding…' : 'Discard Run' }}</button>
+              >{{ discardingId() === entry.run.id ? 'Deleting…' : 'Delete fight' }}</button>
             </div>
           </li>
         }
@@ -72,7 +71,7 @@
     } @else if (encounters().length === 0) {
       <div class="roster-empty">
         <p class="roster-empty-text">No encounters yet — build your first fight.</p>
-        <button type="button" class="roster-create-btn" (click)="onCreate()">Create Your First Encounter</button>
+        <button type="button" class="roster-create-btn" (click)="onCreate()">New encounter</button>
       </div>
     } @else {
       <ol class="roster-list">
@@ -88,9 +87,11 @@
                 >{{ encounter.name }}</a>
               </div>
               <p class="roster-class">
-                {{ getTierRangeLabel(encounter) }}
-                <span class="roster-class-sep" aria-hidden="true"> · </span>
-                <span [class.encounters-points--over]="isOverBudget(encounter)">{{ pointsOf(encounter) }}</span>
+                @if (encounter.adversaries.length === 0) {
+                  {{ getTierRangeLabel(encounter) }}
+                } @else {
+                  <span [class.encounters-points--over]="isOverBudget(encounter)">{{ pointsOf(encounter) }}</span>, {{ getTierRangeLabel(encounter) | lowercase }}
+                }
               </p>
             </div>
             <button
@@ -138,9 +139,9 @@
 
   @if (pendingDiscardId() !== null) {
     <app-confirm-dialog
-      title="Discard Run"
-      message="This will permanently end this fight and delete its progress. The saved encounter itself is not affected. This action cannot be undone."
-      confirmLabel="Discard Run"
+      title="Delete fight"
+      message="This deletes the fight with its HP, Stress, tokens and notes. They can't be brought back. The saved encounter stays."
+      confirmLabel="Delete fight"
       cancelLabel="Cancel"
       [processing]="discardingId() !== null"
       (confirmed)="onDiscardConfirm()"
