@@ -229,8 +229,6 @@ export class CharacterSheetBeta extends CharacterSheet {
   private readonly lastAmounts = signal<LastAmounts>({});
   /** What the last press changed on the tracks at the top of the sheet. */
   readonly changes = signal<readonly TrackChange[]>([]);
-  /** Non-null after what a card did couldn't be saved, or a save got no answer. */
-  readonly saveNotice = signal<string | null>(null);
 
   private readonly saveQueue = new SaveQueue(() => this.recoverFromFailedSave(), () => this.isOwner());
 

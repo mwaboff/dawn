@@ -19,8 +19,11 @@ export class UnsavedEdits {
   /** Such as "HP, Notes". Empty when nothing failed. */
   readonly failed = input.required<string>();
   readonly isLeaving = input(false);
+  /** Something else to tell, which trying again can't help. The beta layout has its own place for that. */
+  readonly notice = input<string | null>(null);
 
   readonly retry = output<void>();
+  readonly dismissed = output<void>();
   readonly answered = output<boolean>();
 
   protected readonly question = computed(() => losingChangesText(this.failed()));

@@ -1616,6 +1616,27 @@ describe('CharacterSheet', () => {
       component.onVaultCard(10);
 
       expect(component.characterSheet()!.equippedDomainCards.map(c => c.id)).toEqual([10, 11]);
+      expect(TestBed.inject(UnsavedChanges).text()).toBe(`${loadedSheet.name} (Cards)`);
+    });
+
+    it('says that a card went back, until the player closes that or moves a card again', () => {
+      const notice = () => {
+        fixture.detectChanges();
+        return fixture.nativeElement.querySelector('app-unsaved-edits app-save-problem') as HTMLElement | null;
+      };
+      const failSwap = () => {
+        mockService.updateCharacterSheet.mockReturnValueOnce(throwError(() => new Error('fail')));
+        component.onVaultCard(10);
+      };
+      failSwap();
+      expect(notice()?.textContent).toContain('Not saved: Cards.');
+
+      notice()!.querySelector('button')!.click();
+      expect(notice()).toBeNull();
+
+      failSwap();
+      component.onVaultCard(10);
+      expect(notice()).toBeNull();
     });
 
     it('keeps hope saved while a wolf form toggle was in flight when that toggle fails', () => {
@@ -1793,6 +1814,19 @@ describe('CharacterSheet', () => {
         expect(failed()).toBe('HP');
       });
 
+      it('is still there when gear was changed and the sheet can\'t be loaded again', () => {
+        failHp();
+        mockService.updateCharacterSheet.mockReturnValue(of(untouchedSheet));
+        mockService.getCharacterSheet.mockReturnValue(throwError(() => new Error('503')));
+
+        component.onRemoveInventoryItem({ type: 'weapon', inventoryEntryId: 1 });
+
+        expect(component.error()).toBe(false);
+        expect(component.saveNotice()).toContain('could not be loaded again');
+        expect(component.markedHp()).toBe(3);
+        expect(failed()).toBe('HP');
+      });
+
       it('is shown and sent again when an action that carried it fails', () => {
         component.setResourceMarked('focus', 3);
         sendSave().fail();
@@ -1802,6 +1836,7 @@ describe('CharacterSheet', () => {
 
         stance$.error(new Error('fail'));
         expect(component.markedFocus()).toBe(3);
+        expect(component.saveNotice()).toContain('Not saved: Stance, Focus.');
         sendSave().succeed();
 
         expect(mockService.updateCharacterSheet).toHaveBeenLastCalledWith(1, { focusMarked: 3 });
@@ -1858,6 +1893,22 @@ describe('CharacterSheet', () => {
 
         expect(await answer).toBe(true);
         expect(component.markedHp()).toBe(3);
+      });
+
+      it('answers "Stay" for a player who tries to leave again', async () => {
+        failHp();
+        const first = component.canLeave();
+        void component.canLeave();
+
+        expect(await first).toBe(false);
+      });
+
+      it('asks nothing once the player is signed out', () => {
+        failHp();
+        mockAuthService.user.mockReturnValue(null);
+
+        expect(component.canLeave()).toBe(true);
+        expect(window.dispatchEvent(new Event('beforeunload', { cancelable: true }))).toBe(true);
       });
 
       it('is not waited for when the player signs out', () => {

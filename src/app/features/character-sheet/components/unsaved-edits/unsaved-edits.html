@@ -1,11 +1,13 @@
-@if (failed(); as names) {
-  <app-save-problem
-    class="unsaved-edits"
-    [message]="'Not saved: ' + names"
-    [retryLabel]="'Try again to save ' + names"
-    (retry)="onRetry()"
-  />
-}
+<div class="unsaved-edits">
+  @if (notice(); as text) {
+    <app-save-problem [message]="text">
+      <button type="button" class="btn btn--secondary btn--sm" (click)="dismissed.emit()">Dismiss</button>
+    </app-save-problem>
+  }
+  @if (failed(); as names) {
+    <app-save-problem [message]="'Not saved: ' + names" [retryLabel]="'Try again to save ' + names" (retry)="onRetry()" />
+  }
+</div>
 @if (isLeaving()) {
   <app-confirm-dialog
     title="Leave without saving?"

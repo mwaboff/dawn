@@ -85,7 +85,7 @@ const SECTION_FIELDS = {
 } satisfies Record<string, SheetField[]>;
 type SaveSection = keyof typeof SECTION_FIELDS;
 
-/** What a player calls the values they change most. */
+/** What a player calls the values. */
 const FIELD_LABELS: Partial<Record<SheetField, string>> = {
   hitPointMarked: 'HP',
   armorMarked: 'Armor',
@@ -96,6 +96,14 @@ const FIELD_LABELS: Partial<Record<SheetField, string>> = {
   favor: 'Favor',
   prayerDice: 'Prayer Dice',
   notes: 'Notes',
+  activeMartialStanceId: 'Stance',
+  activeMartialStance: 'Stance',
+  transformationCardId: 'Transformation',
+  transformationCard: 'Transformation',
+  transformationTokens: 'Transformation tokens',
+  wolfFormActive: 'Wolf form',
+  equippedDomainCardIds: 'Cards',
+  vaultDomainCardIds: 'Cards',
 };
 
 function fieldNames(fields: readonly SheetField[]): string {
@@ -139,6 +147,8 @@ export class CharacterSheet implements ChangeKeeper, HoldsChanges, OnInit {
     const raw = this.rawSheet();
     return raw ? this.toView(raw) : null;
   });
+  /** Set when the sheet went back to its saved values, or may be behind them. */
+  readonly saveNotice = signal<string | null>(null);
   readonly inventoryError = signal<string | null>(null);
   /** Non-null while the create-item modal is open; the kind it is locked to. */
   readonly creatingItemKind = signal<ItemKind | null>(null);
@@ -489,7 +499,9 @@ export class CharacterSheet implements ChangeKeeper, HoldsChanges, OnInit {
         this.loadCompanions(id);
       },
       error: () => {
-        this.error.set(true);
+        // A sheet that is already open can hold values that aren't saved, so it has to stay.
+        if (this.rawSheet()) this.saveNotice.set('The sheet could not be loaded again. Some of it may be out of date.');
+        else this.error.set(true);
         this.loading.set(false);
       },
     });
@@ -677,9 +689,18 @@ export class CharacterSheet implements ChangeKeeper, HoldsChanges, OnInit {
   /** Saves a stance or transformation change, with the panel controls disabled until it settles. */
   private savePanelAction(values: SheetValues, request?: UpdateCharacterSheetRequest): void {
     this.hfActionInFlight.set(true);
-    this.save(values, request)
-      .pipe(catchError(() => EMPTY), finalize(() => this.hfActionInFlight.set(false)))
+    this.saveOrSay(values, request)
+      .pipe(finalize(() => this.hfActionInFlight.set(false)))
       .subscribe();
+  }
+
+  /** For a change without a message of its own. */
+  private saveOrSay(values: SheetValues, request?: UpdateCharacterSheetRequest): Observable<unknown> {
+    this.saveNotice.set(null);
+    return this.save(values, request).pipe(catchError(() => {
+      this.saveNotice.set(`Not saved: ${fieldNames(Object.keys(values) as SheetField[])}. The sheet shows what was there before.`);
+      return EMPTY;
+    }));
   }
 
   formatModifier(value: number): string {
@@ -1002,10 +1023,7 @@ export class CharacterSheet implements ChangeKeeper, HoldsChanges, OnInit {
 
     this.swapInFlight.set(true);
 
-    this.save(cardIds).subscribe({
-      next: () => this.swapInFlight.set(false),
-      error: () => this.swapInFlight.set(false),
-    });
+    this.saveOrSay(cardIds).pipe(finalize(() => this.swapInFlight.set(false))).subscribe();
   }
 
   /** The loadout and vault once the card has moved, or null when it can't. */
