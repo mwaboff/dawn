@@ -1,6 +1,6 @@
 /* `.run-detail`, `.run-detail__section`, and `.run-detail__section-label` are declared once in the
    sibling `run-detail-shell.css` (listed alongside this file in this component's `styleUrls`) and
-   shared with `RunEnvironmentDetail` -- see that file's header comment for why. Everything below
+   shared with `EnvironmentDetails` -- see that file's header comment for why. Everything below
    is specific to an adversary's detail panel. */
 :host { display: block; }
 

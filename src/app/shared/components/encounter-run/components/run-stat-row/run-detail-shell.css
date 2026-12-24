@@ -1,4 +1,4 @@
-/* Shared between `RunAdversaryDetail` and `RunEnvironmentDetail` -- both are the expanded content
+/* Shared between `RunAdversaryDetail` and `EnvironmentDetails` -- both are the expanded content
    under a `RunStatRow`, and both open with the same section-heading treatment. Listed as an
    additional `styleUrls` entry in each component (the same multi-file pattern `daggerheart-card.ts`
    already uses for its own variant partials) rather than duplicated, since Angular's per-component

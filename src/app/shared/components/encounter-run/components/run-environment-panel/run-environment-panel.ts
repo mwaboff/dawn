@@ -5,7 +5,7 @@ import { EMPTY, catchError, tap } from 'rxjs';
 import { EnvironmentService } from '../../../../services/environment.service';
 import { CardData } from '../../../daggerheart-card/daggerheart-card.model';
 import { RunStatRow } from '../run-stat-row/run-stat-row';
-import { RunEnvironmentDetail } from './components/run-environment-detail/run-environment-detail';
+import { EnvironmentDetails } from '../../../environment-details/environment-details';
 
 /**
  * The encounter's environment: one row on the run screen, styled identically to an adversary row
@@ -17,7 +17,7 @@ import { RunEnvironmentDetail } from './components/run-environment-detail/run-en
  *
  * Unlike an adversary, an environment has no HP, Stress, tokens, or defeated state -- there is
  * nothing to invent empty slots for, so its row only ever shows a Difficulty vital and its detail
- * is purely presentational (`RunEnvironmentDetail`, with no interactive controls at all). Its
+ * is purely presentational (`EnvironmentDetails`, with no interactive controls at all). Its
  * identity content (name + type on a secondary line) uses only the globally-shared
  * `.stat-row__*` classes (`shared/styles/stat-row.css`), so unlike `RunAdversaryRow` it needs no
  * local partial in `styleUrls` for the content it projects into `RunStatRow`.
@@ -29,7 +29,7 @@ import { RunEnvironmentDetail } from './components/run-environment-detail/run-en
   selector: 'app-run-environment-panel',
   templateUrl: './run-environment-panel.html',
   styleUrl: './run-environment-panel.css',
-  imports: [RunStatRow, RunEnvironmentDetail],
+  imports: [RunStatRow, EnvironmentDetails],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { role: 'listitem' },
 })

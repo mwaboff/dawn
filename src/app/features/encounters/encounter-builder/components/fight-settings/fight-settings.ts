@@ -4,7 +4,7 @@ import {
   ADJUSTMENT_DELTAS, BattleBudget, BattlePointAdjustments, suggestedBudget,
 } from '../../../../../shared/utils/battle-points.utils';
 import { Difficulty, MAX_PARTY_SIZE } from '../../encounter-draft';
-import { QuantityStepper } from '../quantity-stepper/quantity-stepper';
+import { QuantityStepper } from '../../../../../shared/components/quantity-stepper/quantity-stepper';
 
 const DIFFICULTIES: readonly { value: Difficulty; label: string }[] = [
   { value: 'easier', label: 'Easier' },

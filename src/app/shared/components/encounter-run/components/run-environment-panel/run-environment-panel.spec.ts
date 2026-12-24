@@ -173,7 +173,7 @@ describe('RunEnvironmentPanel', () => {
     toggle().click();
     fixture.detectChanges();
 
-    const detail = fixture.nativeElement.querySelector('app-run-environment-detail');
+    const detail = fixture.nativeElement.querySelector('app-environment-details');
     expect(getComputedStyle(detail).overflow).not.toBe('clip');
     expect(getComputedStyle(detail).maxHeight).not.toMatch(/^\d/);
   });

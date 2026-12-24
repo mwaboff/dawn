@@ -2,8 +2,8 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Component, signal } from '@angular/core';
 import { describe, it, expect, beforeEach } from 'vitest';
 
-import { RunEnvironmentDetail } from './run-environment-detail';
-import { CardData } from '../../../../../daggerheart-card/daggerheart-card.model';
+import { EnvironmentDetails } from './environment-details';
+import { CardData } from '../daggerheart-card/daggerheart-card.model';
 
 function buildCard(overrides: Partial<CardData> = {}): CardData {
   return {
@@ -18,9 +18,9 @@ function buildCard(overrides: Partial<CardData> = {}): CardData {
 }
 
 @Component({
-  imports: [RunEnvironmentDetail],
+  imports: [EnvironmentDetails],
   template: `
-    <app-run-environment-detail [card]="card()" [impulses]="impulses()" [potentialAdversaries]="potentialAdversaries()" />
+    <app-environment-details [card]="card()" [impulses]="impulses()" [potentialAdversaries]="potentialAdversaries()" />
   `,
 })
 class TestHost {
@@ -29,7 +29,7 @@ class TestHost {
   potentialAdversaries = signal<string | undefined>(undefined);
 }
 
-describe('RunEnvironmentDetail', () => {
+describe('EnvironmentDetails', () => {
   let fixture: ComponentFixture<TestHost>;
   let host: TestHost;
 
