@@ -5,9 +5,7 @@ export const REST_PANELS: readonly GmPanelDef[] = [
     id: 'rests',
     title: 'Short Rest & Long Rest',
     category: 'Downtime',
-    colSpan: 2,
     defaultOrder: 140,
-    defaultCollapsed: true,
     keywords: [
       'downtime',
       'recover',
@@ -25,8 +23,13 @@ export const REST_PANELS: readonly GmPanelDef[] = [
       'montage',
       'travel',
     ],
+    parts: [
+      { label: 'Short rest', block: 3 },
+      { label: 'Long rest', block: 4 },
+      { label: 'Projects', block: 6 },
+      { label: 'Skipping days', block: 8 },
+    ],
     body: {
-      kind: 'static',
       blocks: [
         {
           kind: 'keyValue',
@@ -59,6 +62,7 @@ export const REST_PANELS: readonly GmPanelDef[] = [
         },
         {
           kind: 'table',
+          half: true,
           headers: ['Short rest move', 'Effect'],
           rows: [
             ['Tend to Wounds', 'Clear 1d4 + tier Hit Points, your own or an ally’s.'],
@@ -69,6 +73,7 @@ export const REST_PANELS: readonly GmPanelDef[] = [
         },
         {
           kind: 'table',
+          half: true,
           headers: ['Long rest move', 'Effect'],
           rows: [
             ['Tend to All Wounds', 'Clear all Hit Points, your own or an ally’s.'],
@@ -123,7 +128,7 @@ export const REST_PANELS: readonly GmPanelDef[] = [
             {
               key: 'Skipping days',
               value:
-                'For a jump of several days or more: 1d6 GM Fear for each PC, and long-term countdowns move on to suit the time passed.',
+                'For a jump of several days or more: 1d6 GM Fear for each PC, and you can advance long-term countdowns to suit the time passed.',
             },
           ],
         },

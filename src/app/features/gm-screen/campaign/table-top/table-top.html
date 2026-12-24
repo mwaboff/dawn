@@ -10,9 +10,10 @@
       }
     </div>
 
-    <a class="btn btn--secondary btn--sm top__button" routerLink="/gm-screen" target="_blank" rel="noopener" aria-label="Rules reference (opens in a new tab)">
-      Rules reference <span aria-hidden="true">&#8599;</span>
-    </a>
+    <!-- A click leaves the focus where it is, so that Escape leads back there. -->
+    <button type="button" class="btn btn--secondary btn--sm top__button" aria-keyshortcuts="/" (mousedown)="$event.preventDefault()" (click)="lookUp.emit()">
+      Look up a rule <kbd class="top__key" aria-hidden="true">/</kbd>
+    </button>
     <button
       #diceButton
       type="button"

@@ -68,6 +68,18 @@ describe('TableTop', () => {
     expect(message()).toContain('This campaign no longer exists');
   });
 
+  it('asks for the rules, and leaves the focus where it is on a click', () => {
+    const lookUp = vi.fn();
+    fixture.componentInstance.lookUp.subscribe(lookUp);
+    const rules = button('Look up a rule /');
+    const mouseDown = new MouseEvent('mousedown', { cancelable: true });
+    rules.dispatchEvent(mouseDown);
+    rules.click();
+
+    expect(mouseDown.defaultPrevented).toBe(true);
+    expect(lookUp).toHaveBeenCalledOnce();
+  });
+
   it('opens the dice from its own button, which gets the keyboard back', () => {
     expect(element.querySelector('.ts-fab')).toBeNull();
     button('Dice').click();

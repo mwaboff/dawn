@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, output, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
 import { DiceRollerService } from '../../../../core/services/dice-roller.service';
@@ -38,6 +38,9 @@ export class TableTop {
   protected readonly campaign = inject(GmScreenContext).campaign;
   private readonly live = inject(CampaignLive);
   private readonly countdowns = inject(CampaignCountdowns);
+
+  /** The GM wants to look up a rule. */
+  readonly lookUp = output<void>();
 
   protected readonly countdownBar = viewChild.required(CountdownBar);
 

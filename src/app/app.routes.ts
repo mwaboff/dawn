@@ -18,7 +18,7 @@ export const routes: Routes = [
       {
         path: 'gm-screen',
         loadComponent: () => import('./features/gm-screen/gm-screen').then(m => m.GmScreen),
-        title: 'GM Screen'
+        title: 'Rules Reference'
       },
       {
         path: 'encounters',
