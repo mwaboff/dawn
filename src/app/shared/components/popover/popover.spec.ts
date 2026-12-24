@@ -90,6 +90,17 @@ describe('Popover', () => {
     expect(document.activeElement?.id).toBe('opener');
   });
 
+  it('leaves an Escape alone that a dialog in front of it has used', async () => {
+    await open();
+    const escape = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+    escape.preventDefault();
+
+    element('first').dispatchEvent(escape);
+    await fixture.whenStable();
+
+    expect(panel()).toBeTruthy();
+  });
+
   it('closes with its Close button', async () => {
     await open();
 

@@ -1,0 +1,21 @@
+@for (entry of entries(); track entry.topic.id) {
+  <section class="result">
+    <button type="button" class="result__topic" [attr.aria-current]="entry.topic.id === current()?.topicId || null" (click)="opened.emit({ topicId: entry.topic.id })">
+      <ng-container [ngTemplateOutlet]="marked" [ngTemplateOutletContext]="{ $implicit: entry.title }" />
+    </button>
+    @for (hit of entry.hits; track hit.position) {
+      <button type="button" class="result__hit" [attr.aria-current]="hit.position === current()?.position || null" (click)="opened.emit({ topicId: entry.topic.id, position: hit.position })">
+        <span class="result__text"><b><ng-container [ngTemplateOutlet]="marked" [ngTemplateOutletContext]="{ $implicit: hit.label }" /></b>&ngsp;<ng-container [ngTemplateOutlet]="marked" [ngTemplateOutletContext]="{ $implicit: hit.text }" /></span>
+      </button>
+    }
+    @if (entry.more > 0) {
+      <p class="result__more">{{ entry.more }} more {{ entry.more === 1 ? 'row' : 'rows' }} in this topic</p>
+    }
+  </section>
+} @empty {
+  <p class="result__none">Nothing for “{{ query().trim() }}”. Try another word, or clear the search to browse.</p>
+}
+
+<ng-template #marked let-parts>
+  @for (part of parts; track $index) {@if (part.isMatch) {<mark>{{ part.text }}</mark>} @else {<span>{{ part.text }}</span>}}
+</ng-template>

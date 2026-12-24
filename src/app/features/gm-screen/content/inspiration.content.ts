@@ -16,9 +16,7 @@ export const INSPIRATION_PANELS: readonly GmPanelDef[] = [
     id: 'success-with-fear',
     title: 'Consequence Menu',
     category: 'Rolls & Resolution',
-    colSpan: 1,
     defaultOrder: 15,
-    defaultCollapsed: true,
     keywords: [
       'cost',
       'consequence',
@@ -30,7 +28,6 @@ export const INSPIRATION_PANELS: readonly GmPanelDef[] = [
       'failure with hope',
     ],
     body: {
-      kind: 'static',
       blocks: [
         {
           kind: 'text',

@@ -2,6 +2,7 @@ import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { installResizeObserverStub } from '../../../../../shared/testing/resize-observer.stub';
 import { GmNotes, NotesStatus } from '../../gm-notes.service';
 import { GmNotesPanel } from './gm-notes-panel';
 
@@ -43,6 +44,26 @@ describe('GmNotesPanel', () => {
     element = fixture.nativeElement;
     document.body.append(element);
     fixture.detectChanges();
+  });
+
+  it('keeps the place of the GM when the box changes its width', () => {
+    const observers = installResizeObserverStub();
+    let width = 800;
+    vi.spyOn(HTMLTextAreaElement.prototype, 'getBoundingClientRect').mockImplementation(() => ({ width }) as DOMRect);
+    // Twice as tall at half the width.
+    vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockImplementation(() => 1000 * (++calls % 2 === 1 ? 1 : 2));
+    let calls = 0;
+    const panel = TestBed.createComponent(GmNotesPanel);
+    panel.detectChanges();
+    const box = panel.nativeElement.querySelector('.notes__input');
+    box.scrollTop = 300;
+    box.dispatchEvent(new Event('scroll'));
+    width = 400;
+    observers.triggerAll();
+
+    expect(box.scrollTop).toBe(600);
+    observers.restore();
+    vi.restoreAllMocks();
   });
 
   it('shows the notes', () => {

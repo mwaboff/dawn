@@ -235,6 +235,15 @@ describe('Navbar', () => {
       expect(component.isUserMenuOpen()).toBe(false);
     });
 
+    it('should stay open on an Escape that something else on the page has used', () => {
+      component.isUserMenuOpen.set(true);
+      const escape = new KeyboardEvent('keydown', { key: 'Escape', cancelable: true });
+      escape.preventDefault();
+      component.onKeydown(escape);
+
+      expect(component.isUserMenuOpen()).toBe(true);
+    });
+
     it('should return focus to the user button when the user menu closes via Escape', () => {
       vi.spyOn(authService, 'isLoggedIn').mockReturnValue(true);
       fixture.detectChanges();

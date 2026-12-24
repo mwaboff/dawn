@@ -92,7 +92,56 @@ describe('CampaignGmScreen', () => {
     expect(el.querySelector('.fear__value')?.textContent).toBe('3');
     expect(el.querySelector('aside h2')?.textContent).toBe('Party');
     expect(el.querySelector('#gm-notes-textarea')).toBeTruthy();
-    expect(el.querySelector('a[href="/gm-screen"]')).toBeTruthy();
+    expect(el.querySelector('app-pinned-rules')).toBeTruthy();
+  });
+
+  it('looks up rules from the top row and from the pinned topics', () => {
+    setup();
+    const authService = TestBed.inject(AuthService);
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    (authService as any)['currentUser'].set({ id: 1, username: 'gm_user', email: '', role: 'USER', createdAt: '', lastModifiedAt: '' });
+    fixture.detectChanges();
+    httpTesting.expectOne(r => r.url.includes('/campaigns/1')).flush(buildCampaign());
+    fixture.detectChanges();
+    const press = (host: string, label: string) => {
+      Array.from(el.querySelectorAll<HTMLElement>(`${host} button`)).find(button => button.textContent!.includes(label))!.click();
+      fixture.detectChanges();
+    };
+
+    press('app-table-top', 'Look up a rule');
+    expect(el.querySelector('#stage-tab-rules')!.ariaSelected).toBe('true');
+    press('app-pinned-rules', 'Short Rest & Long Rest');
+    expect(el.querySelector('app-rules-topic h2')?.textContent).toBe('Short Rest & Long Rest');
+  });
+
+  it.each([
+    ['the window of a countdown', 'app-countdown-bar', '+ Add', 'app-popover'],
+    ['the dice', 'app-table-top', 'Dice', '#dice-roller-menu'],
+  ])('closes only the rules on Escape, and not %s', (_, host, label, window) => {
+    setup();
+    document.body.append(el);
+    const authService = TestBed.inject(AuthService);
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    (authService as any)['currentUser'].set({ id: 1, username: 'gm_user', email: '', role: 'USER', createdAt: '', lastModifiedAt: '' });
+    fixture.detectChanges();
+    httpTesting.expectOne(r => r.url.includes('/campaigns/1')).flush(buildCampaign());
+    fixture.detectChanges();
+    const press = (key: string) => {
+      document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+      fixture.detectChanges();
+    };
+    const tab = () => el.querySelector('[role="tab"][aria-selected="true"]')?.id;
+    Array.from(el.querySelectorAll<HTMLElement>(`${host} button`)).find(button => button.textContent!.includes(label))!.click();
+    fixture.detectChanges();
+    press('/');
+    expect(tab()).toBe('stage-tab-rules');
+
+    press('Escape');
+    expect(tab()).toBe('stage-tab-notes');
+    expect(el.querySelector(window)).toBeTruthy();
+    press('Escape');
+    expect(el.querySelector(window)).toBeNull();
+    el.remove();
   });
 
   it('opens a character over the stage, and closes it when the same name is pressed again', () => {
