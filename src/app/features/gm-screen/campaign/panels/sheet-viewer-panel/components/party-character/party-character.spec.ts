@@ -1,6 +1,7 @@
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
+import { provideRouter } from '@angular/router';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -52,7 +53,7 @@ describe('PartyCharacter', () => {
     closed = 0;
     TestBed.configureTestingModule({
       providers: [
-        provideHttpClient(), provideHttpClientTesting(), GmScreenContext, PartySheets,
+        provideHttpClient(), provideHttpClientTesting(), provideRouter([]), GmScreenContext, PartySheets,
         { provide: CampaignLive, useValue: { connection: signal('live'), lastChecked: () => Date.now() } },
       ],
     });
@@ -81,6 +82,14 @@ describe('PartyCharacter', () => {
     expect(element.querySelector('app-party-member-detail')).toBeTruthy();
     expect(document.activeElement?.textContent).toBe('Close');
     expect(element.querySelectorAll('button:not(:disabled)')).toHaveLength(1);
+  });
+
+  it('links to the full sheet, in a new tab so the GM screen stays', () => {
+    open();
+    const link = element.querySelector('a')!;
+
+    expect(link.getAttribute('href')).toBe('/character/42');
+    expect(link.target).toBe('_blank');
   });
 
   it('keeps up with new numbers', () => {

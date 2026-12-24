@@ -5,9 +5,9 @@ import { isRovingTabKey, nextRovingTabIndex } from '../../utils/roving-tabindex.
 /**
  * `hope` swaps the box for the diamond treatment (`.resource-box--hope` in `styles.css`);
  * `stress` tags each box `.resource-box--stress` for any future stress-specific styling hook;
- * `fear` draws the GM's purple tokens.
+ * `armor` draws shields; `fear` draws the GM's purple tokens.
  */
-export type ResourceTrackerVariant = 'default' | 'hope' | 'stress' | 'fear';
+export type ResourceTrackerVariant = 'default' | 'hope' | 'stress' | 'armor' | 'fear';
 
 /**
  * The HP / Stress / Hope / Armor / Focus box tracker used across the character sheet, wrapping

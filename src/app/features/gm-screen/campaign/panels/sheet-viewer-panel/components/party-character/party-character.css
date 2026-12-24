@@ -53,8 +53,12 @@
   white-space: nowrap;
 }
 
+.character__link,
 .character__close {
+  display: inline-flex;
   flex: none;
+  align-items: center;
+  justify-content: center;
   min-width: 44px;
   min-height: 44px;
   padding: 0 .875rem;
@@ -63,9 +67,12 @@
   background: none;
   color: var(--color-accent-bright);
   font-family: var(--font-body);
+  text-decoration: none;
+  white-space: nowrap;
   cursor: pointer;
 }
 
+.character__link:hover,
 .character__close:hover { background: var(--color-accent-a10); }
 
 .character__body {

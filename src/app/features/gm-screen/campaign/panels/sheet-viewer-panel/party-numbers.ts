@@ -1,11 +1,12 @@
 import { CharacterSheetView } from '../../../../character-sheet/models/character-sheet-view.model';
 
-/** What a party row shows of a sheet. HP, Stress and armor are what is left, not what is marked. */
+/** What a party card shows of a sheet. HP, Stress and armor are what is left; Hope is what is held. */
 export interface PartyNumbers {
   readonly level: number;
   readonly hpLeft: number;
   readonly stressLeft: number;
   readonly armorLeft: number;
+  readonly hope: number;
   readonly evasion: number;
   /** Major and Severe. Null if the armor they come from is from a book the GM doesn't have. */
   readonly thresholds: string | null;
@@ -17,6 +18,7 @@ export function partyNumbers(sheet: CharacterSheetView): PartyNumbers {
     hpLeft: left(sheet.hitPointMax.modified, sheet.hitPointMarked),
     stressLeft: left(sheet.stressMax.modified, sheet.stressMarked),
     armorLeft: left(armorSlots(sheet), sheet.armorMarked),
+    hope: sheet.hopeMarked,
     evasion: sheet.evasion.modified,
     thresholds: sheet.armorRestricted
       ? null

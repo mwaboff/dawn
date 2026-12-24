@@ -2,9 +2,11 @@ import { BreakpointObserver } from '@angular/cdk/layout';
 import { CdkTrapFocus } from '@angular/cdk/a11y';
 import { ChangeDetectionStrategy, Component, ElementRef, afterNextRender, computed, inject, input, output, viewChild } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
+import { RouterLink } from '@angular/router';
 import { map } from 'rxjs';
 
 import { ResourceTracker } from '../../../../../../../shared/components/resource-tracker/resource-tracker';
+import { characterSheetPath } from '../../../../../../character-sheet/character-sheet-routes';
 import { injectNow } from '../../../../data-age';
 import { GmScreenContext } from '../../../../gm-screen-context.service';
 import { PartySheets } from '../../../../party-sheets.service';
@@ -27,7 +29,7 @@ let nextTitleId = 0;
   templateUrl: './party-character.html',
   styleUrl: './party-character.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CdkTrapFocus, PartyMemberDetail, ResourceTracker],
+  imports: [CdkTrapFocus, PartyMemberDetail, ResourceTracker, RouterLink],
   host: { '(document:keydown.escape)': 'onEscape($event)' },
 })
 export class PartyCharacter {
@@ -62,6 +64,7 @@ export class PartyCharacter {
   });
   readonly name = computed(() => this.member()?.name ?? this.sheet()?.name ?? '');
   readonly classes = computed(() => (this.sheet()?.classEntries ?? []).map(entry => entry.className).join(', '));
+  readonly sheetPath = computed(() => characterSheetPath(this.characterId()));
   readonly stale = computed(() => this.staleText(this.characterId(), this.now()));
   readonly hasFailed = computed(() => this.partySheets.failedSince().has(this.characterId()));
 

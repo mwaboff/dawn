@@ -3,9 +3,9 @@ import { describe, expect, it } from 'vitest';
 import { PartyNumbers } from './party-numbers';
 import { CHANGE_SHOWN_MS, RecentChange, changeText, followChange } from './recent-change';
 
-const start: PartyNumbers = { level: 3, hpLeft: 5, stressLeft: 4, armorLeft: 3, evasion: 11, thresholds: '8 / 16' };
+const start: PartyNumbers = { level: 3, hpLeft: 5, stressLeft: 4, armorLeft: 3, hope: 2, evasion: 11, thresholds: '8 / 16' };
 
-/** Loads one sheet after another, each at its time, and gives what the row remembers then. */
+/** Loads one sheet after another, each at its time, and gives what the card remembers then. */
 function loads(...steps: [at: number, numbers: Partial<PartyNumbers>][]): RecentChange {
   let numbers = start;
   let change = followChange(null, numbers, 0);
@@ -60,7 +60,8 @@ describe('recent change', () => {
     expect(changeText(four, 1_000)).toBe('HP was 5, Stress was 4, +2');
   });
 
-  it('names Evasion and thresholds', () => {
+  it('names Hope, Evasion and thresholds', () => {
+    expect(changeText(loads([1_000, { hope: 3 }]), 1_000)).toBe('Hope 3, was 2');
     expect(changeText(loads([1_000, { evasion: 9 }]), 1_000)).toBe('Evasion 9, was 11');
     expect(changeText(loads([1_000, { thresholds: '10 / 20' }]), 1_000)).toBe('Thresholds 10 / 20, was 8 / 16');
   });

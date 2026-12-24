@@ -91,10 +91,12 @@ describe('SheetViewerPanel', () => {
   let party: PartySheets;
   const connection = signal<'live' | 'failing'>('live');
 
-  const rows = () => Array.from<HTMLElement>(fixture.nativeElement.querySelectorAll('app-party-row'));
-  const textOf = (row: HTMLElement) => row.textContent!.replace(/\s+/g, ' ').trim();
-  const lefts = (row: HTMLElement) => Array.from(row.querySelectorAll('.row__left'), left => left.textContent);
-  const note = (row: HTMLElement) => row.querySelector('.row__note')!.textContent;
+  const cards = () => Array.from<HTMLElement>(fixture.nativeElement.querySelectorAll('app-party-card'));
+  const textOf = (card: HTMLElement) => card.textContent!.replace(/\s+/g, ' ').trim();
+  /** Evasion, thresholds, armor, then HP, Stress and Hope, as they stand on the card. */
+  const values = (card: HTMLElement) => Array.from(card.querySelectorAll('.card__cell b'), value => value.textContent!.trim());
+  const hpAndStress = (card: HTMLElement) => values(card).slice(3, 5);
+  const note = (card: HTMLElement) => card.querySelector('.card__note')!.textContent;
 
   /** Loads every sheet again, with these changes to Brenna's. */
   function reload(brenna: Partial<CharacterSheetResponse> = {}): void {
@@ -139,16 +141,24 @@ describe('SheetViewerPanel', () => {
     expect(component.groups()[0].members.map(m => m.name)).toEqual(['Brenna']);
   });
 
-  it('shows what is left, and what it takes to hit them, on each row', () => {
+  it('shows what is left, and what it takes to hit them, on each card', () => {
     flushAll();
-    const [brenna] = rows();
+    const [brenna] = cards();
 
-    expect(lefts(brenna)).toEqual(['5 left', '5 left']);
-    expect(textOf(brenna)).toContain('2 of 7 marked');
-    expect(textOf(brenna)).toContain('Evasion 11');
-    expect(textOf(brenna)).toContain('Thresholds 3 / 6');
-    expect(textOf(brenna)).toContain('Armor 0 left');
+    expect(values(brenna)).toEqual(['11', '3 / 6', '0 left', '5 left', '5 left', '4']);
+    expect(textOf(brenna)).toContain('HP 5 left');
+    expect(textOf(brenna)).toContain('2 of 7 HP marked');
     expect(brenna.classList).not.toContain('is-danger');
+  });
+
+  it('draws the marks, with Hope held as filled slots', () => {
+    flushAll();
+    const [brenna] = cards();
+    const count = (selector: string) => brenna.querySelectorAll(selector).length;
+
+    expect([count('.resource-box--hope.resource-box--marked'), count('.resource-box--hope')]).toEqual([4, 6]);
+    expect(count('.resource-box--stress.resource-box--round')).toBe(6);
+    expect(count('.resource-box--round:not(.resource-box--stress)')).toBe(7);
   });
 
   it('counts effects that are on and bonuses that depend on the loadout', () => {
@@ -169,29 +179,30 @@ describe('SheetViewerPanel', () => {
     httpMock.expectOne(r => r.url === MARROW_URL).flush(sheet(43, 'Old Marrow'));
     fixture.detectChanges();
 
-    const [brenna] = rows();
-    expect(lefts(brenna)).toEqual(['5 left', '6 left']);
-    expect(textOf(brenna)).toContain('Evasion 13');
-    expect(textOf(brenna)).toContain('Thresholds 3 / 10');
+    const [brenna] = cards();
+    expect(hpAndStress(brenna)).toEqual(['5 left', '6 left']);
+    expect(values(brenna).slice(0, 2)).toEqual(['13', '3 / 10']);
   });
 
-  it('marks the last HP and full Stress in words and on the row', () => {
+  it('marks the last HP and full Stress in words and on the card', () => {
     httpMock.expectOne(r => r.url === BRENNA_URL).flush({ ...sheet(), hitPointMarked: 6 });
     httpMock.expectOne(r => r.url === MARROW_URL).flush({ ...sheet(43, 'Old Marrow'), stressMarked: 6 });
     fixture.detectChanges();
-    const [brenna, marrow] = rows();
+    const [brenna, marrow] = cards();
 
-    expect(lefts(brenna)).toEqual(['Last HP', '5 left']);
-    expect(lefts(marrow)).toEqual(['5 left', 'Vulnerable']);
-    expect(rows().every(row => row.classList.contains('is-danger'))).toBe(true);
+    expect(hpAndStress(brenna)).toEqual(['Last HP', '5 left']);
+    expect(hpAndStress(marrow)).toEqual(['5 left', 'Vulnerable']);
+    expect(textOf(brenna)).not.toContain('HP Last HP');
+    expect(textOf(marrow)).not.toContain('Stress Vulnerable');
+    expect(cards().every(card => card.classList.contains('is-danger'))).toBe(true);
   });
 
   it('offers nothing to press but the name, and sends it on', () => {
     flushAll();
-    const [brenna] = rows();
+    const [brenna] = cards();
     const pressed: PressedCharacter[] = [];
     component.pressed.subscribe(character => pressed.push(character));
-    const name = brenna.querySelector<HTMLButtonElement>('.row__name')!;
+    const name = brenna.querySelector<HTMLButtonElement>('.card__name')!;
 
     name.click();
 
@@ -202,13 +213,13 @@ describe('SheetViewerPanel', () => {
     expect(name.getAttribute('aria-expanded')).toBe('true');
   });
 
-  it('says what changed, and leaves the rows and the focus where they are', () => {
+  it('says what changed, and leaves the cards and the focus where they are', () => {
     flushAll();
     document.body.append(fixture.nativeElement);
-    const [brenna, marrow] = rows();
-    const name = brenna.querySelector<HTMLButtonElement>('.row__name')!;
+    const [brenna, marrow] = cards();
+    const name = brenna.querySelector<HTMLButtonElement>('.card__name')!;
     name.focus();
-    const hpLeft = brenna.querySelector<HTMLElement>('.row__left')!;
+    const hpLeft = brenna.querySelectorAll<HTMLElement>('.card__cell b')[3];
     const flash = (hpLeft.animate = vi.fn());
     expect(note(brenna)).toBe('');
 
@@ -217,7 +228,7 @@ describe('SheetViewerPanel', () => {
     expect(note(brenna)).toBe('HP 2 left, was 5');
     expect(note(marrow)).toBe('');
     expect(flash).toHaveBeenCalledOnce();
-    expect(rows()[0]).toBe(brenna);
+    expect(cards()[0]).toBe(brenna);
     expect(document.activeElement).toBe(name);
     fixture.nativeElement.remove();
   });
@@ -228,9 +239,9 @@ describe('SheetViewerPanel', () => {
     httpMock.expectOne(r => r.url === BRENNA_URL).flush('boom', { status: 500, statusText: 'Server Error' });
     httpMock.expectOne(r => r.url === MARROW_URL).flush(sheet(43, 'Old Marrow'));
     fixture.detectChanges();
-    const [brenna, marrow] = rows();
+    const [brenna, marrow] = cards();
 
-    expect(lefts(brenna)).toEqual(['5 left', '5 left']);
+    expect(hpAndStress(brenna)).toEqual(['5 left', '5 left']);
     expect(note(brenna)).toMatch(/^Couldn't refresh, \d+ s old$/);
     expect(brenna.classList).toContain('is-old');
     expect(note(marrow)).toBe('');
@@ -240,24 +251,24 @@ describe('SheetViewerPanel', () => {
     expect(brenna.classList).not.toContain('is-old');
   });
 
-  it('says that every row is old while the campaign cannot be checked', () => {
+  it('says that every card is old while the campaign cannot be checked', () => {
     flushAll();
 
     connection.set('failing');
     fixture.detectChanges();
 
-    expect(rows().map(note)).toEqual(['Not updating, 3 s old', 'Not updating, 3 s old']);
+    expect(cards().map(note)).toEqual(['Not updating, 3 s old', 'Not updating, 3 s old']);
   });
 
   it('says which sheet has never loaded and leaves the rest usable', () => {
     httpMock.expectOne(r => r.url === BRENNA_URL).flush('boom', { status: 500, statusText: 'Server Error' });
     httpMock.expectOne(r => r.url === MARROW_URL).flush(sheet(43, 'Old Marrow'));
     fixture.detectChanges();
-    const [brenna, marrow] = rows();
+    const [brenna, marrow] = cards();
 
     expect(textOf(brenna)).toContain("Couldn't load this sheet. Trying again.");
     expect(note(brenna)).toBe('');
-    expect(lefts(marrow)).toEqual(['5 left', '5 left']);
+    expect(hpAndStress(marrow)).toEqual(['5 left', '5 left']);
   });
 
   it('shows thresholds as unknown, not a made-up 0, for a restricted equipped armor', () => {
@@ -271,7 +282,7 @@ describe('SheetViewerPanel', () => {
     httpMock.expectOne(r => r.url === MARROW_URL).flush(sheet(43, 'Old Marrow'));
     fixture.detectChanges();
 
-    expect(textOf(rows()[0])).toContain('Thresholds unknown');
+    expect(values(cards()[0])[1]).toBe('unknown');
   });
 
   it('tells the GM when the campaign has no characters', () => {

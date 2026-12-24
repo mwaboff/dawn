@@ -5,7 +5,7 @@
   container-type: inline-size;
 }
 
-/* One row each in the party's column. Where the party has the whole width, they sit side by side. */
+/* One card under another in the party's column. Where the party has the whole width, they sit side by side. */
 .party {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(22rem, 100%), 1fr));

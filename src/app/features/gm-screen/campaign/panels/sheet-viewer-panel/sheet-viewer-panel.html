@@ -9,7 +9,7 @@
     <ul class="party">
       @for (member of group.members; track member.id) {
         <li>
-          <app-party-row
+          <app-party-card
             [name]="member.name"
             [sheet]="sheetFor(member.id)"
             [hasFailed]="hasFailed(member.id)"

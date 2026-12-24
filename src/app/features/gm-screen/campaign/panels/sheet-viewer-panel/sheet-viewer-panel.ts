@@ -5,7 +5,7 @@ import { CharacterSheetView } from '../../../../character-sheet/models/character
 import { injectNow } from '../../data-age';
 import { GmScreenContext } from '../../gm-screen-context.service';
 import { PartySheets } from '../../party-sheets.service';
-import { PartyRow } from './components/party-row/party-row';
+import { PartyCard } from './components/party-card/party-card';
 import { injectStaleText } from './stale-text';
 
 export interface PartyGroup {
@@ -20,7 +20,7 @@ export interface PressedCharacter {
 }
 
 /**
- * Every campaign character, one row each, because mid-combat the GM's question is "who is nearly down
+ * Every campaign character, one card each, because mid-combat the GM's question is "who is nearly down
  * and what does it take to hit them". {@link PartySheets} loads the sheets and keeps them current.
  */
 @Component({
@@ -28,7 +28,7 @@ export interface PressedCharacter {
   templateUrl: './sheet-viewer-panel.html',
   styleUrl: './sheet-viewer-panel.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [PartyRow],
+  imports: [PartyCard],
 })
 export class SheetViewerPanel {
   private readonly context = inject(GmScreenContext);

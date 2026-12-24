@@ -12,9 +12,9 @@ import { RecentChange, changeText, followChange } from '../../recent-change';
  * nothing else can be pressed, because the GM can't change a character's numbers.
  */
 @Component({
-  selector: 'app-party-row',
-  templateUrl: './party-row.html',
-  styleUrl: './party-row.css',
+  selector: 'app-party-card',
+  templateUrl: './party-card.html',
+  styleUrl: './party-card.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [FlashOnChange, ResourceTracker],
   host: {
@@ -22,7 +22,7 @@ import { RecentChange, changeText, followChange } from '../../recent-change';
     '[class.is-old]': '!!stale()',
   },
 })
-export class PartyRow {
+export class PartyCard {
   readonly name = input.required<string>();
   /** Null until it has loaded once. */
   readonly sheet = input.required<CharacterSheetView | null>();
@@ -48,7 +48,7 @@ export class PartyRow {
     return !!numbers && (numbers.hpLeft <= 1 || numbers.stressLeft === 0);
   });
 
-  /** Lives as long as the row, which is as long as the character is in the party. */
+  /** Lives as long as the card, which is as long as the character is in the party. */
   private readonly change = linkedSignal<PartyNumbers | null, RecentChange | null>({
     source: this.numbers,
     computation: (latest, previous) => (latest ? followChange(previous?.value ?? null, latest, Date.now()) : null),

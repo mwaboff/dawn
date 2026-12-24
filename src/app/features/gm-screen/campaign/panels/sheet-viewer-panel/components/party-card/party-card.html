@@ -1,0 +1,40 @@
+<div class="card__head">
+  <button #opener type="button" class="card__name" [title]="name()" aria-haspopup="dialog" [attr.aria-expanded]="isOpen()" (click)="opened.emit(opener)">{{ name() }}</button>
+  <span class="card__note">{{ note() }}</span>
+</div>
+
+@if (sheet(); as s) {
+  @if (numbers(); as n) {
+    <div class="card__grid">
+      <div class="card__cell">
+        <span>Evasion</span>
+        <b class="card__big" [appFlashOnChange]="n.evasion">{{ n.evasion }}</b>
+      </div>
+      <div class="card__cell">
+        <span>Thresholds</span>
+        <b class="card__big" [appFlashOnChange]="n.thresholds ?? ''">{{ n.thresholds ?? 'unknown' }}</b>
+      </div>
+      <div class="card__cell">
+        <span>Armor <b [appFlashOnChange]="n.armorLeft + '/' + armorSlots()">{{ n.armorLeft }} left</b></span>
+        <app-resource-tracker size="xs" variant="armor" [max]="armorSlots()" [marked]="s.armorMarked" [showCount]="false" [readonly]="true" aria-hidden="true" />
+      </div>
+
+      <div class="card__cell">
+        <span>{{ n.hpLeft > 1 ? 'HP' : '' }} <b [class.is-danger]="n.hpLeft <= 1" [appFlashOnChange]="n.hpLeft">{{ hpLeftText(n.hpLeft) }}</b></span>
+        <app-resource-tracker size="xs" shape="round" [max]="s.hitPointMax.modified" [marked]="s.hitPointMarked" [showCount]="false" [readonly]="true" aria-hidden="true" />
+        <span class="sr-only">{{ s.hitPointMarked }} of {{ s.hitPointMax.modified }} HP marked</span>
+      </div>
+      <div class="card__cell">
+        <span>{{ n.stressLeft > 0 ? 'Stress' : '' }} <b [class.is-danger]="n.stressLeft === 0" [appFlashOnChange]="n.stressLeft">{{ stressLeftText(n.stressLeft) }}</b></span>
+        <app-resource-tracker size="xs" shape="round" variant="stress" [max]="s.stressMax.modified" [marked]="s.stressMarked" [showCount]="false" [readonly]="true" aria-hidden="true" />
+        <span class="sr-only">{{ s.stressMarked }} of {{ s.stressMax.modified }} Stress marked</span>
+      </div>
+      <div class="card__cell">
+        <span>Hope <b [appFlashOnChange]="n.hope">{{ n.hope }}</b></span>
+        <app-resource-tracker size="xs" variant="hope" [max]="s.hopeMax.modified" [marked]="s.hopeMarked" [showCount]="false" [readonly]="true" aria-hidden="true" />
+      </div>
+    </div>
+  }
+} @else {
+  <p class="card__waiting">{{ hasFailed() ? "Couldn't load this sheet. Trying again." : 'Loading…' }}</p>
+}

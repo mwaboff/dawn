@@ -7,6 +7,9 @@
       }
     </div>
     <p class="character__note">{{ stale() }}</p>
+    @if (member()) {
+      <a class="character__link" [routerLink]="sheetPath()" target="_blank" rel="noopener">Full sheet<span class="sr-only"> (opens in a new tab)</span></a>
+    }
     <button #closeButton type="button" class="character__close" (click)="close()">Close</button>
   </header>
 
@@ -17,10 +20,10 @@
 
     @if (sheet(); as s) {
       @if (numbers(); as n) {
-        <app-resource-tracker label="HP" size="sm" [max]="s.hitPointMax.modified" [marked]="s.hitPointMarked" [showCount]="false" [readonly]="true" aria-hidden="true">
+        <app-resource-tracker label="HP" size="sm" shape="round" [max]="s.hitPointMax.modified" [marked]="s.hitPointMarked" [showCount]="false" [readonly]="true" aria-hidden="true">
           <span class="character__left" [class.is-danger]="n.hpLeft <= 1">{{ hpLeftText(n.hpLeft) }}</span>
         </app-resource-tracker>
-        <app-resource-tracker label="Stress" variant="stress" size="sm" [max]="s.stressMax.modified" [marked]="s.stressMarked" [showCount]="false" [readonly]="true" aria-hidden="true">
+        <app-resource-tracker label="Stress" variant="stress" size="sm" shape="round" [max]="s.stressMax.modified" [marked]="s.stressMarked" [showCount]="false" [readonly]="true" aria-hidden="true">
           <span class="character__left" [class.is-danger]="n.stressLeft === 0">{{ stressLeftText(n.stressLeft) }}</span>
         </app-resource-tracker>
         <p class="sr-only">

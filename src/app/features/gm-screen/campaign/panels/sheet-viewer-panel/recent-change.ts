@@ -1,7 +1,7 @@
 import { PartyNumbers } from './party-numbers';
 
 /**
- * How long a row says what changed. A GM usually looks over after finishing what they were saying,
+ * How long a card says what changed. A GM usually looks over after finishing what they were saying,
  * which takes longer than the highlight of a few seconds. Changes within this time of each other read
  * as one, from the first value to the last.
  */
@@ -23,7 +23,7 @@ export function followChange(previous: RecentChange | null, latest: PartyNumbers
   return { before: isShown ? previous.before : previous.latest, latest, at: now };
 }
 
-/** "HP 3 left, was 5". With several values, only what they were: the new ones are on the row. */
+/** "HP 3 left, was 5". With several values, only what they were: the new ones are on the card. */
 export function changeText(change: RecentChange | null, now: number): string {
   if (!change || now - change.at >= CHANGE_SHOWN_MS) return '';
   const { before, latest } = change;
@@ -46,7 +46,7 @@ interface Difference {
 function differences(before: PartyNumbers, latest: PartyNumbers): Difference[] {
   const counted = (name: string, key: 'hpLeft' | 'stressLeft' | 'armorLeft') =>
     before[key] === latest[key] ? [] : [{ alone: `${name} ${latest[key]} left, was ${before[key]}`, was: `${name} was ${before[key]}` }];
-  const plain = (name: string, key: 'level' | 'evasion') =>
+  const plain = (name: string, key: 'level' | 'hope' | 'evasion') =>
     before[key] === latest[key] ? [] : [{ alone: `${name} ${latest[key]}, was ${before[key]}`, was: `${name} was ${before[key]}` }];
   const thresholds = before.thresholds === latest.thresholds ? [] : [{
     alone: `Thresholds ${latest.thresholds ?? 'unknown'}, was ${before.thresholds ?? 'unknown'}`,
@@ -56,6 +56,7 @@ function differences(before: PartyNumbers, latest: PartyNumbers): Difference[] {
     ...counted('HP', 'hpLeft'),
     ...counted('Stress', 'stressLeft'),
     ...counted('Armor', 'armorLeft'),
+    ...plain('Hope', 'hope'),
     ...plain('Evasion', 'evasion'),
     ...thresholds,
     ...plain('Level', 'level'),

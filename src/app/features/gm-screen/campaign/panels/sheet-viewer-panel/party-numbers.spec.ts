@@ -11,6 +11,7 @@ function sheet(overrides: Partial<CharacterSheetView> = {}): CharacterSheetView 
     hitPointMax: stat(7), hitPointMarked: 2,
     stressMax: stat(6), stressMarked: 6,
     armorScore: stat(4), armorMax: 3, armorMarked: 1,
+    hopeMarked: 2,
     evasion: stat(11),
     majorDamageThreshold: stat(8), severeDamageThreshold: stat(16),
     armorRestricted: false,
@@ -21,7 +22,7 @@ function sheet(overrides: Partial<CharacterSheetView> = {}): CharacterSheetView 
 describe('party numbers', () => {
   it('counts what is left from the sheet\'s own maximums', () => {
     expect(partyNumbers(sheet())).toEqual({
-      level: 2, hpLeft: 5, stressLeft: 0, armorLeft: 3, evasion: 11, thresholds: '8 / 16',
+      level: 2, hpLeft: 5, stressLeft: 0, armorLeft: 3, hope: 2, evasion: 11, thresholds: '8 / 16',
     });
   });
 
