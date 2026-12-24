@@ -1,3 +1,4 @@
+import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
@@ -57,6 +58,8 @@ describe('CharacterSheetBeta card actions', () => {
   /** Answers the requests. Succeeds at once unless a test changes it. */
   let answer: (body: object) => Observable<unknown>;
 
+  const viewer = signal<{ id: number } | null>(null);
+
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
 
@@ -66,6 +69,7 @@ describe('CharacterSheetBeta card actions', () => {
     viewerId = 1,
   ): void {
     sent = [];
+    viewer.set({ id: viewerId });
     answer = () => of({});
     const response = {
       ...loaded,
@@ -86,7 +90,7 @@ describe('CharacterSheetBeta card actions', () => {
         provideHttpClient(),
         provideHttpClientTesting(),
         { provide: CharacterSheetService, useValue: service },
-        { provide: AuthService, useValue: { user: () => ({ id: viewerId }), isAdmin: () => false, isLoggedIn: () => true } },
+        { provide: AuthService, useValue: { user: viewer, isAdmin: () => false, isLoggedIn: () => true } },
         { provide: TransformationCardService, useValue: { getAllTransformationCards: () => of([]) } },
         { provide: CompanionService, useValue: { getCompanions: () => of([]) } },
         { provide: ActivatedRoute, useValue: { snapshot: { paramMap: { get: () => '1' } } } },
@@ -486,6 +490,21 @@ describe('CharacterSheetBeta card actions', () => {
       answers[0].complete();
 
       expect(sent).toEqual([{ hopeMarked: 3 }, { hopeMarked: 2 }]);
+    });
+
+    it('sends nothing that waits once someone else is signed in', () => {
+      open(cost);
+      const answers = holdAnswers();
+      press('Spend 1 Hope');
+      press('Spend 1 Hope');
+      component.setResourceMarked('stress', 3);
+      vi.advanceTimersByTime(800);
+
+      viewer.set({ id: 2 });
+      answers[0].complete();
+
+      expect(sent).toEqual([{ hopeMarked: 3 }]);
+      expect(service.getCharacterSheet).toHaveBeenCalledTimes(1);
     });
 
     it('keeps the cost of a press out of a pip that was tapped before it', () => {

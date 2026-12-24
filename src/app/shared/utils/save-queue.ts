@@ -31,7 +31,7 @@ export class SaveQueue {
    * @param recover runs after a failed press or a missing answer, before the next request goes out.
    *   It must not fail or wait forever, because the queue waits for it.
    * @param isSameUser tells whether the user this queue belongs to is still the one signed in. If not,
-   *   a request isn't sent, but fails as if the server had answered 401. Presses don't use this.
+   *   a request isn't sent, but fails as if the server had answered 401. Nothing is recovered then.
    */
   constructor(
     private readonly recover: () => Observable<unknown>,
@@ -47,7 +47,7 @@ export class SaveQueue {
     return new Observable(caller => {
       this.turns.next(this.send(request$).pipe(
         tap(caller),
-        catchError((error: unknown) => (error instanceof TimeoutError ? this.recover() : EMPTY)),
+        catchError((error: unknown) => (error instanceof TimeoutError && this.isSameUser() ? this.recover() : EMPTY)),
       ));
     });
   }
@@ -109,14 +109,13 @@ export class SaveQueue {
     return new Observable(caller => {
       this.openPresses.add(caller);
       caller.add(() => this.openPresses.delete(caller));
-      this.turns.next(defer(() => caller.closed ? EMPTY : request$.pipe(
-        timeout({ first: ANSWER_TIMEOUT_MS }),
+      this.turns.next(defer(() => caller.closed ? EMPTY : this.send(request$).pipe(
         tap({ next: value => caller.next(value), complete: () => caller.complete() }),
         catchError((error: unknown) => {
           // Newest first. Each one takes its own values off the screen, back to those of the press
           // before it, and the oldest can then put back a value the user had set just before.
           [...this.openPresses].reverse().forEach(press => press.error(error));
-          return recover();
+          return this.isSameUser() ? recover() : EMPTY;
         }),
       )));
     });

@@ -63,6 +63,17 @@ describe('SaveQueue', () => {
     expect(log).toEqual(['send a', 'saved a', 'failed b', 'failed c']);
   });
 
+  it('sends and recovers nothing for presses either', () => {
+    press('a');
+    press('b');
+    isSameUser = false;
+    answers['a'].complete();
+
+    press('c');
+
+    expect(log).toEqual(['send a', 'saved a', 'failed b', 'failed c']);
+  });
+
   it('sends a change that waits when its user has signed in again', () => {
     change('a');
     set('b 1');
