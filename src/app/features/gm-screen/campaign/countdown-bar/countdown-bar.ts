@@ -2,7 +2,6 @@ import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, Injector, c
 
 import { Popover } from '../../../../shared/components/popover/popover';
 import { SaveProblem } from '../../../../shared/components/save-problem/save-problem';
-import { CountdownResponse } from '../../../../shared/models/countdown-api.model';
 import { focusAfterRender } from '../../../../shared/utils/focus.utils';
 import { CampaignCountdowns } from '../campaign-countdowns.service';
 import { chipsThatFit } from './chips-that-fit';
@@ -97,9 +96,10 @@ export class CountdownBar {
     if (!this.form()?.saving()) this.window.set(null);
   }
 
-  tick({ id, name }: CountdownResponse, value: number): void {
-    this.tracker.setValue(id, value);
-    this.announcement.set(value > 0 ? `${name}, ${value} left` : '');
+  change(id: number, by: number): void {
+    this.tracker.change(id, by);
+    const countdown = this.tracker.countdowns().find(each => each.id === id);
+    this.announcement.set(countdown?.currentValue ? `${countdown.name}, ${countdown.currentValue} left` : '');
   }
 
   onFormDone(): void {

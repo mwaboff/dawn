@@ -17,8 +17,8 @@ export class CountdownChip {
   readonly countdown = input.required<CountdownResponse>();
   readonly failure = input<CountdownFailure>();
 
-  /** The value it should have now. */
-  readonly tick = output<number>();
+  /** One less. */
+  readonly tick = output<void>();
   readonly retry = output<void>();
   /** The GM wants to see all of it. Carries the button that was pressed. */
   readonly opened = output<HTMLElement>();
@@ -34,10 +34,6 @@ export class CountdownChip {
 
   focus(): void {
     this.name().nativeElement.focus();
-  }
-
-  onTick(): void {
-    if (!this.atZero()) this.tick.emit(this.countdown().currentValue - 1);
   }
 
   onRetry(): void {

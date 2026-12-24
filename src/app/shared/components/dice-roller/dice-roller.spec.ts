@@ -522,6 +522,32 @@ describe('DiceRoller', () => {
     });
   });
 
+  describe('with a button of the page', () => {
+    let opener: HTMLButtonElement;
+
+    beforeEach(() => {
+      opener = document.createElement('button');
+      document.body.append(opener);
+      fixture.componentRef.setInput('opener', opener);
+      service.isOpen.set(true);
+      fixture.detectChanges();
+    });
+
+    afterEach(() => opener.remove());
+
+    it('has no floating button', () => {
+      expect(fixture.nativeElement.querySelector('.ts-fab')).toBeNull();
+    });
+
+    it('returns focus to that button', () => {
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+      fixture.detectChanges();
+
+      expect(service.isOpen()).toBe(false);
+      expect(document.activeElement).toBe(opener);
+    });
+  });
+
   describe('external trigger (production sequence: mount, then trigger)', () => {
     it('pre-fills dice counts and duality when externalTrigger fires after mount', () => {
       // `fixture` is already mounted via beforeEach's detectChanges(), matching how

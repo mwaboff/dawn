@@ -61,6 +61,12 @@ export class CampaignCountdowns {
     this.loads.next();
   }
 
+  /** Counts from the value it has now, because a second quick click comes before the page shows the first. */
+  change(id: number, by: number): void {
+    const countdown = this.find(id);
+    if (countdown) this.setValue(id, countdown.currentValue + by);
+  }
+
   setValue(id: number, value: number): void {
     const countdown = this.find(id);
     if (!countdown) return;

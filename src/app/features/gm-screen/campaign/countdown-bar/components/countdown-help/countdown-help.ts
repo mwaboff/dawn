@@ -4,7 +4,7 @@ import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
  * The collapsible countdown reference: how to design one, how big to make it, when to tick it,
  * and how to run a chase.
  *
- * Extracted from {@link CountdownsPanel} rather than left inline -- it is static reference content
+ * Extracted from {@link CountdownForm} rather than left inline -- it is static reference content
  * with a single toggle, and it was the bulk of that template.
  *
  * Rules text is drawn from the Daggerheart Core Rulebook (pp. 162-164), which is substantially

@@ -31,10 +31,10 @@
 
 <!-- Not `disabled`, which would throw the keyboard focus off the button that made the last tick. -->
 <div class="details__actions">
-  <button #down type="button" class="btn btn--secondary btn--sm" [attr.aria-disabled]="atZero()" (click)="onTickDown()">Tick 1</button>
-  <button type="button" class="btn btn--secondary btn--sm" [attr.aria-disabled]="atStart()" (click)="onTickUp()">Put 1 back</button>
+  <button #down type="button" class="btn btn--secondary btn--sm" [attr.aria-disabled]="atZero()" (click)="changed.emit(-1)">Tick 1</button>
+  <button type="button" class="btn btn--secondary btn--sm" [attr.aria-disabled]="atStart()" (click)="changed.emit(1)">Put 1 back</button>
   @if (!spent()) {
-    <button type="button" class="btn btn--secondary btn--sm" [attr.aria-disabled]="atStart()" (click)="onRestart()">
+    <button type="button" class="btn btn--secondary btn--sm" [attr.aria-disabled]="atStart()" (click)="changed.emit(countdown().startingValue)">
       Restart at {{ countdown().startingValue }}
     </button>
   }
@@ -49,3 +49,5 @@
     (cancelled)="deletePending.set(false)"
   />
 </div>
+
+<app-countdown-help />

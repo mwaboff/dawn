@@ -4,7 +4,7 @@
     class="countdowns__chip"
     [countdown]="countdown"
     [failure]="tracker.failures().get(countdown.id)"
-    (tick)="tick(countdown, $event)"
+    (tick)="change(countdown.id, -1)"
     (retry)="tracker.retry(countdown.id)"
     (opened)="open({ kind: 'details', id: countdown.id, inList: false }, $event)"
   />
@@ -53,7 +53,7 @@
                 <app-countdown-chip
                   [countdown]="countdown"
                   [failure]="tracker.failures().get(countdown.id)"
-                  (tick)="tick(countdown, $event)"
+                  (tick)="change(countdown.id, -1)"
                   (retry)="tracker.retry(countdown.id)"
                   (opened)="show({ kind: 'details', id: countdown.id, inList: true })"
                 />
@@ -72,7 +72,7 @@
             <app-countdown-details
               [countdown]="countdown"
               [failure]="tracker.failures().get(countdown.id)"
-              (tick)="tick(countdown, $event)"
+              (changed)="change(countdown.id, $event)"
               (retry)="tracker.retry(countdown.id)"
               (edited)="show({ kind: 'edit', id: countdown.id, inList: window.inList })"
               (deleted)="onDeleted(countdown.id)"

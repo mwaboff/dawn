@@ -9,6 +9,7 @@ import {
 } from '../../../../../../shared/models/countdown-api.model';
 import { focusAfterRender } from '../../../../../../shared/utils/focus.utils';
 import { CountdownFailure } from '../../../campaign-countdowns.service';
+import { CountdownHelp } from '../countdown-help/countdown-help';
 
 /**
  * All of one countdown: what is left, when it ticks, what happens at zero, and everything that can be
@@ -19,14 +20,14 @@ import { CountdownFailure } from '../../../campaign-countdowns.service';
   templateUrl: './countdown-details.html',
   styleUrl: './countdown-details.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [InlineDeleteConfirm, SaveProblem],
+  imports: [CountdownHelp, InlineDeleteConfirm, SaveProblem],
 })
 export class CountdownDetails {
   readonly countdown = input.required<CountdownResponse>();
   readonly failure = input<CountdownFailure>();
 
-  /** The value it should have now. */
-  readonly tick = output<number>();
+  /** How much to add to its value, or take off. */
+  readonly changed = output<number>();
   readonly retry = output<void>();
   readonly edited = output<void>();
   readonly deleted = output<void>();
@@ -63,17 +64,5 @@ export class CountdownDetails {
     this.retry.emit();
     // The button that was pressed is gone, and the focus with it.
     focusAfterRender(() => this.down(), this.injector);
-  }
-
-  onTickDown(): void {
-    if (!this.atZero()) this.tick.emit(this.countdown().currentValue - 1);
-  }
-
-  onTickUp(): void {
-    if (!this.atStart()) this.tick.emit(this.countdown().currentValue + 1);
-  }
-
-  onRestart(): void {
-    if (!this.atStart()) this.tick.emit(this.countdown().startingValue);
   }
 }

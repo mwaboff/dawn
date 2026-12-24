@@ -1,185 +1,256 @@
+import { InteractivityChecker } from '@angular/cdk/a11y';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { CampaignResponse } from '../../../../../shared/models/campaign-api.model';
-import { CountdownResponse } from '../../../../../shared/models/countdown-api.model';
-import { CampaignCountdowns } from '../../campaign-countdowns.service';
-import { GmScreenContext } from '../../gm-screen-context.service';
-import { CountdownsPanel } from './countdowns-panel';
+import { CampaignResponse } from '../../../../shared/models/campaign-api.model';
+import { CountdownResponse } from '../../../../shared/models/countdown-api.model';
+import { CampaignCountdowns } from '../campaign-countdowns.service';
+import { GmScreenContext } from '../gm-screen-context.service';
+import { CountdownBar } from './countdown-bar';
 
-const LIST_URL = 'http://localhost:8080/api/dh/countdowns?campaignId=7';
 const BASE_URL = 'http://localhost:8080/api/dh/countdowns';
+const LIST_URL = `${BASE_URL}?campaignId=7`;
+const FAILED = { status: 500, statusText: 'Server Error' };
 
-function campaign(): CampaignResponse {
+function countdown(id: number, overrides: Partial<CountdownResponse> = {}): CountdownResponse {
   return {
-    id: 7,
-    name: 'The Hollow Road',
-    creatorId: 1,
-    gameMasterIds: [1],
-    playerIds: [],
-    pendingCharacterSheetIds: [],
-    playerCharacterIds: [],
-    nonPlayerCharacterIds: [],
-    fear: 0,
-    isEnded: false,
-    createdAt: '',
-    lastModifiedAt: '',
-  } as CampaignResponse;
-}
-
-function countdown(overrides: Partial<CountdownResponse> = {}): CountdownResponse {
-  return {
-    id: 1,
-    campaignId: 7,
-    name: 'The ritual completes',
-    type: 'CONSEQUENCE',
-    loopBehavior: 'NONE',
-    startingValue: 8,
-    currentValue: 8,
-    displayOrder: 0,
-    createdAt: '',
-    lastModifiedAt: '',
-    ...overrides,
+    id, campaignId: 7, name: `Countdown ${id}`, type: 'STANDARD', loopBehavior: 'NONE', startingValue: 8, currentValue: 5,
+    displayOrder: id, createdAt: '', lastModifiedAt: '', ...overrides,
   };
 }
 
-describe('CountdownsPanel', () => {
-  let fixture: ComponentFixture<CountdownsPanel>;
-  let component: CountdownsPanel;
-  let context: GmScreenContext;
+describe('CountdownBar', () => {
+  let fixture: ComponentFixture<CountdownBar>;
+  let element: HTMLElement;
   let httpMock: HttpTestingController;
+  let resize: (width: number) => void;
 
-  function setUp(seedCampaign = true): void {
-    TestBed.configureTestingModule({
-      imports: [CountdownsPanel],
-      providers: [provideHttpClient(), provideHttpClientTesting(), GmScreenContext, CampaignCountdowns],
-    });
-    context = TestBed.inject(GmScreenContext);
-    if (seedCampaign) context.setCampaign(campaign());
-    httpMock = TestBed.inject(HttpTestingController);
-    fixture = TestBed.createComponent(CountdownsPanel);
-    component = fixture.componentInstance;
-    fixture.detectChanges();
+  async function setUp(count: number): Promise<void> {
+    TestBed.inject(GmScreenContext).setCampaign({ id: 7, fear: 0 } as CampaignResponse);
+    fixture = TestBed.createComponent(CountdownBar);
+    element = fixture.nativeElement;
+    document.body.append(element);
+    fixture.autoDetectChanges();
+    httpMock.expectOne(LIST_URL).flush(Array.from({ length: count }, (_, index) => countdown(index + 1)));
+    await fixture.whenStable();
   }
 
-  beforeEach(() => TestBed.resetTestingModule());
-  afterEach(() => httpMock.verify());
+  const popover = () => document.querySelector<HTMLElement>('.popover');
+  const title = () => popover()?.querySelector('h2')?.textContent?.trim();
+  const button = (label: string, root: ParentNode = element) =>
+    Array.from(root.querySelectorAll('button')).find(each => (each.ariaLabel ?? each.textContent?.trim()) === label || each.textContent?.trim() === label)!;
+  const names = (root: ParentNode = element) => Array.from(root.querySelectorAll('.chip__name'), name => name.textContent);
+  const values = () => Array.from(element.querySelectorAll('.chip__value'), value => value.textContent);
+  async function press(target: HTMLElement): Promise<void> {
+    target.focus();
+    target.click();
+    await fixture.whenStable();
+  }
+  async function escape(): Promise<void> {
+    document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    await fixture.whenStable();
+  }
 
-  it('loads the campaign countdowns on init', () => {
-    setUp();
-    const request = httpMock.expectOne(LIST_URL);
-    expect(request.request.method).toBe('GET');
-    request.flush([countdown()]);
+  beforeEach(() => {
+    vi.stubGlobal('ResizeObserver', class {
+      constructor(callback: (entries: { contentRect: { width: number } }[]) => void) {
+        resize = width => callback([{ contentRect: { width } }]);
+      }
+      observe(): void { /* The test says when the size changes. */ }
+      unobserve(): void { /* Nothing to do. */ }
+      disconnect(): void { /* Nothing to do. */ }
+    });
+    TestBed.configureTestingModule({
+      imports: [CountdownBar],
+      providers: [provideHttpClient(), provideHttpClientTesting(), GmScreenContext, CampaignCountdowns],
+    });
+    // Nothing has a size in jsdom, so nothing would count as visible.
+    vi.spyOn(TestBed.inject(InteractivityChecker), 'isVisible').mockReturnValue(true);
+    httpMock = TestBed.inject(HttpTestingController);
   });
 
-  it('issues no request when the campaign id is not yet known', () => {
-    setUp(false);
-    httpMock.expectNone(LIST_URL);
+  afterEach(() => {
+    fixture.destroy();
+    element.remove();
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+    httpMock.verify();
   });
 
-  it('renders a row per countdown', () => {
-    setUp();
-    httpMock.expectOne(LIST_URL).flush([countdown(), countdown({ id: 2, name: 'Reinforcements' })]);
-    fixture.detectChanges();
+  it('ticks with one click, and counts quick ones', async () => {
+    await setUp(2);
+    button('Tick Countdown 1 down by 1').click();
+    button('Tick Countdown 1 down by 1').click();
+    await fixture.whenStable();
 
-    expect(fixture.nativeElement.querySelectorAll('app-countdown-row').length).toBe(2);
+    expect(values()).toEqual(['3', '5']);
+    httpMock.expectOne(`${BASE_URL}/1/value`).flush(countdown(1, { currentValue: 4 }));
+    const last = httpMock.expectOne(`${BASE_URL}/1/value`);
+    expect(last.request.body).toEqual({ currentValue: 3 });
+    last.flush(countdown(1, { currentValue: 3 }));
   });
 
-  it('shows an empty state when there are no countdowns', () => {
-    setUp();
-    httpMock.expectOne(LIST_URL).flush([]);
-    fixture.detectChanges();
+  it('shows "Now" at zero, and ticks no further', async () => {
+    await setUp(0);
+    TestBed.inject(CampaignCountdowns).countdowns.set([countdown(1, { currentValue: 0 }), countdown(2, { currentValue: 0, startingValue: 0 })]);
+    await fixture.whenStable();
 
-    expect(fixture.nativeElement.querySelector('.gm-panel__note').textContent).toContain(
-      'No countdowns yet',
-    );
+    expect(values()).toEqual(['Now', 'Done']);
+    button('Tick Countdown 1 down by 1').click();
+    httpMock.expectNone(`${BASE_URL}/1/value`);
   });
 
-  it('reports a failed load', () => {
-    setUp();
-    httpMock.expectOne(LIST_URL).flush('boom', { status: 500, statusText: 'Server Error' });
-    fixture.detectChanges();
+  it('shows a tick that could not be saved, and saves it on another try', async () => {
+    await setUp(1);
+    button('Tick Countdown 1 down by 1').click();
+    httpMock.expectOne(`${BASE_URL}/1/value`).flush('no', FAILED);
+    await fixture.whenStable();
+    expect(values()).toEqual(['4']);
 
-    expect(fixture.nativeElement.querySelector('app-save-problem').textContent).toContain("Couldn't load the countdowns.");
-
-    fixture.nativeElement.querySelector('app-save-problem button').click();
-    httpMock.expectOne(LIST_URL).flush([countdown()]);
-    fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('app-save-problem')).toBeNull();
-  });
-
-  it('shows a tick that could not be saved, and saves it on another try', () => {
-    setUp();
-    httpMock.expectOne(LIST_URL).flush([countdown()]);
-    fixture.detectChanges();
-
-    fixture.nativeElement.querySelector('.cd-row__controls .gm-panel__btn').click();
-    httpMock.expectOne(`${BASE_URL}/1/value`).flush('boom', { status: 500, statusText: 'Error' });
-    fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('.cd-row__value').textContent).toBe('7');
-    fixture.nativeElement.querySelector('app-save-problem button').click();
-
+    await press(button('Try again to save Countdown 1'));
     const request = httpMock.expectOne(`${BASE_URL}/1/value`);
-    expect(request.request.body).toEqual({ currentValue: 7 });
-    request.flush(countdown({ currentValue: 7 }));
+    expect(request.request.body).toEqual({ currentValue: 4 });
+    request.flush(countdown(1, { currentValue: 4 }));
+    expect(document.activeElement).toBe(element.querySelector('.chip__open'));
   });
 
-  it('POSTs and appends a newly created countdown', () => {
-    setUp();
-    httpMock.expectOne(LIST_URL).flush([]);
+  it('says when the list could not be loaded, and loads it again', async () => {
+    await setUp(0);
+    TestBed.inject(CampaignCountdowns).reload();
+    httpMock.expectOne(LIST_URL).flush('no', FAILED);
+    await fixture.whenStable();
+    expect(element.querySelector('app-save-problem')?.textContent).toContain("Couldn't load the countdowns.");
 
-    component.form.setValue({
-      name: 'Reinforcements',
-      type: 'STANDARD',
-      loopBehavior: 'NONE',
-      startingValue: 4,
+    await press(button('Try again to load the countdowns'));
+    httpMock.expectOne(LIST_URL).flush([countdown(1)]);
+    await fixture.whenStable();
+    expect(element.querySelector('app-save-problem')).toBeNull();
+    expect(names()).toEqual(['Countdown 1']);
+  });
+
+  describe('with more than fit', () => {
+    beforeEach(async () => {
+      await setUp(10);
+      resize(500);
+      await fixture.whenStable();
     });
-    component.onSubmit();
 
-    const request = httpMock.expectOne(BASE_URL);
-    expect(request.request.body.campaignId).toBe(7);
-    request.flush(countdown({ id: 9, name: 'Reinforcements' }));
+    it('shows the first ones in their order, and the number of the rest', async () => {
+      expect(names()).toEqual(['Countdown 1', 'Countdown 2']);
+      expect(button('8 more')).toBeTruthy();
 
-    expect(component.countdowns()).toHaveLength(1);
-  });
-
-  it('does not submit an invalid form', () => {
-    setUp();
-    httpMock.expectOne(LIST_URL).flush([]);
-
-    component.form.setValue({ name: '', type: 'STANDARD', loopBehavior: 'NONE', startingValue: 4 });
-    component.onSubmit();
-
-    httpMock.expectNone(BASE_URL);
-  });
-
-  it('keeps the form and says so when creation fails', () => {
-    setUp();
-    httpMock.expectOne(LIST_URL).flush([]);
-    component.toggleAddForm();
-    component.form.setValue({
-      name: 'Reinforcements',
-      type: 'STANDARD',
-      loopBehavior: 'NONE',
-      startingValue: 4,
+      resize(900);
+      await fixture.whenStable();
+      expect(names()).toHaveLength(4);
+      expect(button('6 more')).toBeTruthy();
     });
-    component.onSubmit();
-    httpMock.expectOne(BASE_URL).flush('boom', { status: 500, statusText: 'Error' });
-    httpMock.expectOne(LIST_URL).flush([]);
-    fixture.detectChanges();
 
-    expect(component.adding()).toBe(false);
-    expect(component.form.controls.name.value).toBe('Reinforcements');
-    expect(fixture.nativeElement.querySelector('.form-error').textContent).toContain('Not added.');
+    it('shows all of them in the window, and ticks there', async () => {
+      await press(button('8 more'));
+      expect(title()).toBe('Countdowns');
+      expect(names(popover()!)).toHaveLength(10);
+
+      button('Tick Countdown 9 down by 1', popover()!).click();
+      httpMock.expectOne(`${BASE_URL}/9/value`).flush(countdown(9, { currentValue: 4 }));
+      await escape();
+      expect(popover()).toBeNull();
+      expect(document.activeElement).toBe(button('8 more'));
+    });
+
+    it('goes from the list to one of them and back', async () => {
+      await press(button('8 more'));
+      await press(button('Countdown 9, 5 left', popover()!));
+      expect(title()).toBe('Countdown 9');
+
+      await press(button('All countdowns', popover()!));
+      expect(title()).toBe('Countdowns');
+    });
+
+    it('marks the number when one of the rest is not saved', async () => {
+      TestBed.inject(CampaignCountdowns).setValue(9, 2);
+      httpMock.expectOne(`${BASE_URL}/9/value`).flush('no', FAILED);
+      await fixture.whenStable();
+
+      expect(button('8 more').ariaLabel).toBe('8 more countdowns, not all saved');
+    });
+
+    it('puts the keyboard at a chip, or at the number when it has none', () => {
+      fixture.componentInstance.focusCountdown(2);
+      expect(document.activeElement).toBe(button('Countdown 2, 5 left'));
+
+      fixture.componentInstance.focusCountdown(9);
+      expect(document.activeElement).toBe(button('8 more'));
+    });
   });
 
-  it('renders the rules reference alongside the list', () => {
-    setUp();
-    httpMock.expectOne(LIST_URL).flush([]);
-    fixture.detectChanges();
+  describe('the window of one countdown', () => {
+    beforeEach(async () => {
+      await setUp(2);
+      await press(button('Countdown 1, 5 left'));
+    });
 
-    expect(fixture.nativeElement.querySelector('app-countdown-help')).not.toBeNull();
+    it('opens from its chip, and closes with it', async () => {
+      expect(title()).toBe('Countdown 1');
+
+      await press(button('Countdown 1, 5 left'));
+      expect(popover()).toBeNull();
+    });
+
+    it('edits it and comes back to it', async () => {
+      await press(button('Edit', popover()!));
+      const name = popover()!.querySelector<HTMLInputElement>('#cd-name')!;
+      expect(document.activeElement).toBe(name);
+      name.value = 'Third Toll';
+      name.dispatchEvent(new Event('input'));
+      popover()!.querySelector('form')!.dispatchEvent(new Event('submit'));
+      await fixture.whenStable();
+
+      const request = httpMock.expectOne(`${BASE_URL}/1`);
+      expect(request.request.body.name).toBe('Third Toll');
+      // An answer that is still coming has to find the form.
+      await escape();
+      expect(title()).toBe('Edit countdown');
+      request.flush(countdown(1, { name: 'Third Toll' }));
+      await fixture.whenStable();
+      expect(title()).toBe('Third Toll');
+      expect(names()).toEqual(['Third Toll', 'Countdown 2']);
+    });
+
+    it('goes away when another GM deletes the countdown', async () => {
+      TestBed.inject(CampaignCountdowns).reload();
+      httpMock.expectOne(LIST_URL).flush([countdown(2)]);
+      await fixture.whenStable();
+
+      expect(popover()).toBeNull();
+    });
+
+    it('deletes it after a second click, and leaves the keyboard at "Add"', async () => {
+      await press(popover()!.querySelector<HTMLElement>('app-inline-delete-confirm button')!);
+      await press(Array.from(popover()!.querySelectorAll<HTMLElement>('app-inline-delete-confirm button'))[0]);
+      httpMock.expectOne(`${BASE_URL}/1`).flush(null);
+      await fixture.whenStable();
+
+      expect(popover()).toBeNull();
+      expect(names()).toEqual(['Countdown 2']);
+      expect(document.activeElement).toBe(button('Add countdown'));
+    });
+  });
+
+  it('adds one, and a click beside the form does not lose it', async () => {
+    await setUp(0);
+    await press(button('Add countdown'));
+    document.body.click();
+    await fixture.whenStable();
+    const name = popover()!.querySelector<HTMLInputElement>('#cd-name')!;
+    name.value = 'Fog';
+    name.dispatchEvent(new Event('input'));
+    popover()!.querySelector('form')!.dispatchEvent(new Event('submit'));
+    httpMock.expectOne(BASE_URL).flush(countdown(3, { name: 'Fog' }));
+    await fixture.whenStable();
+
+    expect(popover()).toBeNull();
+    expect(names()).toEqual(['Fog']);
   });
 });

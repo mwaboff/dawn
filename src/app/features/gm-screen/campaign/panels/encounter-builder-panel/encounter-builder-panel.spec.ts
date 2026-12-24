@@ -12,6 +12,7 @@ import { EncounterResponse } from '../../../../../shared/models/encounter-api.mo
 import { EncounterRunResponse } from '../../../../../shared/models/encounter-run-api.model';
 import { PaginatedResponse } from '../../../../../shared/models/api.model';
 import { EncounterRunView } from '../../../../../shared/components/encounter-run/encounter-run-view';
+import { CampaignFights } from '../../campaign-fights.service';
 import { GmScreenContext } from '../../gm-screen-context.service';
 import { encounterEditPath } from '../../../../encounters/encounter-routes';
 import { EncounterBuilderPanel } from './encounter-builder-panel';
@@ -91,11 +92,15 @@ describe('EncounterBuilderPanel', () => {
   function setUp(seedCampaign = true): void {
     TestBed.configureTestingModule({
       imports: [EncounterBuilderPanel],
-      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([]), GmScreenContext, { provide: AuthService, useValue: { user } }],
+      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([]), GmScreenContext, CampaignFights, { provide: AuthService, useValue: { user } }],
     });
     context = TestBed.inject(GmScreenContext);
     if (seedCampaign) context.setCampaign(campaign());
     httpMock = TestBed.inject(HttpTestingController);
+    // The page loads the fights in progress before the tab with this panel is opened.
+    TestBed.inject(CampaignFights);
+    TestBed.tick();
+    if (seedCampaign) httpMock.expectOne(RUNS_URL).flush([]);
     fixture = TestBed.createComponent(EncounterBuilderPanel);
     component = fixture.componentInstance;
     fixture.detectChanges();

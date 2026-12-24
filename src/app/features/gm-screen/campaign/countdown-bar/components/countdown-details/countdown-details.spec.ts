@@ -1,8 +1,8 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
 
-import { CountdownResponse } from '../../../../../../../shared/models/countdown-api.model';
-import { CountdownRow } from './countdown-row';
+import { CountdownResponse } from '../../../../../../shared/models/countdown-api.model';
+import { CountdownDetails } from './countdown-details';
 
 function countdown(overrides: Partial<CountdownResponse> = {}): CountdownResponse {
   return {
@@ -20,103 +20,91 @@ function countdown(overrides: Partial<CountdownResponse> = {}): CountdownRespons
   };
 }
 
-describe('CountdownRow', () => {
-  let fixture: ComponentFixture<CountdownRow>;
+describe('CountdownDetails', () => {
+  let fixture: ComponentFixture<CountdownDetails>;
 
   function setUp(value: CountdownResponse): void {
-    fixture = TestBed.createComponent(CountdownRow);
+    fixture = TestBed.createComponent(CountdownDetails);
     fixture.componentRef.setInput('countdown', value);
     fixture.detectChanges();
   }
 
   beforeEach(() => {
     TestBed.resetTestingModule();
-    TestBed.configureTestingModule({ imports: [CountdownRow] });
+    TestBed.configureTestingModule({ imports: [CountdownDetails] });
   });
 
-  it('renders the countdown name', () => {
-    setUp(countdown());
-    expect(fixture.nativeElement.querySelector('.cd-row__name').textContent.trim()).toBe(
-      'The ritual completes',
-    );
-  });
+  const text = (selector: string) => fixture.nativeElement.querySelector(selector)?.textContent.trim();
+  const button = (label: string): HTMLButtonElement =>
+    Array.from<HTMLButtonElement>(fixture.nativeElement.querySelectorAll('.details__actions button'))
+      .find(({ textContent }) => textContent?.trim() === label)!;
 
-  it('renders current over starting value', () => {
+  /** What the details ask for when a button is pressed. */
+  function press(label: string): number[] {
+    const values: number[] = [];
+    fixture.componentInstance.changed.subscribe(value => values.push(value));
+    button(label).click();
+    return values;
+  }
+
+  it('says how much is left', () => {
     setUp(countdown({ currentValue: 5 }));
-    expect(fixture.nativeElement.querySelector('.cd-row__value').textContent.trim()).toBe('5');
+    expect(text('.details__left')).toBe('5 of 8 left');
   });
 
   it('draws one segment per starting value', () => {
     setUp(countdown({ startingValue: 6, currentValue: 6 }));
-    expect(fixture.nativeElement.querySelectorAll('.cd-row__segment').length).toBe(6);
+    expect(fixture.nativeElement.querySelectorAll('.details__segment').length).toBe(6);
   });
 
   it('fills only the remaining segments', () => {
     setUp(countdown({ startingValue: 6, currentValue: 2 }));
-    expect(fixture.nativeElement.querySelectorAll('.cd-row__segment--filled').length).toBe(2);
+    expect(fixture.nativeElement.querySelectorAll('.details__segment--filled').length).toBe(2);
   });
 
   it('shows the trigger line for the countdown type', () => {
     setUp(countdown({ type: 'LONG_TERM' }));
-    expect(fixture.nativeElement.querySelector('.cd-row__trigger').textContent).toContain(
-      'long rest',
-    );
+    expect(text('.details__rule')).toContain('long rest');
   });
 
-  it('hides the loop badge for a non-looping countdown', () => {
+  it('says nothing about looping for a countdown that does not', () => {
     setUp(countdown({ loopBehavior: 'NONE' }));
-    expect(fixture.nativeElement.querySelector('.cd-row__loop')).toBeNull();
+    expect(fixture.nativeElement.querySelector('.details__loop')).toBeNull();
   });
 
-  it('shows the loop badge for a looping countdown', () => {
+  it('says how a looping countdown loops', () => {
     setUp(countdown({ loopBehavior: 'LOOP_INCREASING' }));
-    expect(fixture.nativeElement.querySelector('.cd-row__loop').textContent).toContain('+1');
+    expect(text('.details__loop')).toContain('+1');
   });
 
-  it('disables tick down at zero', () => {
-    setUp(countdown({ currentValue: 0 }));
-    const decrement: HTMLButtonElement = fixture.nativeElement.querySelectorAll('.gm-panel__btn')[0];
-    expect(decrement.disabled).toBe(true);
-  });
-
-  it('disables tick up at the starting value', () => {
-    setUp(countdown({ currentValue: 8, startingValue: 8 }));
-    const increment: HTMLButtonElement = fixture.nativeElement.querySelectorAll('.gm-panel__btn')[1];
-    expect(increment.disabled).toBe(true);
-  });
-
-  it('announces a triggered countdown', () => {
-    setUp(countdown({ currentValue: 0 }));
-    expect(fixture.nativeElement.querySelector('.gm-panel__callout').textContent).toContain(
-      'Triggered',
-    );
-  });
-
-  it('emits the decremented value on tick down', () => {
+  it.each([
+    ['Tick 1', -1],
+    ['Put 1 back', 1],
+    ['Restart at 8', 8],
+  ])('asks for the right change on "%s"', (label, value) => {
     setUp(countdown({ currentValue: 5 }));
-    let emitted: number | undefined;
-    fixture.componentInstance.tick.subscribe((value: number) => (emitted = value));
-
-    fixture.nativeElement.querySelectorAll('.gm-panel__btn')[0].click();
-
-    expect(emitted).toBe(4);
+    expect(press(label)).toEqual([value]);
   });
 
-  it('emits the incremented value on tick up', () => {
-    setUp(countdown({ currentValue: 5 }));
-    let emitted: number | undefined;
-    fixture.componentInstance.tick.subscribe((value: number) => (emitted = value));
+  it.each([
+    { label: 'Tick 1', currentValue: 0 },
+    { label: 'Put 1 back', currentValue: 8 },
+    { label: 'Restart at 8', currentValue: 8 },
+  ])('shows that "$label" does nothing at $currentValue', ({ label, currentValue }) => {
+    setUp(countdown({ currentValue }));
 
-    fixture.nativeElement.querySelectorAll('.gm-panel__btn')[1].click();
-
-    expect(emitted).toBe(6);
+    expect(button(label).getAttribute('aria-disabled')).toBe('true');
   });
 
-  it('announces a decreasing countdown that has run out of loops', () => {
+  it('says that the effect of a countdown at zero happens', () => {
+    setUp(countdown({ currentValue: 0 }));
+    expect(text('.gm-panel__callout')).toBe('Its effect happens now.');
+  });
+
+  it('says when a decreasing countdown has run out of loops, and has nothing to restart', () => {
     setUp(countdown({ startingValue: 0, currentValue: 0, loopBehavior: 'LOOP_DECREASING' }));
-    expect(fixture.nativeElement.querySelector('.gm-panel__callout').textContent).toContain(
-      'Run out',
-    );
+    expect(text('.gm-panel__callout')).toContain('Run out');
+    expect(button('Restart at 0')).toBeUndefined();
   });
 
   it('says that the value is not saved, and offers another try', () => {
@@ -144,8 +132,6 @@ describe('CountdownRow', () => {
 
   it('renders the note when one is set', () => {
     setUp(countdown({ note: 'The gate opens' }));
-    expect(fixture.nativeElement.querySelector('.cd-row__note').textContent.trim()).toBe(
-      'The gate opens',
-    );
+    expect(text('.details__note')).toBe('At zero: The gate opens');
   });
 });

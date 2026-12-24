@@ -74,7 +74,7 @@ describe('CampaignGmScreenPage', () => {
   const address = () => TestBed.inject(Location).path();
   const sent = (url: RegExp): TestRequest => httpMock.expectOne(r => url.test(r.url));
   const shown = () => ({
-    name: find('.gm-screen-title').textContent, fear: find('.fear__value').textContent, notes: notes().value,
+    name: find('h1').textContent, fear: find('.fear__value').textContent, notes: notes().value,
   });
 
   function type(text: string): void {
@@ -186,6 +186,6 @@ describe('CampaignGmScreenPage', () => {
     await router.navigateByUrl('/campaign/nothing/gm-screen');
     await settle();
 
-    expect(find('.gm-screen-error-title').textContent).toBe('Campaign Not Found');
+    expect(find('.error__title').textContent).toBe('Campaign Not Found');
   });
 });

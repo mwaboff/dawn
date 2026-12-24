@@ -16,7 +16,7 @@
   class="chip__tick"
   [attr.aria-disabled]="atZero()"
   [attr.aria-label]="'Tick ' + countdown().name + ' down by 1'"
-  (click)="onTick()"
+  (click)="tick.emit()"
 >&minus;1</button>
 
 @if (failure(); as failure) {
