@@ -1,5 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter, Router } from '@angular/router';
+import { provideRouter, Router, UrlTree } from '@angular/router';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting, HttpTestingController } from '@angular/common/http/testing';
 import { vi } from 'vitest';
@@ -90,14 +90,14 @@ describe('Navbar', () => {
     it('asks what the sign-out has to ask, outside the bar', () => {
       const answer = vi.spyOn(signOut, 'answer');
       signOut.isUnderway.set(true);
-      signOut.question.set({ title: 'Sign out?', message: 'Fear 5 is lost.', confirmLabel: 'Leave' });
+      signOut.question.set({ title: 'Sign out?', message: 'Fear 5 is lost.', confirmLabel: 'Sign out' });
       fixture.detectChanges();
       const dialog = page().querySelector(':scope > app-confirm-dialog')!;
       const press = (text: string) => [...dialog.querySelectorAll('button')].find(button => button.textContent?.trim() === text)!.click();
       expect(dialog.textContent).toContain('Fear 5 is lost.');
       expect(page().querySelector('[role="status"]')).toBeNull();
 
-      press('Leave');
+      press('Sign out');
       press('Stay');
       expect(answer.mock.calls).toEqual([[true], [false]]);
     });
@@ -190,6 +190,17 @@ describe('Navbar', () => {
       fixture.nativeElement.querySelector('.nav-logo').click();
       fixture.detectChanges();
       expect(component.isUserMenuOpen()).toBe(false);
+    });
+
+    it('goes to the start page inside the app, so that a page can finish or ask first', () => {
+      const navigate = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
+      const click = new MouseEvent('click', { bubbles: true, cancelable: true });
+      fixture.detectChanges();
+
+      fixture.nativeElement.querySelector('.nav-logo').dispatchEvent(click);
+
+      expect(click.defaultPrevented).toBe(true);
+      expect(router.serializeUrl(navigate.mock.calls[0][0] as UrlTree)).toBe('/');
     });
 
     it('should close user menu on Escape key', () => {

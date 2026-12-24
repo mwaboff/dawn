@@ -558,6 +558,23 @@ describe('CharacterSheetBeta card actions', () => {
       expect(component.saveNotice()).toContain('Your sheet has been reloaded');
     });
 
+    it('keeps a clicked value that got no answer, and saves what comes after it', () => {
+      open(cost);
+      answer = () => NEVER;
+      component.setResourceMarked('hp', 3);
+      vi.advanceTimersByTime(800);
+      answer = () => of({});
+      press('Spend 1 Hope');
+
+      vi.advanceTimersByTime(ANSWER_TIMEOUT_MS);
+      fixture.detectChanges();
+
+      expect(component.markedHp()).toBe(3);
+      expect(root().querySelector('app-save-problem')?.textContent).toContain('Not saved: HP');
+      expect(component.saveNotice()).toBeNull();
+      expect(sent).toEqual([{ hitPointMarked: 3 }, { hopeMarked: 3 }]);
+    });
+
     it('goes on saving when the reload gets no answer either', () => {
       open(cost);
       answer = () => NEVER;
