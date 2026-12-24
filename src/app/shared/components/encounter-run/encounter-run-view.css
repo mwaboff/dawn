@@ -77,7 +77,7 @@
 
 /* A phone held sideways has little height, so the foot shares the row with the name and the turn. */
 @media (orientation: landscape) {
-  .is-phone .run-view__header { justify-content: flex-start; margin-right: 264px; }
+  .is-phone .run-view__header { --fight-name-wrap: nowrap; justify-content: flex-start; margin-right: 264px; }
   .is-phone .run-view__header app-run-turn { margin-left: auto; }
   .is-phone .run-view__header.can-retry { --fight-standing: none; }
   .is-phone .run-view__retry { flex-direction: column; justify-content: center; padding-inline: 8px; }
@@ -85,4 +85,9 @@
   .is-phone app-run-foot { position: absolute; right: 0; bottom: 0; z-index: 1; max-width: 100%; padding: 0; border: none; }
   /* Longer, but then there is no turn to end. */
   .is-phone:has(.foot__ended) .run-view__header { margin-right: 400px; }
+}
+
+/* On a small one the name would have no room beside all of that. */
+@media (orientation: landscape) and (max-width: 811px) {
+  .is-phone .run-view__header { --fight-standing: none; }
 }
