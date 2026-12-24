@@ -30,6 +30,8 @@ export class Popover {
   readonly title = input.required<string>();
   /** The button it belongs to. */
   readonly origin = input.required<HTMLElement>();
+  /** For a list with buttons in its rows. */
+  readonly wide = input(false);
   /** Turn off while it holds a form, so that a click beside it doesn't drop what was typed. */
   readonly closeOnOutsideClick = input(true);
 

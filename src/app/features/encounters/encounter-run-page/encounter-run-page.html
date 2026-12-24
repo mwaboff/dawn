@@ -11,13 +11,7 @@
       }
     </div>
   } @else if (fight(); as shownId) {
-    @for (runId of [shownId]; track runId) {
-      <app-encounter-run-view
-        [runId]="runId"
-        [editHref]="editHref()"
-        (otherFightOpened)="openFight($event)"
-      />
-    }
+    <app-encounter-switcher [runId]="shownId" [editPath]="editPath" [newPath]="newPath" (opened)="openFight($event)" />
   } @else if (encounter(); as encounter) {
     <section class="run-page-start">
       <h2 class="run-page-start-title">{{ encounter.name }}</h2>

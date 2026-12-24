@@ -1,6 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { computed, signal } from '@angular/core';
-import { AsyncSubject, EMPTY, Observable, TimeoutError, catchError, filter, finalize, of, switchMap, tap, throwError } from 'rxjs';
+import { AsyncSubject, EMPTY, Observable, TimeoutError, catchError, filter, finalize, of, switchMap, tap, throwError, timeout } from 'rxjs';
 
 import { EncounterRunService } from '../../services/encounter-run.service';
 import {
@@ -9,7 +9,8 @@ import {
   UpdateEncounterRunAdversaryRequest,
 } from '../../models/encounter-run-api.model';
 import { fightName } from '../../utils/fight-name.utils';
-import { SaveQueue } from '../../utils/save-queue';
+import { ANSWER_TIMEOUT_MS, SaveQueue } from '../../utils/save-queue';
+import { ReopenRefused, isRefused } from './fight-refusals';
 
 type Field = keyof UpdateEncounterRunAdversaryRequest;
 
@@ -22,6 +23,12 @@ interface Change {
 }
 
 type FightChange = 'ending' | 'reopening' | 'restarting';
+
+export const UNCONFIRMED_TEXT: Record<FightChange, string> = {
+  ending: "Couldn't reach the server, so it isn't known whether the fight ended.",
+  reopening: "Couldn't reach the server, so it isn't known whether the fight was reopened.",
+  restarting: "Couldn't reach the server, so it isn't known whether the fight was restarted.",
+};
 
 /** Something the GM has to know about the fight as a whole. */
 export interface FightNotice {
@@ -59,11 +66,13 @@ export function losingChangesText(failedText: string): string {
  */
 export class FightState {
   private readonly answer = signal<EncounterRunResponse | null>(null);
+  /** On the clock of `performance.now()`. */
+  private answeredAt = 0;
   private readonly changes = signal<readonly Change[]>([]);
 
   readonly run = computed(() => {
     const answer = this.answer();
-    return answer && { ...answer, adversaries: answer.adversaries.map(row => this.withChanges(row)) };
+    return answer && this.withUnsaved(answer);
   });
   readonly loading = signal(true);
   readonly loadFailed = signal(false);
@@ -75,6 +84,11 @@ export class FightState {
   readonly underway = signal<FightChange | null>(null);
   /** The server can't be reached, so it is not known whether this has happened. */
   readonly unconfirmed = signal<FightChange | null>(null);
+
+  /** The GM ended the fight and went on to something else, and then a change before the end could not be saved. */
+  readonly endCalledOff = signal(false);
+  /** The GM pressed Start, and got a fight that was in progress already, with marks in it. */
+  readonly hasEarlierMarks = signal(false);
 
   /** What could not be saved, by adversary, such as "Stress" and "Note". */
   readonly failedLabels = computed(() => {
@@ -110,6 +124,17 @@ export class FightState {
     isSameUser: () => boolean,
   ) {
     this.saves = new SaveQueue(() => EMPTY, isSameUser);
+  }
+
+  /**
+   * The fight as a list of fights should show it.
+   *
+   * @param listed what the list was told about this fight
+   * @param askedAt when the list was asked for, on the clock of `performance.now()`
+   */
+  latest(listed: EncounterRunResponse, askedAt: number): EncounterRunResponse {
+    const answer = this.answer();
+    return this.withUnsaved(answer && this.answeredAt >= askedAt ? answer : listed);
   }
 
   load(): void {
@@ -185,21 +210,36 @@ export class FightState {
     ));
   }
 
-  /** Takes up a fight that has ended, with every mark it had. */
+  /** Takes up a fight that has ended, with every mark it had. Fails with {@link ReopenRefused} if the server doesn't allow it. */
   reopen(): Observable<EncounterRunResponse> {
     const reopened$ = this.request('reopening', this.runService.reopenRun(this.runId), run => run.status === 'ACTIVE');
-    return this.changeFight('reopening', reopened$.pipe(tap(() => this.notice.set(null))));
+    return this.changeFight('reopening', reopened$.pipe(
+      tap(() => this.notice.set(null)),
+      catchError((error: unknown) => this.explainRefusedReopen(error)),
+    ));
   }
 
-  /** Starts the same fight over. Every mark and note is lost, saved or not. */
-  restart(): Observable<EncounterRunResponse> {
-    const before = this.answer();
+  /**
+   * Starts the same fight over. Every mark and note is lost, saved or not.
+   *
+   * @param listed what is known about a fight that may never have been opened here
+   */
+  restart(listed?: EncounterRunResponse): Observable<EncounterRunResponse> {
+    const before = this.answer() ?? listed;
     const restarted$ = this.request(
       'restarting',
       this.runService.resetRun(this.runId),
-      run => run.status === 'ACTIVE' && before !== null && isRestarted(before, run),
+      run => run.status === 'ACTIVE' && before !== undefined && isRestarted(before, run),
     );
     return this.changeFight('restarting', restarted$.pipe(tap(() => this.giveUpEverything())));
+  }
+
+  /**
+   * Call it with the answer to Start. The server doesn't say whether the fight is new, but a new one has no marks.
+   * One without marks looks as the GM expects, whoever started it.
+   */
+  checkForEarlierMarks(started: EncounterRunResponse): void {
+    this.hasEarlierMarks.set(started.adversaries.some(hasMarks));
   }
 
   hasFailedChanges(): boolean {
@@ -215,6 +255,12 @@ export class FightState {
     this.giveUp(this.failedChanges());
   }
 
+  /** For a GM who agreed to give up what has failed by now, but may stay. Call the result once they have left. */
+  giveUpFailedChangesLater(): () => void {
+    const agreed = this.failedChanges();
+    return () => this.giveUp(agreed.filter(change => this.changes().includes(change)));
+  }
+
   giveUpEverything(): void {
     this.giveUp(this.changes());
   }
@@ -224,8 +270,12 @@ export class FightState {
     const result = new AsyncSubject<EncounterRunResponse>();
     this.underway.set(underway);
     this.unconfirmed.set(null);
+    this.endCalledOff.set(false);
     changed$.pipe(
-      tap(run => this.show(run)),
+      tap(run => {
+        this.hasEarlierMarks.set(false);
+        this.show(run);
+      }),
       finalize(() => this.underway.set(null)),
     ).subscribe(result);
     return result;
@@ -249,7 +299,7 @@ export class FightState {
       return this.saves.add(this.runService.getRun(this.runId)).pipe(
         catchError((loadError: unknown) => {
           this.onLoadFailed(loadError);
-          if (this.answer()) this.unconfirmed.set(change);
+          if (!isGone(loadError)) this.unconfirmed.set(change);
           return throwError(() => error);
         }),
         tap(run => {
@@ -259,6 +309,25 @@ export class FightState {
         }),
       );
     }));
+  }
+
+  /** Looks for the usual reason, another fight of the same encounter in the same place. */
+  private explainRefusedReopen(error: unknown): Observable<never> {
+    const run = this.run();
+    if (!run || !isRefused(error) || this.unconfirmed()) return throwError(() => error);
+
+    const { encounterId, campaignId } = run;
+    return this.runService.getRuns({ status: 'ACTIVE', campaignId }).pipe(
+      timeout(ANSWER_TIMEOUT_MS),
+      catchError(() => throwError(() => error)),
+      switchMap(runs => {
+        const other = runs.find(each => each.encounterId === encounterId && each.campaignId === campaignId);
+        const text = other
+          ? `${fightName(run)} already has another fight in progress, so this one can't be reopened.`
+          : `${fightName(run)} can't be reopened. The encounter was deleted, or its campaign has ended.`;
+        return throwError(() => new ReopenRefused(text, other));
+      }),
+    );
   }
 
   private save(change: Change): void {
@@ -292,6 +361,7 @@ export class FightState {
   }
 
   private show(answer: EncounterRunResponse): void {
+    this.answeredAt = performance.now();
     this.answer.set(answer);
     this.loading.set(false);
     this.outOfDate.set(false);
@@ -316,6 +386,7 @@ export class FightState {
     else if (isRestarted(before, answer)) text = `This fight was restarted${by('restarting')}.`;
     else if (gone.length > 0) text = 'An adversary was removed somewhere else.';
 
+    if (hasEnded || isRestarted(before, answer)) this.hasEarlierMarks.set(false);
     if (text) this.notice.set(this.noticeAbout(text, lost));
     else if (before.status === 'COMPLETED' && !hasEnded) this.notice.set(null);
     this.giveUp(lost);
@@ -323,7 +394,7 @@ export class FightState {
 
   private onLoadFailed(error: unknown): void {
     this.loading.set(false);
-    if (error instanceof HttpErrorResponse && [403, 404].includes(error.status)) {
+    if (isGone(error)) {
       this.notice.set(this.noticeAbout('This fight was deleted, or you can no longer open it.', this.changes()));
       this.giveUpEverything();
       this.answer.set(null);
@@ -342,6 +413,10 @@ export class FightState {
         return row && field === 'note' && value ? [{ name: adversaryName(row), note: String(value) }] : [];
       }),
     };
+  }
+
+  private withUnsaved(run: EncounterRunResponse): EncounterRunResponse {
+    return { ...run, adversaries: run.adversaries.map(row => this.withChanges(row)) };
   }
 
   private withChanges(row: EncounterRunAdversaryResponse): EncounterRunAdversaryResponse {
@@ -380,6 +455,15 @@ function keyOf({ rowId, field }: Change): string {
 function isRestarted(before: EncounterRunResponse, after: EncounterRunResponse): boolean {
   return before.adversaries.length > 0
     && !before.adversaries.some(row => after.adversaries.some(({ id }) => id === row.id));
+}
+
+function hasMarks(row: EncounterRunAdversaryResponse): boolean {
+  return row.hitPointsMarked > 0 || row.stressMarked > 0 || row.tokens > 0 || row.isDefeated || !!row.note;
+}
+
+/** Deleted, or no longer this user's to see. */
+function isGone(error: unknown): boolean {
+  return error instanceof HttpErrorResponse && [403, 404].includes(error.status);
 }
 
 function isSignedOut(error: unknown): boolean {

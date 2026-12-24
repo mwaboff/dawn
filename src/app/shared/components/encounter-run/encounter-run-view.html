@@ -1,29 +1,17 @@
 <div class="run-view">
+  <header #header class="run-view__header" tabindex="-1">
+    <ng-content />
+    @if (run()) {
+      <app-run-lifecycle-actions [fight]="fight()" [mayEnd]="mayEnd" (otherFightOpened)="otherFightOpened.emit($event)" />
+    }
+  </header>
+
   @if (fight().loading()) {
     <app-card-skeleton [count]="3" />
   } @else if (fight().loadFailed()) {
     <app-card-error />
-    <button type="button" class="btn btn--secondary btn--sm" (click)="fight().load()">Try again</button>
+    <button type="button" class="btn btn--secondary btn--sm" (click)="onLoadAgain()">Try again</button>
   } @else if (run(); as currentRun) {
-    <header class="run-view__header">
-      @if (showHeader()) {
-        <div class="run-view__heading">
-          <h2 class="run-view__title">{{ title() }}</h2>
-          @if (standingCount(); as standing) {
-            <p class="run-view__standing">{{ standing }}</p>
-          }
-        </div>
-      }
-      <app-run-lifecycle-actions
-        [fight]="fight()"
-        [mayEnd]="mayEnd"
-        [mayRestart]="mayRestart"
-        [encounterLabel]="title()"
-        [editHref]="editHref()"
-        (otherFightOpened)="otherFightOpened.emit($event)"
-      />
-    </header>
-
     <p class="sr-only" aria-live="polite">{{ announcement() }}</p>
 
     @if (currentRun.environmentId === undefined) {
@@ -56,8 +44,9 @@
           />
         }
       </div>
-    } @else {
-      <p class="run-view__empty">No adversaries in this encounter.</p>
+    }
+    @if (adversaries().length === 0) {
+      <p class="run-view__empty">No adversaries in this fight.</p>
     }
   }
 
@@ -71,6 +60,17 @@
         @if (run()) {
           <button type="button" class="btn btn--secondary btn--sm" (click)="fight().notice.set(null)">Dismiss</button>
         }
+      </app-save-problem>
+    }
+    @if (fight().hasEarlierMarks()) {
+      <app-save-problem message="This fight was already in progress, so its marks are still here.">
+        <button type="button" class="btn btn--secondary btn--sm" [disabled]="fight().underway() !== null" (click)="onRestart()">Restart</button>
+        <button type="button" class="btn btn--secondary btn--sm" (click)="fight().hasEarlierMarks.set(false)">Dismiss</button>
+      </app-save-problem>
+    }
+    @if (fight().endCalledOff()) {
+      <app-save-problem message="This fight was not ended, because a change made before that could not be saved.">
+        <button type="button" class="btn btn--secondary btn--sm" (click)="fight().endCalledOff.set(false)">Dismiss</button>
       </app-save-problem>
     }
     @if (fight().signedOut()) {
