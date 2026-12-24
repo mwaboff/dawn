@@ -62,6 +62,7 @@ export const REST_PANELS: readonly GmPanelDef[] = [
         },
         {
           kind: 'table',
+          half: true,
           headers: ['Short rest move', 'Effect'],
           rows: [
             ['Tend to Wounds', 'Clear 1d4 + tier Hit Points, your own or an ally’s.'],
@@ -72,6 +73,7 @@ export const REST_PANELS: readonly GmPanelDef[] = [
         },
         {
           kind: 'table',
+          half: true,
           headers: ['Long rest move', 'Effect'],
           rows: [
             ['Tend to All Wounds', 'Clear all Hit Points, your own or an ally’s.'],

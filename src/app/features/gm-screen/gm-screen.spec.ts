@@ -28,6 +28,25 @@ describe('GmScreen', () => {
     expect(document.activeElement).toBe(element.querySelector('input[type="search"]'));
   });
 
+  it('clears the search on Escape while the dice are open, and closes them on the next', () => {
+    const search = element.querySelector<HTMLInputElement>('input[type="search"]')!;
+    const escape = () => {
+      document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+      fixture.detectChanges();
+    };
+    element.querySelector<HTMLElement>('.page__dice')!.click();
+    search.focus();
+    search.value = 'hidden';
+    search.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+
+    escape();
+    expect(element.querySelectorAll('.result').length).toBe(0);
+    expect(element.querySelector('#dice-roller-menu')).toBeTruthy();
+    escape();
+    expect(element.querySelector('#dice-roller-menu')).toBeNull();
+  });
+
   it('opens the dice from the header', () => {
     element.querySelector<HTMLElement>('.page__dice')!.click();
     fixture.detectChanges();

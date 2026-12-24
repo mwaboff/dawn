@@ -2,11 +2,11 @@
 
 <!-- Not in the order of the tabs: moving a panel on the page would lose its scroll place. -->
 <div class="stage__panels">
-  <section id="stage-panel-notes" class="stage__panel" role="tabpanel" aria-labelledby="stage-tab-notes" [class.makes-room]="hasRulesBeside('notes')" [class.is-closed]="active() !== 'notes'" [attr.inert]="active() === 'notes' ? null : ''">
+  <section id="stage-panel-notes" class="stage__panel" role="tabpanel" aria-labelledby="stage-tab-notes" [class.makes-room]="rules.isBeside('notes')" [class.is-closed]="active() !== 'notes'" [attr.inert]="active() === 'notes' ? null : ''">
     <app-gm-notes-panel />
   </section>
 
-  <section id="stage-panel-fight" class="stage__panel" role="tabpanel" aria-labelledby="stage-tab-fight" [class.makes-room]="hasRulesBeside('fight')" [class.is-closed]="active() !== 'fight'" [attr.inert]="active() === 'fight' ? null : ''">
+  <section id="stage-panel-fight" class="stage__panel" role="tabpanel" aria-labelledby="stage-tab-fight" [class.makes-room]="rules.isBeside('fight')" [class.is-closed]="active() !== 'fight'" [attr.inert]="active() === 'fight' ? null : ''">
     @if (opened().has('fight')) {
       <app-encounter-builder-panel />
     }
@@ -14,15 +14,15 @@
 
   <section id="stage-panel-rules" class="stage__panel" role="tabpanel" aria-labelledby="stage-tab-rules" [class.is-closed]="active() !== 'rules'" [attr.inert]="active() === 'rules' ? null : ''">
     @if (opened().has('rules')) {
-      <app-rules-reference #rulesTab class="stage__rules" (focusin)="onRulesFocus($event)" (keydown.escape)="onRulesEscape($event)" />
+      <app-rules-reference #rulesTab class="stage__rules" (focusin)="rules.onFocus($event)" (escaped)="rules.onEscape($event)" />
     }
   </section>
 
   <!-- One for each tab, so that it is as the GM left it when they come back. -->
-  @for (tab of tabsWithRules(); track tab) {
+  @for (tab of rules.tabsWithRules(); track tab) {
     <aside class="stage__beside" aria-label="Rules" [class.is-closed]="active() !== tab" [attr.inert]="active() === tab ? null : ''">
-      <app-rules-reference #rulesBeside class="stage__rules" (focusin)="onRulesFocus($event)" (keydown.escape)="onRulesEscape($event)">
-        <button type="button" class="btn btn--secondary btn--sm" aria-label="Close rules" (click)="closeBeside()">Close</button>
+      <app-rules-reference #rulesBeside class="stage__rules" (focusin)="rules.onFocus($event)" (escaped)="rules.onEscape($event)">
+        <button type="button" class="btn btn--secondary btn--sm" aria-label="Close rules" (click)="rules.close()">Close</button>
       </app-rules-reference>
     </aside>
   }

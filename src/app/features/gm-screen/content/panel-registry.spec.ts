@@ -116,6 +116,12 @@ describe('STATIC_GM_PANELS', () => {
     expect(block.kind === 'table' ? block.headers[0] : block.kind === 'keyValue' && block.entries[0].key).toBe(start);
   });
 
+  it('puts the short and the long rest side by side, and nothing else', () => {
+    const halves = STATIC_GM_PANELS.flatMap(({ id, body }) => body.blocks.flatMap((block, index) => (block.kind === 'table' && block.half ? `${id} ${index}` : [])));
+
+    expect(halves).toEqual(['rests 3', 'rests 4']);
+  });
+
   it('leaves it to the GM to advance countdowns after skipped days', () => {
     const blocks = STATIC_GM_PANELS.find(({ id }) => id === 'rests')!.body.blocks;
 

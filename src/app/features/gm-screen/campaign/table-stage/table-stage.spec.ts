@@ -35,7 +35,7 @@ describe('TableStage', () => {
     fixture.detectChanges();
   }
   function press(key: string): void {
-    document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+    document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
     fixture.detectChanges();
   }
 
@@ -229,6 +229,19 @@ describe('TableStage', () => {
         press('Escape');
 
         expect(beside()).toBeNull();
+        expect(document.activeElement).toBe(tabs()[2]);
+      });
+
+      it('give the focus to the open tab if the GM came from one that is closed now', () => {
+        open(2);
+        press('/');
+        open(0);
+        notes().focus();
+        run(() => stage().lookUp());
+        tabs()[2].click();
+        fixture.detectChanges();
+        run(() => beside()!.querySelector<HTMLElement>('[aria-label="Close rules"]')!.click());
+
         expect(document.activeElement).toBe(tabs()[2]);
       });
 

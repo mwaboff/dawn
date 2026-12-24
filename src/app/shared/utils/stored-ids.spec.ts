@@ -10,7 +10,7 @@ describe('createStoredIds', () => {
   afterEach(() => vi.restoreAllMocks());
 
   it('keeps the ids in order for the next visit', () => {
-    create().save(['b', 'a']);
+    create().update(() => ['b', 'a']);
 
     expect(create().ids()).toEqual(['b', 'a']);
     expect(localStorage.getItem(KEY)).toBe('["b","a"]');
@@ -18,7 +18,7 @@ describe('createStoredIds', () => {
 
   it('tells an empty list from nothing saved', () => {
     expect(create().ids()).toBeNull();
-    create().save([]);
+    create().update(() => []);
 
     expect(create().ids()).toEqual([]);
   });
@@ -29,9 +29,20 @@ describe('createStoredIds', () => {
     expect(create().ids()).toBeNull();
   });
 
+  it('keeps what another browser tab saved in the meantime', () => {
+    const [here, there] = [create(), create()];
+    const add = (id: string) => (ids: readonly string[] | null) => [...(ids ?? []), id];
+    here.update(add('a'));
+    there.update(add('b'));
+    here.update(add('c'));
+
+    expect(here.ids()).toEqual(['a', 'b', 'c']);
+    expect(create().ids()).toEqual(['a', 'b', 'c']);
+  });
+
   it('goes back to nothing saved', () => {
     const stored = create();
-    stored.save(['a']);
+    stored.update(() => ['a']);
     stored.clear();
 
     expect(stored.ids()).toBeNull();
@@ -43,15 +54,16 @@ describe('createStoredIds', () => {
       throw new DOMException('QuotaExceededError');
     });
     const stored = create();
-    stored.save(['a']);
+    stored.update(() => ['a']);
+    stored.update(ids => [...ids!, 'b']);
 
-    expect(stored.ids()).toEqual(['a']);
+    expect(stored.ids()).toEqual(['a', 'b']);
   });
 
   it('never touches the storage on the server', () => {
     const spies = (['getItem', 'setItem', 'removeItem'] as const).map(name => vi.spyOn(Storage.prototype, name));
     const stored = create(false);
-    stored.save(['a']);
+    stored.update(() => ['a']);
     stored.clear();
 
     for (const spy of spies) expect(spy).not.toHaveBeenCalled();

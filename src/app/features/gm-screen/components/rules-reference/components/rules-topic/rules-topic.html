@@ -15,5 +15,5 @@
 
 <!-- Can take the focus, so that the arrow keys scroll it. -->
 <div #body class="topic__body" tabindex="0" role="region" [attr.aria-label]="topic().title">
-  <app-gm-panel-blocks class="topic__blocks" [blocks]="topic().body.blocks" [highlight]="place().position" />
+  <app-gm-panel-blocks [blocks]="topic().body.blocks" [highlight]="place().position" />
 </div>

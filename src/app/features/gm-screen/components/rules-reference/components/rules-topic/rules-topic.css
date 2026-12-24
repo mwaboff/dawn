@@ -62,6 +62,7 @@
 .topic__body {
   flex: 1;
   min-height: 0;
+  container-type: inline-size;
   padding: .9rem var(--rules-pad) 1.5rem;
   overflow-y: auto;
   scrollbar-width: thin;
@@ -69,8 +70,6 @@
 }
 
 .topic__body:focus-visible { outline-offset: -3px; }
-
-.topic__blocks { max-width: 44rem; }
 
 @media (pointer: coarse) {
   .topic__back,

@@ -34,6 +34,23 @@ describe('PinnedRules', () => {
     expect(ids(visit())).toEqual([]);
   });
 
+  it('keeps a pin that was set in another browser tab', () => {
+    const here = visit();
+    const there = visit();
+    there.toggle(topic('range'));
+    here.toggle(topic('stress'));
+
+    expect(ids(here)).toEqual([...DEFAULTS, 'range', 'stress']);
+  });
+
+  it('pins what the GM sees as not pinned, even if another browser tab did so already', () => {
+    const here = visit();
+    visit().toggle(topic('range'));
+    here.toggle(topic('range'));
+
+    expect(ids(here)).toEqual([...DEFAULTS, 'range']);
+  });
+
   it('leaves out topics that no longer exist', () => {
     localStorage.setItem(KEY, '["gone","range","range"]');
 

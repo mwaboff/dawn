@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import { GmContentBlock, RulePosition } from '../../models/gm-panel.model';
 import { FoundRow } from './found-row.directive';
 
@@ -12,11 +12,18 @@ import { FoundRow } from './found-row.directive';
   styleUrl: './gm-panel-blocks.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [FoundRow],
+  host: { '[class.has-halves]': 'hasHalves()' },
 })
 export class GmPanelBlocks {
   readonly blocks = input.required<readonly GmContentBlock[]>();
   /** The row to point out, e.g. the one that a search found. It can take the focus. */
   readonly highlight = input<RulePosition>();
+
+  protected readonly hasHalves = computed(() => this.blocks().some(block => this.isHalf(block)));
+
+  protected isHalf(block: GmContentBlock): boolean {
+    return block.kind === 'table' && !!block.half;
+  }
 
   protected isHighlighted(block: number, row: number): boolean {
     const position = this.highlight();

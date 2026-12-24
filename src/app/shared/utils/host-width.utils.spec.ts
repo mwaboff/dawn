@@ -29,6 +29,10 @@ describe('hostWidth', () => {
     observers.triggerAll();
     expect(fixture.componentInstance.width()).toBe(900);
 
+    width.mockReturnValue(0);
+    observers.triggerAll();
+    expect(fixture.componentInstance.width(), 'not displayed').toBe(900);
+
     fixture.destroy();
     expect(observers.instances.every(({ disconnected }) => disconnected)).toBe(true);
   });

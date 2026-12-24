@@ -203,6 +203,35 @@ describe('RulesReference', () => {
     expect(all('.list__topic').length).toBe(25);
   });
 
+  describe('on Escape in the search box', () => {
+    function escape(): KeyboardEvent {
+      const event = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+      search().dispatchEvent(event);
+      fixture.detectChanges();
+      return event;
+    }
+
+    beforeEach(() => {
+      render(NARROW);
+      type('hidden');
+    });
+
+    it('clears the search first, and only then leaves the key to others', () => {
+      expect(escape().defaultPrevented).toBe(true);
+      expect(search().value).toBe('');
+      expect(all('.list__topic').length).toBe(25);
+      expect(escape().defaultPrevented).toBe(false);
+    });
+
+    it('keeps the search if the host uses the key', () => {
+      fixture.componentInstance.escaped.subscribe(event => event.preventDefault());
+      escape();
+
+      expect(search().value).toBe('hidden');
+      expect(texts('.result__topic')[0]).toBe('Conditions');
+    });
+  });
+
   it('pins and unpins a topic', () => {
     render(NARROW);
     const pin = () => element.querySelector<HTMLElement>('[aria-label="Pin Range"]')!;

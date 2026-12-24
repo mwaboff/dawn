@@ -26,6 +26,16 @@ describe('GmPanelBlocks', () => {
     ]);
   });
 
+  it('marks the blocks that go side by side, and only then makes room for two', () => {
+    const table = { kind: 'table', headers: ['h'], rows: [['a']] } as const;
+    render([{ kind: 'list', items: ['a'] }, table]);
+    expect(host.classList.contains('has-halves')).toBe(false);
+
+    render([{ kind: 'list', items: ['a'] }, { ...table, half: true }, { ...table, half: true }]);
+    expect(host.classList.contains('has-halves')).toBe(true);
+    expect(Array.from(host.querySelectorAll('.is-half'), block => block.getAttribute('data-block'))).toEqual(['1', '2']);
+  });
+
   it('makes a heading of a short line without an end mark', () => {
     render([{ kind: 'text', paragraphs: ['Falling', 'It hurts.'] }]);
     expect(host.querySelector('h3')?.textContent).toBe('Falling');

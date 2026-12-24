@@ -20,6 +20,15 @@ export const PANEL_CATEGORY_ORDER: readonly PanelCategory[] = [
   'Tables',
 ];
 
+export interface GmTableBlock {
+  readonly kind: 'table';
+  readonly headers: readonly string[];
+  readonly rows: readonly (readonly string[])[];
+  readonly dense?: boolean;
+  /** Takes half the width of a large screen, beside the block before or after it that does the same. */
+  readonly half?: boolean;
+}
+
 /**
  * What a topic is built from. Deliberately a small closed set: the search reads each of them row by
  * row, so anything not expressible here would be invisible to it.
@@ -28,7 +37,7 @@ export type GmContentBlock =
   | { kind: 'text'; paragraphs: readonly string[] }
   | { kind: 'list'; ordered?: boolean; items: readonly string[] }
   | { kind: 'keyValue'; entries: readonly { key: string; value: string }[] }
-  | { kind: 'table'; headers: readonly string[]; rows: readonly (readonly string[])[]; dense?: boolean }
+  | GmTableBlock
   | { kind: 'steps'; items: readonly { label: string; detail?: string }[] }
   | { kind: 'callout'; tone: 'hope' | 'fear' | 'neutral'; text: string };
 

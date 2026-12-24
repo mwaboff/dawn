@@ -1,5 +1,5 @@
 @for (block of blocks(); track $index; let b = $index) {
-  <div class="block" tabindex="-1" [attr.data-block]="b">
+  <div class="block" [class.is-half]="isHalf(block)" tabindex="-1" [attr.data-block]="b">
     @switch (block.kind) {
       @case ('text') {
         @for (paragraph of block.paragraphs; track $index) {

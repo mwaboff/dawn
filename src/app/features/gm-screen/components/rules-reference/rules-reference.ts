@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, ElementRef, Injector, afterNextRender, computed, inject, signal, untracked, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, Injector, afterNextRender, computed, inject, output, signal, untracked, viewChild } from '@angular/core';
 
 import { hostWidth } from '../../../../shared/utils/host-width.utils';
 import { STATIC_GM_PANELS } from '../../content/panel-registry';
@@ -22,9 +22,12 @@ const WIDE = 700;
   styleUrl: './rules-reference.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [RulesList, RulesResults, RulesTopic],
-  host: { '[class.is-wide]': 'isWide()' },
+  host: { '[class.is-wide]': 'isWide()', '(keydown.escape)': 'onEscape($event)' },
 })
 export class RulesReference {
+  /** Escape was pressed in here. The host may use it for a way out, and then calls `preventDefault`. */
+  readonly escaped = output<KeyboardEvent>();
+
   private readonly injector = inject(Injector);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private readonly pinned = inject(PinnedRules).topics;
@@ -71,6 +74,17 @@ export class RulesReference {
       this.showOnPage();
       this.topic()?.focus();
     }, { injector: this.injector });
+  }
+
+  /**
+   * Escape in the search box clears it, if the host has no other use for the key. The browser would do that
+   * too, but only after the dice, if they are open, have taken the focus away. Then nobody is told.
+   */
+  protected onEscape(event: Event): void {
+    this.escaped.emit(event as KeyboardEvent);
+    if (event.defaultPrevented || !this.query() || event.target !== this.search().nativeElement) return;
+    event.preventDefault();
+    this.clearSearch();
   }
 
   protected clearSearch(): void {

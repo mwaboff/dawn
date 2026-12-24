@@ -11,7 +11,11 @@ export interface StoredIdsOptions {
 export interface StoredIds {
   /** The saved ids, in order. `null` if nothing usable is saved, which is not the same as an empty list. */
   readonly ids: Signal<readonly string[] | null>;
-  save(ids: readonly string[]): void;
+  /**
+   * Saves what `change` makes of the saved ids. It gets what another browser tab has saved in the meantime,
+   * so that neither tab undoes the other's changes.
+   */
+  update(change: (ids: readonly string[] | null) => readonly string[]): void;
   /** Goes back to nothing saved. */
   clear(): void;
 }
@@ -25,37 +29,51 @@ export interface StoredIds {
 export function createStoredIds({ storageKey, isBrowser }: StoredIdsOptions): StoredIds {
   const key = KEY_PREFIX + storageKey;
 
-  function read(): readonly string[] | null {
+  function read(): string | null {
     if (!isBrowser) return null;
     try {
-      const saved: unknown = JSON.parse(localStorage.getItem(key) ?? 'null');
-      return Array.isArray(saved) && saved.every(id => typeof id === 'string') ? saved : null;
+      return localStorage.getItem(key);
     } catch {
       return null;
     }
   }
 
-  function write(change: () => void): void {
+  function write(value: string | null): void {
     if (!isBrowser) return;
     try {
-      change();
+      if (value === null) localStorage.removeItem(key);
+      else localStorage.setItem(key, value);
     } catch {
       /* Storage is full or blocked. The list still works until the page is closed. */
     }
+    lastSeen = read();
   }
 
-  const ids = signal(read());
+  /** What is in the storage as far as this page knows. If it is something else, another tab wrote it. */
+  let lastSeen = read();
+  const ids = signal(parse(lastSeen));
   return {
     ids: ids.asReadonly(),
-    save(next) {
+    update(change) {
+      const saved = read();
+      const next = change(saved === lastSeen ? ids() : parse(saved));
       ids.set(next);
-      write(() => localStorage.setItem(key, JSON.stringify(next)));
+      write(JSON.stringify(next));
     },
     clear() {
       ids.set(null);
-      write(() => localStorage.removeItem(key));
+      write(null);
     },
   };
+}
+
+function parse(saved: string | null): readonly string[] | null {
+  try {
+    const ids: unknown = JSON.parse(saved ?? 'null');
+    return Array.isArray(ids) && ids.every(id => typeof id === 'string') ? ids : null;
+  } catch {
+    return null;
+  }
 }
 
 /**

@@ -17,11 +17,7 @@ export class PinnedRules {
   private readonly isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
   private readonly stored = createStoredIds({ storageKey: 'pinned-rules', isBrowser: this.isBrowser });
 
-  readonly topics = computed<readonly GmPanelDef[]>(() => {
-    const saved = this.stored.ids();
-    const pinned = topicsWith(saved ?? DEFAULT_PINS);
-    return saved?.length && !pinned.length ? topicsWith(DEFAULT_PINS) : pinned;
-  });
+  readonly topics = computed(() => pinnedBy(this.stored.ids()));
 
   constructor() {
     for (const storageKey of OLD_KEYS) createStoredIds({ storageKey, isBrowser: this.isBrowser }).clear();
@@ -32,9 +28,19 @@ export class PinnedRules {
   }
 
   toggle(topic: GmPanelDef): void {
-    const ids = this.topics().map(({ id }) => id);
-    this.stored.save(this.isPinned(topic) ? ids.filter(id => id !== topic.id) : [...ids, topic.id]);
+    // As the GM sees it here, whatever another browser tab has pinned.
+    const isPinned = this.isPinned(topic);
+    this.stored.update(saved => {
+      const others = pinnedBy(saved).map(({ id }) => id).filter(id => id !== topic.id);
+      return isPinned ? others : [...others, topic.id];
+    });
   }
+}
+
+/** The defaults if nothing usable is saved. An empty list is: the GM removed all pins. */
+function pinnedBy(saved: readonly string[] | null): readonly GmPanelDef[] {
+  const pinned = topicsWith(saved ?? DEFAULT_PINS);
+  return saved?.length && !pinned.length ? topicsWith(DEFAULT_PINS) : pinned;
 }
 
 function topicsWith(ids: readonly string[]): readonly GmPanelDef[] {
