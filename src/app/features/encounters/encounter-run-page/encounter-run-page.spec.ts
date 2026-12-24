@@ -89,6 +89,8 @@ describe('EncounterRunPage', () => {
       expect(TestBed.inject(Router).url).toBe('/encounters/1/run?fight=42');
       await answer(`${api}/encounter-runs/42`, buildRun());
       expect(element().querySelector('.switcher__fight')!.textContent).toBe('Ambush at the Ford');
+      // Printing the page gives the fight.
+      expect(element().querySelector('app-encounter-switcher')!.classList).toContain('print-this');
       expect(document.activeElement).toBe(element().querySelector('.switcher__name'));
     });
 

@@ -135,13 +135,17 @@ describe('TableStage', () => {
     expect(labels()).toEqual(['Notes', 'Rules', 'Fight']);
   });
 
-  it('prints the rules of their own tab only', () => {
+  it('prints the rules of their own tab only, and the fight of its own', () => {
     open(1);
     const rules = panel().querySelector('app-rules-reference')!;
     expect(rules.classList).toContain('print-this');
 
+    open(2);
+    const fight = panel();
+    expect([rules.classList.contains('print-this'), fight.classList.contains('print-this')]).toEqual([false, true]);
+
     open(0);
-    expect(rules.classList).not.toContain('print-this');
+    expect(element.querySelector('.print-this')).toBeNull();
   });
 
   it('loads a tab when it is first opened', () => {

@@ -60,6 +60,8 @@ export class StageTabs {
   private readonly reorderButton = viewChild<ElementRef<HTMLButtonElement>>('reorder');
   /** Set from the start of a drag until the next press, so that letting go doesn't open the tab. */
   private hasDragged = false;
+  /** Set while a tab is being dragged. */
+  private isDragging = false;
   private focusedBeforePress: HTMLElement | null = null;
   /** How far the dragged tab can go to each side and still be in the row. */
   private reach = { left: 0, right: 0 };
@@ -77,7 +79,8 @@ export class StageTabs {
 
     const escapeStack = inject(EscapeStack);
     effect(onCleanup => {
-      if (this.isReordering()) onCleanup(escapeStack.add(() => this.finishReordering()));
+      // In the middle of a drag the key does nothing: the buttons would go from under the dragged tab.
+      if (this.isReordering()) onCleanup(escapeStack.add(() => { if (!this.isDragging) this.finishReordering(); }));
     });
   }
 
@@ -138,6 +141,7 @@ export class StageTabs {
 
   protected onDragStart({ source }: CdkDragStart): void {
     this.hasDragged = true;
+    this.isDragging = true;
     const row = this.row().nativeElement.getBoundingClientRect();
     const tab = source.getPlaceholderElement().getBoundingClientRect();
     this.reach = { left: row.left - tab.left, right: row.right - tab.right };
@@ -154,6 +158,7 @@ export class StageTabs {
 
   /** A drag takes the focus. It goes back to the notes, say, or else to the tab that was dragged. */
   protected onDrop({ previousIndex, currentIndex, item }: CdkDragDrop<unknown>): void {
+    this.isDragging = false;
     const before = this.focusedBeforePress;
     const isElsewhere = before && before !== this.document.body && !this.host.contains(before);
     this.move(previousIndex, currentIndex, isElsewhere ? before : item.element.nativeElement.querySelector('button'));

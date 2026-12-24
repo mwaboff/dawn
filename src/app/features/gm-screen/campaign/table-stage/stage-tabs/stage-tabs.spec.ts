@@ -152,6 +152,21 @@ describe('StageTabs', () => {
     expect(press('Escape').defaultPrevented).toBe(false);
   });
 
+  it('keeps reordering on Escape in the middle of a drag, and not after it', async () => {
+    button('Reorder tabs').click();
+    await fixture.whenStable();
+    start(drag()[0]);
+
+    press('Escape', notes());
+    await fixture.whenStable();
+    expect(isReordering()).toBe(true);
+
+    await dragTab(0, 1);
+    press('Escape', notes());
+    await fixture.whenStable();
+    expect(isReordering()).toBe(false);
+  });
+
   it('leaves Escape to what was opened after reordering', async () => {
     await click('Reorder tabs');
     const later = vi.fn();
