@@ -11,6 +11,7 @@ import { ConfirmDialog } from '../../../shared/components/confirm-dialog/confirm
 import { SaveProblem } from '../../../shared/components/save-problem/save-problem';
 import { SavingSpinner } from '../../../shared/components/saving-spinner/saving-spinner';
 import { EncounterService } from '../../../shared/services/encounter.service';
+import { ScreenLayout } from '../../../shared/services/screen-layout.service';
 import { ChangeKeeper, UnsavedChanges } from '../../../shared/services/unsaved-changes.service';
 import { ENCOUNTERS_LIST_PATH, encounterEditPath } from '../encounter-routes';
 import { BudgetBar } from './components/budget-bar/budget-bar';
@@ -40,13 +41,20 @@ const MAX_NAME_LENGTH = 200;
   ],
   providers: [EncounterCampaigns],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: 'page-fill', '(keydown.escape)': 'onEscape($event)', '(window:beforeunload)': 'onBeforeUnload($event)' },
+  host: {
+    class: 'page-fill',
+    '[class.page-bare]': 'isPhone()',
+    '(keydown.escape)': 'onEscape($event)',
+    '(window:beforeunload)': 'onBeforeUnload($event)',
+  },
 })
 export class EncounterBuilder implements ChangeKeeper, OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly encounterService = inject(EncounterService);
   private readonly destroyRef = inject(DestroyRef);
+  /** A phone gives the lists the height of the menu; the builder's own bar leads back. */
+  protected readonly isPhone = inject(ScreenLayout).isPhone;
   private readonly campaigns = inject(EncounterCampaigns);
 
   private readonly fightPanel = viewChild(FightPanel);

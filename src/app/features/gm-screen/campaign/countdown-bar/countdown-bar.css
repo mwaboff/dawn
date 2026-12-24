@@ -93,8 +93,51 @@
   cursor: pointer;
 }
 
-/* No room beside the line about Fear. */
-@media (max-width: 767px) {
-  :host { flex-wrap: wrap; }
-  .countdowns__problem { position: static; flex: 0 1 auto; order: 1; }
+/* The list of a phone: a card for each, its name and button above what it is about. */
+:host(.is-list) {
+  flex-direction: column;
+  flex-wrap: nowrap;
+  align-items: stretch;
+  justify-content: flex-start;
+  gap: 0;
+  margin: 0;
+  padding: 12px var(--table-pad);
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-accent-a30) transparent;
+}
+
+/* Large enough to read from the table. */
+:host(.is-list) .countdowns__chip {
+  --chip-name-max: none;
+  --chip-name-size: 1rem;
+  --chip-value-size: 1.75rem;
+  --chip-now-size: 1.25rem;
+  --chip-tick-width: 64px;
+  flex: none;
+  max-width: none;
+  min-height: 56px;
+  border-radius: 6px 6px 0 0;
+}
+
+.countdowns__about {
+  margin: 0 0 12px;
+  padding: 6px .65rem 8px;
+  border: 1px solid var(--gm-border);
+  border-top: none;
+  border-radius: 0 0 6px 6px;
+  color: var(--gm-muted);
+  font-size: var(--text-sm);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+:host(.is-list) .countdowns__add { align-self: center; flex: none; padding: 0 1rem; }
+
+/* At the foot of what is in view, so that no countdown moves under the finger when a save fails. */
+:host(.is-list) .countdowns__problem {
+  position: sticky;
+  bottom: 0;
+  order: 1;
+  margin-top: auto;
 }

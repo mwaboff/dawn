@@ -1,5 +1,5 @@
 import { isPlatformBrowser } from '@angular/common';
-import { ElementRef, Injector, PLATFORM_ID, Signal, WritableSignal, afterNextRender, computed, inject } from '@angular/core';
+import { ElementRef, Injector, PLATFORM_ID, Signal, WritableSignal, afterNextRender, computed, inject, linkedSignal, untracked } from '@angular/core';
 
 import { hostWidth } from '../../../../shared/utils/host-width.utils';
 import { createStoredIds } from '../../../../shared/utils/stored-ids';
@@ -24,6 +24,8 @@ interface CameFrom {
 export interface StageForRules {
   readonly active: WritableSignal<StageTabId>;
   readonly opened: Signal<ReadonlySet<StageTabId>>;
+  /** Not on a phone, however wide it is when held sideways. */
+  readonly canBeBeside: Signal<boolean>;
   readonly rulesTab: Signal<RulesReference | undefined>;
   /** In the order of `tabsWithRules`. */
   readonly rulesBeside: Signal<readonly RulesReference[]>;
@@ -33,6 +35,9 @@ export interface StageForRules {
  * Looking up a rule while the GM is busy in another tab, and the way back. The rules open beside that tab,
  * or in their own if there is no room.
  *
+ * Rules beside a tab stay on the page when the room goes, as when a tablet is turned: over the tab if the
+ * GM was using them, and otherwise out of sight until there is room again.
+ *
  * Make it in a field of the stage, because it needs that component's element and lifetime.
  */
 export class RulesLookUp {
@@ -41,13 +46,24 @@ export class RulesLookUp {
   private readonly width = hostWidth();
   /** The tabs that have the rules beside them, as the GM left them on this device. */
   private readonly savedTabs = createStoredIds({ storageKey: 'rules-beside', isBrowser: isPlatformBrowser(inject(PLATFORM_ID)) });
-  private readonly hasRoom = computed(() => this.width() >= ROOM_FOR_RULES);
+  private readonly hasRoom = computed(() => this.stage.canBeBeside() && this.width() >= ROOM_FOR_RULES);
   private cameFrom: CameFrom | null = null;
 
-  /** The opened tabs that have the rules beside them. */
-  readonly tabsWithRules = computed<readonly StageTabId[]>(() => {
+  /** The opened tabs that the GM wants the rules beside. */
+  private readonly wanted = computed<readonly StageTabId[]>(() => {
     const saved = this.savedTabs.ids() ?? RULES_BESIDE_AT_FIRST;
-    return this.hasRoom() ? STAGE_TABS.map(({ id }) => id).filter(id => id !== 'rules' && saved.includes(id) && this.stage.opened().has(id)) : [];
+    return STAGE_TABS.map(({ id }) => id).filter(id => id !== 'rules' && saved.includes(id) && this.stage.opened().has(id));
+  });
+  /** The tabs that have rules of their own on the page. None are made where there is no room. */
+  readonly tabsWithRules = linkedSignal<{ hasRoom: boolean; wanted: readonly StageTabId[] }, readonly StageTabId[]>({
+    source: () => ({ hasRoom: this.hasRoom(), wanted: this.wanted() }),
+    computation: ({ hasRoom, wanted }, previous) => (hasRoom ? wanted : wanted.filter(id => previous?.value.includes(id))),
+  });
+  /** Those that the GM was using when the room went, which lie over their tab. */
+  private readonly over = linkedSignal<boolean, readonly StageTabId[]>({
+    source: this.hasRoom,
+    computation: hasRoom =>
+      hasRoom ? [] : untracked(() => this.tabsWithRules().filter((_, i) => this.stage.rulesBeside()[i]?.isInUse())),
   });
 
   constructor(private readonly stage: StageForRules) {}
@@ -68,8 +84,19 @@ export class RulesLookUp {
     });
   }
 
-  isBeside(tab: StageTabId): boolean {
-    return this.tabsWithRules().includes(tab);
+  /** The rules are beside this tab, which makes room for them. */
+  makesRoom(tab: StageTabId): boolean {
+    return this.hasRoom() && this.tabsWithRules().includes(tab);
+  }
+
+  /** The rules are over this tab, for lack of room beside it. */
+  isOver(tab: StageTabId): boolean {
+    return !this.hasRoom() && this.tabsWithRules().includes(tab) && this.over().includes(tab);
+  }
+
+  /** The rules of this tab are in sight, beside it or over it. */
+  isShown(tab: StageTabId): boolean {
+    return this.makesRoom(tab) || this.isOver(tab);
   }
 
   close(): void {
@@ -102,7 +129,7 @@ export class RulesLookUp {
 
   private show(): void {
     const tab = this.stage.active();
-    const isInSight = tab === 'rules' || this.isBeside(tab);
+    const isInSight = tab === 'rules' || this.isShown(tab);
     const element = document.activeElement;
     if (element instanceof HTMLElement && !element.closest('app-rules-reference')) {
       this.cameFrom = { element, tab, openedRules: !isInSight };

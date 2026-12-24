@@ -24,7 +24,9 @@
 .nav-container {
   max-width: 1400px;
   margin: 0 auto;
-  padding: 1.1rem 2rem;
+  /* The whole menu, with its border below, is this high. */
+  height: calc(var(--nav-height) - 1px);
+  padding: 0 2rem;
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -284,7 +286,7 @@ a.nav-dropdown-item { text-decoration: none; }
   margin: 0.35rem 2rem;
   background: rgba(212, 160, 86, 0.15);
 }
-/* The links tighten before the bar shrinks: its height has to stay --nav-height, which steps at 768px. */
+/* The links tighten before the bar shrinks: --nav-height steps at 768px. */
 @media (max-width: 1000px) {
   .nav-links { gap: 0.85rem; }
   .nav-link { font-size: 0.75rem; letter-spacing: 0.08em; }
@@ -298,7 +300,7 @@ a.nav-dropdown-item { text-decoration: none; }
   .nav-user-menu-item { padding: 0.65rem 0.9rem; font-size: 0.75rem; }
 }
 @media (max-width: 768px) {
-  .nav-container { padding: 0.9rem 1.25rem; }
+  .nav-container { padding: 0 1.25rem; }
   .nav-logo { font-size: 1.5rem; }
 }
 @media (max-width: 720px) {

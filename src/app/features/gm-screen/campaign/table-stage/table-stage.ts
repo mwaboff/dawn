@@ -1,25 +1,30 @@
 import { isPlatformBrowser } from '@angular/common';
 import {
-  ChangeDetectionStrategy, Component, OnInit, PLATFORM_ID, computed, effect, inject, linkedSignal, output, signal, untracked, viewChild,
+  ChangeDetectionStrategy, Component, OnInit, PLATFORM_ID, computed, effect, inject, linkedSignal, output, untracked, viewChild,
   viewChildren,
 } from '@angular/core';
 
 import { LastFight } from '../../../../shared/services/last-fight.service';
+import { ScreenLayout } from '../../../../shared/services/screen-layout.service';
 import { isLookUpKey } from '../../components/rules-reference/is-look-up-key';
 import { RulesReference } from '../../components/rules-reference/rules-reference';
+import { CampaignCountdowns } from '../campaign-countdowns.service';
 import { CampaignFights } from '../campaign-fights.service';
 import { GmNotes } from '../gm-notes.service';
 import { GmScreenContext } from '../gm-screen-context.service';
 import { EncounterBuilderPanel } from '../panels/encounter-builder-panel/encounter-builder-panel';
 import { GmNotesPanel } from '../panels/gm-notes-panel/gm-notes-panel';
 import { RulesLookUp } from './rules-look-up';
-import { STAGE_TABS, StageTabId, StageTabMark, StageTabMarks } from './stage-tab.model';
+import { PHONE_TABS, STAGE_TABS, StageTabId, StageTabMark, StageTabMarks } from './stage-tab.model';
 import { StageTabs } from './stage-tabs/stage-tabs';
 import { createTabOrder } from './tab-order';
 
 /**
  * The large area of the GM screen, one tab at a time. A tab loads when it is first opened. After that it
  * stays on the page, out of sight, with everything typed in it and its place.
+ *
+ * On a phone the tabs are a bar at the bottom, with two more: the party and the countdowns, which the page
+ * shows in the place of the stage.
  *
  * The rules are a tab, and also open beside the other tabs, which make room for them. Nothing that the GM is
  * working on is covered or built anew for that. See `RulesLookUp`.
@@ -30,26 +35,49 @@ import { createTabOrder } from './tab-order';
   styleUrl: './table-stage.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [EncounterBuilderPanel, GmNotesPanel, RulesReference, StageTabs],
-  host: { '(document:keydown)': 'onKeydown($event)' },
+  host: {
+    '[class.is-phone]': 'isPhone()',
+    '[class.is-reading-rules]': "active() === 'rules'",
+    '(document:keydown)': 'onKeydown($event)',
+  },
 })
 export class TableStage implements OnInit {
   private readonly lastFight = inject(LastFight);
   private readonly context = inject(GmScreenContext);
   private readonly fights = inject(CampaignFights);
   private readonly notes = inject(GmNotes);
+  private readonly countdowns = inject(CampaignCountdowns);
+  protected readonly isPhone = inject(ScreenLayout).isPhone;
 
   /** The rules were asked for. Comes before they are shown, for whatever covers them to make way. */
   readonly lookingUp = output<void>();
+  /** The GM is done with a change of order that began with {@link reorder}. */
+  readonly reorderFinished = output<void>();
 
-  protected readonly order = createTabOrder({ tabs: STAGE_TABS, name: 'gm-tabs', isBrowser: isPlatformBrowser(inject(PLATFORM_ID)) });
+  private readonly isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
+  private readonly wideOrder = createTabOrder({ tabs: STAGE_TABS, name: 'gm-tabs', isBrowser: this.isBrowser });
+  private readonly phoneOrder = createTabOrder({ tabs: PHONE_TABS, name: 'gm-tabs-phone', isBrowser: this.isBrowser });
+  protected readonly order = computed(() => (this.isPhone() ? this.phoneOrder : this.wideOrder));
 
-  readonly active = signal<StageTabId>(this.order.opensOn());
+  /** The last tab that larger screens have too. They show it in the place of a phone's own. */
+  private lastWideTab = this.wideOrder.opensOn();
+  /** A phone's own tab while a larger screen shows another in its place. */
+  private setAside: { tab: StageTabId; shown: StageTabId } | null = null;
+  /**
+   * The party and the countdowns are no tabs on a larger screen. A window that becomes a phone's again, with
+   * the tab not changed in between, is back on them.
+   */
+  readonly active = linkedSignal<boolean, StageTabId>({
+    source: this.isPhone,
+    computation: (isPhone, previous) => untracked(() => (previous ? this.tabFor(isPhone, previous.value) : this.order().opensOn())),
+  });
   /** What the GM has to know about a tab that may be out of sight. */
   protected readonly marks = computed<StageTabMarks>(() => {
     const count = this.fights.inProgress().length;
     const isNotesProblem = ['failed', 'changed'].includes(this.notes.status()) || this.notes.tooLongBy() > 0;
     return {
       notes: markOf('', isNotesProblem),
+      countdowns: markOf('', this.countdowns.failures().size > 0),
       fight: markOf(count > 0 ? `${count} in progress` : '', this.fights.hasFailedMarks()),
     };
   });
@@ -59,16 +87,31 @@ export class TableStage implements OnInit {
     computation: (active, previous) => new Set([...(previous?.value ?? []), active]),
   });
 
+  private readonly tabRow = viewChild(StageTabs);
   private readonly rulesTab = viewChild<RulesReference>('rulesTab');
   private readonly rulesBeside = viewChildren<RulesReference>('rulesBeside');
-  protected readonly rules = new RulesLookUp({ active: this.active, opened: this.opened, rulesTab: this.rulesTab, rulesBeside: this.rulesBeside });
+  readonly isReordering = computed(() => this.tabRow()?.isReordering() ?? false);
+  protected readonly rules = new RulesLookUp({
+    active: this.active,
+    opened: this.opened,
+    canBeBeside: computed(() => !this.isPhone()),
+    rulesTab: this.rulesTab,
+    rulesBeside: this.rulesBeside,
+  });
 
   constructor() {
     // The page opens again on the tab the GM was on last.
     effect(() => {
       const tab = this.active();
-      untracked(() => this.order.use(tab));
+      untracked(() => {
+        this.order().use(tab);
+        if (isWideTab(tab)) this.lastWideTab = tab;
+      });
     });
+  }
+
+  reorder(): void {
+    this.tabRow()?.startReordering();
   }
 
   ngOnInit(): void {
@@ -92,6 +135,20 @@ export class TableStage implements OnInit {
     event.preventDefault();
     this.lookUp();
   }
+
+  /** The tab to show now that the window is, or is no longer, a phone's. */
+  private tabFor(isPhone: boolean, tab: StageTabId): StageTabId {
+    const aside = this.setAside;
+    this.setAside = null;
+    if (isPhone) return aside?.shown === tab ? aside.tab : tab;
+    if (isWideTab(tab)) return tab;
+    this.setAside = { tab, shown: this.lastWideTab };
+    return this.lastWideTab;
+  }
+}
+
+function isWideTab(id: StageTabId): boolean {
+  return STAGE_TABS.some(tab => tab.id === id);
 }
 
 function markOf(state: string, isProblem: boolean): StageTabMark | undefined {

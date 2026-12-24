@@ -26,9 +26,17 @@
 
 .stage__rules { height: 100%; }
 
+/* Without room beside the tab they lie over all of it. */
+.stage__beside.is-full {
+  z-index: 1;
+  width: 100%;
+  background: var(--color-bg-dark);
+}
+
 .stage__panel {
   grid-area: 1 / 1;
   min-width: 0;
+  min-height: 0;
   /* Room for focus rings. */
   margin-inline: -4px;
   padding: .75rem 4px;
@@ -44,22 +52,23 @@
 
 .stage__panel.makes-room { margin-right: calc(var(--beside) + 1rem); }
 
-@media (max-width: 1099px) {
-  /* The page scrolls as a whole here, and a longer tab out of sight must not make it longer. */
-  .stage__panel {
-    overflow-y: visible;
-    /* Clear of the menu and the bar. */
-    --fight-top: calc(var(--nav-height) + 11.5rem);
-    --fight-overflow: visible;
-  }
-  .stage__panel.is-closed,
-  .stage__beside.is-closed { display: none; }
+/* On a phone the tabs and the panels are placed by the page's own grid, whose areas these are. */
+:host(.is-phone) app-stage-tabs { grid-area: tabs; }
+:host(.is-phone) .stage__panels { grid-area: content; }
 
-  /* The rules scroll inside, so they keep a height that fits below the bar. */
-  .stage__rules {
-    height: calc(100dvh - var(--nav-height) - 12.5rem);
-    min-height: 24rem;
-    /* Clear of the menu and the bar. */
-    scroll-margin: calc(var(--nav-height) + 11.5rem) 0 1rem;
-  }
+:host(.is-phone) .stage__panel {
+  margin: 0;
+  padding: .5rem var(--table-pad);
 }
+
+/* The rules take the whole screen above the bar. */
+:host(.is-phone.is-reading-rules) .stage__panels {
+  z-index: 30;
+  grid-row: 1 / content-end;
+  grid-column: 1 / -1;
+  background: var(--color-bg-dark);
+}
+
+:host(.is-phone) #stage-panel-rules { padding: 0; }
+:host(.is-phone) .stage__beside { padding-inline: var(--table-pad); }
+:host(.is-phone) .stage__rules { border: none; border-radius: 0; }

@@ -1,3 +1,4 @@
+import { BreakpointObserver } from '@angular/cdk/layout';
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { Location } from '@angular/common';
@@ -146,6 +147,13 @@ describe('Encounter builder navigation', () => {
     expect(nameBox().value).toBe('Beta');
     expect(notesBox()).toBeNull();
     expect(status()).toBe('Saved');
+  });
+
+  it('leaves the menu out on a phone', async () => {
+    vi.spyOn(TestBed.inject(BreakpointObserver), 'observe').mockReturnValue(of({ matches: true, breakpoints: {} }));
+    await go('/encounters/new');
+
+    expect(find('app-encounter-builder').classList).toContain('page-bare');
   });
 
   it('gives a blank form to a new encounter started from a saved one', async () => {

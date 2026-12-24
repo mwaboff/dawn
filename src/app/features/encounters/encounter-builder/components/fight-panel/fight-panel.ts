@@ -22,7 +22,6 @@ const ADDED_MS = 1200;
 })
 export class FightPanel {
   private readonly injector = inject(Injector);
-  private readonly host: HTMLElement = inject(ElementRef).nativeElement;
 
   readonly draft = input.required<EncounterDraft>();
   /** What the list would add next. */
@@ -33,6 +32,7 @@ export class FightPanel {
   readonly environmentsWanted = output<void>();
 
   private readonly title = viewChild.required<ElementRef<HTMLElement>>('title');
+  private readonly body = viewChild.required<ElementRef<HTMLElement>>('body');
   private readonly notesBox = viewChild<ElementRef<HTMLElement>>('notesBox');
   private readonly chooseButton = viewChild.required<ElementRef<HTMLElement>>('chooseButton');
 
@@ -58,10 +58,22 @@ export class FightPanel {
       this.addedId.set(added.adversary.id);
       clearTimeout(timeout);
       timeout = setTimeout(() => this.addedId.set(null), ADDED_MS);
-      afterNextRender(() => {
-        this.host.querySelector('.fight__row--added')?.scrollIntoView?.({ block: 'nearest' });
-      }, { injector: this.injector });
+      afterNextRender(() => this.showAdded(), { injector: this.injector });
     });
+  }
+
+  /**
+   * Scrolls the fight's own list and nothing else. `scrollIntoView` would move the page too, from under
+   * the finger on "Add", also for a fight that is out of sight.
+   */
+  private showAdded(): void {
+    const body = this.body().nativeElement;
+    const row = body.querySelector('.fight__row--added');
+    if (!row) return;
+    const view = body.getBoundingClientRect();
+    const added = row.getBoundingClientRect();
+    if (added.top < view.top) body.scrollTop -= view.top - added.top;
+    else if (added.bottom > view.bottom) body.scrollTop += Math.min(added.bottom - view.bottom, added.top - view.top);
   }
 
   focusTitle(): void {

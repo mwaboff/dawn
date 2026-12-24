@@ -4,7 +4,7 @@
   height: 100%;
 }
 
-.switcher__top { scroll-margin-top: calc(var(--fight-top, 0px) + 1rem); }
+.switcher__top { scroll-margin-top: 1rem; }
 
 .switcher__heading {
   min-width: 0;

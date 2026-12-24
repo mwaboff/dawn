@@ -99,6 +99,28 @@ describe('CountdownBar', () => {
     expect(add()).toBe('Add countdown');
   });
 
+  it('lists all of them on a phone, each with when it ticks and what happens at zero', async () => {
+    TestBed.inject(GmScreenContext).setCampaign({ id: 7, fear: 0 } as CampaignResponse);
+    fixture = TestBed.createComponent(CountdownBar);
+    fixture.componentRef.setInput('isList', true);
+    element = fixture.nativeElement;
+    document.body.append(element);
+    fixture.autoDetectChanges();
+    httpMock.expectOne(LIST_URL).flush([countdown(1, { note: 'The bridge falls.' }), countdown(2, { type: 'LONG_TERM' }), countdown(3)]);
+    await fixture.whenStable();
+    // As wide as one chip, where a row would leave two out.
+    resize(160);
+    await fixture.whenStable();
+
+    expect(names()).toEqual(['Countdown 1', 'Countdown 2', 'Countdown 3']);
+    expect(Array.from(element.querySelectorAll('.countdowns__about'), about => about.textContent)).toEqual([
+      'Tick down 1 on every action roll. At zero: The bridge falls.',
+      'Tick down 1 on a long rest.',
+      'Tick down 1 on every action roll.',
+    ]);
+    expect(button('Add countdown')).toBeTruthy();
+  });
+
   it('ticks with one click, and counts quick ones', async () => {
     await setUp(2);
     button('Tick Countdown 1 down by 1').click();

@@ -1,8 +1,11 @@
-import { Component, signal } from '@angular/core';
+import { Component, computed, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { EncounterRunResponse } from '../../../../shared/models/encounter-run-api.model';
+import { ScreenKind, ScreenLayout } from '../../../../shared/services/screen-layout.service';
+import { installResizeObserverStub } from '../../../../shared/testing/resize-observer.stub';
+import { CampaignCountdowns } from '../campaign-countdowns.service';
 import { LastFight } from '../../../../shared/services/last-fight.service';
 import { CampaignFights } from '../campaign-fights.service';
 import { GmNotes, NotesStatus } from '../gm-notes.service';
@@ -24,6 +27,8 @@ describe('TableStage', () => {
   const hasFailedMarks = signal(false);
   const notesStatus = signal<NotesStatus>('saved');
   const tooLongBy = signal(0);
+  const screen = signal<ScreenKind>('desktop');
+  const failures = signal(new Map<number, string>());
   const askedFor = signal<number | null>(null);
 
   const tabs = () => Array.from(element.querySelectorAll<HTMLElement>('[role="tab"]'));
@@ -48,11 +53,15 @@ describe('TableStage', () => {
     hasFailedMarks.set(false);
     notesStatus.set('saved');
     tooLongBy.set(0);
+    screen.set('desktop');
+    failures.set(new Map());
     askedFor.set(null);
     TestBed.configureTestingModule({
       imports: [TableStage],
       providers: [
         { provide: CampaignFights, useValue: { inProgress, hasFailedMarks } },
+        { provide: CampaignCountdowns, useValue: { failures } },
+        { provide: ScreenLayout, useValue: { isPhone: computed(() => screen() === 'phone') } },
         { provide: GmNotes, useValue: { status: notesStatus, tooLongBy } },
         { provide: GmScreenContext, useValue: { campaignId: signal(7) } },
         // The campaign that a fight was asked for on, if any.
@@ -83,6 +92,17 @@ describe('TableStage', () => {
     askedFor.set(7);
     render();
 
+    expect(panel().id).toBe('stage-panel-fight');
+  });
+
+  it('does the same on a phone, whose last tab was another', () => {
+    screen.set('phone');
+    render();
+    open(3);
+    askedFor.set(7);
+    render();
+
+    expect(selected()).toBe('Fight');
     expect(panel().id).toBe('stage-panel-fight');
   });
 
@@ -226,6 +246,137 @@ describe('TableStage', () => {
 
       expect(panels().every((each, index) => each === before[index])).toBe(true);
       expect(selected()).toBe('Fight');
+    });
+  });
+
+  describe('on a phone', () => {
+    beforeEach(() => {
+      screen.set('phone');
+      render();
+    });
+
+    it('has the party and the countdowns as tabs too, and no panel of its own for them', () => {
+      expect(labels()).toEqual(['Party', 'Rules', 'Notes', 'Countdowns', 'Fight']);
+      expect(selected()).toBe('Party');
+      expect(element.querySelector('[role="tabpanel"]:not(.is-closed)')).toBeNull();
+    });
+
+    it('says on the tab that a countdown is not saved', () => {
+      failures.set(new Map([[1, 'Not saved.']]));
+      fixture.detectChanges();
+
+      expect(labels()[3]).toBe('Countdowns, not saved');
+    });
+
+    it('shows the last tab of a larger screen when a tab of its own is left behind', () => {
+      open(4);
+      open(3);
+      screen.set('upright');
+      fixture.detectChanges();
+
+      expect(labels()).toEqual(['Notes', 'Rules', 'Fight']);
+      expect(selected()).toBe('Fight');
+    });
+
+    it('is back on a tab of its own when the window is a phone again', () => {
+      open(3);
+      screen.set('upright');
+      fixture.detectChanges();
+      expect(selected()).toBe('Notes');
+
+      screen.set('phone');
+      fixture.detectChanges();
+      expect(selected()).toBe('Countdowns');
+    });
+
+    it('stays on the tab that was opened while the window was larger', () => {
+      screen.set('upright');
+      fixture.detectChanges();
+      open(2);
+      screen.set('phone');
+      fixture.detectChanges();
+
+      expect(selected()).toBe('Fight, 1 in progress'.slice(0, 5));
+    });
+
+    it('moves the focus to the tab in sight when the one that had it is gone', async () => {
+      tabs()[0].focus();
+      screen.set('upright');
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(document.activeElement).toBe(tabs()[0]);
+      expect(document.activeElement?.textContent).toBe('Notes');
+    });
+
+    it('looks up a rule in the Rules tab, however wide it is held', () => {
+      vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(844);
+      render();
+      fixture.componentInstance.lookUp();
+      fixture.detectChanges();
+
+      expect(selected()).toBe('Rules');
+      expect(element.querySelector('.stage__beside')).toBeNull();
+    });
+  });
+
+  describe('when the room beside a tab goes, as when a tablet is turned', () => {
+    let width = 980;
+    let observers: ReturnType<typeof installResizeObserverStub>;
+    const aside = () => element.querySelector<HTMLElement>('.stage__beside')!;
+    const search = () => aside().querySelector<HTMLInputElement>('input[type="search"]')!;
+    const notesPanel = () => element.querySelector('#stage-panel-notes')!;
+    function turn(to: number): void {
+      width = to;
+      observers.triggerAll();
+      fixture.detectChanges();
+    }
+
+    beforeEach(() => {
+      width = 980;
+      observers = installResizeObserverStub();
+      vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(function (this: HTMLElement) {
+        return this.closest('.stage__beside') ? 440 : width;
+      });
+      render();
+    });
+
+    afterEach(() => observers.restore());
+
+    it('keeps rules that were not being used, out of sight', () => {
+      const before = aside();
+      turn(600);
+      expect(aside()).toBe(before);
+      expect(aside().hasAttribute('inert')).toBe(true);
+      expect(notesPanel().hasAttribute('inert')).toBe(false);
+
+      turn(980);
+      expect(aside().hasAttribute('inert')).toBe(false);
+    });
+
+    it('takes the fight out of reach under rules that lie over it', () => {
+      open(2);
+      press('/');
+      turn(600);
+
+      expect(aside().classList.contains('is-full')).toBe(true);
+      expect(element.querySelector('#stage-panel-fight')!.hasAttribute('inert')).toBe(true);
+    });
+
+    it('lays a search over the tab, with what was typed, until the GM closes it', () => {
+      search().value = 'cover';
+      search().dispatchEvent(new Event('input'));
+      turn(600);
+
+      expect(aside().hasAttribute('inert')).toBe(false);
+      expect(aside().classList.contains('is-full')).toBe(true);
+      expect(notesPanel().hasAttribute('inert')).toBe(true);
+      expect(search().value).toBe('cover');
+
+      aside().querySelector<HTMLButtonElement>('[aria-label="Close rules"]')!.click();
+      fixture.detectChanges();
+      expect(aside()).toBeNull();
+      expect(notesPanel().hasAttribute('inert')).toBe(false);
     });
   });
 

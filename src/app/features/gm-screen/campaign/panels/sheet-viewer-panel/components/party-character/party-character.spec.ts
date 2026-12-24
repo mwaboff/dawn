@@ -1,10 +1,8 @@
-import { BreakpointObserver } from '@angular/cdk/layout';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { provideRouter } from '@angular/router';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { of } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { DiceRollerService } from '../../../../../../../core/services/dice-roller.service';
@@ -14,6 +12,7 @@ import { CampaignLive } from '../../../../campaign-live.service';
 import { GmScreenContext } from '../../../../gm-screen-context.service';
 import { PartySheets } from '../../../../party-sheets.service';
 import { PartyCharacter } from './party-character';
+import { ScreenKind, ScreenLayout } from '../../../../../../../shared/services/screen-layout.service';
 
 const SHEET_URL = 'http://localhost:8080/api/dh/character-sheets/42';
 
@@ -35,7 +34,7 @@ describe('PartyCharacter', () => {
   let party: PartySheets;
   let context: GmScreenContext;
   let closed: number;
-  let coversAll: boolean;
+  let kind: ScreenKind;
 
   function open(first: object = sheet()): void {
     party.loadChanged();
@@ -55,12 +54,12 @@ describe('PartyCharacter', () => {
 
   beforeEach(() => {
     closed = 0;
-    coversAll = false;
+    kind = 'desktop';
     TestBed.configureTestingModule({
       providers: [
         provideHttpClient(), provideHttpClientTesting(), provideRouter([]), GmScreenContext, PartySheets,
         { provide: CampaignLive, useValue: { connection: signal('live'), lastChecked: () => Date.now() } },
-        { provide: BreakpointObserver, useValue: { observe: () => of({ matches: coversAll }), isMatched: () => coversAll } },
+        { provide: ScreenLayout, useValue: { kind: () => kind, isPhone: () => kind === 'phone' } },
       ],
     });
     httpMock = TestBed.inject(HttpTestingController);
@@ -98,11 +97,13 @@ describe('PartyCharacter', () => {
     expect(link.target).toBe('_blank');
   });
 
-  it.each([
-    ['one column, where it covers the screen', true],
-    ['two columns, beside the party', false],
-  ])('in %s holds the focus and closes the dice only if it covers them', (_, isNarrow) => {
-    coversAll = isNarrow;
+  it.each<[string, ScreenKind, boolean]>([
+    ['on a phone, where it covers the screen', 'phone', true],
+    ['on a tablet held upright, where it covers the screen', 'upright', true],
+    ['on a tablet on its side, beside the party', 'sideways', false],
+    ['on a desktop, beside the party', 'desktop', false],
+  ])('%s, holds the focus and closes the dice only if it covers them', (_, screen, coversAll) => {
+    kind = screen;
     const dice = TestBed.inject(DiceRollerService);
     dice.isOpen.set(true);
     open();

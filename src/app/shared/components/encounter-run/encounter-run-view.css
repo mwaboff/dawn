@@ -33,13 +33,6 @@
   .run-view__fight { grid-template: minmax(0, 1fr) / 390px minmax(0, 1fr); gap: 12px; }
   .run-view__fight:not(.is-reading) .run-view__stage { display: block; }
   .run-view__fight.is-reading .run-view__roster { display: flex; }
-
-  /* Where the page scrolls as a whole, the stat block stays in view beside a long roster. */
-  .run-view__stage {
-    position: sticky;
-    top: var(--fight-top, 0px);
-    max-height: calc(100dvh - var(--fight-top, var(--nav-height)) - 1rem);
-  }
 }
 @media (min-width: 1100px) {
   @container run-view (min-width: 780px) {

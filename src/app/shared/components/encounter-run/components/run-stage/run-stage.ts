@@ -38,7 +38,7 @@ export class RunStage {
       this.fight().openId();
       this.host.scrollTop = 0;
       afterNextRender(() => {
-        // The page scrolls instead on the GM screen of a phone.
+        // Where the page scrolls too, on a low window, the block may start above it.
         if (this.host.getBoundingClientRect().top < 0) this.host.scrollIntoView();
       }, { injector: this.injector });
     });

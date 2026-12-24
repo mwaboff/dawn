@@ -42,6 +42,7 @@
   .live-status__icon.is-checking { animation: none; opacity: .5; }
 }
 
-@media (max-width: 600px) {
-  :host { flex: 1 0 100%; flex-direction: row; gap: 1rem; align-items: center; }
+/* Taller for a finger, without taking more room. */
+@media (pointer: coarse) {
+  .live-status__check { margin-block: -10px; padding-block: 10px; }
 }

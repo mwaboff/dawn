@@ -1,5 +1,9 @@
 @if (loading()) {
-  <div class="loading">
+  <!-- Without the menu on a phone from the start, or it would show and then go. -->
+  <div class="loading" [class.page-fill]="isPhone()" [class.page-bare]="isPhone()">
+    @if (isPhone()) {
+      <a class="loading__back" [routerLink]="['/campaign', id()]" aria-label="Back to campaign">&lsaquo;</a>
+    }
     <div class="loading__line loading__line--title"></div>
     <div class="loading__line loading__line--body"></div>
   </div>
@@ -24,16 +28,31 @@
     <p class="error__text">Only game masters can view this campaign's GM screen.</p>
   </div>
 } @else {
-  <div class="table page-fill">
-    <app-table-top (lookUp)="stage.lookUp()" />
-    <app-table-stage #stage class="table__stage" [attr.inert]="openCharacter() ? '' : null" (lookingUp)="closeCharacter()" />
+  <!-- One set of parts for every size, so that nothing is built or loaded again when the size changes. -->
+  <div class="table page-fill" [class]="'is-' + layout()" [class.page-bare]="isPhone()">
+    <app-table-top #top [openTab]="stage.active()" [canReorder]="!stage.isReordering()" (lookUp)="stage.lookUp()" (reorder)="stage.reorder()" />
+    <app-table-stage #stage class="table__stage" [attr.inert]="openCharacter() ? '' : null" (lookingUp)="closeCharacter()" (reorderFinished)="top.focusReorder()" />
     @if (openCharacter(); as open) {
       @for (characterId of [open.id]; track characterId) {
         <app-party-character class="table__character" [characterId]="characterId" [origin]="open.origin" (closed)="openCharacter.set(null)" />
       }
     }
-    <aside class="table__party" aria-labelledby="party-title">
-      <h2 id="party-title" class="table__party-title" tabindex="-1">Party</h2>
+    <!-- A tab of its own on a phone, and always in view on anything larger. -->
+    @let isPartyClosed = isPhone() && stage.active() !== 'party';
+    <aside
+      class="table__party"
+      [class.is-closed]="isPartyClosed"
+      [attr.inert]="isPartyClosed ? '' : null"
+      [attr.id]="isPhone() ? 'stage-panel-party' : null"
+      [attr.role]="isPhone() ? 'tabpanel' : null"
+      [attr.aria-labelledby]="isPhone() ? 'stage-tab-party' : 'party-title'"
+    >
+      <div class="table__party-head">
+        <h2 id="party-title" class="table__party-title" tabindex="-1">Party</h2>
+        @if (isPhone() || layout() === 'upright') {
+          <app-live-status />
+        }
+      </div>
       <app-sheet-viewer-panel [openId]="openCharacter()?.id ?? null" (pressed)="onCharacterPressed($event)" />
       <app-pinned-rules (opened)="stage.openTopic($event)" />
     </aside>

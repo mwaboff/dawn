@@ -1,7 +1,8 @@
-import { ChangeDetectionStrategy, Component, ElementRef, Injector, computed, inject, signal, viewChild, viewChildren } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, Injector, computed, inject, input, signal, viewChild, viewChildren } from '@angular/core';
 
 import { Popover } from '../../../../shared/components/popover/popover';
 import { SaveProblem } from '../../../../shared/components/save-problem/save-problem';
+import { COUNTDOWN_TYPE_OPTIONS, CountdownResponse } from '../../../../shared/models/countdown-api.model';
 import { focusAfterRender } from '../../../../shared/utils/focus.utils';
 import { CampaignCountdowns } from '../campaign-countdowns.service';
 import { countFittingChips } from './chips-that-fit';
@@ -17,6 +18,8 @@ type CountdownWindow =
 /**
  * The campaign's countdowns as chips in one row: as many as fit, and "3 more" for the rest. Everything
  * but a tick happens in a small window beside the button that opened it.
+ *
+ * As a list, on a phone, all of them are there, each with when it ticks and what happens at zero.
  */
 @Component({
   selector: 'app-countdown-bar',
@@ -24,10 +27,13 @@ type CountdownWindow =
   styleUrl: './countdown-bar.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [CountdownChip, CountdownDetails, CountdownForm, Popover, SaveProblem],
+  host: { '[class.is-list]': 'isList()' },
 })
 export class CountdownBar {
   protected readonly tracker = inject(CampaignCountdowns);
   private readonly injector = inject(Injector);
+
+  readonly isList = input(false);
 
   private readonly chips = viewChildren('chip', { read: CountdownChip });
   private readonly chipElements = viewChildren<string, ElementRef<HTMLElement>>('chip', { read: ElementRef });
@@ -36,8 +42,9 @@ export class CountdownBar {
   private readonly popover = viewChild(Popover);
   private readonly form = viewChild(CountdownForm);
 
+  private readonly fittingCount = countFittingChips(this.chipElements, this.tracker.countdowns);
   /** Every countdown has a chip, and this many are on screen. */
-  readonly shownCount = countFittingChips(this.chipElements, this.tracker.countdowns);
+  readonly shownCount = computed(() => (this.isList() ? this.tracker.countdowns().length : this.fittingCount()));
   readonly hidden = computed(() => this.tracker.countdowns().slice(this.shownCount()));
   readonly hasHiddenFailure = computed(() => this.hidden().some(({ id }) => this.tracker.failures().has(id)));
 
@@ -82,6 +89,12 @@ export class CountdownBar {
 
   /** Lets a screen reader hear the result of a tick. Reaching zero has a message of its own. */
   readonly announcement = signal('');
+
+  /** When it ticks and what happens at zero. */
+  protected about({ type, note }: CountdownResponse): string {
+    const trigger = COUNTDOWN_TYPE_OPTIONS.find(({ value }) => value === type)?.trigger;
+    return note ? `${trigger} At zero: ${note}` : `${trigger}`;
+  }
 
   /** Puts the keyboard at a countdown, or at the nearest thing to it when it has no chip. */
   focusCountdown(id: number): void {

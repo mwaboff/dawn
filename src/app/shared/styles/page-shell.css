@@ -161,3 +161,11 @@ html:has(.card-edit-toolbar) {
   min-height: 30rem;
 }
 body:has(.page-fill) app-footer { display: none; }
+
+/* A page that takes the whole window on a phone, without the menu, such as the GM screen. Only the bar goes:
+   what else the menu shows, the question and the line about signing out, stays. */
+body:has(.page-bare) app-navbar { --nav-height: 0px; }
+body:has(.page-bare) app-navbar .nav { display: none; }
+body:has(.page-bare) app-root { min-height: 100dvh; }
+body:has(.page-bare) .page-content { padding-top: 0; }
+.page-fill.page-bare { height: 100dvh; }

@@ -1,15 +1,13 @@
 :host {
   /* The bar on top of it, on a small screen. */
-  --stage-top: calc(var(--fight-top, 0px) + 57px);
+  --stage-top: 57px;
   display: block;
   min-width: 0;
   min-height: 0;
   border: 1px solid var(--run-rule);
   border-radius: 8px;
   background: color-mix(in srgb, var(--color-bg-darker) 60%, transparent);
-  /* A host that scrolls as a page keeps the bar in view, so this must not scroll as well. */
-  overflow-y: var(--fight-overflow, auto);
-  scroll-margin-top: var(--fight-top, 0px);
+  overflow-y: auto;
   scrollbar-width: thin;
   scrollbar-color: var(--color-accent-a30) transparent;
 }
@@ -17,7 +15,7 @@
 /* Only for a screen that shows either the roster or the stat block. */
 .stage__steps {
   position: sticky;
-  top: var(--fight-top, 0px);
+  top: 0;
   z-index: 2;
   display: flex;
   gap: 6px;

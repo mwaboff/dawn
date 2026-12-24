@@ -121,25 +121,23 @@
 
 app-party-member-detail { max-width: 48rem; }
 
-/* One column: the whole screen, above the menu. */
-@media (max-width: 1099px) {
-  :host {
-    position: fixed;
-    inset: 0;
-    z-index: 1150;
-    margin: 0;
-    padding: 0;
-  }
-
-  .character {
-    border: none;
-    border-radius: 0;
-  }
-
-  /* A name too long to stand beside the buttons takes their line too, and they go under it. */
-  .character__head { flex-wrap: wrap; row-gap: .25rem; }
-  .character__identity { flex: 1 1 auto; }
-  .character__name { overflow-wrap: anywhere; white-space: normal; }
-  .character__note { order: 1; flex: 1 0 100%; }
-  .character__actions { margin-left: auto; }
+/* No party beside it: the whole screen, above the menu. */
+:host(.covers-all) {
+  position: fixed;
+  inset: 0;
+  z-index: 1150;
+  margin: 0;
+  padding: 0;
 }
+
+:host(.covers-all) .character {
+  border: none;
+  border-radius: 0;
+}
+
+/* A name too long to stand beside the buttons takes their line too, and they go under it. */
+:host(.covers-all) .character__head { flex-wrap: wrap; row-gap: .25rem; }
+:host(.covers-all) .character__identity { flex: 1 1 auto; }
+:host(.covers-all) .character__name { overflow-wrap: anywhere; white-space: normal; }
+:host(.covers-all) .character__note { order: 1; flex: 1 0 100%; }
+:host(.covers-all) .character__actions { margin-left: auto; }
