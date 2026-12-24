@@ -34,9 +34,9 @@ export class FightLauncher {
     ).subscribe(({ run, onGmScreen, replaceUrl }) => this.show(run, onGmScreen, replaceUrl));
   }
 
-  start(encounterId: number, campaignId: number | undefined): Observable<EncounterRunResponse> {
+  start(encounterId: number, campaignId: number | undefined, editedAt: string | undefined): Observable<EncounterRunResponse> {
     // The server lets only a game master start a fight in a campaign, so there is nothing to ask.
-    return this.starter.start(encounterId, campaignId).pipe(tap(run => this.show(run, !!run.campaignId)));
+    return this.starter.start(encounterId, campaignId, editedAt).pipe(tap(run => this.show(run, !!run.campaignId)));
   }
 
   /**

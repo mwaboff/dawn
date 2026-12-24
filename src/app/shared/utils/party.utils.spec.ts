@@ -1,4 +1,4 @@
-import { CampaignResponse } from '../../../shared/models/campaign-api.model';
+import { CampaignResponse } from '../models/campaign-api.model';
 import { partyOf } from './party.utils';
 
 const campaign = (...levels: number[]) =>

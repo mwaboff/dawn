@@ -14,9 +14,9 @@
   } @else if (run()) {
     <p class="sr-only" aria-live="polite">{{ shown.announcement() }}</p>
 
-    <div class="run-view__fight" [class.is-reading]="isReading()">
+    <div class="run-view__fight" [class.is-reading]="isReading() && shown.openId() !== undefined">
       <app-run-roster class="run-view__roster" [fight]="shown" (opened)="onOpened($event)">
-        <app-run-foot [fight]="fight()" [mayEnd]="mayEnd" (otherFightOpened)="otherFightOpened.emit($event)" />
+        <app-run-foot [fight]="fight()" [mayEnd]="mayEnd" [isAdding]="addOrigin() !== null" (addPressed)="onAddPressed($event)" (otherFightOpened)="otherFightOpened.emit($event)" />
       </app-run-roster>
       @if (shown.openId() !== undefined) {
         <app-run-stage class="run-view__stage" [fight]="shown" (closed)="backToRoster()" />
@@ -26,6 +26,9 @@
 
   <!-- Last, and kept in view, so that nothing the GM is clicking on moves when one appears. -->
   <div #messages class="run-view__messages">
+    @if (!addOrigin()) {
+      <app-run-roster-problems [fight]="fight()" />
+    }
     @if (fight().notice(); as notice) {
       <app-save-problem [message]="notice.text">
         @for (unsaved of notice.unsavedNotes; track $index) {
@@ -59,6 +62,10 @@
     }
   </div>
 </div>
+
+@if (addOrigin(); as origin) {
+  <app-run-add [fight]="fight()" [shown]="shown" [origin]="origin" (closed)="closeAdd($event)" />
+}
 
 <!-- Outside the size container, which in some browsers would hold a fixed dialog inside the fight. -->
 @if (question(); as question) {

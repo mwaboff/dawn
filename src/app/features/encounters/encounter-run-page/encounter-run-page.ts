@@ -120,7 +120,7 @@ export class EncounterRunPage implements HoldsChanges {
     this.starting.set(true);
     this.startFailed.set(false);
 
-    this.starter.start(encounter.id, undefined)
+    this.starter.start(encounter.id, undefined, encounter.lastModifiedAt)
       .pipe(finalize(() => this.starting.set(false)), takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: async run => {

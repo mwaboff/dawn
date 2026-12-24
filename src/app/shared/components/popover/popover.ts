@@ -19,7 +19,8 @@ let nextTitleId = 0;
  *   <app-popover title="Third Toll" [origin]="opener" (closed)="open.set(false)">…</app-popover>
  * }
  *
- * Opening it moves the focus to its first control, or to the one marked `cdkFocusInitial`. Closing it
+ * Opening it moves the focus to its first control, or to the one marked `cdkFocusInitial`, or with `startAtTitle`
+ * to the title. Closing it
  * gives the focus back to its button, unless the user has gone on to something else. For another button,
  * build it anew (`@for` with `track`), so that nothing of the last one stays in it.
  */
@@ -36,11 +37,15 @@ export class Popover {
   readonly origin = input.required<HTMLElement>();
   /** For a list with buttons in its rows. */
   readonly wide = input(false);
+  /** As high as there is room for, the whole screen on phones. The content gets that height and scrolls itself. */
+  readonly tall = input(false);
+  /** Focus the title first, where focusing the first field would bring up a keyboard over the content. */
+  readonly startAtTitle = input(false);
   /** Turn off while it holds a form, so that a click beside it doesn't drop what was typed. */
   readonly closeOnOutsideClick = input(true);
 
-  /** The user wants it gone: Escape, "Close" or a click elsewhere. */
-  readonly closed = output<void>();
+  /** The user wants it gone: Escape, "Close" or a click elsewhere, which comes with what was clicked. */
+  readonly closed = output<EventTarget | void>();
 
   protected readonly titleId = `popover-title-${nextTitleId++}`;
   protected readonly positions: ConnectedPosition[] = (['start', 'end'] as const).flatMap(side => [
@@ -99,6 +104,6 @@ export class Popover {
   /** The button itself is left to the host, which would otherwise open again what was just closed. */
   protected onOutsideClick(event: MouseEvent): void {
     const isOnOrigin = event.target instanceof Node && this.origin().contains(event.target);
-    if (this.closeOnOutsideClick() && !isOnOrigin) this.closed.emit();
+    if (this.closeOnOutsideClick() && !isOnOrigin) this.closed.emit(event.target ?? undefined);
   }
 }

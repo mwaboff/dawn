@@ -5,7 +5,7 @@ import { CampaignResponse } from '../../../../../shared/models/campaign-api.mode
 import { EncounterResponse } from '../../../../../shared/models/encounter-api.model';
 import { EncounterCampaigns } from '../../encounter-campaigns.service';
 import { EncounterDraft } from '../../encounter-draft';
-import { partyOf } from '../../party.utils';
+import { partyOf } from '../../../../../shared/utils/party.utils';
 import { CampaignLine } from './campaign-line';
 
 const campaign = (id: number, levels: number[]) =>

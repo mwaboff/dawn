@@ -99,9 +99,6 @@ describe('EncounterSwitcher', () => {
     await settle();
   };
   const problems = () => document.querySelector('.list__problems')!.textContent!.trim();
-  /** The encounter as the server has it, which is asked for after a start. */
-  const answerEncounter = (id: number, overrides: Partial<EncounterResponse> = {}) =>
-    answer(`${API}/encounters/${id}`, encounter(id, 'Weir', overrides));
   /** Marks 3 HP on the first adversary. The caller answers. */
   const mark = async (runId: number) => {
     page().querySelectorAll<HTMLButtonElement>('app-run-roster .resource-box')[2].click();
@@ -412,7 +409,6 @@ describe('EncounterSwitcher', () => {
       await press('Weir', 'Start');
       await pressIn('.dialog-btn--confirm');
       await answer(`${API}/encounters/50/runs`, run(5, 'Weir'));
-      await answerEncounter(50);
       await answer(`${RUNS}/5`, run(5, 'Weir'));
       await openList([run(5, 'Weir'), MILL]);
       expect(row('Mill cellar').textContent).not.toContain('not saved');
@@ -436,7 +432,6 @@ describe('EncounterSwitcher', () => {
       const start = http.expectOne(`${API}/encounters/40/runs`);
       expect(start.request.body).toEqual({});
       start.flush(run(7, 'Crows'));
-      await answerEncounter(40);
       await settle();
       await answer(`${RUNS}/7`, run(7, 'Crows'));
 
@@ -509,7 +504,6 @@ describe('EncounterSwitcher', () => {
       await openList();
       await press('Weir', 'Start');
       await answer(`${API}/encounters/50/runs`, started);
-      await answerEncounter(50);
       await answer(`${RUNS}/5`, started);
 
       expect(page().textContent!.includes('This fight was already in progress, so its marks are still here.')).toBe(says);
@@ -517,10 +511,11 @@ describe('EncounterSwitcher', () => {
 
     it('says that a fight that was going already lacks the latest changes', async () => {
       await setUp();
-      await openList();
+      nameButton().click();
+      await settle();
+      await loadLists(undefined, [encounter(50, 'Weir', { lastModifiedAt: '2026-01-03' })]);
       await press('Weir', 'Start');
       await answer(`${API}/encounters/50/runs`, run(5, 'Weir'));
-      await answerEncounter(50, { lastModifiedAt: '2026-01-03' });
       await answer(`${RUNS}/5`, run(5, 'Weir'));
 
       expect(page().textContent).toContain("This fight was already in progress. It doesn't have your latest changes.");

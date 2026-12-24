@@ -9,7 +9,7 @@ import { AuthService } from '../../../core/services/auth.service';
 import { AdversaryService } from '../../services/adversary.service';
 import { focusAfterRender } from '../../utils/focus.utils';
 import { SaveProblem } from '../save-problem/save-problem';
-import { BestiaryFilters, BestiaryPick, BestiarySort, NO_FILTERS, PointsLeftWith } from './bestiary.model';
+import { AddProgress, BestiaryFilters, BestiaryPick, BestiarySort, NO_FILTERS, PointsLeftWith } from './bestiary.model';
 import { describeFilters, filterEntries, sortEntries, toBestiaryEntries } from './bestiary.utils';
 import { BestiaryFilterBar } from './components/bestiary-filter-bar/bestiary-filter-bar';
 import { BestiaryList } from './components/bestiary-list/bestiary-list';
@@ -44,6 +44,8 @@ export class Bestiary {
   readonly pointsLeftWith = input<PointsLeftWith>();
   /** The list shows this tier from when it is known, until the GM chooses tiers. */
   readonly startTier = input<number>();
+  /** By adversary id, for a host where adding takes a moment and can fail. Leave it out where it happens at once. */
+  readonly addProgress = input<ReadonlyMap<number, AddProgress>>();
 
   readonly picked = output<BestiaryPick>();
   /** What "Add" would add in the row that is pointed at or has focus; null when there is none. */
@@ -175,7 +177,8 @@ export class Bestiary {
 
   /** Only once the fight holds it, because adding can fail. */
   private showAdded(id: number, message: string): void {
-    this.adding.delete(id);
+    // With more on the way, the next one is reported too.
+    if (!this.addProgress()?.get(id)?.onTheWay) this.adding.delete(id);
     this.announcer.announce(message);
     this.justAddedId.set(id);
     clearTimeout(this.addedTimeout);

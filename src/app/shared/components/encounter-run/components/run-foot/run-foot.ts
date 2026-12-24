@@ -26,6 +26,11 @@ export class RunFoot {
   /** Asks the GM if something could not be saved. */
   readonly mayEnd = input.required<() => boolean | Promise<boolean>>();
 
+  /** Whether the window that "Add adversary" opens is there. */
+  readonly isAdding = input(false);
+
+  /** With the button that was pressed. */
+  readonly addPressed = output<HTMLElement>();
   /** The GM wants the other fight of this encounter, the one that keeps this one from being reopened. */
   readonly otherFightOpened = output<EncounterRunResponse>();
 
@@ -38,6 +43,7 @@ export class RunFoot {
   readonly announcement = signal('');
 
   private readonly action = viewChild<ElementRef<HTMLElement>>('action');
+  private readonly addButton = viewChild<ElementRef<HTMLElement>>('add');
 
   constructor() {
     let wasUnconfirmed = false;
@@ -60,6 +66,10 @@ export class RunFoot {
       this.error.set(isExplained ? error.message : "Couldn't reopen the fight.");
       this.otherFight.set(isExplained ? error.otherFight ?? null : null);
     });
+  }
+
+  focusAdd(): void {
+    this.addButton()?.nativeElement.focus();
   }
 
   /** The host has asked the GM. */

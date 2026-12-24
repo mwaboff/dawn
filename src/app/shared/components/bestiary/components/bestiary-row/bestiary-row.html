@@ -17,6 +17,17 @@
       @if (inFight()) {
         <span class="row__in-fight">{{ inFight() }} in fight</span>
       }
+      @if (progress(); as progress) {
+        @if (progress.onTheWay) {
+          <span class="row__on-the-way">{{ progress.onTheWay }} on the way</span>
+        }
+        @if (progress.failed) {
+          <span class="row__problem">{{ progress.failed }} not added</span>
+        }
+        @if (progress.unknown) {
+          <span class="row__problem">{{ progress.unknown }} not confirmed</span>
+        }
+      }
       @if (entry().foundIn; as foundIn) {
         <span class="row__found-in"><span class="sr-only">Found in </span>{{ foundIn }}</span>
       }
@@ -38,6 +49,7 @@
     [class.row__add--added]="justAdded()"
     [tabindex]="tabbable() ? 0 : -1"
     [attr.aria-label]="addLabel() + ' ' + adversary().name + ', ' + cost().label"
+    (keydown)="onKeydown($event)"
     (click)="added.emit()"
   >
     @if (justAdded()) {

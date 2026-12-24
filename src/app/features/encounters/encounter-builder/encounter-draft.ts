@@ -12,10 +12,9 @@ import {
   addCopies, changeCopy, firstBelow, removeCopies, removeCopy, stepDown, stepUp, toFightRows, undoRemovals,
 } from './fight-roster.utils';
 import { FightCopy } from './fight.model';
-import { MAX_PARTY_SIZE, Party } from './party.utils';
+import { DEFAULT_PARTY_SIZE, MAX_PARTY_SIZE, Party } from '../../../shared/utils/party.utils';
 import { SavedEncounter, SentDraft, onlyChangedCampaign, savedFrom } from './sent-draft';
 
-const DEFAULT_PARTY_SIZE = 4;
 const NEW_ENCOUNTER_NAME = 'New encounter';
 
 export type Difficulty = 'easier' | 'normal' | 'harder';
@@ -59,6 +58,7 @@ export class EncounterDraft {
   private readonly saved = signal<SavedEncounter>({ text: this.text(), name: '', budgetInputs: '' });
   readonly hasUnsavedChanges = computed(() => this.text() !== this.saved().text);
   readonly lacksPartySize = computed(() => !!this.saved().lacksPartySize);
+  readonly editedAt = computed(() => this.saved().editedAt);
   /** Who earns the point for a lower tier, if the tier is known. */
   readonly lowerTierName = computed(() => {
     const tier = this.tier();

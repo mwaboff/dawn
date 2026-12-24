@@ -535,14 +535,14 @@ describe('EncounterRunView', () => {
     it('should ask before the fight is ended, and not end it when the GM stays', async () => {
       failMark();
 
-      press('app-run-foot button');
+      press('app-run-foot .foot__end');
       await fixture.whenStable();
       press('.dialog-btn--cancel');
       await new Promise(resolve => setTimeout(resolve));
       fixture.detectChanges();
 
       httpTesting.expectNone(`${runsBaseUrl}/5/complete`);
-      expect(fixture.nativeElement.querySelector('app-run-foot button').disabled).toBe(false);
+      expect(fixture.nativeElement.querySelector('app-run-foot .foot__end').disabled).toBe(false);
     });
 
     it('should not end the fight when the GM has left before a mark turns out to have failed', async () => {
@@ -550,7 +550,7 @@ describe('EncounterRunView', () => {
       flushRun();
       circles('Marsh Warden HP')[1].click();
       const mark = save();
-      press('app-run-foot button');
+      press('app-run-foot .foot__end');
       const fight = fixture.componentInstance.fight();
       fixture.destroy();
 
@@ -582,7 +582,7 @@ describe('EncounterRunView', () => {
 
     it('should not say that when the GM chose to stay', async () => {
       failMark();
-      press('app-run-foot button');
+      press('app-run-foot .foot__end');
       await fixture.whenStable();
       press('.dialog-btn--cancel');
       await new Promise(resolve => setTimeout(resolve));

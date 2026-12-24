@@ -21,6 +21,8 @@ export interface SavedEncounter extends SavedPoints {
   campaignId?: number;
   /** An encounter can be saved without a party size. The screen then works with the default. */
   lacksPartySize?: boolean;
+  /** When the server last saw it edited. */
+  editedAt?: string;
 }
 
 /** The server refuses a campaign the user no longer runs, so it is only sent when it changed. */
@@ -40,6 +42,7 @@ export function savedFrom(sent: SentDraft, response: EncounterResponse): SavedEn
     name: sent.payload.name,
     campaignId: response.campaignId ?? undefined,
     lacksPartySize: response.partySize == null,
+    editedAt: response.lastModifiedAt,
     budgetInputs: sent.budgetInputs,
     // Without a party size the server has worked with none, and the numbers are for another fight.
     budget: response.partySize == null ? undefined : toSavedBudget(response),

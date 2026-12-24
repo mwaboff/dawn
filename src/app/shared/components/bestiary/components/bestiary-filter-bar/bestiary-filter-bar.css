@@ -48,8 +48,9 @@
 .filters__types { display: contents; }
 .filters__types .filters__title { display: none; }
 
-/* On a phone each row scrolls sideways, so that the filters take two lines and the list gets the room. */
-@media (max-width: 767px) {
+/* On a phone, also one held sideways, each row scrolls sideways, so that the filters take two lines and the
+   list gets the room. */
+@media (max-width: 767px), (max-height: 500px) and (pointer: coarse) {
   .filters__line,
   .filters__types { display: flex; flex-basis: 100%; flex-wrap: nowrap; gap: var(--space-3); min-width: 0; padding: 3px; margin: -3px; overflow-x: auto; scrollbar-width: none; }
   .filters__line > *, .filters__line .filters__group { flex: none; flex-wrap: nowrap; }

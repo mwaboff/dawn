@@ -98,9 +98,9 @@ describe('FightLauncher', () => {
   it('starts a fight and then opens it, without asking about the campaign', () => {
     start.mockReturnValue(of(inCampaign));
 
-    launcher.start(3, 7).subscribe();
+    launcher.start(3, 7, '2026-01-01').subscribe();
 
-    expect(start).toHaveBeenCalledWith(3, 7);
+    expect(start).toHaveBeenCalledWith(3, 7, '2026-01-01');
     expect(navigate).toHaveBeenCalledWith(['/campaign', 7, 'gm-screen'], { replaceUrl: false });
     expect(campaign).not.toHaveBeenCalled();
   });

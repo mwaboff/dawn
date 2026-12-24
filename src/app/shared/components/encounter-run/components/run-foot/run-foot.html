@@ -21,6 +21,9 @@
       {{ underway === 'reopening' ? 'Reopening…' : 'Reopen' }}
     </button>
   } @else {
+    <button #add type="button" class="btn btn--secondary btn--sm foot__action no-print" aria-haspopup="dialog" [attr.aria-expanded]="isAdding()" [disabled]="underway !== null" (click)="addPressed.emit(add)">
+      Add adversary
+    </button>
     <button #action type="button" class="btn btn--secondary btn--sm foot__action foot__end no-print" [disabled]="underway !== null" (click)="onEnd()">
       {{ underway === 'ending' ? 'Ending…' : 'End fight' }}
     </button>

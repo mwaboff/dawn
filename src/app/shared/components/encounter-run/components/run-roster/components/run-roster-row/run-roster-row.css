@@ -12,10 +12,10 @@
 .row:hover { background: color-mix(in srgb, var(--color-accent) 5%, transparent); }
 .row.is-open { background: color-mix(in srgb, var(--color-accent) 10%, transparent); box-shadow: inset 3px 0 var(--color-accent); }
 
-/* What a mark can bring up beside the name has its room from the start, or lies over it. No row may move
-   under the next click. */
+/* What a mark can bring up beside the name has its room from the start, also "Not saved", which is the widest.
+   No row may move under the next click. */
 .row__top {
-  --status-width: 92px;
+  --status-width: 132px;
   grid-area: 1 / 2;
   position: relative;
   display: flex;
@@ -35,7 +35,7 @@
   font-family: var(--font-display);
   font-size: .9375rem;
   font-weight: 600;
-  line-height: 1.3;
+  line-height: 1.2;
   text-align: left;
   overflow-wrap: anywhere;
   color: var(--color-parchment);
@@ -57,9 +57,8 @@
 .row__hp { --mark-size: 27px; --mark-gap: 13px; --mark-line-gap: 13px; grid-area: 2 / 2; padding: 6px; }
 .row__stress-label { grid-area: 3 / 1; }
 .row__stress { --mark-size: 22px; --mark-gap: 18px; --mark-line-gap: 18px; grid-area: 3 / 2; padding: 9px; }
-.row__left { grid-area: 1 / 2; justify-self: end; font-size: .875rem; }
-/* "Defeated" stands there. */
-.row.is-defeated .row__left { visibility: hidden; }
+/* Under the thresholds, clear of what stands beside the name. */
+.row__left { grid-area: 3 / 1; font-size: .875rem; }
 
 .row__state { font-size: .8125rem; line-height: 17px; text-align: right; color: var(--color-parchment); }
 .row__state.is-acted { color: var(--color-accent-bright); }
@@ -69,13 +68,17 @@
 .row.is-defeated .row__name { text-decoration: line-through; text-decoration-thickness: 1px; }
 .row.is-defeated :is(.row__hp, .row__stress) { opacity: .55; }
 
+/* The message over its button, so that the name stays readable beside them. */
 .row__problem {
   --control-min-h: 1.75rem;
   --space-2: 0;
+  --text-sm: .8125rem;
   z-index: 1;
+  flex-direction: column;
   flex-wrap: nowrap;
-  gap: .5rem;
-  padding: 0 0 0 .5rem;
+  align-items: flex-end;
+  gap: 0;
+  padding: 0;
   border: none;
   white-space: nowrap;
 }
@@ -85,13 +88,12 @@
   .row__stress { --mark-size: 15px; --mark-gap: 10px; --mark-line-gap: 15px; padding: 7.5px 5px; }
   .row__top { --status-width: 110px; }
   .row__condition { font-size: .8125rem; line-height: 18px; }
-  .row__problem { --control-min-h: 1.5rem; }
-  .row.is-defeated .row__left { visibility: visible; }
+  .row__problem { --control-min-h: 1.5rem; --text-sm: inherit; flex-direction: row; align-items: center; gap: .5rem; padding-left: .5rem; }
 
   /* The columns have heads there. */
   @container run-view (min-width: 520px) {
     .row__label { display: none; }
-    .row__left { justify-self: start; padding-left: 5px; }
+    .row__left { padding-left: 5px; }
   }
 
   /* Under the name, one line of numbers and marks. */

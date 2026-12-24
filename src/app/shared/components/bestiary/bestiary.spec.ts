@@ -8,7 +8,7 @@ import { AuthService } from '../../../core/services/auth.service';
 import { AdversaryService } from '../../services/adversary.service';
 import { AdversaryData } from '../adversary-card/adversary-card.model';
 import { Bestiary } from './bestiary';
-import { BestiaryPick } from './bestiary.model';
+import { AddProgress, BestiaryPick } from './bestiary.model';
 
 const ADVERSARIES: AdversaryData[] = [
   { id: 1, name: 'Dire Wolf', tier: 1, adversaryType: 'SKULK', difficulty: 12, hitPointMax: 4, stressMax: 3, majorThreshold: 5, severeThreshold: 9, attackModifier: 2, attackRange: 'MELEE', damage: { notation: '1d6+2 phy', damageType: 'PHYSICAL' }, description: 'A very big wolf.' },
@@ -18,11 +18,13 @@ const ADVERSARIES: AdversaryData[] = [
 
 @Component({
   imports: [Bestiary],
-  template: `<app-bestiary [partySize]="4" [startTier]="startTier()" [inFight]="inFight()" [pointsLeftWith]="pointsLeftWith()" (picked)="onPicked($event)" (previewed)="preview = $event" />`,
+  template: `<app-bestiary [partySize]="4" [startTier]="startTier()" [inFight]="inFight()" [addProgress]="addProgress()" [pointsLeftWith]="pointsLeftWith()" (picked)="onPicked($event)" (previewed)="preview = $event" />`,
 })
 class TestHost {
   readonly picks = signal<BestiaryPick[]>([]);
   readonly startTier = signal<number | undefined>(undefined);
+  /** Only a host that has to ask a server gives any. */
+  readonly addProgress = signal<ReadonlyMap<number, AddProgress> | undefined>(undefined);
   readonly budget = signal<number | undefined>(undefined);
   /** False stands for a fight that never took the adversary. */
   accepts = true;
@@ -201,6 +203,33 @@ describe('Bestiary', () => {
 
   describe('adding', () => {
     beforeEach(() => create());
+
+    it('says how many are on their way, were not added or are not known, where that takes a request', async () => {
+      host.addProgress.set(new Map([[3, { onTheWay: 8, failed: 4, unknown: 0 }], [1, { onTheWay: 0, failed: 0, unknown: 1 }]]));
+      await settle();
+
+      expect(row('Bandit').textContent).toContain('8 on the way');
+      expect(row('Bandit').textContent).toContain('4 not added');
+      expect(row('Bandit').textContent).not.toContain('not confirmed');
+      expect(row('Dire Wolf').textContent).toContain('1 not confirmed');
+    });
+
+    it('takes every press but not a held Enter there', async () => {
+      const held = () => new KeyboardEvent('keydown', { key: 'Enter', repeat: true, bubbles: true, cancelable: true });
+      const inBuilder = held();
+      addOf('Bandit').dispatchEvent(inBuilder);
+      expect(inBuilder.defaultPrevented).toBe(false);
+
+      host.addProgress.set(new Map());
+      await settle();
+      const inFight = held();
+      addOf('Bandit').dispatchEvent(inFight);
+      expect(inFight.defaultPrevented).toBe(true);
+
+      await click(addOf('Bandit'));
+      await click(addOf('Bandit'));
+      expect(host.picks()).toHaveLength(2);
+    });
 
     it('passes on the adversary, how many and what they cost', async () => {
       await click(addOf('Bandit'));

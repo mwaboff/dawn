@@ -12,6 +12,14 @@ export interface BestiaryPick {
   points: number;
 }
 
+/** How many of one adversary are not in the fight yet, in a host that has to ask a server. */
+export interface AddProgress {
+  readonly onTheWay: number;
+  readonly failed: number;
+  /** Nobody knows whether these arrived. */
+  readonly unknown: number;
+}
+
 export interface BestiaryEntry extends BestiaryPick {
   type: AdversaryTypeKey;
   fields: readonly SearchField[];

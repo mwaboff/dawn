@@ -285,7 +285,7 @@ describe('Encounters', () => {
     button().click();
     fixture.detectChanges();
 
-    expect(start.mock.calls).toEqual([[3, 7]]);
+    expect(start.mock.calls).toEqual([[3, 7, '2026-01-01T00:00:00']]);
     expect(button().textContent!.trim()).toBe('Starting…');
   });
 

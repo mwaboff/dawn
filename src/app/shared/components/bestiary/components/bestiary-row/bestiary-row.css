@@ -61,6 +61,9 @@
 }
 @media (pointer: coarse) { .row__add { min-height: 2.75rem; } }
 .row__add--added { background: var(--color-accent); color: var(--color-bg-dark); }
+.row__on-the-way,
+.row__problem { white-space: nowrap; margin-left: var(--space-3); font-weight: 600; }
+.row__problem { color: var(--color-error-text-on-dark); }
 
 .row__block { max-width: var(--card-wide-max); padding: var(--space-1) 0 var(--space-6); }
 

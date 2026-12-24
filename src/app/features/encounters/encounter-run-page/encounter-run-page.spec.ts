@@ -87,7 +87,6 @@ describe('EncounterRunPage', () => {
       const start = http.expectOne(`${encounterUrl}/runs`);
       expect(start.request.body).toEqual({});
       start.flush(buildRun());
-      http.expectOne(encounterUrl).flush(ENCOUNTER);
       await settle();
 
       expect(TestBed.inject(Router).url).toBe('/encounters/1/run?fight=42');
@@ -137,7 +136,6 @@ describe('EncounterRunPage', () => {
       await answer(encounterUrl, ENCOUNTER);
       button('Start fight')!.click();
       await answer(`${encounterUrl}/runs`, buildRun({ adversaries: [marked] }));
-      await answer(encounterUrl, ENCOUNTER);
       await answer(`${api}/encounter-runs/42`, buildRun({ adversaries: [marked] }));
 
       expect(element().textContent).toContain('This fight was already in progress');

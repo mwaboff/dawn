@@ -21,8 +21,16 @@
 }
 
 .popover--wide { width: 38.75rem; }
+.popover--tall { height: min(46rem, calc(100dvh - 16px)); max-height: min(46rem, calc(100dvh - 16px)); }
+.popover--tall .popover__body { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
 
-.popover:focus { outline: none; }
+/* A phone held sideways. What stands above a list would leave it no room, so the content scrolls as a whole. */
+@media (max-height: 500px) {
+  .popover--tall .popover__body { overflow-y: auto; }
+}
+
+.popover:focus,
+.popover__title:focus { outline: none; }
 
 .popover__title {
   margin: 0;
@@ -79,4 +87,6 @@
     border-radius: 12px 12px 0 0;
     box-shadow: none;
   }
+
+  .popover--tall { inset: 0; height: auto; max-height: none; border: 0; border-radius: 0; }
 }

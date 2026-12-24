@@ -268,6 +268,8 @@ describe('EncounterRunService', () => {
     { name: 'end the GM turn', call: () => service.endGmTurn(1), method: 'POST', path: '/1/end-gm-turn', body: {} },
     { name: 'add a condition by name', call: () => service.addCondition(1, 9, 'Soaked'), method: 'POST', path: '/1/adversaries/9/conditions', body: { name: 'Soaked' } },
     { name: 'remove a condition by its id', call: () => service.removeCondition(1, 9, 4), method: 'DELETE', path: '/1/adversaries/9/conditions/4', body: null },
+    { name: 'add adversaries', call: () => service.addAdversary(1, { adversaryId: 4, count: 3 }), method: 'POST', path: '/1/adversaries', body: { adversaryId: 4, count: 3 } },
+    { name: 'remove an adversary', call: () => service.removeAdversary(1, 9), method: 'DELETE', path: '/1/adversaries/9', body: null },
   ])('should $name and answer with the whole run', ({ call, method, path, body }) => {
     let result: EncounterRunResponse | undefined;
     call().subscribe(run => (result = run));

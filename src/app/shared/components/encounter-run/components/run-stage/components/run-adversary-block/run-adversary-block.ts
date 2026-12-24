@@ -11,6 +11,7 @@ import { RunConditions } from '../run-conditions/run-conditions';
 import { RunCosts } from '../run-costs/run-costs';
 import { RunMarks } from '../run-marks/run-marks';
 import { RunNote } from '../run-note/run-note';
+import { RunRemove } from '../run-remove/run-remove';
 import { RunSpotlight } from '../run-spotlight/run-spotlight';
 
 /** The stat block of an adversary in a fight, or of all Minions of a kind, with the same marks as in the roster, larger. */
@@ -18,7 +19,7 @@ import { RunSpotlight } from '../run-spotlight/run-spotlight';
   selector: 'app-run-adversary-block',
   templateUrl: './run-adversary-block.html',
   styleUrls: ['../run-block.css', './run-adversary-block.css'],
-  imports: [RunAttack, RunConditions, RunCosts, RunMarks, RunNote, RunSpotlight, StatBlockFeatures],
+  imports: [RunAttack, RunConditions, RunCosts, RunMarks, RunNote, RunRemove, RunSpotlight, StatBlockFeatures],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class RunAdversaryBlock {

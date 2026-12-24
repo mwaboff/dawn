@@ -5,7 +5,7 @@ import { AuthService } from '../../../core/services/auth.service';
 import { CampaignResponse } from '../../../shared/models/campaign-api.model';
 import { CampaignService } from '../../../shared/services/campaign.service';
 import { isCampaignGameMaster } from '../../../shared/utils/campaign-access.utils';
-import { Party, partyOf } from './party.utils';
+import { Party, partyOf } from '../../../shared/utils/party.utils';
 
 /** The campaigns the user runs, with their player characters. */
 @Injectable()
