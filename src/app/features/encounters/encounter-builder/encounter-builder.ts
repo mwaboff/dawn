@@ -1,5 +1,5 @@
 import {
-  ChangeDetectionStrategy, Component, DestroyRef, ElementRef, OnInit, inject, linkedSignal, signal, viewChild,
+  ChangeDetectionStrategy, Component, DestroyRef, ElementRef, OnInit, effect, inject, linkedSignal, signal, viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -11,6 +11,7 @@ import { ConfirmDialog } from '../../../shared/components/confirm-dialog/confirm
 import { SaveProblem } from '../../../shared/components/save-problem/save-problem';
 import { SavingSpinner } from '../../../shared/components/saving-spinner/saving-spinner';
 import { EncounterService } from '../../../shared/services/encounter.service';
+import { EscapeStack } from '../../../shared/services/escape-stack.service';
 import { ScreenLayout } from '../../../shared/services/screen-layout.service';
 import { ChangeKeeper, UnsavedChanges } from '../../../shared/services/unsaved-changes.service';
 import { ENCOUNTERS_LIST_PATH, encounterEditPath } from '../encounter-routes';
@@ -44,7 +45,6 @@ const MAX_NAME_LENGTH = 200;
   host: {
     class: 'page-fill',
     '[class.page-bare]': 'isPhone()',
-    '(keydown.escape)': 'onEscape($event)',
     '(window:beforeunload)': 'onBeforeUnload($event)',
   },
 })
@@ -92,6 +92,11 @@ export class EncounterBuilder implements ChangeKeeper, OnInit {
   readonly answerLeaving = signal<((leave: boolean) => void) | null>(null);
 
   constructor() {
+    // The sheet that a phone lays over the lists.
+    const escapeStack = inject(EscapeStack);
+    effect(onCleanup => {
+      if (this.pane() === 'fight') onCleanup(escapeStack.add(() => this.closeFight(), () => this.budgetBar()?.nativeElement.offsetParent !== null));
+    });
     inject(UnsavedChanges).watch(this);
   }
 
@@ -152,9 +157,7 @@ export class EncounterBuilder implements ChangeKeeper, OnInit {
     this.fightPanel()?.focusTitle();
   }
 
-  onEscape(event: Event): void {
-    if (event.defaultPrevented || this.pane() !== 'fight') return;
-    event.preventDefault();
+  private closeFight(): void {
     this.toggleFight();
     this.budgetBar()?.nativeElement.querySelector('button').focus();
   }

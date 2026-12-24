@@ -16,7 +16,7 @@
         <app-run-foot [fight]="fight()" [mayEnd]="mayEnd" (otherFightOpened)="otherFightOpened.emit($event)" />
       </app-run-roster>
       @if (shown.openId() !== undefined) {
-        <app-run-stage class="run-view__stage" [fight]="shown" (closed)="backToRoster()" (keydown.escape)="onEscape($event)" />
+        <app-run-stage class="run-view__stage" [fight]="shown" (closed)="backToRoster()" />
       }
     </div>
   }

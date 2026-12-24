@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, Injector, a
 
 import { HoldsChanges } from '../../../core/guards/unsaved-changes.guard';
 import { AuthService } from '../../../core/services/auth.service';
+import { DiceRollerService } from '../../../core/services/dice-roller.service';
 import { SignOut } from '../../../core/services/sign-out.service';
 import { EncounterRunResponse } from '../../models/encounter-run-api.model';
 import { CardSkeleton } from '../card-skeleton/card-skeleton';
@@ -14,6 +15,8 @@ import { RunStage } from './components/run-stage/run-stage';
 import { focusAfterRender } from '../../utils/focus.utils';
 import { fightName } from '../../utils/fight-name.utils';
 import { onPageReturn } from '../../utils/page-return.utils';
+import { EscapeStack } from '../../services/escape-stack.service';
+import { ScreenLayout } from '../../services/screen-layout.service';
 import { losingChangesText } from '../../services/unsaved-changes.service';
 import { RESTART_CONSEQUENCES } from './fight-refusals';
 import { Fights } from './fights';
@@ -78,6 +81,11 @@ export class EncounterRunView implements HoldsChanges {
   private readonly foot = viewChild(RunFoot);
   private readonly roster = viewChild(RunRoster);
   private readonly stage = viewChild(RunStage);
+  private readonly stageElement = viewChild(RunStage, { read: ElementRef });
+  private readonly escapeStack = inject(EscapeStack);
+  private readonly dice = inject(DiceRollerService);
+  private readonly screen = inject(ScreenLayout);
+  private leaveStack?: () => void;
 
   constructor() {
     effect(() => {
@@ -96,6 +104,7 @@ export class EncounterRunView implements HoldsChanges {
     // Nobody is left to answer, so whatever was asked doesn't happen.
     inject(DestroyRef).onDestroy(() => {
       this.isDestroyed = true;
+      this.leaveStack?.();
       this.question()?.answer(false);
       untracked(this.fight).earlierText.set('');
     });
@@ -156,6 +165,10 @@ export class EncounterRunView implements HoldsChanges {
   onOpened(id: OpenId): void {
     this.shown.open(id);
     this.isReading.set(true);
+    // The tray of a phone would lie over the stat block.
+    if (this.screen.isPhone()) this.dice.close();
+    this.leaveStack?.();
+    this.leaveStack = this.escapeStack.add(() => this.backToRoster(), () => this.isCoveringRoster());
     afterNextRender(() => {
       if (!this.roster()?.isInSight()) this.stage()?.focusBack();
     }, { injector: this.injector });
@@ -166,10 +179,10 @@ export class EncounterRunView implements HoldsChanges {
     afterNextRender(() => this.roster()?.focusOpen(), { injector: this.injector });
   }
 
-  onEscape(event: Event): void {
-    if (event.defaultPrevented || this.roster()?.isInSight()) return;
-    event.preventDefault();
-    this.backToRoster();
+  /** Only then is there a stat block to close: where the roster stays beside it, or out of reach, there isn't. */
+  private isCoveringRoster(): boolean {
+    const stage: HTMLElement | undefined = this.stageElement()?.nativeElement;
+    return this.isReading() && !!stage && !stage.closest('[inert]') && !this.roster()?.isInSight();
   }
 
   /** Goes on where the GM is reading, unless the focused message is still there. */

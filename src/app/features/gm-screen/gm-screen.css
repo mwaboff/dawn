@@ -30,9 +30,27 @@
 
 .page__intro { flex: 1 1 18rem; margin: 0; color: var(--color-parchment-a70); }
 
-.page__dice { flex: none; }
+.page__dice,
+.page__print { flex: none; }
+
+/* Only for the printer. */
+.page__all { display: none; }
+
+/* On the right, away from the search and the list. */
+app-dice-roller {
+  --dice-tray-left: auto;
+  --dice-tray-right: 24px;
+}
 
 @media (max-width: 700px) {
   .page__head > div { flex: 1; }
   .page__intro { order: 1; flex-basis: 100%; }
+  /* No room for it beside the title. */
+  .page__print { display: none; }
+}
+
+@media print {
+  .page__all { display: block; }
+  .page__all h2 { margin: 1.2rem 0 .4rem; font-size: 1.25rem; font-weight: 700; }
+  .page__all h2:first-child { margin-top: 0; }
 }

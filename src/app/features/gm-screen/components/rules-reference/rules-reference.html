@@ -18,7 +18,7 @@
   <ng-content />
 </div>
 
-<div #list class="rules__list" [class.is-covered]="!isWide() && shown()">
+<div #list class="rules__list" [class.is-covered]="!isWide() && shown()" [class.has-topic]="shown()">
   @if (isSearching()) {
     <app-rules-results [results]="results()" [query]="query()" [current]="shown()" (opened)="open($event)" />
   } @else {

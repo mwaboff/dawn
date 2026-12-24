@@ -32,7 +32,7 @@
   <app-run-note [fight]="fight()" [entry]="entry()" />
 
   @if (!entry().isMinions && !fight().isReadonly()) {
-    <button type="button" class="block__in-or-out" [attr.aria-label]="(entry().isDefeated ? 'Bring back ' : 'Mark as defeated or fled: ') + entry().name" (click)="onInOrOut()">
+    <button type="button" class="block__in-or-out no-print" [attr.aria-label]="(entry().isDefeated ? 'Bring back ' : 'Mark as defeated or fled: ') + entry().name" (click)="onInOrOut()">
       {{ entry().isDefeated ? 'Bring back' : 'Mark as defeated or fled' }}
     </button>
   }

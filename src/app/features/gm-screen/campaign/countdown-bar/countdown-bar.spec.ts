@@ -272,6 +272,69 @@ describe('CountdownBar', () => {
     });
   });
 
+  describe('when a chip turns too wide for the row', () => {
+    beforeEach(async () => {
+      await setUp(3);
+      resize(550);
+      await fixture.whenStable();
+    });
+
+    async function widen(): Promise<void> {
+      chipWidth = 170;
+      TestBed.inject(CampaignCountdowns).countdowns.update(all => [...all]);
+      await fixture.whenStable();
+    }
+
+    it('takes the keyboard from the chip to the number', async () => {
+      button('Tick Countdown 3 down by 1').focus();
+      await widen();
+
+      expect(document.activeElement).toBe(button('1 more countdowns'));
+    });
+
+    it('leads there also after the window of that chip', async () => {
+      await press(button('Countdown 3, 5 left'));
+      await widen();
+      await escape();
+
+      expect(document.activeElement).toBe(button('1 more countdowns'));
+    });
+  });
+
+  describe('making way for the rules', () => {
+    beforeEach(() => setUp(1));
+
+    async function makeWay(): Promise<void> {
+      fixture.componentInstance.makeWay();
+      await fixture.whenStable();
+    }
+
+    it('closes the window and leaves the keyboard at its chip', async () => {
+      await press(button('Countdown 1, 5 left'));
+      await makeWay();
+
+      expect(popover()).toBeNull();
+      expect(document.activeElement).toBe(button('Countdown 1, 5 left'));
+    });
+
+    it('keeps a form that has something typed in it', async () => {
+      await press(button('Add countdown'));
+      const name = popover()!.querySelector<HTMLInputElement>('#cd-name')!;
+      name.value = 'Fog';
+      name.dispatchEvent(new Event('input'));
+      await makeWay();
+
+      expect(title()).toBe('New countdown');
+    });
+
+    it('closes an untouched form', async () => {
+      await press(button('Add countdown'));
+      await makeWay();
+
+      expect(popover()).toBeNull();
+    });
+  });
+
   describe('the window of one countdown', () => {
     beforeEach(async () => {
       await setUp(2);

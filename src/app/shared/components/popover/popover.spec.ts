@@ -3,6 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { InteractivityChecker } from '@angular/cdk/a11y';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { EscapeStack } from '../../services/escape-stack.service';
 import { Popover } from './popover';
 
 @Component({
@@ -99,6 +100,31 @@ describe('Popover', () => {
     await fixture.whenStable();
 
     expect(panel()).toBeTruthy();
+  });
+
+  it('leaves Escape to what was opened after it', async () => {
+    await open();
+    const later = vi.fn();
+    TestBed.inject(EscapeStack).add(later);
+
+    element('first').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    await fixture.whenStable();
+
+    expect(later).toHaveBeenCalledOnce();
+    expect(panel()).toBeTruthy();
+  });
+
+  it('keeps its scroll place when the overlay measures again as the page scrolls', async () => {
+    await open();
+    const body = document.querySelector<HTMLElement>('.popover__body')!;
+    body.scrollTop = 40;
+    body.dispatchEvent(new Event('scroll'));
+    // What the overlay does to it, without telling.
+    body.scrollTop = 0;
+
+    document.dispatchEvent(new Event('scroll'));
+
+    expect(body.scrollTop).toBe(40);
   });
 
   it('closes with its Close button', async () => {

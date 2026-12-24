@@ -1,5 +1,7 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal } from '@angular/core';
 import { CdkConnectedOverlay, CdkOverlayOrigin, ConnectedPosition } from '@angular/cdk/overlay';
+
+import { EscapeStack } from '../../../../../../shared/services/escape-stack.service';
 
 /** Ids must be unique in the document. */
 let nextTipId = 0;
@@ -26,7 +28,6 @@ let nextTipId = 0;
     '(click)': 'show()',
     '(mouseleave)': 'hide()',
     '(focusout)': 'hide()',
-    '(keydown.escape)': 'hide()',
   },
 })
 export class ReasonTip {
@@ -48,6 +49,13 @@ export class ReasonTip {
     { originX: side, originY: 'top', overlayX: side, overlayY: 'bottom', offsetY: -6 },
     { originX: side, originY: 'bottom', overlayX: side, overlayY: 'top', offsetY: 6 },
   ]);
+
+  constructor() {
+    const escapeStack = inject(EscapeStack);
+    effect(onCleanup => {
+      if (this.open()) onCleanup(escapeStack.add(() => this.hide()));
+    });
+  }
 
   /** Only for a control that is already blocked, so the press that uses the last Hope shows nothing. */
   protected show(): void {

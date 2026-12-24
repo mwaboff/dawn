@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, ElementRef, Injector, computed, inject, input, signal, viewChild, viewChildren } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, Injector, afterRenderEffect, computed, inject, input, output, signal, viewChild, viewChildren } from '@angular/core';
 
 import { Popover } from '../../../../shared/components/popover/popover';
 import { SaveProblem } from '../../../../shared/components/save-problem/save-problem';
@@ -34,6 +34,8 @@ export class CountdownBar {
   private readonly injector = inject(Injector);
 
   readonly isList = input(false);
+  /** A small window is about to show. */
+  readonly windowOpened = output<void>();
 
   private readonly chips = viewChildren('chip', { read: CountdownChip });
   private readonly chipElements = viewChildren<string, ElementRef<HTMLElement>>('chip', { read: ElementRef });
@@ -90,6 +92,14 @@ export class CountdownBar {
   /** Lets a screen reader hear the result of a tick. Reaching zero has a message of its own. */
   readonly announcement = signal('');
 
+  constructor() {
+    // A chip can move into "more" under the keyboard, when its value turns into the wider "Now".
+    afterRenderEffect(() => {
+      const leftOut = this.chipElements().slice(this.shownCount());
+      if (leftOut.some(({ nativeElement }) => nativeElement.contains(document.activeElement))) this.moreButton()?.nativeElement.focus();
+    });
+  }
+
   /** When it ticks and what happens at zero. */
   protected about({ type, note }: CountdownResponse): string {
     const trigger = COUNTDOWN_TYPE_OPTIONS.find(({ value }) => value === type)?.trigger;
@@ -106,6 +116,7 @@ export class CountdownBar {
   open(window: CountdownWindow, opener: HTMLElement): void {
     if (this.form()?.form.dirty) {
       // Another window would take the place of what was typed.
+      this.windowOpened.emit();
       this.popover()?.focusContent();
       return;
     }
@@ -113,6 +124,7 @@ export class CountdownBar {
       this.close();
       return;
     }
+    this.windowOpened.emit();
     this.opener.set(opener);
     this.opened.set(window);
   }
@@ -125,7 +137,25 @@ export class CountdownBar {
 
   /** An answer that is still coming has to find the form, or a failure would go unseen. */
   close(): void {
-    if (!this.form()?.saving()) this.opened.set(null);
+    if (this.form()?.saving()) return;
+    const chip = this.opener()?.closest('.is-left-out');
+    this.opened.set(null);
+    // The window gives the focus back to its button, which may have moved into "more" by now.
+    if (chip) {
+      focusAfterRender(() => {
+        const focused = document.activeElement;
+        return focused === document.body || chip.contains(focused) ? this.moreButton() : undefined;
+      }, this.injector);
+    }
+  }
+
+  /** For the rules, which the window would lie over. One with something typed in it stays. */
+  makeWay(): void {
+    if (!this.window() || this.form()?.form.dirty) return;
+    // The focus must not go with the window: the rules remember it, as the place to lead back to.
+    const focused = document.activeElement;
+    if (!focused || focused === document.body || focused.closest('.popover')) this.opener()?.focus({ preventScroll: true });
+    this.close();
   }
 
   change(id: number, by: number): void {

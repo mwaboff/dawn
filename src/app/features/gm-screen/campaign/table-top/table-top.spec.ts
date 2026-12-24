@@ -1,3 +1,4 @@
+import { BreakpointObserver } from '@angular/cdk/layout';
 import { computed, signal } from '@angular/core';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
@@ -5,6 +6,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { DiceRollerService } from '../../../../core/services/dice-roller.service';
 import { CampaignResponse } from '../../../../shared/models/campaign-api.model';
 import { CountdownResponse } from '../../../../shared/models/countdown-api.model';
 import { ScreenKind, ScreenLayout } from '../../../../shared/services/screen-layout.service';
@@ -85,6 +87,28 @@ describe('TableTop', () => {
     screen.set('sideways');
     fixture.detectChanges();
     expect(status()).toBeTruthy();
+  });
+
+  it("closes the dice for a countdown's window where they would lie over it", () => {
+    const dice = TestBed.inject(DiceRollerService);
+    const add = () => element.querySelector<HTMLButtonElement>('.countdowns__add')!.click();
+    dice.isOpen.set(true);
+    add();
+    expect(dice.isOpen()).toBe(true);
+    add();
+
+    fixture.componentRef.setInput('openTab', 'rules');
+    fixture.detectChanges();
+    add();
+    expect(dice.isOpen()).toBe(false);
+    add();
+
+    fixture.componentRef.setInput('openTab', 'notes');
+    vi.spyOn(TestBed.inject(BreakpointObserver), 'isMatched').mockReturnValue(true);
+    dice.isOpen.set(true);
+    fixture.detectChanges();
+    add();
+    expect(dice.isOpen()).toBe(false);
   });
 
   describe('on a phone', () => {

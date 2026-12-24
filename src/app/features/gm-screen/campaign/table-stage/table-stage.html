@@ -15,7 +15,7 @@
     <app-gm-notes-panel />
   </section>
 
-  <section id="stage-panel-fight" class="stage__panel" role="tabpanel" aria-labelledby="stage-tab-fight" [class.makes-room]="rules.makesRoom('fight')" [class.is-closed]="active() !== 'fight'" [attr.inert]="active() === 'fight' && !rules.isOver('fight') ? null : ''">
+  <section id="stage-panel-fight" class="stage__panel" [class.print-this]="active() === 'fight'" role="tabpanel" aria-labelledby="stage-tab-fight" [class.makes-room]="rules.makesRoom('fight')" [class.is-closed]="active() !== 'fight'" [attr.inert]="active() === 'fight' && !rules.isOver('fight') ? null : ''">
     @if (opened().has('fight')) {
       <app-encounter-builder-panel />
     }
@@ -23,7 +23,7 @@
 
   <section id="stage-panel-rules" class="stage__panel" role="tabpanel" aria-labelledby="stage-tab-rules" [class.is-closed]="active() !== 'rules'" [attr.inert]="active() === 'rules' ? null : ''">
     @if (opened().has('rules')) {
-      <app-rules-reference #rulesTab class="stage__rules" (focusin)="rules.onFocus($event)" (escaped)="rules.onEscape($event)" />
+      <app-rules-reference #rulesTab class="stage__rules" [class.print-this]="active() === 'rules'" (focusin)="rules.onFocus($event)" (escaped)="rules.onEscape($event)" />
     }
   </section>
 
