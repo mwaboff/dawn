@@ -6,7 +6,7 @@ export const ADVERSARY_PANELS: readonly GmPanelDef[] = [
     title: 'Battle Guide (Battle Points)',
     category: 'Combat',
     defaultOrder: 170,
-    keywords: ['bp', 'encounter building', 'balance', 'minion', 'bruiser', 'solo', 'skulk', 'horde', 'leader'],
+    keywords: ['bp', 'encounter building', 'balance', 'minion', 'bruiser', 'solo', 'skulk', 'horde', 'leader', 'budget'],
     body: {
       blocks: [
         {

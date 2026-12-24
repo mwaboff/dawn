@@ -40,6 +40,14 @@ describe('featureCosts', () => {
       .toEqual([{ resource: 'stress', amount: 1, isRepeatable: true }]);
   });
 
+  it.each(['Spend a Fear per PC to flood the room.', 'Spend a Fear for each PC to flood the room.'])('can be paid more than once: %s', description => {
+    expect(featureCosts({ name: 'Tidal Grasp', description })).toEqual([{ resource: 'fear', amount: 1, isRepeatable: true }]);
+  });
+
+  it('is paid once if the PCs are only named later', () => {
+    expect(featureCosts({ name: 'Tidal Grasp', description: 'Spend a Fear to force each PC nearby to roll.' })).toEqual([{ resource: 'fear', amount: 1 }]);
+  });
+
   it.each([
     'Mark a Stress to spotlight the Warden without a Fear.',
     'Spend a Fear to pull a target close, then spotlight the Marsh Warden again.',

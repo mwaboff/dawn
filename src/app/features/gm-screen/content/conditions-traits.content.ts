@@ -6,7 +6,7 @@ export const CONDITIONS_TRAITS_PANELS: readonly GmPanelDef[] = [
     title: 'Conditions',
     category: 'Conditions & Resources',
     defaultOrder: 60,
-    keywords: ['hidden', 'restrained', 'vulnerable', 'temporary', 'clear a condition', 'stealth', 'out of sight', 'hiding', 'knock down'],
+    keywords: ['hidden', 'restrained', 'vulnerable', 'temporary', 'clear a condition', 'stealth', 'out of sight', 'hiding', 'knock down', 'prone'],
     body: {
       blocks: [
         {
@@ -61,7 +61,7 @@ export const CONDITIONS_TRAITS_PANELS: readonly GmPanelDef[] = [
       'ride',
       'perception',
       'insight',
-      'lockpick',
+      'lockpicking',
       'pick lock',
       'sprint',
       'persuasion',
@@ -73,6 +73,15 @@ export const CONDITIONS_TRAITS_PANELS: readonly GmPanelDef[] = [
       'sneak past a guard',
       'lie to a guard',
       'break a door',
+      'intimidation',
+      'navigation',
+      'performance',
+      'analysis',
+      'comprehension',
+      'tinkering',
+      'acrobatics',
+      'arcana',
+      'history',
     ],
     body: {
       blocks: [
@@ -135,12 +144,13 @@ export const CONDITIONS_TRAITS_PANELS: readonly GmPanelDef[] = [
       'interrupt',
       'spotlight',
       'starting fear',
-      'max fear',
+      'maximum fear',
+      'maximum hope',
       'gm fear',
     ],
     body: {
       blocks: [
-        { kind: 'text', paragraphs: ['A roll with Hope earns that player 1 Hope. Players can spend Hope to:'] },
+        { kind: 'text', paragraphs: ['A roll with Hope earns that player 1 Hope. A PC has room for 6, or fewer with scars. Players can spend Hope to:'] },
         {
           kind: 'list',
           items: ['Help an Ally', 'Utilize an Experience', 'Initiate a Tag Team Roll', 'Activate a Hope Feature'],
@@ -154,7 +164,7 @@ export const CONDITIONS_TRAITS_PANELS: readonly GmPanelDef[] = [
             'Spotlight one more adversary in a fight',
             'Use an adversary’s Fear Feature',
             'Use an environment’s Fear Feature',
-            'Put an adversary’s Experience on its own roll',
+            'Add an adversary’s Experience to its roll, or to the Difficulty of a roll against it',
           ],
         },
         {

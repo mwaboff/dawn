@@ -7,7 +7,7 @@ export const COUNTDOWN_PANELS: readonly GmPanelDef[] = [
     title: 'Countdowns',
     category: 'GM Moves',
     defaultOrder: 220,
-    keywords: ['progress countdown', 'consequence countdown', 'long-term countdown', 'loop', 'tick', 'chase', 'timer'],
+    keywords: ['progress countdown', 'consequence countdown', 'long-term countdown', 'loop', 'tick', 'chase', 'timer', 'clock'],
     parts: [
       { label: 'Ticking', block: 1 },
       { label: 'Setting one up', block: 4 },

@@ -85,6 +85,7 @@ export const COMBAT_PANELS: readonly GmPanelDef[] = [
             },
             { key: 'Unarmed attacks', value: 'Roll with Strength or Finesse. Damage is physical: one d4 per point of Proficiency.' },
             { key: 'Throwing', value: 'A Very Close attack roll made with Finesse.' },
+            { key: 'Several targets', value: 'Only if the attack or feature allows it. Roll once and check the total against each target.' },
             {
               key: 'Spellcast Rolls',
               value:
@@ -123,7 +124,7 @@ export const COMBAT_PANELS: readonly GmPanelDef[] = [
             {
               key: 'Reaction Rolls',
               value:
-                'Rolled like action rolls, but they generate no Hope, no Fear and no extra GM moves. Name the trait and Difficulty to call for one: “Agility Reaction (14) to dive clear.” A critical success also shrugs off whatever a plain success would still inflict, like damage or Stress. Nobody can Help an Ally here.',
+                'Rolled like action rolls, but they generate no Hope, no Fear and no extra GM moves. Name the trait and Difficulty to call for one: “Agility Reaction (14) to dive clear.” On a critical success the PC also escapes what a plain success would still cost, be it damage or Stress. It clears no Stress. Nobody can Help an Ally here.',
             },
           ],
         },

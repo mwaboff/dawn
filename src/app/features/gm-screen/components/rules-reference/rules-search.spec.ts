@@ -125,6 +125,22 @@ describe('searchRules', () => {
     ['critical hit', 'action-roll-results'],
     ['who goes first', 'spotlight'],
     ['how hard should it be', 'difficulty'],
+    ['intimidation', 'traits'],
+    ['navigation', 'traits'],
+    ['performance', 'traits'],
+    ['analysis', 'traits'],
+    ['comprehension', 'traits'],
+    ['tinkering', 'traits'],
+    ['acrobatics', 'traits'],
+    ['arcana', 'traits'],
+    ['history', 'traits'],
+    ['lockpicking', 'traits'],
+    ['prone', 'conditions'],
+    ['clock', 'countdowns'],
+    ['budget', 'battle-guide'],
+    ['relentless', 'spotlight'],
+    ['max hope', 'hope-fear'],
+    ['max fear', 'hope-fear'],
   ])('answers "%s" with the topic %s first', (query, id) => {
     expect(ids(query)[0]).toBe(id);
   });
