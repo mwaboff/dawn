@@ -45,7 +45,6 @@ export class EncounterSwitcher implements HoldsChanges {
   readonly editPath = input.required<(encounterId: number) => string>();
   readonly newPath = input.required<string>();
   readonly listPath = input.required<string>();
-  readonly density = input<'comfortable' | 'compact'>('comfortable');
 
   /** The GM wants this fight on screen. */
   readonly opened = output<EncounterRunResponse>();

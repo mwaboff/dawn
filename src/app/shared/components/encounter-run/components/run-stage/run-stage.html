@@ -1,0 +1,22 @@
+<div class="stage__steps">
+  <button #back type="button" class="btn btn--secondary btn--sm stage__step" (click)="closed.emit()">Back to roster</button>
+  <!-- `aria-disabled` rather than `disabled`, so that the last step doesn't drop the focus. -->
+  <button type="button" class="btn btn--secondary btn--sm stage__step" [attr.aria-disabled]="!hasPrevious()" (click)="hasPrevious() && step(-1)">Previous</button>
+  <button type="button" class="btn btn--secondary btn--sm stage__step" [attr.aria-disabled]="!hasNext()" (click)="hasNext() && step(1)">Next</button>
+</div>
+
+<div class="stage__blocks">
+  @for (id of fight().shownIds(); track id) {
+    @let isKept = fight().keptId() === id;
+    <div class="stage__block" [class.is-second]="id !== fight().openId()">
+      <button type="button" class="btn btn--secondary btn--sm stage__keep" [class.is-on]="isKept" [attr.aria-label]="(isKept ? 'Kept open: ' : 'Keep open: ') + fight().titleOf(id)" (click)="onKeep(id, $event)">
+        {{ isKept ? 'Kept open' : 'Keep open' }}
+      </button>
+      @if (fight().entryOf(id); as entry) {
+        <app-run-adversary-block [fight]="fight()" [entry]="entry" />
+      } @else if (fight().environment(); as environment) {
+        <app-run-environment-block [card]="environment" />
+      }
+    </div>
+  }
+</div>

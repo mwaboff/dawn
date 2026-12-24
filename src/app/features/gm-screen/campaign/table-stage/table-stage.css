@@ -37,11 +37,9 @@
   grid-area: 1 / 1;
   min-width: 0;
   min-height: 0;
-  /* Room for focus rings and for the fight's toolbar, which is a little wider than the rest. */
+  /* Room for focus rings. */
   margin-inline: -4px;
   padding: .75rem 4px;
-  /* The fight's toolbar pins at the very top, not below the padding. */
-  --run-view-sticky-top: -.75rem;
   overflow-y: auto;
   scrollbar-width: thin;
   scrollbar-color: var(--color-accent-a30) transparent;
@@ -61,7 +59,6 @@
 :host(.is-phone) .stage__panel {
   margin: 0;
   padding: .5rem var(--table-pad);
-  --run-view-sticky-top: -.5rem;
 }
 
 /* The rules take the whole screen above the bar. */

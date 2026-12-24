@@ -7,7 +7,7 @@ import { focusAfterRender } from '../../../../../shared/utils/focus.utils';
 import { titleCase } from '../../../../../shared/utils/text.utils';
 import { isPersonal, stepDown, stepUp } from '../../fight-roster.utils';
 import { FightCopy, FightRow as FightRowData } from '../../fight.model';
-import { QuantityStepper } from '../quantity-stepper/quantity-stepper';
+import { QuantityStepper } from '../../../../../shared/components/quantity-stepper/quantity-stepper';
 
 const TIERS = [1, 2, 3, 4] as const;
 /** The server's limit. */

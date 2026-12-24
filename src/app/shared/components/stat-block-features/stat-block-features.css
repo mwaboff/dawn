@@ -1,0 +1,10 @@
+:host { display: block; }
+
+.features { margin: 4px 0 0; padding: 0; list-style: none; }
+
+.feature { padding: 10px 0; border-bottom: 1px solid color-mix(in srgb, var(--color-accent) 16%, transparent); }
+
+.feature__head { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; min-height: 26px; margin: 0; }
+.feature__kind { font-size: .8125rem; color: var(--color-parchment-a70); }
+
+.feature__text { max-width: 68ch; margin: 0; color: var(--color-parchment-a85); }

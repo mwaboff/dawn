@@ -199,8 +199,7 @@ describe('InlineDeleteConfirm', () => {
     // team report for the screenshots). `.roster-inline-confirm--wrap` opts a custom-copy caller
     // into `flex-wrap: wrap` + `flex-shrink: 1` instead, scoped to this component's own stylesheet
     // so the global rule -- and every other call site -- is untouched. This only checks that the
-    // class is wired to the right condition; the CSS declarations themselves aren't jsdom-visible
-    // (same limitation as the global `stat-row.css` classes, see that spec's comment).
+    // class is wired to the right condition; the CSS declarations themselves aren't jsdom-visible.
     it('does not add the wrap modifier for the default confirmText', () => {
       create();
       soloFixture.detectChanges();

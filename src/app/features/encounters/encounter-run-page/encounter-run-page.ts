@@ -9,6 +9,7 @@ import { EncounterResponse } from '../../../shared/models/encounter-api.model';
 import { EncounterRunResponse } from '../../../shared/models/encounter-run-api.model';
 import { EncounterRunService } from '../../../shared/services/encounter-run.service';
 import { EncounterService } from '../../../shared/services/encounter.service';
+import { FightStarter } from '../../../shared/components/encounter-run/fight-starter';
 import { Fights } from '../../../shared/components/encounter-run/fights';
 import { EncounterSwitcher } from '../../../shared/components/encounter-switcher/encounter-switcher';
 import { FightList } from '../../../shared/components/encounter-switcher/fight-list';
@@ -44,6 +45,7 @@ export class EncounterRunPage implements HoldsChanges {
   private readonly runService = inject(EncounterRunService);
   private readonly encounterService = inject(EncounterService);
   private readonly fights = inject(Fights);
+  private readonly starter = inject(FightStarter);
   private readonly fightList = inject(FightList);
   private readonly destroyRef = inject(DestroyRef);
   private readonly injector = inject(Injector);
@@ -107,11 +109,10 @@ export class EncounterRunPage implements HoldsChanges {
     this.starting.set(true);
     this.startFailed.set(false);
 
-    this.runService.startRun(encounter.id)
+    this.starter.start(encounter.id, undefined)
       .pipe(finalize(() => this.starting.set(false)), takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: async run => {
-          this.fights.get(run.id).checkForEarlierMarks(run);
           await this.openFight(run, { replaceUrl: true });
           afterNextRender(() => this.switcher()?.focusName(), { injector: this.injector });
         },

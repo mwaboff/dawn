@@ -15,6 +15,7 @@ import { LastFight } from '../../../../../shared/services/last-fight.service';
 @Component({
   selector: 'app-encounter-builder-panel',
   templateUrl: './encounter-builder-panel.html',
+  styles: ':host { display: block; height: 100%; }',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [EncounterSwitcher],
   providers: [{ provide: FightList, useExisting: CampaignFights }],

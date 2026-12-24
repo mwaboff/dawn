@@ -26,7 +26,7 @@ function buildRun(id: number, hitPointsMarked = 0): EncounterRunResponse {
       hitPointMax: 6,
       stressMarked: 0,
       stressMax: 3,
-      tokens: 0,
+      tokens: 0, spotlightsTaken: 0, conditions: [],
       isDefeated: false,
       displayOrder: 0,
     }],
