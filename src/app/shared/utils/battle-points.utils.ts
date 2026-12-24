@@ -87,11 +87,6 @@ export function suggestedBudget(partySize: number, adjustments: BattlePointAdjus
   return 3 * partySize + 2 + adjustmentTotal;
 }
 
-/** The printed cost of one adversary. Minions have none: they are paid for per group. */
-export function pointCostForType(type: Exclude<AdversaryTypeKey, 'MINION'>): number {
-  return TYPE_COSTS[type];
-}
-
 /**
  * `1 point per group of Minions equal to party size` + the per-type cost of every other instance.
  * A party size of 0 is treated as 1 for the minion grouping, matching the backend's `Math.max`

@@ -2,8 +2,6 @@ import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { EntitySelectionGrid } from './entity-selection-grid';
 import { CardData } from '../daggerheart-card/daggerheart-card.model';
-import { EntityCardData, EntityCardSize } from '../entity-card/entity-card.model';
-import { cardDataToEntityCard } from '../../mappers/card-data-to-entity-card.mapper';
 
 const MOCK_CARDS: CardData[] = [
   { id: 1, name: 'Warrior', description: 'Strong fighter', cardType: 'class' },
@@ -24,8 +22,6 @@ const MOCK_CARDS: CardData[] = [
       [skeletonCount]="skeletonCount()"
       [layout]="layout()"
       [columns]="columns()"
-      [size]="size()"
-      [cardMapper]="cardMapper()"
       [showCounter]="showCounter()"
       ariaLabel="Choose a class"
       (cardSelected)="onCardSelected($event)"
@@ -43,8 +39,6 @@ class TestHost {
   skeletonCount = signal(6);
   layout = signal<'default' | 'wide'>('default');
   columns = signal<'auto' | 2>('auto');
-  size = signal<EntityCardSize>('normal');
-  cardMapper = signal<(card: CardData) => EntityCardData>(cardDataToEntityCard);
   showCounter = signal(true);
   lastSelectedCard: CardData | undefined;
   lastSelectedCards: CardData[] | undefined;
@@ -363,39 +357,6 @@ describe('EntitySelectionGrid', () => {
       for (const control of Array.from(controls())) {
         expect(control.getAttribute('tabindex')).toBe('0');
       }
-    });
-  });
-
-  describe('size', () => {
-    it('renders at normal size by default, unchanged from before this input existed', () => {
-      fixture.detectChanges();
-
-      expect(el.querySelector('.entity-card--compact')).toBeNull();
-    });
-
-    it('renders every card compact when size is set to compact', () => {
-      host.size.set('compact');
-      fixture.detectChanges();
-
-      expect(el.querySelectorAll('.entity-card--compact').length).toBe(MOCK_CARDS.length);
-    });
-  });
-
-  describe('cardMapper', () => {
-    it('uses the generic cardDataToEntityCard by default', () => {
-      fixture.detectChanges();
-
-      expect(el.querySelector('app-entity-card')?.textContent).toContain('Warrior');
-    });
-
-    it('uses a caller-supplied mapper instead of the generic one when provided', () => {
-      // `headline` only renders at `compact` size (entity-card.html) -- set both together so the
-      // custom mapper's output is actually visible in the rendered DOM, not just in the model.
-      host.size.set('compact');
-      host.cardMapper.set(card => ({ ...cardDataToEntityCard(card), headline: 'Custom headline' }));
-      fixture.detectChanges();
-
-      expect(el.querySelector('app-entity-card')?.textContent).toContain('Custom headline');
     });
   });
 

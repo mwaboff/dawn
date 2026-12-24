@@ -55,30 +55,15 @@ const RESTRICTED_ADVERSARY: AdversaryData = {
       [adversary]="adversary()"
       [layout]="layout()"
       [collapsibleFeatures]="collapsibleFeatures()"
-      [collapsible]="collapsible()"
-      [compact]="compact()"
       [detailsOnly]="detailsOnly()"
-      [effectiveTier]="effectiveTier()"
-    >
-      @if (showActions()) {
-        <button card-actions type="button">Remove</button>
-      }
-      @if (showCounters()) {
-        <span card-counters>HP tracker</span>
-      }
-    </app-adversary-card>
+    />
   `,
 })
 class TestHost {
   adversary = signal<AdversaryData>(MOCK_ADVERSARY);
   layout = signal<'default' | 'wide'>('default');
   collapsibleFeatures = signal(false);
-  collapsible = signal(false);
   detailsOnly = signal(false);
-  compact = signal(false);
-  effectiveTier = signal<number | undefined>(undefined);
-  showActions = signal(false);
-  showCounters = signal(false);
 }
 
 describe('AdversaryCard', () => {
@@ -475,232 +460,6 @@ describe('AdversaryCard', () => {
     });
   });
 
-  describe('Projected content', () => {
-    it('should not render card-actions content by default', () => {
-      const actions = fixture.nativeElement.querySelector('[card-actions]');
-      expect(actions).toBeFalsy();
-    });
-
-    it('should render projected card-actions content', () => {
-      host.showActions.set(true);
-      fixture.detectChanges();
-
-      const actions = fixture.nativeElement.querySelector('[card-actions]');
-      expect(actions.textContent.trim()).toBe('Remove');
-    });
-
-    it('should not render card-counters content by default', () => {
-      const counters = fixture.nativeElement.querySelector('[card-counters]');
-      expect(counters).toBeFalsy();
-    });
-
-    it('should render projected card-counters content', () => {
-      host.showCounters.set(true);
-      fixture.detectChanges();
-
-      const counters = fixture.nativeElement.querySelector('[card-counters]');
-      expect(counters.textContent.trim()).toBe('HP tracker');
-    });
-  });
-
-  describe('Retiering', () => {
-    it('should not show a retiered marker when effectiveTier is unset', () => {
-      const marker = fixture.nativeElement.querySelector('.adversary-card__subtitle--retiered');
-      expect(marker).toBeFalsy();
-    });
-
-    it('should not show a retiered marker when effectiveTier equals the printed tier', () => {
-      host.effectiveTier.set(MOCK_ADVERSARY.tier);
-      fixture.detectChanges();
-
-      const marker = fixture.nativeElement.querySelector('.adversary-card__subtitle--retiered');
-      expect(marker).toBeFalsy();
-    });
-
-    it('should show a retiered marker naming the original tier when retiered', () => {
-      host.effectiveTier.set(3);
-      fixture.detectChanges();
-
-      const marker = fixture.nativeElement.querySelector('.adversary-card__subtitle--retiered');
-      expect(marker.textContent.replace(/\s+/g, ' ').trim()).toBe('⟳ Retiered from Tier 1');
-    });
-
-    it('should show the effective tier in the tier subtitle when retiered', () => {
-      host.effectiveTier.set(3);
-      fixture.detectChanges();
-
-      const tier = fixture.nativeElement.querySelector('.adversary-card__subtitle--secondary');
-      expect(tier.textContent.trim()).toBe('Tier 3');
-    });
-
-    it('should swap the difficulty to the Tier 3 improvised value when retiered to Tier 3', () => {
-      host.effectiveTier.set(3);
-      fixture.detectChanges();
-
-      const stats = Array.from<Element>(fixture.nativeElement.querySelectorAll('.adversary-card__stat'));
-      const difficultyStat = stats.find(s =>
-        (s as HTMLElement).querySelector('.adversary-card__stat-label')?.textContent?.trim() === 'Difficulty'
-      ) as HTMLElement;
-      expect(difficultyStat.querySelector('.adversary-card__stat-value')?.textContent?.trim()).toBe('17');
-    });
-
-    it('should swap the thresholds to the Tier 3 improvised values when retiered', () => {
-      host.effectiveTier.set(3);
-      fixture.detectChanges();
-
-      const thresholds = Array.from<Element>(fixture.nativeElement.querySelectorAll('.adversary-card__threshold'));
-      const values = thresholds.map(t => (t as HTMLElement).querySelector('.adversary-card__threshold-value')?.textContent?.trim());
-      expect(values).toEqual(['20', '32']);
-    });
-
-    it('should swap the attack modifier to the Tier 3 improvised value when retiered', () => {
-      host.effectiveTier.set(3);
-      fixture.detectChanges();
-
-      const modifier = fixture.nativeElement.querySelector('.adversary-card__attack-modifier');
-      expect(modifier.textContent.trim()).toBe('+3');
-    });
-
-    it('should fall back to the printed stats when effectiveTier is out of range', () => {
-      host.effectiveTier.set(9);
-      fixture.detectChanges();
-
-      const stats = Array.from<Element>(fixture.nativeElement.querySelectorAll('.adversary-card__stat'));
-      const difficultyStat = stats.find(s =>
-        (s as HTMLElement).querySelector('.adversary-card__stat-label')?.textContent?.trim() === 'Difficulty'
-      ) as HTMLElement;
-      expect(difficultyStat.querySelector('.adversary-card__stat-value')?.textContent?.trim()).toBe('10');
-    });
-  });
-
-  describe('Whole-card collapse (collapsible unset)', () => {
-    // `features/reference` and the encounter roster never set `collapsible` -- this locks in
-    // that their rendering is untouched by the browse list's new collapse behaviour.
-    it('renders the full body without a toggle button, same as before this feature existed', () => {
-      expect(fixture.nativeElement.querySelector('.adversary-card__body')).toBeTruthy();
-      expect(fixture.nativeElement.querySelector('.adversary-card__toggle')).toBeFalsy();
-    });
-  });
-
-  describe('Whole-card collapse (collapsible = true)', () => {
-    beforeEach(() => {
-      host.collapsible.set(true);
-      fixture.detectChanges();
-    });
-
-    it('starts collapsed, hiding the body', () => {
-      expect(fixture.nativeElement.querySelector('.adversary-card__body')).toBeFalsy();
-    });
-
-    it('still shows the name, type badge, and tier while collapsed', () => {
-      expect(fixture.nativeElement.querySelector('.adversary-card__name').textContent.trim()).toBe('Goblin Scout');
-      expect(fixture.nativeElement.querySelector('.adversary-card__type-badge').textContent.trim()).toBe('Minion');
-      expect(fixture.nativeElement.querySelector('.adversary-card__subtitle--secondary').textContent.trim()).toBe('Tier 1');
-    });
-
-    it('renders a real button as the toggle, closed', () => {
-      const toggle: HTMLButtonElement = fixture.nativeElement.querySelector('.adversary-card__toggle');
-      expect(toggle.tagName).toBe('BUTTON');
-      expect(toggle.getAttribute('aria-expanded')).toBe('false');
-    });
-
-    it('omits aria-controls while collapsed, since the body it would reference is not in the DOM', () => {
-      const toggle: HTMLButtonElement = fixture.nativeElement.querySelector('.adversary-card__toggle');
-      expect(toggle.hasAttribute('aria-controls')).toBe(false);
-    });
-
-    it('expands the body and flips aria-expanded on toggle click', () => {
-      const toggle: HTMLButtonElement = fixture.nativeElement.querySelector('.adversary-card__toggle');
-      toggle.click();
-      fixture.detectChanges();
-
-      expect(toggle.getAttribute('aria-expanded')).toBe('true');
-      expect(fixture.nativeElement.querySelector('.adversary-card__body')).toBeTruthy();
-    });
-
-    it('sets aria-controls to the body id once expanded', () => {
-      const toggle: HTMLButtonElement = fixture.nativeElement.querySelector('.adversary-card__toggle');
-      toggle.click();
-      fixture.detectChanges();
-
-      const body = fixture.nativeElement.querySelector('.adversary-card__body');
-      expect(toggle.getAttribute('aria-controls')).toBe(body.id);
-    });
-
-    it('collapses again on a second toggle click', () => {
-      const toggle: HTMLButtonElement = fixture.nativeElement.querySelector('.adversary-card__toggle');
-      toggle.click();
-      fixture.detectChanges();
-      toggle.click();
-      fixture.detectChanges();
-
-      expect(toggle.getAttribute('aria-expanded')).toBe('false');
-      expect(fixture.nativeElement.querySelector('.adversary-card__body')).toBeFalsy();
-    });
-
-    it('keeps projected card-actions clickable while collapsed', () => {
-      host.showActions.set(true);
-      fixture.detectChanges();
-
-      const actions = fixture.nativeElement.querySelector('[card-actions]');
-      expect(actions.textContent.trim()).toBe('Remove');
-    });
-
-    it('still renders projected card-counters content while collapsed', () => {
-      host.showCounters.set(true);
-      fixture.detectChanges();
-
-      const counters = fixture.nativeElement.querySelector('[card-counters]');
-      expect(counters.textContent.trim()).toBe('HP tracker');
-    });
-
-    it('gives two instances of the same adversary distinct body/aria-controls ids', () => {
-      // The roster can hold several instances of the same catalog adversary (three Giant
-      // Mosquitoes, same `adversary.id`) -- the toggle's aria-controls must not collide once
-      // expanded (aria-controls is only set while expanded -- see the collapsed-state test above).
-      const other = TestBed.createComponent(TestHost);
-      other.componentInstance.collapsible.set(true);
-      other.detectChanges();
-
-      const thisToggle: HTMLButtonElement = fixture.nativeElement.querySelector('.adversary-card__toggle');
-      const otherToggle: HTMLButtonElement = other.nativeElement.querySelector('.adversary-card__toggle');
-      thisToggle.click();
-      fixture.detectChanges();
-      otherToggle.click();
-      other.detectChanges();
-
-      expect(thisToggle.getAttribute('aria-controls')).not.toBe(otherToggle.getAttribute('aria-controls'));
-    });
-  });
-
-  describe('Compact sizing (roster context)', () => {
-    it('does not apply the compact modifier by default', () => {
-      const card = fixture.nativeElement.querySelector('.adversary-card');
-      expect(card.classList.contains('adversary-card--compact')).toBe(false);
-    });
-
-    it('applies the compact modifier when compact is true', () => {
-      host.compact.set(true);
-      fixture.detectChanges();
-
-      const card = fixture.nativeElement.querySelector('.adversary-card');
-      expect(card.classList.contains('adversary-card--compact')).toBe(true);
-    });
-
-    it('tightens header and body padding, not just the name type size, so compact rows actually fit more per screen', () => {
-      const header = fixture.nativeElement.querySelector('.adversary-card__header');
-      const comfortablePadding = getComputedStyle(header).padding;
-
-      host.compact.set(true);
-      fixture.detectChanges();
-
-      expect(getComputedStyle(header).padding).not.toBe(comfortablePadding);
-      // `1.25rem` (comfortable) vs. `.85rem` (compact) top padding -- a real spacing cut, not a
-      // font-size-only change that would leave the same amount of chrome around a smaller word.
-      expect(getComputedStyle(header).paddingTop).toBe('0.85rem');
-    });
-  });
-
   describe('Details only', () => {
     beforeEach(() => {
       host.detailsOnly.set(true);
@@ -780,25 +539,6 @@ describe('AdversaryCard', () => {
 
       const card = fixture.nativeElement.querySelector('.adversary-card');
       expect(card.getAttribute('aria-label')).toBe(`${RESTRICTED_CARD_TITLE}, restricted adversary`);
-    });
-
-    it('should still render projected card-actions, so an already-possessed instance can still be removed/renamed', () => {
-      host.adversary.set(RESTRICTED_ADVERSARY);
-      host.showActions.set(true);
-      fixture.detectChanges();
-
-      expect(fixture.nativeElement.querySelector('[card-actions]')).toBeTruthy();
-    });
-
-    it('still shows the placeholder body when the whole card is expanded from collapsed', () => {
-      host.adversary.set(RESTRICTED_ADVERSARY);
-      host.collapsible.set(true);
-      fixture.detectChanges();
-
-      fixture.nativeElement.querySelector('.adversary-card__toggle').click();
-      fixture.detectChanges();
-
-      expect(fixture.nativeElement.querySelector('.adversary-card__restricted-message')).toBeTruthy();
     });
   });
 });
