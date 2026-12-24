@@ -1,3 +1,6 @@
+@if (results()[0]?.isNear) {
+  <p class="result__near">No topic has every word. Near matches:</p>
+}
 @for (entry of entries(); track entry.topic.id) {
   <section class="result">
     <button type="button" class="result__topic" [attr.aria-current]="entry.topic.id === current()?.topicId || null" (click)="opened.emit({ topicId: entry.topic.id })">

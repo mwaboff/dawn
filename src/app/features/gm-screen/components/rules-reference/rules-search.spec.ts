@@ -73,10 +73,67 @@ describe('searchRules', () => {
     }
   });
 
-  it('needs every word, and matches words from their start', () => {
-    expect(ids('agility zebra')).toEqual([]);
+  // What a GM types at the table.
+  it.each([
+    ['climb', 'traits'],
+    ['long rest', 'rests'],
+    ['heal on short rest', 'rests'],
+    ['interrupted rest', 'rests'],
+    ['vulnerable', 'conditions'],
+    ['restrained', 'conditions'],
+    ['inn', 'gold'],
+    ['horse price', 'gold'],
+    ['falling damage', 'environment-hazards'],
+    ['drown', 'environment-hazards'],
+    ['dark', 'environment-hazards'],
+    ['dying', 'death-moves'],
+    ['crit', 'action-roll-results'],
+    ['dc', 'difficulty'],
+    ['how far is close', 'range'],
+    ['out of stress', 'stress'],
+    ['help another player', 'teamwork-rolls'],
+    ['hiding', 'conditions'],
+    ['group check', 'teamwork-rolls'],
+    // No topic names a potion, so this one is a near match.
+    ['healing potion', 'rests'],
+    ['persuasion', 'traits'],
+    ['deception', 'traits'],
+    ['athletics', 'traits'],
+    ['investigation', 'traits'],
+    ['perception check', 'traits'],
+    ['sneak past guard', 'traits'],
+    ['break down door', 'traits'],
+    ['lie to guard', 'traits'],
+    ['survival', 'traits'],
+    ['craft', 'rests'],
+    ['full stress', 'stress'],
+    ['knock out', 'death-moves'],
+    ['food', 'gold'],
+    ['countdown', 'countdowns'],
+    ['progress countdown', 'countdowns'],
+    ['consequence countdown', 'countdowns'],
+    ['chase', 'countdowns'],
+    ['loop', 'countdowns'],
+  ])('answers "%s" with the topic %s first', (query, id) => {
+    expect(ids(query)[0]).toBe(id);
+  });
+
+  it('matches words from their start', () => {
     expect(ids('idden')).toEqual([]);
     expect(ids('hidd')).toContain('conditions');
+  });
+
+  it('shows the topics with the most words, marked as near, only if none has them all', () => {
+    expect(first('agility zebra')).toMatchObject({ topic: { id: 'traits' }, isNear: true });
+    expect(searchRules('hidden').some(({ isNear }) => isNear)).toBe(false);
+    // "stress" alone is in many topics, and no other word narrows them down.
+    expect(ids('zebra stress')).toEqual(ids('stress'));
+    expect(ids('zebra')).toEqual([]);
+  });
+
+  it('counts a word in the name of a row for more than one in its text', () => {
+    expect(labels('help another player')[0]).toBe('Help an Ally');
+    expect(labels('group check')).toEqual(['Group Action Roll']);
   });
 
   it('finds nothing without a word', () => {

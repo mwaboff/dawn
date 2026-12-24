@@ -46,6 +46,15 @@ describe('GmNotesPanel', () => {
     fixture.detectChanges();
   });
 
+  it('gives paper the whole text by itself, and none of what only acts', () => {
+    notes.text.set('the door is a mimic\n'.repeat(200));
+    fixture.detectChanges();
+
+    expect(element.querySelector('.notes__paper')!.textContent).toBe(notes.text());
+    expect(input().classList).toContain('no-print');
+    expect(element.querySelector('.notes__head')!.classList).toContain('no-print');
+  });
+
   it('keeps the place of the GM when the box changes its width', () => {
     const observers = installResizeObserverStub();
     let width = 800;

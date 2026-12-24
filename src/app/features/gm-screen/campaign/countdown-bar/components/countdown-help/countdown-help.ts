@@ -1,11 +1,10 @@
 import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
 
+import { COUNTDOWN_PANELS } from '../../../../content/countdowns.content';
+import { GmPanelBlocks } from '../../../../components/gm-panel-blocks/gm-panel-blocks';
+
 /**
- * The collapsible countdown reference: how to design one, how big to make it, when to tick it,
- * and how to run a chase.
- *
- * Extracted from {@link CountdownForm} rather than left inline -- it is static reference content
- * with a single toggle, and it was the bulk of that template.
+ * "How countdowns work": the Countdowns rules topic behind a toggle, for the countdown windows.
  *
  * Rules: core rulebook, pp. 162-164.
  */
@@ -14,9 +13,11 @@ import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
   templateUrl: './countdown-help.html',
   styleUrl: './countdown-help.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [GmPanelBlocks],
 })
 export class CountdownHelp {
   readonly open = signal(false);
+  protected readonly blocks = COUNTDOWN_PANELS[0].body.blocks;
 
   toggle(): void {
     this.open.update(open => !open);

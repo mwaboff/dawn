@@ -20,9 +20,4 @@
   color: var(--color-accent-bright);
 }
 
-.cd-help {
-  display: flex;
-  flex-direction: column;
-  gap: .4rem;
-  font-size: .9rem;
-}
+.cd-help { font-size: .9rem; }

@@ -264,7 +264,7 @@ Move spec blocks with each extraction; total `it()` count must not drop.
 - `equipment-pagination` vs shared `pagination-controls` (windowed numbered pages vs prev/next — different components).
 - `entity-select` vs `entity-multi-select` templates (only the loading wiring is shared — WP1.4 fixes the bugs).
 - `type-facet-tabs` vs `landing-type-grid`; `refine-sheet`'s composition of `filter-rail`; `codex-skeleton` adapter.
-- The rules topics of the GM screen: one `RulesReference` for the public page, the Rules tab and the panel beside the other tabs, which follows its own width. (It replaced the draggable panel board in December 2026, so the older notes about the board above are history.) Also the ten `content/*.content.ts` data files, `card-search.ts`/`card-table.utils.ts`.
+- The rules topics of the GM screen: one `RulesReference` for the public page, the Rules tab and the panel beside the other tabs, which follows its own width. (It replaced the draggable panel board in December 2026, so the older notes about the board above are history.) Also the eleven `content/*.content.ts` data files, `card-search.ts`/`card-table.utils.ts`.
 - **level-up vs level-down as features** — different endpoints, different shapes (wizard vs confirmation page). They stay fully separate; the only sanctioned sharing is WP4.3's confirm action.
 - `user-list`'s hand-rolled list vs `card-table` (different shapes; correct as-is). `card-table` vs `user-edit-history-list`: merge-and-extend only if/when someone needs the union.
 - `card-edit-schema.ts`'s repeated field groups (declarative data, reads as a table).

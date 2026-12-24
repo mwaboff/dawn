@@ -100,7 +100,7 @@ export const COMBAT_PANELS: readonly GmPanelDef[] = [
     title: 'Help, Group, Tag Team & Reaction Rolls',
     category: 'Rolls & Resolution',
     defaultOrder: 110,
-    keywords: ['assist', 'd6', 'advantage die', 'leader', 'nominate', '3 hope', 'reaction'],
+    keywords: ['assist', 'd6', 'advantage die', 'leader', 'nominate', '3 hope', 'reaction', 'group check'],
     body: {
       blocks: [
         {

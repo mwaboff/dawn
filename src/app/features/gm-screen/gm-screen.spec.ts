@@ -17,7 +17,7 @@ describe('GmScreen', () => {
 
   it('is the rules reference', () => {
     expect(element.querySelector('h1')?.textContent).toBe('Rules reference');
-    expect(element.querySelectorAll('app-rules-reference .list__topic').length).toBe(25);
+    expect(element.querySelectorAll('app-rules-reference .list__topic').length).toBe(26);
   });
 
   it('goes to the search with "/"', () => {
@@ -57,7 +57,7 @@ describe('GmScreen', () => {
 
     expect(print).toHaveBeenCalledOnce();
     expect(reference.classList).not.toContain('print-this');
-    expect(element.querySelectorAll('.print-this h2').length).toBe(25);
+    expect(element.querySelectorAll('.print-this h2').length).toBe(26);
 
     window.dispatchEvent(new Event('afterprint'));
     fixture.detectChanges();

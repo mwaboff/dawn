@@ -211,7 +211,17 @@ describe('RulesReference', () => {
 
     expect(search().value).toBe('');
     expect(document.activeElement).toBe(search());
-    expect(all('.list__topic').length).toBe(25);
+    expect(all('.list__topic').length).toBe(26);
+  });
+
+  it('says that the results are near matches, if no topic has every word', () => {
+    render(NARROW);
+    type('agility zebra');
+    expect(texts('.result__near')).toEqual(['No topic has every word. Near matches:']);
+    expect(texts('[role="status"]')).toEqual(['4 near matches']);
+
+    type('agility');
+    expect(all('.result__near')).toEqual([]);
   });
 
   describe('on Escape in the search box', () => {
@@ -230,7 +240,7 @@ describe('RulesReference', () => {
     it('clears the search first, and only then leaves the key to others', () => {
       expect(escape().defaultPrevented).toBe(true);
       expect(search().value).toBe('');
-      expect(all('.list__topic').length).toBe(25);
+      expect(all('.list__topic').length).toBe(26);
       expect(escape().defaultPrevented).toBe(false);
     });
 

@@ -6,7 +6,7 @@ export const CONDITIONS_TRAITS_PANELS: readonly GmPanelDef[] = [
     title: 'Conditions',
     category: 'Conditions & Resources',
     defaultOrder: 60,
-    keywords: ['hidden', 'restrained', 'vulnerable', 'temporary', 'clear a condition', 'stealth', 'out of sight'],
+    keywords: ['hidden', 'restrained', 'vulnerable', 'temporary', 'clear a condition', 'stealth', 'out of sight', 'hiding'],
     body: {
       blocks: [
         {
@@ -64,6 +64,15 @@ export const CONDITIONS_TRAITS_PANELS: readonly GmPanelDef[] = [
       'lockpick',
       'pick lock',
       'sprint',
+      'persuasion',
+      'deception',
+      'athletics',
+      'investigation',
+      'survival',
+      'perception check',
+      'sneak past a guard',
+      'lie to a guard',
+      'break down a door',
     ],
     body: {
       blocks: [
@@ -160,7 +169,7 @@ export const CONDITIONS_TRAITS_PANELS: readonly GmPanelDef[] = [
     title: 'Stress',
     category: 'Conditions & Resources',
     defaultOrder: 90,
-    keywords: ['mark stress', 'clear stress', 'recall cost', 'vulnerable', 'last stress'],
+    keywords: ['mark stress', 'clear stress', 'recall cost', 'vulnerable', 'last stress', 'full stress'],
     body: {
       blocks: [
         {

@@ -135,3 +135,16 @@
 }
 
 .notes__choices { display: flex; gap: .5rem; }
+
+.notes__paper {
+  display: none;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* Not a flex box on paper, which some browsers don't break over pages. */
+@media print {
+  :host { display: block; }
+  .notes__paper { display: block; }
+}

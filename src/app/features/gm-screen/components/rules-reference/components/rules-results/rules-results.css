@@ -1,7 +1,7 @@
 :host { display: block; }
 
 .result { padding: .35rem 0 .6rem; border-bottom: 1px solid var(--gm-border); }
-.result:first-child { padding-top: 0; }
+.result:first-of-type { padding-top: 0; }
 .result:last-of-type { border-bottom: none; }
 
 .result__topic,
@@ -54,8 +54,11 @@
 
 .result__text b { color: var(--color-parchment); }
 
+.result__near,
 .result__more,
 .result__none { margin: 0; color: var(--color-parchment-a70); }
+
+.result__near { padding-bottom: .5rem; font-size: var(--text-sm); }
 
 .result__more { padding: .3rem 0 0 .75rem; font-size: var(--text-sm); }
 
