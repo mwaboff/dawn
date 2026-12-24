@@ -1,5 +1,6 @@
+import { Component } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter, Router } from '@angular/router';
+import { provideRouter, Router, RouterOutlet } from '@angular/router';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting, HttpTestingController } from '@angular/common/http/testing';
 import { vi } from 'vitest';
@@ -42,31 +43,100 @@ describe('Navbar', () => {
   });
 
   describe('onLogout', () => {
-    it('should navigate to home and close user menu on successful logout', () => {
-      vi.spyOn(authService, 'logout').mockReturnValue(of(void 0));
-      const navigateSpy = vi.spyOn(router, 'navigate');
+    @Component({ template: '' })
+    class Page {}
+    @Component({ imports: [RouterOutlet], template: '<router-outlet />' })
+    class Shell {}
+    let answer: boolean;
+    const guard = vi.fn(() => answer);
+    const asksBeforeLeaving = { path: 'edit', component: Page, canDeactivate: [guard] };
+
+    beforeEach(async () => {
+      answer = true;
+      guard.mockClear();
+      router.resetConfig([{ path: '', pathMatch: 'full', component: Page }, asksBeforeLeaving, { path: 'choose-username', component: Page }]);
+      TestBed.createComponent(Shell);
+      await router.navigateByUrl('/edit');
+    });
+    const signOut = () => vi.spyOn(authService, 'logout').mockImplementation(() => {
+      addressAtSignOut = router.url;
+      return of(void 0);
+    });
+    let addressAtSignOut = '';
+
+    it('ends the session once the page has been left', async () => {
+      const logout = signOut();
       component.isUserMenuOpen.set(true);
 
-      component.onLogout();
+      await component.onLogout();
 
-      expect(authService.logout).toHaveBeenCalled();
-      expect(navigateSpy).toHaveBeenCalledWith(['/']);
+      expect(guard).toHaveBeenCalledTimes(1);
+      expect(logout).toHaveBeenCalledTimes(1);
+      expect(addressAtSignOut).toBe('/');
       expect(component.isUserMenuOpen()).toBe(false);
     });
 
-    it('should log error and navigate to home on logout error', () => {
+    it('keeps the session and the page when the user stays', async () => {
+      answer = false;
+      const logout = signOut();
+
+      await component.onLogout();
+
+      expect(logout).not.toHaveBeenCalled();
+      expect(router.url).toBe('/edit');
+    });
+
+    it('keeps the session when the user goes somewhere else instead of answering', async () => {
+      const logout = signOut();
+
+      const signingOut = component.onLogout();
+      await router.navigateByUrl('/choose-username');
+      await signingOut;
+
+      expect(logout).not.toHaveBeenCalled();
+    });
+
+    it('ends the session on the start page', async () => {
+      await router.navigateByUrl('/');
+      const logout = signOut();
+
+      await component.onLogout();
+
+      expect(logout).toHaveBeenCalledTimes(1);
+    });
+
+    it('ends the session of a user who has no username yet, whom the start page sends back', async () => {
+      router.resetConfig([
+        { path: '', pathMatch: 'full', canActivate: [() => router.createUrlTree(['/choose-username'])], component: Page },
+        { path: 'choose-username', component: Page },
+      ]);
+      await router.navigateByUrl('/choose-username');
+      vi.spyOn(authService, 'needsUsername').mockReturnValue(true);
+      const logout = signOut();
+
+      await component.onLogout();
+
+      expect(logout).toHaveBeenCalledTimes(1);
+    });
+
+    it('ends the session when the start page cannot be loaded', async () => {
+      vi.spyOn(router, 'navigate').mockRejectedValueOnce(new Error('No such file')).mockResolvedValue(true);
+      const logout = signOut();
+
+      await component.onLogout();
+
+      expect(logout).toHaveBeenCalledTimes(1);
+    });
+
+    it('logs the error and shows the start page when signing out fails', async () => {
       const error = new Error('Logout failed');
       vi.spyOn(authService, 'logout').mockReturnValue(throwError(() => error));
-      const navigateSpy = vi.spyOn(router, 'navigate');
       const consoleSpy = vi.spyOn(console, 'error').mockReturnValue(undefined);
-      component.isUserMenuOpen.set(true);
 
-      component.onLogout();
+      await component.onLogout();
 
-      expect(authService.logout).toHaveBeenCalled();
       expect(consoleSpy).toHaveBeenCalledWith('Logout failed:', error);
-      expect(navigateSpy).toHaveBeenCalledWith(['/']);
-      expect(component.isUserMenuOpen()).toBe(false);
+      expect(router.url).toBe('/');
     });
   });
 

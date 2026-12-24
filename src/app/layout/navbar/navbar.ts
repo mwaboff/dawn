@@ -181,13 +181,26 @@ export class Navbar {
     this.router.navigate([ITEMS_NEW_PATH]);
   }
 
-  onLogout(): void {
+  /** Leaves the page first: it may ask about unsaved changes, and "Stay" needs a session to save them with. */
+  async onLogout(): Promise<void> {
     this.closeUserMenu();
     this.closeMobileMenu();
+    if (!(await this.leavePage())) return;
+
     this.authService.logout().subscribe({
       next: () => this.router.navigate(['/']),
       error: (err) => { console.error('Logout failed:', err); this.router.navigate(['/']); }
     });
+  }
+
+  /** @returns false if the page is still there because the user chose to stay. */
+  private leavePage(): Promise<boolean> {
+    // Without a username every address leads to the page for choosing one, which has nothing to ask.
+    if (this.authService.needsUsername()) return Promise.resolve(true);
+    // 'reload' because the router also answers false when it is asked for the page already shown.
+    return this.router.navigate(['/'], { onSameUrlNavigation: 'reload' })
+      // A start page that can't be loaded is no reason to stay signed in.
+      .catch(() => true);
   }
 
 }
