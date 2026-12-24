@@ -81,6 +81,7 @@ export class RulesReference {
    * too, but only after the dice, if they are open, have taken the focus away. Then nobody is told.
    */
   protected onEscape(event: Event): void {
+    if (event.defaultPrevented) return;
     this.escaped.emit(event as KeyboardEvent);
     if (event.defaultPrevented || !this.query() || event.target !== this.search().nativeElement) return;
     event.preventDefault();
