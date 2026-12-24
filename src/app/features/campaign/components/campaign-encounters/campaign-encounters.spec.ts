@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { provideHttpClient } from '@angular/common/http';
+import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { Subject, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
@@ -37,14 +37,14 @@ describe('CampaignEncounters', () => {
     });
     const load = vi.spyOn(TestBed.inject(EncounterService), 'getOwnEncounters')
       .mockReturnValue(fails ? throwError(() => new Error('down')) : of(encounters));
-    vi.spyOn(TestBed.inject(EncounterRunService), 'getRuns').mockReturnValue(of(runs as EncounterRunResponse[]));
+    const getRuns = vi.spyOn(TestBed.inject(EncounterRunService), 'getRuns').mockReturnValue(of(runs as EncounterRunResponse[]));
     const start = vi.spyOn(TestBed.inject(FightLauncher), 'start').mockReturnValue(new Subject<EncounterRunResponse>());
     const open = vi.spyOn(TestBed.inject(FightLauncher), 'open').mockImplementation(() => undefined);
     fixture = TestBed.createComponent(CampaignEncounters);
     fixture.componentRef.setInput('campaign', { id: 7, isEnded } as CampaignResponse);
     await fixture.whenStable();
     fixture.detectChanges();
-    return { load, start, open };
+    return { load, start, open, getRuns };
   }
 
   it("lists the GM's encounters of this campaign: the name opens one, the button starts a fight", async () => {
@@ -68,6 +68,25 @@ describe('CampaignEncounters', () => {
 
     expect(open).toHaveBeenCalledWith(expect.objectContaining({ id: 42 }));
     expect(start).not.toHaveBeenCalled();
+  });
+
+  it('says that a start failed only while no fight of it can be found', async () => {
+    const { start, getRuns } = await show();
+    const answer$ = new Subject<EncounterRunResponse>();
+    start.mockReturnValue(answer$);
+    const problem = () => fixture.nativeElement.querySelector('.encounters__problem')?.textContent ?? '';
+
+    button()!.click();
+    answer$.error(new HttpErrorResponse({ status: 0 }));
+    fixture.detectChanges();
+    expect(problem()).toContain("Couldn't start");
+
+    getRuns.mockReturnValue(of([{ id: 42, encounterId: 3, campaignId: 7, status: 'ACTIVE' } as EncounterRunResponse]));
+    window.dispatchEvent(new Event('blur'));
+    window.dispatchEvent(new Event('focus'));
+    fixture.detectChanges();
+
+    expect([problem(), button()!.textContent!.trim()]).toEqual(['', 'Open fight']);
   });
 
   it('offers to start an ended fight again', async () => {

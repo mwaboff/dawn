@@ -39,7 +39,15 @@ export class StartFight {
 
   readonly starting = signal(false);
   /** Gone once another campaign is chosen. */
-  readonly problem = linkedSignal({ source: () => this.draft().campaignId(), computation: () => '' });
+  private readonly failure = linkedSignal({
+    source: () => this.draft().campaignId(),
+    computation: (): { text: string; isStart?: boolean } | null => null,
+  });
+  /** A start that seemed to fail says nothing once its fight turns out to be in progress. */
+  readonly problem = computed(() => {
+    const failure = this.failure();
+    return !failure || (failure.isStart && this.fight().state === 'inProgress') ? '' : failure.text;
+  });
 
   readonly fight = computed(() =>
     encounterFight(this.saves().encounterId(), this.draft().campaignId(), this.fights.runs()));
@@ -62,7 +70,7 @@ export class StartFight {
     // Set at once, so that a double click starts one fight.
     if (this.starting() || this.isEmpty()) return;
     this.starting.set(true);
-    this.problem.set('');
+    this.failure.set(null);
 
     // What the button said at the press is what happens: with a fight in progress, nothing is started.
     const shown = this.fight().run;
@@ -72,7 +80,7 @@ export class StartFight {
       switchMap(() => this.save(encounterId() === null || this.draft().lacksPartySize())),
       switchMap(isSaved => {
         if (!isSaved) {
-          this.fail(SAVE_FAILED);
+          this.fail({ text: SAVE_FAILED });
           return of(null);
         }
         if (!shown) return this.launcher.start(encounterId()!, this.draft().campaignId());
@@ -87,7 +95,7 @@ export class StartFight {
         if (run) this.fights.add(run);
       },
       error: (error: unknown) => {
-        this.fail(startFailedText(this.draft().name(), error));
+        this.fail({ text: startFailedText(this.draft().name(), error), isStart: true });
         // Only the answer may have got lost.
         this.fights.reload();
       },
@@ -104,8 +112,8 @@ export class StartFight {
     }));
   }
 
-  private fail(problem: string): void {
+  private fail(failure: { text: string; isStart?: boolean }): void {
     this.starting.set(false);
-    this.problem.set(problem);
+    this.failure.set(failure);
   }
 }

@@ -220,7 +220,19 @@ describe('StartFight', () => {
 
     await press();
 
-    expect([button().textContent!.trim(), problem()]).toEqual(['Save and open the fight', "Couldn't start Ambush."]);
+    expect([button().textContent!.trim(), problem()]).toEqual(['Save and open the fight', undefined]);
+  });
+
+  it('says that it did not start while no fight can be found', async () => {
+    const { start, getRuns } = await show({ saved: {} });
+    start.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 0 })));
+    getRuns.mockReturnValue(throwError(() => new Error('down')));
+    draft.add(guard, 1);
+    await update$();
+
+    await press();
+
+    expect([button().textContent!.trim(), problem()]).toEqual(['Start fight', "Couldn't start Ambush."]);
   });
 
   it('takes down why it did not start once another campaign is chosen', async () => {

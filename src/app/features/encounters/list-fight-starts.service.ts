@@ -1,9 +1,9 @@
-import { DestroyRef, Injectable, inject, signal } from '@angular/core';
+import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import { startFailedText } from '../../shared/components/encounter-run/fight-refusals';
 import { EncounterResponse } from '../../shared/models/encounter-api.model';
-import { EncounterFight } from './encounter-fight';
+import { EncounterFight, encounterFight } from './encounter-fight';
 import { EncounterFights } from './encounter-fights.service';
 import { FightLauncher } from './fight-launcher.service';
 
@@ -16,13 +16,21 @@ export class ListFightStarts {
 
   /** The encounter whose fight is on its way. */
   readonly startingId = signal<number | null>(null);
-  readonly problem = signal('');
+  private readonly failure = signal<{ encounter: EncounterResponse; text: string } | null>(null);
+  /** A start that seemed to fail says nothing once its fight turns out to be in progress. */
+  readonly problem = computed(() => {
+    const failure = this.failure();
+    if (!failure) return '';
+    const { id, campaignId } = failure.encounter;
+    return encounterFight(id, campaignId, this.fights.runs()).run ? '' : failure.text;
+  });
 
   /** Opens the fight that is in progress, or else starts one. */
-  press({ id, name, campaignId }: EncounterResponse, { run }: EncounterFight): void {
+  press(encounter: EncounterResponse, { run }: EncounterFight): void {
+    const { id, name, campaignId } = encounter;
     // One at a time, also for a double click.
     if (this.startingId() !== null) return;
-    this.problem.set('');
+    this.failure.set(null);
     if (run) {
       this.launcher.open(run);
       return;
@@ -31,7 +39,7 @@ export class ListFightStarts {
     this.launcher.start(id, campaignId ?? undefined).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       error: (error: unknown) => {
         this.startingId.set(null);
-        this.problem.set(startFailedText(name, error));
+        this.failure.set({ encounter, text: startFailedText(name, error) });
         // Only the answer may have got lost.
         this.fights.reload();
       },
