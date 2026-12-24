@@ -71,7 +71,7 @@
 
 .notes__input {
   /* What the panel has left, so that only the text scrolls, unless that is hardly anything. */
-  flex: 1 0 6rem;
+  flex: 1 0 4rem;
   width: 100%;
   /* The box fills the column, the lines stay short enough to read. */
   padding: 1rem max(1.1rem, 100% - 80ch) 1rem 1.1rem;
