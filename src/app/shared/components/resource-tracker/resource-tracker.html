@@ -1,4 +1,4 @@
-<div class="resource-row">
+<div class="resource-row" [class.resource-row--xs]="size() === 'xs'">
   @if (label()) {
     <span class="resource-row__label">{{ label() }}</span>
   }
@@ -10,8 +10,10 @@
         class="resource-box"
         [class.resource-box--hope]="variant() === 'hope'"
         [class.resource-box--stress]="variant() === 'stress'"
+        [class.resource-box--armor]="variant() === 'armor'"
         [class.resource-box--fear]="variant() === 'fear'"
         [class.resource-box--sm]="size() === 'sm'"
+        [class.resource-box--xs]="size() === 'xs'"
         [class.resource-box--round]="shape() === 'round'"
         [class.resource-box--companion]="isBonusBox(i)"
         [class.resource-box--extra]="isExtraMark(i)"

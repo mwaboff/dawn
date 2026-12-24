@@ -1,12 +1,15 @@
 import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest';
+import { BreakpointObserver } from '@angular/cdk/layout';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideHttpClient } from '@angular/common/http';
+import { of } from 'rxjs';
 import { CampaignGmScreen } from './campaign-gm-screen';
 import { CampaignResponse } from '../../../shared/models/campaign-api.model';
 import { Fights } from '../../../shared/components/encounter-run/fights';
 import { AuthService } from '../../../core/services/auth.service';
+import { GmScreenContext } from './gm-screen-context.service';
 
 function buildCampaign(overrides: Partial<CampaignResponse> = {}): CampaignResponse {
   return {
@@ -141,6 +144,131 @@ describe('CampaignGmScreen', () => {
     press('Escape');
     expect(el.querySelector(window)).toBeNull();
     el.remove();
+  });
+
+  it('opens a character over the stage, and closes it when the same name is pressed again', () => {
+    setup();
+    fixture.detectChanges();
+    httpTesting.expectOne(r => r.url.includes('/campaigns/1')).flush(buildCampaign({ creatorId: 1 }));
+    const origin = document.createElement('button');
+
+    component.onCharacterPressed({ id: 42, origin });
+    expect(component.openCharacter()?.id).toBe(42);
+    component.onCharacterPressed({ id: 43, origin });
+    expect(component.openCharacter()?.id).toBe(43);
+    component.onCharacterPressed({ id: 43, origin });
+    expect(component.openCharacter()).toBeNull();
+  });
+
+  describe('a character opened from the party', () => {
+    const brenna = { id: 42, name: 'Brenna', level: 3, ownerId: 2, createdAt: '', lastModifiedAt: '' };
+    const stage = () => el.querySelector('app-table-stage')!;
+    const characterWindow = () => el.querySelector('app-party-character');
+    const escape = () => new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+    const answerCampaign = () => httpTesting.expectOne(r => r.url.endsWith('/campaigns/1'))
+      .flush(buildCampaign({ playerCharacters: [brenna] }));
+
+    /** Opens the page and presses Brenna's name. */
+    function pressName(): HTMLButtonElement {
+      setup();
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      (TestBed.inject(AuthService) as any)['currentUser'].set({ id: 1, username: 'gm_user', email: '', role: 'USER', createdAt: '', lastModifiedAt: '' });
+      document.body.append(el);
+      fixture.detectChanges();
+      answerCampaign();
+      // The first check. A save waits for its answer.
+      answerCampaign();
+      fixture.detectChanges();
+
+      const name = el.querySelector<HTMLButtonElement>('aside .card__name')!;
+      name.click();
+      fixture.detectChanges();
+      return name;
+    }
+
+    afterEach(() => {
+      vi.restoreAllMocks();
+      httpTesting.match(r => r.url.includes('/character-sheets/'));
+      el.remove();
+      localStorage.clear();
+    });
+
+    it.each([
+      ['"Close"', () => el.querySelector<HTMLButtonElement>('.character__close')!.click()],
+      ['Escape', () => document.body.dispatchEvent(escape())],
+    ])('lies over an inert stage until %s closes it', (_, close) => {
+      const name = pressName();
+      expect(characterWindow()).toBeTruthy();
+      expect(stage().hasAttribute('inert')).toBe(true);
+
+      close();
+      fixture.detectChanges();
+
+      expect(characterWindow()).toBeNull();
+      expect(stage().hasAttribute('inert')).toBe(false);
+      expect(document.activeElement).toBe(name);
+    });
+
+    it.each([
+      ['a pinned rule', () => el.querySelector<HTMLButtonElement>('app-pinned-rules button')!.click()],
+      ['"Look up a rule"', () => el.querySelector<HTMLButtonElement>('[aria-keyshortcuts="/"]')!.click()],
+      ['"/"', () => document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: '/', bubbles: true }))],
+    ])('makes way for the rules on %s, and leaves the focus to come back to the name', (_, ask) => {
+      const name = pressName();
+      el.querySelector<HTMLButtonElement>('.character__close')!.focus();
+      const focus = vi.spyOn(name, 'focus');
+
+      ask();
+      fixture.detectChanges();
+
+      expect(characterWindow()).toBeNull();
+      expect(stage().hasAttribute('inert')).toBe(false);
+      expect(el.querySelector('[role="tab"][aria-selected="true"]')!.textContent).toContain('Rules');
+      expect(focus).toHaveBeenCalledOnce();
+    });
+
+    it('makes way for the rules on "/" also where it covers the screen', () => {
+      // In one column the window is modal, and "/" waits for any other modal window.
+      vi.spyOn(BreakpointObserver.prototype, 'observe').mockReturnValue(of({ matches: true, breakpoints: {} }));
+      vi.spyOn(BreakpointObserver.prototype, 'isMatched').mockReturnValue(true);
+      pressName();
+      expect(characterWindow()!.querySelector('[role="dialog"]')!.getAttribute('aria-modal')).toBe('true');
+
+      document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: '/', bubbles: true }));
+      fixture.detectChanges();
+
+      expect(characterWindow()).toBeNull();
+      expect(el.querySelector('[role="tab"][aria-selected="true"]')!.textContent).toContain('Rules');
+    });
+
+    it('gives the focus to "Party" when the character has left the campaign', () => {
+      pressName();
+      fixture.debugElement.injector.get(GmScreenContext).setCampaign(buildCampaign());
+      fixture.detectChanges();
+
+      document.body.dispatchEvent(escape());
+      fixture.detectChanges();
+
+      expect(document.activeElement).toBe(el.querySelector('#party-title'));
+    });
+
+    it('stays open when Escape answers "Leave without saving?"', async () => {
+      vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('full'); });
+      pressName();
+      const input = el.querySelector<HTMLTextAreaElement>('#gm-notes-textarea')!;
+      input.value = 'typed';
+      input.dispatchEvent(new Event('input'));
+      const answer = component.canLeave();
+      fixture.detectChanges();
+
+      el.querySelector('app-confirm-dialog button')!.dispatchEvent(escape());
+      fixture.detectChanges();
+
+      expect(await answer).toBe(false);
+      expect(characterWindow()).toBeTruthy();
+      fixture.destroy();
+      httpTesting.match(r => r.url.includes('/gm-notes')).forEach(request => request.flush(buildCampaign()));
+    });
   });
 
   it('should offer the dice roller to a game master but not on an access-denied screen', () => {

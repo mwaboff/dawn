@@ -29,7 +29,7 @@
              internal 0 fallback (kept only so the sheet's own Armor pip tracker has a number to
              render against) must never reach the GM as a literal "score 0". -->
         {{ s.armorRestricted ? 'score unavailable' : 'score ' + s.armorScore.modified }} &middot;
-        {{ s.armorMarked }}/{{ s.armorRestricted ? s.armorMax : s.armorScore.modified }} marked
+        {{ s.armorMarked }}/{{ armorSlots() }} marked
       </span>
     </div>
     <div class="gm-panel__kv-row">

@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, linkedSignal, signal, viewChild, viewChildren } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, linkedSignal, output, signal, viewChild, viewChildren } from '@angular/core';
 
 import { isLookUpKey } from '../../components/rules-reference/is-look-up-key';
 import { RulesReference } from '../../components/rules-reference/rules-reference';
@@ -29,6 +29,9 @@ export class TableStage {
   private readonly fights = inject(CampaignFights);
   private readonly notes = inject(GmNotes);
 
+  /** The rules were asked for. Comes before they are shown, for whatever covers them to make way. */
+  readonly lookingUp = output<void>();
+
   protected readonly tabs = STAGE_TABS;
 
   readonly active = signal<StageTabId>(STAGE_TABS[0].id);
@@ -52,10 +55,12 @@ export class TableStage {
   protected readonly rules = new RulesLookUp({ active: this.active, opened: this.opened, rulesTab: this.rulesTab, rulesBeside: this.rulesBeside });
 
   lookUp(): void {
+    this.lookingUp.emit();
     this.rules.lookUp();
   }
 
   openTopic(topicId: string): void {
+    this.lookingUp.emit();
     this.rules.openTopic(topicId);
   }
 
