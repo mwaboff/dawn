@@ -187,6 +187,48 @@ describe('TableStage', () => {
     expect(document.activeElement).toBe(tabs()[0]);
   });
 
+  describe('in the GM\'s own order', () => {
+    const press = (name: string) => {
+      Array.from(element.querySelectorAll<HTMLElement>('app-stage-tabs button'))
+        .find(button => (button.getAttribute('aria-label') ?? button.textContent?.trim()) === name)!
+        .click();
+      fixture.detectChanges();
+    };
+
+    it('opens again on the tab used last, in the order it was left in', () => {
+      open(2);
+      press('Reorder tabs');
+      press('Move Fight earlier');
+      render();
+
+      expect(labels()).toEqual(['Notes', 'Fight', 'Rules']);
+      expect(selected()).toBe('Fight');
+      expect(panel().querySelector('app-encounter-builder-panel')).toBeTruthy();
+    });
+
+    it('opens on the first of them if no tab has been used', () => {
+      localStorage.setItem('oh-sheet:gm-tabs-order', '["fight","notes","rules"]');
+      localStorage.removeItem('oh-sheet:gm-tabs-last');
+      render();
+
+      expect(selected()).toBe('Fight');
+    });
+
+    it('moves only the tab: what is in the panels stays, and in its place', () => {
+      open(2);
+      const panels = () => Array.from(element.querySelectorAll('app-gm-notes-panel, app-encounter-builder-panel, [role="tabpanel"]'));
+      const before = panels();
+
+      press('Reorder tabs');
+      press('Move Fight earlier');
+      press('Move Notes later');
+      press('Done');
+
+      expect(panels().every((each, index) => each === before[index])).toBe(true);
+      expect(selected()).toBe('Fight');
+    });
+  });
+
   describe('the rules', () => {
     const stage = () => fixture.componentInstance;
     const beside = () => element.querySelector<HTMLElement>('.stage__beside:not(.is-closed)');

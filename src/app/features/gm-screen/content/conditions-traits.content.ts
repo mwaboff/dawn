@@ -6,7 +6,7 @@ export const CONDITIONS_TRAITS_PANELS: readonly GmPanelDef[] = [
     title: 'Conditions',
     category: 'Conditions & Resources',
     defaultOrder: 60,
-    keywords: ['hidden', 'restrained', 'vulnerable', 'temporary', 'clear a condition', 'stealth'],
+    keywords: ['hidden', 'restrained', 'vulnerable', 'temporary', 'clear a condition', 'stealth', 'out of sight'],
     body: {
       blocks: [
         {
@@ -15,27 +15,27 @@ export const CONDITIONS_TRAITS_PANELS: readonly GmPanelDef[] = [
             {
               key: 'Hidden',
               value:
-                'While you’re out of sight from all foes and they don’t know where you are, you gain the Hidden condition. While Hidden, any rolls against you have disadvantage. After a foe moves to where they would see you, you move into their line of sight, or you make an attack, you are no longer Hidden.',
+                'You’re Hidden while no foe can see you or knows where you are, and rolls against you have disadvantage. It ends once a foe moves somewhere they’d see you, you cross into a foe’s line of sight, or you attack.',
             },
             {
               key: 'Restrained',
               value:
-                'When you gain the Restrained condition, you can’t move until this condition is cleared, but you can still take actions from your current position.',
+                'You can’t move until it’s cleared, though you can still act from where you are.',
             },
             {
               key: 'Vulnerable',
               value:
-                'When you gain the Vulnerable condition, you’re in a difficult position within the fiction. When a creature becomes Vulnerable, the players and GM should work together to describe narratively how that happened. While you are Vulnerable, all rolls targeting you have advantage.',
+                'You’re in a bad spot in the story. When it happens to anyone, players and GM should work out together what caused it. While you’re Vulnerable, every roll that targets you has advantage.',
             },
             {
               key: 'Temporary Conditions — GM',
               value:
-                'If an adversary is affected by a temporary condition, use a GM move to spotlight the adversary and show how they clear the condition; this doesn’t require a roll but does use that adversary’s spotlight. When it fits the story, you can end the condition in other ways instead.',
+                'To have an adversary shake off a temporary condition, make a GM move of it: spotlight it and show how. No roll, but that takes up its spotlight. Where the story allows, you may end the condition another way.',
             },
             {
               key: 'Temporary Conditions — Player',
               value:
-                'You can make an action roll, with a Difficulty determined by the GM, to try clearing a temporary condition, though the GM might have you clear it in another way. As always, this action roll should be described and negotiated narratively.',
+                'You can try to shake off a temporary condition with an action roll. The GM sets the Difficulty, and may ask for some other way instead. As with any action roll, say what you do and talk it through in the story.',
             },
           ],
         },
@@ -63,6 +63,7 @@ export const CONDITIONS_TRAITS_PANELS: readonly GmPanelDef[] = [
       'insight',
       'lockpick',
       'pick lock',
+      'sprint',
     ],
     body: {
       blocks: [
@@ -129,21 +130,21 @@ export const CONDITIONS_TRAITS_PANELS: readonly GmPanelDef[] = [
     ],
     body: {
       blocks: [
-        { kind: 'text', paragraphs: ['On a roll with Hope, the player gains a Hope. They can spend Hope to:'] },
+        { kind: 'text', paragraphs: ['A roll with Hope earns that player 1 Hope. Players can spend Hope to:'] },
         {
           kind: 'list',
           items: ['Help an Ally', 'Utilize an Experience', 'Initiate a Tag Team Roll', 'Activate a Hope Feature'],
         },
-        { kind: 'text', paragraphs: ['On a roll with Fear, the GM gains a Fear. You can spend a Fear to:'] },
+        { kind: 'text', paragraphs: ['A roll with Fear gives the GM 1 Fear. Unless a feature costs more, 1 Fear lets you:'] },
         {
           kind: 'list',
           items: [
-            'Interrupt the players to make a move',
-            'Make an additional GM move',
-            'Spotlight an additional adversary during a battle',
+            'Interrupt the players with a move',
+            'Add one more GM move',
+            'Spotlight one more adversary in a fight',
             'Use an adversary’s Fear Feature',
             'Use an environment’s Fear Feature',
-            'Add an adversary’s Experience to a roll',
+            'Put an adversary’s Experience on its own roll',
           ],
         },
         {
@@ -165,10 +166,10 @@ export const CONDITIONS_TRAITS_PANELS: readonly GmPanelDef[] = [
         {
           kind: 'list',
           items: [
-            'PCs gain Stress from adversaries, complications, or GM moves.',
+            'Adversaries, complications and GM moves can all make a PC mark Stress.',
             'Swapping a domain card outside of a rest costs Stress equal to the card’s Recall Cost.',
-            'If you mark your last Stress, you become Vulnerable until you clear at least one Stress.',
-            'If you can’t mark a Stress slot, you must instead mark one Hit Point.',
+            'Marking your last Stress makes you Vulnerable until you clear 1 or more.',
+            'Forced to mark more Stress than you have slots for? The overflow costs 1 Hit Point, however big it is. Without enough free slots, you can’t choose a move that costs Stress.',
           ],
         },
       ],

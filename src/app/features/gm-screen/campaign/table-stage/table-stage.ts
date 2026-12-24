@@ -1,4 +1,8 @@
-import { ChangeDetectionStrategy, Component, OnInit, computed, inject, linkedSignal, output, signal, viewChild, viewChildren } from '@angular/core';
+import { isPlatformBrowser } from '@angular/common';
+import {
+  ChangeDetectionStrategy, Component, OnInit, PLATFORM_ID, computed, effect, inject, linkedSignal, output, signal, untracked, viewChild,
+  viewChildren,
+} from '@angular/core';
 
 import { LastFight } from '../../../../shared/services/last-fight.service';
 import { isLookUpKey } from '../../components/rules-reference/is-look-up-key';
@@ -11,6 +15,7 @@ import { GmNotesPanel } from '../panels/gm-notes-panel/gm-notes-panel';
 import { RulesLookUp } from './rules-look-up';
 import { STAGE_TABS, StageTabId, StageTabMark, StageTabMarks } from './stage-tab.model';
 import { StageTabs } from './stage-tabs/stage-tabs';
+import { createTabOrder } from './tab-order';
 
 /**
  * The large area of the GM screen, one tab at a time. A tab loads when it is first opened. After that it
@@ -36,9 +41,9 @@ export class TableStage implements OnInit {
   /** The rules were asked for. Comes before they are shown, for whatever covers them to make way. */
   readonly lookingUp = output<void>();
 
-  protected readonly tabs = STAGE_TABS;
+  protected readonly order = createTabOrder({ tabs: STAGE_TABS, name: 'gm-tabs', isBrowser: isPlatformBrowser(inject(PLATFORM_ID)) });
 
-  readonly active = signal<StageTabId>(STAGE_TABS[0].id);
+  readonly active = signal<StageTabId>(this.order.opensOn());
   /** What the GM has to know about a tab that may be out of sight. */
   protected readonly marks = computed<StageTabMarks>(() => {
     const count = this.fights.inProgress().length;
@@ -57,6 +62,14 @@ export class TableStage implements OnInit {
   private readonly rulesTab = viewChild<RulesReference>('rulesTab');
   private readonly rulesBeside = viewChildren<RulesReference>('rulesBeside');
   protected readonly rules = new RulesLookUp({ active: this.active, opened: this.opened, rulesTab: this.rulesTab, rulesBeside: this.rulesBeside });
+
+  constructor() {
+    // The page opens again on the tab the GM was on last.
+    effect(() => {
+      const tab = this.active();
+      untracked(() => this.order.use(tab));
+    });
+  }
 
   ngOnInit(): void {
     // The fight buttons of the builder and of the lists of encounters lead here.

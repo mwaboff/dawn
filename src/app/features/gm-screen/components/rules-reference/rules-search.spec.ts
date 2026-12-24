@@ -23,6 +23,7 @@ describe('searchRules', () => {
     ['projects', 'rests'],
     ['perception', 'traits'],
     ['pick lock', 'traits'],
+    ['sprint', 'traits'],
     ['climb', 'traits'],
     ['nat 20', 'attacks'],
     ['3 or higher', 'environment-hazards'],
@@ -47,6 +48,14 @@ describe('searchRules', () => {
     ['starting fear', 'hope-fear'],
     ['for each PC', 'hope-fear'],
     ['completes a long rest', 'death-moves'],
+    ['split', 'example-gm-moves'],
+    ['capture', 'example-gm-moves'],
+    ['collateral', 'example-gm-moves'],
+    ['reveal', 'example-gm-moves'],
+    ['threat', 'example-gm-moves'],
+    ['off-screen', 'example-gm-moves'],
+    ['sprint', 'spotlight'],
+    ['out of sight', 'conditions'],
   ])('finds "%s" in the topic %s', (query, id) => {
     expect(ids(query)).toContain(id);
   });
@@ -94,6 +103,10 @@ describe('searchRules', () => {
 
   it('needs a row only for the words that the title lacks', () => {
     expect(labels('long rest prepare')).toEqual(['Prepare', 'Prepare']);
+  });
+
+  it('opens the group roll for "nominate"', () => {
+    expect(labels('nominate')).toEqual(['Group Action Roll']);
   });
 
   it('puts the closest row first', () => {
