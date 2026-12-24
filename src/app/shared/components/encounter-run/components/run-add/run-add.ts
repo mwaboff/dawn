@@ -36,9 +36,12 @@ export class RunAdd {
   /** Whether the next ones count as acted. */
   readonly actsNow = signal(false);
 
+  // Computed, so that a change to the fight, such as a mark, doesn't load these again.
+  private readonly encounterId = computed(() => this.fight().run()?.encounterId);
   /** Only needed for a fight that doesn't say how many play. */
+  private readonly campaignId = computed(() => (this.fight().run()?.partySize === undefined ? this.fight().run()?.campaignId : undefined));
   private readonly campaign = rxResource({
-    params: () => (this.fight().run()?.partySize === undefined ? this.fight().run()?.campaignId : undefined),
+    params: () => this.campaignId(),
     stream: ({ params }) => this.campaignService.getCampaign(params, 'playerCharacters'),
   });
   readonly partySize = computed(() => {
@@ -48,7 +51,7 @@ export class RunAdd {
 
   /** The list starts on the encounter's tier, if it has one and the GM may see it. */
   private readonly encounter = rxResource({
-    params: () => this.fight().run()?.encounterId,
+    params: () => this.encounterId(),
     stream: ({ params }) => this.encounterService.getEncounter(params),
   });
   readonly tier = computed(() => (this.encounter.hasValue() ? this.encounter.value().tier ?? undefined : undefined));
