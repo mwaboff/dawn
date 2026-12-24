@@ -12,4 +12,9 @@
   max-width: calc(100vw - 2 * var(--shell-pad-inline) - 4.5rem);
 }
 
+/* The dice tray of a phone takes the bottom of the screen. The line goes under the menu while it is open. */
+@media (max-width: 720px) {
+  .unsaved-edits.is-over-dice { top: calc(var(--nav-height) + .5rem); bottom: auto; }
+}
+
 app-save-problem { box-shadow: 0 8px 24px rgba(0, 0, 0, .5); }
