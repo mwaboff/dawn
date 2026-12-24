@@ -477,6 +477,29 @@ describe('EncounterRunView', () => {
       expect(marked('Marsh Warden HP', roster())).toBe(0);
     });
 
+    it('should give back the Fear for a spotlight that was not saved', async () => {
+      const fear = signal(8);
+      const setFear = (value: number) => {
+        fear.set(value);
+        return { isDropped: signal(false) };
+      };
+      TestBed.configureTestingModule({ providers: [{ provide: FIGHT_FEAR, useValue: { fear, setFear } }] });
+      setup();
+      signIn();
+      flushRun(buildRun({ campaignId: 7, adversaries: [buildRunAdversary({ id: 1, spotlightsTaken: 1 })] }));
+      press('.spotlight__button');
+      save().flush('boom', { status: 500, statusText: 'Server Error' });
+      fixture.detectChanges();
+      expect(fear()).toBe(7);
+
+      const canLeave = fixture.componentInstance.canLeave();
+      fixture.detectChanges();
+      press('.dialog-btn--confirm');
+
+      expect(await canLeave).toBe(true);
+      expect(fear()).toBe(8);
+    });
+
     it('should also name a change that fails while it asks', () => {
       failMark();
       press('[aria-label="Add a token to Marsh Warden"]');

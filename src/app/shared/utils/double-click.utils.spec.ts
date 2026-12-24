@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { clickOnce, clickTwice } from '../testing/clicks';
-import { isSecondClick } from './double-click.utils';
+import { ignoreHeldEnter, isSecondClick } from './double-click.utils';
 
 describe('isSecondClick', () => {
   function buttonWithLog(): { button: HTMLButtonElement; log: boolean[] } {
@@ -27,5 +27,19 @@ describe('isSecondClick', () => {
     second.button.click();
 
     expect([first.log, second.log]).toEqual([[false, true], [false]]);
+  });
+});
+
+describe('ignoreHeldEnter', () => {
+  it.each([
+    { name: 'the first Enter', init: { key: 'Enter' }, isIgnored: false },
+    { name: 'a held Enter', init: { key: 'Enter', repeat: true }, isIgnored: true },
+    { name: 'another held key', init: { key: 'Tab', repeat: true }, isIgnored: false },
+  ])('ignores $name: $isIgnored', ({ init, isIgnored }) => {
+    const event = new KeyboardEvent('keydown', { ...init, cancelable: true });
+
+    ignoreHeldEnter(event);
+
+    expect(event.defaultPrevented).toBe(isIgnored);
   });
 });

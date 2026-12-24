@@ -15,7 +15,7 @@ import { fightName } from '../../utils/fight-name.utils';
 import { ANSWER_TIMEOUT_MS, SaveQueue } from '../../utils/save-queue';
 import { nameInFight } from './adversary-names';
 import { ReopenRefused, isRefused } from './fight-refusals';
-import { Payment, SpotlightPayments } from './spotlight-payments';
+import { SpotlightPayments } from './spotlight-payments';
 
 type Field = keyof UpdateEncounterRunAdversaryRequest | 'condition';
 
@@ -242,10 +242,7 @@ export class FightState {
       this.runService.resetRun(this.runId),
       run => run.status === 'ACTIVE' && before !== undefined && isRestarted(before, run),
     );
-    return this.changeFight('restarting', restarted$.pipe(tap(() => {
-      this.giveUpEverything();
-      this.payments.clear();
-    })));
+    return this.changeFight('restarting', restarted$.pipe(tap(() => this.giveUpEverything())));
   }
 
   /**
@@ -455,7 +452,7 @@ export class FightState {
     else if (gone.length > 0) text = 'An adversary was removed somewhere else.';
 
     if (hasEnded || isRestarted(before, answer)) this.earlierText.set('');
-    const returnedFear = this.payments.returnFear(this.giveUp(lost, answer));
+    const returnedFear = this.giveUp(lost, answer);
     if (text) this.notice.set(this.noticeAbout(text, lost, returnedFear));
     else if (before.status === 'COMPLETED' && !hasEnded) this.notice.set(null);
   }
@@ -464,7 +461,7 @@ export class FightState {
     this.loading.set(false);
     if (isGone(error)) {
       const lost = this.changes();
-      const returnedFear = this.payments.returnFear(this.giveUp(lost));
+      const returnedFear = this.giveUp(lost);
       this.notice.set(this.noticeAbout('This fight was deleted, or you can no longer open it.', lost, returnedFear));
       this.answer.set(null);
     } else if (!this.answer()) {
@@ -518,12 +515,13 @@ export class FightState {
   }
 
   /**
-   * Lets the server's value show again. A save that is still waiting is not sent.
+   * Lets the server's value show again. A save that is still waiting is not sent. The Fear that was paid for
+   * a spotlight the server never had comes back.
    *
    * @param answer the newest one, if it isn't on screen yet
-   * @returns the payments for spotlights that go with it, which the server never had
+   * @returns how much Fear came back
    */
-  private giveUp(lost: readonly Change[], answer = this.answer()): readonly (Payment | undefined)[] {
+  private giveUp(lost: readonly Change[], answer = this.answer()): number {
     const payments = lost.filter(({ field }) => field === 'spotlightsTaken').flatMap(({ rowId, value }) => {
       const saved = Math.max(spotlightsIn(this.answer(), rowId) ?? 0, spotlightsIn(answer, rowId) ?? 0);
       return this.payments.remove(rowId, Number(value) - saved);
@@ -533,7 +531,7 @@ export class FightState {
       if (change.state === 'typing') clearTimeout(this.typingTimers.get(change.rowId));
     }
     this.changes.update(changes => changes.filter(change => !lost.includes(change)));
-    return payments;
+    return this.payments.returnFear(payments);
   }
 
   /** Takes the place of an earlier change to the same value. */

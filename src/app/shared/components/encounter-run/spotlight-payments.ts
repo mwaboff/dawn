@@ -51,8 +51,8 @@ export class SpotlightPayments {
   returnFear(payments: readonly (Payment | undefined)[]): number {
     const amount = payments.filter(isFearSpent).reduce((sum, { cost }) => sum + cost.amount, 0);
     if (amount === 0 || !this.counter) return 0;
-    this.counter.setFear(Math.min(FEAR_MAX, this.counter.fear() + amount));
-    return amount;
+    const { isDropped } = this.counter.setFear(Math.min(FEAR_MAX, this.counter.fear() + amount));
+    return isDropped() ? 0 : amount;
   }
 }
 

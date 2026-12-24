@@ -12,6 +12,11 @@ const lastClicks = new WeakMap<EventTarget, number>();
 export function isSecondClick({ currentTarget, detail, timeStamp }: MouseEvent): boolean {
   if (!currentTarget) return detail > 1;
   const isSecond = detail > 1 || timeStamp - (lastClicks.get(currentTarget) ?? -Infinity) < DOUBLE_CLICK_MS;
-  if (!isSecond) lastClicks.set(currentTarget, timeStamp);
+  lastClicks.set(currentTarget, timeStamp);
   return isSecond;
+}
+
+/** For the same button: Enter, held down, clicks it again and again. Call it with every `keydown`. */
+export function ignoreHeldEnter(event: KeyboardEvent): void {
+  if (event.repeat && event.key === 'Enter') event.preventDefault();
 }

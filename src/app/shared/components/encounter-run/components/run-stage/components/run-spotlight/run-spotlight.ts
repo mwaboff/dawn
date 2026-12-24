@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, ElementRef, Injector, computed, inject, input, output, viewChild } from '@angular/core';
 
 import { costText } from '../../../../../../utils/feature-cost.utils';
-import { isSecondClick } from '../../../../../../utils/double-click.utils';
+import { ignoreHeldEnter, isSecondClick } from '../../../../../../utils/double-click.utils';
 import { focusAfterRender } from '../../../../../../utils/focus.utils';
 import { RosterEntry } from '../../../../roster';
 import { ShownFight } from '../../../../shown-fight';
@@ -14,6 +14,7 @@ import { ShownFight } from '../../../../shown-fight';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class RunSpotlight {
+  protected readonly ignoreHeldEnter = ignoreHeldEnter;
   private readonly injector = inject(Injector);
   private readonly button = viewChild<ElementRef<HTMLElement>>('button');
 

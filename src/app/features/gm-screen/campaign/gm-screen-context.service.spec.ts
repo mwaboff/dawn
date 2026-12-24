@@ -225,6 +225,16 @@ describe('GmScreenContext', () => {
       context.giveUpFailedChange();
       expect(context.failedText()).toBe('');
       expect(context.unsavedText()).toBe('');
+      expect(context.fear()).toBe(campaign().fear);
+    });
+
+    it('takes no Fear once its page was left, because it may be old by then', () => {
+      answers().flush(campaign({ fear: 4 }));
+      context.ngOnDestroy();
+
+      expect(context.setFear(5).isDropped()).toBe(true);
+
+      httpMock.expectNone(request => request.method === 'PATCH');
     });
   });
 });

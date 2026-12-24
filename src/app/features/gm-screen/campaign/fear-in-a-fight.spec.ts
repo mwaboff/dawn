@@ -206,6 +206,27 @@ describe('a click that pays Fear and marks the spotlight', () => {
     });
   });
 
+  it('gives the Fear back when the GM goes on without a spotlight that was not saved', () => {
+    answerFear(true);
+    answerSpotlight(false);
+
+    fight.giveUpFailedChangesLater()();
+
+    expect(onScreen()).toEqual({ fear: 5, spotlights: 0 });
+    answerFear(true);
+    expect(saved).toEqual({ fear: 5, spotlights: 0 });
+  });
+
+  it('has no Fear to give back when that was not saved either', () => {
+    answerFear(false);
+    answerSpotlight(false);
+
+    context.giveUpFailedChange();
+    fight.giveUpFailedChanges();
+
+    expect(onScreen()).toEqual({ fear: 5, spotlights: 0 });
+  });
+
   it('returns no Fear that could not be saved after the GM had left the page', () => {
     TestBed.resetTestingModule();
     answerFear(false);

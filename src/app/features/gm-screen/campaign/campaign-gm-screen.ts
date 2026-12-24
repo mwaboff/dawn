@@ -131,8 +131,9 @@ export class CampaignGmScreen implements OnInit, HoldsChanges {
 
   onLeavingAnswered(leave: boolean): void {
     if (leave) {
-      this.fights.giveUpFailedChanges();
+      // Before the fights, which give back the Fear of spotlights that were not saved.
       this.gmScreenContext.giveUpFailedChange();
+      this.fights.giveUpFailedChanges();
       this.countdowns.giveUpFailedValues();
     }
     this.answerLeaving()?.(leave);

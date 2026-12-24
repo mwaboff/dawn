@@ -62,6 +62,15 @@ describe('RunSpotlight', () => {
     expect([page().querySelector('.spotlight__state')!.textContent, button()!.textContent]).toEqual(['Acted 1 of 2', 'Spotlight for 1 Fear']);
   });
 
+  it('lets a held Enter go by', () => {
+    show(5);
+    const held = new KeyboardEvent('keydown', { key: 'Enter', repeat: true, cancelable: true });
+
+    button()!.dispatchEvent(held);
+
+    expect(held.defaultPrevented).toBe(true);
+  });
+
   it('says the cost in a fight without a Fear counter, which it cannot pay', () => {
     show(5, { spotlightsTaken: 1 }, { campaignId: undefined });
 

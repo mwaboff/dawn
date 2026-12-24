@@ -7,6 +7,7 @@
       [attr.aria-disabled]="!item.isEnough"
       [attr.aria-label]="(item.isEnough ? item.verb : 'Needs') + ' ' + item.amount + ' for ' + feature().name + (item.cost.spotlightsOwner ? ', and spotlight it' : '')"
       [title]="item.cost.spotlightsOwner ? 'Also marks it as acted' : ''"
+      (keydown)="!item.cost.isRepeatable && ignoreHeldEnter($event)"
       (click)="onPay(item.cost, $event)"
     >
       <span [class.is-out]="!item.isEnough">{{ item.verb }} {{ item.amount }}</span>

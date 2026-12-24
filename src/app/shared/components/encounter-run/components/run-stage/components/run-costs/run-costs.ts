@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 
-import { isSecondClick } from '../../../../../../utils/double-click.utils';
+import { ignoreHeldEnter, isSecondClick } from '../../../../../../utils/double-click.utils';
 import { FeatureCost, costText, featureCosts } from '../../../../../../utils/feature-cost.utils';
 import { CardFeature } from '../../../../../daggerheart-card/daggerheart-card.model';
 import { RosterEntry } from '../../../../roster';
@@ -14,6 +14,7 @@ import { ShownFight } from '../../../../shown-fight';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class RunCosts {
+  protected readonly ignoreHeldEnter = ignoreHeldEnter;
   readonly fight = input.required<ShownFight>();
   readonly feature = input.required<CardFeature>();
   /** Whose feature it is. Leave it out for the environment, which has no Stress or HP of its own. */

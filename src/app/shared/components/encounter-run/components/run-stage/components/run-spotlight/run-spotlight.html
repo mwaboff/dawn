@@ -1,6 +1,6 @@
 @if (!fight().isReadonly()) {
   @if (!entry().isDefeated) {
-    <button #button type="button" class="btn btn--primary btn--sm spotlight__button no-print" [class.is-paid]="pays()" (click)="onSpotlight($event)">{{ label() }}</button>
+    <button #button type="button" class="btn btn--primary btn--sm spotlight__button no-print" [class.is-paid]="pays()" (keydown)="ignoreHeldEnter($event)" (click)="onSpotlight($event)">{{ label() }}</button>
   }
   @if (entry().spotlightsTaken > 0) {
     <span class="spotlight__state">{{ entry().acted }}</span>

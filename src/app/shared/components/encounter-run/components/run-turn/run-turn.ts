@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 
-import { isSecondClick } from '../../../../utils/double-click.utils';
+import { ignoreHeldEnter, isSecondClick } from '../../../../utils/double-click.utils';
 import { ShownFight } from '../../shown-fight';
 
 /** Ends the GM turn, and says how many have acted in it. Until the next spotlight, the same button takes that back. */
@@ -11,6 +11,8 @@ import { ShownFight } from '../../shown-fight';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class RunTurn {
+  protected readonly ignoreHeldEnter = ignoreHeldEnter;
+
   readonly fight = input.required<ShownFight>();
 
   readonly acted = computed(() => this.fight().actedCount());

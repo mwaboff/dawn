@@ -89,7 +89,8 @@ export class GmScreenContext implements ChangeKeeper, FightFear, OnDestroy {
   setFear(fear: number): FearChange {
     const isDropped = signal(false);
     const id = this.campaignId();
-    if (id === null) return { isDropped: signal(true) };
+    // What a page that was left knows of the Fear may be old, and would be saved over the Fear of now.
+    if (id === null || this.isLeft) return { isDropped: signal(true) };
 
     this.unsavedFear.push(isDropped);
     this.fear.set(fear);
@@ -134,6 +135,7 @@ export class GmScreenContext implements ChangeKeeper, FightFear, OnDestroy {
     if (!this.fearFailed()) return;
     this.saves.giveUp(FEAR);
     this.fearFailed.set(false);
+    this.fear.update(fear => this.campaign()?.fear ?? fear);
     this.dropUnsavedFear();
   }
 
