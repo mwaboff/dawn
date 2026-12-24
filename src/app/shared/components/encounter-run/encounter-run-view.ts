@@ -90,14 +90,14 @@ export class EncounterRunView implements HoldsChanges {
     effect(() => {
       const fight = this.fight();
       // Any of these can take the message away that has the keyboard focus, by a button in it or by itself.
-      [fight.notice, fight.hasEarlierMarks, fight.endCalledOff, fight.signedOut, fight.outOfDate, fight.unconfirmed].forEach(changed => changed());
+      [fight.notice, fight.earlierText, fight.endCalledOff, fight.signedOut, fight.outOfDate, fight.unconfirmed].forEach(changed => changed());
       if (this.messages()?.nativeElement.contains(document.activeElement)) untracked(() => this.keepFocus());
     });
     // Nobody is left to answer, so whatever was asked doesn't happen.
     inject(DestroyRef).onDestroy(() => {
       this.isDestroyed = true;
       this.question()?.answer(false);
-      untracked(this.fight).hasEarlierMarks.set(false);
+      untracked(this.fight).earlierText.set('');
     });
   }
 

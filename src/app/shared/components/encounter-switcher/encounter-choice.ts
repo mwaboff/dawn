@@ -29,15 +29,17 @@ export interface ChoiceGroup {
 
 /**
  * Every encounter once: in progress if it has a fight in progress, else finished if it has any fight,
- * else ready. Groups without an encounter are left out.
+ * else ready. Groups without an encounter are left out. In a campaign, only its own encounters are ready.
  *
  * @param runs newest first
  * @param shownRunId the fight on screen, which stands for its encounter if it has several like it
+ * @param campaignId the campaign whose fights `runs` are, if the list is of one
  */
 export function groupChoices(
   encounters: readonly EncounterResponse[],
   runs: readonly EncounterRunResponse[],
   shownRunId: number | null,
+  campaignId?: number,
 ): ChoiceGroup[] {
   const own = new Map(encounters.map(encounter => [encounter.id, encounter]));
   const fought = [...new Set(runs.map(({ encounterId }) => encounterId))].map((encounterId): EncounterChoice => {
@@ -53,7 +55,7 @@ export function groupChoices(
   });
   const foughtIds = new Set(fought.map(({ encounterId }) => encounterId));
   const ready = encounters
-    .filter(({ id }) => !foughtIds.has(id))
+    .filter(encounter => !foughtIds.has(encounter.id) && (campaignId === undefined || encounter.campaignId === campaignId))
     .map((encounter): EncounterChoice => ({ encounterId: encounter.id, name: encounter.name, state: 'ready', own: encounter }));
 
   const groups: ChoiceGroup[] = [

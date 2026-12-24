@@ -28,12 +28,12 @@
 
   @if (isListOpen()) {
     <app-popover title="Encounters" [wide]="true" [origin]="nameButton()!.nativeElement" (closed)="closeList()">
-      <app-encounter-list [shownRunId]="id" [editPath]="editPath()" [newPath]="newPath()" (picked)="onPicked($event)" />
+      <app-encounter-list [shownRunId]="id" [editPath]="editPath()" [newPath]="newPath()" [listPath]="listPath()" (picked)="onPicked($event)" />
     </app-popover>
   }
 } @else {
   <h2 class="switcher__title">Choose an encounter</h2>
-  <app-encounter-list class="switcher__list" [shownRunId]="null" [editPath]="editPath()" [newPath]="newPath()" (picked)="onPicked($event)" />
+  <app-encounter-list class="switcher__list" [shownRunId]="null" [editPath]="editPath()" [newPath]="newPath()" [listPath]="listPath()" (picked)="onPicked($event)" />
 }
 
 <p class="sr-only" aria-live="polite">{{ announcement() }}</p>

@@ -77,6 +77,13 @@ export class FightList {
     if (this.loading()) this.reload();
   }
 
+  /** Takes out a fight that was just deleted. */
+  remove(runId: number): void {
+    this.answer.update(answer => answer && { ...answer, runs: answer.runs.filter(({ id }) => id !== runId) });
+    // An answer on its way may still have it.
+    if (this.loading()) this.reload();
+  }
+
   protected request(): Observable<EncounterRunResponse[]> {
     return this.runService.getRuns({ campaignId: this.campaignId() });
   }

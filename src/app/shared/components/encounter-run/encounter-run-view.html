@@ -33,10 +33,10 @@
         }
       </app-save-problem>
     }
-    @if (fight().hasEarlierMarks()) {
-      <app-save-problem message="This fight was already in progress, so its marks are still here.">
+    @if (fight().earlierText(); as message) {
+      <app-save-problem [message]="message">
         <button type="button" class="btn btn--secondary btn--sm" [disabled]="fight().underway() !== null" (click)="onRestart()">Restart</button>
-        <button type="button" class="btn btn--secondary btn--sm" (click)="fight().hasEarlierMarks.set(false)">Dismiss</button>
+        <button type="button" class="btn btn--secondary btn--sm" (click)="fight().earlierText.set('')">Dismiss</button>
       </app-save-problem>
     }
     @if (fight().endCalledOff()) {

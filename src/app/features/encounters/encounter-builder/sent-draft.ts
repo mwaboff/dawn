@@ -1,0 +1,48 @@
+import { CreateEncounterRequest, EncounterResponse } from '../../../shared/models/encounter-api.model';
+import { hiddenShare } from '../../../shared/utils/battle-points.utils';
+import { SavedPoints, visibleTypes } from './draft-budget';
+import { toSavedBudget } from './encounter-builder.mapper';
+import { FightCopy } from './fight.model';
+
+/** What was on screen when a save was sent, to compare with once the answer is here. */
+export interface SentDraft {
+  payload: CreateEncounterRequest;
+  /** The campaign was taken away, which has to be said outright. */
+  clearsCampaign: boolean;
+  text: string;
+  budgetInputs: string;
+  roster: readonly FightCopy[];
+}
+
+/** What the server is known to hold. */
+export interface SavedEncounter extends SavedPoints {
+  text: string;
+  name: string;
+  campaignId?: number;
+  /** An encounter can be saved without a party size. The screen then works with the default. */
+  lacksPartySize?: boolean;
+}
+
+/** The server refuses a campaign the user no longer runs, so it is only sent when it changed. */
+export function onlyChangedCampaign(
+  payload: CreateEncounterRequest, saved: SavedEncounter,
+): Pick<SentDraft, 'payload' | 'clearsCampaign'> {
+  const { campaignId, ...rest } = payload;
+  return {
+    payload: campaignId === saved.campaignId ? rest : payload,
+    clearsCampaign: campaignId === undefined && saved.campaignId !== undefined,
+  };
+}
+
+export function savedFrom(sent: SentDraft, response: EncounterResponse): SavedEncounter {
+  return {
+    text: sent.text,
+    name: sent.payload.name,
+    campaignId: response.campaignId ?? undefined,
+    lacksPartySize: response.partySize == null,
+    budgetInputs: sent.budgetInputs,
+    // Without a party size the server has worked with none, and the numbers are for another fight.
+    budget: response.partySize == null ? undefined : toSavedBudget(response),
+    hidden: hiddenShare(visibleTypes(sent.roster), response.partySize ?? 0, toSavedBudget(response)),
+  };
+}

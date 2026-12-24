@@ -552,11 +552,11 @@ describe('EncounterRunView', () => {
     it('should say it until it is dismissed, or the GM has left the fight', async () => {
       const fight = fixture.componentInstance.fight();
       await pressIn('.run-view__messages button:last-of-type');
-      expect(fight.hasEarlierMarks()).toBe(false);
+      expect(fight.earlierText()).toBe('');
 
-      fight.hasEarlierMarks.set(true);
+      fight.earlierText.set('This fight was already in progress.');
       fixture.destroy();
-      expect(fight.hasEarlierMarks()).toBe(false);
+      expect(fight.earlierText()).toBe('');
     });
   });
 

@@ -677,12 +677,12 @@ describe('FightState', () => {
       { spotlightsTaken: 1 }, { conditions: [{ id: 1, name: 'Restrained' }] },
     ])('is recognised by %o', row => {
       start(row);
-      expect(fight.hasEarlierMarks()).toBe(true);
+      expect(fight.earlierText()).toBe('This fight was already in progress, so its marks are still here.');
     });
 
     it('is not one without any of these', () => {
       start({});
-      expect(fight.hasEarlierMarks()).toBe(false);
+      expect(fight.earlierText()).toBe('');
     });
 
     it.each([
@@ -692,7 +692,7 @@ describe('FightState', () => {
       start({ tokens: 1 });
       fight.load();
       expectLoad().flush(answer);
-      expect(fight.hasEarlierMarks()).toBe(false);
+      expect(fight.earlierText()).toBe('');
     });
   });
 
