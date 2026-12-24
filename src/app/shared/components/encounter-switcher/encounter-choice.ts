@@ -2,7 +2,7 @@ import { EncounterResponse } from '../../models/encounter-api.model';
 import { EncounterRunResponse } from '../../models/encounter-run-api.model';
 import { fightName } from '../../utils/fight-name.utils';
 
-export type ChoiceState = 'inProgress' | 'ready' | 'finished';
+export type ChoiceState = 'new' | 'inProgress' | 'ended';
 /** `start` is also "Start again", which leaves the finished fight as it is. */
 export type ChoiceAction = 'open' | 'start' | 'reopen' | 'restart';
 
@@ -11,7 +11,7 @@ export interface EncounterChoice {
   readonly encounterId: number;
   readonly name: string;
   readonly state: ChoiceState;
-  /** Missing when it is ready. */
+  /** Missing when it is new. */
   readonly run?: EncounterRunResponse;
   /** Only for an encounter the GM made. Nobody else may edit it or start it again. */
   readonly own?: EncounterResponse;
@@ -28,8 +28,8 @@ export interface ChoiceGroup {
 }
 
 /**
- * Every encounter once: in progress if it has a fight in progress, else finished if it has any fight,
- * else ready. Groups without an encounter are left out. In a campaign, only its own encounters are ready.
+ * Every encounter once: in progress if it has a fight in progress, else ended if it has any fight,
+ * else new. Groups without an encounter are left out. In a campaign, only its own encounters are new.
  *
  * @param runs newest first
  * @param shownRunId the fight on screen, which stands for its encounter if it has several like it
@@ -48,20 +48,20 @@ export function groupChoices(
     return {
       encounterId,
       name: encounter?.name ?? fightName(run),
-      state: run.status === 'ACTIVE' ? 'inProgress' : 'finished',
+      state: run.status === 'ACTIVE' ? 'inProgress' : 'ended',
       run,
       own: encounter,
     };
   });
   const foughtIds = new Set(fought.map(({ encounterId }) => encounterId));
-  const ready = encounters
+  const unfought = encounters
     .filter(encounter => !foughtIds.has(encounter.id) && (campaignId === undefined || encounter.campaignId === campaignId))
-    .map((encounter): EncounterChoice => ({ encounterId: encounter.id, name: encounter.name, state: 'ready', own: encounter }));
+    .map((encounter): EncounterChoice => ({ encounterId: encounter.id, name: encounter.name, state: 'new', own: encounter }));
 
   const groups: ChoiceGroup[] = [
     { state: 'inProgress', choices: fought.filter(({ state }) => state === 'inProgress') },
-    { state: 'ready', choices: newestFirst(ready, ({ own: encounter }) => encounter?.lastModifiedAt) },
-    { state: 'finished', choices: newestFirst(fought.filter(({ state }) => state === 'finished'), ({ run }) => run?.endedAt) },
+    { state: 'new', choices: newestFirst(unfought, ({ own: encounter }) => encounter?.lastModifiedAt) },
+    { state: 'ended', choices: newestFirst(fought.filter(({ state }) => state === 'ended'), ({ run }) => run?.endedAt) },
   ];
   return groups.filter(({ choices }) => choices.length > 0);
 }

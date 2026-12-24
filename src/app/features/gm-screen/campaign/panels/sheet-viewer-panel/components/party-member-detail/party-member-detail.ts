@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 
 import { CharacterSheetView, WeaponDisplay } from '../../../../../../character-sheet/models/character-sheet-view.model';
+import { signed } from '../../../../../../../shared/utils/signed.utils';
 import { armorSlots } from '../../party-numbers';
 
 /**
@@ -26,7 +27,5 @@ export class PartyMemberDetail {
 
   readonly armorSlots = computed(() => armorSlots(this.sheet()));
 
-  signed(value: number): string {
-    return value >= 0 ? `+${value}` : `${value}`;
-  }
+  readonly signed = signed;
 }

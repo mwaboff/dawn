@@ -145,7 +145,7 @@ describe('EncounterSave', () => {
       saves.send().subscribe();
 
       expect(updateEncounter).not.toHaveBeenCalled();
-      expect([saves.elsewhere(), draft.partySize()]).toEqual([{ newer: null }, 5]);
+      expect([saves.conflict(), draft.partySize()]).toEqual([{ newer: null }, 5]);
     });
 
     it('saves as usual when the server can not be reached', () => {
@@ -155,7 +155,7 @@ describe('EncounterSave', () => {
 
       answer.error(new HttpErrorResponse({ status: 0 }));
 
-      expect([updateEncounter.mock.calls.length, saves.elsewhere()]).toEqual([1, null]);
+      expect([updateEncounter.mock.calls.length, saves.conflict()]).toEqual([1, null]);
     });
 
     it('asks only after a save that is on its way', () => {
@@ -185,7 +185,7 @@ describe('EncounterSave', () => {
       saves.check();
       reply({ partySize: 5 });
 
-      expect([saves.elsewhere(), saves.status()]).toEqual([null, 'unsaved']);
+      expect([saves.conflict(), saves.status()]).toEqual([null, 'unsaved']);
     });
 
     it('asks before a save, although the page was never left', () => {
@@ -195,7 +195,7 @@ describe('EncounterSave', () => {
       saves.send().subscribe();
       reply({ name: 'Ambush at the ford' });
 
-      expect([updateEncounter.mock.calls.length, saves.saving(), !!saves.elsewhere()]).toEqual([0, false, true]);
+      expect([updateEncounter.mock.calls.length, saves.saving(), !!saves.conflict()]).toEqual([0, false, true]);
     });
 
     it('loads a newer version instead of sending, when nothing is unsaved', () => {
@@ -229,7 +229,7 @@ describe('EncounterSave', () => {
       saves.send().subscribe();
 
       expect(updateEncounter).not.toHaveBeenCalled();
-      expect(saves.elsewhere()?.newer?.name).toBe('Ambush at dusk');
+      expect(saves.conflict()?.newer?.name).toBe('Ambush at dusk');
     });
 
     it('asks one question at a time, with the environment and the adversaries', () => {
@@ -258,7 +258,7 @@ describe('EncounterSave', () => {
 
       comeBack();
 
-      expect(saves.elsewhere()).toBeNull();
+      expect(saves.conflict()).toBeNull();
     });
 
     it.each([
@@ -295,7 +295,7 @@ describe('EncounterSave', () => {
 
       comeBack({ partySize: 5 });
 
-      expect(saves.elsewhere()).not.toBeNull();
+      expect(saves.conflict()).not.toBeNull();
     });
   });
 

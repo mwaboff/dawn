@@ -15,3 +15,6 @@ export function tierForLevel(level: number): number {
   if (level <= 7) return 3;
   return 4;
 }
+
+/** The tiers of play, lowest first. */
+export const TIERS = [1, 2, 3, 4] as const;

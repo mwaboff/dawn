@@ -382,7 +382,7 @@ describe('AdversaryCard', () => {
       fixture.detectChanges();
 
       const experience = fixture.nativeElement.querySelector('.adversary-card__experience');
-      expect(experience.textContent.trim()).toBe('Clumsy -1');
+      expect(experience.textContent.trim()).toBe('Clumsy −1');
     });
 
     it('should render multiple experiences', () => {

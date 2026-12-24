@@ -3,7 +3,7 @@ import { RouterLink } from '@angular/router';
 
 import { isEditedSince } from '../../../../utils/encounter-edits.utils';
 import { pointsText } from '../../../../utils/encounter-points.utils';
-import { tierRangeLabel } from '../../../../utils/encounter-tier.utils';
+import { NO_ADVERSARIES, tierRangeLabel } from '../../../../utils/encounter-tier.utils';
 import { fightStanding } from '../../../../utils/fight-name.utils';
 import { focusAfterRender } from '../../../../utils/focus.utils';
 import { readServerTime } from '../../../../utils/server-time.utils';
@@ -13,8 +13,8 @@ import { ChoiceAction, EncounterChoice } from '../../encounter-choice';
 
 const MAIN_ACTIONS = {
   inProgress: { action: 'open', label: 'Open' },
-  ready: { action: 'start', label: 'Start' },
-  finished: { action: 'reopen', label: 'Reopen' },
+  new: { action: 'start', label: 'Start' },
+  ended: { action: 'reopen', label: 'Reopen' },
 } as const;
 const UNDERWAY_TEXT = { ending: 'Ending…', reopening: 'Reopening…', restarting: 'Restarting…' };
 
@@ -59,15 +59,15 @@ export class EncounterRow {
     if (!this.isBusy() || action === 'open') return label;
     return this.fight()?.underway() ? 'Reopening…' : 'Starting…';
   });
-  readonly isEmpty = computed(() => this.choice().state === 'ready' && this.choice().own?.adversaries.length === 0);
+  readonly isEmpty = computed(() => this.choice().state === 'new' && this.choice().own?.adversaries.length === 0);
 
   readonly status = computed(() => {
     const { state, run, own } = this.choice();
     const underway = this.fight()?.underway();
     if (underway) return UNDERWAY_TEXT[underway];
     if (state === 'inProgress' && run) return fightStanding(run);
-    if (state === 'finished' && run) return `Ended ${shortDate(run.endedAt)}, ${fightStanding(run)}`;
-    if (!own || this.isEmpty()) return 'No adversaries yet';
+    if (state === 'ended' && run) return `Ended ${shortDate(run.endedAt)}, ${fightStanding(run)}`;
+    if (!own || this.isEmpty()) return NO_ADVERSARIES;
     return `${pointsText(own, 'long')}, ${tierRangeLabel(own).toLowerCase()}`;
   });
   readonly isEditedSince = computed(() => {

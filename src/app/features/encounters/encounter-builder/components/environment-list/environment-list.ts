@@ -8,9 +8,9 @@ import { CardData } from '../../../../../shared/components/daggerheart-card/dagg
 import { SaveProblem } from '../../../../../shared/components/save-problem/save-problem';
 import { EnvironmentService } from '../../../../../shared/services/environment.service';
 import { focusAfterRender } from '../../../../../shared/utils/focus.utils';
+import { TIERS } from '../../../../../shared/utils/tier.utils';
 import { EnvironmentRow } from '../environment-row/environment-row';
 
-const TIERS = [1, 2, 3, 4] as const;
 
 interface EnvironmentEntry {
   card: CardData;

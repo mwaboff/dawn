@@ -120,7 +120,7 @@
           <span class="adversary-card__tactics-label">Experiences</span>
           <ul class="adversary-card__experience-list">
             @for (experience of adversary().experiences; track experience.description) {
-              <li class="adversary-card__experience">{{ experience.description }} {{ formatModifier(experience.modifier) }}</li>
+              <li class="adversary-card__experience">{{ experience.description }} {{ signed(experience.modifier) }}</li>
             }
           </ul>
         </div>

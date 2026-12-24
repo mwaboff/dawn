@@ -38,7 +38,7 @@
         (click)="ask()"
       >Restart</button>
     }
-    @if (choice().state === 'finished' && choice().own) {
+    @if (choice().state === 'ended' && choice().own) {
       <button
         type="button"
         class="row__quiet"

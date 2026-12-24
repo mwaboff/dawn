@@ -16,7 +16,8 @@ interface Entry {
  *
  * What opens calls `add` (a dialog gets this from `appModalFocus`) and removes itself when it is gone.
  * Handle `(keydown.escape)` on an element, with `preventDefault`, only for a use inside that element, such
- * as clearing a search box, never to close something.
+ * as clearing a search box, never to close something. The exception is `BestiaryList`, which closes its open
+ * stat block that way and stops the key there, so that a dialog around the list stays open.
  *
  * - Forget to join: a handler on an element beats everything opened later, and one on `document` comes
  *   after this list, so what is in the list closes first.

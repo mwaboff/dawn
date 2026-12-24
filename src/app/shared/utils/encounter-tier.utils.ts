@@ -1,5 +1,8 @@
 import { EncounterAdversaryResponse, EncounterResponse } from '../models/encounter-api.model';
 
+/** Lists of a GM's encounters say this for an empty roster, where the tiers would be. */
+export const NO_ADVERSARIES = 'No adversaries yet';
+
 function effectiveAdversaryTier(entry: EncounterAdversaryResponse): number | undefined {
   return entry.tierOverride ?? entry.adversary?.tier;
 }
@@ -11,13 +14,8 @@ function effectiveAdversaryTier(entry: EncounterAdversaryResponse): number | und
  * `?expand=adversaryDetails`. The adversaries' own tiers only matter for an encounter that came
  * without those.
  *
- * Single source for every surface that displays an encounter's tier. Previously duplicated: a
- * simple `tier`-only version (used by the dashboard and profile previews) and this range-aware
- * one (used by the encounters list), with inconsistent fallback casing between them ("Mixed
- * Tier" vs "Mixed tiers"). The encounters list additionally special-cases a roster with zero
- * adversaries ("No adversaries yet") -- that's a presentational choice specific to that page (it
- * manages the adversary roster directly), not part of the tier-resolution rule itself, so it
- * stays as a thin wrapper there rather than folding into this function.
+ * Single source for every surface that displays an encounter's tier. A list that has something else to say for
+ * an empty roster says `NO_ADVERSARIES` instead.
  */
 export function tierRangeLabel(encounter: EncounterResponse): string {
   if (encounter.tier !== undefined && encounter.tier !== null) return `Tier ${encounter.tier}`;

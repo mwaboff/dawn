@@ -39,26 +39,26 @@ export class EncounterSave {
 
   /** What was on screen when a save last failed, so the next edit takes the message down. */
   private readonly failure = signal<{ text: string; message: string } | null>(null);
-  private last: Observable<EncounterResponse | null> = of(null);
+  private lastSave: Observable<EncounterResponse | null> = of(null);
 
   /**
    * Set when the encounter is not what this screen knows: the newer version, or null if it was deleted.
    * Nothing is sent while it is set.
    */
-  readonly elsewhere = signal<{ newer: EncounterResponse | null } | null>(null);
-  readonly elsewhereMessage = computed(() => this.elsewhere()?.newer ? CHANGED_ELSEWHERE : DELETED);
+  readonly conflict = signal<{ newer: EncounterResponse | null } | null>(null);
+  readonly conflictMessage = computed(() => this.conflict()?.newer ? CHANGED_ELSEWHERE : DELETED);
   /** The question to the server that is on its way. */
-  private asking: Observable<EncounterResponse | null> | null = null;
-  private unanswered: SentDraft[] = [];
-  /** The last question got no answer. */
-  private unheard = false;
+  private pendingCheck: Observable<EncounterResponse | null> | null = null;
+  /** Saves that failed. They may have arrived all the same. */
+  private failedSaves: SentDraft[] = [];
+  private lastCheckFailed = false;
 
   readonly status = computed<SaveStatus>(() => {
     if (this.saving()) return 'saving';
     if (!this.draft.hasUnsavedChanges()) return this.encounterId() === null ? 'none' : 'saved';
     return this.failure()?.text === this.draft.text() ? 'failed' : 'unsaved';
   });
-  readonly message = computed(() => this.elsewhere() ? '' : SAVE_MESSAGES[this.status()]);
+  readonly message = computed(() => this.conflict() ? '' : SAVE_MESSAGES[this.status()]);
   readonly failureMessage = computed(() => this.failure()?.message ?? FAILED);
   /** The last save got no answer, and may have made the encounter. */
   readonly isUnconfirmed = computed(() => this.failure()?.message === UNCONFIRMED);
@@ -72,15 +72,15 @@ export class EncounterSave {
 
   /** Waits for the save and the question that are on their way, if any. */
   settled(): Observable<unknown> {
-    return this.saveOnItsWay().pipe(switchMap(() => this.asked()));
+    return this.saveOnItsWay().pipe(switchMap(() => this.checkOnItsWay()));
   }
 
   private saveOnItsWay(): Observable<unknown> {
-    return this.saving() ? this.last : of(null);
+    return this.saving() ? this.lastSave : of(null);
   }
 
-  private asked(): Observable<unknown> {
-    return this.asking ?? of(null);
+  private checkOnItsWay(): Observable<unknown> {
+    return this.pendingCheck ?? of(null);
   }
 
   /**
@@ -89,42 +89,42 @@ export class EncounterSave {
    */
   check(): Observable<EncounterResponse | null> {
     const id = this.encounterId();
-    if (id === null || this.asking) return of(null);
+    if (id === null || this.pendingCheck) return of(null);
 
     const answer = new ReplaySubject<EncounterResponse | null>(1);
     const saved$ = this.saveOnItsWay();
-    this.asking = answer;
+    this.pendingCheck = answer;
     saved$.pipe(
       switchMap(() => this.encounterService.getEncounter(id, BUILDER_EXPAND).pipe(timeout(ANSWER_TIMEOUT_MS))),
       map(response => {
-        this.unheard = false;
-        const found = this.draft.catchUp(response, this.unanswered);
-        this.elsewhere.set(found === 'changed' ? { newer: response } : null);
+        this.lastCheckFailed = false;
+        const found = this.draft.catchUp(response, this.failedSaves);
+        this.conflict.set(found === 'changed' ? { newer: response } : null);
         // What was sent before has no say over a version that came after it.
-        if (found === 'loaded' || found === 'recognised') this.unanswered = [];
+        if (found === 'loaded' || found === 'recognised') this.failedSaves = [];
         if (found !== 'loaded') return null;
         this.afterLoad();
         return response;
       }),
       catchError((error: unknown) => {
-        this.unheard = true;
-        if (error instanceof HttpErrorResponse && error.status === 404) this.elsewhere.set({ newer: null });
+        this.lastCheckFailed = true;
+        if (error instanceof HttpErrorResponse && error.status === 404) this.conflict.set({ newer: null });
         return of(null);
       }),
-      finalize(() => (this.asking = null)),
+      finalize(() => (this.pendingCheck = null)),
     ).subscribe(answer);
     return answer;
   }
 
   /** The GM's answer to a newer version: show that one, or keep this one and replace it with the next save. */
   choose(version: 'newer' | 'this'): void {
-    const newer = this.elsewhere()?.newer;
+    const newer = this.conflict()?.newer;
     if (!newer) return;
     if (version === 'newer') this.draft.load(newer);
     else this.draft.saveOver(newer);
-    this.unanswered = [];
+    this.failedSaves = [];
     this.failure.set(null);
-    this.elsewhere.set(null);
+    this.conflict.set(null);
     if (version === 'newer') this.afterLoad();
   }
 
@@ -136,17 +136,17 @@ export class EncounterSave {
    */
   send(): Observable<EncounterResponse | null> {
     // Before `saving` and `last` are set: the question waits for them.
-    const asked$ = this.asking ?? this.check();
+    const check$ = this.pendingCheck ?? this.check();
     this.saving.set(true);
     this.failure.set(null);
 
     const sent = this.draft.toSend();
     const done = new ReplaySubject<EncounterResponse | null>(1);
-    this.last = done;
-    asked$.pipe(
+    this.lastSave = done;
+    check$.pipe(
       switchMap(newer => {
         if (newer) return of(newer);
-        return this.elsewhere() ? of(null) : this.post(sent);
+        return this.conflict() ? of(null) : this.post(sent);
       }),
       tap(() => this.saving.set(false)),
     ).subscribe(done);
@@ -155,7 +155,7 @@ export class EncounterSave {
 
   private post(sent: SentDraft): Observable<EncounterResponse | null> {
     // With no answer now or to an earlier save, the server may hold either campaign.
-    const { payload, clearsCampaign } = this.draft.toRequest(sent, this.unheard && this.unanswered.length > 0);
+    const { payload, clearsCampaign } = this.draft.toRequest(sent, this.lastCheckFailed && this.failedSaves.length > 0);
     const id = this.encounterId();
     const request$ = id === null
       ? this.encounterService.createEncounter(payload)
@@ -170,13 +170,13 @@ export class EncounterSave {
       catchError((error: unknown) => {
         const refused = error instanceof HttpErrorResponse && error.status === 403 && payload.campaignId !== undefined;
         const unconfirmed = id === null && error instanceof TimeoutError;
-        this.unanswered.push(sent);
+        this.failedSaves.push(sent);
         this.failure.set({ text: this.draft.text(), message: refused ? FAILED_CAMPAIGN : unconfirmed ? UNCONFIRMED : FAILED });
         return of(null);
       }),
       tap(response => {
         if (!response) return;
-        this.unanswered = [];
+        this.failedSaves = [];
         this.encounterId.set(response.id);
         this.draft.markSaved(sent, response);
       }),
