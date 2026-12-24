@@ -64,7 +64,7 @@
 </div>
 
 @if (addOrigin(); as origin) {
-  <app-run-add [fight]="fight()" [shown]="shown" [origin]="origin" (closed)="addOrigin.set(null)" />
+  <app-run-add [fight]="fight()" [shown]="shown" [origin]="origin" (closed)="closeAdd($event)" />
 }
 
 <!-- Outside the size container, which in some browsers would hold a fixed dialog inside the fight. -->

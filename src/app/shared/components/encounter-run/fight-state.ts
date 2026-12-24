@@ -98,8 +98,8 @@ export class FightState {
 
   readonly payments = new SpotlightPayments();
   readonly rosterChanges = new RosterChanges();
-  /** The row of the adversary that joined last, until the view has shown it. */
-  readonly newestId = signal<number | null>(null);
+  /** The row of the adversary that joined last. The view reads it when the window for adding closes. */
+  newestId: number | null = null;
 
   /**
    * Everything about this fight goes through here, in order. That includes loading it: an answer
@@ -383,7 +383,7 @@ export class FightState {
   private onAdded(ids: readonly number[], brought: ReadonlySet<number>, actsNow: boolean): void {
     const row = rosterOf(this.run()?.adversaries ?? []).find(({ creatures }) => creatures.some(({ id }) => id === ids[0]));
     if (!row) return;
-    this.newestId.set(row.id);
+    this.newestId = row.id;
     // Only a row of their own: who was in a row already has acted or hasn't, and that stays.
     if (!actsNow || row.spotlightsTaken > 0 || !row.creatures.every(({ id }) => brought.has(id))) return;
     this.change(ids[0], () => ({ spotlightsTaken: 1 }));

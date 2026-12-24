@@ -54,7 +54,7 @@ describe('adversaries joining and leaving a fight', () => {
       request.flush(fight5(row(1), row(2)));
 
       expect(ids()).toEqual([1, 2]);
-      expect(fight.newestId()).toBe(2);
+      expect(fight.newestId).toBe(2);
       expect(fight.hasUnsavedChanges()).toBe(false);
       expect(problems()).toEqual([]);
     });
@@ -155,6 +155,8 @@ describe('adversaries joining and leaving a fight', () => {
       const mark = save(1);
       expect(mark.request.body).toEqual({ spotlightsTaken: 1 });
       mark.flush(fight5(row(1, { spotlightsTaken: 1 })));
+      // Noted as free, so that taking it back returns no Fear.
+      expect(fight.payments.all().get(1)).toEqual([undefined]);
     });
 
     it('leaves a row of Minions that has not acted as it is', () => {
@@ -165,7 +167,7 @@ describe('adversaries joining and leaving a fight', () => {
       adds().flush(fight5(first, second));
 
       expect(fight.run()!.adversaries.every(({ spotlightsTaken }) => spotlightsTaken === 0)).toBe(true);
-      expect(fight.newestId()).toBe(1);
+      expect(fight.newestId).toBe(1);
     });
   });
 

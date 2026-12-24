@@ -44,8 +44,8 @@ export class Popover {
   /** Turn off while it holds a form, so that a click beside it doesn't drop what was typed. */
   readonly closeOnOutsideClick = input(true);
 
-  /** The user wants it gone: Escape, "Close" or a click elsewhere. */
-  readonly closed = output<void>();
+  /** The user wants it gone: Escape, "Close" or a click elsewhere, which comes with what was clicked. */
+  readonly closed = output<EventTarget | void>();
 
   protected readonly titleId = `popover-title-${nextTitleId++}`;
   protected readonly positions: ConnectedPosition[] = (['start', 'end'] as const).flatMap(side => [
@@ -104,6 +104,6 @@ export class Popover {
   /** The button itself is left to the host, which would otherwise open again what was just closed. */
   protected onOutsideClick(event: MouseEvent): void {
     const isOnOrigin = event.target instanceof Node && this.origin().contains(event.target);
-    if (this.closeOnOutsideClick() && !isOnOrigin) this.closed.emit();
+    if (this.closeOnOutsideClick() && !isOnOrigin) this.closed.emit(event.target ?? undefined);
   }
 }

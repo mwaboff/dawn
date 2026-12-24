@@ -31,7 +31,8 @@ export class RunAdd {
   /** The button that opened it. */
   readonly origin = input.required<HTMLElement>();
 
-  readonly closed = output<void>();
+  /** With what was clicked beside the window, if that closed it. */
+  readonly closed = output<EventTarget | void>();
 
   /** Whether the next ones count as acted. */
   readonly actsNow = signal(false);

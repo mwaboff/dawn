@@ -83,8 +83,7 @@ export class EncounterRunView implements HoldsChanges {
   readonly question = signal<Question | null>(null);
   /** The button of the window for reinforcements, while that is open. */
   readonly addOrigin = signal<HTMLElement | null>(null);
-  /** From opening the window until the GM opens a stat block. */
-  private wantsNewest = false;
+  private readonly host: HTMLElement = inject(ElementRef).nativeElement;
   private readonly header = viewChild<ElementRef<HTMLElement>>('header');
   private readonly messages = viewChild<ElementRef<HTMLElement>>('messages');
   private readonly foot = viewChild(RunFoot);
@@ -114,11 +113,6 @@ export class EncounterRunView implements HoldsChanges {
     // A fight that has ended takes nobody any more.
     effect(() => {
       if (this.shown.isReadonly()) this.addOrigin.set(null);
-    });
-    // Once the window is closed, the one that joined last is open and in view.
-    effect(() => {
-      const id = this.fight().newestId();
-      if (id !== null && !this.addOrigin()) untracked(() => this.showNewest(id));
     });
     // The button that removed an adversary goes with its stat block.
     let count = 0;
@@ -190,16 +184,31 @@ export class EncounterRunView implements HoldsChanges {
 
   onAddPressed(button: HTMLElement): void {
     if (this.addOrigin()) {
-      this.addOrigin.set(null);
+      this.closeAdd();
       return;
     }
-    this.fight().newestId.set(null);
-    this.wantsNewest = true;
+    this.fight().newestId = null;
+    // The button is under the roster, which a phone goes on showing.
+    this.isReading.set(false);
     this.addOrigin.set(button);
   }
 
+  /**
+   * Opens the newest of those that have joined by now. One that arrives later only shows in the roster: the
+   * GM may be marking the open stat block by then.
+   *
+   * @param clicked what was clicked beside the window, if that closed it. A click in the fight leaves
+   *   everything where it is, because the next one is likely to follow in the same place.
+   */
+  closeAdd(clicked?: EventTarget | void): void {
+    this.addOrigin.set(null);
+    const id = this.fight().newestId;
+    if (id === null || (clicked instanceof Node && this.host.contains(clicked))) return;
+    this.shown.open(id);
+    afterNextRender(() => this.roster()?.revealOpen(), { injector: this.injector });
+  }
+
   onOpened(id: OpenId): void {
-    this.wantsNewest = false;
     this.shown.open(id);
     this.isReading.set(true);
     // The tray of a phone would lie over the stat block.
@@ -220,13 +229,6 @@ export class EncounterRunView implements HoldsChanges {
   private isCoveringRoster(): boolean {
     const stage: HTMLElement | undefined = this.stageElement()?.nativeElement;
     return this.isReading() && !!stage && !stage.closest('[inert]') && !this.roster()?.isInSight();
-  }
-
-  private showNewest(id: number): void {
-    this.fight().newestId.set(null);
-    if (!this.wantsNewest) return;
-    this.shown.open(id);
-    afterNextRender(() => this.roster()?.revealOpen(), { injector: this.injector });
   }
 
   /** Goes on where the GM is reading, unless the focused message is still there. */

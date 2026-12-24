@@ -1,4 +1,4 @@
-<app-popover title="Add to this fight" [origin]="origin()" [wide]="true" [tall]="true" [startAtTitle]="screen.isPhone()" (closed)="closed.emit()">
+<app-popover title="Add to this fight" [origin]="origin()" [wide]="true" [tall]="true" [startAtTitle]="screen.isPhone()" (closed)="closed.emit($event)">
   <app-bestiary
     class="add__bestiary"
     [partySize]="partySize()"

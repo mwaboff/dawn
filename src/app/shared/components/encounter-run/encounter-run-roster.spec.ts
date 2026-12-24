@@ -19,10 +19,12 @@ const wolf = buildStatBlock({ id: 10, name: 'Wolf' });
 const row = (id: number) => buildRunAdversary({ id, adversary: wolf, displayOrder: id });
 const fight = (...adversaries: EncounterRunAdversaryResponse[]): EncounterRunResponse => buildRun({ adversaries, partySize: 4 });
 const bestiary: AdversaryData[] = [{ id: 10, name: 'Wolf', tier: 2, adversaryType: 'STANDARD', difficulty: 12, hitPointMax: 3, stressMax: 2 } as AdversaryData];
+const minion = { id: 20, name: 'Reed Imp', tier: 2, adversaryType: 'MINION', difficulty: 10, hitPointMax: 1, stressMax: 1 } as AdversaryData;
 
 describe('adding and removing in the fight', () => {
   let fixture: ComponentFixture<EncounterRunView>;
   let http: HttpTestingController;
+  let offered: AdversaryData[];
 
   const page = (): HTMLElement => fixture.nativeElement;
   const names = () => [...page().querySelectorAll('.row__name')].map(name => name.textContent!.trim());
@@ -40,6 +42,9 @@ describe('adding and removing in the fight', () => {
     element.click();
     await settle();
   };
+  const openName = () => page().querySelector('[aria-current]')!.textContent!.trim();
+  const isWindowOpen = () => document.querySelector('.popover') !== null;
+  const rowName = (name: string) => [...page().querySelectorAll<HTMLElement>('.row__name')].find(row => row.textContent!.trim() === name)!;
   const ask = () => click(page().querySelector<HTMLElement>('.remove__trigger')!);
   const removeButton = () => page().querySelector<HTMLButtonElement>('.remove .btn--danger')!;
 
@@ -57,12 +62,13 @@ describe('adding and removing in the fight', () => {
   }
 
   beforeEach(() => {
+    offered = bestiary;
     vi.stubGlobal('requestAnimationFrame', () => 0);
     TestBed.configureTestingModule({
       imports: [EncounterRunView],
       providers: [
         provideHttpClient(), provideHttpClientTesting(), provideRouter([]),
-        { provide: AdversaryService, useValue: { getAllAdversaries: () => of(bestiary) } },
+        { provide: AdversaryService, useValue: { getAllAdversaries: () => of(offered) } },
         { provide: AuthService, useValue: { user: signal({ id: 1 }) } },
       ],
     });
@@ -77,6 +83,7 @@ describe('adding and removing in the fight', () => {
     fixture.destroy();
     page().remove();
     vi.unstubAllGlobals();
+    vi.restoreAllMocks();
   });
 
   it('adds from the window, and opens the newest once that is closed', async () => {
@@ -95,6 +102,103 @@ describe('adding and removing in the fight', () => {
     await click(inWindow('.popover__close')!);
     expect(page().querySelector('[aria-current]')!.textContent!.trim()).toBe('Wolf 2');
     expect(document.activeElement).toBe(addButton());
+  });
+
+  it('opens nothing for one that arrives after the window was closed', async () => {
+    await open(row(1), row(2));
+    await openWindow();
+    await click(inWindow('.row__add')!);
+    await click(inWindow('.popover__close')!);
+
+    http.expectOne(`${run}/adversaries`).flush(fight(row(1), row(2), row(3)));
+    await settle();
+
+    expect(names()).toHaveLength(3);
+    expect(openName()).toBe('Wolf 1');
+  });
+
+  it('opens nothing while the window is open, and then what the GM clicks', async () => {
+    await open(row(1), row(2));
+    await openWindow();
+    await click(inWindow('.row__add')!);
+    http.expectOne(`${run}/adversaries`).flush(fight(row(1), row(2), row(3)));
+    await settle();
+    expect(openName()).toBe('Wolf 1');
+
+    await click(rowName('Wolf 2'));
+
+    expect(isWindowOpen()).toBe(false);
+    expect(openName()).toBe('Wolf 2');
+  });
+
+  it.each([
+    { where: 'in the fight', target: () => page().querySelector<HTMLElement>('app-run-stage h3')!, opens: 'Wolf 1' },
+    { where: 'elsewhere', target: () => document.body, opens: 'Wolf 2' },
+  ])('has $opens open after a click $where closed the window', async ({ target, opens }) => {
+    await open(row(1));
+    await openWindow();
+    await click(inWindow('.row__add')!);
+    http.expectOne(`${run}/adversaries`).flush(fight(row(1), row(2)));
+    await settle();
+
+    await click(target());
+
+    expect(isWindowOpen()).toBe(false);
+    expect(openName()).toBe(opens);
+  });
+
+  it('closes the window when the fight has ended', async () => {
+    await open(row(1));
+    await openWindow();
+
+    fixture.componentInstance.fight().load();
+    http.expectOne(run).flush({ ...fight(row(1)), status: 'COMPLETED' });
+    await settle();
+
+    expect(isWindowOpen()).toBe(false);
+  });
+
+  it.each([
+    { from: "the fight's", partySize: 5, campaignId: 7, characters: undefined, adds: 'Add 5' },
+    { from: "the campaign's characters", partySize: undefined, campaignId: 7, characters: 3, adds: 'Add 3' },
+    { from: 'the usual', partySize: undefined, campaignId: undefined, characters: undefined, adds: 'Add 4' },
+  ])('adds Minions in groups of $from party size', async ({ partySize, campaignId, characters, adds }) => {
+    offered = [minion];
+    fixture.detectChanges();
+    http.expectOne(run).flush({ ...fight(), partySize, campaignId });
+    await settle();
+
+    await openWindow();
+    if (characters) {
+      const playerCharacters = Array.from({ length: characters }, () => ({ level: 1 }));
+      http.expectOne(request => request.url === `${API}/campaigns/7`).flush({ playerCharacters });
+      await settle();
+    }
+
+    expect(inWindow('.row__add')!.textContent!.trim()).toBe(adds);
+  });
+
+  it('keeps the adversary when Escape answers the question', async () => {
+    // Without a size the question counts as out of sight, and Escape goes elsewhere.
+    vi.spyOn(Element.prototype, 'getClientRects').mockReturnValue([{}] as unknown as DOMRectList);
+    await open(row(1));
+    await ask();
+
+    document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    await settle();
+
+    expect(question()).toBeUndefined();
+    expect(names()).toEqual(['Wolf']);
+  });
+
+  it('does not take a held Enter for the answer to the question', async () => {
+    await open(row(1));
+    await ask();
+
+    const held = new KeyboardEvent('keydown', { key: 'Enter', repeat: true, bubbles: true, cancelable: true });
+    removeButton().dispatchEvent(held);
+
+    expect(held.defaultPrevented).toBe(true);
   });
 
   it('shows in the window what was not added', async () => {
