@@ -1,5 +1,5 @@
 import { isPlatformBrowser } from '@angular/common';
-import { ChangeDetectionStrategy, Component, PLATFORM_ID, computed, effect, inject, linkedSignal, output, signal, untracked, viewChild, viewChildren } from '@angular/core';
+import { ChangeDetectionStrategy, Component, PLATFORM_ID, computed, effect, inject, linkedSignal, output, untracked, viewChild, viewChildren } from '@angular/core';
 
 import { ScreenLayout } from '../../../../shared/services/screen-layout.service';
 import { isLookUpKey } from '../../components/rules-reference/is-look-up-key';
@@ -52,9 +52,18 @@ export class TableStage {
   private readonly phoneOrder = createTabOrder({ tabs: PHONE_TABS, name: 'gm-tabs-phone', isBrowser: this.isBrowser });
   protected readonly order = computed(() => (this.isPhone() ? this.phoneOrder : this.wideOrder));
 
-  readonly active = signal<StageTabId>(this.order().opensOn());
-  /** The last tab that larger screens have too. They show it when a phone's own tab is left behind. */
+  /** The last tab that larger screens have too. They show it in the place of a phone's own. */
   private lastWideTab = this.wideOrder.opensOn();
+  /** A phone's own tab while a larger screen shows another in its place. */
+  private setAside: { tab: StageTabId; shown: StageTabId } | null = null;
+  /**
+   * The party and the countdowns are no tabs on a larger screen. A window that becomes a phone's again, with
+   * the tab not changed in between, is back on them.
+   */
+  readonly active = linkedSignal<boolean, StageTabId>({
+    source: this.isPhone,
+    computation: (isPhone, previous) => untracked(() => (previous ? this.tabFor(isPhone, previous.value) : this.order().opensOn())),
+  });
   /** What the GM has to know about a tab that may be out of sight. */
   protected readonly marks = computed<StageTabMarks>(() => {
     const count = this.fights.inProgress().length;
@@ -92,10 +101,6 @@ export class TableStage {
         if (isWideTab(tab)) this.lastWideTab = tab;
       });
     });
-    // The party and the countdowns are no tabs on a larger screen.
-    effect(() => {
-      if (!this.isPhone() && !isWideTab(this.active())) this.active.set(this.lastWideTab);
-    });
   }
 
   reorder(): void {
@@ -116,6 +121,16 @@ export class TableStage {
     if (!isLookUpKey(event)) return;
     event.preventDefault();
     this.lookUp();
+  }
+
+  /** The tab to show now that the window is, or is no longer, a phone's. */
+  private tabFor(isPhone: boolean, tab: StageTabId): StageTabId {
+    const aside = this.setAside;
+    this.setAside = null;
+    if (isPhone) return aside?.shown === tab ? aside.tab : tab;
+    if (isWideTab(tab)) return tab;
+    this.setAside = { tab, shown: this.lastWideTab };
+    return this.lastWideTab;
   }
 }
 

@@ -1,5 +1,9 @@
 @if (loading()) {
-  <div class="loading">
+  <!-- Without the menu on a phone from the start, or it would show and then go. -->
+  <div class="loading" [class.page-fill]="isPhone()" [class.page-bare]="isPhone()">
+    @if (isPhone()) {
+      <a class="loading__back" [routerLink]="['/campaign', id()]" aria-label="Back to campaign">&lsaquo;</a>
+    }
     <div class="loading__line loading__line--title"></div>
     <div class="loading__line loading__line--body"></div>
   </div>

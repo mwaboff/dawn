@@ -93,12 +93,6 @@
   cursor: pointer;
 }
 
-/* No room beside the line about Fear. */
-@media (max-width: 767px) {
-  :host { flex-wrap: wrap; }
-  .countdowns__problem { position: static; flex: 0 1 auto; order: 1; }
-}
-
 /* The list of a phone: a card for each, its name and button above what it is about. */
 :host(.is-list) {
   flex-direction: column;
@@ -109,6 +103,8 @@
   margin: 0;
   padding: 12px var(--table-pad);
   overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-accent-a30) transparent;
 }
 
 /* Large enough to read from the table. */

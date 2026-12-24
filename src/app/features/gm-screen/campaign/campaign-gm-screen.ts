@@ -1,6 +1,7 @@
 import { Component, ChangeDetectionStrategy, DestroyRef, OnInit, inject, input, signal, computed, effect, numberAttribute } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
+import { RouterLink } from '@angular/router';
 import { catchError, of } from 'rxjs';
 import { CampaignService } from '../../../shared/services/campaign.service';
 import { AuthService } from '../../../core/services/auth.service';
@@ -37,7 +38,7 @@ const NOTES_WARNING = 'Your last notes are not saved yet, and this device could 
   templateUrl: './campaign-gm-screen.html',
   styleUrl: './campaign-gm-screen.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ConfirmDialog, LiveStatus, PartyCharacter, PinnedRulesPanel, SheetViewerPanel, TableStage, TableTop],
+  imports: [ConfirmDialog, LiveStatus, PartyCharacter, PinnedRulesPanel, RouterLink, SheetViewerPanel, TableStage, TableTop],
   host: { '(window:beforeunload)': 'onBeforeUnload($event)' },
   // Component-scoped so each campaign page gets its own context; the public
   // /gm-screen page never provides these tokens at all.

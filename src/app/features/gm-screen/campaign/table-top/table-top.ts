@@ -22,6 +22,14 @@ const STOPPED: Partial<Record<LiveConnection, string>> = {
   gone: 'This campaign no longer exists, so this page no longer updates.',
 };
 
+/** The same in the two lines that a phone has room for, so that its row keeps its height. */
+const STOPPED_ON_PHONE: Partial<Record<LiveConnection, string>> = {
+  failing: 'Not updating. Trying again.',
+  signedOut: 'Signed out. Sign in in another tab.',
+  notGameMaster: 'No longer a GM here. Not updating.',
+  gone: 'Campaign gone. Not updating.',
+};
+
 /**
  * What stays in view above every tab of the GM screen: the campaign, Fear, how current the page is,
  * and the countdowns.
@@ -30,7 +38,7 @@ const STOPPED: Partial<Record<LiveConnection, string>> = {
  * seen it. That the page has stopped updating is also said beside Fear, where it is never hidden.
  *
  * On a phone only the name and Fear stay. The countdowns are a tab, shown in the place of the stage, and
- * messages take the place of the name, so that nothing moves.
+ * messages take the place of the name, so that nothing moves. "‹" stays in every state: the menu is not there.
  */
 @Component({
   selector: 'app-table-top',
@@ -64,12 +72,10 @@ export class TableTop {
   private readonly reorderButton = viewChild<ElementRef<HTMLButtonElement>>('reorderButton');
 
   protected readonly hasNews = computed(() => this.countdowns.notices().length > 0);
+  /** A desktop says beside Fear that it is trying again. A phone has no room there, so it says it here. */
   protected readonly stopped = computed(() => {
     if (this.hasNews()) return undefined;
-    const connection = this.live.connection();
-    // A phone has no room beside Fear to say that the page is not updating.
-    if (this.isPhone() && connection === 'failing') return 'Not updating. Trying again.';
-    return STOPPED[connection];
+    return (this.isPhone() ? STOPPED_ON_PHONE : STOPPED)[this.live.connection()];
   });
   protected readonly isListClosed = computed(() => this.isPhone() && this.openTab() !== 'countdowns');
   /** The rules of a phone cover what is above them. */

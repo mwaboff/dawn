@@ -64,6 +64,15 @@ export class StageTabs {
   private reach = { left: 0, right: 0 };
 
   constructor() {
+    // A change of layout can take away the tab that has the focus. It goes to the one that is shown.
+    effect(() => {
+      this.tabs();
+      if (!this.host.contains(this.document.activeElement)) return;
+      afterNextRender(() => {
+        if (this.document.activeElement !== this.document.body) return;
+        this.host.querySelector<HTMLElement>('[role="tab"][aria-selected="true"], [data-move][aria-disabled="false"]')?.focus();
+      }, { injector: this.injector });
+    });
     effect(onCleanup => {
       if (!this.isReordering()) return;
       const onKeydown = (event: KeyboardEvent) => this.onKeydownWhileReordering(event);

@@ -345,6 +345,72 @@ describe('CampaignGmScreen', () => {
     expect(parts()).toEqual([true, true, true]);
   });
 
+  describe('in a window smaller than a desktop', () => {
+    function show(phone: boolean): void {
+      vi.spyOn(BreakpointObserver.prototype, 'observe').mockImplementation(query =>
+        of({ matches: phone || !String(query).includes('699'), breakpoints: {} }));
+      setup();
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      (TestBed.inject(AuthService) as any)['currentUser'].set({ id: 1, username: 'gm_user', email: '', role: 'USER', createdAt: '', lastModifiedAt: '' });
+      fixture.detectChanges();
+    }
+    function load(): void {
+      httpTesting.expectOne(r => r.url.includes('/campaigns/1')).flush(buildCampaign());
+      fixture.detectChanges();
+    }
+    const table = () => el.querySelector('.table')!;
+    const button = (label: string) => Array.from(el.querySelectorAll('button')).find(({ textContent }) => textContent!.trim() === label)!;
+    const press = async (label: string) => {
+      button(label).focus();
+      button(label).click();
+      fixture.detectChanges();
+      await fixture.whenStable();
+    };
+
+    it('has the party above on a tablet held upright, with how current it is said once', () => {
+      show(false);
+      load();
+
+      expect(table().classList).toContain('is-upright');
+      expect(table().classList).not.toContain('page-bare');
+      expect(el.querySelectorAll('app-live-status')).toHaveLength(1);
+      expect(el.querySelector('aside')!.getAttribute('role')).toBeNull();
+    });
+
+    it('gives a phone its own class, and the party as the panel of its tab', () => {
+      show(true);
+      load();
+      const party = el.querySelector('aside')!;
+
+      expect(table().classList).toContain('is-phone');
+      expect(party.getAttribute('role')).toBe('tabpanel');
+      expect(party.getAttribute('aria-labelledby')).toBe(el.querySelector('#stage-tab-party')!.id);
+      expect(el.querySelectorAll('app-live-status')).toHaveLength(1);
+    });
+
+    it('reorders the tabs of a phone from the top row, which gets the focus back', async () => {
+      show(true);
+      load();
+
+      await press('Reorder tabs');
+      expect(el.querySelector('.tabs__item.is-movable')).toBeTruthy();
+      expect(button('Reorder tabs')).toBeUndefined();
+
+      await press('Done');
+      expect(el.querySelector('.tabs__item.is-movable')).toBeNull();
+      expect(document.activeElement).toBe(button('Reorder tabs'));
+    });
+
+    it('has the way back and no menu from the start on a phone', () => {
+      show(true);
+      const loading = el.querySelector('.loading')!;
+
+      expect(loading.classList).toContain('page-bare');
+      expect(loading.querySelector('a[aria-label="Back to campaign"]')!.getAttribute('href')).toBe('/campaign/1');
+      load();
+    });
+  });
+
   describe('keeping itself current', () => {
     const checkAgain = () => httpTesting.expectOne(r => r.url.endsWith('/campaigns/1'));
 

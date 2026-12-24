@@ -10,6 +10,8 @@ app-dice-roller {
 
 .top__row,
 .top__bar {
+  /* In the column of a tablet held upright, the party would otherwise lie over them. */
+  flex-shrink: 0;
   display: flex;
   grid-column: 1 / -1;
   align-items: center;
@@ -82,11 +84,12 @@ app-dice-roller {
   app-countdown-bar { flex-basis: 100%; justify-content: flex-start; }
 }
 
-/* Smaller than a desktop: large text may need a second line. The name gives way first. */
+/* Smaller than a desktop: large text may need a second line. The name takes the free room first, up to its
+   length, and gives way first too. */
 @media (max-width: 1099px) {
   app-dice-roller { --dice-tray-max-height: 90vh; }
   .top__row { flex-wrap: wrap; }
-  .top__name { flex: 1 1 6rem; max-width: max-content; }
+  .top__name { flex: 100 1 6rem; max-width: max-content; }
 }
 
 /* A phone: the page places the name, Fear and the countdown tab in its grid. */
@@ -94,7 +97,7 @@ app-dice-roller {
   position: relative;
   z-index: 3;
   grid-area: name;
-  gap: .5rem;
+  gap: .25rem;
   min-width: 0;
   min-height: 0;
   padding-inline: 4px var(--table-pad);
@@ -104,7 +107,7 @@ app-dice-roller {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 32px;
+  min-width: 44px;
   min-height: 44px;
   font-size: 1.5rem;
 }
@@ -127,12 +130,13 @@ app-dice-roller {
 :host(.is-phone) .top__messages { flex: none; }
 :host(.is-phone) .top__messages app-save-problem { padding-block: 0; }
 
-/* A message takes the place of the name, and one about a countdown that of the buttons too. */
+/* A message takes the place of the name, and one about a countdown that of the buttons too. Never that of
+   "‹", which is the only way off the page. */
 :host(.is-phone) .has-news .top__messages,
 :host(.is-phone) .has-stopped .top__messages { flex: 1 1 0; justify-content: flex-start; padding-left: var(--space-3); }
 
-:host(.is-phone) .has-news :is(.top__back, .top__name, .top__button, .top__reorder),
-:host(.is-phone) .has-stopped :is(.top__back, .top__name) { display: none; }
+:host(.is-phone) .has-news :is(.top__name, .top__button, .top__reorder),
+:host(.is-phone) .has-stopped :is(.top__name, .top__reorder) { display: none; }
 
 .top__reorder {
   flex: none;

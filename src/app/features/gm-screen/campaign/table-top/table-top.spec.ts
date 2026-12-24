@@ -1,4 +1,4 @@
-import { signal } from '@angular/core';
+import { computed, signal } from '@angular/core';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
@@ -7,6 +7,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { CampaignResponse } from '../../../../shared/models/campaign-api.model';
 import { CountdownResponse } from '../../../../shared/models/countdown-api.model';
+import { ScreenKind, ScreenLayout } from '../../../../shared/services/screen-layout.service';
 import { CampaignCountdowns } from '../campaign-countdowns.service';
 import { CampaignFights } from '../campaign-fights.service';
 import { CampaignLive, LiveConnection } from '../campaign-live.service';
@@ -17,6 +18,7 @@ describe('TableTop', () => {
   let fixture: ComponentFixture<TableTop>;
   let element: HTMLElement;
   const connection = signal<LiveConnection>('live');
+  const screen = signal<ScreenKind>('desktop');
 
   const message = () => element.querySelector('.top__messages [role="alert"]')?.textContent;
   const news = () => element.querySelector('.top__messages [role="status"]')?.textContent;
@@ -24,15 +26,18 @@ describe('TableTop', () => {
 
   beforeEach(() => {
     connection.set('live');
+    screen.set('desktop');
     TestBed.configureTestingModule({
       imports: [TableTop],
       providers: [
         provideRouter([]), provideHttpClient(), provideHttpClientTesting(), GmScreenContext, CampaignCountdowns, CampaignFights,
+        { provide: ScreenLayout, useValue: { kind: screen, isPhone: computed(() => screen() === 'phone') } },
         { provide: CampaignLive, useValue: { connection, lastChecked: signal(0), checkingNow: signal(false), checkNow: vi.fn() } },
       ],
     });
     TestBed.inject(GmScreenContext).setCampaign({ id: 7, name: 'The Hollow Road', fear: 3 } as CampaignResponse);
     fixture = TestBed.createComponent(TableTop);
+    fixture.componentRef.setInput('openTab', 'notes');
     element = fixture.nativeElement;
     document.body.append(element);
     TestBed.inject(CampaignCountdowns).countdowns.set([
@@ -66,6 +71,63 @@ describe('TableTop', () => {
     button('OK').click();
     fixture.detectChanges();
     expect(message()).toContain('This campaign no longer exists');
+  });
+
+  it('shows how current the page is beside Fear only where the party has no heading for it', () => {
+    const status = () => element.querySelector('app-live-status');
+    expect(status()).toBeTruthy();
+
+    for (const kind of ['upright', 'phone'] as const) {
+      screen.set(kind);
+      fixture.detectChanges();
+      expect(status()).toBeNull();
+    }
+    screen.set('sideways');
+    fixture.detectChanges();
+    expect(status()).toBeTruthy();
+  });
+
+  describe('on a phone', () => {
+    beforeEach(() => {
+      screen.set('phone');
+      fixture.detectChanges();
+    });
+
+    it('keeps the way back in every state, and says what happened in few words', () => {
+      for (const [state, words] of [
+        ['failing', 'Not updating. Trying again.'],
+        ['signedOut', 'Signed out. Sign in in another tab.'],
+        ['notGameMaster', 'No longer a GM here. Not updating.'],
+        ['gone', 'Campaign gone. Not updating.'],
+      ] as const) {
+        connection.set(state);
+        fixture.detectChanges();
+        expect(message()?.trim()).toBe(words);
+        expect(element.querySelector('a[aria-label="Back to campaign"]')).toBeTruthy();
+      }
+    });
+
+    it('leaves a lost connection to the line beside Fear on a larger screen', () => {
+      screen.set('desktop');
+      connection.set('failing');
+      fixture.detectChanges();
+
+      expect(message()).toBeUndefined();
+    });
+
+    it('has no button to look up a rule, which has a tab', () => {
+      expect(button('Look up a rule /')).toBeUndefined();
+    });
+
+    it('puts the focus on "Reorder tabs" after OK if the countdowns are not in sight', async () => {
+      TestBed.inject(CampaignCountdowns).change(1, -1);
+      fixture.detectChanges();
+      button('OK').click();
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(document.activeElement).toBe(button('Reorder tabs'));
+    });
   });
 
   it('asks for the rules, and leaves the focus where it is on a click', () => {

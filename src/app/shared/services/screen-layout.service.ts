@@ -13,7 +13,11 @@ const PHONE = '(max-width: 699px), (max-width: 1099px) and (max-height: 500px)';
 const NARROWER_THAN_DESKTOP = '(max-width: 1099px)';
 const PORTRAIT = '(orientation: portrait)';
 
-/** The layout of the window as it is now. The style sheets follow it by class, so the widths are only here. */
+/**
+ * The layout of the window as it is now. Style sheets follow it by class. Where only the room matters some
+ * ask for a width themselves; `table-top.css`, `fear-counter-panel.css` and `gm-notes-panel.css` repeat
+ * the 1099px below.
+ */
 @Injectable({ providedIn: 'root' })
 export class ScreenLayout {
   private readonly breakpoints = inject(BreakpointObserver);

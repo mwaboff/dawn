@@ -246,6 +246,37 @@ describe('TableStage', () => {
       expect(selected()).toBe('Fight');
     });
 
+    it('is back on a tab of its own when the window is a phone again', () => {
+      open(3);
+      screen.set('upright');
+      fixture.detectChanges();
+      expect(selected()).toBe('Notes');
+
+      screen.set('phone');
+      fixture.detectChanges();
+      expect(selected()).toBe('Countdowns');
+    });
+
+    it('stays on the tab that was opened while the window was larger', () => {
+      screen.set('upright');
+      fixture.detectChanges();
+      open(2);
+      screen.set('phone');
+      fixture.detectChanges();
+
+      expect(selected()).toBe('Fight, 1 in progress'.slice(0, 5));
+    });
+
+    it('moves the focus to the tab in sight when the one that had it is gone', async () => {
+      tabs()[0].focus();
+      screen.set('upright');
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(document.activeElement).toBe(tabs()[0]);
+      expect(document.activeElement?.textContent).toBe('Notes');
+    });
+
     it('looks up a rule in the Rules tab, however wide it is held', () => {
       vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(844);
       render();
@@ -289,6 +320,15 @@ describe('TableStage', () => {
 
       turn(980);
       expect(aside().hasAttribute('inert')).toBe(false);
+    });
+
+    it('takes the fight out of reach under rules that lie over it', () => {
+      open(2);
+      press('/');
+      turn(600);
+
+      expect(aside().classList.contains('is-full')).toBe(true);
+      expect(element.querySelector('#stage-panel-fight')!.hasAttribute('inert')).toBe(true);
     });
 
     it('lays a search over the tab, with what was typed, until the GM closes it', () => {

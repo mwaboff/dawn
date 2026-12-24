@@ -12,7 +12,7 @@ section:first-child > .list__title { margin-top: 0; }
 /* Two columns, and one where large text leaves no room for two. */
 .list__pins {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(max(8.5rem, 40%), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(max(7rem, 40%), 1fr));
   gap: 6px;
 }
 

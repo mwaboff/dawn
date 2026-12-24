@@ -61,6 +61,17 @@ describe('RulesReference', () => {
     element.remove();
   });
 
+  it('is in use with a topic open, a search typed or the focus in it', () => {
+    render(NARROW);
+    const rules = fixture.componentInstance;
+    expect(rules.isInUse()).toBe(false);
+
+    click(topicButton('Range'));
+    (document.activeElement as HTMLElement).blur();
+    expect(title()).toBe('Range');
+    expect(rules.isInUse()).toBe(true);
+  });
+
   it('lists the pinned topics first, then all topics by category', () => {
     render(NARROW);
 
