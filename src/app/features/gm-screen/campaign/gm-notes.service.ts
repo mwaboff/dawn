@@ -149,13 +149,16 @@ export class GmNotes implements ChangeKeeper, OnDestroy {
     this.typed.next();
   }
 
+  readonly about = () => `notes ${this.campaignId}`;
+
   /** A text that is too long isn't sent, so nothing is on its way then. */
   isSaving(): boolean {
     return this.status() === 'saving' && this.tooLongBy() === 0 && !this.isHandedOver();
   }
 
+  /** Normally empty: the copy on the device is there when the GM signs in again. */
   unsavedText(): string {
-    return this.status() === 'saved' || this.isHandedOver() ? '' : 'Notes';
+    return this.wouldBeLost() && !this.isHandedOver() ? 'Notes' : '';
   }
 
   saveTyped(): void {

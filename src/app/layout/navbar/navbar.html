@@ -1,4 +1,4 @@
-<nav class="nav" [class.scrolled]="isScrolled()">
+<nav class="nav" [inert]="signOut.isUnderway()" [class.scrolled]="isScrolled()">
   <div class="nav-container">
     <a href="/" class="nav-logo" aria-label="Oh Sheet Home">
       Oh Sheet
@@ -75,8 +75,8 @@
               <a routerLink="/preferences" class="nav-user-menu-item" (click)="closeUserMenu()">
                 Preferences
               </a>
-              <button type="button" class="nav-user-menu-item" (click)="onLogout()" aria-live="polite">
-                {{ signOut.isUnderway() ? 'Saving…' : 'Logout' }}
+              <button type="button" class="nav-user-menu-item" (click)="onLogout()">
+                Logout
               </button>
             </div>
           }
@@ -132,9 +132,7 @@
         <div class="nav-mobile-divider"></div>
         <a routerLink="/profile" class="nav-mobile-item" (click)="closeMobileMenu()">Profile</a>
         <a routerLink="/preferences" class="nav-mobile-item" (click)="closeMobileMenu()">Preferences</a>
-        <button type="button" class="nav-mobile-item" (click)="onLogout()" aria-live="polite">
-          {{ signOut.isUnderway() ? 'Saving…' : 'Logout' }}
-        </button>
+        <button type="button" class="nav-mobile-item" (click)="onLogout()">Logout</button>
       } @else {
         <a routerLink="/reference" class="nav-mobile-item" (click)="closeMobileMenu()">Reference</a>
         <a routerLink="/gm-screen" class="nav-mobile-item" (click)="closeMobileMenu()">GM Screen</a>
@@ -146,16 +144,18 @@
 </nav>
 
 <!-- Beside the bar, not in it: the bar's blur would keep the dialog inside it. -->
-@if (signOut.unsavedText(); as unsaved) {
+@if (signOut.question(); as question) {
   <app-confirm-dialog
-    title="Sign out without saving?"
-    [message]="losingChangesText(unsaved)"
-    confirmLabel="Leave"
+    [title]="question.title"
+    [message]="question.message"
+    [confirmLabel]="question.confirmLabel"
     cancelLabel="Stay"
     surface="sheet"
     (confirmed)="signOut.answer(true)"
     (cancelled)="signOut.answer(false)"
   />
+} @else if (signOut.isUnderway()) {
+  <p class="nav-signing-out" role="status">Saving and signing out…</p>
 }
 
 <ng-template #gmChoices let-itemClass="itemClass">

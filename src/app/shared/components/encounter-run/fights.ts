@@ -59,6 +59,8 @@ export class Fights implements ChangeKeeper {
     this.all().forEach(fight => fight.giveUpFailedChanges());
   }
 
+  readonly about = () => 'fights';
+
   isSaving(): boolean {
     return this.all().some(fight => fight.isSaving());
   }

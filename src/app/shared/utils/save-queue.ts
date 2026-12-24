@@ -4,6 +4,8 @@ import {
   throwError, timeout,
 } from 'rxjs';
 
+import { namedByKeeper } from '../services/unsaved-changes.service';
+
 /** Long enough for a slow connection. A request this small that takes longer is most likely lost. */
 export const ANSWER_TIMEOUT_MS = 10_000;
 
@@ -27,7 +29,6 @@ export class SaveQueue {
   private readonly openPresses = new Set<Pick<Observer<unknown>, 'error'>>();
   /** Who made the latest change to each value given to `addLatest`, until it is saved or given up. */
   private readonly latestCallers = new Map<string, object>();
-  private readonly failedCallers = new WeakSet<object>();
 
   /**
    * @param recover runs after a failed press or a missing answer, before the next request goes out.
@@ -80,15 +81,12 @@ export class SaveQueue {
 
       this.latestCallers.set(key, caller);
       // Subscribed on its own, so that a caller who leaves early doesn't stop `markSaved`.
-      this.add(defer(() => (isLatest() ? request$ : EMPTY))).subscribe({
+      this.add(defer(() => (isLatest() ? namedByKeeper(request$) : EMPTY))).subscribe({
         next: value => {
           markSaved();
           caller.next(value);
         },
-        error: (error: unknown) => {
-          this.failedCallers.add(caller);
-          caller.error(error);
-        },
+        error: (error: unknown) => caller.error(error),
         complete: () => {
           markSaved();
           caller.complete();
@@ -106,12 +104,6 @@ export class SaveQueue {
    */
   isUnsaved(key: string): boolean {
     return this.latestCallers.has(key);
-  }
-
-  /** True while the latest change to a value is waiting or on its way, so not once it has failed. */
-  isSaving(key: string): boolean {
-    const caller = this.latestCallers.get(key);
-    return caller !== undefined && !this.failedCallers.has(caller);
   }
 
   /** Drops the change to a value, so that an answer may fill it in. If it still waits, it isn't sent. */

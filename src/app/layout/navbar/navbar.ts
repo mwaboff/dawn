@@ -1,15 +1,15 @@
-import { Component, ChangeDetectionStrategy, DestroyRef, ElementRef, signal, computed, inject, viewChild, PLATFORM_ID } from '@angular/core';
+import { Component, ChangeDetectionStrategy, DestroyRef, ElementRef, Injector, signal, computed, inject, viewChild, PLATFORM_ID } from '@angular/core';
 import { NgTemplateOutlet, isPlatformBrowser } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationSkipped, NavigationStart, Router, RouterLink } from '@angular/router';
 import { filter } from 'rxjs';
 import { AuthService } from '../../core/services/auth.service';
+import { SignOut } from '../../core/services/sign-out.service';
 import { ENCOUNTERS_LIST_PATH, ENCOUNTER_NEW_PATH } from '../../features/encounters/encounter-routes';
+import { focusAfterRender } from '../../shared/utils/focus.utils';
 import { ITEMS_NEW_PATH } from '../../shared/utils/item-routes.utils';
 import { ConfirmDialog } from '../../shared/components/confirm-dialog/confirm-dialog';
-import { losingChangesText } from '../../shared/services/unsaved-changes.service';
 import { GmScreenMenu } from './gm-screen-menu.service';
-import { SignOut } from './sign-out.service';
 
 /** How far the page scrolls before the bar goes from translucent to nearly solid. */
 const SCROLLED_THRESHOLD_PX = 10;
@@ -20,7 +20,7 @@ const SCROLLED_THRESHOLD_PX = 10;
   styleUrl: './navbar.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [ConfirmDialog, RouterLink, NgTemplateOutlet],
-  providers: [GmScreenMenu, SignOut],
+  providers: [GmScreenMenu],
   host: {
     '(document:click)': 'onDocumentClick($event)',
     '(document:keydown)': 'onKeydown($event)'
@@ -29,12 +29,12 @@ const SCROLLED_THRESHOLD_PX = 10;
 export class Navbar {
   private readonly platformId = inject(PLATFORM_ID);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly injector = inject(Injector);
   private readonly router = inject(Router);
   private readonly isBrowser: boolean;
   readonly authService = inject(AuthService);
   readonly gmScreen = inject(GmScreenMenu);
   readonly signOut = inject(SignOut);
-  readonly losingChangesText = losingChangesText;
   readonly encountersPath = ENCOUNTERS_LIST_PATH;
 
   /**
@@ -191,14 +191,11 @@ export class Navbar {
   }
 
   async onLogout(): Promise<void> {
-    if (this.signOut.isUnderway()) return;
-    // The menu stays open meanwhile, because its button says what is happening.
-    await this.signOut.saveChanges();
-    // The button pressed is about to go, so focus moves to the one that opened the menu.
-    if (this.isUserMenuOpen()) this.userBtnRef()?.nativeElement.focus();
-    if (this.isMobileMenuOpen()) this.burgerBtnRef()?.nativeElement.focus();
+    const opener = this.isMobileMenuOpen() ? this.burgerBtnRef : this.userBtnRef;
     this.closeUserMenu();
     this.closeMobileMenu();
-    await this.signOut.finish();
+    await this.signOut.start();
+    // For a user who stayed. The button pressed is gone, so focus moves to the one that opened the menu.
+    focusAfterRender(opener, this.injector);
   }
 }

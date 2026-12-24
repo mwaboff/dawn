@@ -14,6 +14,7 @@ import { FormBuilder, ReactiveFormsModule, FormGroup, AbstractControl, FormContr
 import { forkJoin, Observable, tap } from 'rxjs';
 import { AdminCardService } from '../../../shared/services/admin-card.service';
 import { FeatureEditService } from '../../../shared/services/feature-edit.service';
+import { ChangeKeeper, UnsavedChanges, namedByKeeper } from '../../../shared/services/unsaved-changes.service';
 import { RawCardResponse } from '../models/admin-api.model';
 import { RawFeatureResponse, FeatureInput } from '../../../shared/models/feature-api.model';
 import { EditableFeature } from '../../../shared/components/feature-editor/feature-editor';
@@ -59,7 +60,7 @@ const FALLBACK_SCHEMA: EntityFormSchema = {
   providers: [{ provide: ENTITY_FORM_LOOKUP, useExisting: AdminLookupService }, ActionDrafts],
   host: { '(window:beforeunload)': 'onBeforeUnload($event)' },
 })
-export class CardEdit implements OnInit, HoldsChanges {
+export class CardEdit implements ChangeKeeper, OnInit, HoldsChanges {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly fb = inject(FormBuilder);
@@ -123,6 +124,10 @@ export class CardEdit implements OnInit, HoldsChanges {
       : `This removes ${count} actions for every player who has the card, along with what they saved for them, such as spent uses. It can't be undone.`;
   });
 
+  constructor() {
+    inject(UnsavedChanges).watch(this);
+  }
+
   ngOnInit(): void {
     this.cardForm = this.fb.nonNullable.group({ name: [''], description: [''] });
 
@@ -169,6 +174,17 @@ export class CardEdit implements OnInit, HoldsChanges {
     // A deleted card has nothing left to save.
     if (!this.rawCard() || !this.hasPendingChanges()) return true;
     return new Promise(resolve => this.answerLeaving.set(resolve));
+  }
+
+  readonly about = () => 'card form';
+
+  isSaving(): boolean {
+    return this.saving();
+  }
+
+  /** Empty once the form is left: the admin was asked then. */
+  unsavedText(): string {
+    return this.rawCard() && this.hasPendingChanges() && !this.destroyRef.destroyed ? 'Changes to this card' : '';
   }
 
   onLeavingAnswered(leave: boolean): void {
@@ -236,7 +252,7 @@ export class CardEdit implements OnInit, HoldsChanges {
       return;
     }
 
-    forkJoin(saves)
+    namedByKeeper(forkJoin(saves))
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: () => {

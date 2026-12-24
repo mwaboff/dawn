@@ -121,7 +121,11 @@ export class CampaignGmScreen implements OnInit, HoldsChanges {
   }
 
   onLeavingAnswered(leave: boolean): void {
-    if (leave) this.fights.giveUpFailedChanges();
+    if (leave) {
+      this.fights.giveUpFailedChanges();
+      this.gmScreenContext.giveUpFailedChange();
+      this.countdowns.giveUpFailedValues();
+    }
     this.answerLeaving()?.(leave);
     this.answerLeaving.set(null);
   }

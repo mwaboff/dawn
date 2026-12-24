@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthService } from '../../../core/services/auth.service';
 import { CampaignResponse } from '../../../shared/models/campaign-api.model';
 import { ANSWER_TIMEOUT_MS } from '../../../shared/utils/save-queue';
+import { UnsavedChanges } from '../../../shared/services/unsaved-changes.service';
 import { GmNotes, NOTES_MAX } from './gm-notes.service';
 import { GmScreenContext } from './gm-screen-context.service';
 
@@ -631,35 +632,42 @@ describe('GmNotes', () => {
   });
 
   describe('for a GM who signs out', () => {
+    const changes = () => TestBed.inject(UnsavedChanges);
+
     it('sends what is being typed at once, and only once', () => {
       notes.type('typed');
-      expect(notes.isSaving()).toBe(true);
-      expect(notes.unsavedText()).toBe('Notes');
+      expect(changes().isSaving()).toBe(true);
 
       notes.saveTyped();
       notes.saveTyped();
       sent().flush(campaign('typed', 4));
 
-      expect(notes.isSaving()).toBe(false);
-      expect(notes.unsavedText()).toBe('');
+      expect(changes().isSaving()).toBe(false);
     });
 
-    it('does not try a failed save again by itself', () => {
+    it('does not try a failed save again by itself, and does not call the notes lost: the device has them', () => {
       typeAndPause('typed');
       refuse(sent(), 500);
 
       notes.saveTyped();
 
       httpMock.expectNone(NOTES_URL);
-      expect(notes.isSaving()).toBe(false);
-      expect(notes.unsavedText()).toBe('Notes');
+      expect(changes().isSaving()).toBe(false);
+      expect(changes().text()).toBe('');
+    });
+
+    it('names notes that the device could not keep', () => {
+      vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('full'); });
+      typeAndPause('typed');
+      refuse(sent(), 500);
+
+      expect(changes().text()).toBe('Notes');
     });
 
     it('is not saving a text that is too long', () => {
       notes.type('x'.repeat(NOTES_MAX + 1));
 
-      expect(notes.isSaving()).toBe(false);
-      expect(notes.unsavedText()).toBe('Notes');
+      expect(changes().isSaving()).toBe(false);
     });
   });
 });

@@ -389,36 +389,15 @@ describe('SaveQueue', () => {
     });
   });
 
-  describe('what is still going on', () => {
-    it('is saving a value until its latest change has an answer', () => {
-      set('hp 1');
-      set('hp 2');
-      answers['hp 1'].error('no');
-      expect(queue.isSaving('hp')).toBe(true);
+  it('is busy until the last request is done, also when one fails', () => {
+    expect(queue.isBusy()).toBe(false);
+    change('a');
+    change('b');
 
-      answers['hp 2'].next('saved');
-      expect(queue.isSaving('hp')).toBe(false);
-    });
+    answers['a'].error('no');
+    expect(queue.isBusy()).toBe(true);
 
-    it('is not saving a value whose latest change failed, until it is tried again', () => {
-      set('hp 1');
-      answers['hp 1'].error('no');
-      expect(queue.isSaving('hp')).toBe(false);
-
-      set('hp 2');
-      expect(queue.isSaving('hp')).toBe(true);
-    });
-
-    it('is busy until the last request is done, also when one fails', () => {
-      expect(queue.isBusy()).toBe(false);
-      change('a');
-      change('b');
-
-      answers['a'].error('no');
-      expect(queue.isBusy()).toBe(true);
-
-      answers['b'].complete();
-      expect(queue.isBusy()).toBe(false);
-    });
+    answers['b'].complete();
+    expect(queue.isBusy()).toBe(false);
   });
 });

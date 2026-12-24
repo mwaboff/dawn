@@ -22,7 +22,7 @@ import { MartialStancePanel } from './components/martial-stance-panel/martial-st
 import { TransformationPanel } from './components/transformation-panel/transformation-panel';
 import { CompanionPanel, CompanionStressChangedEvent } from './components/companion-panel/companion-panel';
 import { CompanionCreateSubmission, CompanionUpdateSubmission } from './components/companion-panel/components/companion-form-modal/companion-form-modal';
-import { ChangeKeeper, UnsavedChanges } from '../../shared/services/unsaved-changes.service';
+import { ChangeKeeper, UnsavedChanges, namedByKeeper } from '../../shared/services/unsaved-changes.service';
 import { CompanionService } from '../../shared/services/companion.service';
 import { CompanionApiResponse } from '../../shared/models/companion-api.model';
 import { Experience, isExperienceComplete } from '../../shared/models/experience.model';
@@ -157,13 +157,13 @@ export class CharacterSheet implements ChangeKeeper, OnInit {
 
   private readonly destroyRef = inject(DestroyRef);
 
-  private readonly unsavedChanges = inject(UnsavedChanges);
-
   private readonly edited$ = new Subject<SheetValues>();
   private readonly pauseEnded$ = new Subject<void>();
   /** Edits whose delayed save hasn't been sent. Kept apart from the values shown, which can also
    * include the cost of an action the server may still reject. */
   private waitingEdits: SheetValues = {};
+  /** Taken off the sheet when their save failed, and not saved since. */
+  private lostValues: SheetValues = {};
   private lastSaveNumber = 0;
   /** The newest save of each field that the server accepted. */
   private readonly acceptedSaves = new Map<SheetField, number>();
@@ -411,7 +411,7 @@ export class CharacterSheet implements ChangeKeeper, OnInit {
   });
 
   constructor() {
-    this.unsavedChanges.watch(this);
+    inject(UnsavedChanges).watch(this);
   }
 
   ngOnInit(): void {
@@ -1140,7 +1140,7 @@ export class CharacterSheet implements ChangeKeeper, OnInit {
     const carriedEdits = this.takeWaitingEdits(Object.keys(values) as SheetField[]);
     return this.showUntilSettled(
       values,
-      send(this.characterSheetService.updateCharacterSheet(this.rawSheet()!.id, request)),
+      send(namedByKeeper(this.characterSheetService.updateCharacterSheet(this.rawSheet()!.id, request))),
       () => values,
     ).pipe(tap({ error: () => this.edit(pickFields(carriedEdits, field => !this.isUnsaved(field))) }));
   }
@@ -1162,7 +1162,7 @@ export class CharacterSheet implements ChangeKeeper, OnInit {
   private saveNotes(notes: string): Observable<unknown> {
     return this.showUntilSettled(
       { notes },
-      this.characterSheetService.updateCharacterSheetNotes(this.rawSheet()!.id, { notes }),
+      namedByKeeper(this.characterSheetService.updateCharacterSheetNotes(this.rawSheet()!.id, { notes })),
       response => ({ notes: response.notes ?? '' }),
     );
   }
@@ -1181,11 +1181,12 @@ export class CharacterSheet implements ChangeKeeper, OnInit {
       },
       error: () => {
         this.stopShowing(sent);
-        const lost = pickFields(sent, field => !this.isUnsaved(field));
-        if (Object.keys(lost).length > 0) this.unsavedChanges.addLost(this.textOf(lost));
+        this.lostValues = { ...this.lostValues, ...sent };
       },
     }));
   }
+
+  readonly about = () => `sheet ${this.rawSheet()?.id}`;
 
   /** From the edit on, so also during the pause before it is sent. */
   isSaving(): boolean {
@@ -1193,16 +1194,13 @@ export class CharacterSheet implements ChangeKeeper, OnInit {
   }
 
   unsavedText(): string {
-    return this.isSaving() ? this.textOf(this.unsavedValues()) : '';
+    const fields = Object.keys({ ...this.lostValues, ...this.unsavedValues() }) as SheetField[];
+    const labels = new Set(fields.map(field => FIELD_LABELS[field] ?? 'Other changes'));
+    return labels.size > 0 ? `${this.rawSheet()?.name} (${[...labels].join(', ')})` : '';
   }
 
   saveTyped(): void {
     this.pauseEnded$.next();
-  }
-
-  private textOf(values: SheetValues): string {
-    const labels = (Object.keys(values) as SheetField[]).map(field => FIELD_LABELS[field] ?? 'Other changes');
-    return `${this.rawSheet()?.name} (${[...new Set(labels)].join(', ')})`;
   }
 
   /** Answers can arrive out of order, so a value is ignored if a newer save of it was accepted. */
@@ -1210,6 +1208,7 @@ export class CharacterSheet implements ChangeKeeper, OnInit {
     const newest = pickFields(values, field => saveNumber > (this.acceptedSaves.get(field) ?? 0));
     (Object.keys(newest) as SheetField[]).forEach(field => this.acceptedSaves.set(field, saveNumber));
     this.savedSheet.update(sheet => sheet && { ...sheet, ...newest });
+    this.lostValues = pickFields(this.lostValues, field => !(field in values));
   }
 
   /** Goes back to showing the saved value of each field, unless it has changed since it was sent. */

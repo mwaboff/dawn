@@ -1337,8 +1337,9 @@ describe('CharacterSheet', () => {
       });
 
       it('names a change from the click on, and sends it without the pause', () => {
-        expect(component.isSaving()).toBe(true);
-        expect(component.unsavedText()).toBe(`${mockResponse.name} (HP)`);
+        const changes = TestBed.inject(UnsavedChanges);
+        expect(changes.isSaving()).toBe(true);
+        expect(changes.text()).toBe(`${mockResponse.name} (HP)`);
 
         component.saveTyped();
         expect(mockService.updateCharacterSheet).toHaveBeenCalledWith(1, { hitPointMarked: 3 });
@@ -1355,8 +1356,19 @@ describe('CharacterSheet', () => {
         component.saveTyped();
         saveResponse$.error(new Error('no'));
 
-        expect(component.isSaving()).toBe(false);
-        expect(TestBed.inject(UnsavedChanges).text()).toBe(`${mockResponse.name} (HP)`);
+        component.setResourceMarked('stress', 1);
+        expect(TestBed.inject(UnsavedChanges).text()).toBe(`${mockResponse.name} (HP, Stress)`);
+      });
+
+      it('no longer names it once it has been saved after all', () => {
+        component.saveTyped();
+        saveResponse$.error(new Error('no'));
+
+        mockService.updateCharacterSheet.mockReturnValue(of(mockResponse));
+        component.setResourceMarked('hp', 3);
+        component.saveTyped();
+
+        expect(component.unsavedText()).toBe('');
       });
     });
 

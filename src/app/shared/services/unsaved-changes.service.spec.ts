@@ -1,49 +1,49 @@
 import { HttpClient, provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { EnvironmentInjector, createEnvironmentInjector, runInInjectionContext } from '@angular/core';
+import { EnvironmentInjector, createEnvironmentInjector, runInInjectionContext, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { ChangeKeeper, UnsavedChanges, watchChanges } from './unsaved-changes.service';
+import { watchChanges } from '../../core/interceptors/unsaved-changes.interceptor';
+import { AuthService } from '../../core/services/auth.service';
+import { ChangeKeeper, UnsavedChanges, namedByKeeper } from './unsaved-changes.service';
 
 describe('UnsavedChanges', () => {
+  const user = signal<{ id: number } | null>({ id: 1 });
   let changes: UnsavedChanges;
   let http: HttpClient;
   let server: HttpTestingController;
-  let page: EnvironmentInjector;
   let isDone: boolean;
-  let saving: Set<string>;
-  let failed: Set<string>;
 
-  function keeper(name: string, more: Partial<ChangeKeeper> = {}): ChangeKeeper {
-    return {
-      isSaving: () => saving.has(name),
-      unsavedText: () => (saving.has(name) || failed.has(name) ? name : ''),
-      ...more,
-    };
+  /** A page of its own that keeps one change. */
+  function open(unsaved: string, more: Partial<ChangeKeeper> = {}) {
+    const injector = createEnvironmentInjector([], TestBed.inject(EnvironmentInjector));
+    const page = { unsaved, isOnItsWay: false, leave: () => injector.destroy() };
+    const keeper = { about: () => 'fear 7', isSaving: () => page.isOnItsWay, unsavedText: () => page.unsaved, ...more };
+    runInInjectionContext(injector, () => changes.watch(keeper));
+    return { ...page, page, keeper };
   }
-
-  const watch = (watched: ChangeKeeper) => runInInjectionContext(page, () => changes.watch(watched));
   const wait = (ms: number) => vi.advanceTimersByTimeAsync(ms);
   const saveAll = () => {
     isDone = false;
-    changes.startOver();
     void changes.saveAll().then(() => (isDone = true));
     return wait(0);
   };
+  const post = (url: string) => http.post(url, {}).subscribe({ error: () => undefined });
   const refuse = (url: string) => server.expectOne(url).flush('no', { status: 500, statusText: 'Refused' });
 
   beforeEach(() => {
     vi.useFakeTimers();
-    saving = new Set();
-    failed = new Set();
+    user.set({ id: 1 });
     TestBed.configureTestingModule({
-      providers: [provideHttpClient(withInterceptors([watchChanges])), provideHttpClientTesting()],
+      providers: [
+        provideHttpClient(withInterceptors([watchChanges])), provideHttpClientTesting(),
+        { provide: AuthService, useValue: { user } },
+      ],
     });
     changes = TestBed.inject(UnsavedChanges);
     http = TestBed.inject(HttpClient);
     server = TestBed.inject(HttpTestingController);
-    page = createEnvironmentInjector([], TestBed.inject(EnvironmentInjector));
   });
 
   afterEach(() => {
@@ -51,150 +51,166 @@ describe('UnsavedChanges', () => {
     server.verify();
   });
 
-  it('does not wait when nothing is being saved', async () => {
-    watch(keeper('Fear'));
+  describe('waiting', () => {
+    it('is over at once when nothing is being saved', async () => {
+      open('');
+      await saveAll();
+      expect(isDone).toBe(true);
+    });
 
-    await saveAll();
+    it('lasts until everything is saved, on a page that was left too', async () => {
+      const { page, leave } = open('Fear 5');
+      page.isOnItsWay = true;
+      leave();
+      await saveAll();
+      await wait(1000);
+      expect(isDone).toBe(false);
 
-    expect(isDone).toBe(true);
-    expect(changes.text()).toBe('');
+      page.isOnItsWay = false;
+      await wait(50);
+      expect(isDone).toBe(true);
+    });
+
+    it('starts by saving what is still being typed', async () => {
+      const saveTyped = vi.fn();
+      open('Notes', { saveTyped });
+      await saveAll();
+      expect(saveTyped).toHaveBeenCalledTimes(1);
+    });
+
+    it('ends after five seconds without an answer, and lasts longer while answers arrive', async () => {
+      open('Fear 5').page.isOnItsWay = true;
+      post('/one');
+      await saveAll();
+      await wait(4000);
+      server.expectOne('/one').flush({});
+      await wait(4000);
+      expect(isDone).toBe(false);
+
+      await wait(1100);
+      expect(isDone).toBe(true);
+    });
+
+    it('does not take the answer to a load for progress', async () => {
+      open('Fear 5').page.isOnItsWay = true;
+      await saveAll();
+      await wait(4000);
+      http.get('/list').subscribe();
+      server.expectOne('/list').flush([]);
+      await wait(1100);
+      expect(isDone).toBe(true);
+    });
   });
 
-  it('waits until a keeper has saved its changes', async () => {
-    watch(keeper('Fear'));
-    saving.add('Fear');
+  describe('what is not saved', () => {
+    it('is named by every page', () => {
+      open('Fear 5');
+      open('Countdown: Flood', { about: () => 'countdowns 7' });
+      expect(changes.text()).toBe('Fear 5; Countdown: Flood');
+    });
 
-    await saveAll();
-    await wait(1000);
-    expect(isDone).toBe(false);
+    it('is still named after the page was left, until the same thing is opened again', () => {
+      open('Fear 5').leave();
+      open('');
+      expect(changes.text()).toBe('');
 
-    saving.clear();
-    await wait(50);
-    expect(isDone).toBe(true);
+      open('Fear 6').leave();
+      open('', { about: () => 'fear 8' });
+      expect(changes.text()).toBe('Fear 6');
+    });
+
+    it('is named for both while the page before is still saving', () => {
+      const { page, leave } = open('Fear 5');
+      page.isOnItsWay = true;
+      leave();
+      open('Fear 6');
+      expect(changes.text()).toBe('Fear 5; Fear 6');
+    });
+
+    it('is not told to another user', () => {
+      open('Fear 5').leave();
+      user.set({ id: 2 });
+      expect(changes.text()).toBe('');
+    });
+
+    it('is forgotten when it is given up, or given up by a keeper that stays', () => {
+      const giveUp = vi.fn();
+      open('Fear 5');
+      open('', { about: () => 'fights', giveUp });
+      changes.giveUp();
+      expect(changes.text()).toBe('');
+      expect(giveUp).toHaveBeenCalledTimes(1);
+    });
   });
 
-  it('waits for a page that was left, and forgets it after its last save', async () => {
-    watch(keeper('Fear'));
-    saving.add('Fear');
-    page.destroy();
+  describe('a change that no page names', () => {
+    it('is waited for', async () => {
+      post('/item');
+      await saveAll();
+      expect(isDone).toBe(false);
+      expect(changes.text()).toBe('your last change');
 
-    await saveAll();
-    expect(isDone).toBe(false);
+      server.expectOne('/item').flush({});
+      await wait(50);
+      expect(isDone).toBe(true);
+      expect(changes.text()).toBe('');
+    });
 
-    saving.clear();
-    failed.add('Fear');
-    await wait(50);
-    expect(changes.text()).toBe('Fear');
+    it('is not forgotten when it fails and another one is saved after it', async () => {
+      post('/campaign');
+      post('/invite');
+      await saveAll();
+      refuse('/campaign');
+      server.expectOne('/invite').flush({});
+      await wait(50);
+      expect(changes.text()).toBe('your last change');
+    });
 
-    await saveAll();
-    expect(changes.text()).toBe('');
+    it('comes on top of what the pages name', async () => {
+      open('Fear 5');
+      post('/item');
+      expect(changes.text()).toBe('Fear 5; your last change');
+      server.expectOne('/item').flush({});
+    });
+
+    it('is not mentioned when its page showed the failure before', async () => {
+      post('/item');
+      refuse('/item');
+      await saveAll();
+      expect(changes.text()).toBe('');
+    });
+
+    it('is not meant by a request whose page names it, or keeps it', async () => {
+      namedByKeeper(http.patch('/fear', {})).subscribe({ error: () => undefined });
+      await saveAll();
+      expect(changes.text()).toBe('');
+      expect(isDone).toBe(false);
+
+      refuse('/fear');
+      await wait(50);
+      expect(changes.text()).toBe('');
+    });
   });
 
-  it('saves what is being typed, also what is typed while it waits', async () => {
-    const typed = ['first'];
-    watch(keeper('Notes', { saveTyped: () => typed.splice(0).forEach(text => saving.add(text)), isSaving: () => saving.size > 0 }));
+  describe('taking over', () => {
+    it('hands over the page left last for the same thing, once', () => {
+      open('Fear 4').leave();
+      const before = open('Fear 5');
+      before.leave();
+      const { keeper } = open('');
+      expect(changes.takeOver(keeper)).toBe(before.keeper);
+      expect(changes.takeOver(keeper)).not.toBe(before.keeper);
+    });
 
-    await saveAll();
-    expect([...saving]).toEqual(['first']);
+    it('hands over nothing of another thing, another user or a page that is still open', () => {
+      open('Fear 8', { about: () => 'fear 8' }).leave();
+      open('Fear 5');
+      const { keeper } = open('');
+      expect(changes.takeOver(keeper)).toBeUndefined();
 
-    typed.push('second');
-    await wait(50);
-    expect([...saving]).toEqual(['first', 'second']);
-  });
-
-  it('stops waiting after five seconds without an answer, and names what is not saved', async () => {
-    watch(keeper('Fear 5'));
-    watch(keeper('Countdown: Flood'));
-    saving.add('Fear 5');
-    failed.add('Countdown: Flood');
-
-    await saveAll();
-    await wait(4900);
-    expect(isDone).toBe(false);
-    await wait(150);
-
-    expect(isDone).toBe(true);
-    expect(changes.text()).toBe('Fear 5; Countdown: Flood');
-  });
-
-  it('has patience for longer as long as answers arrive', async () => {
-    watch(keeper('Fear'));
-    saving.add('Fear');
-    http.put('/one', {}).subscribe();
-
-    await saveAll();
-    await wait(4000);
-    server.expectOne('/one').flush({});
-    await wait(4000);
-    expect(isDone).toBe(false);
-
-    await wait(1100);
-    expect(isDone).toBe(true);
-  });
-
-  it('does not take the answer to a load for progress', async () => {
-    watch(keeper('Fear'));
-    saving.add('Fear');
-
-    await saveAll();
-    await wait(4000);
-    http.get('/list').subscribe();
-    server.expectOne('/list').flush([]);
-    await wait(1100);
-
-    expect(isDone).toBe(true);
-  });
-
-  it('waits for a change that no page watches', async () => {
-    http.post('/item', {}).subscribe();
-
-    await saveAll();
-    expect(isDone).toBe(false);
-    expect(changes.text()).toBe('your last change');
-
-    server.expectOne('/item').flush({});
-    await wait(50);
-    expect(isDone).toBe(true);
-    expect(changes.text()).toBe('');
-  });
-
-  it('says so when such a change failed while it waited', async () => {
-    http.post('/item', {}).subscribe({ error: () => undefined });
-
-    await saveAll();
-    refuse('/item');
-    await wait(50);
-
-    expect(changes.text()).toBe('your last change');
-  });
-
-  it('does not bring up a change that failed before', async () => {
-    http.post('/item', {}).subscribe({ error: () => undefined });
-    refuse('/item');
-    changes.addLost('Hazel (HP)');
-
-    await saveAll();
-
-    expect(changes.text()).toBe('');
-  });
-
-  it('names a change that a page took off the screen once', async () => {
-    watch(keeper('Hazel (HP)'));
-    await saveAll();
-
-    changes.addLost('Hazel (HP)');
-    failed.add('Hazel (HP)');
-
-    expect(changes.text()).toBe('Hazel (HP)');
-  });
-
-  it('tells every keeper to give up', () => {
-    const giveUp = vi.fn();
-    watch(keeper('Fear', { giveUp }));
-    watch(keeper('Notes'));
-
-    changes.giveUp();
-
-    expect(giveUp).toHaveBeenCalledTimes(1);
+      open('Fear 6').leave();
+      user.set({ id: 2 });
+      expect(changes.takeOver(keeper)).toBeUndefined();
+    });
   });
 });

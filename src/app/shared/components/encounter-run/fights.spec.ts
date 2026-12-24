@@ -6,6 +6,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 
 import { AuthService } from '../../../core/services/auth.service';
 import { EncounterRunResponse } from '../../models/encounter-run-api.model';
+import { UnsavedChanges } from '../../services/unsaved-changes.service';
 import { Fights } from './fights';
 
 const runsUrl = 'http://localhost:8080/api/dh/encounter-runs';
@@ -193,15 +194,16 @@ describe('Fights', () => {
     open(6);
     mark(5);
     fights.get(6).typeNote(60, 'angry');
-    expect(fights.isSaving()).toBe(true);
-    expect(fights.unsavedText()).toBe('Adversary (HP) in Mill cellar; Adversary (Note) in Mill cellar');
+    const changes = TestBed.inject(UnsavedChanges);
+    expect(changes.isSaving()).toBe(true);
+    expect(changes.text()).toBe('Adversary (HP) in Mill cellar; Adversary (Note) in Mill cellar');
 
     fights.saveTyped();
     const saves = [expectSave(5), expectSave(6)];
-    fights.giveUp();
+    changes.giveUp();
 
-    expect(fights.isSaving()).toBe(false);
-    expect(fights.unsavedText()).toBe('');
+    expect(changes.isSaving()).toBe(false);
+    expect(changes.text()).toBe('');
     saves.forEach((save, index) => save.flush(buildRun(5 + index)));
   });
 });

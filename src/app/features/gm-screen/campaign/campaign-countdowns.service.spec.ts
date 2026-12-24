@@ -7,6 +7,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthService } from '../../../core/services/auth.service';
 import { CampaignResponse } from '../../../shared/models/campaign-api.model';
 import { CountdownResponse, CreateCountdownRequest } from '../../../shared/models/countdown-api.model';
+import { UnsavedChanges } from '../../../shared/services/unsaved-changes.service';
+import { ANSWER_TIMEOUT_MS } from '../../../shared/utils/save-queue';
 import { CampaignCountdowns } from './campaign-countdowns.service';
 import { GmScreenContext } from './gm-screen-context.service';
 
@@ -135,24 +137,49 @@ describe('CampaignCountdowns', () => {
 
     afterEach(() => vi.useRealTimers());
 
-    it('loads the list once the last value has been saved', () => {
+    const shown = (countdowns: CampaignCountdowns) => countdowns.countdowns().map(({ currentValue }) => currentValue);
+
+    /** Two ticks: the first is on its way, the second waits behind it. */
+    function leaveWhileSaving(): TestRequest {
       const left = openPage(7);
       load(countdown());
       left.countdowns.setValue(1, 7);
       const first = valueOf(1);
       left.countdowns.setValue(1, 5);
       left.page.destroy();
+      return first;
+    }
 
+    it('shows the values of that page at once, counts on from them, and loads the list when it is done', () => {
+      const first = leaveWhileSaving();
       const { countdowns } = openPage(7);
-      vi.advanceTimersByTime(1000);
-      httpMock.expectNone(LIST_URL);
-      expect(countdowns.loading()).toBe(true);
+      expect(countdowns.loading()).toBe(false);
+      expect(shown(countdowns)).toEqual([5]);
 
+      countdowns.change(1, -1);
       first.flush(countdown({ currentValue: 7 }));
-      valueOf(1).flush(countdown({ currentValue: 5 }));
+      const last = valueOf(1);
+      expect(last.request.body).toEqual({ currentValue: 4 });
+      last.flush(countdown({ currentValue: 4 }));
       vi.advanceTimersByTime(50);
-      load(countdown({ currentValue: 5 }));
-      expect(countdowns.countdowns().map(({ currentValue }) => currentValue)).toEqual([5]);
+      load(countdown({ currentValue: 4, name: 'Renamed' }));
+
+      expect(shown(countdowns)).toEqual([4]);
+      expect(countdowns.countdowns()[0].name).toBe('Renamed');
+    });
+
+    it('shows the values even if a save of that page never gets an answer, and then says that it failed', () => {
+      leaveWhileSaving();
+      const { countdowns } = openPage(7);
+      expect(shown(countdowns)).toEqual([5]);
+
+      vi.advanceTimersByTime(ANSWER_TIMEOUT_MS);
+      fail(valueOf(1));
+      vi.advanceTimersByTime(50);
+      load(countdown());
+
+      expect(shown(countdowns)).toEqual([5]);
+      expect(countdowns.failures().get(1)).toBe('save');
     });
 
     it('loads the list of another campaign at once', () => {
@@ -532,17 +559,19 @@ describe('CampaignCountdowns', () => {
     });
   });
 
-  describe('for a GM who signs out', () => {
+  describe('for a GM who signs out or leaves', () => {
+    const changes = () => TestBed.inject(UnsavedChanges);
+
     beforeEach(() => load(countdown()));
 
     it('names a value while it is being saved and after it failed', () => {
       tracker.setValue(1, 5);
-      expect(tracker.isSaving()).toBe(true);
-      expect(tracker.unsavedText()).toBe('Countdown: The ritual completes');
+      expect(changes().isSaving()).toBe(true);
+      expect(changes().text()).toBe('Countdown: The ritual completes');
 
       fail(valueOf(1));
-      expect(tracker.isSaving()).toBe(false);
-      expect(tracker.unsavedText()).toBe('Countdown: The ritual completes');
+      expect(changes().isSaving()).toBe(false);
+      expect(changes().text()).toBe('Countdown: The ritual completes');
     });
 
     it('is also saving while a countdown is added or deleted', () => {
@@ -557,12 +586,13 @@ describe('CampaignCountdowns', () => {
       expect(tracker.isSaving()).toBe(false);
     });
 
-    it('has nothing left once it is given up', () => {
+    it('gives up values that failed, but not one on its way', () => {
       tracker.setValue(1, 5);
+      tracker.giveUpFailedValues();
+      expect(tracker.unsavedText()).toBe('Countdown: The ritual completes');
+
       fail(valueOf(1));
-
-      tracker.giveUp();
-
+      tracker.giveUpFailedValues();
       expect(tracker.failedText()).toBe('');
       expect(tracker.unsavedText()).toBe('');
     });

@@ -1,4 +1,4 @@
-import { Injectable, effect, inject, signal, untracked } from '@angular/core';
+import { DestroyRef, Injectable, effect, inject, signal, untracked } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { EMPTY, Observable, Subject, catchError, defer, switchMap, tap } from 'rxjs';
@@ -34,6 +34,7 @@ export class CampaignCountdowns implements ChangeKeeper {
   private readonly context = inject(GmScreenContext);
   private readonly countdownService = inject(CountdownService);
   private readonly unsavedChanges = inject(UnsavedChanges);
+  private readonly destroyRef = inject(DestroyRef);
 
   readonly countdowns = signal<readonly CountdownResponse[]>([]);
   readonly loading = signal(true);
@@ -55,7 +56,10 @@ export class CampaignCountdowns implements ChangeKeeper {
     this.unsavedChanges.watch(this);
     this.loads.pipe(switchMap(() => this.load()), takeUntilDestroyed()).subscribe();
     effect(() => {
-      if (this.context.campaignId() !== null) untracked(() => this.reload());
+      if (this.context.campaignId() === null) return;
+      untracked(() => {
+        if (!this.takeOver()) this.reload();
+      });
     });
     onPageReturn(() => this.reload());
   }
@@ -102,6 +106,8 @@ export class CampaignCountdowns implements ChangeKeeper {
     return this.textOf(id => this.failures().get(id) === 'save');
   }
 
+  readonly about = () => `countdowns ${this.context.campaignId()}`;
+
   isSaving(): boolean {
     return [this.adds, ...this.queues.values()].some(queue => queue.isBusy());
   }
@@ -110,8 +116,9 @@ export class CampaignCountdowns implements ChangeKeeper {
     return this.textOf(id => this.isValueUnsaved(id));
   }
 
-  giveUp(): void {
-    this.queues.forEach(queue => queue.giveUp(VALUE));
+  /** For a GM who leaves although values could not be saved. */
+  giveUpFailedValues(): void {
+    this.failures().forEach((_, id) => this.queues.get(id)?.giveUp(VALUE));
     this.failures.set(new Map());
   }
 
@@ -209,9 +216,8 @@ export class CampaignCountdowns implements ChangeKeeper {
     return defer(() => {
       const campaignId = this.context.campaignId();
       if (campaignId === null) return EMPTY;
-      return this.unsavedChanges.whenLeftSaved(page => this.isSameCampaign(page)).pipe(
-        tap(() => this.newerThanLoad.clear()),
-        switchMap(() => this.countdownService.getCountdowns(campaignId)),
+      this.newerThanLoad.clear();
+      return this.countdownService.getCountdowns(campaignId).pipe(
         tap(loaded => {
           this.takeLoaded(loaded);
           this.loading.set(false);
@@ -226,9 +232,24 @@ export class CampaignCountdowns implements ChangeKeeper {
     });
   }
 
-  /** A GM who comes straight back finds a new page, while the one before may still be saving. */
-  private isSameCampaign(page: ChangeKeeper): boolean {
-    return page instanceof CampaignCountdowns && page.context.campaignId() === this.context.campaignId();
+  /**
+   * A GM who comes straight back finds a new page, while the one before may still be saving. This page
+   * then goes on with the same values and queues, and loads the list once the other one is done.
+   */
+  private takeOver(): boolean {
+    const before = this.unsavedChanges.takeOver<CampaignCountdowns>(this);
+    if (!before) return false;
+
+    before.queues.forEach((queue, id) => this.queues.set(id, queue));
+    this.countdowns.set(before.countdowns());
+    this.loading.set(before.loading());
+    this.unsavedChanges.when(() => !before.isSaving()).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
+      this.queues.forEach((queue, id) => {
+        if (queue.isUnsaved(VALUE) && !queue.isBusy()) this.setFailure(id, 'save');
+      });
+      this.reload();
+    });
+    return true;
   }
 
   private takeLoaded(loaded: readonly CountdownResponse[]): void {

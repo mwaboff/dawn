@@ -9,6 +9,7 @@ import { CampaignGmScreen } from './campaign-gm-screen';
 import { CampaignResponse } from '../../../shared/models/campaign-api.model';
 import { Fights } from '../../../shared/components/encounter-run/fights';
 import { AuthService } from '../../../core/services/auth.service';
+import { UnsavedChanges } from '../../../shared/services/unsaved-changes.service';
 import { GmScreenContext } from './gm-screen-context.service';
 
 function buildCampaign(overrides: Partial<CampaignResponse> = {}): CampaignResponse {
@@ -562,6 +563,18 @@ describe('CampaignGmScreen', () => {
 
         expect(await answer).toBe(true);
         expect(component.canLeave()).toBe(true);
+      });
+
+      it('does not bring up Fear again after the GM left without it', async () => {
+        typeNotes();
+        fixture.componentRef.injector.get(GmScreenContext).setFear(5);
+        httpTesting.expectOne(r => r.method === 'PATCH' && r.url.endsWith('/fear')).flush('no', { status: 500, statusText: 'Refused' });
+        const answer = component.canLeave();
+        component.onLeavingAnswered(true);
+        await answer;
+        fixture.destroy();
+
+        expect(TestBed.inject(UnsavedChanges).text()).toBe('');
       });
 
       it('keeps the failed mark when the GM stays', async () => {

@@ -5,6 +5,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 
 import { AuthService } from '../../../core/services/auth.service';
 import { CampaignResponse } from '../../../shared/models/campaign-api.model';
+import { UnsavedChanges } from '../../../shared/services/unsaved-changes.service';
 import { GmScreenContext } from './gm-screen-context.service';
 
 const CAMPAIGN_URL = 'http://localhost:8080/api/dh/campaigns/7';
@@ -185,8 +186,9 @@ describe('GmScreenContext', () => {
     httpMock.expectNone(() => true);
   });
 
-  describe('for a GM who signs out', () => {
+  describe('for a GM who signs out or leaves', () => {
     const answers = (): TestRequest => httpMock.expectOne(request => request.method === 'PATCH');
+    const refuse = (request: TestRequest) => request.flush('no', { status: 500, statusText: 'Refused' });
 
     beforeEach(() => {
       context.setCampaign(campaign());
@@ -194,19 +196,19 @@ describe('GmScreenContext', () => {
     });
 
     it('names Fear while it is being saved and after it failed', () => {
-      expect(context.isSaving()).toBe(true);
-      expect(context.unsavedText()).toBe('Fear 4');
+      const changes = TestBed.inject(UnsavedChanges);
+      expect(changes.isSaving()).toBe(true);
+      expect(changes.text()).toBe('Fear 4');
 
-      answers().flush('no', { status: 500, statusText: 'Refused' });
-      expect(context.isSaving()).toBe(false);
-      expect(context.unsavedText()).toBe('Fear 4');
+      refuse(answers());
+      expect(changes.isSaving()).toBe(false);
+      expect(changes.text()).toBe('Fear 4');
     });
 
     it('does not call Fear failed while a newer change is on its way', () => {
       const first = answers();
       context.setFear(5);
-      first.flush('no', { status: 500, statusText: 'Refused' });
-
+      refuse(first);
       expect(context.fearFailed()).toBe(false);
       expect(context.isSaving()).toBe(true);
 
@@ -215,11 +217,12 @@ describe('GmScreenContext', () => {
       expect(context.unsavedText()).toBe('');
     });
 
-    it('has nothing left once it is given up', () => {
-      answers().flush('no', { status: 500, statusText: 'Refused' });
+    it('gives up a change that failed, but not one on its way', () => {
+      context.giveUpFailedChange();
+      expect(context.unsavedText()).toBe('Fear 4');
 
-      context.giveUp();
-
+      refuse(answers());
+      context.giveUpFailedChange();
       expect(context.failedText()).toBe('');
       expect(context.unsavedText()).toBe('');
     });

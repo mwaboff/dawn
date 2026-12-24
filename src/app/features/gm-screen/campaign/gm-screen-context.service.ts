@@ -93,7 +93,7 @@ export class GmScreenContext implements ChangeKeeper {
       },
       error: () => {
         // A newer change has its own answer coming.
-        if (this.isSaving()) return;
+        if (this.fear() !== fear) return;
         this.fearSaving.set(false);
         this.fearFailed.set(true);
       },
@@ -105,17 +105,20 @@ export class GmScreenContext implements ChangeKeeper {
     return this.fearFailed() ? `Fear ${this.fear()}` : '';
   }
 
+  readonly about = () => `fear ${this.campaignId()}`;
+
   isSaving(): boolean {
-    return this.saves.isSaving(FEAR);
+    return this.fearSaving();
   }
 
   unsavedText(): string {
     return this.isFearUnsaved() ? `Fear ${this.fear()}` : '';
   }
 
-  giveUp(): void {
+  /** For a GM who leaves although Fear could not be saved. */
+  giveUpFailedChange(): void {
+    if (!this.fearFailed()) return;
     this.saves.giveUp(FEAR);
-    this.fearSaving.set(false);
     this.fearFailed.set(false);
   }
 
@@ -124,7 +127,8 @@ export class GmScreenContext implements ChangeKeeper {
     const campaign = this.campaign();
     if (campaign === null) return;
 
-    this.giveUp();
+    this.saves.giveUp(FEAR);
+    this.fearFailed.set(false);
     this.fear.set(campaign.fear);
     // The last answer can be old by now. If this fails too, it is still the best one there is.
     this.saves.add(this.campaignService.getCampaign(campaign.id)).subscribe({

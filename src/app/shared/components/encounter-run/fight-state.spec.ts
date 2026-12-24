@@ -713,14 +713,12 @@ describe('FightState', () => {
       expect(expectSave().request.body).toEqual({ note: 'angry' });
     });
 
-    it('names an end that has no answer yet', () => {
+    it('is saving until an end has its answer', () => {
       fight.end(() => true).subscribe();
       expect(fight.isSaving()).toBe(true);
-      expect(fight.unsavedText()).toBe('End Mill cellar');
 
       http.expectOne(`${runsUrl}/5/complete`).flush(buildRun([buildRow()], { status: 'COMPLETED' }));
       expect(fight.isSaving()).toBe(false);
-      expect(fight.unsavedText()).toBe('');
     });
   });
 });
