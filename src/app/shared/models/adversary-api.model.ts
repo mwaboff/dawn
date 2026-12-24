@@ -1,6 +1,9 @@
 export interface AdversaryFeature {
   name: string;
   description?: string;
+  /** Sent without a name or text, because the user lacks the book it is from. */
+  restricted?: boolean;
+  expansionName?: string;
 }
 
 /** GM spends a Fear to add `modifier` to a roll against/by this adversary; `description` is the
@@ -63,6 +66,8 @@ export interface AdversaryFilters {
   adversaryType?: string;
   isOfficial?: boolean;
   expansionId?: number;
+  /** Part of the name, any case. */
+  name?: string;
   page?: number;
   size?: number;
 }

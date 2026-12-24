@@ -1,0 +1,38 @@
+<div class="rules__top" role="search">
+  <div class="rules__field">
+    <input
+      #search
+      type="search"
+      class="rules__search"
+      aria-label="Search the rules"
+      placeholder="Search the rules"
+      autocomplete="off"
+      [value]="query()"
+      (input)="onSearch(search.value)"
+      (keydown.enter)="openFirst()"
+    />
+    @if (query()) {
+      <button type="button" class="rules__clear" aria-label="Clear the search" (click)="clearSearch()"><span aria-hidden="true">&times;</span></button>
+    }
+  </div>
+  <ng-content />
+</div>
+
+<div #list class="rules__list" [class.is-covered]="!isWide() && shown()" [class.has-topic]="shown()">
+  @if (isSearching()) {
+    <app-rules-results [results]="results()" [query]="query()" [current]="shown()" (opened)="open($event)" />
+  } @else {
+    <app-rules-list [currentId]="shown()?.topicId" (opened)="open($event)" />
+  }
+</div>
+
+@if (shown(); as place) {
+  <app-rules-topic
+    class="rules__topic"
+    [place]="place"
+    [backLabel]="isWide() ? undefined : isSearching() ? 'Back to results' : 'Back to all rules'"
+    (back)="back()"
+  />
+}
+
+<p class="sr-only" role="status">{{ announcement() }}</p>

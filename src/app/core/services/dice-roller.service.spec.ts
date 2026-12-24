@@ -13,6 +13,7 @@ describe('DiceRollerService', () => {
   });
 
   afterEach(() => {
+    vi.restoreAllMocks();
     localStorage.clear();
   });
 
@@ -296,6 +297,19 @@ describe('DiceRollerService', () => {
       expect(result.total).toBe(19);
     });
 
+    it('takeLowest makes the total the lowest die, plus modifiers', () => {
+      rollsLandOn(4, 17);
+
+      const result = service.roll({
+        dice: [{ type: 'd20', count: 2 }],
+        includeDuality: false,
+        takeLowest: true,
+        modifiers: [{ label: 'Attack', value: 2 }],
+      });
+
+      expect(result).toMatchObject({ total: 6, takeLowest: true });
+    });
+
     it('takeHighest totals 0 without dice', () => {
       expect(service.roll({ dice: [], includeDuality: false, takeHighest: true }).total).toBe(0);
     });
@@ -456,6 +470,15 @@ describe('DiceRollerService', () => {
       const freshService = TestBed.inject(DiceRollerService);
 
       expect(freshService.theme()).toBe('tavern-scroll');
+    });
+
+    it('falls back to tavern-scroll if the browser blocks storage', () => {
+      vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+        throw new DOMException('Access is denied', 'SecurityError');
+      });
+      TestBed.resetTestingModule();
+
+      expect(TestBed.inject(DiceRollerService).theme()).toBe('tavern-scroll');
     });
 
     it('falls back to tavern-scroll for an unknown localStorage value', () => {

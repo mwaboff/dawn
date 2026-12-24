@@ -1,7 +1,8 @@
 import { Injectable, inject } from '@angular/core';
-import { HttpClient, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpContext, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
+import { IS_KEPT_ON_DEVICE } from '../../core/interceptors/unsaved-changes.interceptor';
 import { PaginatedResponse } from '../models/api.model';
 import {
   CampaignResponse,
@@ -172,10 +173,16 @@ export class CampaignService {
     );
   }
 
-  /** GM-only. Pass an empty string to clear; max 50,000 characters. */
-  updateGmNotes(id: number, gmNotes: string): Observable<CampaignResponse> {
+  /**
+   * GM-only. Pass an empty string to clear; max 50,000 characters.
+   *
+   * @param gmNotesVersion the version the text started from. If the stored notes have changed since,
+   *   the answer is 409 and nothing is saved. Sending the text that is already stored always succeeds.
+   */
+  updateGmNotes(id: number, gmNotes: string, gmNotesVersion: number): Observable<CampaignResponse> {
     return this.http.patch<CampaignResponse>(
-      `${this.baseUrl}/${id}/gm-notes`, { gmNotes }, { withCredentials: true }
+      `${this.baseUrl}/${id}/gm-notes`, { gmNotes, gmNotesVersion },
+      { withCredentials: true, context: new HttpContext().set(IS_KEPT_ON_DEVICE, true) },
     );
   }
 }

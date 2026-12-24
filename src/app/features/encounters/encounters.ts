@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { LowerCasePipe } from '@angular/common';
 import { Router, RouterLink } from '@angular/router';
 import { catchError, of } from 'rxjs';
 
@@ -8,10 +9,17 @@ import { EncounterService } from '../../shared/services/encounter.service';
 import { EncounterRunService } from '../../shared/services/encounter-run.service';
 import { EncounterResponse } from '../../shared/models/encounter-api.model';
 import { EncounterRunResponse } from '../../shared/models/encounter-run-api.model';
-import { tierRangeLabel } from '../../shared/utils/encounter-tier.utils';
+import { pointsText } from '../../shared/utils/encounter-points.utils';
+import { NO_ADVERSARIES, tierRangeLabel } from '../../shared/utils/encounter-tier.utils';
+import { fightName, fightStanding } from '../../shared/utils/fight-name.utils';
 import { ConfirmDialog } from '../../shared/components/confirm-dialog/confirm-dialog';
 import { InlineDeleteConfirm } from '../../shared/components/inline-delete-confirm/inline-delete-confirm';
-import { ENCOUNTER_NEW_PATH, encounterEditPath, encounterRunPath } from './encounter-routes';
+import { SaveProblem } from '../../shared/components/save-problem/save-problem';
+import { EncounterFight, encounterFight } from './encounter-fight';
+import { ENCOUNTER_NEW_PATH, encounterEditPath } from './encounter-routes';
+import { FightLauncher } from './fight-launcher.service';
+import { FightList } from '../../shared/components/encounter-switcher/fight-list';
+import { ListFightStarts } from './list-fight-starts.service';
 
 /** One in-progress fight paired with the saved encounter it was started from, for display. */
 export interface ActiveRunEntry {
@@ -28,7 +36,8 @@ export interface ActiveRunEntry {
   selector: 'app-encounters',
   templateUrl: './encounters.html',
   styleUrl: './encounters.css',
-  imports: [RouterLink, ConfirmDialog, InlineDeleteConfirm],
+  imports: [LowerCasePipe, RouterLink, ConfirmDialog, InlineDeleteConfirm, SaveProblem],
+  providers: [FightList, ListFightStarts],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class Encounters implements OnInit {
@@ -36,9 +45,13 @@ export class Encounters implements OnInit {
   private readonly authService = inject(AuthService);
   private readonly encounterService = inject(EncounterService);
   private readonly encounterRunService = inject(EncounterRunService);
+  readonly starts = inject(ListFightStarts);
+  private readonly fights = inject(FightList);
+  private readonly launcher = inject(FightLauncher);
   private readonly destroyRef = inject(DestroyRef);
 
   readonly newEncounterPath = ENCOUNTER_NEW_PATH;
+  readonly standingOf = fightStanding;
 
   readonly encounters = signal<EncounterResponse[]>([]);
   readonly loading = signal(true);
@@ -53,16 +66,9 @@ export class Encounters implements OnInit {
   readonly deleteError = signal(false);
   private deleteErrorTimeout?: ReturnType<typeof setTimeout>;
 
-  readonly activeRuns = signal<EncounterRunResponse[]>([]);
-  readonly activeRunsLoading = signal(true);
-  /** Pairs each run with its encounter's name for display -- the run list endpoint only carries
-   * `encounterId`. Falls back to a placeholder if the source encounter isn't in `encounters()`
-   * (e.g. it belongs to another user, out of scope for this campaign-free page). */
+  readonly activeRuns = this.fights.inProgress;
   readonly activeRunEntries = computed<ActiveRunEntry[]>(() =>
-    this.activeRuns().map(run => ({
-      run,
-      encounterName: this.encounters().find(e => e.id === run.encounterId)?.name ?? 'Unknown Encounter',
-    })),
+    this.activeRuns().map(run => ({ run, encounterName: fightName(run) })),
   );
 
   readonly pendingDiscardId = signal<number | null>(null);
@@ -79,41 +85,38 @@ export class Encounters implements OnInit {
 
   ngOnInit(): void {
     this.load();
-    this.loadActiveRuns();
+    this.fights.reload();
   }
 
-  /**
-   * The empty-roster case is a presentational choice specific to this page (it manages the
-   * adversary roster directly, so "you haven't added any yet" is more useful here than a tier
-   * placeholder) -- not part of the shared tier-resolution rule, so it wraps rather than folds
-   * into `tierRangeLabel`.
-   */
+  /** An empty roster says so, also when the encounter has a tier. */
   getTierRangeLabel(encounter: EncounterResponse): string {
-    if (encounter.adversaries.length === 0) return 'No adversaries yet';
+    if (encounter.adversaries.length === 0) return NO_ADVERSARIES;
     return tierRangeLabel(encounter);
   }
 
+  /** Without a number of players there is no budget to be over. */
   isOverBudget(encounter: EncounterResponse): boolean {
-    return encounter.spentBattlePoints > encounter.suggestedBattlePoints;
+    return encounter.partySize != null && encounter.spentBattlePoints > encounter.suggestedBattlePoints;
+  }
+
+  fightOf({ id, campaignId }: EncounterResponse): EncounterFight {
+    return encounterFight(id, campaignId, this.fights.all());
+  }
+
+  pointsOf(encounter: EncounterResponse): string {
+    return pointsText(encounter, 'long');
   }
 
   onCreate(): void {
     this.router.navigate([this.newEncounterPath]);
   }
 
-  onEdit(id: number): void {
-    this.router.navigate([encounterEditPath(id)]);
+  editPath(id: number): string {
+    return encounterEditPath(id);
   }
 
-  /** The card's own primary action -- bound to a real `routerLink` in the template (see
-   * `.roster-entry-link`), not a `(click)` handler, so the whole row is a valid, keyboard-operable
-   * anchor rather than a `(click)` on a non-interactive element. */
-  runPath(id: number): string {
-    return encounterRunPath(id);
-  }
-
-  onResume(run: EncounterRunResponse): void {
-    this.router.navigate([encounterRunPath(run.encounterId)]);
+  onOpen(run: EncounterRunResponse): void {
+    this.launcher.open(run);
   }
 
   onCopy(id: number): void {
@@ -190,7 +193,7 @@ export class Encounters implements OnInit {
     // successful discard from a failed one.
     this.encounterRunService.deleteRun(runId).subscribe({
       next: () => {
-        this.activeRuns.update(list => list.filter(r => r.id !== runId));
+        this.fights.remove(runId);
         this.resetDiscardState();
       },
       error: () => {
@@ -205,18 +208,6 @@ export class Encounters implements OnInit {
   private resetDiscardState(): void {
     this.pendingDiscardId.set(null);
     this.discardingId.set(null);
-  }
-
-  private loadActiveRuns(): void {
-    this.encounterRunService
-      .getRuns({ status: 'ACTIVE' })
-      .pipe(catchError(() => of(null)))
-      .subscribe(runs => {
-        if (runs) {
-          this.activeRuns.set(runs);
-        }
-        this.activeRunsLoading.set(false);
-      });
   }
 
   private load(): void {

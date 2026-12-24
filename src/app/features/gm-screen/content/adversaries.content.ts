@@ -5,17 +5,14 @@ export const ADVERSARY_PANELS: readonly GmPanelDef[] = [
     id: 'battle-guide',
     title: 'Battle Guide (Battle Points)',
     category: 'Combat',
-    colSpan: 3,
     defaultOrder: 170,
-    defaultCollapsed: true,
-    keywords: ['bp', 'encounter building', 'balance', 'minion', 'bruiser', 'solo', 'skulk', 'horde', 'leader'],
+    keywords: ['bp', 'encounter building', 'balance', 'minion', 'bruiser', 'solo', 'skulk', 'horde', 'leader', 'budget'],
     body: {
-      kind: 'static',
       blocks: [
         {
           kind: 'callout',
           tone: 'neutral',
-          text: 'Starting Battle Points = (3 × the number of PCs in combat) + 2',
+          text: 'Starting Battle Points = (3 × PCs in the fight) + 2',
         },
         {
           kind: 'text',
@@ -26,12 +23,12 @@ export const ADVERSARY_PANELS: readonly GmPanelDef[] = [
           dense: true,
           headers: ['Adjustment', 'Factor'],
           rows: [
-            ['−1', 'For a less difficult or shorter fight'],
-            ['−2', 'If you use 2 or more Solo adversaries'],
-            ['−2', "If you add +1d4 to all adversaries' damage"],
-            ['+1', 'If you use an adversary from a lower tier'],
-            ['+1', "If you don't use Bruisers, Hordes, Leaders, or Solos"],
-            ['+2', 'For a more dangerous or longer fight'],
+            ['−1', 'An easier or shorter fight'],
+            ['−2', '2 or more Solos'],
+            ['−2', "+1d4 (or a flat +2) on every adversary’s damage"],
+            ['+1', 'Any lower-tier adversary'],
+            ['+1', "No Bruisers, Hordes, Leaders, or Solos"],
+            ['+2', 'A deadlier or longer fight'],
           ],
         },
         {
@@ -43,7 +40,7 @@ export const ADVERSARY_PANELS: readonly GmPanelDef[] = [
           dense: true,
           headers: ['Cost', 'Adversary Type'],
           rows: [
-            ['1', 'Group of Minions equal to the size of the party'],
+            ['1', 'A party-sized group of Minions'],
             ['1', 'Social or Support'],
             ['2', 'Horde, Ranged, Skulk, or Standard'],
             ['3', 'Leader'],
@@ -58,12 +55,9 @@ export const ADVERSARY_PANELS: readonly GmPanelDef[] = [
     id: 'improvised-adversaries',
     title: 'Improvised Adversaries',
     category: 'Combat',
-    colSpan: 2,
     defaultOrder: 180,
-    defaultCollapsed: true,
     keywords: ['statblock', 'stat block', 'on the fly', 'homebrew', 'evasion', 'attack modifier', 'thresholds'],
     body: {
-      kind: 'static',
       blocks: [
         {
           kind: 'table',

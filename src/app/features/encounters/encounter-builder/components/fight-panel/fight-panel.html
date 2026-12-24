@@ -1,0 +1,71 @@
+<h2 #title class="fight__title" id="this-fight" tabindex="-1">This fight</h2>
+<app-battle-point-meter [rows]="draft().rows()" [budget]="draft().budget()" [preview]="preview()" [(pointedId)]="pointedId" />
+
+<div #body class="fight__body">
+  <ng-content select="[fight-top]" />
+  <app-fight-settings
+    [partySize]="draft().partySize()"
+    [budget]="draft().budget()"
+    [tier]="draft().tier()"
+    [lowerTierName]="draft().lowerTierName()"
+    [asksTier]="draft().tier() === undefined && draft().counts().size > 0"
+    [lacksPartySize]="draft().lacksPartySize()"
+    (partySizeStepped)="draft().changePartySize($event)"
+    (tierChosen)="draft().chooseTier($event)"
+    (difficultyChosen)="draft().chooseDifficulty($event)"
+    (bonusDamageToggled)="draft().toggleBonusDamage()"
+  >
+    <div class="fight__scene">
+      <span class="fight__label">Scene</span>
+      <div class="fight__environment">
+        @if (draft().environment(); as environment) {
+          <span class="fight__environment-name">{{ environment.name }}</span>
+          <button type="button" class="fight__link" [attr.aria-label]="'Remove ' + environment.name" (click)="removeEnvironment()">Remove</button>
+        } @else {
+          No environment
+        }
+      </div>
+      <button #chooseButton type="button" class="btn btn--secondary btn--sm fight__choose" [attr.aria-label]="draft().environment() ? 'Change the environment' : 'Choose an environment'" (click)="environmentsWanted.emit()">
+        {{ draft().environment() ? 'Change' : 'Choose' }}
+      </button>
+    </div>
+  </app-fight-settings>
+
+  @if (draft().budgetIsGuess()) {
+    <p class="fight__note">This fight holds an adversary from a book you don’t have. Save to see the exact points.</p>
+  }
+
+  <ul class="fight__rows" role="list" aria-label="Adversaries in this fight">
+    @for (row of draft().rows(); track row.adversary.id) {
+      <li
+        [class.fight__row--pointed]="pointedId() === row.adversary.id"
+        [class.fight__row--added]="addedId() === row.adversary.id"
+        (pointerenter)="pointedId.set(row.adversary.id)"
+        (pointerleave)="pointedId.set(null)"
+      >
+        <app-fight-row
+          [row]="row"
+          [partySize]="draft().partySize()"
+          (stepped)="draft().step(row.adversary.id, $event)"
+          (copyRemoved)="draft().removeOne($event)"
+          (removalsUndone)="draft().undoRemovals(row.adversary.id)"
+          (named)="draft().nameCopy($event.localId, $event.label)"
+          (tierChanged)="draft().changeTier($event.localId, $event.tier)"
+        />
+      </li>
+    } @empty {
+      <li class="fight__empty">
+        Add adversaries from the list. You have {{ draft().budget().suggested }} points
+        for {{ draft().partySize() === 1 ? '1 player' : draft().partySize() + ' players' }}.
+      </li>
+    }
+  </ul>
+
+  @if (showsNotes()) {
+    <label class="fight__label" for="encounter-notes">Notes</label>
+    <textarea #notesBox id="encounter-notes" class="form-input fight__notes" rows="3" [value]="draft().description()" (input)="onNotesInput($event)"></textarea>
+  } @else {
+    <button type="button" class="fight__link fight__add-notes" (click)="openNotes()">Add notes</button>
+  }
+</div>
+<ng-content select="[fight-foot]" />

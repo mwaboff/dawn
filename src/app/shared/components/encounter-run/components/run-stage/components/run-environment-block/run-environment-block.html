@@ -1,0 +1,14 @@
+<article>
+  <div class="block__head">
+    <h3 class="block__name">{{ card().name }}</h3>
+    <p class="block__kind">{{ kind() }}</p>
+  </div>
+
+  @if (difficulty(); as difficulty) {
+    <div class="block__numbers">
+      <div><span class="block__label">Difficulty</span><span class="block__number">{{ difficulty }}</span></div>
+    </div>
+  }
+  <app-environment-details [card]="card()" [beside]="costs" />
+  <ng-template #costs let-feature><app-run-costs [fight]="fight()" [feature]="feature" /></ng-template>
+</article>

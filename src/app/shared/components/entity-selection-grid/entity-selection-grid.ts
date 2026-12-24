@@ -3,7 +3,7 @@ import { EntityCard } from '../entity-card/entity-card';
 import { EntitySkeleton } from '../entity-skeleton/entity-skeleton';
 import { CardError } from '../card-error/card-error';
 import { CardData } from '../daggerheart-card/daggerheart-card.model';
-import { EntityCardData, EntityCardSize } from '../entity-card/entity-card.model';
+import { EntityCardData } from '../entity-card/entity-card.model';
 import { cardDataToEntityCard } from '../../mappers/card-data-to-entity-card.mapper';
 import { isCardSelected, nextCardSelection } from '../../utils/card-selection.utils';
 import { isRovingTabKey, nextRovingTabIndex } from '../../utils/roving-tabindex.utils';
@@ -90,21 +90,6 @@ export class EntitySelectionGrid {
    * specific ("Choose a class"); the default below is a safety net, not a real label.
    */
   readonly ariaLabel = input<string>('Select an option');
-  /**
-   * The `EntityCard` resting size for every card in the grid -- `'normal'` (default) preserves
-   * every existing caller's exact rendering. `'compact'` is for browse-and-add rows the way
-   * `item-finder-result.html` uses it: a single scannable line that expands to the full card on
-   * click, with no new expand machinery needed (`EntityCard`'s own header button already does it).
-   */
-  readonly size = input<EntityCardSize>('normal');
-  /**
-   * How a `card` becomes the `EntityCardData` this grid renders. Defaults to the generic
-   * `cardDataToEntityCard` (today's exact, unchanged behaviour) -- pass a domain-aware mapper (see
-   * `environment-card-to-entity-card.mapper.ts`) when a caller needs a `headline`/`eyebrow`/`stats`
-   * the generic pass deliberately leaves unset (see that frozen mapper's own doc comment on why).
-   */
-  readonly cardMapper = input<(card: CardData) => EntityCardData>(cardDataToEntityCard);
-
   /** Off for a caller that already prints its own count of what is chosen. */
   readonly showCounter = input<boolean>(true);
 
@@ -114,7 +99,7 @@ export class EntitySelectionGrid {
   private readonly grid = viewChild<ElementRef<HTMLElement>>('grid');
 
   entityCard(card: CardData): EntityCardData {
-    return this.cardMapper()(card);
+    return cardDataToEntityCard(card);
   }
 
   isRadioGroup(): boolean {

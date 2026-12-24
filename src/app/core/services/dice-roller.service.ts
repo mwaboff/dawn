@@ -9,7 +9,7 @@ import {
   RollRequest,
   RollResult,
 } from '../../shared/models/dice-roller.model';
-import { highestDie } from '../../shared/utils/dice-roll.utils';
+import { countedDie } from '../../shared/utils/dice-roll.utils';
 
 @Injectable({ providedIn: 'root' })
 export class DiceRollerService {
@@ -60,8 +60,8 @@ export class DiceRollerService {
     const modifiers = request.modifiers ?? [];
     const modifierTotal = modifiers.reduce((s, m) => s + m.value, 0);
 
-    const diceTotal = request.takeHighest
-      ? (highestDie(diceResults)?.value ?? 0)
+    const diceTotal = request.takeHighest || request.takeLowest
+      ? (countedDie(diceResults, request)?.value ?? 0)
       : diceResults.reduce((s, d) => s + d.value, 0);
 
     const total =
@@ -80,6 +80,7 @@ export class DiceRollerService {
       total,
       label: request.label,
       takeHighest: request.takeHighest,
+      takeLowest: request.takeLowest,
       showDice: request.showDice,
       damageType: request.damageType,
       reaction: request.reaction,
@@ -132,9 +133,18 @@ export class DiceRollerService {
 
   private loadTheme(): DiceRollerTheme {
     if (!isPlatformBrowser(this.platformId)) return 'tavern-scroll';
-    const raw = localStorage.getItem(this.storageKey);
+    const raw = this.savedTheme();
     return (DICE_ROLLER_THEMES as readonly string[]).includes(raw as string)
       ? (raw as DiceRollerTheme)
       : 'tavern-scroll';
+  }
+
+  /** A browser that blocks storage throws here, which must not blank every page that has dice. */
+  private savedTheme(): string | null {
+    try {
+      return localStorage.getItem(this.storageKey);
+    } catch {
+      return null;
+    }
   }
 }

@@ -1,11 +1,13 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter, Router } from '@angular/router';
+import { provideRouter, Router, UrlTree } from '@angular/router';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting, HttpTestingController } from '@angular/common/http/testing';
 import { vi } from 'vitest';
-import { of, throwError } from 'rxjs';
 import { Navbar } from './navbar';
+import { EscapeStack } from '../../shared/services/escape-stack.service';
 import { AuthService } from '../../core/services/auth.service';
+import { SignOut } from '../../core/services/sign-out.service';
+import { CampaignResponse } from '../../shared/models/campaign-api.model';
 
 describe('Navbar', () => {
   let component: Navbar;
@@ -13,6 +15,11 @@ describe('Navbar', () => {
   let authService: AuthService;
   let httpMock: HttpTestingController;
   let router: Router;
+  /** Once what was opened has joined the list that Escape goes to. */
+  const press = (event: KeyboardEvent) => {
+    fixture.detectChanges();
+    document.dispatchEvent(event);
+  };
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
@@ -41,31 +48,58 @@ describe('Navbar', () => {
   });
 
   describe('onLogout', () => {
-    it('should navigate to home and close user menu on successful logout', () => {
-      vi.spyOn(authService, 'logout').mockReturnValue(of(void 0));
-      const navigateSpy = vi.spyOn(router, 'navigate');
-      component.isUserMenuOpen.set(true);
+    const page = () => fixture.nativeElement as HTMLElement;
+    let finish: () => void;
+    let signOut: SignOut;
 
-      component.onLogout();
-
-      expect(authService.logout).toHaveBeenCalled();
-      expect(navigateSpy).toHaveBeenCalledWith(['/']);
-      expect(component.isUserMenuOpen()).toBe(false);
+    beforeEach(() => {
+      signOut = TestBed.inject(SignOut);
+      vi.spyOn(signOut, 'start').mockReturnValue(new Promise(resolve => (finish = resolve)));
+      vi.spyOn(authService, 'isLoggedIn').mockReturnValue(true);
+      document.body.appendChild(page());
+      fixture.detectChanges();
     });
 
-    it('should log error and navigate to home on logout error', () => {
-      const error = new Error('Logout failed');
-      vi.spyOn(authService, 'logout').mockReturnValue(throwError(() => error));
-      const navigateSpy = vi.spyOn(router, 'navigate');
-      const consoleSpy = vi.spyOn(console, 'error').mockReturnValue(undefined);
-      component.isUserMenuOpen.set(true);
+    afterEach(() => page().remove());
 
-      component.onLogout();
+    it.each([
+      ['.nav-user-btn', '.nav-user-menu'],
+      ['.nav-burger', '.nav-mobile-menu'],
+    ])('closes the menu opened with %s and gives the focus back to a user who stayed', async (opener, menu) => {
+      page().querySelector<HTMLButtonElement>(opener)!.click();
+      fixture.detectChanges();
+      [...page().querySelectorAll<HTMLButtonElement>(`${menu} button`)].find(button => button.textContent?.trim() === 'Logout')!.click();
+      fixture.detectChanges();
+      expect(signOut.start).toHaveBeenCalledTimes(1);
+      expect(component.isUserMenuOpen() || component.isMobileMenuOpen()).toBe(false);
 
-      expect(authService.logout).toHaveBeenCalled();
-      expect(consoleSpy).toHaveBeenCalledWith('Logout failed:', error);
-      expect(navigateSpy).toHaveBeenCalledWith(['/']);
-      expect(component.isUserMenuOpen()).toBe(false);
+      finish();
+      await signOut.start();
+      TestBed.tick();
+      expect(document.activeElement).toBe(page().querySelector(opener));
+    });
+
+    it('says that it is signing out, and takes no clicks meanwhile', () => {
+      signOut.isUnderway.set(true);
+      fixture.detectChanges();
+
+      expect(page().querySelector('[role="status"]')?.textContent).toBe('Saving and signing out…');
+      expect(page().querySelector('nav')?.inert).toBe(true);
+    });
+
+    it('asks what the sign-out has to ask, outside the bar', () => {
+      const answer = vi.spyOn(signOut, 'answer');
+      signOut.isUnderway.set(true);
+      signOut.question.set({ title: 'Sign out?', message: 'Fear 5 is lost.', confirmLabel: 'Sign out' });
+      fixture.detectChanges();
+      const dialog = page().querySelector(':scope > app-confirm-dialog')!;
+      const press = (text: string) => [...dialog.querySelectorAll('button')].find(button => button.textContent?.trim() === text)!.click();
+      expect(dialog.textContent).toContain('Fear 5 is lost.');
+      expect(page().querySelector('[role="status"]')).toBeNull();
+
+      press('Sign out');
+      press('Stay');
+      expect(answer.mock.calls).toEqual([[true], [false]]);
     });
   });
 
@@ -158,10 +192,30 @@ describe('Navbar', () => {
       expect(component.isUserMenuOpen()).toBe(false);
     });
 
+    it('goes to the start page inside the app, so that a page can finish or ask first', () => {
+      const navigate = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
+      const click = new MouseEvent('click', { bubbles: true, cancelable: true });
+      fixture.detectChanges();
+
+      fixture.nativeElement.querySelector('.nav-logo').dispatchEvent(click);
+
+      expect(click.defaultPrevented).toBe(true);
+      expect(router.serializeUrl(navigate.mock.calls[0][0] as UrlTree)).toBe('/');
+    });
+
     it('should close user menu on Escape key', () => {
       component.isUserMenuOpen.set(true);
-      component.onKeydown(new KeyboardEvent('keydown', { key: 'Escape' }));
+      press(new KeyboardEvent('keydown', { key: 'Escape' }));
       expect(component.isUserMenuOpen()).toBe(false);
+    });
+
+    it('should stay open on an Escape that something else on the page has used', () => {
+      component.isUserMenuOpen.set(true);
+      const escape = new KeyboardEvent('keydown', { key: 'Escape', cancelable: true });
+      escape.preventDefault();
+      press(escape);
+
+      expect(component.isUserMenuOpen()).toBe(true);
     });
 
     it('should return focus to the user button when the user menu closes via Escape', () => {
@@ -170,7 +224,7 @@ describe('Navbar', () => {
       component.isUserMenuOpen.set(true);
       fixture.detectChanges();
 
-      component.onKeydown(new KeyboardEvent('keydown', { key: 'Escape' }));
+      press(new KeyboardEvent('keydown', { key: 'Escape' }));
 
       const userBtn = fixture.nativeElement.querySelector('.nav-user-btn');
       expect(document.activeElement).toBe(userBtn);
@@ -195,21 +249,178 @@ describe('Navbar', () => {
     });
   });
 
-  describe('GM Screen link', () => {
-    it('should render GM Screen link when logged in', () => {
-      vi.spyOn(authService, 'isLoggedIn').mockReturnValue(true);
-      fixture.detectChanges();
-      const compiled = fixture.nativeElement as HTMLElement;
-      const links = compiled.querySelectorAll('a[routerLink="/gm-screen"]');
-      expect(links.length).toBeGreaterThan(0);
+  describe('GM Screen', () => {
+    const userId = 7;
+    let navigate: ReturnType<typeof vi.spyOn>;
+
+    beforeEach(() => {
+      navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
     });
 
-    it('should render GM Screen link when logged out', () => {
+    function signIn(): void {
+      vi.spyOn(authService, 'isLoggedIn').mockReturnValue(true);
+      vi.spyOn(authService, 'user').mockReturnValue({ id: userId, username: 'gm' } as never);
+      fixture.detectChanges();
+    }
+
+    function campaign(id: number, extra: Partial<CampaignResponse> = {}): CampaignResponse {
+      return { id, name: `Campaign ${id}`, gameMasterIds: [userId], isEnded: false, ...extra } as CampaignResponse;
+    }
+
+    function el(): HTMLElement {
+      return fixture.nativeElement as HTMLElement;
+    }
+
+    function gmButton(): HTMLButtonElement {
+      return el().querySelector('.nav-links .nav-gm button')!;
+    }
+
+    function requestCampaigns() {
+      return httpMock.expectOne(r => r.url.endsWith('/dh/campaigns/mine'));
+    }
+
+    function choose(campaigns: CampaignResponse[]): void {
+      gmButton().click();
+      requestCampaigns().flush({ content: campaigns });
+      fixture.detectChanges();
+    }
+
+    function listed(): string[] {
+      return Array.from(el().querySelectorAll('.nav-links .nav-gm a'), a => a.getAttribute('href')!);
+    }
+
+    it('is a plain link to the reference when signed out', () => {
       vi.spyOn(authService, 'isLoggedIn').mockReturnValue(false);
       fixture.detectChanges();
-      const compiled = fixture.nativeElement as HTMLElement;
-      const links = compiled.querySelectorAll('a[routerLink="/gm-screen"]');
-      expect(links.length).toBeGreaterThan(0);
+
+      expect(el().querySelector('.nav-links a[href="/gm-screen"]')).toBeTruthy();
+    });
+
+    it('asks for nothing until it is used', () => {
+      signIn();
+
+      httpMock.expectNone(r => r.url.endsWith('/dh/campaigns/mine'));
+    });
+
+    it('asks again from "Try again" after a failed load', () => {
+      signIn();
+      gmButton().click();
+      requestCampaigns().flush('', { status: 500, statusText: 'Server Error' });
+      fixture.detectChanges();
+
+      el().querySelector<HTMLButtonElement>('.nav-links .nav-gm-retry')!.click();
+      requestCampaigns().flush({ content: [campaign(1), campaign(2)] });
+      fixture.detectChanges();
+
+      expect(listed()).toEqual(['/campaign/1/gm-screen', '/campaign/2/gm-screen']);
+      expect(document.activeElement).toBe(gmButton());
+    });
+
+    it('opens the screen of the one campaign the user runs', () => {
+      signIn();
+
+      choose([campaign(1, { gameMasterIds: [99] }), campaign(2), campaign(3, { isEnded: true })]);
+
+      expect(navigate).toHaveBeenCalledWith(['/campaign', 2, 'gm-screen']);
+    });
+
+    it('opens the reference for a user who runs no campaign', () => {
+      signIn();
+
+      choose([campaign(1, { gameMasterIds: [99] })]);
+
+      expect(navigate).toHaveBeenCalledWith(['/gm-screen']);
+    });
+
+    it('lists the campaigns of a user who runs several', () => {
+      signIn();
+
+      choose([campaign(1), campaign(2), campaign(3, { gameMasterIds: [99] })]);
+
+      expect(listed()).toEqual(['/campaign/1/gm-screen', '/campaign/2/gm-screen']);
+      expect(navigate).not.toHaveBeenCalled();
+    });
+
+    it('closes the list on a second click', () => {
+      signIn();
+      choose([campaign(1), campaign(2)]);
+
+      gmButton().click();
+      fixture.detectChanges();
+
+      expect(listed()).toEqual([]);
+    });
+
+    it('closes the list on Escape and returns focus to the button', () => {
+      signIn();
+      choose([campaign(1), campaign(2)]);
+
+      press(new KeyboardEvent('keydown', { key: 'Escape' }));
+      fixture.detectChanges();
+
+      expect(listed()).toEqual([]);
+      expect(document.activeElement).toBe(gmButton());
+    });
+
+    it('says so and offers the reference when the campaigns cannot be loaded', () => {
+      signIn();
+
+      gmButton().click();
+      requestCampaigns().flush(null, { status: 500, statusText: 'Server Error' });
+      fixture.detectChanges();
+
+      expect(el().querySelector('[role="alert"]')?.textContent).toContain('didn\'t load');
+      expect(listed()).toEqual(['/gm-screen']);
+    });
+
+    it('drops a request still on its way when the user clicks elsewhere', () => {
+      signIn();
+      gmButton().click();
+
+      el().querySelector<HTMLElement>('.nav-logo')!.addEventListener('click', e => e.preventDefault());
+      el().querySelector<HTMLElement>('.nav-logo')!.click();
+
+      expect(requestCampaigns().cancelled).toBe(true);
+    });
+
+    it('lists the campaigns inside the phone menu, which stays open', () => {
+      signIn();
+      component.toggleMobileMenu();
+      fixture.detectChanges();
+
+      el().querySelector<HTMLButtonElement>('.nav-mobile-menu .nav-gm button')!.click();
+      requestCampaigns().flush({ content: [campaign(1), campaign(2)] });
+      fixture.detectChanges();
+
+      expect(el().querySelectorAll('.nav-mobile-menu .nav-gm a').length).toBe(2);
+    });
+
+    it('closes the phone menu when the user moves to another page', async () => {
+      router.resetConfig([{ path: 'elsewhere', children: [] }]);
+      signIn();
+      component.toggleMobileMenu();
+
+      await router.navigateByUrl('/elsewhere');
+
+      expect(component.isMobileMenuOpen()).toBe(false);
+    });
+  });
+
+  describe('Encounters link', () => {
+    it('is shown when signed in, on both menus', () => {
+      vi.spyOn(authService, 'isLoggedIn').mockReturnValue(true);
+      fixture.detectChanges();
+      component.isMobileMenuOpen.set(true);
+      fixture.detectChanges();
+
+      expect(fixture.nativeElement.querySelectorAll('a[href="/encounters"]').length).toBe(2);
+    });
+
+    it('is not shown when signed out', () => {
+      vi.spyOn(authService, 'isLoggedIn').mockReturnValue(false);
+      fixture.detectChanges();
+
+      expect(fixture.nativeElement.querySelector('a[href="/encounters"]')).toBeNull();
     });
   });
 
@@ -342,7 +553,7 @@ describe('Navbar', () => {
     it('should close dropdown when Escape key is pressed', () => {
       component.isDropdownOpen.set(true);
       const event = new KeyboardEvent('keydown', { key: 'Escape' });
-      component.onKeydown(event);
+      press(event);
       expect(component.isDropdownOpen()).toBe(false);
     });
 
@@ -352,11 +563,51 @@ describe('Navbar', () => {
       component.isDropdownOpen.set(true);
       fixture.detectChanges();
 
-      component.onKeydown(new KeyboardEvent('keydown', { key: 'Escape' }));
+      press(new KeyboardEvent('keydown', { key: 'Escape' }));
 
       const createBtn = fixture.nativeElement.querySelector('.nav-create-btn');
       expect(document.activeElement).toBe(createBtn);
     });
+  });
+
+  describe('one rule for Escape', () => {
+    const escape = () => new KeyboardEvent('keydown', { key: 'Escape', cancelable: true });
+
+    it('marks the key as used only when it closes something', () => {
+      const unused = escape();
+      press(unused);
+      component.isDropdownOpen.set(true);
+      const used = escape();
+      press(used);
+
+      expect([unused.defaultPrevented, used.defaultPrevented]).toEqual([false, true]);
+    });
+
+    it('leaves an Escape that something else has used', () => {
+      component.isDropdownOpen.set(true);
+      const event = escape();
+      event.preventDefault();
+
+      press(event);
+
+      expect(component.isDropdownOpen()).toBe(true);
+    });
+  });
+
+  it('leaves an Escape to what was opened after one of its menus', () => {
+    component.isDropdownOpen.set(true);
+    fixture.detectChanges();
+    const later = vi.fn();
+    const remove = TestBed.inject(EscapeStack).add(later);
+    const escape = () => document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+
+    escape();
+    expect(later).toHaveBeenCalledOnce();
+    expect(component.isDropdownOpen()).toBe(true);
+
+    remove();
+    escape();
+    expect(component.isDropdownOpen()).toBe(false);
   });
 
   describe('mobile menu', () => {
@@ -410,7 +661,7 @@ describe('Navbar', () => {
 
     it('should close mobile menu on Escape key', () => {
       component.isMobileMenuOpen.set(true);
-      component.onKeydown(new KeyboardEvent('keydown', { key: 'Escape' }));
+      press(new KeyboardEvent('keydown', { key: 'Escape' }));
       expect(component.isMobileMenuOpen()).toBe(false);
     });
 
@@ -419,7 +670,7 @@ describe('Navbar', () => {
       component.isMobileMenuOpen.set(true);
       fixture.detectChanges();
 
-      component.onKeydown(new KeyboardEvent('keydown', { key: 'Escape' }));
+      press(new KeyboardEvent('keydown', { key: 'Escape' }));
 
       const burgerBtn = fixture.nativeElement.querySelector('.nav-burger');
       expect(document.activeElement).toBe(burgerBtn);

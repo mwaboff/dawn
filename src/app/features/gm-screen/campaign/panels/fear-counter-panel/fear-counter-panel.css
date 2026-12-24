@@ -1,54 +1,33 @@
-/* Fear is pinned into the board's sticky bar rather than living in the scrolling grid: it changes
-   several times a scene, so it has to stay on screen. Laid out as a horizontal strip to suit. */
 :host {
   display: flex;
+  flex: none;
   align-items: center;
-  gap: .5rem;
-  padding: .25rem .6rem .25rem .5rem;
-  border: 1px solid rgba(122, 111, 212, .45);
-  border-radius: .4rem;
-  background: rgba(122, 111, 212, .1);
+  gap: .65rem;
+}
+
+/* Hangs below the bar of the page, so that the tokens stay where they are when it appears, and beside
+   the tabs, also when the fight's says that something is not saved, so that they stay in reach. */
+.fear__problem {
+  position: absolute;
+  z-index: 2;
+  top: calc(100% + 4px);
+  left: calc(var(--table-pad) + 27rem);
+  width: max-content;
+  max-width: calc(100vw - 2.5rem);
 }
 
 .fear__label {
-  font-family: var(--font-display);
-  font-size: var(--text-xs);
-  font-weight: 600;
-  letter-spacing: .14em;
-  text-transform: uppercase;
-  color: #b5a9f5;
-}
-
-.fear__step {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  /* 44px touch target; the visual box is smaller than the hit area on purpose. */
-  min-width: 44px;
-  min-height: 44px;
-  padding: 0;
-  background: rgba(122, 111, 212, .12);
-  border: 1px solid rgba(122, 111, 212, .5);
-  border-radius: 4px;
-  color: #c3b9f8;
+  margin: 0;
   font-family: var(--font-body);
-  font-size: 1.35rem;
-  line-height: 1;
-  cursor: pointer;
-  transition: background-color .12s ease;
+  font-size: .9375rem;
+  font-weight: 600;
+  color: var(--color-fear-text);
 }
-
-.fear__step:hover:not(:disabled) { background: rgba(122, 111, 212, .25); }
-.fear__step:focus-visible { outline: 2px solid #a89bef; outline-offset: 1px; }
-.fear__step:disabled { opacity: .45; cursor: default; }
 
 .fear__readout {
-  display: flex;
-  align-items: baseline;
-  gap: .2rem;
+  min-width: 2.6rem;
   margin: 0;
-  min-width: 3.25rem;
-  justify-content: center;
+  text-align: center;
 }
 
 .fear__value {
@@ -56,37 +35,43 @@
   font-size: 2rem;
   font-weight: 700;
   line-height: 1;
-  color: #b5a9f5;
-  font-variant-numeric: tabular-nums;
+  color: var(--color-fear-text);
 }
 
-.fear__max {
+.fear__step {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid color-mix(in srgb, var(--color-fear) 60%, transparent);
+  border-radius: 4px;
+  background: none;
+  color: var(--color-parchment);
   font-family: var(--font-body);
-  font-size: .8rem;
-  color: rgba(245, 230, 211, .68);
+  font-size: 1.25rem;
+  line-height: 1;
+  cursor: pointer;
+  transition: background-color .12s ease;
 }
 
-.fear__pips {
-  display: flex;
-  gap: 3px;
-}
+.fear__step:hover:not([aria-disabled='true']) { background: color-mix(in srgb, var(--color-fear) 20%, transparent); }
+.fear__step:focus-visible { outline-color: var(--color-fear-text); }
+.fear__step[aria-disabled='true'] { opacity: .45; cursor: default; }
 
-/* The save indicator holds its own space whether or not a save is in flight. The shared
-   SavingSpinner is inserted and removed from the flow, which shoved the whole sticky bar sideways
-   on every tap -- and Fear gets tapped constantly. */
+/* The row of a character sheet comes with a margin for the row below it. */
+.fear__tokens { margin-bottom: calc(-1 * var(--row-gap)); }
+
+/* Has its place whether or not a save is on its way, so that nothing moves on every click. */
 .fear__save {
   display: flex;
+  flex: 0 0 6px;
   align-items: center;
-  justify-content: center;
-  flex: 0 0 10px;
-  width: 10px;
 }
 
 .fear__save-dot {
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: #8b7ee8;
+  background: var(--color-fear);
   opacity: 0;
   transition: opacity .15s ease;
 }
@@ -101,24 +86,54 @@
   50% { opacity: 1; }
 }
 
-.fear__pip {
-  width: 6px;
-  height: 16px;
-  border-radius: 2px;
-  border: 1px solid rgba(122, 111, 212, .45);
-  transition: background-color .12s ease;
+/* Upright, the party is below the bar instead of the tabs, and how old it is stands at its right end. In a small
+   window there is no room beside the tabs. */
+@media (orientation: portrait) and (max-width: 1099px), (orientation: landscape) and (max-width: 811px) {
+  .fear__problem { left: var(--table-pad); }
 }
 
-.fear__pip--filled { background: #8b7ee8; border-color: #8b7ee8; }
+/* A phone: one row, without the word, and the twelve tokens as large as what is left allows. */
+:host(.is-phone) {
+  position: relative;
+  justify-content: center;
+  gap: 6px;
+  padding-inline: var(--table-pad);
+  --mark-size: min(22px, calc((100vw - 2 * var(--table-pad) - 158px) / 12));
+  --mark-gap: 2px;
+}
 
-@media (max-width: 860px) {
-  .fear__pips { display: none; }
+:host(.is-phone) .fear__label {
+  position: absolute;
+  clip-path: inset(50%);
+}
+
+:host(.is-phone) .fear__readout { min-width: 1.5rem; }
+:host(.is-phone) .fear__save { position: absolute; right: 2px; }
+:host(.is-phone) .fear__problem { left: var(--table-pad); }
+
+/* With the name in the row above, it takes that row, and leaves the open tab free. The width is that of
+   `campaign-gm-screen.css`. */
+@media (max-width: 811px) {
+  :host(.is-phone) .fear__problem {
+    z-index: 4;
+    top: auto;
+    bottom: calc(100% + 2px);
+    flex-wrap: nowrap;
+    gap: 6px;
+    width: calc(100vw - 2 * var(--table-pad));
+    max-width: none;
+    padding-left: var(--space-2);
+  }
+
+  /* One line each, or it would not fit the row. */
+  :host(.is-phone) .fear__problem .btn {
+    padding-inline: var(--space-2);
+    white-space: nowrap;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .fear__step,
-  .fear__pip,
   .fear__save-dot { transition: none; }
-
   .fear__save-dot.is-saving { animation: none; }
 }

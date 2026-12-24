@@ -5,9 +5,7 @@ export const HAZARDS_DEATH_PANELS: readonly GmPanelDef[] = [
     id: 'environment-hazards',
     title: 'Cover, Darkness, Underwater & Falling',
     category: 'Hazards & Death',
-    colSpan: 1,
     defaultOrder: 150,
-    defaultCollapsed: true,
     keywords: [
       'line of sight',
       'obscured',
@@ -20,8 +18,12 @@ export const HAZARDS_DEATH_PANELS: readonly GmPanelDef[] = [
       'collision',
       'terrain',
     ],
+    parts: [
+      { label: 'Cover and darkness', block: 0 },
+      { label: 'Underwater', block: 1 },
+      { label: 'Falling', block: 3 },
+    ],
     body: {
-      kind: 'static',
       blocks: [
         {
           kind: 'keyValue',
@@ -38,10 +40,11 @@ export const HAZARDS_DEATH_PANELS: readonly GmPanelDef[] = [
         {
           kind: 'list',
           items: [
-            'Attack rolls have disadvantage',
-            'Hold Breath equal to a countdown (e.g. 1d3)',
-            'Tick the countdown down when a PC takes an action, and again if they roll with failure or Fear',
-            'Mark a Stress for each action taken while out of breath',
+            'Attack rolls have disadvantage, except for creatures at home in the water',
+            'Holding breath: for those who can’t breathe water, start a countdown at 3 or higher',
+            'Every time any PC acts underwater, count it down by 1',
+            'A failed roll or one with Fear lets you use your move to take off 1 more (2 if it was both)',
+            'After it runs out, every action by a PC who is still submerged costs them 1 Stress',
           ],
         },
         {
@@ -56,7 +59,7 @@ export const HAZARDS_DEATH_PANELS: readonly GmPanelDef[] = [
             ['Very Close', '1d10+3'],
             ['Close', '1d20+5'],
             ['Far or Very Far', '1d100+15 or death'],
-            ['Collision', '1d20+5'],
+            ['Collision', '1d20+5 direct'],
           ],
         },
       ],
@@ -66,34 +69,31 @@ export const HAZARDS_DEATH_PANELS: readonly GmPanelDef[] = [
     id: 'death-moves',
     title: 'Death Moves',
     category: 'Hazards & Death',
-    colSpan: 1,
     defaultOrder: 160,
-    defaultCollapsed: true,
-    keywords: ['dying', 'dead', 'scar', 'unconscious', 'last hit point', 'retire', 'veil of death'],
+    keywords: ['dying', 'dead', 'scar', 'unconscious', 'last hit point', 'retire', 'veil of death', 'knock out', 'knocked out', 'death saving throw', '0 hp'],
     body: {
-      kind: 'static',
       blocks: [
         {
           kind: 'callout',
           tone: 'fear',
-          text: 'When you mark your last Hit Point, you must make a death move.',
+          text: 'Marked your last Hit Point? You have to make a death move.',
         },
         {
           kind: 'keyValue',
           entries: [
             {
               key: 'Blaze of Glory',
-              value: 'Take one action, which automatically critically succeeds, then the PC dies.',
+              value: 'Take one action the GM agrees to. It critically succeeds, then the PC dies.',
             },
             {
               key: 'Avoid Death',
               value:
-                'The PC drops unconscious. Roll your Hope Die; if its value is equal to or under the PC’s level, they gain a scar — cross out one Hope slot, and when they have no Hope slots left, retire the character. They return to consciousness when they clear Hit Points.',
+                'The PC goes unconscious; until they wake they can’t move, act or be targeted by attacks. Say with the player how things get worse. Then roll the Hope Die. At or under the PC’s level means a scar: cross out a Hope slot, and with none left, retire the character. An ally clearing at least 1 of the PC’s Hit Points wakes them; if none does, they stay out until the party completes a long rest.',
             },
             {
               key: 'Risk It All',
               value:
-                'Roll your Duality Dice. With Hope: clear Hit Points or Stress equal to the Hope Die value. With Fear: your character crosses through the veil of death. On a critical success: clear all Hit Points and Stress.',
+                'Roll the Duality Dice. With Hope: stay standing and clear the Hope Die’s value, split between Hit Points and Stress as you like. With Fear: your character passes beyond the veil of death. Critical success: clear every Hit Point and all Stress.',
             },
           ],
         },

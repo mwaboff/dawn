@@ -1,0 +1,43 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: .75rem;
+}
+
+.cd-form,
+.cd-form__field {
+  display: flex;
+  flex-direction: column;
+  gap: .25rem;
+  min-width: 0;
+}
+
+.cd-form { gap: .7rem; }
+
+.cd-form__pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: .6rem;
+}
+
+.cd-form__hint {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--color-parchment-a70);
+}
+
+.cd-form__hint:empty { display: none; }
+
+.cd-form__actions .btn[aria-disabled='true'] { opacity: .5; cursor: default; }
+
+.cd-form__note { resize: vertical; }
+
+.cd-form__actions {
+  display: flex;
+  gap: .5rem;
+}
+
+/* Stays px, not rem: a user with a smaller browser default font would still drop below 16px
+   and re-trigger iOS Safari's zoom-on-focus, which this field's absolute floor prevents. */
+.form-input,
+.form-select { font-size: 16px; }

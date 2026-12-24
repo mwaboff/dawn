@@ -1,27 +1,6 @@
-import { Type } from '@angular/core';
+/** The shape of the rules topics on the public rules page and on the campaign's GM screen. */
 
-/**
- * Shared contract for the GM screen panel dashboard. Both the public `/gm-screen` page and the
- * campaign `/campaign/:id/gm-screen` page render `GmPanelDef[]` through the same grid component,
- * so this file is the single place a panel's shape is defined.
- *
- * Treat this file as frozen: the layout engine, the static content registry and the campaign
- * panels are all authored against it in parallel.
- */
-
-/**
- * How many grid columns a panel occupies. Steps down as columns run out and collapses to 1 below
- * the mobile breakpoint, all via CSS -- see `gm-panel-grid.css`.
- */
-export type PanelColSpan = 1 | 2 | 3;
-
-/**
- * The section a panel is filed under. Sections are rendered in `PANEL_CATEGORY_ORDER` order with a
- * heading above each, and a panel can only be dragged within its own section -- grouping and free
- * reordering cannot both be authoritative, and grouping is what makes 24 panels legible.
- */
 export type PanelCategory =
-  | 'This Campaign'
   | 'Rolls & Resolution'
   | 'Combat'
   | 'Conditions & Resources'
@@ -30,8 +9,8 @@ export type PanelCategory =
   | 'Downtime'
   | 'Tables';
 
+/** The order in which the categories are listed. */
 export const PANEL_CATEGORY_ORDER: readonly PanelCategory[] = [
-  'This Campaign',
   'Rolls & Resolution',
   'Combat',
   'Conditions & Resources',
@@ -41,44 +20,49 @@ export const PANEL_CATEGORY_ORDER: readonly PanelCategory[] = [
   'Tables',
 ];
 
+export interface GmTableBlock {
+  readonly kind: 'table';
+  readonly headers: readonly string[];
+  readonly rows: readonly (readonly string[])[];
+  readonly dense?: boolean;
+  /** Takes half the width of a large screen, beside the block before or after it that does the same. */
+  readonly half?: boolean;
+}
+
 /**
- * The renderable primitives a static reference panel is built from. Deliberately a small closed
- * set: the filter box flattens these to plain text, so anything not expressible here would be
- * invisible to search.
+ * What a topic is built from. Deliberately a small closed set: the search reads each of them row by
+ * row, so anything not expressible here would be invisible to it.
  */
 export type GmContentBlock =
   | { kind: 'text'; paragraphs: readonly string[] }
   | { kind: 'list'; ordered?: boolean; items: readonly string[] }
   | { kind: 'keyValue'; entries: readonly { key: string; value: string }[] }
-  | { kind: 'table'; headers: readonly string[]; rows: readonly (readonly string[])[]; dense?: boolean }
+  | GmTableBlock
   | { kind: 'steps'; items: readonly { label: string; detail?: string }[] }
   | { kind: 'callout'; tone: 'hope' | 'fear' | 'neutral'; text: string };
 
-/**
- * A panel is either pure data (rules reference) or a component (campaign tools).
- *
- * Component bodies are instantiated with `NgComponentOutlet` using the host view's injector, so a
- * campaign panel can simply `inject(GmScreenContext)` and resolve the instance provided by the
- * campaign page shell. The public page never provides that token and never lists these panels.
- */
-export type GmPanelBody =
-  | { kind: 'static'; blocks: readonly GmContentBlock[] }
-  | { kind: 'component'; component: Type<unknown> };
+/** One paragraph, list item, entry or table row in a topic, counted from 0. */
+export interface RulePosition {
+  readonly block: number;
+  readonly row: number;
+}
+
+/** What is open in the rules: a topic and, when a search led to it, the row that matched. */
+export interface RulePlace {
+  readonly topicId: string;
+  readonly position?: RulePosition;
+}
 
 export interface GmPanelDef {
-  /** Stable identifier. Used as the localStorage order key and the panel's DOM id. Never rename. */
+  /** Stable identifier. Pinned topics are stored by it on the user's device. Never rename. */
   readonly id: string;
   readonly title: string;
   readonly category: PanelCategory;
-  readonly colSpan: PanelColSpan;
-  /**
-   * Sort weight when the user has no stored order, and the anchor used to slot a newly shipped
-   * panel into an existing stored order. Reference panels use 10, 20, 30...; campaign panels use
-   * negatives so they sort above the reference on first load.
-   */
+  /** Orders the topics inside their category. Topics use 10, 20, 30... */
   readonly defaultOrder: number;
-  readonly body: GmPanelBody;
-  /** Extra filter terms that do not appear in the rendered text (synonyms, page references). */
+  readonly body: { readonly blocks: readonly GmContentBlock[] };
+  /** Extra search terms that do not appear in the text (synonyms, page references). */
   readonly keywords?: readonly string[];
-  readonly defaultCollapsed?: boolean;
+  /** The parts of a long topic, each by the block it starts at, for the "Jump to" links. */
+  readonly parts?: readonly { readonly label: string; readonly block: number }[];
 }

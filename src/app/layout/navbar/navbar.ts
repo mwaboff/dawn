@@ -1,9 +1,16 @@
-import { Component, ChangeDetectionStrategy, DestroyRef, ElementRef, signal, computed, inject, viewChild, PLATFORM_ID } from '@angular/core';
-import { isPlatformBrowser } from '@angular/common';
-import { Router, RouterLink } from '@angular/router';
+import { Component, ChangeDetectionStrategy, DestroyRef, ElementRef, Injector, signal, computed, effect, inject, viewChild, PLATFORM_ID } from '@angular/core';
+import { NgTemplateOutlet, isPlatformBrowser } from '@angular/common';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { NavigationSkipped, NavigationStart, Router, RouterLink } from '@angular/router';
+import { filter } from 'rxjs';
 import { AuthService } from '../../core/services/auth.service';
-import { ENCOUNTER_NEW_PATH } from '../../features/encounters/encounter-routes';
+import { SignOut } from '../../core/services/sign-out.service';
+import { ENCOUNTERS_LIST_PATH, ENCOUNTER_NEW_PATH } from '../../features/encounters/encounter-routes';
+import { focusAfterRender } from '../../shared/utils/focus.utils';
 import { ITEMS_NEW_PATH } from '../../shared/utils/item-routes.utils';
+import { ConfirmDialog } from '../../shared/components/confirm-dialog/confirm-dialog';
+import { EscapeStack } from '../../shared/services/escape-stack.service';
+import { GmScreenMenu } from './gm-screen-menu.service';
 
 /** How far the page scrolls before the bar goes from translucent to nearly solid. */
 const SCROLLED_THRESHOLD_PX = 10;
@@ -13,18 +20,22 @@ const SCROLLED_THRESHOLD_PX = 10;
   templateUrl: './navbar.html',
   styleUrl: './navbar.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink],
+  imports: [ConfirmDialog, RouterLink, NgTemplateOutlet],
+  providers: [GmScreenMenu],
   host: {
-    '(document:click)': 'onDocumentClick($event)',
-    '(document:keydown)': 'onKeydown($event)'
+    '(document:click)': 'onDocumentClick($event)'
   }
 })
 export class Navbar {
   private readonly platformId = inject(PLATFORM_ID);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly injector = inject(Injector);
   private readonly router = inject(Router);
   private readonly isBrowser: boolean;
   readonly authService = inject(AuthService);
+  readonly gmScreen = inject(GmScreenMenu);
+  readonly signOut = inject(SignOut);
+  readonly encountersPath = ENCOUNTERS_LIST_PATH;
 
   /**
    * Whether the page has scrolled past the point where the bar goes opaque.
@@ -45,6 +56,7 @@ export class Navbar {
 
   private readonly createBtnRef = viewChild<ElementRef<HTMLButtonElement>>('createBtn');
   private readonly userBtnRef = viewChild<ElementRef<HTMLButtonElement>>('userBtn');
+  private readonly gmBtnRef = viewChild<ElementRef<HTMLButtonElement>>('gmBtn');
   private readonly burgerBtnRef = viewChild<ElementRef<HTMLButtonElement>>('burgerBtn');
 
   /**
@@ -60,7 +72,21 @@ export class Navbar {
     { label: '+ Item', onSelect: () => this.onCreateItem() },
   ];
 
+  private readonly isAnyMenuOpen = computed(() => this.isDropdownOpen() || this.isUserMenuOpen()
+    || this.isMobileMenuOpen() || this.gmScreen.isOpen() || this.gmScreen.loading());
+
   constructor() {
+    const escapeStack = inject(EscapeStack);
+    effect(onCleanup => {
+      if (this.isAnyMenuOpen()) onCleanup(escapeStack.add(() => this.closeOpenMenu()));
+    });
+
+    // Skipped is a link to the page already shown, which must close the menus too.
+    this.router.events.pipe(
+      filter(event => event instanceof NavigationStart || event instanceof NavigationSkipped),
+      takeUntilDestroyed(),
+    ).subscribe(() => this.closeMobileMenu());
+
     this.isBrowser = isPlatformBrowser(this.platformId);
     if (this.isBrowser) {
       const handleScroll = () => {
@@ -92,11 +118,19 @@ export class Navbar {
     this.isUserMenuOpen.set(false);
   }
 
+  retryGmScreen(event: Event): void {
+    // The button pressed is about to go, so focus moves to the one that opened the menu.
+    (event.target as HTMLElement).closest('.nav-gm')?.querySelector('button')?.focus();
+    this.gmScreen.retry();
+  }
+
   toggleMobileMenu(): void {
+    this.gmScreen.close();
     this.isMobileMenuOpen.update(open => !open);
   }
 
   closeMobileMenu(): void {
+    this.gmScreen.close();
     this.isMobileMenuOpen.set(false);
   }
 
@@ -108,13 +142,16 @@ export class Navbar {
     if (this.isUserMenuOpen() && !target.closest('.nav-user-container')) {
       this.closeUserMenu();
     }
+    if (!target.closest('.nav-gm')) {
+      this.gmScreen.close();
+    }
     if (this.isMobileMenuOpen() && !target.closest('.nav-mobile-menu') && !target.closest('.nav-burger')) {
       this.closeMobileMenu();
     }
   }
 
-  onKeydown(event: KeyboardEvent): void {
-    if (event.key !== 'Escape') return;
+  /** For Escape. */
+  private closeOpenMenu(): void {
     if (this.isDropdownOpen()) {
       this.closeDropdown();
       this.createBtnRef()?.nativeElement.focus();
@@ -122,6 +159,10 @@ export class Navbar {
     if (this.isUserMenuOpen()) {
       this.closeUserMenu();
       this.userBtnRef()?.nativeElement.focus();
+    }
+    if (this.gmScreen.isOpen() || this.gmScreen.loading()) {
+      this.gmScreen.close();
+      this.gmBtnRef()?.nativeElement.focus();
     }
     if (this.isMobileMenuOpen()) {
       this.closeMobileMenu();
@@ -153,13 +194,12 @@ export class Navbar {
     this.router.navigate([ITEMS_NEW_PATH]);
   }
 
-  onLogout(): void {
+  async onLogout(): Promise<void> {
+    const opener = this.isMobileMenuOpen() ? this.burgerBtnRef : this.userBtnRef;
     this.closeUserMenu();
     this.closeMobileMenu();
-    this.authService.logout().subscribe({
-      next: () => this.router.navigate(['/']),
-      error: (err) => { console.error('Logout failed:', err); this.router.navigate(['/']); }
-    });
+    await this.signOut.start();
+    // For a user who stayed. The button pressed is gone, so focus moves to the one that opened the menu.
+    focusAfterRender(opener, this.injector);
   }
-
 }

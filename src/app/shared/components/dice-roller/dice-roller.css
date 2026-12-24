@@ -51,10 +51,13 @@
 .ts-menu {
   position: fixed;
   bottom: 24px;
-  left: 24px;
+  /* A page can put the tray on the right, where it would lie over something on the left. */
+  left: var(--dice-tray-left, 24px);
+  right: var(--dice-tray-right, auto);
   z-index: 1100;
   width: min(380px, calc(100vw - 32px));
-  max-height: min(620px, 90vh);
+  /* A page can keep the tray below something of its own. */
+  max-height: min(620px, var(--dice-tray-max-height, 90vh));
   display: flex;
   flex-direction: column;
   border-radius: 9px;

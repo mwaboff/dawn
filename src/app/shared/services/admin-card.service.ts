@@ -1,11 +1,13 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
-import { Observable } from 'rxjs';
+import { Observable, finalize } from 'rxjs';
 import { environment } from '../../../environments/environment';
+import { AdversaryService } from './adversary.service';
 
 @Injectable({ providedIn: 'root' })
 export class AdminCardService {
   private readonly http = inject(HttpClient);
+  private readonly adversaryService = inject(AdversaryService);
 
   private readonly ENDPOINT_MAP: Record<string, string> = {
     'class': '/dh/classes',
@@ -47,26 +49,32 @@ export class AdminCardService {
   }
 
   updateCard(cardType: string, id: number, body: unknown): Observable<unknown> {
-    return this.http.put(`${this.getEndpoint(cardType)}/${id}`, body, {
+    return this.savingCard(cardType, this.http.put(`${this.getEndpoint(cardType)}/${id}`, body, {
       withCredentials: true,
-    });
+    }));
   }
 
   bulkCreate(cardType: string, body: unknown[]): Observable<unknown> {
-    return this.http.post(`${this.getEndpoint(cardType)}/bulk`, body, {
+    return this.savingCard(cardType, this.http.post(`${this.getEndpoint(cardType)}/bulk`, body, {
       withCredentials: true,
-    });
+    }));
   }
 
   deleteCard(cardType: string, id: number): Observable<void> {
-    return this.http.delete<void>(`${this.getEndpoint(cardType)}/${id}`, {
+    return this.savingCard(cardType, this.http.delete<void>(`${this.getEndpoint(cardType)}/${id}`, {
       withCredentials: true,
-    });
+    }));
   }
 
   restoreCard(cardType: string, id: number): Observable<unknown> {
-    return this.http.post(`${this.getEndpoint(cardType)}/${id}/restore`, {}, {
+    return this.savingCard(cardType, this.http.post(`${this.getEndpoint(cardType)}/${id}/restore`, {}, {
       withCredentials: true,
-    });
+    }));
+  }
+
+  /** Drops the shared list of adversaries. Also after a failure, because the change may still have arrived. */
+  private savingCard<T>(cardType: string, request$: Observable<T>): Observable<T> {
+    if (cardType !== 'adversary' && cardType !== 'feature') return request$;
+    return request$.pipe(finalize(() => this.adversaryService.clearCache()));
   }
 }

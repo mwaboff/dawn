@@ -1,7 +1,9 @@
 import { Routes } from '@angular/router';
 import { authSessionGuard } from './core/guards/auth-session.guard';
 import { adminGuard } from './core/guards/admin.guard';
+import { unsavedChangesGuard } from './core/guards/unsaved-changes.guard';
 import { classicSheetGuard } from './core/guards/sheet-layout.guard';
+import { encounterBuilderMatcher, encounterBuilderTitle } from './features/encounters/encounter-routes';
 
 export const routes: Routes = [
   {
@@ -16,7 +18,7 @@ export const routes: Routes = [
       {
         path: 'gm-screen',
         loadComponent: () => import('./features/gm-screen/gm-screen').then(m => m.GmScreen),
-        title: 'GM Screen'
+        title: 'Rules Reference'
       },
       {
         path: 'encounters',
@@ -24,21 +26,15 @@ export const routes: Routes = [
         title: 'Encounters'
       },
       {
-        // Must precede 'encounters/:id/edit' for the same reason as 'campaign/:id/gm-screen'
-        // above -- a leaf route with no children only matches when it consumes every segment,
-        // so 'encounters/:id/edit' declared first would swallow '/encounters/new' as id="new".
-        path: 'encounters/new',
-        loadComponent: () => import('./features/encounters/encounter-builder/encounter-builder').then(m => m.EncounterBuilder),
-        title: 'Build an Encounter'
-      },
-      {
-        path: 'encounters/:id/edit',
-        loadComponent: () => import('./features/encounters/encounter-builder/encounter-builder').then(m => m.EncounterBuilder),
-        title: 'Edit Encounter'
+        matcher: encounterBuilderMatcher,
+        loadComponent: () => import('./features/encounters/encounter-builder/encounter-builder-page').then(m => m.EncounterBuilderPage),
+        title: encounterBuilderTitle,
+        canDeactivate: [unsavedChangesGuard],
       },
       {
         path: 'encounters/:id/run',
         loadComponent: () => import('./features/encounters/encounter-run-page/encounter-run-page').then(m => m.EncounterRunPage),
+        canDeactivate: [unsavedChangesGuard],
         title: 'Run Encounter'
       },
       {
@@ -97,11 +93,13 @@ export const routes: Routes = [
         // reversing them would strand every classic user on the beta sheet.
         path: 'character/:id',
         canMatch: [classicSheetGuard],
+        canDeactivate: [unsavedChangesGuard],
         loadComponent: () => import('./features/character-sheet/character-sheet').then(m => m.CharacterSheet),
         title: 'Character Sheet'
       },
       {
         path: 'character/:id',
+        canDeactivate: [unsavedChangesGuard],
         loadComponent: () => import('./features/character-sheet-beta/character-sheet-beta').then(m => m.CharacterSheetBeta),
         title: 'Character Sheet'
       },
@@ -141,6 +139,7 @@ export const routes: Routes = [
         // a 3-segment URL -- but this order is verified by app.routes.spec.ts, not assumed.
         path: 'campaign/:id/gm-screen',
         loadComponent: () => import('./features/gm-screen/campaign/campaign-gm-screen').then(m => m.CampaignGmScreen),
+        canDeactivate: [unsavedChangesGuard],
         title: 'Campaign GM Screen'
       },
       {

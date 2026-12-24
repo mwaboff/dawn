@@ -8,12 +8,14 @@ import {
   computed,
   effect,
   untracked,
+  input,
   viewChild,
   OnDestroy,
 } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
 import { DiceRollerService } from '../../../core/services/dice-roller.service';
 import { PreferencesService } from '../../../core/services/preferences.service';
+import { EscapeStack } from '../../services/escape-stack.service';
 import {
   DICE_TYPES,
   DiceType,
@@ -30,14 +32,14 @@ import { RollDetails } from './components/roll-details/roll-details';
   templateUrl: './dice-roller.html',
   styleUrl: './dice-roller.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: {
-    '(document:keydown.escape)': 'onEscape()',
-  },
 })
 export class DiceRoller implements OnDestroy {
   readonly service = inject(DiceRollerService);
   private readonly preferences = inject(PreferencesService);
   private readonly isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
+
+  /** The host's own button that opens the tray, instead of the floating one. Closing the tray returns there. */
+  readonly opener = input<HTMLElement>();
 
   private readonly fabRef = viewChild<ElementRef<HTMLButtonElement>>('fab');
 
@@ -75,6 +77,11 @@ export class DiceRoller implements OnDestroy {
   );
 
   constructor() {
+    const escapeStack = inject(EscapeStack);
+    effect(onCleanup => {
+      if (this.service.isOpen()) onCleanup(escapeStack.add(() => this.onEscape()));
+    });
+
     // pendingRequest is read/write coupled: applyPendingRequest doesn't touch it, but
     // consumePendingRequest() (called first) sets it to null, which re-runs this effect
     // and hits the early return. Terminates in exactly two passes, never a loop.
@@ -181,18 +188,17 @@ export class DiceRoller implements OnDestroy {
 
   onCloseClick(): void {
     this.service.close();
-    this.focusFab();
+    this.returnToOpener();
   }
 
-  onEscape(): void {
-    if (!this.service.isOpen()) return;
+  private onEscape(): void {
     this.service.close();
-    this.focusFab();
+    this.returnToOpener();
   }
 
-  private focusFab(): void {
+  private returnToOpener(): void {
     if (!this.isBrowser) return;
-    this.fabRef()?.nativeElement.focus();
+    (this.opener() ?? this.fabRef()?.nativeElement)?.focus();
   }
 
   outcomeLabel(result: RollResult): string {

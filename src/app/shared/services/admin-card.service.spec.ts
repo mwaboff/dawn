@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting, HttpTestingController } from '@angular/common/http/testing';
 import { AdminCardService } from './admin-card.service';
+import { AdversaryService } from './adversary.service';
 
 describe('AdminCardService', () => {
   let service: AdminCardService;
@@ -148,6 +149,38 @@ describe('AdminCardService', () => {
         const req = httpMock.expectOne(`http://localhost:8080/api${endpoint}/1`);
         req.flush({});
       }
+    });
+  });
+
+  describe('the shared list of adversaries', () => {
+    let clearCache: ReturnType<typeof vi.spyOn>;
+    beforeEach(() => {
+      clearCache = vi.spyOn(TestBed.inject(AdversaryService), 'clearCache');
+    });
+
+    it.each([
+      ['updated', () => service.updateCard('adversary', 3, {})],
+      ['deleted', () => service.deleteCard('adversary', 3)],
+      ['restored', () => service.restoreCard('adversary', 3)],
+      ['uploaded', () => service.bulkCreate('adversary', [])],
+    ])('is dropped once an adversary is %s', (_, save) => {
+      save().subscribe();
+      expect(clearCache).not.toHaveBeenCalled();
+
+      httpMock.expectOne(() => true).flush({});
+      expect(clearCache).toHaveBeenCalled();
+    });
+
+    it('is dropped after a failed save, which may have arrived', () => {
+      service.updateCard('adversary', 3, {}).subscribe({ error: () => undefined });
+      httpMock.expectOne(() => true).error(new ProgressEvent('error'));
+      expect(clearCache).toHaveBeenCalled();
+    });
+
+    it('is kept when another kind of card is saved', () => {
+      service.updateCard('weapon', 3, {}).subscribe();
+      httpMock.expectOne(() => true).flush({});
+      expect(clearCache).not.toHaveBeenCalled();
     });
   });
 });

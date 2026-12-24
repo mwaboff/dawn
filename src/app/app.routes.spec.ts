@@ -5,6 +5,8 @@ import { provideHttpClientTesting, HttpTestingController } from '@angular/common
 import { routes } from './app.routes';
 import { authSessionGuard } from './core/guards/auth-session.guard';
 import { classicSheetGuard } from './core/guards/sheet-layout.guard';
+import { unsavedChangesGuard } from './core/guards/unsaved-changes.guard';
+import { encounterBuilderMatcher } from './features/encounters/encounter-routes';
 
 describe('App Routes', () => {
   beforeEach(() => {
@@ -55,14 +57,17 @@ describe('App Routes', () => {
     expect(gmScreenRoute).toBeDefined();
   });
 
-  it('should have encounters/new route declared before encounters/:id/edit', () => {
+  it.each(['/encounters/new', '/encounters/5/edit'])('should ask before leaving %s with unsaved changes', async url => {
+    const router = TestBed.inject(Router);
+    await navigateAndFlushSession(router, url);
+    const builder = router.routerState.snapshot.root.firstChild?.firstChild?.routeConfig;
+    expect(builder?.canDeactivate).toEqual([unsavedChangesGuard]);
+  });
+
+  it('should ask before leaving a fight with unsaved changes', () => {
     const guardedRoute = routes.find(r => r.path === '' && r.canActivateChild);
-    const children = guardedRoute?.children ?? [];
-    const newIdx = children.findIndex(r => r.path === 'encounters/new');
-    const editIdx = children.findIndex(r => r.path === 'encounters/:id/edit');
-    expect(newIdx).toBeGreaterThanOrEqual(0);
-    expect(editIdx).toBeGreaterThanOrEqual(0);
-    expect(newIdx).toBeLessThan(editIdx);
+    const runRoute = guardedRoute?.children?.find(r => r.path === 'encounters/:id/run');
+    expect(runRoute?.canDeactivate).toEqual([unsavedChangesGuard]);
   });
 
   it('should have preferences route as child', () => {
@@ -79,6 +84,13 @@ describe('App Routes', () => {
     const characterRoutes = children.filter(r => r.path === 'character/:id');
     expect(characterRoutes.length).toBe(2);
     expect(characterRoutes[0]?.canMatch).toContain(classicSheetGuard);
+    expect(characterRoutes.map(route => route.canDeactivate)).toEqual([[unsavedChangesGuard], [unsavedChangesGuard]]);
+  });
+
+  it('should ask before unsaved notes on the campaign gm-screen are lost', () => {
+    const children = routes.find(r => r.path === '' && r.canActivateChild)?.children ?? [];
+
+    expect(children.find(r => r.path === 'campaign/:id/gm-screen')?.canDeactivate).toEqual([unsavedChangesGuard]);
   });
 
   it('should have campaign/:id/gm-screen route declared before campaign/:id', () => {
@@ -117,18 +129,16 @@ describe('App Routes', () => {
     expect(activated?.routeConfig?.path).toBe('campaign/:id');
   });
 
-  it('should resolve /encounters/new to the new route, not encounters/:id/edit', async () => {
+  it.each([
+    ['/encounters/new', null, 'Build an Encounter'],
+    ['/encounters/5/edit', '5', 'Edit Encounter'],
+  ])('should resolve %s to the builder', async (url, id, title) => {
     const router = TestBed.inject(Router);
-    await navigateAndFlushSession(router, '/encounters/new');
+    await navigateAndFlushSession(router, url);
     const activated = router.routerState.snapshot.root.firstChild?.firstChild;
-    expect(activated?.routeConfig?.path).toBe('encounters/new');
-  });
-
-  it('should still resolve /encounters/5/edit to the edit route', async () => {
-    const router = TestBed.inject(Router);
-    await navigateAndFlushSession(router, '/encounters/5/edit');
-    const activated = router.routerState.snapshot.root.firstChild?.firstChild;
-    expect(activated?.routeConfig?.path).toBe('encounters/:id/edit');
+    expect(activated?.routeConfig?.matcher).toBe(encounterBuilderMatcher);
+    expect(activated?.paramMap.get('id')).toBe(id);
+    expect(activated?.title).toBe(title);
   });
 
   it('should resolve /encounters/5/run to the run route, not encounters/:id/edit', async () => {

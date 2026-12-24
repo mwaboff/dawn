@@ -1,0 +1,32 @@
+<p class="attack__line">
+  <b>{{ entry().statBlock?.weaponName }}</b> {{ text() }}
+  <span class="attack__change">{{ damageChange() }}</span>
+</p>
+@if (hasExtraDamage()) {
+  <p class="attack__extra">Extra damage: add 1d4, or 2, to each damage roll.</p>
+}
+<!-- Above the buttons, so that it is in view when they are. A loop by identity, so that each roll gets new
+     elements: a screen reader says nothing when only the same text is written again. -->
+<output #result class="attack__result no-print" [class.is-critical]="isCritical()" aria-live="polite">
+  @for (rolled of results(); track rolled) {
+    <b>{{ rolled.total }}</b>&ngsp;<span class="attack__dice" [title]="rolled.text">{{ rolled.text }}</span>
+  }
+</output>
+<div class="attack__rolls no-print">
+  @if (modifier() !== undefined) {
+    <span class="attack__group" role="group" [attr.aria-label]="'Attack rolls of ' + entry().name">
+      <button type="button" class="run-button" (click)="onAttack()">Roll attack</button>
+      <button type="button" class="run-button" aria-label="Roll attack with advantage" (click)="onAttack('advantage')">Advantage</button>
+      <button type="button" class="run-button" aria-label="Roll attack with disadvantage" (click)="onAttack('disadvantage')">Disadvantage</button>
+    </span>
+  }
+  <span class="attack__group attack__damage">
+    @for (damage of damages(); track $index) {
+      @let dice = damages().length > 1 ? damage.notation : 'damage';
+      <button type="button" class="run-button run-button--either" (click)="onDamage(damage)">
+        <span [class.is-out]="isCritical()">Roll {{ dice }}</span>
+        <span [class.is-out]="!isCritical()">Roll critical {{ dice }}</span>
+      </button>
+    }
+  </span>
+</div>

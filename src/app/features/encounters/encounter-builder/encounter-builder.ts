@@ -1,258 +1,241 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy, Component, DestroyRef, ElementRef, OnInit, effect, inject, linkedSignal, signal, viewChild,
+} from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { catchError, of } from 'rxjs';
 
-import { AdversaryBrowser } from './components/adversary-browser/adversary-browser';
-import { BattlePointMeter } from './components/battle-point-meter/battle-point-meter';
-import { CollapsibleSection } from './components/collapsible-section/collapsible-section';
-import { EncounterRoster, LabelChangeEvent, RetierEvent } from './components/encounter-roster/encounter-roster';
-import { EnvironmentPicker } from './components/environment-picker/environment-picker';
+import { Bestiary } from '../../../shared/components/bestiary/bestiary';
+import { BestiaryPick } from '../../../shared/components/bestiary/bestiary.model';
+import { ConfirmDialog } from '../../../shared/components/confirm-dialog/confirm-dialog';
+import { SaveProblem } from '../../../shared/components/save-problem/save-problem';
 import { SavingSpinner } from '../../../shared/components/saving-spinner/saving-spinner';
 import { EncounterService } from '../../../shared/services/encounter.service';
-import { AdversaryData } from '../../../shared/components/adversary-card/adversary-card.model';
-import { CardData } from '../../../shared/components/daggerheart-card/daggerheart-card.model';
-import { EncounterResponse } from '../../../shared/models/encounter-api.model';
-import { BattlePointAdjustments } from '../../../shared/utils/battle-points.utils';
-import { EncounterRosterInstance } from './models/encounter-roster-instance.model';
+import { EscapeStack } from '../../../shared/services/escape-stack.service';
+import { ScreenLayout } from '../../../shared/services/screen-layout.service';
+import { ChangeKeeper, UnsavedChanges } from '../../../shared/services/unsaved-changes.service';
+import { onPageReturn } from '../../../shared/utils/page-return.utils';
 import { ENCOUNTERS_LIST_PATH, encounterEditPath } from '../encounter-routes';
-import {
-  buildEncounterPayload,
-  fromApiAdjustments,
-  mapResponseToEnvironmentCard,
-  mapResponseToRosterInstances,
-} from './encounter-builder.mapper';
+import { BudgetBar } from './components/budget-bar/budget-bar';
+import { CampaignLine } from './components/campaign-line/campaign-line';
+import { EnvironmentList } from './components/environment-list/environment-list';
+import { FightPanel } from './components/fight-panel/fight-panel';
+import { Pane, PaneSwitch } from './components/pane-switch/pane-switch';
+import { StartFight } from './components/start-fight/start-fight';
+import { BUILDER_EXPAND } from './encounter-builder.mapper';
+import { EncounterCampaigns } from './encounter-campaigns.service';
+import { EncounterDraft } from './encounter-draft';
+import { EncounterSave } from './encounter-save';
 
-let nextLocalId = 0;
-function generateLocalId(): string {
-  return `new-${Date.now()}-${nextLocalId++}`;
-}
-
-const DEFAULT_PARTY_SIZE = 4;
-
-/** Sections a GM can minimize. Battle Points is deliberately excluded -- it's the builder's
- * centrepiece and always stays visible. */
-type BuilderSection = 'roster' | 'environment' | 'adversaries';
-
-interface SectionCollapseState {
-  isCollapsed(section: BuilderSection): boolean;
-  toggle(section: BuilderSection): void;
-  expand(section: BuilderSection): void;
-}
+/** The server's limit. */
+const MAX_NAME_LENGTH = 200;
 
 /**
- * Which of the three minimizable sections are collapsed. A plain factory (like
- * `panel-layout.store.ts`'s, scaled down) rather than a class field group, so this one cohesive
- * piece of view state -- and its three template call sites -- stay out of the component's own
- * concern count. No persistence: unlike the GM screen's multi-panel dashboard, this builder is a
- * single linear form filled out once per visit, not a layout preference worth remembering.
- */
-function createSectionCollapse(): SectionCollapseState {
-  // Environment starts collapsed -- it's a one-off scene stat block, not something every
-  // encounter needs. This does NOT defer EnvironmentPicker's fetch: it's content projected into
-  // CollapsibleSection's <ng-content>, and Angular creates projected component instances (firing
-  // their ngOnInit) as part of *this* component's own view construction, before
-  // CollapsibleSection's internal `@if` around <ng-content> is even evaluated. So the fetch still
-  // fires on load regardless of collapse state (see encounter-builder.spec.ts's
-  // "still fetches environments on load even though the section starts collapsed"). Collapsing
-  // this section is purely a decluttering choice, not a load-deferral one.
-  const collapsed = signal<ReadonlySet<BuilderSection>>(new Set(['environment']));
-  return {
-    isCollapsed: section => collapsed().has(section),
-    toggle: section => {
-      const next = new Set(collapsed());
-      if (!next.delete(section)) next.add(section);
-      collapsed.set(next);
-    },
-    expand: section => {
-      if (!collapsed().has(section)) return;
-      const next = new Set(collapsed());
-      next.delete(section);
-      collapsed.set(next);
-    },
-  };
-}
-
-/** How long the newly-added roster card keeps its highlight, and the SR announcement its text. */
-const ADD_FEEDBACK_MS = 1200;
-
-/**
- * Create/edit shell for a saved encounter. Owns every field the API stores and hands instant
- * Battle Point feedback to `BattlePointMeter` via the roster it holds -- the server value is
- * what actually wins once `onSave` round-trips, per `battle-points.utils.ts`'s own contract.
+ * Where a GM builds or changes an encounter: what there is to pick from on one side, and the fight with
+ * its budget on the other. `EncounterDraft` holds the encounter, this loads it, and `EncounterSave` saves it.
  */
 @Component({
   selector: 'app-encounter-builder',
   templateUrl: './encounter-builder.html',
   styleUrl: './encounter-builder.css',
-  imports: [RouterLink, AdversaryBrowser, BattlePointMeter, CollapsibleSection, EncounterRoster, EnvironmentPicker, SavingSpinner],
+  imports: [
+    Bestiary, BudgetBar, CampaignLine, ConfirmDialog, EnvironmentList, FightPanel, PaneSwitch, RouterLink, SaveProblem,
+    SavingSpinner, StartFight,
+  ],
+  providers: [EncounterCampaigns],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: {
+    class: 'page-fill',
+    '[class.page-bare]': 'isPhone()',
+    '(window:beforeunload)': 'onBeforeUnload($event)',
+  },
 })
-export class EncounterBuilder implements OnInit {
+export class EncounterBuilder implements ChangeKeeper, OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly encounterService = inject(EncounterService);
   private readonly destroyRef = inject(DestroyRef);
+  /** A phone gives the lists the height of the menu; the builder's own bar leads back. */
+  protected readonly isPhone = inject(ScreenLayout).isPhone;
+  private readonly campaigns = inject(EncounterCampaigns);
+
+  private readonly fightPanel = viewChild(FightPanel);
+  private readonly budgetBar = viewChild(BudgetBar, { read: ElementRef });
+  private readonly environmentList = viewChild(EnvironmentList);
+  private readonly saveButton = viewChild<ElementRef<HTMLElement>>('saveButton');
 
   readonly encountersListPath = ENCOUNTERS_LIST_PATH;
+  readonly maxNameLength = MAX_NAME_LENGTH;
 
-  readonly encounterId = signal<number | null>(null);
-  readonly name = signal('');
-  readonly description = signal('');
-  readonly partySize = signal(DEFAULT_PARTY_SIZE);
-  readonly adjustments = signal<BattlePointAdjustments>({});
-  readonly environmentId = signal<number | undefined>(undefined);
-  /** The environment's display data (name/type/tier), kept alongside `environmentId` purely so
-   * the roster can show what's attached without re-fetching -- see `onEnvironmentSelected` and
-   * `mapResponseToEnvironmentCard`. Environments cost no Battle Points, so this never touches
-   * `roster` or the meter. */
-  readonly selectedEnvironment = signal<CardData | undefined>(undefined);
-  readonly roster = signal<EncounterRosterInstance[]>([]);
+  readonly draft = new EncounterDraft();
+  readonly saves = new EncounterSave(this.draft, this.encounterService, () => this.meetLoadedParty());
+  readonly encounterId = this.saves.encounterId;
+  readonly saving = this.saves.saving;
+  readonly saveStatus = this.saves.status;
+  readonly saveMessage = this.saves.message;
+  readonly saveFailureMessage = this.saves.failureMessage;
 
   readonly loading = signal(false);
   readonly loadError = signal(false);
-  readonly saving = signal(false);
-  readonly saveError = signal(false);
-  readonly savedRecently = signal(false);
 
-  readonly sections = createSectionCollapse();
+  /** On a phone, the one pane that shows. */
+  readonly pane = signal<Pane>('adversaries');
+  /** The list beside the fight, where there is room for both. */
+  readonly list = linkedSignal<Pane, Pane>({
+    source: this.pane,
+    computation: (pane, previous) => (pane === 'fight' ? previous?.value ?? 'adversaries' : pane),
+  });
+  readonly nextPick = signal<BestiaryPick | null>(null);
+  readonly lastAdded = signal<BestiaryPick | null>(null);
 
-  /** Id of the roster instance to highlight, and the text an aria-live region announces, right
-   * after `onAddAdversary` -- see ADD_FEEDBACK_MS. */
-  readonly justAddedInstanceId = signal<string | null>(null);
-  readonly addAnnouncement = signal('');
-  private addFeedbackTimeout?: ReturnType<typeof setTimeout>;
-  private announceTimeout?: ReturnType<typeof setTimeout>;
+  readonly hasUnsavedChanges = this.draft.hasUnsavedChanges;
+
+  /** Set while the leave question is on screen; answering it lets the navigation go or stops it. */
+  readonly answerLeaving = signal<((leave: boolean) => void) | null>(null);
 
   constructor() {
-    this.destroyRef.onDestroy(() => {
-      clearTimeout(this.addFeedbackTimeout);
-      clearTimeout(this.announceTimeout);
+    // The sheet that a phone lays over the lists.
+    const escapeStack = inject(EscapeStack);
+    effect(onCleanup => {
+      if (this.pane() === 'fight') onCleanup(escapeStack.add(() => this.closeFight(), () => this.budgetBar()?.nativeElement.offsetParent !== null));
     });
+    inject(UnsavedChanges).watch(this);
+    // The encounter may have been saved elsewhere meanwhile.
+    onPageReturn(() => this.checkForNewer());
   }
 
   ngOnInit(): void {
     const idParam = this.route.snapshot.paramMap.get('id');
-    if (idParam === null) return;
+    if (idParam === null) {
+      // "New encounter" on a campaign's GM screen or page names the campaign in the address.
+      const campaignId = Number(this.route.snapshot.queryParamMap.get('campaign'));
+      if (campaignId) this.draft.startIn(campaignId);
+      this.loadCampaigns();
+      return;
+    }
 
-    const id = Number(idParam);
-    this.encounterId.set(id);
+    this.encounterId.set(Number(idParam));
+    this.load();
+  }
+
+  loadCampaigns(): void {
+    this.campaigns.load().pipe(takeUntilDestroyed(this.destroyRef)).subscribe(list => {
+      // An address can name a campaign that is not this GM's.
+      if (list && this.encounterId() === null && !this.campaigns.find(this.draft.campaignId())) this.draft.startIn(undefined);
+      this.draft.meetParty(this.campaigns.party(this.draft.campaignId()));
+    });
+  }
+
+  load(): void {
     this.loading.set(true);
+    this.loadError.set(false);
     this.encounterService
-      .getEncounter(id, 'environment,adversaryDetails')
+      .getEncounter(this.encounterId()!, BUILDER_EXPAND)
       .pipe(catchError(() => { this.loadError.set(true); return of(null); }))
       .subscribe(response => {
         this.loading.set(false);
-        if (response) {
-          this.applyEncounter(response);
-        }
+        if (!response) return;
+        this.draft.load(response);
+        this.loadCampaigns();
       });
   }
 
-  onAddAdversary(adversary: AdversaryData): void {
-    const localId = generateLocalId();
-    this.roster.update(list => [
-      ...list,
-      { localId, adversaryId: adversary.id, adversary, displayOrder: list.length },
-    ]);
-
-    // Reveal where it landed even if the GM had minimized the roster while browsing.
-    this.sections.expand('roster');
-
-    clearTimeout(this.addFeedbackTimeout);
-    this.justAddedInstanceId.set(localId);
-    this.addFeedbackTimeout = setTimeout(() => this.justAddedInstanceId.set(null), ADD_FEEDBACK_MS);
-
-    // Clear first so a second addition of the same-named adversary still changes the live
-    // region's text content and gets re-announced, not silently swallowed as a no-op update.
-    this.addAnnouncement.set('');
-    clearTimeout(this.announceTimeout);
-    this.announceTimeout = setTimeout(() => this.addAnnouncement.set(`${adversary.name} added to roster`), 50);
+  private checkForNewer(): void {
+    if (!this.loading() && !this.loadError()) this.saves.check();
   }
 
-  onRemoveInstance(localId: string): void {
-    this.roster.update(list =>
-      list.filter(i => i.localId !== localId).map((i, index) => ({ ...i, displayOrder: index })),
-    );
+  private meetLoadedParty(): void {
+    // A save that was on its way can end after the GM has left.
+    if (!this.destroyRef.destroyed) this.loadCampaigns();
   }
 
-  onRetierInstance({ localId, tier }: RetierEvent): void {
-    this.roster.update(list => list.map(i => (i.localId === localId ? { ...i, tierOverride: tier } : i)));
+  chooseVersion(version: 'newer' | 'this'): void {
+    // The button that was pressed goes away with the message.
+    this.saveButton()?.nativeElement.focus();
+    this.saves.choose(version);
   }
 
-  onLabelChange({ localId, label }: LabelChangeEvent): void {
-    this.roster.update(list => list.map(i => (i.localId === localId ? { ...i, label: label || undefined } : i)));
+  onPicked(pick: BestiaryPick): void {
+    this.draft.add(pick.adversary, pick.count);
+    this.lastAdded.set({ ...pick });
   }
 
-  onPartySizeChange(size: number): void {
-    this.partySize.set(size);
+  showEnvironments(): void {
+    this.pane.set('environments');
+    // On a phone, the button that was pressed is now hidden.
+    this.environmentList()?.focusSearch();
   }
 
-  onAdjustmentsChange(adjustments: BattlePointAdjustments): void {
-    this.adjustments.set(adjustments);
+  /** On a phone: "This fight" over the list, and back. */
+  toggleFight(): void {
+    if (this.pane() === 'fight') {
+      this.pane.set(this.list());
+      return;
+    }
+    this.pane.set('fight');
+    this.fightPanel()?.focusTitle();
   }
 
-  onEnvironmentSelected(card: CardData | undefined): void {
-    this.environmentId.set(card?.id);
-    this.selectedEnvironment.set(card);
+  private closeFight(): void {
+    this.toggleFight();
+    this.budgetBar()?.nativeElement.querySelector('button').focus();
   }
 
   onNameInput(event: Event): void {
-    this.name.set((event.target as HTMLInputElement).value);
+    this.draft.name.set((event.target as HTMLInputElement).value);
   }
 
-  onDescriptionInput(event: Event): void {
-    this.description.set((event.target as HTMLTextAreaElement).value);
+  canLeave(): boolean | Promise<boolean> {
+    if (!this.hasUnsavedChanges()) return true;
+    return new Promise(resolve => this.answerLeaving.set(resolve));
+  }
+
+  isSaving(): boolean {
+    return this.saving();
+  }
+
+  /** Empty once the form is left: the GM was asked then. */
+  unsavedText(): string {
+    return this.hasUnsavedChanges() && !this.destroyRef.destroyed ? `Encounter: ${this.draft.name().trim() || 'no name yet'}` : '';
+  }
+
+  onLeavingAnswered(leave: boolean): void {
+    this.answerLeaving()?.(leave);
+    this.answerLeaving.set(null);
+  }
+
+  onBeforeUnload(event: BeforeUnloadEvent): void {
+    if (this.hasUnsavedChanges()) event.preventDefault();
   }
 
   onSave(): void {
-    if (!this.name().trim()) return;
+    // There is nothing to save in a new encounter nobody has touched.
+    if (this.saving() || this.saveStatus() === 'none') return;
 
-    this.saving.set(true);
-    this.saveError.set(false);
-    this.savedRecently.set(false);
-
-    const payload = buildEncounterPayload({
-      name: this.name(),
-      description: this.description(),
-      partySize: this.partySize(),
-      adjustments: this.adjustments(),
-      environmentId: this.environmentId(),
-      roster: this.roster(),
+    // Not cancelled on leaving, so a save the GM asked for still arrives.
+    this.saves.send().subscribe(response => {
+      if (response) this.onSaved(response.id);
     });
-    const id = this.encounterId();
-    const previousRoster = this.roster();
-    const previousEnvironment = this.selectedEnvironment();
-    const request$ = id === null
-      ? this.encounterService.createEncounter(payload)
-      : this.encounterService.updateEncounter(id, payload);
-
-    request$
-      .pipe(catchError(() => { this.saveError.set(true); return of(null); }))
-      .subscribe(response => {
-        this.saving.set(false);
-        if (!response) return;
-
-        this.applyEncounter(response, previousRoster, previousEnvironment);
-        if (id === null) {
-          this.router.navigate([encounterEditPath(response.id)], { replaceUrl: true });
-        } else {
-          this.savedRecently.set(true);
-        }
-      });
   }
 
-  private applyEncounter(
-    response: EncounterResponse,
-    previousRoster: EncounterRosterInstance[] = [],
-    previousEnvironment?: CardData,
-  ): void {
-    this.encounterId.set(response.id);
-    this.name.set(response.name);
-    this.description.set(response.description ?? '');
-    this.partySize.set(response.partySize ?? DEFAULT_PARTY_SIZE);
-    this.adjustments.set(fromApiAdjustments(response));
-    this.environmentId.set(response.environmentId);
-    this.selectedEnvironment.set(mapResponseToEnvironmentCard(response, previousEnvironment));
-    this.roster.set(mapResponseToRosterInstances(response, previousRoster));
+  /** The button that was pressed goes away with the message. */
+  retrySave(): void {
+    this.saveButton()?.nativeElement.focus();
+    this.onSave();
+  }
+
+  /**
+   * A new encounter takes its edit address once nothing is waiting to be saved, so the move asks
+   * nothing. The form stays as it is: see `EncounterBuilderPage`.
+   */
+  onSaved(id: number): void {
+    if (this.destroyRef.destroyed || this.hasUnsavedChanges()) return;
+
+    if (this.answerLeaving()) {
+      // Nothing is left to lose, so go where the GM was heading.
+      this.onLeavingAnswered(true);
+    } else if (!this.route.snapshot.paramMap.has('id')) {
+      this.router.navigate([encounterEditPath(id)], { replaceUrl: true });
+    }
   }
 }

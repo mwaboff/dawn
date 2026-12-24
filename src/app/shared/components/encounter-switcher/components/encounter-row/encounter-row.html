@@ -1,0 +1,66 @@
+@if (isAsking()) {
+  <p class="row__question">
+    Restart {{ choice().name }}? {{ restartConsequences }}
+  </p>
+  <div class="row__answers">
+    <button type="button" class="btn btn--primary btn--sm" [disabled]="disabled()" (click)="restart()">Restart</button>
+    <button #cancelButton type="button" class="btn btn--secondary btn--sm" (click)="cancel()">Cancel</button>
+  </div>
+} @else {
+  <div class="row__text">
+    <h4 class="row__name">{{ choice().name }}</h4>
+    <p class="row__status">{{ status() }}</p>
+    @if (hasFailedChanges()) {
+      <p class="row__problem">Some changes are not saved.{{ isOnScreen() ? '' : ' Open it to try again.' }}</p>
+    }
+    @if (isEditedSince()) {
+      <p class="row__hint">Edited since it started. Restart it to bring the edits in.</p>
+    }
+  </div>
+
+  <div class="row__more">
+    @if (choice().own) {
+      <a
+        class="row__quiet"
+        [routerLink]="editPath()(choice().encounterId)"
+        target="_blank"
+        rel="noopener"
+        [attr.aria-label]="'Edit ' + choice().name + ' (opens in a new tab)'"
+      >Edit</a>
+    }
+    @if (choice().state === 'inProgress') {
+      <button
+        #restartButton
+        type="button"
+        class="row__quiet"
+        [disabled]="disabled()"
+        [attr.aria-label]="'Restart ' + choice().name"
+        (click)="ask()"
+      >Restart</button>
+    }
+    @if (choice().state === 'ended' && choice().own) {
+      <button
+        type="button"
+        class="row__quiet"
+        [disabled]="disabled()"
+        [attr.aria-label]="'Start ' + choice().name + ' again'"
+        (click)="acted.emit('start')"
+      >Start again</button>
+    }
+  </div>
+
+  @if (isOnScreen() && choice().state === 'inProgress') {
+    <span class="row__here">On screen</span>
+  } @else {
+    <button
+      #mainButton
+      type="button"
+      class="btn btn--sm row__main"
+      [class.btn--primary]="choice().state === 'inProgress'"
+      [class.btn--secondary]="choice().state !== 'inProgress'"
+      [disabled]="disabled() || isEmpty()"
+      [attr.aria-label]="mainLabel() + ' ' + choice().name"
+      (click)="acted.emit(main().action)"
+    >{{ mainLabel() }}</button>
+  }
+}

@@ -1,0 +1,74 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+/* All panels lie in one cell. */
+.stage__panels {
+  display: grid;
+  flex: 1;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  min-height: 0;
+}
+
+/* The rules take a share of the tab they are beside. */
+.stage__panels { --beside: clamp(372px, 44%, 600px); }
+
+.stage__beside {
+  grid-area: 1 / 1;
+  justify-self: end;
+  width: var(--beside);
+  min-height: 0;
+  padding: .75rem 0;
+}
+
+.stage__rules { height: 100%; }
+
+/* Without room beside the tab they lie over all of it. */
+.stage__beside.is-full {
+  z-index: 1;
+  width: 100%;
+  background: var(--color-bg-dark);
+}
+
+.stage__panel {
+  grid-area: 1 / 1;
+  min-width: 0;
+  min-height: 0;
+  /* Room for focus rings. */
+  margin-inline: -4px;
+  padding: .75rem 4px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-accent-a30) transparent;
+}
+
+/* Not `display: none`, which makes some browsers forget the scroll place, and not `visibility`, which a
+   button with a transition gives up only slowly. `inert` keeps clicks and keys out. */
+.stage__panel.is-closed,
+.stage__beside.is-closed { opacity: 0; }
+
+.stage__panel.makes-room { margin-right: calc(var(--beside) + 1rem); }
+
+/* On a phone the tabs and the panels are placed by the page's own grid, whose areas these are. */
+:host(.is-phone) app-stage-tabs { grid-area: tabs; }
+:host(.is-phone) .stage__panels { grid-area: content; }
+
+:host(.is-phone) .stage__panel {
+  margin: 0;
+  padding: .5rem var(--table-pad);
+}
+
+/* The rules take the whole screen above the bar. */
+:host(.is-phone.is-reading-rules) .stage__panels {
+  z-index: 30;
+  grid-row: 1 / content-end;
+  grid-column: 1 / -1;
+  background: var(--color-bg-dark);
+}
+
+:host(.is-phone) #stage-panel-rules { padding: 0; }
+:host(.is-phone) .stage__beside { padding-inline: var(--table-pad); }
+:host(.is-phone) .stage__rules { border: none; border-radius: 0; }

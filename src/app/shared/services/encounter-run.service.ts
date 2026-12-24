@@ -3,6 +3,7 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import {
+  AddEncounterRunAdversaryRequest,
   EncounterRunFilters,
   EncounterRunResponse,
   StartEncounterRunRequest,
@@ -57,8 +58,49 @@ export class EncounterRunService {
     });
   }
 
+  /** Repeating it adds them again, so never do that without knowing that the first try failed. */
+  addAdversary(runId: number, request: AddEncounterRunAdversaryRequest): Observable<EncounterRunResponse> {
+    return this.http.post<EncounterRunResponse>(`${this.runsBaseUrl}/${runId}/adversaries`, request, { withCredentials: true });
+  }
+
+  removeAdversary(runId: number, instanceId: number): Observable<EncounterRunResponse> {
+    return this.http.delete<EncounterRunResponse>(`${this.runsBaseUrl}/${runId}/adversaries/${instanceId}`, {
+      withCredentials: true,
+    });
+  }
+
+  /** Clears every count of `spotlightsTaken` in the fight. */
+  endGmTurn(runId: number): Observable<EncounterRunResponse> {
+    return this.http.post<EncounterRunResponse>(`${this.runsBaseUrl}/${runId}/end-gm-turn`, {}, { withCredentials: true });
+  }
+
+  /** Changes nothing if the adversary has a condition of that name already. */
+  addCondition(runId: number, instanceId: number, name: string): Observable<EncounterRunResponse> {
+    return this.http.post<EncounterRunResponse>(`${this.runsBaseUrl}/${runId}/adversaries/${instanceId}/conditions`, { name }, {
+      withCredentials: true,
+    });
+  }
+
+  /** Changes nothing if the condition is gone already. */
+  removeCondition(runId: number, instanceId: number, conditionId: number): Observable<EncounterRunResponse> {
+    return this.http.delete<EncounterRunResponse>(
+      `${this.runsBaseUrl}/${runId}/adversaries/${instanceId}/conditions/${conditionId}`,
+      { withCredentials: true },
+    );
+  }
+
   completeRun(runId: number): Observable<EncounterRunResponse> {
     return this.http.post<EncounterRunResponse>(`${this.runsBaseUrl}/${runId}/complete`, {}, { withCredentials: true });
+  }
+
+  /** Makes a completed run active again, with everything as it was left. */
+  reopenRun(runId: number): Observable<EncounterRunResponse> {
+    return this.http.post<EncounterRunResponse>(`${this.runsBaseUrl}/${runId}/reopen`, {}, { withCredentials: true });
+  }
+
+  /** Starts an active run over in place, from the encounter as it is saved now. */
+  resetRun(runId: number): Observable<EncounterRunResponse> {
+    return this.http.post<EncounterRunResponse>(`${this.runsBaseUrl}/${runId}/reset`, {}, { withCredentials: true });
   }
 
   /** Hard delete -- discarding a run permanently removes it. */

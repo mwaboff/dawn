@@ -1,0 +1,14 @@
+<ul class="features">
+  @for (feature of features(); track $index) {
+    <li class="feature">
+      <p class="feature__head">
+        <b>{{ feature.name }}</b>
+        @if (feature.subtitle) {
+          <span class="feature__kind">{{ feature.subtitle }}</span>
+        }
+        <ng-container [ngTemplateOutlet]="beside() ?? null" [ngTemplateOutletContext]="{ $implicit: feature }" />
+      </p>
+      <p class="feature__text" [innerHTML]="feature.description | formatText"></p>
+    </li>
+  }
+</ul>

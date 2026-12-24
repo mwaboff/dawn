@@ -1,0 +1,7 @@
+<div class="switch" role="group" aria-label="Show">
+  @for (option of lists; track option.pane) {
+    <button type="button" class="switch__button" [class.switch__button--beside]="option.pane === list()" [attr.aria-pressed]="pane() === option.pane" (click)="pane.set(option.pane)">
+      {{ option.label }}
+    </button>
+  }
+</div>

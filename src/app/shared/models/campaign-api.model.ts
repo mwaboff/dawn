@@ -24,6 +24,8 @@ export interface CampaignResponse {
    * *either* empty *or* not permitted. Never infer permission from its presence.
    */
   gmNotes?: string;
+  /** GM-only, like `gmNotes`. Goes up whenever the stored notes change. */
+  gmNotesVersion?: number;
   isEnded: boolean;
   endedAt?: string;
   createdAt: string;

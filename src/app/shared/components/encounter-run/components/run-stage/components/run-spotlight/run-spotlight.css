@@ -1,0 +1,27 @@
+/* One line whatever stands in it, because the marks are right below. */
+:host { display: flex; align-items: center; gap: 0 10px; height: 34px; margin-top: 10px; white-space: nowrap; font-size: .875rem; }
+
+.spotlight__button { --control-min-h: 34px; flex: none; padding-inline: 12px; }
+.spotlight__button.is-paid { background: var(--color-fear-wash); border: 1px solid color-mix(in srgb, var(--color-fear) 60%, transparent); color: var(--color-fear-text); }
+.spotlight__button.is-paid:hover { border-color: var(--color-fear); box-shadow: none; }
+.spotlight__state { color: var(--color-parchment); }
+.spotlight__back { min-height: 34px; padding: 0; border: none; background: none; font: inherit; line-height: 1.15; text-align: left; color: var(--color-accent-bright); cursor: pointer; }
+/* Below, so that the line is as wide with it as without. */
+.spotlight__returned { display: block; font-size: .8125rem; }
+.spotlight__back:hover { text-decoration: underline; text-underline-offset: 3px; }
+
+@media (max-width: 1099px), (pointer: coarse) {
+  :host { gap: 0 8px; height: 44px; font-size: .8125rem; }
+  .spotlight__button { --control-min-h: 44px; padding-inline: 8px; font-size: .75rem; }
+  .spotlight__back { min-height: 44px; }
+}
+/* Low under the roster, where the head is a row that wraps: always in a line of its own, or it would wrap
+   once somebody has acted. */
+@media (min-width: 1100px) {
+  @container run-view (max-width: 719.98px) { :host { flex: 0 0 100%; height: 28px; margin: 4px 0 0; } .spotlight__button { --control-min-h: 28px; } .spotlight__returned { display: inline; font-size: inherit; } }
+}
+/* The stat block is at its narrowest there, and the row beside it says the same. */
+@container run-view (min-width: 720px) and (max-width: 760px) { .spotlight__state { display: none; } }
+@media (min-width: 1100px) and (pointer: fine) {
+  @container run-view (min-width: 720px) and (max-width: 830px) { .spotlight__state { display: none; } }
+}

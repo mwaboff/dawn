@@ -79,13 +79,39 @@ describe('FearCounterPanel', () => {
     httpMock.expectOne(FEAR_URL).flush(campaign(4));
   });
 
-  it('rolls the local value back when the save fails', () => {
-    setUp(3);
+  describe('when the save fails', () => {
+    const buttons = () => Array.from<HTMLButtonElement>(fixture.nativeElement.querySelectorAll('app-save-problem button'));
 
-    component.adjust(1);
-    httpMock.expectOne(FEAR_URL).flush('boom', { status: 500, statusText: 'Server Error' });
+    beforeEach(() => {
+      setUp(3);
+      component.adjust(1);
+      httpMock.expectOne(FEAR_URL).flush('boom', { status: 500, statusText: 'Server Error' });
+      fixture.detectChanges();
+    });
 
-    expect(component.fear()).toBe(3);
+    it('keeps the value and says so', () => {
+      expect(component.fear()).toBe(4);
+      expect(fixture.nativeElement.querySelector('[role="alert"]').textContent).toBe('Fear not saved.');
+    });
+
+    it('sends the value again on "Try again"', () => {
+      buttons()[0].click();
+      fixture.detectChanges();
+
+      expect(buttons()).toEqual([]);
+      const request = httpMock.expectOne(FEAR_URL);
+      expect(request.request.body).toEqual({ fear: 4 });
+      request.flush(campaign(4));
+    });
+
+    it('goes back to the saved value', () => {
+      buttons()[1].click();
+      fixture.detectChanges();
+
+      expect(component.fear()).toBe(3);
+      expect(buttons()).toEqual([]);
+      httpMock.expectOne('http://localhost:8080/api/dh/campaigns/7').flush(campaign(3));
+    });
   });
 
   it('clamps at 12 and issues no request', () => {
@@ -106,11 +132,57 @@ describe('FearCounterPanel', () => {
     httpMock.expectNone(FEAR_URL);
   });
 
-  it('disables the decrement button at 0', () => {
-    setUp(0);
+  it.each([{ fear: 0, off: 0 }, { fear: 12, off: 1 }])('turns off only the step that is not possible at $fear', ({ fear, off }) => {
+    setUp(fear);
 
-    const decrement: HTMLButtonElement = fixture.nativeElement.querySelectorAll('.fear__step')[0];
-    expect(decrement.disabled).toBe(true);
+    const steps = Array.from<HTMLElement>(fixture.nativeElement.querySelectorAll('.fear__step'));
+    expect(steps.map(step => step.getAttribute('aria-disabled'))).toEqual(off === 0 ? ['true', 'false'] : ['false', 'true']);
+  });
+
+  describe('the tokens', () => {
+    const tokens = () => Array.from<HTMLButtonElement>(fixture.nativeElement.querySelectorAll('.resource-box'));
+    const filled = () => tokens().filter(token => token.classList.contains('resource-box--marked')).length;
+
+    it('show the Fear out of twelve', () => {
+      setUp(5);
+
+      expect(tokens()).toHaveLength(12);
+      expect(filled()).toBe(5);
+    });
+
+    it('set it with one click', () => {
+      setUp(5);
+      tokens()[8].click();
+
+      expect(component.fear()).toBe(9);
+      expect(httpMock.expectOne(FEAR_URL).request.body).toEqual({ fear: 9 });
+    });
+
+    it('take the last one off when it is clicked', () => {
+      setUp(5);
+      tokens()[4].click();
+
+      expect(httpMock.expectOne(FEAR_URL).request.body).toEqual({ fear: 4 });
+    });
+
+    it('count together with the steps before the first answer', () => {
+      setUp(5);
+      tokens()[7].click();
+      component.adjust(1);
+      component.adjust(1);
+
+      expect(component.fear()).toBe(10);
+      httpMock.expectOne(FEAR_URL).flush(campaign(8));
+      expect(httpMock.expectOne(FEAR_URL).request.body).toEqual({ fear: 10 });
+    });
+
+    it('follow another GM', () => {
+      setUp(5);
+      context.patchCampaign(campaign(2));
+      fixture.detectChanges();
+
+      expect(filled()).toBe(2);
+    });
   });
 
   it('saves when the increment button is clicked', () => {

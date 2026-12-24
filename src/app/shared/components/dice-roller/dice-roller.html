@@ -1,18 +1,20 @@
 <div class="ts-root">
-  <button
-    #fab
-    type="button"
-    class="ts-fab"
-    [attr.aria-label]="service.isOpen() ? 'Close dice roller' : 'Open dice roller'"
-    [attr.aria-expanded]="service.isOpen()"
-    aria-controls="dice-roller-menu"
-    (click)="service.toggle()"
-  >
-    <svg viewBox="-12 -12 24 24" width="27" height="27" aria-hidden="true" focusable="false"
-         fill="none" stroke="currentColor" stroke-width="1.5">
-      <polygon points="0,-10 5.9,-8.1 9.5,-3.1 9.5,3.1 5.9,8.1 0,10 -5.9,8.1 -9.5,3.1 -9.5,-3.1 -5.9,-8.1"/>
-    </svg>
-  </button>
+  @if (!opener()) {
+    <button
+      #fab
+      type="button"
+      class="ts-fab"
+      [attr.aria-label]="service.isOpen() ? 'Close dice roller' : 'Open dice roller'"
+      [attr.aria-expanded]="service.isOpen()"
+      aria-controls="dice-roller-menu"
+      (click)="service.toggle()"
+    >
+      <svg viewBox="-12 -12 24 24" width="27" height="27" aria-hidden="true" focusable="false"
+           fill="none" stroke="currentColor" stroke-width="1.5">
+        <polygon points="0,-10 5.9,-8.1 9.5,-3.1 9.5,3.1 5.9,8.1 0,10 -5.9,8.1 -9.5,3.1 -9.5,-3.1 -5.9,-8.1"/>
+      </svg>
+    </button>
+  }
 
   @if (service.isOpen()) {
     <section
@@ -130,7 +132,7 @@
                   }
                   <div class="ts-history-main">
                     <span class="ts-history-dice">
-                      {{ historyDiceStr(entry) }}{{ entry.takeHighest ? ', highest' : ' =' }} <strong>{{ masked ? displayTotal() : entry.total }}</strong>
+                      {{ historyDiceStr(entry) }}{{ entry.takeHighest ? ', highest' : entry.takeLowest ? ', lowest' : ' =' }} <strong>{{ masked ? displayTotal() : entry.total }}</strong>
                     </span>
                     <span class="ts-history-badges">
                       @for (mod of entry.modifiers; track mod.label) {

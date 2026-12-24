@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import { ComponentFixture } from '@angular/core/testing';
+import { EscapeStack } from '../../services/escape-stack.service';
 import { DiceRoller } from './dice-roller';
 import { DiceRollerService } from '../../../core/services/dice-roller.service';
 import { RollResult } from '../../models/dice-roller.model';
@@ -63,6 +64,44 @@ describe('DiceRoller', () => {
     fixture.detectChanges();
     const menu = fixture.nativeElement.querySelector('.ts-menu');
     expect(menu).toBeNull();
+  });
+
+  it('takes Escape for itself only while it is open', () => {
+    const press = () => {
+      const event = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+      document.body.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+
+    expect(press()).toBe(false);
+    service.toggle();
+    fixture.detectChanges();
+    expect(press()).toBe(true);
+    expect(service.isOpen()).toBe(false);
+  });
+
+  it('leaves an Escape that something in front of it has used', () => {
+    const event = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+    event.preventDefault();
+    service.toggle();
+    fixture.detectChanges();
+
+    document.body.dispatchEvent(event);
+
+    expect(service.isOpen()).toBe(true);
+  });
+
+  it('leaves Escape to what was opened after the tray', () => {
+    service.toggle();
+    fixture.detectChanges();
+    const later = vi.fn();
+    const remove = TestBed.inject(EscapeStack).add(later);
+
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    remove();
+
+    expect(later).toHaveBeenCalledOnce();
+    expect(service.isOpen()).toBe(true);
   });
 
   it('menu renders when isOpen is true', () => {
@@ -522,6 +561,32 @@ describe('DiceRoller', () => {
     });
   });
 
+  describe('with a button of the page', () => {
+    let opener: HTMLButtonElement;
+
+    beforeEach(() => {
+      opener = document.createElement('button');
+      document.body.append(opener);
+      fixture.componentRef.setInput('opener', opener);
+      service.isOpen.set(true);
+      fixture.detectChanges();
+    });
+
+    afterEach(() => opener.remove());
+
+    it('has no floating button', () => {
+      expect(fixture.nativeElement.querySelector('.ts-fab')).toBeNull();
+    });
+
+    it('returns focus to that button', () => {
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+      fixture.detectChanges();
+
+      expect(service.isOpen()).toBe(false);
+      expect(document.activeElement).toBe(opener);
+    });
+  });
+
   describe('external trigger (production sequence: mount, then trigger)', () => {
     it('pre-fills dice counts and duality when externalTrigger fires after mount', () => {
       // `fixture` is already mounted via beforeEach's detectChanges(), matching how
@@ -671,6 +736,16 @@ describe('DiceRoller', () => {
       fixture.detectChanges();
 
       expect(text('.ts-history-dice')).toBe('d20:4, d20:17, highest 17');
+    });
+
+    it('records the lowest die the same way', () => {
+      service.history.set([
+        makeResult({ total: 4, takeLowest: true, diceResults: [{ type: 'd20', value: 4 }, { type: 'd20', value: 17 }] }),
+      ]);
+      service.isOpen.set(true);
+      fixture.detectChanges();
+
+      expect(text('.ts-history-dice')).toBe('d20:4, d20:17, lowest 4');
     });
 
     it('records the damage type and reaction as badges', () => {

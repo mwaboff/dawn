@@ -1,0 +1,63 @@
+:host {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.filters__search { flex: 1 1 100%; min-width: 0; height: 2.75rem; padding-block: 0; font-size: var(--text-base); }
+
+.filters__group { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.filters__title { font-size: var(--text-sm); color: var(--color-parchment-a70); }
+
+.filters__toggle {
+  flex: none;
+  min-width: 2.5rem;
+  min-height: 2.25rem;
+  padding: 0 var(--space-4);
+  border: 1px solid var(--color-accent-a30);
+  border-radius: 4px;
+  background: transparent;
+  color: var(--color-parchment);
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  font-variant-numeric: lining-nums;
+  cursor: pointer;
+}
+.filters__toggle small { margin-left: .2em; font-size: var(--text-xs); color: var(--color-parchment-a70); }
+.filters__toggle:hover { border-color: var(--color-accent); }
+
+.filters__toggle[aria-pressed='true'] {
+  border-color: var(--color-accent);
+  background: color-mix(in srgb, var(--color-accent) 22%, transparent);
+  color: var(--color-accent-bright);
+  font-weight: 600;
+}
+.filters__toggle[aria-pressed='true'] small { color: inherit; }
+
+.filters__range { height: 2.25rem; padding-block: 0; }
+
+@media (pointer: coarse) {
+  .filters__toggle { min-height: 2.75rem; }
+  .filters__range { height: 2.75rem; }
+}
+
+.filters__line { display: contents; }
+
+/* In a narrow list the types follow the range on the same lines, so that all of them show in little height. */
+.filters__types { display: contents; }
+.filters__types .filters__title { display: none; }
+
+/* On a phone, also one held sideways, each row scrolls sideways, so that the filters take two lines and the
+   list gets the room. */
+@media (max-width: 767px), (max-height: 500px) and (pointer: coarse) {
+  .filters__line,
+  .filters__types { display: flex; flex-basis: 100%; flex-wrap: nowrap; gap: var(--space-3); min-width: 0; padding: 3px; margin: -3px; overflow-x: auto; scrollbar-width: none; }
+  .filters__line > *, .filters__line .filters__group { flex: none; flex-wrap: nowrap; }
+}
+
+@container bestiary (min-width: 30rem) {
+  .filters__title { min-width: 2.25rem; }
+  .filters__types { display: flex; flex-basis: 100%; }
+  .filters__types .filters__title { display: inline; }
+}

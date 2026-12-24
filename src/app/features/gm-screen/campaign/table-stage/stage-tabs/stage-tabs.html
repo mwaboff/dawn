@@ -1,0 +1,48 @@
+<div #row class="tabs" [style.--tabs-nudge.px]="nudge()">
+  <div
+    class="tabs__list"
+    cdkDropList
+    cdkDropListOrientation="horizontal"
+    [attr.role]="isReordering() ? 'group' : 'tablist'"
+    [attr.aria-label]="isReordering() ? 'Tab order' : 'GM screen'"
+    (cdkDropListDropped)="onDrop($event)"
+  >
+    @for (tab of tabs(); track tab.id; let index = $index, isFirst = $first, isLast = $last) {
+      <div class="tabs__item" [class.is-movable]="isReordering()" cdkDrag cdkDragLockAxis="x" cdkDragPreviewContainer="parent" [cdkDragStartDelay]="dragStartDelay" (cdkDragStarted)="onDragStart($event)" (cdkDragMoved)="onDragMove($event)">
+        @if (isReordering()) {
+          <button type="button" class="tabs__move" data-move [attr.aria-label]="'Move ' + tab.label + ' earlier'" [attr.aria-disabled]="isFirst" (click)="move(index, index - 1)">&lsaquo;</button>
+          <span cdkDragHandle class="tabs__name" [id]="'stage-tab-' + tab.id">{{ tab.label }}</span>
+          <button type="button" class="tabs__move" data-move [attr.aria-label]="'Move ' + tab.label + ' later'" [attr.aria-disabled]="isLast" (click)="move(index, index + 1)">&rsaquo;</button>
+        } @else {
+          <button
+            #tabButton
+            type="button"
+            role="tab"
+            class="tabs__tab"
+            [id]="'stage-tab-' + tab.id"
+            [attr.aria-controls]="'stage-panel-' + tab.id"
+            [attr.aria-selected]="tab.id === active()"
+            [attr.tabindex]="tab.id === active() ? 0 : -1"
+            (click)="open(tab.id)"
+            (keydown)="onKeydown($event, index)"
+          >{{ tab.label }}@if (marks()[tab.id]; as mark) {<span class="tabs__mark" [class.is-problem]="mark.isProblem"><span class="tabs__comma">, </span>{{ mark.text }}</span>}</button>
+        }
+      </div>
+    }
+  </div>
+
+  @if (isReordering()) {
+    <div class="tabs__finish">
+      <button type="button" class="btn btn--secondary btn--sm" [attr.aria-disabled]="!isReordered()" (click)="resetOrder()">Reset order</button>
+      <button type="button" class="btn btn--primary btn--sm" (click)="finishReordering()">Done</button>
+    </div>
+  } @else if (!isBar()) {
+    <button #reorder type="button" class="tabs__reorder" aria-label="Reorder tabs" title="Reorder tabs" (click)="startReordering()">
+      <svg viewBox="0 0 18 14" width="18" height="14" aria-hidden="true">
+        <path d="M5 1 1.5 4.5 5 8M2 4.5h11M13 6l3.5 3.5L13 13M16 9.5H5" fill="none" stroke="currentColor" stroke-width="1.6" />
+      </svg>
+    </button>
+  }
+</div>
+<p class="sr-only" role="status">{{ announcement() }}</p>
+<p class="sr-only" role="status">{{ change() }}</p>

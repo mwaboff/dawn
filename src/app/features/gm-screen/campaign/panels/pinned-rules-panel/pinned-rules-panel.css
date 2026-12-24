@@ -1,0 +1,47 @@
+:host {
+  display: flex;
+  /* The page sets this to `row` where height is short. */
+  flex-direction: var(--pins-direction, column);
+  align-items: baseline;
+  gap: .5rem;
+  margin-top: .75rem;
+  padding-top: .6rem;
+  border-top: 1px solid var(--gm-border);
+}
+
+.pins__title {
+  flex: none;
+  margin: 0;
+  font-size: 1.0625rem;
+  font-weight: 600;
+  color: var(--color-parchment);
+}
+
+.pins__list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pins__pin {
+  min-height: 36px;
+  padding: 0 .65rem;
+  border: 1px solid var(--color-accent-a30);
+  border-radius: 4px;
+  background: none;
+  color: var(--color-parchment);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.pins__pin:hover { border-color: var(--color-accent); }
+
+.pins__none { font-size: var(--text-sm); color: var(--color-parchment-a70); }
+
+@media (pointer: coarse) {
+  .pins__pin { min-height: 44px; }
+}

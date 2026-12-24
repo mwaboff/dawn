@@ -1,0 +1,49 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: var(--space-6) var(--space-8) 0;
+  border: 1px solid var(--color-accent-a30);
+  border-radius: 8px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--color-wood) 45%, var(--color-bg-dark)), var(--color-bg-dark));
+  font-family: var(--font-body);
+  color: var(--color-parchment);
+}
+
+.fight__title { margin: 0 0 var(--space-1); font-family: var(--font-display); font-size: var(--text-md); font-weight: 600; }
+
+/* `relative` holds the texts for screen readers, which would otherwise make the page taller. */
+.fight__body {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  margin-inline: calc(-1 * var(--space-8));
+  padding: 0 var(--space-8) var(--space-6);
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+.fight__label { flex: none; width: 4.75rem; font-size: var(--text-sm); color: var(--color-parchment-a70); }
+
+.fight__scene { display: flex; align-items: center; gap: var(--space-4); min-height: 2.625rem; padding-block: var(--space-2); }
+.fight__environment { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; column-gap: var(--space-4); color: var(--color-parchment-a70); }
+.fight__environment-name { font-family: var(--font-display); font-size: .9375rem; font-weight: 600; line-height: 1.25; color: var(--color-parchment); overflow-wrap: anywhere; }
+.fight__choose { flex: none; min-height: 2.25rem; }
+
+.fight__link { padding: 0; border: 0; background: none; color: var(--color-accent-bright); font: inherit; font-size: var(--text-sm); text-decoration: underline; text-underline-offset: .2em; cursor: pointer; }
+.fight__add-notes { margin-top: var(--space-5); }
+
+.fight__note { margin: var(--space-2) 0; font-size: var(--text-sm); line-height: 1.4; color: var(--color-parchment-a70); }
+
+.fight__rows { margin: 0 0 var(--space-5); padding: 0; list-style: none; border-top: 1px solid var(--color-accent-a30); }
+.fight__rows > li { transition: background-color .3s ease; }
+.fight__row--pointed { background: color-mix(in srgb, var(--color-accent) 7%, transparent); }
+.fight__row--added { background: color-mix(in srgb, var(--color-accent) 22%, transparent); }
+.fight__empty { padding: var(--space-8) 0; font-size: var(--text-sm); line-height: 1.5; color: var(--color-parchment-a80); }
+
+.fight__notes { display: block; width: 100%; margin-top: var(--space-2); resize: vertical; }
+
+@media (pointer: coarse) {
+  .fight__choose { min-height: 2.75rem; }
+  .fight__link { min-height: 2.75rem; padding-inline: 0 var(--space-2); }
+}

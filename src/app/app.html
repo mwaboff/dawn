@@ -1,9 +1,10 @@
-<a class="skip-link" href="#main-content">Skip to content</a>
+<!-- The address of a link like this counts from the home page, so following it would leave this page. -->
+<a class="skip-link" href="#main-content" (click)="$event.preventDefault(); main.focus()">Skip to content</a>
 
 <app-navbar />
 
-<main id="main-content" class="page-content" tabindex="-1">
+<main #main [inert]="signOut.isUnderway()" [style.visibility]="signOut.isSignedOut() ? 'hidden' : null" id="main-content" class="page-content" tabindex="-1">
   <router-outlet />
 </main>
 
-<app-footer />
+<app-footer [inert]="signOut.isUnderway()" />

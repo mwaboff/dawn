@@ -1,0 +1,92 @@
+/* No box of its own, which would take a gap in the row of the button. */
+:host { display: contents; }
+
+.popover {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 22.5rem;
+  max-width: calc(100vw - 16px);
+  /* Where there is less room than this, the overlay gives it what there is, and the content scrolls. */
+  max-height: min(40rem, calc(100dvh - 16px));
+  margin-block: 6px;
+  border: 1px solid var(--color-accent-a30);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--color-wood) 50%, var(--color-bg-dark));
+  box-shadow: 0 12px 40px rgba(0, 0, 0, .7);
+  color: var(--color-parchment);
+  font-family: var(--font-body);
+  font-size: .9375rem;
+  line-height: 1.5;
+}
+
+.popover--wide { width: 38.75rem; }
+.popover--tall { height: min(46rem, calc(100dvh - 16px)); max-height: min(46rem, calc(100dvh - 16px)); }
+.popover--tall .popover__body { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+
+/* A phone held sideways. What stands above a list would leave it no room, so the content scrolls as a whole. */
+@media (max-height: 500px) {
+  .popover--tall .popover__body { overflow-y: auto; }
+}
+
+.popover:focus,
+.popover__title:focus { outline: none; }
+
+.popover__title {
+  margin: 0;
+  padding: .75rem 3rem .5rem 1rem;
+  font-size: 1.0625rem;
+  font-weight: 600;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.popover__body {
+  padding: 0 1rem 1rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-accent-a30) transparent;
+}
+
+.popover__close {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 44px;
+  height: 44px;
+  border: none;
+  border-radius: 8px;
+  background: none;
+  color: var(--color-parchment-a70);
+  cursor: pointer;
+}
+
+.popover__close:hover { color: var(--color-parchment); }
+.popover__close:focus-visible { outline-offset: -4px; }
+
+.popover__shade { display: none; }
+
+/* A sheet on phones, also held sideways, where there is room neither over nor under the button. */
+@media (max-width: 720px), (max-height: 500px) {
+  .popover__shade {
+    position: fixed;
+    inset: 0;
+    display: block;
+    background: rgba(10, 8, 6, .6);
+  }
+
+  .popover {
+    position: fixed;
+    inset: auto 0 0;
+    width: auto;
+    max-width: none;
+    max-height: 85dvh;
+    margin: 0;
+    border-width: 1px 0 0;
+    border-radius: 12px 12px 0 0;
+    box-shadow: none;
+  }
+
+  .popover--tall { inset: 0; height: auto; max-height: none; border: 0; border-radius: 0; }
+}

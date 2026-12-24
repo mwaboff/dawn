@@ -1,92 +1,94 @@
-<div class="page-shell builder">
-  <!-- This page's "title" is an editable name field, so there is no heading text to promote and the
-       document had no h1 at all. Visually hidden, matching the character creator's approach. -->
-  <h1 class="sr-only">Encounter builder</h1>
-  <a [routerLink]="encountersListPath" class="builder__back">&larr; Back to Encounters</a>
+<h1 class="sr-only">Encounter builder</h1>
 
-  @if (loading()) {
-    <p class="builder__loading">Loading encounter&hellip;</p>
-  } @else if (loadError()) {
-    <p class="builder__load-error">Something went wrong loading this encounter.</p>
-  } @else {
-    <header class="builder__header">
-      <div class="builder__identity">
-        <input
-          type="text"
-          class="form-input builder__name-input"
-          placeholder="Encounter name"
-          aria-label="Encounter name"
-          [value]="name()"
-          (change)="onNameInput($event)"
-        />
-        <textarea
-          class="form-input builder__description-input"
-          placeholder="Optional description or scene-setting notes"
-          aria-label="Encounter description"
-          [value]="description()"
-          (change)="onDescriptionInput($event)"
-        ></textarea>
-      </div>
-      <div class="builder__save">
-        <button type="button" class="btn btn--primary" [disabled]="saving() || !name().trim()" (click)="onSave()">
-          Save Encounter
-        </button>
-        @if (saving()) {
-          <app-saving-spinner />
-        } @else if (savedRecently()) {
-          <span class="builder__saved-note">Saved</span>
-        } @else if (saveError()) {
-          <span class="builder__save-error">Save failed — try again.</span>
+@if (loading()) {
+  <p class="builder__message">Loading encounter…</p>
+} @else if (loadError()) {
+  <div class="builder__message">
+    <app-save-problem message="Couldn't load this encounter." retryLabel="Try again to load the encounter" (retry)="load()">
+      <a class="btn btn--secondary btn--sm" [routerLink]="encountersListPath">Back to encounters</a>
+    </app-save-problem>
+  </div>
+} @else {
+  <header class="builder__bar">
+    <a class="builder__back" [routerLink]="encountersListPath"><span aria-hidden="true">‹</span> <span class="builder__back-text">Encounters</span></a>
+    <input
+      type="text"
+      class="form-input builder__name-input"
+      autocomplete="off"
+      placeholder="Name this encounter"
+      aria-label="Encounter name"
+      [maxLength]="maxNameLength"
+      [value]="draft.name()"
+      (input)="onNameInput($event)"
+    />
+    <div class="builder__state">
+      @if (saveStatus() === 'saving') {
+        <app-saving-spinner />
+      }
+      <span role="status">{{ saveMessage() }}</span>
+    </div>
+    <button #saveButton type="button" class="btn btn--primary builder__save" [attr.aria-disabled]="saving()" (click)="onSave()">Save</button>
+    @if (saves.conflict(); as conflict) {
+      <app-save-problem class="builder__problem" [message]="saves.conflictMessage()">
+        @if (conflict.newer) {
+          <button type="button" class="btn btn--secondary btn--sm" (click)="chooseVersion('newer')">Load newer version</button>
+          <button type="button" class="btn btn--secondary btn--sm" (click)="chooseVersion('this')">Keep mine</button>
         }
-      </div>
-    </header>
-
-    <section class="builder__section" aria-label="Battle Points">
-      <app-battle-point-meter
-        [instances]="roster()"
-        [partySize]="partySize()"
-        [adjustments]="adjustments()"
-        (partySizeChange)="onPartySizeChange($event)"
-        (adjustmentsChange)="onAdjustmentsChange($event)"
+      </app-save-problem>
+    } @else if (saveStatus() === 'failed') {
+      <app-save-problem
+        class="builder__problem"
+        [message]="saveFailureMessage()"
+        retryLabel="Try again to save the encounter"
+        (retry)="retrySave()"
       />
-    </section>
+    }
+  </header>
 
-    <app-collapsible-section
-      title="Roster"
-      sectionId="roster"
-      [collapsed]="sections.isCollapsed('roster')"
-      (toggled)="sections.toggle('roster')"
+  <!-- All three panes stay on the page, hidden, so that each keeps its search and its place. -->
+  <div class="builder__panes" [class.builder__panes--fight]="pane() === 'fight'">
+    <app-pane-switch class="builder__switch" [(pane)]="pane" [list]="list()" />
+    <app-bestiary
+      class="builder__list"
+      [class.builder__list--hidden]="list() !== 'adversaries'"
+      [partySize]="draft.partySize()"
+      [inFight]="draft.counts()"
+      [pointsLeftWith]="draft.pointsLeftWith()"
+      [startTier]="draft.tier()"
+      (picked)="onPicked($event)"
+      (previewed)="nextPick.set($event)"
+    />
+    <app-environment-list
+      class="builder__list"
+      [class.builder__list--hidden]="list() !== 'environments'"
+      [chosenId]="draft.environmentId()"
+      (chosen)="draft.setEnvironment($event)"
+    />
+    <app-fight-panel
+      id="encounter-fight"
+      class="builder__fight"
+      role="region"
+      aria-labelledby="this-fight"
+      [draft]="draft"
+      [nextPick]="nextPick()"
+      [lastAdded]="lastAdded()"
+      (environmentsWanted)="showEnvironments()"
     >
-      <span section-badge class="expandable-card__meta-badge">{{ roster().length }} in roster</span>
-      <app-encounter-roster
-        [instances]="roster()"
-        [justAddedId]="justAddedInstanceId()"
-        [selectedEnvironment]="selectedEnvironment()"
-        (removeInstance)="onRemoveInstance($event)"
-        (retierInstance)="onRetierInstance($event)"
-        (labelChange)="onLabelChange($event)"
-      />
-    </app-collapsible-section>
+      <app-campaign-line fight-top [draft]="draft" (retry)="loadCampaigns()" />
+      <app-start-fight fight-foot [draft]="draft" [saves]="saves" (saved)="onSaved($event)" />
+    </app-fight-panel>
+  </div>
+  <app-budget-bar class="builder__budget" [rows]="draft.rows()" [budget]="draft.budget()" [open]="pane() === 'fight'" (toggled)="toggleFight()" />
+}
 
-    <app-collapsible-section
-      title="Environment"
-      sectionId="environment"
-      [collapsed]="sections.isCollapsed('environment')"
-      (toggled)="sections.toggle('environment')"
-    >
-      <span section-badge class="expandable-card__meta-badge">{{ selectedEnvironment()?.name ?? 'None selected' }}</span>
-      <app-environment-picker [selectedEnvironmentId]="environmentId()" (environmentSelected)="onEnvironmentSelected($event)" />
-    </app-collapsible-section>
-
-    <app-collapsible-section
-      title="Add Adversaries"
-      sectionId="adversaries"
-      [collapsed]="sections.isCollapsed('adversaries')"
-      (toggled)="sections.toggle('adversaries')"
-    >
-      <app-adversary-browser (adversaryAdded)="onAddAdversary($event)" />
-    </app-collapsible-section>
-  }
-
-  <p class="sr-only" aria-live="polite">{{ addAnnouncement() }}</p>
-</div>
+@if (answerLeaving()) {
+  <app-confirm-dialog
+    title="Leave without saving?"
+    message="Your changes to this encounter will be lost."
+    confirmLabel="Leave"
+    cancelLabel="Stay"
+    surface="sheet"
+    (confirmed)="onLeavingAnswered(true)"
+    (cancelled)="onLeavingAnswered(false)"
+  />
+}

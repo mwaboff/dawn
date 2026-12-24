@@ -1,0 +1,129 @@
+:host { display: block; }
+
+/* For fingers and little room: the numbers in a column of their own, the marks in lines beside them. */
+.row {
+  --row-gap: 0;
+  position: relative;
+  display: grid;
+  grid-template-columns: 66px minmax(0, 1fr);
+  align-items: center;
+  padding: 4px 8px 4px 12px;
+}
+.row:hover { background: color-mix(in srgb, var(--color-accent) 5%, transparent); }
+.row.is-open { background: color-mix(in srgb, var(--color-accent) 10%, transparent); box-shadow: inset 3px 0 var(--color-accent); }
+
+/* What a mark can bring up beside the name has its room from the start, also "Not saved", which is the widest.
+   No row may move under the next click. */
+.row__top {
+  --status-width: 132px;
+  grid-area: 1 / 2;
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-height: 36px;
+  padding-right: var(--status-width);
+}
+.row__status,
+.row__problem { position: absolute; right: 0; }
+.row__status { display: flex; flex-direction: column; align-items: flex-end; width: var(--status-width); }
+
+.row__name {
+  min-width: 0;
+  padding: 0;
+  border: none;
+  background: none;
+  font-family: var(--font-display);
+  font-size: .9375rem;
+  font-weight: 600;
+  line-height: 1.2;
+  text-align: left;
+  overflow-wrap: anywhere;
+  color: var(--color-parchment);
+  cursor: pointer;
+}
+/* All of the row opens the stat block, but for the marks, which lie above this. */
+.row__name::after { content: ''; position: absolute; inset: 0; }
+.row__name:focus-visible { outline: none; }
+.row__name:focus-visible::after { outline: 2px solid var(--color-focus-ring); outline-offset: -2px; }
+
+.row__difficulty { grid-area: 1 / 1; }
+.row__thresholds { grid-area: 2 / 1; }
+.row__difficulty,
+.row__thresholds { font-size: .9375rem; font-weight: 600; font-variant-numeric: lining-nums; white-space: nowrap; }
+.row__label { font-size: .8125rem; font-weight: 400; color: var(--color-parchment-a70); }
+
+.row__hp,
+.row__stress { position: relative; z-index: 1; justify-self: start; }
+.row__hp { --mark-size: 27px; --mark-gap: 13px; --mark-line-gap: 13px; grid-area: 2 / 2; padding: 6px; }
+.row__stress-label { grid-area: 3 / 1; }
+.row__stress { --mark-size: 22px; --mark-gap: 18px; --mark-line-gap: 18px; grid-area: 3 / 2; padding: 9px; }
+/* Under the thresholds, clear of what stands beside the name. */
+.row__left { grid-area: 3 / 1; font-size: .875rem; }
+
+.row__state { font-size: .8125rem; line-height: 17px; text-align: right; color: var(--color-parchment); }
+.row__state.is-acted { color: var(--color-accent-bright); }
+.row__condition { max-width: 100%; padding: 0 6px; border: 1px solid var(--color-parchment-a50); border-radius: 9px; font-size: .75rem; line-height: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.row.is-defeated :is(.row__name, .row__difficulty, .row__thresholds) { color: var(--color-parchment-a65); }
+.row.is-defeated .row__name { text-decoration: line-through; text-decoration-thickness: 1px; }
+.row.is-defeated :is(.row__hp, .row__stress) { opacity: .55; }
+
+/* The message over its button, so that the name stays readable beside them. */
+.row__problem {
+  --control-min-h: 1.75rem;
+  --space-2: 0;
+  --text-sm: .8125rem;
+  z-index: 1;
+  flex-direction: column;
+  flex-wrap: nowrap;
+  align-items: flex-end;
+  gap: 0;
+  padding: 0;
+  border: none;
+  white-space: nowrap;
+}
+
+@media (min-width: 1100px) and (pointer: fine) {
+  .row__hp { --mark-size: 18px; --mark-gap: 7px; --mark-line-gap: 12px; padding: 6px 3.5px; }
+  .row__stress { --mark-size: 15px; --mark-gap: 10px; --mark-line-gap: 15px; padding: 7.5px 5px; }
+  .row__top { --status-width: 110px; }
+  .row__condition { font-size: .8125rem; line-height: 18px; }
+  .row__problem { --control-min-h: 1.5rem; --text-sm: inherit; flex-direction: row; align-items: center; gap: .5rem; padding-left: .5rem; }
+
+  /* The columns have heads there. */
+  @container run-view (min-width: 520px) {
+    .row__label { display: none; }
+    .row__left { padding-left: 5px; }
+  }
+
+  /* Under the name, one line of numbers and marks. */
+  @container run-view (min-width: 720px) {
+    .row { grid-template-columns: 32px 82px minmax(0, 1fr) 126px; column-gap: 6px; padding: 6px 10px 6px 14px; }
+    .row__top { --status-width: 190px; grid-area: 1 / 1 / 2 / -1; min-height: 24px; }
+    .row__status { flex-direction: row; justify-content: flex-end; align-items: center; gap: 8px; }
+    .row__difficulty { grid-area: 2 / 1; font-size: 1.0625rem; }
+    .row__thresholds { grid-area: 2 / 2; font-size: 1.0625rem; }
+    .row__hp { grid-area: 2 / 3; }
+    .row__stress { grid-area: 2 / 4; }
+    .row__left { grid-area: 2 / 4; }
+  }
+
+  /* The stat block lies under the roster here. A row is one line, so that both fit. */
+  @container run-view (min-width: 520px) and (max-width: 719.98px) {
+    .row { grid-template-columns: minmax(0, 1fr) 24px 72px 138px 88px; column-gap: 6px; align-items: start; padding: 2px 4px 0 14px; line-height: 25px; }
+    /* Below the name is always room for one of these. */
+    .row__top { grid-area: 1 / 1; min-height: 0; padding: 3px 0 19px; }
+    .row__status,
+    .row__problem { right: auto; bottom: 0; left: 0; width: auto; height: 19px; }
+    .row__status { flex-direction: row; align-items: center; gap: 6px; }
+    /* Solid, because the longest one reaches over the Difficulty. */
+    .row__problem { --control-min-h: 19px; --space-3: 4px; --text-sm: .8125rem; gap: 4px; padding: 0; }
+    .row__condition { line-height: 15px; }
+    .row__name { font-size: .875rem; line-height: 1.2; }
+    .row__difficulty { grid-area: 1 / 2; }
+    .row__thresholds { grid-area: 1 / 3; font-size: .875rem; }
+    .row__hp { --mark-size: 17px; --mark-gap: 6px; --mark-line-gap: 8px; grid-area: 1 / 4; padding: 4px 3px; }
+    .row__stress { --mark-gap: 7px; --mark-line-gap: 9px; grid-area: 1 / 5; padding: 4.5px 3.5px; }
+    .row__left { grid-area: 1 / 5; }
+  }
+}

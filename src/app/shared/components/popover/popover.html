@@ -1,0 +1,24 @@
+<!-- Not in the browser's top layer, where it would cover the app's own dialogs. -->
+<ng-template
+  cdkConnectedOverlay
+  [cdkConnectedOverlayOpen]="true"
+  [cdkConnectedOverlayOrigin]="origin()"
+  [cdkConnectedOverlayPositions]="positions"
+  [cdkConnectedOverlayViewportMargin]="8"
+  [cdkConnectedOverlayMinHeight]="200"
+  [cdkConnectedOverlayMinWidth]="360"
+  [cdkConnectedOverlayFlexibleDimensions]="true"
+  [cdkConnectedOverlayGrowAfterOpen]="true"
+  [cdkConnectedOverlayPush]="true"
+  [cdkConnectedOverlayUsePopover]="null"
+  [cdkConnectedOverlayDisableClose]="true"
+  (overlayOutsideClick)="onOutsideClick($event)"
+>
+  <div class="popover__shade" aria-hidden="true" (click)="onShadeClick()"></div>
+  <div #panel class="popover" [class.popover--wide]="wide()" [class.popover--tall]="tall()" role="dialog" tabindex="-1" cdkTrapFocus [attr.aria-labelledby]="titleId">
+    <h2 class="popover__title" [id]="titleId" [attr.tabindex]="startAtTitle() ? -1 : null" [attr.cdkFocusInitial]="startAtTitle() ? '' : null">{{ title() }}</h2>
+    <div #body class="popover__body" (scroll)="scrollPlace = body.scrollTop"><ng-content /></div>
+    <!-- After the content, so that the first thing the focus reaches is what the window is for. -->
+    <button type="button" class="popover__close" aria-label="Close" (click)="closed.emit()">&#10005;</button>
+  </div>
+</ng-template>

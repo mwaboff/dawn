@@ -1,15 +1,18 @@
+import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 
 import { CampaignResponse } from '../../../../../shared/models/campaign-api.model';
 import { DomainCardResponse } from '../../../../../shared/models/domain-card-api.model';
 import { FeatureActionResponse } from '../../../../../shared/models/feature-action-api.model';
-import { action, modify, saved, studyChoice } from '../../../../character-sheet-beta/utils/actions/testing/action-fixtures';
+import { action, modify, saved } from '../../../../character-sheet-beta/utils/actions/testing/action-fixtures';
 import { CharacterSheetResponse } from '../../../../create-character/models/character-sheet-api.model';
+import { CampaignLive } from '../../campaign-live.service';
 import { GmScreenContext } from '../../gm-screen-context.service';
-import { SheetViewerPanel } from './sheet-viewer-panel';
+import { PartySheets } from '../../party-sheets.service';
+import { PressedCharacter, SheetViewerPanel } from './sheet-viewer-panel';
 
 const BASE_URL = 'http://localhost:8080/api/dh/character-sheets';
 const BRENNA_URL = `${BASE_URL}/42`;
@@ -85,8 +88,25 @@ describe('SheetViewerPanel', () => {
   let fixture: ComponentFixture<SheetViewerPanel>;
   let component: SheetViewerPanel;
   let httpMock: HttpTestingController;
+  let party: PartySheets;
+  const connection = signal<'live' | 'failing'>('live');
 
-  /** Answers the roster's initial fan-out so each test starts from loaded vitals. */
+  const cards = () => Array.from<HTMLElement>(fixture.nativeElement.querySelectorAll('app-party-card'));
+  const textOf = (card: HTMLElement) => card.textContent!.replace(/\s+/g, ' ').trim();
+  /** Evasion, thresholds, armor, then HP, Stress and Hope, as they stand on the card. */
+  const values = (card: HTMLElement) => Array.from(card.querySelectorAll('.card__cell b'), value => value.textContent!.trim());
+  const hpAndStress = (card: HTMLElement) => values(card).slice(3, 5);
+  const note = (card: HTMLElement) => card.querySelector('.card__note')!.textContent;
+
+  /** Loads every sheet again, with these changes to Brenna's. */
+  function reload(brenna: Partial<CharacterSheetResponse> = {}): void {
+    party.loadAll().subscribe();
+    httpMock.expectOne(r => r.url === BRENNA_URL).flush({ ...sheet(), ...brenna });
+    httpMock.expectOne(r => r.url === MARROW_URL).flush(sheet(43, 'Old Marrow'));
+    fixture.detectChanges();
+  }
+
+  /** Answers the first load, so each test starts from loaded vitals. */
   const flushAll = () => {
     httpMock.expectOne(r => r.url === BRENNA_URL).flush(sheet());
     httpMock.expectOne(r => r.url === MARROW_URL).flush(sheet(43, 'Old Marrow'));
@@ -94,11 +114,17 @@ describe('SheetViewerPanel', () => {
   };
 
   beforeEach(() => {
+    connection.set('live');
     TestBed.configureTestingModule({
       imports: [SheetViewerPanel],
-      providers: [provideHttpClient(), provideHttpClientTesting(), GmScreenContext],
+      providers: [
+        provideHttpClient(), provideHttpClientTesting(), GmScreenContext, PartySheets,
+        { provide: CampaignLive, useValue: { connection, lastChecked: () => Date.now() - 3_500 } },
+      ],
     });
     TestBed.inject(GmScreenContext).setCampaign(campaign());
+    party = TestBed.inject(PartySheets);
+    party.loadChanged();
     httpMock = TestBed.inject(HttpTestingController);
     fixture = TestBed.createComponent(SheetViewerPanel);
     component = fixture.componentInstance;
@@ -115,112 +141,149 @@ describe('SheetViewerPanel', () => {
     expect(component.groups()[0].members.map(m => m.name)).toEqual(['Brenna']);
   });
 
-  it('GETs every campaign character up front with the full expand set', () => {
-    const requests = httpMock.match(r => r.url.startsWith(BASE_URL));
-    expect(requests.map(r => r.request.url).sort()).toEqual([BRENNA_URL, MARROW_URL]);
-    const expand = requests[0].request.params.get('expand')?.split(',');
-    expect(expand).toEqual(expect.arrayContaining(['inventoryWeapons', 'actions', 'associatedDomain']));
-    requests[0].flush(sheet());
-    requests[1].flush(sheet(43, 'Old Marrow'));
-  });
-
-  it('shows each member with vitals on the roster row', () => {
+  it('shows what is left, and what it takes to hit them, on each card', () => {
     flushAll();
-    const text: string = fixture.nativeElement.textContent;
-    expect(text).toContain('Brenna');
-    expect(text).toContain('Old Marrow');
-    // Evasion, HP marked and Stress read straight off the row -- no expansion needed.
-    expect(text).toContain('11');
-    expect(text).toContain('2/7');
-    expect(text).toContain('1/6');
+    const [brenna] = cards();
+
+    expect(values(brenna)).toEqual(['11', '3 / 6', '0 left', '5 left', '5 left', '4']);
+    expect(textOf(brenna)).toContain('HP 5 left');
+    expect(textOf(brenna)).toContain('2 of 7 HP marked');
+    expect(brenna.classList).not.toContain('is-danger');
   });
 
-  describe('card bonuses', () => {
+  it('draws the marks, with Hope held as filled slots', () => {
+    flushAll();
+    const [brenna] = cards();
+    const count = (selector: string) => brenna.querySelectorAll(selector).length;
+
+    expect([count('.resource-box--hope.resource-box--marked'), count('.resource-box--hope')]).toEqual([4, 6]);
+    expect(count('.resource-box--stress.resource-box--round')).toBe(6);
+    expect(count('.resource-box--round:not(.resource-box--stress)')).toBe(7);
+  });
+
+  it('draws a companion’s Hope slot, and reads Hope out with its maximum', () => {
+    httpMock.expectOne(r => r.url === BRENNA_URL).flush({ ...sheet(), hopeMarked: 7, companionGrantedHopeSlots: 1 });
+    httpMock.expectOne(r => r.url === MARROW_URL).flush(sheet(43, 'Old Marrow'));
+    fixture.detectChanges();
+    const [brenna, marrow] = cards();
+
+    expect(brenna.querySelectorAll('.resource-box--hope.resource-box--marked')).toHaveLength(7);
+    expect(brenna.querySelectorAll('.resource-box--hope')).toHaveLength(7);
+    expect(textOf(brenna)).toContain('Hope 7 of 7');
+    expect(textOf(marrow)).toContain('Hope 4 of 6');
+  });
+
+  it('counts effects that are on and bonuses that depend on the loadout', () => {
     const add = (target: string, value: number) => modify({ target, operation: 'ADD', value });
     const card = (id: number, only: FeatureActionResponse) => ({
       id, name: `Card ${id}`, associatedDomain: { name: 'Ember' }, features: [{ id, description: 'Invented.', actions: [only] }],
     }) as unknown as DomainCardResponse;
-
-    function flushBrennaWith(extra: Partial<CharacterSheetResponse>): void {
-      httpMock.expectOne(r => r.url === BRENNA_URL).flush({ ...sheet(), ...extra });
-      httpMock.expectOne(r => r.url === MARROW_URL).flush(sheet(43, 'Old Marrow'));
-      fixture.detectChanges();
-    }
-
-    it('counts effects that are on and bonuses that depend on the loadout', () => {
-      const effect = action([add('EVASION', 2), add('STRESS_MAX', 1)], { actionType: 'TOGGLE' });
-      const oath = action([add('SEVERE_DAMAGE_THRESHOLD', 4)], {
-        id: 42, actionType: 'PASSIVE', synergyGate: { domainId: 1, domain: 'Ember', minCount: 2 },
-      });
-      flushBrennaWith({
-        domainCards: [card(7, effect), card(8, oath)],
-        equippedDomainCardIds: [7, 8],
-        featureActionStates: [saved({ active: true })],
-      });
-
-      const vitals = Array.from<HTMLElement>(fixture.nativeElement.querySelector('.stat-row__vitals').querySelectorAll('b'));
-      expect(vitals.map(({ textContent }) => textContent)).toEqual(['13', '2/7', '1/7', '4/6', '3/10']);
+    const effect = action([add('EVASION', 2), add('STRESS_MAX', 1)], { actionType: 'TOGGLE' });
+    const oath = action([add('SEVERE_DAMAGE_THRESHOLD', 4)], {
+      id: 42, actionType: 'PASSIVE', synergyGate: { domainId: 1, domain: 'Ember', minCount: 2 },
     });
-
-    it('raises the Experience chosen on a card, and lists Experiences in the sheet’s order', () => {
-      flushBrennaWith({
-        experiences: [{ id: 12, description: 'Night Watch', modifier: 3 }, { id: 11, description: 'Sailor', modifier: 2 }],
-        domainCards: [card(7, studyChoice)],
-        vaultDomainCardIds: [7],
-        featureActionStates: [saved({ chosenOptions: ['deep'], experienceIds: [12] })],
-      } as unknown as Partial<CharacterSheetResponse>);
-
-      const experiences = fixture.nativeElement.querySelector('#party-detail-42 .gm-panel__list').textContent;
-      expect(experiences).toMatch(/Sailor \(\+2\).*Night Watch \(\+6\)/);
+    httpMock.expectOne(r => r.url === BRENNA_URL).flush({
+      ...sheet(),
+      domainCards: [card(7, effect), card(8, oath)],
+      equippedDomainCardIds: [7, 8],
+      featureActionStates: [saved({ active: true })],
     });
-  });
-
-  it('keeps the detail block collapsed until a row is opened', () => {
-    flushAll();
-    const detail = fixture.nativeElement.querySelector('#party-detail-42') as HTMLElement;
-    expect(detail.hidden).toBe(true);
-
-    fixture.nativeElement.querySelector('.stat-row__toggle').click();
-    fixture.detectChanges();
-    expect(detail.hidden).toBe(false);
-    expect(component.isExpanded(42)).toBe(true);
-  });
-
-  it('opens one row at a time', () => {
-    flushAll();
-    component.toggle(42);
-    component.toggle(43);
-    expect(component.isExpanded(42)).toBe(false);
-    expect(component.isExpanded(43)).toBe(true);
-  });
-
-  it('does not refetch a sheet it already holds', () => {
-    flushAll();
-    fixture.detectChanges();
-    httpMock.expectNone(() => true);
-  });
-
-  it('refetches every sheet when refresh is pressed', () => {
-    flushAll();
-    component.refresh();
-    httpMock.expectOne(r => r.url === BRENNA_URL).flush(sheet());
-    httpMock.expectOne(r => r.url === MARROW_URL).flush(sheet(43, 'Old Marrow'));
-  });
-
-  it('marks only the failed member unavailable and leaves the rest usable', () => {
-    httpMock
-      .expectOne(r => r.url === BRENNA_URL)
-      .flush('boom', { status: 500, statusText: 'Server Error' });
     httpMock.expectOne(r => r.url === MARROW_URL).flush(sheet(43, 'Old Marrow'));
     fixture.detectChanges();
 
-    expect(component.hasFailed(42)).toBe(true);
-    expect(component.hasFailed(43)).toBe(false);
-    expect(component.sheetFor(43)?.name).toBe('Old Marrow');
-    expect(fixture.nativeElement.textContent).toContain('Vitals unavailable');
+    const [brenna] = cards();
+    expect(hpAndStress(brenna)).toEqual(['5 left', '6 left']);
+    expect(values(brenna).slice(0, 2)).toEqual(['13', '3 / 10']);
   });
 
-  it('shows an unavailable marker, not a fabricated 0, for a restricted equipped armor\'s thresholds', () => {
+  it('marks the last HP and full Stress in words and on the card', () => {
+    httpMock.expectOne(r => r.url === BRENNA_URL).flush({ ...sheet(), hitPointMarked: 6 });
+    httpMock.expectOne(r => r.url === MARROW_URL).flush({ ...sheet(43, 'Old Marrow'), stressMarked: 6 });
+    fixture.detectChanges();
+    const [brenna, marrow] = cards();
+
+    expect(hpAndStress(brenna)).toEqual(['Last HP', '5 left']);
+    expect(hpAndStress(marrow)).toEqual(['5 left', 'Vulnerable']);
+    expect(textOf(brenna)).not.toContain('HP Last HP');
+    expect(textOf(marrow)).not.toContain('Stress Vulnerable');
+    expect(cards().every(card => card.classList.contains('is-danger'))).toBe(true);
+  });
+
+  it('offers nothing to press but the name, and sends it on', () => {
+    flushAll();
+    const [brenna] = cards();
+    const pressed: PressedCharacter[] = [];
+    component.pressed.subscribe(character => pressed.push(character));
+    const name = brenna.querySelector<HTMLButtonElement>('.card__name')!;
+
+    name.click();
+
+    expect(Array.from(brenna.querySelectorAll('button:not(:disabled)'))).toEqual([name]);
+    expect(pressed).toEqual([{ id: 42, origin: name }]);
+    fixture.componentRef.setInput('openId', 42);
+    fixture.detectChanges();
+    expect(name.getAttribute('aria-expanded')).toBe('true');
+  });
+
+  it('says what changed, and leaves the cards and the focus where they are', () => {
+    flushAll();
+    document.body.append(fixture.nativeElement);
+    const [brenna, marrow] = cards();
+    const name = brenna.querySelector<HTMLButtonElement>('.card__name')!;
+    name.focus();
+    const hpLeft = brenna.querySelectorAll<HTMLElement>('.card__cell b')[3];
+    const flash = (hpLeft.animate = vi.fn());
+    expect(note(brenna)).toBe('');
+
+    reload({ hitPointMarked: 5 });
+
+    expect(note(brenna)).toBe('HP 2 left, was 5');
+    expect(note(marrow)).toBe('');
+    expect(flash).toHaveBeenCalledOnce();
+    expect(cards()[0]).toBe(brenna);
+    expect(document.activeElement).toBe(name);
+    fixture.nativeElement.remove();
+  });
+
+  it('keeps the old numbers when a refresh fails, and says how old they are until one works', () => {
+    flushAll();
+    party.loadAll().subscribe();
+    httpMock.expectOne(r => r.url === BRENNA_URL).flush('boom', { status: 500, statusText: 'Server Error' });
+    httpMock.expectOne(r => r.url === MARROW_URL).flush(sheet(43, 'Old Marrow'));
+    fixture.detectChanges();
+    const [brenna, marrow] = cards();
+
+    expect(hpAndStress(brenna)).toEqual(['5 left', '5 left']);
+    expect(note(brenna)).toMatch(/^Couldn't refresh, \d+ s old$/);
+    expect(brenna.classList).toContain('is-old');
+    expect(note(marrow)).toBe('');
+
+    reload();
+    expect(note(brenna)).toBe('');
+    expect(brenna.classList).not.toContain('is-old');
+  });
+
+  it('says that every card is old while the campaign cannot be checked', () => {
+    flushAll();
+
+    connection.set('failing');
+    fixture.detectChanges();
+
+    expect(cards().map(note)).toEqual(['Not updating, 3 s old', 'Not updating, 3 s old']);
+  });
+
+  it('says which sheet has never loaded and leaves the rest usable', () => {
+    httpMock.expectOne(r => r.url === BRENNA_URL).flush('boom', { status: 500, statusText: 'Server Error' });
+    httpMock.expectOne(r => r.url === MARROW_URL).flush(sheet(43, 'Old Marrow'));
+    fixture.detectChanges();
+    const [brenna, marrow] = cards();
+
+    expect(textOf(brenna)).toContain("Couldn't load this sheet. Trying again.");
+    expect(note(brenna)).toBe('');
+    expect(hpAndStress(marrow)).toEqual(['5 left', '5 left']);
+  });
+
+  it('shows thresholds as unknown, not a made-up 0, for a restricted equipped armor', () => {
     httpMock.expectOne(r => r.url === BRENNA_URL).flush({
       ...sheet(),
       inventoryArmors: [{
@@ -231,10 +294,7 @@ describe('SheetViewerPanel', () => {
     httpMock.expectOne(r => r.url === MARROW_URL).flush(sheet(43, 'Old Marrow'));
     fixture.detectChanges();
 
-    const rows = Array.from(fixture.nativeElement.querySelectorAll('.stat-row__vital')) as HTMLElement[];
-    const majSevRow = rows.find(r => r.textContent?.includes('Maj / Sev'));
-    expect(majSevRow?.querySelector('b')?.textContent?.trim()).toBe('—/—');
-    expect(majSevRow?.querySelector('b')?.getAttribute('aria-label')).toContain('unavailable');
+    expect(values(cards()[0])[1]).toBe('unknown');
   });
 
   it('tells the GM when the campaign has no characters', () => {

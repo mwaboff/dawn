@@ -1,0 +1,11 @@
+/* What a stat block can do: pay for a feature, or roll. */
+.run-button { --button: var(--color-accent); min-height: 32px; padding: 0 10px; border: 1px solid color-mix(in srgb, var(--button) 55%, transparent); border-radius: 4px; background: none; font-family: inherit; font-size: .875rem; font-weight: 600; white-space: nowrap; color: var(--color-parchment); cursor: pointer; }
+.run-button:hover:not([aria-disabled='true']) { border-color: var(--button); background: color-mix(in srgb, var(--button) 18%, transparent); }
+.run-button[aria-disabled='true'] { border-style: dashed; opacity: .75; cursor: default; }
+
+/* Two texts of which one shows. It is as wide as the longer one from the start, so that nothing beside it moves. */
+.run-button--either { display: inline-grid; align-items: center; }
+.run-button--either > span { grid-area: 1 / 1; }
+.run-button--either > .is-out { visibility: hidden; }
+
+@media (max-width: 1099px), (pointer: coarse) { .run-button { min-height: 44px; } }

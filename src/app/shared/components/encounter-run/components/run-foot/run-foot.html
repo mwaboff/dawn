@@ -1,0 +1,32 @@
+@let underway = fight().underway();
+
+@if (fight().unconfirmed(); as change) {
+  <app-save-problem
+    [message]="unconfirmedText[change]"
+    retryLabel="Try again to load this fight"
+    (retry)="fight().load()"
+  />
+}
+@if (error(); as message) {
+  <app-save-problem [message]="message">
+    @if (otherFight(); as other) {
+      <button type="button" class="btn btn--secondary btn--sm" (click)="otherFightOpened.emit(other)">Open that fight</button>
+    }
+  </app-save-problem>
+}
+<div class="foot__actions">
+  @if (hasEnded()) {
+    <p class="foot__ended">This fight has ended. Its marks are kept.</p>
+    <button #action type="button" class="btn btn--primary btn--sm foot__action no-print" [disabled]="underway !== null" (click)="onReopen()">
+      {{ underway === 'reopening' ? 'Reopening…' : 'Reopen' }}
+    </button>
+  } @else {
+    <button #add type="button" class="btn btn--secondary btn--sm foot__action no-print" aria-haspopup="dialog" [attr.aria-expanded]="isAdding()" [disabled]="underway !== null" (click)="addPressed.emit(add)">
+      Add adversary
+    </button>
+    <button #action type="button" class="btn btn--secondary btn--sm foot__action foot__end no-print" [disabled]="underway !== null" (click)="onEnd()">
+      {{ underway === 'ending' ? 'Ending…' : 'End fight' }}
+    </button>
+  }
+</div>
+<p class="sr-only" aria-live="polite">{{ announcement() }}</p>

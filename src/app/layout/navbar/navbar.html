@@ -1,12 +1,28 @@
-<nav class="nav" [class.scrolled]="isScrolled()">
+<nav class="nav" [inert]="signOut.isUnderway()" [class.scrolled]="isScrolled()">
   <div class="nav-container">
-    <a href="/" class="nav-logo" aria-label="Oh Sheet Home">
+    <a routerLink="/" class="nav-logo" aria-label="Oh Sheet Home">
       Oh Sheet
     </a>
     <div class="nav-links">
       @if (authService.isLoggedIn()) {
         <a routerLink="/reference" class="nav-link">Reference</a>
-        <a routerLink="/gm-screen" class="nav-link">GM Screen</a>
+        <div class="nav-gm">
+          <button
+            #gmBtn
+            type="button"
+            class="nav-link nav-link-btn"
+            (click)="gmScreen.toggle()"
+            [attr.aria-expanded]="gmScreen.isOpen() || null"
+            [attr.aria-busy]="gmScreen.loading()">
+            GM Screen
+          </button>
+          @if (gmScreen.isOpen()) {
+            <div class="nav-dropdown nav-gm-dropdown">
+              <ng-container *ngTemplateOutlet="gmChoices; context: { itemClass: 'nav-dropdown-item' }" />
+            </div>
+          }
+        </div>
+        <a [routerLink]="encountersPath" class="nav-link">Encounters</a>
         @if (authService.isAdmin()) {
           <a routerLink="/admin" class="nav-link">Admin</a>
         }
@@ -91,7 +107,22 @@
     <div id="nav-mobile-menu" class="nav-mobile-menu">
       @if (authService.isLoggedIn()) {
         <a routerLink="/reference" class="nav-mobile-item" (click)="closeMobileMenu()">Reference</a>
-        <a routerLink="/gm-screen" class="nav-mobile-item" (click)="closeMobileMenu()">GM Screen</a>
+        <div class="nav-gm">
+          <button
+            type="button"
+            class="nav-mobile-item"
+            (click)="gmScreen.toggle()"
+            [attr.aria-expanded]="gmScreen.isOpen() || null"
+            [attr.aria-busy]="gmScreen.loading()">
+            GM Screen
+          </button>
+          @if (gmScreen.isOpen()) {
+            <div class="nav-mobile-sublist">
+              <ng-container *ngTemplateOutlet="gmChoices; context: { itemClass: 'nav-mobile-item' }" />
+            </div>
+          }
+        </div>
+        <a [routerLink]="encountersPath" class="nav-mobile-item" (click)="closeMobileMenu()">Encounters</a>
         @if (authService.isAdmin()) {
           <a routerLink="/admin" class="nav-mobile-item" (click)="closeMobileMenu()">Admin</a>
         }
@@ -111,3 +142,31 @@
     </div>
   }
 </nav>
+
+<!-- Beside the bar, not in it: the bar's blur would keep the dialog inside it. -->
+@if (signOut.question(); as question) {
+  <app-confirm-dialog
+    [title]="question.title"
+    [message]="question.message"
+    [confirmLabel]="question.confirmLabel"
+    cancelLabel="Stay"
+    surface="sheet"
+    (confirmed)="signOut.answer(true)"
+    (cancelled)="signOut.answer(false)"
+  />
+} @else if (signOut.isUnderway()) {
+  <p class="nav-signing-out" role="status">Saving and signing out…</p>
+}
+
+<ng-template #gmChoices let-itemClass="itemClass">
+  @if (gmScreen.failed()) {
+    <p class="nav-gm-note" role="alert">Your campaigns didn't load.</p>
+    <button type="button" [class]="itemClass + ' nav-gm-retry'" (click)="retryGmScreen($event)">Try again</button>
+    <a routerLink="/gm-screen" [class]="itemClass">Rules reference</a>
+  }
+  @for (campaign of gmScreen.campaigns(); track campaign.id) {
+    <a [routerLink]="['/campaign', campaign.id, 'gm-screen']" [class]="itemClass + ' nav-campaign'">
+      {{ campaign.name }}
+    </a>
+  }
+</ng-template>

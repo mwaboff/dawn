@@ -1,0 +1,12 @@
+@if (card().features; as features) {
+  <app-stat-block-features [features]="features" [beside]="beside()" />
+}
+@if (impulses(); as impulses) {
+  <p class="details__text">Impulses: {{ impulses }}</p>
+}
+@if (potentialAdversaries(); as potentialAdversaries) {
+  <p class="details__text">Potential adversaries: {{ potentialAdversaries }}</p>
+}
+@if (card().description; as description) {
+  <p class="details__text details__text--printed">{{ description }}</p>
+}

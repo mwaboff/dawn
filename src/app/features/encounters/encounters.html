@@ -2,25 +2,28 @@
 
   <header class="page-header">
     <div class="page-header__identity">
-      <span class="page-header__eyebrow">Battle Ready</span>
       <h1 class="page-header__title">Encounters</h1>
     </div>
     <div class="page-header__actions">
-      <a [routerLink]="newEncounterPath" class="encounters-create-btn">+ New Encounter</a>
+      <a [routerLink]="newEncounterPath" class="encounters-create-btn">New encounter</a>
     </div>
   </header>
+
+  @if (starts.problem()) {
+    <app-save-problem class="encounters-start-problem" [message]="starts.problem()" />
+  }
 
   @if (deleteError()) {
     <p class="encounters-delete-error" role="alert">Couldn't delete this encounter — try again.</p>
   }
 
   @if (discardError()) {
-    <p class="encounters-delete-error" role="alert">Couldn't discard this run — try again.</p>
+    <p class="encounters-delete-error" role="alert">Couldn't delete this fight — try again.</p>
   }
 
-  @if (!activeRunsLoading() && activeRunEntries().length > 0) {
+  @if (activeRunEntries().length > 0) {
     <section class="active-runs" aria-labelledby="active-runs-heading">
-      <span id="active-runs-heading" class="active-runs-eyebrow">In Progress</span>
+      <span id="active-runs-heading" class="active-runs-eyebrow">In progress</span>
       <ol class="active-runs-list">
         @for (entry of activeRunEntries(); track entry.run.id) {
           <li class="active-runs-entry">
@@ -28,20 +31,23 @@
               <span class="active-runs-pulse" aria-hidden="true"></span>
               <div class="active-runs-text">
                 <span class="active-runs-name">{{ entry.encounterName }}</span>
-                <span class="active-runs-meta">
-                  {{ entry.run.adversaries.length }} adversar{{ entry.run.adversaries.length === 1 ? 'y' : 'ies' }} in the field
-                </span>
+                <span class="active-runs-meta">{{ standingOf(entry.run) }}</span>
               </div>
             </div>
             <div class="active-runs-actions">
-              <button type="button" class="btn btn--primary btn--sm" (click)="onResume(entry.run)">Resume</button>
+              <button
+                type="button"
+                class="btn btn--primary btn--sm"
+                [attr.aria-label]="'Open fight: ' + entry.encounterName"
+                (click)="onOpen(entry.run)"
+              >Open fight</button>
               <button
                 type="button"
                 class="btn btn--danger-ghost btn--sm"
                 [disabled]="discardingId() === entry.run.id"
-                [attr.aria-label]="'Discard the in-progress run of ' + entry.encounterName"
+                [attr.aria-label]="'Delete fight: ' + entry.encounterName"
                 (click)="onDiscardRequest(entry.run.id)"
-              >{{ discardingId() === entry.run.id ? 'Discarding…' : 'Discard Run' }}</button>
+              >{{ discardingId() === entry.run.id ? 'Deleting…' : 'Delete fight' }}</button>
             </div>
           </li>
         }
@@ -63,34 +69,37 @@
     } @else if (encounters().length === 0) {
       <div class="roster-empty">
         <p class="roster-empty-text">No encounters yet — build your first fight.</p>
-        <button type="button" class="roster-create-btn" (click)="onCreate()">Create Your First Encounter</button>
+        <button type="button" class="roster-create-btn" (click)="onCreate()">New encounter</button>
       </div>
     } @else {
       <ol class="roster-list">
         @for (encounter of encounters(); track encounter.id) {
+          @let fight = fightOf(encounter);
           <li class="roster-entry">
             <div class="roster-info">
               <div class="roster-name-row">
                 <a
-                  [routerLink]="runPath(encounter.id)"
+                  [routerLink]="editPath(encounter.id)"
                   class="roster-character-name roster-entry-link"
-                  [attr.aria-label]="'Run ' + encounter.name"
+                  [attr.aria-label]="'Open ' + encounter.name"
                 >{{ encounter.name }}</a>
               </div>
               <p class="roster-class">
-                {{ getTierRangeLabel(encounter) }}
-                <span class="roster-class-sep" aria-hidden="true"> · </span>
-                <span [class.encounters-points--over]="isOverBudget(encounter)">
-                  {{ encounter.spentBattlePoints }}/{{ encounter.suggestedBattlePoints }} pts
-                </span>
+                @if (encounter.adversaries.length === 0) {
+                  {{ getTierRangeLabel(encounter) }}
+                } @else {
+                  <span [class.encounters-points--over]="isOverBudget(encounter)">{{ pointsOf(encounter) }}</span>, {{ getTierRangeLabel(encounter) | lowercase }}
+                }
               </p>
             </div>
             <button
               type="button"
-              class="encounters-edit-btn"
-              [attr.aria-label]="'Edit ' + encounter.name"
-              (click)="onEdit(encounter.id)"
-            >Edit</button>
+              class="encounters-start-btn"
+              [disabled]="!fight.run && encounter.adversaries.length === 0"
+              [attr.aria-disabled]="starts.startingId() !== null"
+              [attr.aria-label]="fight.label + ': ' + encounter.name"
+              (click)="starts.press(encounter, fight)"
+            >{{ starts.startingId() === encounter.id ? 'Starting…' : fight.label }}</button>
             <button
               type="button"
               class="encounters-copy-btn"
@@ -116,8 +125,8 @@
 
   @if (confirmingDeleteId() !== null) {
     <app-confirm-dialog
-      title="Delete Encounter"
-      message="Removes this encounter from your list. If a fight is in progress, its live HP, Stress, tokens, and notes are deleted with it — that data cannot be recovered."
+      title="Delete encounter"
+      message="This takes the encounter off your list. A fight in progress is deleted with it, with its HP, Stress, tokens, conditions and notes. The fight can't be brought back."
       confirmLabel="Delete"
       cancelLabel="Cancel"
       [processing]="deletingId() !== null"
@@ -128,9 +137,9 @@
 
   @if (pendingDiscardId() !== null) {
     <app-confirm-dialog
-      title="Discard Run"
-      message="This will permanently end this fight and delete its progress. The saved encounter itself is not affected. This action cannot be undone."
-      confirmLabel="Discard Run"
+      title="Delete fight"
+      message="This deletes the fight with its HP, Stress, tokens, conditions and notes. It can't be brought back. In a campaign, the other GMs lose it too. The saved encounter stays. To keep the marks, open the fight and end it instead."
+      confirmLabel="Delete fight"
       cancelLabel="Cancel"
       [processing]="discardingId() !== null"
       (confirmed)="onDiscardConfirm()"
