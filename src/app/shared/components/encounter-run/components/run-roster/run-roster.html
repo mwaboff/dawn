@@ -8,7 +8,7 @@
 
 <ul class="roster__rows">
   @if (environment) {
-    <li class="roster__environment" [class.is-open]="fight().openId() === 'environment'">
+    <li class="roster__environment" [class.is-open]="fight().openId() === 'environment'" [class.is-kept]="fight().keptId() === 'environment'">
       <button type="button" class="roster__environment-name" [attr.aria-current]="fight().openId() === 'environment' || null" (click)="opened.emit('environment')">
         {{ environment.name }}
       </button>
@@ -20,6 +20,7 @@
       <app-run-roster-row
         [entry]="entry"
         [isOpen]="fight().openId() === entry.id"
+        [isKept]="fight().keptId() === entry.id"
         [readonly]="fight().isReadonly()"
         [notSaved]="fight().notSaved(entry)"
         (opened)="opened.emit(entry.id)"

@@ -91,3 +91,7 @@
     .roster__columns > :first-child { grid-column: 1; }
   }
 }
+
+@container run-view (min-width: 1200px) {
+  .roster__environment.is-kept { background: color-mix(in srgb, var(--color-accent) 10%, transparent); box-shadow: inset 3px 0 var(--color-card-environment); }
+}

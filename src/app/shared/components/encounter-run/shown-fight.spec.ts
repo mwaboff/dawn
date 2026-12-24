@@ -59,7 +59,7 @@ describe('ShownFight', () => {
       expect(shown.openId()).toBe(1);
 
       shown.open(2);
-      expect(shown.openEntry()?.id).toBe(2);
+      expect(shown.openId()).toBe(2);
     });
 
     it('stays open when a click defeats it, and nothing moves', () => {
@@ -80,6 +80,43 @@ describe('ShownFight', () => {
       load([buildRunAdversary({ id: 8 }), buildRunAdversary({ id: 9, displayOrder: 1 })]);
 
       expect(shown.openId()).toBe(8);
+    });
+  });
+
+  describe('a stat block that is kept open', () => {
+    const three = [1, 2, 3].map(id => buildRunAdversary({ id, displayOrder: id }));
+
+    it('stays first while others open beside it', () => {
+      load(three);
+      shown.toggleKept(1);
+      expect(shown.shownIds()).toEqual([1]);
+
+      shown.open(2);
+      shown.open(3);
+      expect(shown.shownIds()).toEqual([1, 3]);
+    });
+
+    it('leaves the last other one beside it when the GM opens it itself', () => {
+      load(three);
+      shown.open(2);
+      shown.toggleKept(2);
+      shown.open(3);
+      shown.open(2);
+
+      expect(shown.openId()).toBe(2);
+      expect(shown.shownIds()).toEqual([2, 3]);
+    });
+
+    it('goes when it is no longer kept, or was replaced by a restart', () => {
+      load(three);
+      shown.toggleKept(1);
+      shown.open(2);
+      shown.toggleKept(1);
+      expect(shown.shownIds()).toEqual([2]);
+
+      shown.toggleKept(1);
+      load([buildRunAdversary({ id: 8 })]);
+      expect(shown.shownIds()).toEqual([8]);
     });
   });
 

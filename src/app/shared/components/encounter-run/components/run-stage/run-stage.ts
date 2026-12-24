@@ -1,10 +1,13 @@
 import { ChangeDetectionStrategy, Component, ElementRef, Injector, afterNextRender, computed, effect, inject, input, output, viewChild } from '@angular/core';
 
-import { ShownFight } from '../../shown-fight';
+import { OpenId, ShownFight } from '../../shown-fight';
 import { RunAdversaryBlock } from './components/run-adversary-block/run-adversary-block';
 import { RunEnvironmentBlock } from './components/run-environment-block/run-environment-block';
 
-/** The stat block beside the roster. On a small screen it takes the roster's place, with a way back. */
+/**
+ * The stat block beside the roster, or two of them where there is room. On a small screen it takes the
+ * roster's place, with a way back.
+ */
 @Component({
   selector: 'app-run-stage',
   templateUrl: './run-stage.html',
@@ -25,11 +28,11 @@ export class RunStage {
   readonly hasPrevious = computed(() => this.place() > 0);
   readonly hasNext = computed(() => this.place() < this.fight().ids().length - 1);
 
+  private readonly injector = inject(Injector);
   private readonly back = viewChild.required<ElementRef<HTMLElement>>('back');
 
   constructor() {
     const host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
-    const injector = inject(Injector);
     // Another stat block is read from its top.
     effect(() => {
       this.fight().openId();
@@ -37,12 +40,18 @@ export class RunStage {
       afterNextRender(() => {
         // The page scrolls instead on the GM screen of a phone.
         if (host.getBoundingClientRect().top < 0) host.scrollIntoView();
-      }, { injector });
+      }, { injector: this.injector });
     });
   }
 
   step(by: 1 | -1): void {
     this.fight().open(this.fight().ids()[this.place() + by]);
+  }
+
+  onKeep(id: OpenId, { currentTarget }: Event): void {
+    this.fight().toggleKept(id);
+    // The two may change places, which drops the focus.
+    afterNextRender(() => (currentTarget as HTMLElement).focus(), { injector: this.injector });
   }
 
   focusBack(): void {

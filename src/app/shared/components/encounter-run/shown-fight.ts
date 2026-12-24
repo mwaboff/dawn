@@ -35,7 +35,17 @@ export class ShownFight {
     const chosen = this.chosenId();
     return chosen !== null && this.ids().includes(chosen) ? chosen : (this.entries()[0]?.id ?? this.ids()[0]);
   });
-  readonly openEntry = computed(() => this.entries().find(({ id }) => id === this.openId()));
+  private readonly previousId = signal<OpenId | null>(null);
+  /** The stat block that stays while the GM opens others, where there is room for two. */
+  readonly keptId = signal<OpenId | null>(null);
+  /** The kept stat block first, then the one that follows the clicks. */
+  readonly shownIds = computed<readonly OpenId[]>(() => {
+    const open = this.openId();
+    const kept = this.keptId();
+    const shown = kept === null ? [open] : [kept, open === kept ? this.previousId() : open];
+    const inFight = this.ids().filter(id => shown.includes(id));
+    return inFight.sort((a, b) => shown.indexOf(a) - shown.indexOf(b));
+  });
 
   /** Polite live region text: lets a GM with a screen reader hear the result of a click. */
   readonly announcement = signal('');
@@ -43,7 +53,18 @@ export class ShownFight {
   constructor(private readonly fight: Signal<FightState>) {}
 
   open(id: OpenId): void {
+    const before = this.openId();
+    if (id === before) return;
+    this.previousId.set(before ?? null);
     this.chosenId.set(id);
+  }
+
+  toggleKept(id: OpenId): void {
+    this.keptId.update(kept => (kept === id ? null : id));
+  }
+
+  entryOf(id: OpenId): RosterEntry | undefined {
+    return this.entries().find(entry => entry.id === id);
   }
 
   /** For Minions, how many are defeated. */

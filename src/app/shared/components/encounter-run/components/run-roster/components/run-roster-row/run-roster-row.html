@@ -1,6 +1,6 @@
 @let numbers = entry().numbers;
 
-<div class="row" [class.is-open]="isOpen()" [class.is-defeated]="entry().isDefeated">
+<div class="row" [class.is-open]="isOpen()" [class.is-kept]="isKept()" [class.is-defeated]="entry().isDefeated">
   <div class="row__top">
     <button #name type="button" class="row__name" [attr.aria-current]="isOpen() || null" (click)="opened.emit()">{{ entry().name }}</button>
     @if (numbers?.isWeakened && !entry().isDefeated) {

@@ -5,27 +5,32 @@
   <button type="button" class="btn btn--secondary btn--sm stage__step" [attr.aria-disabled]="!hasNext()" (click)="hasNext() && step(1)">Next</button>
 </div>
 
-@if (fight().openEntry(); as entry) {
-  <!-- A block for each, so that the keyboard and the note box never carry over to the next one. -->
-  @for (id of [entry.id]; track id) {
-    <app-run-adversary-block
-      [entry]="entry"
-      [tokens]="fight().tokensOf(entry)"
-      [readonly]="fight().isReadonly()"
-      [notSaved]="fight().notSaved(entry)"
-      (hpMarked)="fight().markHp(entry, $event)"
-      (stressMarked)="fight().markCreatureStress(entry.id, $event)"
-      (creatureHpMarked)="fight().markCreatureHp($event.id, $event.marked)"
-      (creatureStressMarked)="fight().markCreatureStress($event.id, $event.marked)"
-      (tokenAdded)="fight().addToken(entry)"
-      (tokenRemoved)="fight().removeToken(entry)"
-      (takenOut)="fight().takeOut(entry)"
-      (broughtBack)="fight().bringBack(entry)"
-      (noteChange)="fight().typeNote(entry, $event)"
-      (noteDone)="fight().saveNote(entry)"
-      (retrySave)="fight().retry(entry)"
-    />
+<div class="stage__blocks">
+  @for (id of fight().shownIds(); track id) {
+    @let isKept = fight().keptId() === id;
+    <div class="stage__block" [class.is-second]="id !== fight().openId()">
+      <button type="button" class="btn btn--secondary btn--sm stage__keep" [attr.aria-pressed]="isKept" (click)="onKeep(id, $event)">{{ isKept ? 'Kept open' : 'Keep open' }}</button>
+      @if (fight().entryOf(id); as entry) {
+        <app-run-adversary-block
+          [entry]="entry"
+          [tokens]="fight().tokensOf(entry)"
+          [readonly]="fight().isReadonly()"
+          [notSaved]="fight().notSaved(entry)"
+          (hpMarked)="fight().markHp(entry, $event)"
+          (stressMarked)="fight().markCreatureStress(entry.id, $event)"
+          (creatureHpMarked)="fight().markCreatureHp($event.id, $event.marked)"
+          (creatureStressMarked)="fight().markCreatureStress($event.id, $event.marked)"
+          (tokenAdded)="fight().addToken(entry)"
+          (tokenRemoved)="fight().removeToken(entry)"
+          (takenOut)="fight().takeOut(entry)"
+          (broughtBack)="fight().bringBack(entry)"
+          (noteChange)="fight().typeNote(entry, $event)"
+          (noteDone)="fight().saveNote(entry)"
+          (retrySave)="fight().retry(entry)"
+        />
+      } @else if (fight().environment(); as environment) {
+        <app-run-environment-block [card]="environment" />
+      }
+    </div>
   }
-} @else if (fight().environment(); as environment) {
-  <app-run-environment-block [card]="environment" />
-}
+</div>

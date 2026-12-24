@@ -185,6 +185,27 @@ describe('EncounterRunView', () => {
       answerSaves([{ hitPointsMarked: 2 }, { stressMarked: 1 }]);
     });
 
+    it('should mark in each of two stat blocks what belongs to it, and keep the focus on the button', async () => {
+      setup();
+      document.body.append(fixture.nativeElement);
+      flushRun(buildRun({ adversaries: TWO }));
+      fixture.nativeElement.querySelectorAll('.row__name')[1].click();
+      fixture.detectChanges();
+      press('.stage__keep');
+      await fixture.whenStable();
+
+      expect([...stage().querySelectorAll('h3')].map(name => name.textContent)).toEqual(['Marsh Warden 2', 'Marsh Warden 1']);
+      expect(document.activeElement?.textContent).toBe('Kept open');
+
+      circles('Marsh Warden 1 HP', stage())[0].click();
+      circles('Marsh Warden 2 HP', stage())[1].click();
+      fixture.detectChanges();
+      expect([marked('Marsh Warden 1 HP', roster()), marked('Marsh Warden 2 HP', roster())]).toEqual([1, 2]);
+      answerSaves([{ hitPointsMarked: 1 }], 1);
+      answerSaves([{ hitPointsMarked: 2 }], 2);
+      fixture.nativeElement.remove();
+    });
+
     it('should agree about the Minions of a kind in the row, the total and each one', () => {
       setup();
       flushRun(buildRun({ adversaries: buildMinions(1, 2, 3) }));

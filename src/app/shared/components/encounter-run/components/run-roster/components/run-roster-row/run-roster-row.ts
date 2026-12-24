@@ -22,6 +22,8 @@ export class RunRosterRow {
 
   readonly entry = input.required<RosterEntry>();
   readonly isOpen = input(false);
+  /** Its stat block stays, beside the open one. */
+  readonly isKept = input(false);
   readonly readonly = input(false);
   /** What could not be saved, such as "Stress" and "Note". */
   readonly notSaved = input<readonly string[]>([]);
