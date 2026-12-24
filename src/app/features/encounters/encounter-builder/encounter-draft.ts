@@ -1,17 +1,15 @@
 import { computed, signal } from '@angular/core';
 
 import { AdversaryData } from '../../../shared/components/adversary-card/adversary-card.model';
-import { BestiaryPick, PointsLeftWith } from '../../../shared/components/bestiary/bestiary.model';
 import { CardData } from '../../../shared/components/daggerheart-card/daggerheart-card.model';
 import { CreateEncounterRequest, EncounterResponse } from '../../../shared/models/encounter-api.model';
-import {
-  AdversaryTypeKey, BattleBudget, ChosenAdjustments, HiddenShare, battleBudget, hiddenShare,
-} from '../../../shared/utils/battle-points.utils';
+import { ChosenAdjustments, hiddenShare } from '../../../shared/utils/battle-points.utils';
+import { SavedPoints, draftPoints, visibleTypes } from './draft-budget';
 import {
   buildEncounterPayload, mapResponseToEnvironmentCard, mapResponseToRoster, toChosenAdjustments, toSavedBudget,
 } from './encounter-builder.mapper';
 import {
-  addCopies, changeCopy, inFight, removeCopies, removeCopy, stepDown, stepUp, toFightRows, typeOf, undoRemovals,
+  addCopies, changeCopy, inFight, removeCopies, removeCopy, stepDown, stepUp, toFightRows, undoRemovals,
 } from './fight-roster.utils';
 import { FightCopy } from './fight.model';
 
@@ -31,13 +29,9 @@ export interface SentDraft {
 }
 
 /** What the server is known to hold. */
-interface SavedEncounter {
+interface SavedEncounter extends SavedPoints {
   text: string;
   name: string;
-  /** What `budget` belongs to. */
-  budgetInputs: string;
-  budget?: BattleBudget;
-  hidden?: HiddenShare;
 }
 
 /** The encounter as it is on screen, and how it differs from what is saved. */
@@ -75,28 +69,14 @@ export class EncounterDraft {
   readonly counts = computed<ReadonlyMap<number, number>>(() =>
     new Map(this.rows().filter(row => row.copies.length).map(row => [row.adversary.id, row.copies.length])));
 
-  private readonly holdsHidden = computed(() => inFight(this.roster()).some(copy => !typeOf(copy)));
-  /** The budget once a pick is in the fight. */
-  readonly budgetWith = computed(() => {
-    const types = visibleTypes(this.roster());
-    const [partySize, adjustments] = [this.partySize(), this.adjustments()];
-    const hidden = this.holdsHidden() ? this.saved().hidden : undefined;
-    return (pick?: BestiaryPick) => battleBudget(
-      pick ? [...types, ...Array(pick.count).fill(pick.adversary.adversaryType)] : types, partySize, adjustments, hidden,
-    );
+  private readonly points = draftPoints({
+    roster: this.roster, partySize: this.partySize, adjustments: this.adjustments,
+    budgetInputs: this.budgetInputs, saved: this.saved,
   });
-  readonly pointsLeftWith = computed<PointsLeftWith>(() => {
-    const budgetWith = this.budgetWith();
-    return pick => budgetWith(pick).left;
-  });
-  private readonly savedBudget = computed(() => {
-    const { budget, budgetInputs } = this.saved();
-    return budgetInputs === this.budgetInputs() ? budget : undefined;
-  });
-  /** The server's numbers for what is saved, and otherwise what they will be. */
-  readonly budget = computed(() => this.savedBudget() ?? this.budgetWith()());
-  /** Only the server knows what a hidden adversary costs, so after a change the numbers can be off. */
-  readonly budgetIsGuess = computed(() => this.holdsHidden() && !this.savedBudget());
+  readonly budgetWith = this.points.budgetWith;
+  readonly pointsLeftWith = this.points.pointsLeftWith;
+  readonly budget = this.points.budget;
+  readonly budgetIsGuess = this.points.budgetIsGuess;
 
   add(adversary: AdversaryData, count: number): void {
     this.roster.update(roster => addCopies(roster, adversary, count));
@@ -182,8 +162,4 @@ export class EncounterDraft {
       .filter(copy => copy.removedAt === undefined || wasInFight.get(copy.localId) !== false)
       .map(copy => wasInFight.get(copy.localId) ? { ...copy, isNew: undefined } : copy));
   }
-}
-
-function visibleTypes(roster: readonly FightCopy[]): AdversaryTypeKey[] {
-  return inFight(roster).map(typeOf).filter(type => type !== undefined);
 }

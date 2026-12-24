@@ -1,5 +1,5 @@
 import {
-  ChangeDetectionStrategy, Component, DestroyRef, ElementRef, OnInit, computed, inject, linkedSignal, signal, viewChild,
+  ChangeDetectionStrategy, Component, DestroyRef, ElementRef, OnInit, inject, linkedSignal, signal, viewChild,
 } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { catchError, of } from 'rxjs';
@@ -15,25 +15,14 @@ import { EnvironmentList } from './components/environment-list/environment-list'
 import { FightPanel } from './components/fight-panel/fight-panel';
 import { Pane, PaneSwitch } from './components/pane-switch/pane-switch';
 import { EncounterDraft } from './encounter-draft';
+import { EncounterSave } from './encounter-save';
 
 /** The server's limit. */
 const MAX_NAME_LENGTH = 200;
 
-/** 'none' is a new encounter nobody has touched: there is nothing saved and nothing to lose. */
-type SaveStatus = 'none' | 'saving' | 'saved' | 'unsaved' | 'failed';
-
-/** A failed save has a line of its own, with a button. */
-const SAVE_MESSAGES: Record<SaveStatus, string> = {
-  none: '',
-  saving: '',
-  saved: 'Saved',
-  unsaved: 'Unsaved changes',
-  failed: '',
-};
-
 /**
  * Where a GM builds or changes an encounter: what there is to pick from on one side, and the fight with
- * its budget on the other. `EncounterDraft` holds the encounter; this loads and saves it.
+ * its budget on the other. `EncounterDraft` holds the encounter, this loads it, and `EncounterSave` saves it.
  */
 @Component({
   selector: 'app-encounter-builder',
@@ -55,12 +44,15 @@ export class EncounterBuilder implements OnInit {
   readonly encountersListPath = ENCOUNTERS_LIST_PATH;
   readonly maxNameLength = MAX_NAME_LENGTH;
 
-  readonly encounterId = signal<number | null>(null);
   readonly draft = new EncounterDraft();
+  private readonly saves = new EncounterSave(this.draft, this.encounterService);
+  readonly encounterId = this.saves.encounterId;
+  readonly saving = this.saves.saving;
+  readonly saveStatus = this.saves.status;
+  readonly saveMessage = this.saves.message;
 
   readonly loading = signal(false);
   readonly loadError = signal(false);
-  readonly saving = signal(false);
 
   /** On a phone, the one pane that shows. */
   readonly pane = signal<Pane>('adversaries');
@@ -72,16 +64,7 @@ export class EncounterBuilder implements OnInit {
   readonly nextPick = signal<BestiaryPick | null>(null);
   readonly lastAdded = signal<BestiaryPick | null>(null);
 
-  /** What was on screen when a save last failed, so the next edit takes the message down. */
-  private readonly onScreenAtFailure = signal<string | null>(null);
-
   readonly hasUnsavedChanges = this.draft.hasUnsavedChanges;
-  readonly saveStatus = computed<SaveStatus>(() => {
-    if (this.saving()) return 'saving';
-    if (!this.hasUnsavedChanges()) return this.encounterId() === null ? 'none' : 'saved';
-    return this.onScreenAtFailure() === this.draft.text() ? 'failed' : 'unsaved';
-  });
-  readonly saveMessage = computed(() => SAVE_MESSAGES[this.saveStatus()]);
 
   /** Set while the leave question is on screen; answering it lets the navigation go or stops it. */
   readonly answerLeaving = signal<((leave: boolean) => void) | null>(null);
@@ -139,31 +122,10 @@ export class EncounterBuilder implements OnInit {
     // There is nothing to save in a new encounter nobody has touched.
     if (this.saving() || this.saveStatus() === 'none') return;
 
-    this.saving.set(true);
-    this.onScreenAtFailure.set(null);
-
-    const sent = this.draft.toSend();
-    const { payload } = sent;
-    const id = this.encounterId();
-    const request$ = id === null
-      ? this.encounterService.createEncounter(payload)
-      // The server reads a missing environment as "leave it alone", so removing one is said outright.
-      : this.encounterService.updateEncounter(id, { ...payload, clearEnvironment: payload.environmentId === undefined });
-
-    // The response is not copied back into the form: the GM may have typed more since sending. Nor is
-    // the request cancelled on leaving, so a save the GM asked for still arrives.
-    request$
-      .pipe(catchError(() => of(null)))
-      .subscribe(response => {
-        this.saving.set(false);
-        if (!response) {
-          this.onScreenAtFailure.set(this.draft.text());
-          return;
-        }
-        this.encounterId.set(response.id);
-        this.draft.markSaved(sent, response);
-        this.onSaved(response.id);
-      });
+    // Not cancelled on leaving, so a save the GM asked for still arrives.
+    this.saves.send().subscribe(response => {
+      if (response) this.onSaved(response.id);
+    });
   }
 
   /** The button that was pressed goes away with the message. */
