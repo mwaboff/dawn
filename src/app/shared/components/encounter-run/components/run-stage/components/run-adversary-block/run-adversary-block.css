@@ -1,6 +1,7 @@
 .is-defeated app-stat-block-features { opacity: .6; }
 .is-defeated .block__name { text-decoration: line-through; text-decoration-thickness: 1px; color: var(--color-parchment-a65); }
 
-.block__in-or-out { min-height: 36px; margin-top: 8px; padding: 0; border: none; background: none; font: inherit; font-size: .875rem; color: var(--color-accent-bright); cursor: pointer; }
+.block__leaving { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 20px; margin-top: 8px; }
+.block__in-or-out { min-height: 36px; padding: 0; border: none; background: none; font: inherit; font-size: .875rem; color: var(--color-accent-bright); cursor: pointer; }
 .block__in-or-out:hover { text-decoration: underline; text-underline-offset: 3px; }
 .block__in-or-out:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 2px; }

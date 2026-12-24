@@ -24,6 +24,11 @@ export class RunRoster {
     return this.host.getClientRects().length > 0;
   }
 
+  /** Scrolls to the row whose stat block is open. */
+  revealOpen(): void {
+    this.host.querySelector('[aria-current]')?.closest('li')?.scrollIntoView?.({ block: 'nearest' });
+  }
+
   /** Puts the keyboard on the name whose stat block is open. */
   focusOpen(): void {
     this.host.querySelector<HTMLElement>('[aria-current]')?.focus();

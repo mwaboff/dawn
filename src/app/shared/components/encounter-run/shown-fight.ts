@@ -2,6 +2,7 @@ import { Signal, computed, linkedSignal, signal } from '@angular/core';
 
 import { mapEnvironmentToCardData } from '../../mappers/environment.mapper';
 import { EncounterRunAdversaryResponse } from '../../models/encounter-run-api.model';
+import { BestiaryPick } from '../bestiary/bestiary.model';
 import { nameInFight } from './adversary-names';
 import { FeatureCost, alwaysCostsFear, costText } from '../../utils/feature-cost.utils';
 import { FEAR_MAX, FearChange, FightFear } from './fight-fear';
@@ -40,10 +41,12 @@ export class ShownFight {
     ...this.entries().map(({ id }) => id),
   ]);
   private readonly chosenId = signal<OpenId | null>(null);
+  /** Where to go on when the GM removes what is open. */
+  private readonly nextId = signal<OpenId | null>(null);
   /** Whose stat block is open. The first adversary until the GM opens another, and after a restart. */
   readonly openId = computed<OpenId | undefined>(() => {
-    const chosen = this.chosenId();
-    return chosen !== null && this.ids().includes(chosen) ? chosen : (this.entries()[0]?.id ?? this.ids()[0]);
+    const wanted = [this.chosenId(), this.nextId()].find(id => id !== null && this.ids().includes(id));
+    return wanted ?? this.entries()[0]?.id ?? this.ids()[0];
   });
   private readonly previousId = signal<OpenId | null>(null);
   /** The stat block that stays while the GM opens others, where there is room for two. */
@@ -76,6 +79,36 @@ export class ShownFight {
   readonly announcement = signal('');
 
   constructor(private readonly fight: Signal<FightState>, private readonly campaignFear: FightFear | null = null) {}
+
+  /** One press in the bestiary: an adversary, or a group of Minions. */
+  add({ adversary, count }: BestiaryPick, actsNow: boolean): void {
+    this.fight().add(adversary, count, actsNow);
+  }
+
+  /**
+   * Takes one out of the fight for good: of Minions, a standing one without marks if there is one, and never
+   * the first while others are there, which keeps the row's spotlight and conditions.
+   */
+  removeOne(entry: RosterEntry): void {
+    const creatures = this.creaturesOf(entry);
+    const others = creatures.length > 1 ? creatures.slice(1) : creatures;
+    const standing = others.filter(({ isDefeated }) => !isDefeated);
+    const unmarked = standing.filter(({ hitPointsMarked, stressMarked, tokens }) => !hitPointsMarked && !stressMarked && !tokens);
+    const leaving = unmarked.at(-1) ?? standing.at(-1) ?? others.at(-1);
+    if (!leaving) return;
+
+    if (creatures.length === 1) {
+      const ids = this.ids();
+      const place = ids.indexOf(entry.id);
+      this.chosenId.set(this.openId() ?? null);
+      this.nextId.set(ids[place + 1] ?? ids[place - 1] ?? null);
+    }
+    this.fight().remove(leaving.id);
+  }
+
+  isRemoving(entry: RosterEntry): boolean {
+    return entry.creatures.some(({ id }) => this.fight().rosterChanges.find('remove', id)?.state === 'sending');
+  }
 
   open(id: OpenId): void {
     const before = this.openId();

@@ -12,6 +12,9 @@ export interface BestiaryPick {
   points: number;
 }
 
+/** Where the adding of one adversary stands, in a host that has to ask a server. */
+export type AddState = 'ready' | 'adding' | 'failed' | 'unknown';
+
 export interface BestiaryEntry extends BestiaryPick {
   type: AdversaryTypeKey;
   fields: readonly SearchField[];

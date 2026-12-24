@@ -51,6 +51,8 @@ export interface EncounterRunResponse {
   /** Null for a standalone run -- a campaign is never required to start or play one. */
   campaignId?: number;
   environmentId?: number;
+  /** How many play, as the encounter said when the fight started. Left out if it never said. */
+  partySize?: number;
   /** The stat block, as it was when the fight started. Left out of lists. */
   environment?: EnvironmentResponse;
   startedById: number;
@@ -74,6 +76,13 @@ export interface EncounterRunFilters {
   status?: EncounterRunStatus;
   /** Omitting this lists the caller's own runs; providing it lists that campaign's tagged runs. */
   campaignId?: number;
+}
+
+/** One adversary joining a fight that is under way, once or several times. */
+export interface AddEncounterRunAdversaryRequest {
+  adversaryId: number;
+  /** 12 at most. */
+  count: number;
 }
 
 /**

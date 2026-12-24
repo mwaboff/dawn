@@ -36,6 +36,8 @@ export class Popover {
   readonly origin = input.required<HTMLElement>();
   /** For a list with buttons in its rows. */
   readonly wide = input(false);
+  /** As high as there is room for, the whole screen on phones. The content gets that height and scrolls itself. */
+  readonly tall = input(false);
   /** Turn off while it holds a form, so that a click beside it doesn't drop what was typed. */
   readonly closeOnOutsideClick = input(true);
 

@@ -9,8 +9,10 @@ import { CardSkeleton } from '../card-skeleton/card-skeleton';
 import { CardError } from '../card-error/card-error';
 import { ConfirmDialog } from '../confirm-dialog/confirm-dialog';
 import { SaveProblem } from '../save-problem/save-problem';
+import { RunAdd } from './components/run-add/run-add';
 import { RunFoot } from './components/run-foot/run-foot';
 import { RunRoster } from './components/run-roster/run-roster';
+import { RunRosterProblems } from './components/run-roster-problems/run-roster-problems';
 import { RunStage } from './components/run-stage/run-stage';
 import { RunTurn } from './components/run-turn/run-turn';
 import { focusAfterRender } from '../../utils/focus.utils';
@@ -53,7 +55,7 @@ interface Question {
   selector: 'app-encounter-run-view',
   templateUrl: './encounter-run-view.html',
   styleUrl: './encounter-run-view.css',
-  imports: [CardSkeleton, CardError, ConfirmDialog, SaveProblem, RunFoot, RunRoster, RunStage, RunTurn],
+  imports: [CardSkeleton, CardError, ConfirmDialog, SaveProblem, RunAdd, RunFoot, RunRoster, RunRosterProblems, RunStage, RunTurn],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class EncounterRunView implements HoldsChanges {
@@ -79,6 +81,10 @@ export class EncounterRunView implements HoldsChanges {
   readonly isReading = signal(false);
 
   readonly question = signal<Question | null>(null);
+  /** The button of the window for reinforcements, while that is open. */
+  readonly addOrigin = signal<HTMLElement | null>(null);
+  /** From opening the window until the GM opens a stat block. */
+  private wantsNewest = false;
   private readonly header = viewChild<ElementRef<HTMLElement>>('header');
   private readonly messages = viewChild<ElementRef<HTMLElement>>('messages');
   private readonly foot = viewChild(RunFoot);
@@ -104,6 +110,22 @@ export class EncounterRunView implements HoldsChanges {
       // Any of these can take the message away that has the keyboard focus, by a button in it or by itself.
       [fight.notice, fight.earlierText, fight.endCalledOff, fight.signedOut, fight.outOfDate, fight.unconfirmed].forEach(changed => changed());
       if (this.messages()?.nativeElement.contains(document.activeElement)) untracked(() => this.keepFocus());
+    });
+    // A fight that has ended takes nobody any more.
+    effect(() => {
+      if (this.shown.isReadonly()) this.addOrigin.set(null);
+    });
+    // Once the window is closed, the one that joined last is open and in view.
+    effect(() => {
+      const id = this.fight().newestId();
+      if (id !== null && !this.addOrigin()) untracked(() => this.showNewest(id));
+    });
+    // The button that removed an adversary goes with its stat block.
+    let count = 0;
+    effect(() => {
+      const now = this.run()?.adversaries.length ?? 0;
+      if (now < count) untracked(() => this.keepFocus());
+      count = now;
     });
     // Nobody is left to answer, so whatever was asked doesn't happen.
     inject(DestroyRef).onDestroy(() => {
@@ -166,7 +188,18 @@ export class EncounterRunView implements HoldsChanges {
     question?.answer(yes);
   }
 
+  onAddPressed(button: HTMLElement): void {
+    if (this.addOrigin()) {
+      this.addOrigin.set(null);
+      return;
+    }
+    this.fight().newestId.set(null);
+    this.wantsNewest = true;
+    this.addOrigin.set(button);
+  }
+
   onOpened(id: OpenId): void {
+    this.wantsNewest = false;
     this.shown.open(id);
     this.isReading.set(true);
     // The tray of a phone would lie over the stat block.
@@ -189,6 +222,13 @@ export class EncounterRunView implements HoldsChanges {
     return this.isReading() && !!stage && !stage.closest('[inert]') && !this.roster()?.isInSight();
   }
 
+  private showNewest(id: number): void {
+    this.fight().newestId.set(null);
+    if (!this.wantsNewest) return;
+    this.shown.open(id);
+    afterNextRender(() => this.roster()?.revealOpen(), { injector: this.injector });
+  }
+
   /** Goes on where the GM is reading, unless the focused message is still there. */
   private keepFocus(): void {
     afterNextRender(() => {
@@ -196,6 +236,7 @@ export class EncounterRunView implements HoldsChanges {
       if (this.roster()?.isInSight()) this.roster()?.focusOpen();
       else this.stage()?.focusBack();
       // A fight without anyone in it.
+      if (document.activeElement === document.body) this.foot()?.focusAdd();
       if (document.activeElement === document.body) this.header()?.nativeElement.focus();
     }, { injector: this.injector });
   }

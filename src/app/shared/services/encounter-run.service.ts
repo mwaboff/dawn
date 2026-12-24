@@ -3,6 +3,7 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import {
+  AddEncounterRunAdversaryRequest,
   EncounterRunFilters,
   EncounterRunResponse,
   StartEncounterRunRequest,
@@ -53,6 +54,17 @@ export class EncounterRunService {
     request: UpdateEncounterRunAdversaryRequest,
   ): Observable<EncounterRunResponse> {
     return this.http.patch<EncounterRunResponse>(`${this.runsBaseUrl}/${runId}/adversaries/${instanceId}`, request, {
+      withCredentials: true,
+    });
+  }
+
+  /** Repeating it adds them again, so never do that without knowing that the first try failed. */
+  addAdversary(runId: number, request: AddEncounterRunAdversaryRequest): Observable<EncounterRunResponse> {
+    return this.http.post<EncounterRunResponse>(`${this.runsBaseUrl}/${runId}/adversaries`, request, { withCredentials: true });
+  }
+
+  removeAdversary(runId: number, instanceId: number): Observable<EncounterRunResponse> {
+    return this.http.delete<EncounterRunResponse>(`${this.runsBaseUrl}/${runId}/adversaries/${instanceId}`, {
       withCredentials: true,
     });
   }

@@ -1,0 +1,16 @@
+<app-popover title="Add to this fight" [origin]="origin()" [wide]="true" [tall]="true" (closed)="closed.emit()">
+  <app-bestiary
+    class="add__bestiary"
+    [partySize]="partySize()"
+    [inFight]="inFight()"
+    [addStates]="addStates()"
+    (picked)="shown().add($event, actsNow())"
+  />
+  <div class="add__foot">
+    <app-run-roster-problems [fight]="fight()" />
+    <label class="add__now">
+      <input type="checkbox" class="form-checkbox" [checked]="actsNow()" (change)="onActsNow($event)" />
+      <span>Acts right away <small>Counts as acted, and costs no Fear</small></span>
+    </label>
+  </div>
+</app-popover>

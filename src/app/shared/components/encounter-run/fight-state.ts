@@ -15,6 +15,8 @@ import { fightName } from '../../utils/fight-name.utils';
 import { ANSWER_TIMEOUT_MS, SaveQueue } from '../../utils/save-queue';
 import { nameInFight } from './adversary-names';
 import { ReopenRefused, isRefused } from './fight-refusals';
+import { rosterOf } from './roster';
+import { RosterChange, RosterChanges } from './roster-changes';
 import { SpotlightPayments } from './spotlight-payments';
 
 type Field = keyof UpdateEncounterRunAdversaryRequest | 'condition';
@@ -96,6 +98,9 @@ export class FightState {
   readonly failedText = computed(() => this.textOf(this.failedChanges()));
 
   readonly payments = new SpotlightPayments();
+  readonly rosterChanges = new RosterChanges();
+  /** The row of the adversary that joined last, until the view has shown it. */
+  readonly newestId = signal<number | null>(null);
 
   /**
    * Everything about this fight goes through here, in order. That includes loading it: an answer
@@ -161,6 +166,44 @@ export class FightState {
   }
 
   /**
+   * Brings an adversary into the fight, once or several times. It shows when the server has it.
+   *
+   * @param actsNow the new ones count as acted, without costing Fear
+   */
+  add({ id: adversaryId, name }: { readonly id: number; readonly name: string }, count: number, actsNow: boolean): void {
+    if (this.rosterChanges.find('add', adversaryId)?.state === 'sending') return;
+    /** Who was in the fight when the request went out. */
+    let before: Set<number> | undefined;
+    const newIn = (run: EncounterRunResponse) => (before
+      ? run.adversaries.filter(row => row.adversaryId === adversaryId && !before?.has(row.id))
+      : []);
+
+    this.changeRoster({
+      kind: 'add',
+      id: adversaryId,
+      name,
+      state: 'sending',
+      isDone: run => newIn(run).length > 0,
+      whenDone: () => this.onAdded(newIn(this.answer()!)[0].id, actsNow),
+    }, defer(() => {
+      before = new Set(this.answer()?.adversaries.map(row => row.id));
+      return this.runService.addAdversary(this.runId, { adversaryId, count });
+    }));
+  }
+
+  /** Takes an adversary out of the fight for good. It stays on screen until the server has done it. */
+  remove(rowId: number): void {
+    if (!this.findRow(rowId) || this.rosterChanges.find('remove', rowId)?.state === 'sending') return;
+    this.changeRoster({
+      kind: 'remove',
+      id: rowId,
+      name: nameInFight(this.run()!.adversaries, rowId),
+      state: 'sending',
+      isDone: run => !run.adversaries.some(({ id }) => id === rowId),
+    }, this.runService.removeAdversary(this.runId, rowId));
+  }
+
+  /**
    * Ends the GM turn: nobody has been in the spotlight. One request clears all of them, also those that
    * another GM set and that are not on screen here. If it fails, each one can be saved again on its own.
    */
@@ -215,7 +258,7 @@ export class FightState {
         return typeof answer === 'boolean' ? of(answer) : answer;
       }),
       filter(yes => yes),
-      switchMap(() => this.request('ending', this.runService.completeRun(this.runId), run => run.status === 'COMPLETED')),
+      switchMap(() => this.changeAll('ending', this.runService.completeRun(this.runId), run => run.status === 'COMPLETED')),
       // Not before: if the fight goes on, so do the changes that were not saved.
       tap(() => this.giveUpFailedChanges()),
     ));
@@ -223,7 +266,7 @@ export class FightState {
 
   /** Takes up a fight that has ended, with every mark it had. Fails with {@link ReopenRefused} if the server doesn't allow it. */
   reopen(): Observable<EncounterRunResponse> {
-    const reopened$ = this.request('reopening', this.runService.reopenRun(this.runId), run => run.status === 'ACTIVE');
+    const reopened$ = this.changeAll('reopening', this.runService.reopenRun(this.runId), run => run.status === 'ACTIVE');
     return this.changeFight('reopening', reopened$.pipe(
       tap(() => this.notice.set(null)),
       catchError((error: unknown) => this.explainRefusedReopen(error)),
@@ -237,7 +280,7 @@ export class FightState {
    */
   restart(listed?: EncounterRunResponse): Observable<EncounterRunResponse> {
     const before = this.answer() ?? listed;
-    const restarted$ = this.request(
+    const restarted$ = this.changeAll(
       'restarting',
       this.runService.resetRun(this.runId),
       run => run.status === 'ACTIVE' && before !== undefined && isRestarted(before, run),
@@ -265,17 +308,19 @@ export class FightState {
   }
 
   hasUnsavedChanges(): boolean {
-    return this.changes().length > 0;
+    return this.changes().length > 0 || this.sendingRoster().length > 0;
   }
 
   /** True while something is being typed, waiting or on its way. */
   isSaving(): boolean {
-    return this.underway() !== null || this.changes().some(change => change.state !== 'failed');
+    return this.underway() !== null || this.sendingRoster().length > 0 || this.changes().some(change => change.state !== 'failed');
   }
 
   /** Like {@link failedText}, with everything that is still being saved. */
   unsavedText(): string {
-    return this.textOf(this.changes());
+    const name = fightName(this.run() ?? {});
+    const roster = this.sendingRoster().map(change => `${change.kind === 'add' ? 'adding' : 'removing'} ${change.name} in ${name}`);
+    return [this.textOf(this.changes()), ...roster].filter(Boolean).join('; ');
   }
 
   /** For a GM who leaves although something could not be saved. */
@@ -291,6 +336,7 @@ export class FightState {
 
   giveUpEverything(): void {
     this.giveUp(this.changes());
+    this.rosterChanges.clear();
   }
 
   /** Carries on when the GM leaves the view, so that this fight is up to date when it is opened again. */
@@ -309,14 +355,47 @@ export class FightState {
     return result;
   }
 
-  /**
-   * Sends a request about the whole fight. When it fails, the fight is loaded again: it may have
-   * happened all the same, or another GM may have done it first.
-   */
-  private request(
+  /** A {@link request} to end, reopen or restart the fight. */
+  private changeAll(
     change: FightChange,
     request$: Observable<EncounterRunResponse>,
     hasHappened: (run: EncounterRunResponse) => boolean,
+  ): Observable<EncounterRunResponse> {
+    return this.request(request$, hasHappened, () => this.unconfirmed.set(change));
+  }
+
+  private changeRoster(change: RosterChange, request$: Observable<EncounterRunResponse>): void {
+    const { kind, id } = change;
+    let isUnreachable = false;
+    this.rosterChanges.put(change);
+    this.request(request$, change.isDone, () => (isUnreachable = true)).subscribe({
+      next: run => this.fill(run),
+      error: () => this.rosterChanges.setState(kind, id, isUnreachable ? 'unknown' : 'failed'),
+    });
+  }
+
+  private onAdded(creatureId: number, actsNow: boolean): void {
+    const row = rosterOf(this.run()?.adversaries ?? []).find(({ creatures }) => creatures.some(({ id }) => id === creatureId));
+    if (!row) return;
+    this.newestId.set(row.id);
+    // A row of Minions acts as one, so those who join one that has acted have acted too.
+    if (!actsNow || row.spotlightsTaken > 0) return;
+    this.change(creatureId, () => ({ spotlightsTaken: 1 }));
+    this.payments.add(row.id, undefined);
+  }
+
+  private sendingRoster(): readonly RosterChange[] {
+    return this.rosterChanges.all().filter(({ state }) => state === 'sending');
+  }
+
+  /**
+   * Sends a request that must not simply be sent again. When it fails, the fight is loaded again: it may
+   * have happened all the same, or another GM may have done it first.
+   */
+  private request(
+    request$: Observable<EncounterRunResponse>,
+    hasHappened: (run: EncounterRunResponse) => boolean,
+    onUnreachable: () => void,
   ): Observable<EncounterRunResponse> {
     return this.saves.add(request$).pipe(catchError((error: unknown) => {
       if (isSignedOut(error)) {
@@ -327,7 +406,7 @@ export class FightState {
       return this.saves.add(this.runService.getRun(this.runId)).pipe(
         catchError((loadError: unknown) => {
           this.onLoadFailed(loadError);
-          if (!isGone(loadError)) this.unconfirmed.set(change);
+          if (!isGone(loadError)) onUnreachable();
           return throwError(() => error);
         }),
         tap(run => {
@@ -402,15 +481,27 @@ export class FightState {
   /** @param saved the changes that this is the answer to */
   private fill(answer: EncounterRunResponse, saved: readonly Change[] = []): void {
     const before = this.answer();
-    const isTurnChanged = before && this.isTurnChangedElsewhere(before, answer, saved);
-    if (before) this.explain(before, answer);
+    // What the GM removed here is no restart, and not the work of somebody else.
+    const others = before && { ...before, adversaries: before.adversaries.filter(({ id }) => !this.rosterChanges.find('remove', id)) };
+    const isTurnChanged = others && this.isTurnChangedElsewhere(others, answer, saved);
+    if (others) this.explain(others, answer);
     if (isTurnChanged) this.payments.clear();
+    const done = this.rosterChanges.settle(answer);
+    done.filter(({ kind }) => kind === 'remove').forEach(({ id }) => this.forget(id, answer));
 
     // A save whose answer got lost may have arrived all the same.
     this.giveUp(this.failedChanges().filter(change =>
       answer.adversaries.some(row => row.id === change.rowId && isIn(row, change)),
     ), answer);
     this.show(answer);
+    done.forEach(change => change.whenDone?.());
+  }
+
+  /** Drops what was not saved for an adversary the GM has removed, and says so if Fear comes back with that. */
+  private forget(rowId: number, answer: EncounterRunResponse): void {
+    const lost = this.changes().filter(change => change.rowId === rowId);
+    const returnedFear = this.giveUp(lost, answer);
+    if (returnedFear > 0) this.notice.set(this.noticeAbout(`${returnedFear} Fear came back, because the spotlight it paid for was not saved.`, [], 0));
   }
 
   private show(answer: EncounterRunResponse): void {
@@ -462,6 +553,7 @@ export class FightState {
     if (isGone(error)) {
       const lost = this.changes();
       const returnedFear = this.giveUp(lost);
+      this.rosterChanges.clear();
       this.notice.set(this.noticeAbout('This fight was deleted, or you can no longer open it.', lost, returnedFear));
       this.answer.set(null);
     } else if (!this.answer()) {

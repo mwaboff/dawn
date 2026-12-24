@@ -1,8 +1,9 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 
 import { AdversaryCard } from '../../../adversary-card/adversary-card';
+import { ignoreHeldEnter, isSecondClick } from '../../../../utils/double-click.utils';
 import { titleCase } from '../../../../utils/text.utils';
-import { BestiaryMatch, PointsLeftWith } from '../../bestiary.model';
+import { AddState, BestiaryMatch, PointsLeftWith } from '../../bestiary.model';
 import { pointsLabel } from '../../bestiary.utils';
 
 /** One adversary: what a GM chooses by, a button to add it, and its stat block when open. */
@@ -22,6 +23,8 @@ export class BestiaryRow {
   readonly inFight = input(0);
   readonly pointsLeftWith = input<PointsLeftWith>();
   readonly justAdded = input(false);
+  /** Only for a host where adding takes a moment. See `Bestiary.addStates`. */
+  readonly addState = input<AddState>();
 
   /** The button that was pressed. */
   readonly toggled = output<HTMLElement>();
@@ -49,4 +52,17 @@ export class BestiaryRow {
     const { count } = this.entry();
     return count > 1 ? `Add ${count}` : 'Add';
   });
+  readonly problem = computed(() => {
+    if (this.addState() === 'failed') return 'Not added';
+    return this.addState() === 'unknown' ? 'Not known whether added' : '';
+  });
+
+  protected readonly ignoreHeldEnter = ignoreHeldEnter;
+
+  /** Where it takes a moment, a double click or a second press meanwhile doesn't ask twice. */
+  onAdd(event: MouseEvent): void {
+    const state = this.addState();
+    if (state && (state === 'adding' || isSecondClick(event))) return;
+    this.added.emit();
+  }
 }

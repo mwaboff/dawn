@@ -1,8 +1,10 @@
-import { CampaignResponse } from '../../../shared/models/campaign-api.model';
-import { tierForLevel } from '../../../shared/utils/tier.utils';
+import { CampaignResponse } from '../models/campaign-api.model';
+import { tierForLevel } from './tier.utils';
 
 /** The server's limit. */
 export const MAX_PARTY_SIZE = 12;
+/** When nothing says how many play. */
+export const DEFAULT_PARTY_SIZE = 4;
 
 /** What a campaign's player characters say about the fights to build for them. */
 export interface Party {
