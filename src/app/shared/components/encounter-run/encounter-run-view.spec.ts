@@ -247,13 +247,14 @@ describe('EncounterRunView', () => {
       expect(fixture.nativeElement.querySelector('[role="alert"]')).toBeNull();
     });
 
-    it('should count tokens without a maximum', () => {
+    it('should count tokens without a maximum, and take them away again', () => {
       setup();
       flushRun(buildRun({ adversaries: [buildRunAdversary({ tokens: 5 })] }));
 
       press('[aria-label="Add a token to Marsh Warden"]');
+      press('[aria-label="Remove a token from Marsh Warden"]');
 
-      answerSaves([{ tokens: 6 }]);
+      answerSaves([{ tokens: 6 }, { tokens: 5 }]);
     });
 
     it('should take an adversary out of the fight without a last mark, and bring it back', () => {
@@ -272,10 +273,20 @@ describe('EncounterRunView', () => {
       beforeEach(() => {
         setup();
         document.body.append(fixture.nativeElement);
-        flushRun(buildRun({ adversaries: TWO }));
+        flushRun(buildRun({ adversaries: TWO, environment: buildEnvironment() }));
       });
 
       afterEach(() => fixture.nativeElement.remove());
+
+      it('should show the stat block only while the GM reads it', () => {
+        const isShown = () => fixture.nativeElement.querySelector('.run-view__fight').classList.contains('is-reading');
+        expect(isShown()).toBe(false);
+
+        press('.row__name');
+        expect(isShown()).toBe(true);
+        press('.stage__step');
+        expect(isShown()).toBe(false);
+      });
 
       it('should put the focus on the way back, and Escape on the name that was open', async () => {
         press('.row__name');
@@ -299,9 +310,15 @@ describe('EncounterRunView', () => {
         expect(fixture.componentInstance.isReading()).toBe(true);
       });
 
-      it('should step through the stat blocks and stop at the ends', () => {
+      it('should step through the stat blocks from the scene on, and stop at the ends', () => {
         const [, previous, next] = stage().querySelectorAll('.stage__step');
         previous.click();
+        fixture.detectChanges();
+        expect(openName()).toBe('Sundered Ruins');
+        expect(previous.getAttribute('aria-disabled')).toBe('true');
+
+        previous.click();
+        next.click();
         next.click();
         next.click();
         fixture.detectChanges();

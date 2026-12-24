@@ -186,6 +186,17 @@ describe('ShownFight', () => {
       saveAll();
     });
 
+    it('come back in that order too when one of them was marked in the stat block', () => {
+      load(buildMinions(1, 2, 3, 4, 5));
+
+      shown.markHp(entry(1), 2);
+      shown.markCreatureHp(5, 1);
+      shown.markHp(entry(1), 2);
+
+      expect(defeated()).toEqual([1, 2]);
+      saveAll();
+    });
+
     it('that were down before come back last', () => {
       const [first, second, third] = buildMinions(1, 2, 3);
       load([first, second, { ...third, hitPointsMarked: 1, isDefeated: true }]);

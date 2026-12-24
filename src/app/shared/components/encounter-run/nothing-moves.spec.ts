@@ -48,6 +48,16 @@ describe('a mark', () => {
     answerSaves();
   });
 
+  it('that fills the Stress adds nothing outside them', () => {
+    const { shown, answerSaves, elements } = elementsAround(buildRunAdversary());
+    const before = elements();
+
+    shown.markCreatureStress(1, 2);
+
+    expect(elements()).toEqual(before);
+    answerSaves();
+  });
+
   it('that weakens a Horde adds nothing outside them', () => {
     const adversary = buildStatBlock({ weaponName: 'Oars', damage: { damageType: 'PHYSICAL', notation: '2d6+3 phy' }, features: [{ name: 'Horde (1d6+1)' }] });
     const { shown, answerSaves, elements, text } = elementsAround(buildRunAdversary({ adversary, hitPointMax: 4 }));
