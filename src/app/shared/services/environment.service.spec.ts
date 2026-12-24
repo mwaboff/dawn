@@ -45,6 +45,18 @@ describe('EnvironmentService', () => {
     httpTesting.verify();
   });
 
+  it('reads every page when asked for all', () => {
+    const names: string[] = [];
+    service.getAllEnvironments().subscribe(cards => names.push(...cards.map(card => card.name)));
+
+    for (const [index, name] of ['Raging River', 'Haunted City'].entries()) {
+      httpTesting.expectOne(r => r.url === baseUrl && r.params.get('page') === String(index) && r.params.get('size') === '100')
+        .flush({ ...buildPaginatedResponse([buildEnvironmentResponse({ id: index + 1, name })]), currentPage: index, totalPages: 2 });
+    }
+
+    expect(names).toEqual(['Raging River', 'Haunted City']);
+  });
+
   it('should call correct URL with default query params', () => {
     service.getEnvironmentsPaginated().subscribe();
 

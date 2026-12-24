@@ -6,6 +6,7 @@ import { PaginatedResponse, PaginatedCards } from '../models/api.model';
 import { EnvironmentFilters, EnvironmentResponse } from '../models/environment-api.model';
 import { mapEnvironmentToCardData } from '../mappers/environment.mapper';
 import { CardData } from '../components/daggerheart-card/daggerheart-card.model';
+import { MAX_PAGE_SIZE, loadAllPages } from '../utils/all-pages.utils';
 
 @Injectable({ providedIn: 'root' })
 export class EnvironmentService {
@@ -18,6 +19,13 @@ export class EnvironmentService {
     return this.http
       .get<EnvironmentResponse>(`${this.baseUrl}/${id}`, { params, withCredentials: true })
       .pipe(map(mapEnvironmentToCardData));
+  }
+
+  /** Every environment the signed-in user may use, with full stat blocks. */
+  getAllEnvironments(): Observable<CardData[]> {
+    return loadAllPages(page => this.getEnvironmentsPaginated({ page, size: MAX_PAGE_SIZE })).pipe(
+      map(pages => pages.flatMap(({ cards }) => cards)),
+    );
   }
 
   getEnvironmentsPaginated(options: EnvironmentFilters = {}): Observable<PaginatedCards> {

@@ -1,7 +1,7 @@
 import { buildRestrictedCardData, CardData, CardFeature } from '../components/daggerheart-card/daggerheart-card.model';
-import { EnvironmentFeatureResponse, EnvironmentResponse } from '../models/environment-api.model';
-import { parseFeatureTiming } from '../utils/feature-timing.utils';
+import { EnvironmentResponse } from '../models/environment-api.model';
 import { titleCase } from '../utils/text.utils';
+import { mapStatBlockFeature } from './feature.mapper';
 
 /**
  * Formats the printed Difficulty for the card's tags. Environments mutually-exclusively
@@ -14,22 +14,12 @@ function formatDifficulty(response: EnvironmentResponse): string {
     : `Difficulty: ${response.difficultySpecial}`;
 }
 
-function mapFeature(feature: EnvironmentFeatureResponse): CardFeature {
-  const { name, timing } = parseFeatureTiming(feature.name);
-  return {
-    id: feature.id,
-    name,
-    description: feature.description ?? '',
-    subtitle: timing,
-  };
-}
-
 export function mapEnvironmentToCardData(response: EnvironmentResponse): CardData {
   if (response.restricted) {
     return buildRestrictedCardData(response.id, 'environment', response.expansionName);
   }
 
-  const features: CardFeature[] = (response.features ?? []).map(mapFeature);
+  const features: CardFeature[] = (response.features ?? []).map(mapStatBlockFeature);
 
   return {
     id: response.id,

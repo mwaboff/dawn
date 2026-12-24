@@ -1,12 +1,13 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
-import { Observable, forkJoin, map, of, shareReplay, switchMap } from 'rxjs';
+import { Observable, map, shareReplay } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { AuthService } from '../../core/services/auth.service';
 import { PaginatedResponse } from '../models/api.model';
 import { AdversaryApiResponse, AdversaryFilters } from '../models/adversary-api.model';
 import { AdversaryData } from '../components/adversary-card/adversary-card.model';
 import { mapAdversaryToAdversaryData } from '../mappers/adversary.mapper';
+import { MAX_PAGE_SIZE, loadAllPages } from '../utils/all-pages.utils';
 
 export interface PaginatedAdversaries {
   adversaries: AdversaryData[];
@@ -14,9 +15,6 @@ export interface PaginatedAdversaries {
   totalPages: number;
   totalElements: number;
 }
-
-/** The most the server gives in one answer. */
-const MAX_PAGE_SIZE = 100;
 
 @Injectable({ providedIn: 'root' })
 export class AdversaryService {
@@ -34,7 +32,7 @@ export class AdversaryService {
   getAllAdversaries(): Observable<AdversaryData[]> {
     const userId = this.authService.user()?.id;
     if (!this.cache || this.cache.userId !== userId) {
-      this.cache = { userId, adversaries$: this.loadAllPages().pipe(shareReplay(1)) };
+      this.cache = { userId, adversaries$: this.loadAll().pipe(shareReplay(1)) };
     }
     return this.cache.adversaries$;
   }
@@ -81,14 +79,9 @@ export class AdversaryService {
       })));
   }
 
-  private loadAllPages(): Observable<AdversaryData[]> {
-    const loadPage = (page: number) => this.getAdversaries({ page, size: MAX_PAGE_SIZE });
-    return loadPage(0).pipe(
-      switchMap(first => {
-        const otherPages = Array.from({ length: first.totalPages - 1 }, (_, index) => loadPage(index + 1));
-        return forkJoin([of(first), ...otherPages]);
-      }),
-      map(pages => pages.flatMap(page => page.adversaries)),
+  private loadAll(): Observable<AdversaryData[]> {
+    return loadAllPages(page => this.getAdversaries({ page, size: MAX_PAGE_SIZE })).pipe(
+      map(pages => pages.flatMap(({ adversaries }) => adversaries)),
     );
   }
 }
