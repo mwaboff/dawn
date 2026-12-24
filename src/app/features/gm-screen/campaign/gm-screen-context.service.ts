@@ -47,7 +47,7 @@ export class GmScreenContext implements ChangeKeeper, FightFear, OnDestroy {
    * There is nothing to recover after a missing answer: the change stays on screen as unsaved, and
    * saving it a second time does no harm.
    *
-   * It is another one after {@link setCampaign} if the page before is still saving Fear.
+   * It is another one after {@link setCampaign} if the page before is still saving Fear, or could not.
    */
   saves = new SaveQueue(() => EMPTY, this.isSameUser);
 
