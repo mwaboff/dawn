@@ -4,6 +4,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { EncounterRunResponse } from '../../../../../../models/encounter-run-api.model';
 import { buildRunAdversary } from '../../../../../../testing/build-fight';
+import { clickOnce, clickTwice } from '../../../../../../testing/clicks';
 import { openFight } from '../../../../../../testing/open-fight';
 import { RunCosts } from './run-costs';
 
@@ -28,8 +29,8 @@ describe('RunCosts', () => {
     fixture.detectChanges();
   }
 
-  function press(index = 0): void {
-    buttons()[index].click();
+  function press(index = 0, act = clickOnce): void {
+    act(buttons()[index]);
     if (fixture.componentInstance.entry()) fixture.componentRef.setInput('entry', opened.shown.entries()[0]);
     fixture.detectChanges();
   }
@@ -48,6 +49,17 @@ describe('RunCosts', () => {
     press();
 
     expect(fear()).toBe(0);
+  });
+
+  it.each([
+    { cost: 'Spend a Fear', left: 1 },
+    { cost: 'Spend any number of Fear', left: 0 },
+  ])('leaves $left of 2 Fear after a double click on "$cost"', ({ cost, left }) => {
+    show(`${cost} to flood the room.`);
+
+    press(0, clickTwice);
+
+    expect(fear()).toBe(left);
   });
 
   it('marks the Stress of the adversary', () => {

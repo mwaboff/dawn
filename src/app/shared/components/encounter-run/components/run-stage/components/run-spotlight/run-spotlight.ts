@@ -1,6 +1,7 @@
-import { ChangeDetectionStrategy, Component, ElementRef, Injector, computed, inject, input, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, Injector, computed, inject, input, output, viewChild } from '@angular/core';
 
 import { costText } from '../../../../../../utils/feature-cost.utils';
+import { isSecondClick } from '../../../../../../utils/double-click.utils';
 import { focusAfterRender } from '../../../../../../utils/focus.utils';
 import { RosterEntry } from '../../../../roster';
 import { ShownFight } from '../../../../shown-fight';
@@ -19,6 +20,9 @@ export class RunSpotlight {
   readonly fight = input.required<ShownFight>();
   readonly entry = input.required<RosterEntry>();
 
+  /** The last button went with the press on it, because a defeated adversary has none for the next spotlight. */
+  readonly buttonsGone = output<void>();
+
   readonly cost = computed(() => this.fight().spotlightCost(this.entry()));
   readonly label = computed(() => {
     if (this.cost() === 0) return 'Spotlight';
@@ -28,15 +32,24 @@ export class RunSpotlight {
   });
   /** It pays by itself only where the Fear is counted. */
   readonly pays = computed(() => this.cost() > 0 && this.fight().fear() !== undefined);
-  readonly takeBackLabel = computed(() => {
-    const returned = this.fight().returnedCost(this.entry());
-    return `Take back the spotlight of ${this.entry().name}${returned ? `, and ${costText(returned)}` : ''}`;
+  /** What comes back with the spotlight, such as "1 Fear", or nothing. */
+  readonly returned = computed(() => {
+    const cost = this.fight().returnedCost(this.entry());
+    return cost ? costText(cost) : '';
   });
+  readonly takeBackLabel = computed(() =>
+    `Take back the spotlight of ${this.entry().name}${this.returned() ? `, and ${this.returned()}` : ''}`);
+
+  /** The button says the next price as soon as it is pressed, which a double click would pay. */
+  onSpotlight(event: MouseEvent): void {
+    if (!isSecondClick(event)) this.fight().spotlight(this.entry());
+  }
 
   onTakeBack(): void {
     const isLast = this.entry().spotlightsTaken === 1;
     this.fight().takeBackSpotlight(this.entry());
     // The pressed button goes with the last one.
-    if (isLast) focusAfterRender(() => this.button(), this.injector);
+    if (isLast && this.entry().isDefeated) this.buttonsGone.emit();
+    else if (isLast) focusAfterRender(() => this.button(), this.injector);
   }
 }

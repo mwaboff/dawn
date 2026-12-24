@@ -1,9 +1,14 @@
 @if (!fight().isReadonly()) {
   @if (!entry().isDefeated) {
-    <button #button type="button" class="btn btn--primary btn--sm spotlight__button" [class.is-paid]="pays()" (click)="fight().spotlight(entry())">{{ label() }}</button>
+    <button #button type="button" class="btn btn--primary btn--sm spotlight__button" [class.is-paid]="pays()" (click)="onSpotlight($event)">{{ label() }}</button>
   }
   @if (entry().spotlightsTaken > 0) {
     <span class="spotlight__state">{{ entry().acted }}</span>
-    <button type="button" class="spotlight__back" [attr.aria-label]="takeBackLabel()" [title]="takeBackLabel()" (click)="onTakeBack()">Take back</button>
+    <button type="button" class="spotlight__back" [attr.aria-label]="takeBackLabel()" [title]="takeBackLabel()" (click)="onTakeBack()">
+      Take back
+      @if (returned()) {
+        <span class="spotlight__returned">and {{ returned() }}</span>
+      }
+    </button>
   }
 }

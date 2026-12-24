@@ -1,10 +1,10 @@
 <article [class.is-defeated]="entry().isDefeated">
   <div class="block__head">
-    <h3 class="block__name">{{ entry().name }}</h3>
+    <h3 #title class="block__name" tabindex="-1">{{ entry().name }}</h3>
     <p class="block__kind">{{ kind() }}</p>
     <p class="block__short-numbers">{{ shortNumbers() }}</p>
     @if (fight().run()?.status !== 'COMPLETED') {
-      <app-run-spotlight [fight]="fight()" [entry]="entry()" />
+      <app-run-spotlight [fight]="fight()" [entry]="entry()" (buttonsGone)="title.focus()" />
     }
   </div>
 

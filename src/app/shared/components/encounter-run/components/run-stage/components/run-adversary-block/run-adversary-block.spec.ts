@@ -56,6 +56,18 @@ describe('RunAdversaryBlock', () => {
     expect(text()).toContain('Oars Melee, −1 to hit, 1d6+1 physical damage Weakened, was 2d6+3 physical');
   });
 
+  it('has the focus on its name after the last spotlight of a defeated adversary was taken back', () => {
+    show([buildRunAdversary({ spotlightsTaken: 1, isDefeated: true })]);
+    const back = page().querySelector<HTMLButtonElement>('.spotlight__back')!;
+    back.focus();
+
+    back.click();
+    draw();
+
+    expect(page().querySelector('.spotlight__back')).toBeNull();
+    expect(document.activeElement).toBe(page().querySelector('.block__name'));
+  });
+
   it('says so when the GM may not see the stat block, and can still be marked', () => {
     show([buildRunAdversary({ adversary: buildStatBlock({ restricted: true, expansionName: 'The Drowned Coast' }) })]);
 

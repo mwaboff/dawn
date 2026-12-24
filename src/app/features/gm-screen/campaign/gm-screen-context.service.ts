@@ -1,4 +1,4 @@
-import { Injectable, WritableSignal, inject, signal } from '@angular/core';
+import { Injectable, OnDestroy, WritableSignal, inject, signal } from '@angular/core';
 import { EMPTY } from 'rxjs';
 
 import { AuthService } from '../../../core/services/auth.service';
@@ -20,7 +20,7 @@ const FEAR = 'fear';
  * while a change is being saved, and also after that failed.
  */
 @Injectable()
-export class GmScreenContext implements ChangeKeeper, FightFear {
+export class GmScreenContext implements ChangeKeeper, FightFear, OnDestroy {
   private readonly campaignService = inject(CampaignService);
   private readonly authService = inject(AuthService);
 
@@ -35,6 +35,7 @@ export class GmScreenContext implements ChangeKeeper, FightFear {
   readonly fearFailed = signal(false);
   /** `isDropped` of every change to Fear that isn't saved, oldest first. */
   private unsavedFear: WritableSignal<boolean>[] = [];
+  private isLeft = false;
 
   /**
    * Everything saved on the campaign itself: Fear and the notes. Load the campaign again through this
@@ -47,6 +48,11 @@ export class GmScreenContext implements ChangeKeeper, FightFear {
 
   constructor() {
     inject(UnsavedChanges).watch(this);
+  }
+
+  ngOnDestroy(): void {
+    this.isLeft = true;
+    if (this.fearFailed()) this.dropUnsavedFear();
   }
 
   /** Called by the page shell once the campaign loads. */
@@ -103,6 +109,8 @@ export class GmScreenContext implements ChangeKeeper, FightFear {
         if (this.fear() !== fear) return;
         this.fearSaving.set(false);
         this.fearFailed.set(true);
+        // Nobody can try it again.
+        if (this.isLeft) this.dropUnsavedFear();
       },
     });
     return { isDropped };
@@ -126,6 +134,7 @@ export class GmScreenContext implements ChangeKeeper, FightFear {
     if (!this.fearFailed()) return;
     this.saves.giveUp(FEAR);
     this.fearFailed.set(false);
+    this.dropUnsavedFear();
   }
 
   /** Drops a change that couldn't be saved and shows the server's Fear again. */
@@ -136,12 +145,16 @@ export class GmScreenContext implements ChangeKeeper, FightFear {
     this.saves.giveUp(FEAR);
     this.fearFailed.set(false);
     this.fear.set(campaign.fear);
-    this.unsavedFear.forEach(isDropped => isDropped.set(true));
-    this.unsavedFear = [];
+    this.dropUnsavedFear();
     // The last answer can be old by now. If this fails too, it is still the best one there is.
     this.saves.add(this.campaignService.getCampaign(campaign.id)).subscribe({
       next: latest => this.patchCampaign(latest),
       error: () => undefined,
     });
+  }
+
+  private dropUnsavedFear(): void {
+    this.unsavedFear.forEach(isDropped => isDropped.set(true));
+    this.unsavedFear = [];
   }
 }

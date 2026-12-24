@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 
+import { isSecondClick } from '../../../../utils/double-click.utils';
 import { ShownFight } from '../../shown-fight';
 
 /** Ends the GM turn, and says how many have acted in it. Until the next spotlight, the same button takes that back. */
@@ -14,9 +15,10 @@ export class RunTurn {
 
   readonly acted = computed(() => this.fight().actedCount());
 
-  onClick({ detail }: MouseEvent): void {
+  onClick(event: MouseEvent): void {
+    const isSecond = isSecondClick(event);
     if (this.acted() > 0) this.fight().endTurn();
     // A double click only ends it.
-    else if (this.fight().canTakeBackEnd() && detail < 2) this.fight().takeBackEnd();
+    else if (this.fight().canTakeBackEnd() && !isSecond) this.fight().takeBackEnd();
   }
 }

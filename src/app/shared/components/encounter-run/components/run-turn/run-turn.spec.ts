@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { buildRunAdversary } from '../../../../testing/build-fight';
+import { clickOnce, clickTwice } from '../../../../testing/clicks';
 import { openFight } from '../../../../testing/open-fight';
 import { RunTurn } from './run-turn';
 
@@ -18,9 +19,8 @@ describe('RunTurn', () => {
     fixture.detectChanges();
   }
 
-  /** @param detail which click of a double click it is */
-  function press(detail = 1): void {
-    button().dispatchEvent(new MouseEvent('click', { detail }));
+  function press(act = clickOnce): void {
+    act(button());
     fixture.detectChanges();
   }
 
@@ -46,10 +46,9 @@ describe('RunTurn', () => {
     opened.answerSaves();
   });
 
-  it('only ends it with a double click', () => {
+  it.each(['mouse', 'finger'] as const)('only ends it with a double click by %s', by => {
     show(1);
-    press(1);
-    press(2);
+    press(target => clickTwice(target, by));
 
     expect(text()).toBe('Turn ended Take back');
     opened.answerSaves();

@@ -1,8 +1,11 @@
 import { InjectionToken, Signal } from '@angular/core';
 
+/** The most Fear a GM can hold. The server refuses more. */
+export const FEAR_MAX = 12;
+
 /** One change to Fear, which may fail to be saved. */
 export interface FearChange {
-  /** The GM took it back in the Fear counter, because it could not be saved. */
+  /** It could not be saved, and the GM took it back in the Fear counter or left the page. */
   readonly isDropped: Signal<boolean>;
 }
 

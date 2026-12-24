@@ -4,22 +4,10 @@ import { mapEnvironmentToCardData } from '../../mappers/environment.mapper';
 import { EncounterRunAdversaryResponse } from '../../models/encounter-run-api.model';
 import { nameInFight } from './adversary-names';
 import { FeatureCost, alwaysCostsFear, costText } from '../../utils/feature-cost.utils';
-import { FearChange, FightFear } from './fight-fear';
+import { FEAR_MAX, FearChange, FightFear } from './fight-fear';
 import { FightState } from './fight-state';
 import { RosterEntry, rosterOf } from './roster';
-
-/** The most Fear a GM can hold. */
-const FEAR_MAX = 12;
-
-/** What a spotlight was paid with, so that taking it back returns that. */
-interface Payment {
-  readonly cost: FeatureCost;
-  /** Who marked the Stress or HP. */
-  readonly payerId?: number;
-  readonly fearChange?: FearChange;
-}
-/** By row, one for each spotlight set here, undefined for a free one. */
-type Payments = ReadonlyMap<number, readonly (Payment | undefined)[]>;
+import { Payment, Payments, isFearSpent } from './spotlight-payments';
 
 /** A GM turn as it was when the GM ended it. */
 interface EndedTurn {
@@ -77,7 +65,6 @@ export class ShownFight {
   readonly fear = computed(() => (this.run()?.campaignId === undefined ? undefined : this.campaignFear?.fear()));
   /** Rows that were in the spotlight in this GM turn. */
   readonly actedCount = computed(() => this.entries().filter(entry => entry.spotlightsTaken > 0).length);
-  private readonly payments = signal<Payments>(new Map());
   /** Until somebody is in the spotlight again, whoever set it. */
   private readonly endedTurn = linkedSignal<number, EndedTurn | null>({
     source: this.actedCount,
@@ -149,26 +136,26 @@ export class ShownFight {
 
   /** What comes back with the last spotlight of this row: nothing if it was free, or wasn't set here. */
   returnedCost(entry: RosterEntry): FeatureCost | undefined {
-    const last = this.paymentsOf(entry).at(-1);
-    return last?.fearChange?.isDropped() ? undefined : last?.cost;
+    const last = this.fight().payments.last(entry.id);
+    if (last?.cost.resource !== 'fear') return last?.cost;
+    return isFearSpent(last) && this.fear() !== undefined ? last.cost : undefined;
   }
 
   takeBackSpotlight(entry: RosterEntry): void {
     const holder = this.creaturesOf(entry).find(({ spotlightsTaken }) => spotlightsTaken > 0);
     if (!holder) return;
     const returned = this.returnedCost(entry);
-    const payerId = this.paymentsOf(entry).at(-1)?.payerId;
+    const payerId = this.fight().payments.last(entry.id)?.payerId;
     this.fight().change(holder.id, ({ spotlightsTaken }) => ({ spotlightsTaken: spotlightsTaken - 1 }));
     if (returned?.resource === 'fear') this.spendFear(-returned.amount);
     else if (returned && payerId !== undefined) this.markPayer(payerId, returned, -1);
-    this.setPayments(entry, this.paymentsOf(entry).slice(0, -1));
+    this.fight().payments.remove(entry.id);
     this.announcement.set(`Spotlight of ${entry.name} taken back${returned ? `, and ${costText(returned)}` : ''}.`);
   }
 
   endTurn(): void {
-    this.endedTurn.set({ acted: this.run()?.adversaries.filter(row => row.spotlightsTaken > 0) ?? [], payments: this.payments() });
+    this.endedTurn.set({ acted: this.run()?.adversaries.filter(row => row.spotlightsTaken > 0) ?? [], payments: this.fight().payments.all() });
     this.fight().endTurn();
-    this.payments.set(new Map());
     this.announcement.set('GM turn ended.');
   }
 
@@ -177,7 +164,7 @@ export class ShownFight {
     const ended = this.endedTurn();
     if (!ended) return;
     ended.acted.forEach(({ id, spotlightsTaken }) => this.fight().change(id, () => ({ spotlightsTaken })));
-    this.payments.set(ended.payments);
+    this.fight().payments.set(ended.payments);
     this.announcement.set('The GM turn goes on.');
   }
 
@@ -278,7 +265,7 @@ export class ShownFight {
 
   private takeSpotlight(entry: RosterEntry, cost?: FeatureCost): void {
     if (!this.fight().change(entry.id, ({ spotlightsTaken }) => ({ spotlightsTaken: spotlightsTaken + 1 }))) return;
-    this.setPayments(entry, [...this.paymentsOf(entry), cost && this.payNow(cost, entry)]);
+    this.fight().payments.add(entry.id, cost && this.payNow(cost, entry));
     this.announcement.set(`${entry.name} has the spotlight${cost ? ` for ${costText(cost)}` : ''}.`);
   }
 
@@ -300,14 +287,6 @@ export class ShownFight {
   private spendFear(amount: number): FearChange | undefined {
     const fear = this.fear();
     return fear === undefined ? undefined : this.campaignFear?.setFear(Math.min(FEAR_MAX, fear - amount));
-  }
-
-  private paymentsOf(entry: RosterEntry): readonly (Payment | undefined)[] {
-    return this.payments().get(entry.id) ?? [];
-  }
-
-  private setPayments(entry: RosterEntry, payments: readonly (Payment | undefined)[]): void {
-    this.payments.update(all => new Map(all).set(entry.id, payments));
   }
 
   /** Of several Minions, the first one standing that has room for it. */

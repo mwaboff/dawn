@@ -33,8 +33,6 @@ export interface RosterEntry extends AdversaryGroup {
   readonly spotlightsTaken: number;
   /** The same in words, empty if it has not acted. */
   readonly acted: string;
-  /** How often it can be in the spotlight in one GM turn, if a feature says so with a number. */
-  readonly spotlightLimit?: number;
   /** By name, the ones that change rolls first. */
   readonly conditions: readonly string[];
   /** Every Stress is marked, which makes it Vulnerable. */
@@ -63,7 +61,6 @@ function entryOf({ name, creatures, isMinions }: AdversaryGroup): RosterEntry {
     defeatedCount,
     isDefeated: defeatedCount === creatures.length,
     spotlightsTaken,
-    spotlightLimit,
     acted: actedText(spotlightsTaken, spotlightLimit),
     conditions: conditionsOf(creatures, hasFullStress),
     hasFullStress,

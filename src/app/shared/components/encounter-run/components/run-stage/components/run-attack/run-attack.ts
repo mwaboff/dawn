@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, linkedSignal, signal } from '@angular/core';
 
 import { DiceRollerService } from '../../../../../../../core/services/dice-roller.service';
 import { AdvantageState, RollResult } from '../../../../../../models/dice-roller.model';
@@ -43,8 +43,11 @@ export class RunAttack {
     const why = [isWeakened && 'Weakened', tierBefore !== undefined && `Changed from tier ${tierBefore}`].filter(Boolean).join('. ');
     return why && damageBefore ? `${why}, was ${spelledOutDamage(damageBefore)}` : why;
   });
-  /** The last attack roll was a natural 20, so that its damage is critical. */
-  readonly isCritical = signal(false);
+  /** The last attack roll of this GM turn was a natural 20, so that its damage is critical. */
+  readonly isCritical = linkedSignal<boolean, boolean>({
+    source: () => this.fight().actedCount() === 0,
+    computation: (isTurnOver, previous) => !isTurnOver && (previous?.value ?? false),
+  });
   readonly damages = computed(() => damageRolls(this.entry().name, this.entry().numbers?.damage, this.isCritical()));
   readonly hasExtraDamage = computed(() => this.fight().run()?.adjustmentBonusDamage ?? false);
 

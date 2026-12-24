@@ -4,6 +4,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { EncounterRunAdversaryResponse, EncounterRunResponse } from '../../../../../../models/encounter-run-api.model';
 import { buildRunAdversary, buildStatBlock } from '../../../../../../testing/build-fight';
+import { clickOnce, clickTwice } from '../../../../../../testing/clicks';
 import { openFight } from '../../../../../../testing/open-fight';
 import { RunSpotlight } from './run-spotlight';
 
@@ -14,9 +15,9 @@ describe('RunSpotlight', () => {
   const button = () => page().querySelector<HTMLButtonElement>('.spotlight__button');
   const back = () => page().querySelector<HTMLButtonElement>('.spotlight__back');
 
-  async function press(element: HTMLButtonElement): Promise<void> {
+  async function press(element: HTMLButtonElement, act = clickOnce): Promise<void> {
     element.focus();
-    element.click();
+    act(element);
     fixture.componentRef.setInput('entry', opened.shown.entries()[0]);
     fixture.detectChanges();
     await fixture.whenStable();
@@ -53,6 +54,14 @@ describe('RunSpotlight', () => {
     expect(texts).toEqual(['Spotlight', 'Spotlight for 1 Fear, Acted 1 of 2', 'Spotlight, no Fear, Acted 2 of 2', 'Spotlight, no Fear, Acted 3 of 2']);
   });
 
+  it.each(['mouse', 'finger'] as const)('takes one spotlight with a double click by %s', async by => {
+    show(5);
+
+    await press(button()!, target => clickTwice(target, by));
+
+    expect([page().querySelector('.spotlight__state')!.textContent, button()!.textContent]).toEqual(['Acted 1 of 2', 'Spotlight for 1 Fear']);
+  });
+
   it('says the cost in a fight without a Fear counter, which it cannot pay', () => {
     show(5, { spotlightsTaken: 1 }, { campaignId: undefined });
 
@@ -65,9 +74,11 @@ describe('RunSpotlight', () => {
     await press(button()!);
     await press(button()!);
     expect(back()!.title).toBe('Take back the spotlight of Marsh Warden, and 1 Fear');
+    expect(back()!.textContent!.trim().replace(/\s+/g, ' ')).toBe('Take back and 1 Fear');
 
     await press(back()!);
     expect(back()!.title).toBe('Take back the spotlight of Marsh Warden');
+    expect(back()!.textContent!.trim()).toBe('Take back');
     expect(document.activeElement).toBe(back());
     await press(back()!);
 

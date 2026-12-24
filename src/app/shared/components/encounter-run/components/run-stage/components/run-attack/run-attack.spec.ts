@@ -23,9 +23,12 @@ describe('RunAttack', () => {
     fixture.detectChanges();
   };
 
+  let opened: ReturnType<typeof openFight>;
+
   function show(stats: Partial<AdversaryApiResponse> = {}, row: Partial<EncounterRunAdversaryResponse> = {}, adjustmentBonusDamage = false): void {
     const adversary = buildStatBlock({ weaponName: 'Oars', attackModifier: 2, damage: { damageType: 'PHYSICAL', notation: '2d6+3 phy' }, ...stats });
-    const { shown } = openFight([buildRunAdversary({ adversary, ...row })], { adjustmentBonusDamage });
+    opened = openFight([buildRunAdversary({ adversary, ...row })], { adjustmentBonusDamage });
+    const { shown } = opened;
     vi.spyOn(TestBed.inject(DiceRollerService) as unknown as { rollOne(sides: number): number }, 'rollOne').mockImplementation(() => faces.shift()!);
     fixture = TestBed.createComponent(RunAttack);
     fixture.componentRef.setInput('fight', shown);
@@ -68,6 +71,20 @@ describe('RunAttack', () => {
     expect(labels()[3]).toBe('Roll damage');
   });
 
+  it('ends the critical damage with the GM turn', () => {
+    show({}, { spotlightsTaken: 1 });
+    roll(0, 20);
+
+    opened.shown.endTurn();
+    fixture.detectChanges();
+    expect(labels()[3]).toBe('Roll damage');
+
+    opened.shown.takeBackEnd();
+    fixture.detectChanges();
+    expect(labels()[3]).toBe('Roll damage');
+    opened.answerSaves();
+  });
+
   it.each([
     { name: 'counts with advantage', index: 1, isCritical: true },
     { name: 'does not count with disadvantage, because the lower die does', index: 2, isCritical: false },
@@ -91,6 +108,9 @@ describe('RunAttack', () => {
     roll(3, 1, 2, 4);
 
     expect(result()).toBe('5 damage 3d8+3: rolled 1, 2, 4, +3, half of 10');
+
+    roll(3, 1, 3, 4);
+    expect(result()).toBe('6 damage 3d8+3: rolled 1, 3, 4, +3, half of 11');
   });
 
   it('has no damage to roll where it is fixed', () => {

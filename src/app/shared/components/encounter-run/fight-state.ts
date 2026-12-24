@@ -15,6 +15,7 @@ import { fightName } from '../../utils/fight-name.utils';
 import { ANSWER_TIMEOUT_MS, SaveQueue } from '../../utils/save-queue';
 import { nameInFight } from './adversary-names';
 import { ReopenRefused, isRefused } from './fight-refusals';
+import { Payment, SpotlightPayments } from './spotlight-payments';
 
 type Field = keyof UpdateEncounterRunAdversaryRequest | 'condition';
 
@@ -94,6 +95,8 @@ export class FightState {
   /** The same for the GM to read, such as "Grub (Stress, Note), Wolf (HP) in Mill cellar". Empty if nothing failed. */
   readonly failedText = computed(() => this.textOf(this.failedChanges()));
 
+  readonly payments = new SpotlightPayments();
+
   /**
    * Everything about this fight goes through here, in order. That includes loading it: an answer
    * from beside the queue could bring values from before the last save.
@@ -164,10 +167,8 @@ export class FightState {
   endTurn(): void {
     const cleared = (this.run()?.adversaries ?? []).filter(row => row.spotlightsTaken > 0)
       .map(({ id }): Change => ({ rowId: id, field: 'spotlightsTaken', value: 0, state: 'saving' }));
-    for (const change of cleared) {
-      this.saves.giveUp(keyOf(change));
-      this.put(change);
-    }
+    cleared.forEach(change => this.put(change));
+    this.payments.clear();
     this.saves.add(this.runService.endGmTurn(this.runId)).subscribe({
       next: run => this.onSaved(cleared, run),
       error: (error: unknown) => this.onSaveFailed(cleared, error),
@@ -241,7 +242,10 @@ export class FightState {
       this.runService.resetRun(this.runId),
       run => run.status === 'ACTIVE' && before !== undefined && isRestarted(before, run),
     );
-    return this.changeFight('restarting', restarted$.pipe(tap(() => this.giveUpEverything())));
+    return this.changeFight('restarting', restarted$.pipe(tap(() => {
+      this.giveUpEverything();
+      this.payments.clear();
+    })));
   }
 
   /**
@@ -367,7 +371,7 @@ export class FightState {
 
   private onSaved(saved: readonly Change[], run: EncounterRunResponse): void {
     this.changes.update(changes => changes.filter(change => !saved.includes(change)));
-    this.fill(run);
+    this.fill(run, saved);
   }
 
   private onSaveFailed(failed: readonly Change[], error: unknown): void {
@@ -398,14 +402,17 @@ export class FightState {
     });
   }
 
-  private fill(answer: EncounterRunResponse): void {
+  /** @param saved the changes that this is the answer to */
+  private fill(answer: EncounterRunResponse, saved: readonly Change[] = []): void {
     const before = this.answer();
+    const isTurnChanged = before && this.isTurnChangedElsewhere(before, answer, saved);
     if (before) this.explain(before, answer);
+    if (isTurnChanged) this.payments.clear();
 
     // A save whose answer got lost may have arrived all the same.
     this.giveUp(this.failedChanges().filter(change =>
       answer.adversaries.some(row => row.id === change.rowId && isIn(row, change)),
-    ));
+    ), answer);
     this.show(answer);
   }
 
@@ -416,6 +423,18 @@ export class FightState {
     this.outOfDate.set(false);
     this.signedOut.set(false);
     this.unconfirmed.set(null);
+  }
+
+  /**
+   * Whether somebody else ended the GM turn or took a spotlight back: some adversary has fewer than it had,
+   * and not because of a change made here. What was paid here is then no longer known to belong to a spotlight.
+   */
+  private isTurnChangedElsewhere(before: EncounterRunResponse, answer: EncounterRunResponse, saved: readonly Change[]): boolean {
+    const own = [...this.changes(), ...saved].filter(({ field }) => field === 'spotlightsTaken');
+    return isRestarted(before, answer) || before.adversaries.some(({ id, spotlightsTaken }) => {
+      const expected = Math.min(spotlightsTaken, ...own.filter(({ rowId }) => rowId === id).map(({ value }) => Number(value)));
+      return (spotlightsIn(answer, id) ?? expected) < expected;
+    });
   }
 
   /** The server takes no marks in a fight that has ended. */
@@ -436,16 +455,17 @@ export class FightState {
     else if (gone.length > 0) text = 'An adversary was removed somewhere else.';
 
     if (hasEnded || isRestarted(before, answer)) this.earlierText.set('');
-    if (text) this.notice.set(this.noticeAbout(text, lost));
+    const returnedFear = this.payments.returnFear(this.giveUp(lost, answer));
+    if (text) this.notice.set(this.noticeAbout(text, lost, returnedFear));
     else if (before.status === 'COMPLETED' && !hasEnded) this.notice.set(null);
-    this.giveUp(lost);
   }
 
   private onLoadFailed(error: unknown): void {
     this.loading.set(false);
     if (isGone(error)) {
-      this.notice.set(this.noticeAbout('This fight was deleted, or you can no longer open it.', this.changes()));
-      this.giveUpEverything();
+      const lost = this.changes();
+      const returnedFear = this.payments.returnFear(this.giveUp(lost));
+      this.notice.set(this.noticeAbout('This fight was deleted, or you can no longer open it.', lost, returnedFear));
       this.answer.set(null);
     } else if (!this.answer()) {
       this.loadFailed.set(true);
@@ -454,9 +474,13 @@ export class FightState {
     }
   }
 
-  private noticeAbout(text: string, lost: readonly Change[]): FightNotice {
+  private noticeAbout(text: string, lost: readonly Change[], returnedFear: number): FightNotice {
     return {
-      text: lost.length > 0 ? `${text} What you changed after that was not saved.` : text,
+      text: [
+        text,
+        lost.length > 0 && 'What you changed after that was not saved.',
+        returnedFear > 0 && `${returnedFear} Fear came back, because the spotlight it paid for was not saved.`,
+      ].filter(Boolean).join(' '),
       unsavedNotes: lost.flatMap(({ rowId, field, value }) => {
         const row = this.findRow(rowId);
         return row && field === 'note' && value ? [{ name: nameInFight(this.run()?.adversaries ?? [], row.id), note: String(value) }] : [];
@@ -493,19 +517,33 @@ export class FightState {
     return this.changes().filter(change => change.state === 'failed');
   }
 
-  /** Lets the server's value show again. A save that is still waiting is not sent. */
-  private giveUp(lost: readonly Change[]): void {
+  /**
+   * Lets the server's value show again. A save that is still waiting is not sent.
+   *
+   * @param answer the newest one, if it isn't on screen yet
+   * @returns the payments for spotlights that go with it, which the server never had
+   */
+  private giveUp(lost: readonly Change[], answer = this.answer()): readonly (Payment | undefined)[] {
+    const payments = lost.filter(({ field }) => field === 'spotlightsTaken').flatMap(({ rowId, value }) => {
+      const saved = Math.max(spotlightsIn(this.answer(), rowId) ?? 0, spotlightsIn(answer, rowId) ?? 0);
+      return this.payments.remove(rowId, Number(value) - saved);
+    });
     for (const change of lost) {
       this.saves.giveUp(keyOf(change));
       if (change.state === 'typing') clearTimeout(this.typingTimers.get(change.rowId));
     }
     this.changes.update(changes => changes.filter(change => !lost.includes(change)));
+    return payments;
   }
 
   /** Takes the place of an earlier change to the same value. */
   private put(change: Change): void {
     this.changes.update(changes => [...changes.filter(other => keyOf(other) !== keyOf(change)), change]);
   }
+}
+
+function spotlightsIn(run: EncounterRunResponse | null, rowId: number): number | undefined {
+  return run?.adversaries.find(({ id }) => id === rowId)?.spotlightsTaken;
 }
 
 function labelsOf(changes: readonly Change[]): Map<number, string[]> {

@@ -72,7 +72,8 @@ export class EncounterRunView implements HoldsChanges {
 
   readonly fight = computed(() => this.fights.get(this.runId()));
   readonly run = computed(() => this.fight().run());
-  readonly shown = new ShownFight(this.fight, inject(FIGHT_FEAR, { optional: true }));
+  private readonly fear = inject(FIGHT_FEAR, { optional: true });
+  readonly shown = new ShownFight(this.fight, this.fear);
   /** On a small screen the stat block takes the place of the roster while the GM reads it. */
   readonly isReading = signal(false);
 
@@ -86,6 +87,7 @@ export class EncounterRunView implements HoldsChanges {
   constructor() {
     effect(() => {
       const fight = this.fight();
+      fight.payments.counter = this.fear;
       untracked(() => fight.load());
     });
     onPageReturn(() => {

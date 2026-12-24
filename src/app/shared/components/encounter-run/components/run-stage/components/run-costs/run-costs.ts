@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 
-import { costText, featureCosts } from '../../../../../../utils/feature-cost.utils';
+import { isSecondClick } from '../../../../../../utils/double-click.utils';
+import { FeatureCost, costText, featureCosts } from '../../../../../../utils/feature-cost.utils';
 import { CardFeature } from '../../../../../daggerheart-card/daggerheart-card.model';
 import { RosterEntry } from '../../../../roster';
 import { ShownFight } from '../../../../shown-fight';
@@ -25,4 +26,9 @@ export class RunCosts {
       const isEnough = this.fight().canPay(cost, this.entry());
       return { cost, isButton, isEnough, verb: cost.resource === 'fear' ? 'Spend' : 'Mark', amount: costText(cost) };
     }));
+
+  /** A double click pays once, but where the GM decides how often to pay, fast clicks all count. */
+  onPay(cost: FeatureCost, event: MouseEvent): void {
+    if (cost.isRepeatable || !isSecondClick(event)) this.fight().pay(cost, this.entry());
+  }
 }

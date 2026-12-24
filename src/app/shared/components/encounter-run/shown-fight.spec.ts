@@ -423,6 +423,49 @@ describe('ShownFight', () => {
       saveAll();
     });
 
+    it('returns nothing of the last turn in the next one', () => {
+      loadInCampaign(two());
+      shown.spotlight(entry(1));
+      shown.spotlight(entry(2));
+      saveAll();
+      shown.endTurn();
+      http.expectOne(`${runUrl}/end-gm-turn`).flush(fight.run()!);
+      // This spotlight is another GM's.
+      loadInCampaign([buildRunAdversary({ id: 1 }), buildRunAdversary({ id: 2, displayOrder: 1, spotlightsTaken: 1 })]);
+
+      expect(shown.returnedCost(entry(2))).toBeUndefined();
+      shown.takeBackSpotlight(entry(2));
+
+      expect(now(2)).toMatchObject({ spotlights: 0, fear: 4 });
+      saveAll();
+    });
+
+    it('returns no more Fear than the GM can hold', () => {
+      loadInCampaign(two());
+      shown.spotlight(entry(1));
+      shown.spotlight(entry(2));
+      fear.set(12);
+
+      shown.takeBackSpotlight(entry(2));
+
+      expect(fear()).toBe(12);
+      saveAll();
+    });
+
+    it('returns the same to another view of the fight, but no Fear where it is not counted', () => {
+      loadInCampaign(two());
+      shown.spotlight(entry(1));
+      shown.spotlight(entry(2));
+
+      expect(new ShownFight(signal(fight)).returnedCost(entry(2))).toBeUndefined();
+      shown = new ShownFight(signal(fight), { fear, setFear });
+      expect(shown.returnedCost(entry(2))).toEqual({ resource: 'fear', amount: 1 });
+      shown.takeBackSpotlight(entry(2));
+
+      expect(now(2)).toMatchObject({ spotlights: 0, fear: 5 });
+      saveAll();
+    });
+
     it('stays ended once somebody is in the spotlight again, also if another GM did that', () => {
       loadInCampaign(two());
       shown.spotlight(entry(1));

@@ -15,6 +15,10 @@ describe('featureCosts', () => {
     ['Once per scene, spend a Fear and mark a Stress to flood the room.', ['1 fear', '1 stress']],
     ['Mark a Stress to flood the room. You can spend a Fear to do so twice.', ['1 stress', '1 fear']],
     ['Spend a bag of salt (or a Fear) to flood the room.', ['1 fear']],
+    ['Spend 2 Fears to flood the room.', ['2 fear']],
+    ['Mark a Hit Point to flood the room.', ['1 hitPoints']],
+    ['Mark 2 Hit Points to flood the room.', ['2 hitPoints']],
+    ['Choose one:\n• Spend a Fear to flood the room.\n- Mark a Stress to drain it.', ['1 fear', '1 stress']],
   ])('reads what the GM pays: %s', (description, expected) => {
     expect(costsOf(description)).toEqual(expected);
   });
@@ -56,11 +60,11 @@ describe('featureCosts', () => {
     expect(spotlightsOwner(description)).toBe(false);
   });
 
-  it('knows it of a Group Attack whose text names other Minions, because many kinds share one text', () => {
+  it('leaves the spotlight of a Group Attack to its own button, because it costs a Fear of its own', () => {
     const description = 'Spend a Fear to pick a target and spotlight all Reed Imps nearby.';
 
-    expect(spotlightsOwner(description, 'Mud Crab', 'Group Attack')).toBe(true);
-    expect(spotlightsOwner(description, 'Mud Crab', 'Call the Imps')).toBe(false);
+    expect(spotlightsOwner(description, 'Reed Imp', 'Group Attack')).toBe(false);
+    expect(spotlightsOwner(description, 'Reed Imp', 'Feast')).toBe(true);
   });
 });
 

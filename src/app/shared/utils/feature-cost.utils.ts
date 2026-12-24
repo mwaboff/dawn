@@ -10,10 +10,10 @@ export interface FeatureCost {
   readonly spotlightsOwner?: boolean;
 }
 
-const RESOURCES: Record<string, CostResource> = { fear: 'fear', stress: 'stress', hp: 'hitPoints' };
+const RESOURCES: Record<string, CostResource> = { fear: 'fear', fears: 'fear', stress: 'stress', hp: 'hitPoints', 'hit point': 'hitPoints', 'hit points': 'hitPoints' };
 const NUMBERS: Record<string, number> = { a: 1, an: 1, one: 1, two: 2, three: 3 };
 
-const COST = /\b(?:spend|mark) (?:(an?|one|two|three|\d+|(?:an? |any |up to )[\w ]*?(?:number of|amount of|\d+)) )?(fear|stress|hp)\b(?! as usual)/gi;
+const COST = /\b(?:spend|mark) (?:(an?|one|two|three|\d+|(?:an? |any |up to )[\w ]*?(?:number of|amount of|\d+)) )?(fears?|stress|hp|hit points?)\b(?! as usual)/gi;
 /**
  * What comes before a cost that the GM pays: nothing, or "you". Anyone else named there pays it instead, such
  * as "the target must mark a Stress".
@@ -21,8 +21,9 @@ const COST = /\b(?:spend|mark) (?:(an?|one|two|three|\d+|(?:an? |any |up to )[\w
 const GM_BEFORE = /(?:^|[,:;] )(?:and |or |then )?$|(?<!\bwhen )\byou (?:gain a fear and )?(?:(?:can|may|must) )?(?:also |instead )?$/i;
 /** A second way to pay, as in "Spend a handful of gold (or a Fear)". */
 const OR_FEAR = /^spend [^(]*\(or (an?|\d+) fear\)/i;
+const BULLET = /^\s*[•–-]\s+/;
 /** The second half of a cost, as in "Spend a Fear and mark a Stress to". */
-const JOINED_BEFORE = /\b(?:spend|mark) (?:an?|\d+) (?:fear|stress|hp) (?:and|or) $/i;
+const JOINED_BEFORE = /\b(?:spend|mark) (?:an?|\d+) (?:fears?|stress|hp|hit points?) (?:and|or) $/i;
 
 /**
  * Reads the costs from the words of a feature. Its cost tags are no help: many features have none, and several
@@ -33,14 +34,15 @@ const JOINED_BEFORE = /\b(?:spend|mark) (?:an?|\d+) (?:fear|stress|hp) (?:and|or
 export function featureCosts({ name, description }: { name: string; description: string }, owner = ''): FeatureCost[] {
   const costs: FeatureCost[] = [];
   for (const words of description.replace(/[*_]/g, '').split(/(?<=[.!?])\s+|\n+/)) {
-    const sentence = words.replace(OR_FEAR, 'Spend $1 Fear');
+    const sentence = words.replace(BULLET, '').replace(OR_FEAR, 'Spend $1 Fear');
     if (paysForSpotlight(sentence)) continue;
     for (const match of sentence.matchAll(COST)) {
       const before = sentence.slice(0, match.index);
       const after = sentence.slice(match.index + match[0].length);
       if (!isPaidByGm(before, after)) continue;
 
-      const spotlightsOwner = spotlights(after, owner) || (/^Group Attack\b/.test(name) && /\bspotlight all\b/.test(after));
+      // A Group Attack costs a Fear on top of the one for the spotlight, which stays a press of its own.
+      const spotlightsOwner = !/^Group Attack\b/.test(name) && spotlights(after, owner);
       const cost = { ...costOf(match[1]?.toLowerCase() ?? 'a', RESOURCES[match[2].toLowerCase()]), ...(spotlightsOwner && { spotlightsOwner }) };
       if (!costs.some(({ resource, amount }) => resource === cost.resource && amount === cost.amount)) costs.push(cost);
     }
