@@ -2,6 +2,7 @@ import { CdkDrag, CdkDragDrop, CdkDragHandle, CdkDragMove, CdkDragStart, CdkDrop
 import { DOCUMENT } from '@angular/common';
 import { ChangeDetectionStrategy, Component, ElementRef, Injector, afterNextRender, computed, effect, inject, input, model, output, signal, viewChild, viewChildren } from '@angular/core';
 
+import { EscapeStack } from '../../../../../shared/services/escape-stack.service';
 import { focusAfterRender } from '../../../../../shared/utils/focus.utils';
 import { isRovingTabKey, nextRovingTabIndex } from '../../../../../shared/utils/roving-tabindex.utils';
 import { StageTab, StageTabId, StageTabMarks } from '../stage-tab.model';
@@ -60,12 +61,9 @@ export class StageTabs {
   private reach = { left: 0, right: 0 };
 
   constructor() {
+    const escapeStack = inject(EscapeStack);
     effect(onCleanup => {
-      if (!this.isReordering()) return;
-      const onKeydown = (event: KeyboardEvent) => this.onKeydownWhileReordering(event);
-      // Before everything else on the page: Escape ends reordering first.
-      this.document.addEventListener('keydown', onKeydown, true);
-      onCleanup(() => this.document.removeEventListener('keydown', onKeydown, true));
+      if (this.isReordering()) onCleanup(escapeStack.add(() => this.finishReordering()));
     });
   }
 
@@ -143,12 +141,5 @@ export class StageTabs {
     const before = this.focusedBeforePress;
     const isElsewhere = before && before !== this.document.body && !this.host.contains(before);
     this.move(previousIndex, currentIndex, isElsewhere ? before : item.element.nativeElement.querySelector('button'));
-  }
-
-  private onKeydownWhileReordering(event: KeyboardEvent): void {
-    // A window that is open lies in front of the row, wherever the focus is, and answers Escape first.
-    if (event.key !== 'Escape' || event.defaultPrevented || this.document.querySelector('[role="dialog"]')) return;
-    event.preventDefault();
-    this.finishReordering();
   }
 }

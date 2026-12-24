@@ -1,0 +1,43 @@
+/* A page that marks something with `print-this` prints that alone, in black on white. */
+@media print {
+  body:has(.print-this) :not(.print-this, .print-this *, :has(.print-this)),
+  body:has(.print-this)::before,
+  body:has(.print-this)::after { display: none !important; }
+
+  /* The boxes around it give up their height, their scrolling and their frame. */
+  body:has(.print-this) :has(.print-this) {
+    position: static !important;
+    display: block !important;
+    overflow: visible !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    opacity: 1 !important;
+  }
+
+  html:has(.print-this),
+  body:has(.print-this),
+  body:has(.print-this) :has(.print-this) { height: auto !important; background: #fff !important; }
+
+  .print-this,
+  .print-this *,
+  .print-this *::before,
+  .print-this *::after,
+  .print-this *::marker {
+    color: #000 !important;
+    background: transparent !important;
+    border-color: #999 !important;
+    box-shadow: none !important;
+    text-shadow: none !important;
+  }
+
+  .print-this .gm-panel__table-wrap { overflow: visible; }
+  .print-this h2,
+  .print-this h3,
+  .print-this h4 { break-after: avoid; }
+  .print-this tr,
+  .print-this li { break-inside: avoid; }
+}

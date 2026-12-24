@@ -6,6 +6,7 @@ import { provideHttpClientTesting, HttpTestingController } from '@angular/common
 import { vi } from 'vitest';
 import { of, throwError } from 'rxjs';
 import { Navbar } from './navbar';
+import { EscapeStack } from '../../shared/services/escape-stack.service';
 import { AuthService } from '../../core/services/auth.service';
 import { CampaignResponse } from '../../shared/models/campaign-api.model';
 
@@ -618,6 +619,22 @@ describe('Navbar', () => {
 
       expect(component.isDropdownOpen()).toBe(true);
     });
+  });
+
+  it('leaves an Escape to what was opened after one of its menus', () => {
+    component.isDropdownOpen.set(true);
+    fixture.detectChanges();
+    const later = vi.fn();
+    const remove = TestBed.inject(EscapeStack).add(later);
+    const escape = () => document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+
+    escape();
+    expect(later).toHaveBeenCalledOnce();
+    expect(component.isDropdownOpen()).toBe(true);
+
+    remove();
+    escape();
+    expect(component.isDropdownOpen()).toBe(false);
   });
 
   describe('mobile menu', () => {

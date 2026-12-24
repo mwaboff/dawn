@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import { ComponentFixture } from '@angular/core/testing';
+import { EscapeStack } from '../../services/escape-stack.service';
 import { DiceRoller } from './dice-roller';
 import { DiceRollerService } from '../../../core/services/dice-roller.service';
 import { RollResult } from '../../models/dice-roller.model';
@@ -74,6 +75,7 @@ describe('DiceRoller', () => {
 
     expect(press()).toBe(false);
     service.toggle();
+    fixture.detectChanges();
     expect(press()).toBe(true);
     expect(service.isOpen()).toBe(false);
   });
@@ -82,18 +84,23 @@ describe('DiceRoller', () => {
     const event = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
     event.preventDefault();
     service.toggle();
+    fixture.detectChanges();
 
     document.body.dispatchEvent(event);
 
     expect(service.isOpen()).toBe(true);
   });
 
-  it('leaves an Escape alone that something else has used', () => {
+  it('leaves Escape to what was opened after the tray', () => {
     service.toggle();
-    const escape = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
-    escape.preventDefault();
-    document.body.dispatchEvent(escape);
+    fixture.detectChanges();
+    const later = vi.fn();
+    const remove = TestBed.inject(EscapeStack).add(later);
 
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    remove();
+
+    expect(later).toHaveBeenCalledOnce();
     expect(service.isOpen()).toBe(true);
   });
 

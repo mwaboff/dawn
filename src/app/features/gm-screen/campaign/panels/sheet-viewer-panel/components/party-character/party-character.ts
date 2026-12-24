@@ -1,12 +1,13 @@
 import { BreakpointObserver } from '@angular/cdk/layout';
 import { CdkTrapFocus } from '@angular/cdk/a11y';
-import { ChangeDetectionStrategy, Component, ElementRef, afterNextRender, computed, inject, input, output, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterNextRender, computed, inject, input, output, viewChild } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { map } from 'rxjs';
 
 import { DiceRollerService } from '../../../../../../../core/services/dice-roller.service';
 import { ResourceTracker } from '../../../../../../../shared/components/resource-tracker/resource-tracker';
+import { EscapeStack } from '../../../../../../../shared/services/escape-stack.service';
 import { characterSheetPath } from '../../../../../../character-sheet/character-sheet-routes';
 import { injectNow } from '../../../../data-age';
 import { GmScreenContext } from '../../../../gm-screen-context.service';
@@ -31,7 +32,6 @@ let nextTitleId = 0;
   styleUrl: './party-character.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [CdkTrapFocus, PartyMemberDetail, ResourceTracker, RouterLink],
-  host: { '(document:keydown.escape)': 'onEscape($event)' },
 })
 export class PartyCharacter {
   private readonly context = inject(GmScreenContext);
@@ -75,8 +75,9 @@ export class PartyCharacter {
   protected readonly stressLeftText = stressLeftText;
 
   constructor() {
-    // The dice would stay open out of sight, and take the first Escape.
+    // The dice would stay open out of sight.
     if (this.breakpoints.isMatched(ONE_COLUMN)) this.dice.close();
+    inject(DestroyRef).onDestroy(inject(EscapeStack).add(() => this.close()));
     afterNextRender(() => this.closeButton().nativeElement.focus({ preventScroll: true }));
   }
 
@@ -85,12 +86,5 @@ export class PartyCharacter {
     const target = this.origin().isConnected ? this.origin() : document.getElementById('party-title');
     target?.focus();
     this.closed.emit();
-  }
-
-  protected onEscape(event: Event): void {
-    // The dice tray or a small window in front of this one takes the key first.
-    if (event.defaultPrevented) return;
-    event.preventDefault();
-    this.close();
   }
 }

@@ -75,3 +75,12 @@
   .topic__back,
   .topic__part { min-height: 44px; }
 }
+
+@media print {
+  :host { display: block; }
+  .topic__head { padding: 0 0 .4rem; }
+  .topic__back,
+  .topic__parts,
+  app-pin-button { display: none; }
+  .topic__body { overflow: visible; padding: .6rem 0; }
+}

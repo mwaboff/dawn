@@ -1,0 +1,56 @@
+import { DOCUMENT } from '@angular/common';
+import { DestroyRef, Injectable, inject } from '@angular/core';
+
+/** What Escape does to one open thing. `false`: the key was not for it, and the one opened before it gets it. */
+export type OnEscape = (event: KeyboardEvent) => boolean | void;
+
+/**
+ * Everything that is open and closes on Escape, in the order it was opened. One Escape goes to the last one,
+ * wherever the focus is. An element with its own use for the key calls `preventDefault`, and then nothing
+ * here closes.
+ *
+ * A dialog that covers the page stays in front of whatever is opened behind it, such as dice that are rolled
+ * from inside it.
+ */
+@Injectable({ providedIn: 'root' })
+export class EscapeStack {
+  private readonly open: OnEscape[] = [];
+  private readonly dialogs: OnEscape[] = [];
+
+  constructor() {
+    const document = inject(DOCUMENT);
+    const onKeydown = (event: KeyboardEvent) => this.onKeydown(event);
+    document.addEventListener('keydown', onKeydown);
+    inject(DestroyRef).onDestroy(() => document.removeEventListener('keydown', onKeydown));
+  }
+
+  /** Call when something opens, and call what this returns when it is gone. */
+  add(onEscape: OnEscape): () => void {
+    return addTo(this.open, onEscape);
+  }
+
+  /** The same for a dialog that covers the page. */
+  addDialog(onEscape: OnEscape): () => void {
+    return addTo(this.dialogs, onEscape);
+  }
+
+  /** Whether something lies in front of the one that was added with `onEscape`, or anything at all if that one is not open. */
+  isCovered(onEscape: OnEscape): boolean {
+    const front = this.dialogs.at(-1) ?? this.open.at(-1);
+    return front !== undefined && front !== onEscape;
+  }
+
+  private onKeydown(event: KeyboardEvent): void {
+    if (event.key !== 'Escape' || event.defaultPrevented) return;
+    const frontFirst = [...this.open, ...this.dialogs].reverse();
+    if (frontFirst.some(onEscape => onEscape(event) !== false)) event.preventDefault();
+  }
+}
+
+function addTo(list: OnEscape[], onEscape: OnEscape): () => void {
+  list.push(onEscape);
+  return () => {
+    const at = list.indexOf(onEscape);
+    if (at >= 0) list.splice(at, 1);
+  };
+}

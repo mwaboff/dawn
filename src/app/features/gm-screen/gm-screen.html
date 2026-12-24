@@ -6,10 +6,20 @@
     </div>
     <p class="page__intro">The rules a game master looks up at the table. Pinned topics are remembered on this device.</p>
     <!-- In the header, because a floating button would lie over the list. -->
+    <button type="button" class="btn btn--secondary btn--sm page__print" (click)="printAll()">Print all topics</button>
     <button #diceButton type="button" class="btn btn--secondary btn--sm page__dice" aria-controls="dice-roller-menu" [attr.aria-expanded]="dice.isOpen()" (click)="dice.toggle()">Dice</button>
   </header>
 
-  <app-rules-reference />
+  <app-rules-reference [class.print-this]="!printingAll()" />
+
+  @if (printingAll()) {
+    <div class="print-this page__all">
+      @for (topic of topics; track topic.id) {
+        <h2>{{ topic.title }}</h2>
+        <app-gm-panel-blocks [blocks]="topic.body.blocks" />
+      }
+    </div>
+  }
 </div>
 
 <app-dice-roller [opener]="diceButton" />

@@ -135,6 +135,13 @@ describe('CampaignGmScreen', () => {
     const tab = () => el.querySelector('[role="tab"][aria-selected="true"]')?.id;
     Array.from(el.querySelectorAll<HTMLElement>(`${host} button`)).find(button => button.textContent!.includes(label))!.click();
     fixture.detectChanges();
+    // A window with something typed in it stays when the rules are looked up.
+    const name = el.ownerDocument.querySelector<HTMLInputElement>('.popover #cd-name');
+    if (name) {
+      name.value = 'Fog';
+      name.dispatchEvent(new Event('input'));
+      name.blur();
+    }
     press('/');
     expect(tab()).toBe('stage-tab-rules');
 

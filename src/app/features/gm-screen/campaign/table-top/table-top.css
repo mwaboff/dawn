@@ -8,6 +8,12 @@ app-dice-roller {
   position: absolute;
 }
 
+/* The search and the list of the rules are on the left, where the tray would lie over them. */
+:host(.is-on-rules) app-dice-roller {
+  --dice-tray-left: auto;
+  --dice-tray-right: 24px;
+}
+
 .top__row,
 .top__bar {
   display: flex;

@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { STATIC_GM_PANELS } from '../../content/panel-registry';
 import { GmContentBlock, PANEL_CATEGORY_ORDER } from '../../models/gm-panel.model';
+import { EscapeStack } from '../../../../shared/services/escape-stack.service';
 import { RulesReference } from './rules-reference';
 
 const NARROW = 440;
@@ -241,6 +242,22 @@ describe('RulesReference', () => {
       expect(search().value).toBe('hidden');
       expect(texts('.result__topic')[0]).toBe('Conditions');
     });
+  });
+
+  it('does not lead away on Escape while something opened after the rules is on top', () => {
+    render(NARROW);
+    const escaped = vi.fn();
+    fixture.componentInstance.escaped.subscribe(escaped);
+    fixture.componentInstance.focusSearch();
+    const remove = TestBed.inject(EscapeStack).add(() => undefined);
+    const escape = () => search().dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+
+    escape();
+    expect(escaped).not.toHaveBeenCalled();
+
+    remove();
+    escape();
+    expect(escaped).toHaveBeenCalledOnce();
   });
 
   it('pins and unpins a topic', () => {

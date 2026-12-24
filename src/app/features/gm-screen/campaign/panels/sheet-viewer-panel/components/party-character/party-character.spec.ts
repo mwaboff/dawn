@@ -13,6 +13,7 @@ import { saved, studyChoice } from '../../../../../../character-sheet-beta/utils
 import { CampaignLive } from '../../../../campaign-live.service';
 import { GmScreenContext } from '../../../../gm-screen-context.service';
 import { PartySheets } from '../../../../party-sheets.service';
+import { EscapeStack } from '../../../../../../../shared/services/escape-stack.service';
 import { PartyCharacter } from './party-character';
 
 const SHEET_URL = 'http://localhost:8080/api/dh/character-sheets/42';
@@ -153,6 +154,16 @@ describe('PartyCharacter', () => {
     document.body.dispatchEvent(event);
 
     expect(closed).toBe(0);
+  });
+
+  it('closes before what was opened before it', () => {
+    const earlier = vi.fn();
+    TestBed.inject(EscapeStack).add(earlier);
+    open();
+
+    document.body.dispatchEvent(escape());
+
+    expect([closed, earlier.mock.calls.length]).toEqual([1, 0]);
   });
 
   it('says so when the character leaves the campaign', () => {

@@ -80,6 +80,28 @@ describe('TableStage', () => {
     expect(tabs()[0].getAttribute('aria-controls')).toBe(panel().id);
   });
 
+  it('lets a changed order of the tabs be reset', () => {
+    const click = (name: string) => {
+      Array.from(element.querySelectorAll('button')).find(each => (each.ariaLabel ?? each.textContent?.trim()) === name)!.click();
+      fixture.detectChanges();
+    };
+    click('Reorder tabs');
+    click('Move Fight earlier');
+    click('Reset order');
+    click('Done');
+
+    expect(labels()).toEqual(['Notes', 'Rules', 'Fight']);
+  });
+
+  it('prints the rules of their own tab only', () => {
+    open(1);
+    const rules = panel().querySelector('app-rules-reference')!;
+    expect(rules.classList).toContain('print-this');
+
+    open(0);
+    expect(rules.classList).not.toContain('print-this');
+  });
+
   it('loads a tab when it is first opened', () => {
     expect(element.querySelector('app-encounter-builder-panel')).toBeNull();
 

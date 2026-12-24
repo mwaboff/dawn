@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, ElementRef, Injector, computed, inject, signal, viewChild, viewChildren } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, Injector, afterRenderEffect, computed, inject, signal, viewChild, viewChildren } from '@angular/core';
 
 import { Popover } from '../../../../shared/components/popover/popover';
 import { SaveProblem } from '../../../../shared/components/save-problem/save-problem';
@@ -83,6 +83,14 @@ export class CountdownBar {
   /** Lets a screen reader hear the result of a tick. Reaching zero has a message of its own. */
   readonly announcement = signal('');
 
+  constructor() {
+    // A chip can move into "more" under the keyboard, when its value turns into the wider "Now".
+    afterRenderEffect(() => {
+      const leftOut = this.chipElements().slice(this.shownCount());
+      if (leftOut.some(({ nativeElement }) => nativeElement.contains(document.activeElement))) this.moreButton()?.nativeElement.focus();
+    });
+  }
+
   /** Puts the keyboard at a countdown, or at the nearest thing to it when it has no chip. */
   focusCountdown(id: number): void {
     const chip = this.chips().slice(0, this.shownCount()).find(({ countdown }) => countdown().id === id);
@@ -112,7 +120,25 @@ export class CountdownBar {
 
   /** An answer that is still coming has to find the form, or a failure would go unseen. */
   close(): void {
-    if (!this.form()?.saving()) this.opened.set(null);
+    if (this.form()?.saving()) return;
+    const chip = this.opener()?.closest('.is-left-out');
+    this.opened.set(null);
+    // The window gives the focus back to its button, which may have moved into "more" by now.
+    if (chip) {
+      focusAfterRender(() => {
+        const focused = document.activeElement;
+        return focused === document.body || chip.contains(focused) ? this.moreButton() : undefined;
+      }, this.injector);
+    }
+  }
+
+  /** For the rules, which the window would lie over. One with something typed in it stays. */
+  makeWay(): void {
+    if (!this.window() || this.form()?.form.dirty) return;
+    // The focus must not go with the window: the rules remember it, as the place to lead back to.
+    const focused = document.activeElement;
+    if (!focused || focused === document.body || focused.closest('.popover')) this.opener()?.focus({ preventScroll: true });
+    this.close();
   }
 
   change(id: number, by: number): void {

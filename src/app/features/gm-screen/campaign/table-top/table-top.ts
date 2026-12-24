@@ -47,4 +47,9 @@ export class TableTop {
   protected readonly stopped = computed(() =>
     this.countdowns.notices().length > 0 ? undefined : STOPPED[this.live.connection()],
   );
+
+  /** For the rules: a countdown's window would lie over them. */
+  makeWay(): void {
+    this.countdownBar().makeWay();
+  }
 }

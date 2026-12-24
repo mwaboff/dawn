@@ -25,8 +25,8 @@
   </div>
 } @else {
   <div class="table page-fill">
-    <app-table-top (lookUp)="stage.lookUp()" />
-    <app-table-stage #stage class="table__stage" [attr.inert]="openCharacter() ? '' : null" (lookingUp)="closeCharacter()" />
+    <app-table-top #top [class.is-on-rules]="stage.active() === 'rules'" (lookUp)="stage.lookUp()" />
+    <app-table-stage #stage class="table__stage" [attr.inert]="openCharacter() ? '' : null" (lookingUp)="closeCharacter(); top.makeWay()" />
     @if (openCharacter(); as open) {
       @for (characterId of [open.id]; track characterId) {
         <app-party-character class="table__character" [characterId]="characterId" [origin]="open.origin" (closed)="openCharacter.set(null)" />

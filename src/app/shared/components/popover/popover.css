@@ -59,7 +59,8 @@
 
 .popover__shade { display: none; }
 
-@media (max-width: 720px) {
+/* A sheet on phones, also held sideways, where there is room neither over nor under the button. */
+@media (max-width: 720px), (max-height: 500px) {
   .popover__shade {
     position: fixed;
     inset: 0;

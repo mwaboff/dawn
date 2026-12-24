@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { STAGE_TABS, StageTabId, StageTabMarks } from '../stage-tab.model';
 import { createTabOrder } from '../tab-order';
+import { EscapeStack } from '../../../../../shared/services/escape-stack.service';
 import { StageTabs } from './stage-tabs';
 
 @Component({
@@ -137,32 +138,29 @@ describe('StageTabs', () => {
     expect(document.activeElement).toBe(button('Reorder tabs'));
   });
 
-  it('finishes with Escape before anything else gets the key', async () => {
-    const heard = vi.fn((event: Event) => event.defaultPrevented);
+  it('finishes with Escape, wherever the focus is', async () => {
     await click('Reorder tabs');
-    notes().addEventListener('keydown', heard);
     notes().focus();
 
-    press('Escape');
+    expect(press('Escape').defaultPrevented).toBe(true);
 
     expect(isReordering()).toBe(false);
-    expect(heard).toHaveReturnedWith(true);
     // The GM was elsewhere, and stays there.
     expect(document.activeElement).toBe(notes());
     expect(press('Escape').defaultPrevented).toBe(false);
   });
 
-  it('leaves Escape to a window in front, wherever the focus is', async () => {
+  it('leaves Escape to what was opened after reordering', async () => {
     await click('Reorder tabs');
-    const dialog = document.createElement('div');
-    dialog.setAttribute('role', 'dialog');
-    element.append(dialog);
+    const later = vi.fn();
+    const remove = TestBed.inject(EscapeStack).add(later);
 
-    expect(press('Escape', notes()).defaultPrevented).toBe(false);
+    press('Escape', notes());
+    expect(later).toHaveBeenCalledOnce();
     expect(isReordering()).toBe(true);
 
-    dialog.remove();
-    expect(press('Escape', notes()).defaultPrevented).toBe(true);
+    remove();
+    press('Escape', notes());
     expect(isReordering()).toBe(false);
   });
 

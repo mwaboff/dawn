@@ -255,7 +255,7 @@ describe('AddExpansionDialog', () => {
       component.cancelled.subscribe(() => cancelledCount++);
 
       const backdrop = fixture.nativeElement.querySelector('.dialog-backdrop') as HTMLElement;
-      const event = new KeyboardEvent('keydown', { key: 'Escape' });
+      const event = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true });
       backdrop.dispatchEvent(event);
 
       expect(cancelledCount).toBe(1);
@@ -272,7 +272,7 @@ describe('AddExpansionDialog', () => {
       component.cancelled.subscribe(() => cancelledCount++);
 
       const backdrop = fixture.nativeElement.querySelector('.dialog-backdrop') as HTMLElement;
-      const event = new KeyboardEvent('keydown', { key: 'Escape' });
+      const event = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true });
       backdrop.dispatchEvent(event);
 
       expect(cancelledCount).toBe(0);
@@ -284,7 +284,7 @@ describe('AddExpansionDialog', () => {
       component.cancelled.subscribe(() => cancelledCount++);
 
       const backdrop = fixture.nativeElement.querySelector('.dialog-backdrop') as HTMLElement;
-      const event = new KeyboardEvent('keydown', { key: 'Enter' });
+      const event = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true });
       backdrop.dispatchEvent(event);
 
       expect(cancelledCount).toBe(0);

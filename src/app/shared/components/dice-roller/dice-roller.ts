@@ -15,6 +15,7 @@ import {
 import { isPlatformBrowser } from '@angular/common';
 import { DiceRollerService } from '../../../core/services/dice-roller.service';
 import { PreferencesService } from '../../../core/services/preferences.service';
+import { EscapeStack } from '../../services/escape-stack.service';
 import {
   DICE_TYPES,
   DiceType,
@@ -31,9 +32,6 @@ import { RollDetails } from './components/roll-details/roll-details';
   templateUrl: './dice-roller.html',
   styleUrl: './dice-roller.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: {
-    '(document:keydown.escape)': 'onEscape($event)',
-  },
 })
 export class DiceRoller implements OnDestroy {
   readonly service = inject(DiceRollerService);
@@ -79,6 +77,11 @@ export class DiceRoller implements OnDestroy {
   );
 
   constructor() {
+    const escapeStack = inject(EscapeStack);
+    effect(onCleanup => {
+      if (this.service.isOpen()) onCleanup(escapeStack.add(() => this.onEscape()));
+    });
+
     // pendingRequest is read/write coupled: applyPendingRequest doesn't touch it, but
     // consumePendingRequest() (called first) sets it to null, which re-runs this effect
     // and hits the early return. Terminates in exactly two passes, never a loop.
@@ -188,10 +191,7 @@ export class DiceRoller implements OnDestroy {
     this.returnToOpener();
   }
 
-  onEscape(event?: Event): void {
-    if (!this.service.isOpen() || event?.defaultPrevented) return;
-    // So that nothing behind the tray closes with it.
-    event?.preventDefault();
+  private onEscape(): void {
     this.service.close();
     this.returnToOpener();
   }
