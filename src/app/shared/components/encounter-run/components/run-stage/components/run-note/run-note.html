@@ -4,7 +4,7 @@
     <app-save-problem
       class="note__problem"
       message="Not saved"
-      [retryLabel]="readonly() ? undefined : 'Try again to save the note for ' + entry().name"
+      [retryLabel]="fight().isReadonly() ? undefined : 'Try again to save the note for ' + entry().name"
       (retry)="onRetry()"
     />
   } @else if (isNearlyFull()) {
@@ -18,9 +18,9 @@
   rows="2"
   [attr.maxlength]="maxLength"
   [value]="note()"
-  [readonly]="readonly()"
+  [readonly]="fight().isReadonly()"
   (input)="onInput($event)"
-  (blur)="done.emit()"
+  (blur)="fight().saveNote(entry())"
 ></textarea>
 @for (other of otherNotes(); track $index) {
   <p class="note__other">{{ other }}</p>

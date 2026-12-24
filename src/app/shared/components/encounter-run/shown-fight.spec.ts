@@ -86,7 +86,7 @@ describe('ShownFight', () => {
   describe('a stat block that is kept open', () => {
     const three = [1, 2, 3].map(id => buildRunAdversary({ id, displayOrder: id }));
 
-    it('stays first while others open beside it', () => {
+    it('stays on its side while others open on the other', () => {
       load(three);
       shown.toggleKept(1);
       expect(shown.shownIds()).toEqual([1]);
@@ -94,6 +94,10 @@ describe('ShownFight', () => {
       shown.open(2);
       shown.open(3);
       expect(shown.shownIds()).toEqual([1, 3]);
+
+      shown.toggleKept(3);
+      shown.open(2);
+      expect(shown.shownIds()).toEqual([2, 3]);
     });
 
     it('leaves the last other one beside it when the GM opens it itself', () => {
@@ -144,7 +148,7 @@ describe('ShownFight', () => {
   });
 
   describe('Minions of a kind', () => {
-    const defeated = () => [1, 2, 3, 4].filter(id => row(id).isDefeated);
+    const defeated = () => fight.run()!.adversaries.filter(({ isDefeated }) => isDefeated).map(({ id }) => id);
 
     it('are defeated from the first on, and brought back from the last on', () => {
       load(buildMinions(1, 2, 3, 4));
@@ -162,10 +166,34 @@ describe('ShownFight', () => {
       load(buildMinions(1, 2, 3, 4));
       const drawnBefore = entry(1);
 
+      shown.markHp(drawnBefore, 3);
       shown.markHp(drawnBefore, 1);
-      shown.markHp(drawnBefore, 2);
 
-      expect(defeated()).toEqual([1, 2]);
+      expect(defeated()).toEqual([1]);
+      saveAll();
+    });
+
+    it('come back in the reverse order in which they went down', () => {
+      load(buildMinions(1, 2, 3, 4));
+      shown.markCreatureHp(4, 1);
+      shown.markHp(entry(1), 3);
+      expect(defeated()).toEqual([1, 2, 4]);
+
+      shown.markHp(entry(1), 2);
+      expect(defeated()).toEqual([1, 4]);
+      shown.markHp(entry(1), 1);
+      expect(defeated()).toEqual([4]);
+      saveAll();
+    });
+
+    it('that were down before come back last', () => {
+      const [first, second, third] = buildMinions(1, 2, 3);
+      load([first, second, { ...third, hitPointsMarked: 1, isDefeated: true }]);
+
+      shown.markHp(entry(1), 2);
+      shown.markHp(entry(1), 1);
+
+      expect(defeated()).toEqual([3]);
       saveAll();
     });
 
@@ -211,6 +239,14 @@ describe('ShownFight', () => {
     shown.bringBack(entry(1));
     expect(row(1)).toMatchObject({ isDefeated: false, hitPointsMarked: 2 });
     saveAll();
+  });
+
+  it('brings back one that has no HP at all', () => {
+    load([buildRunAdversary({ hitPointMax: 0, isDefeated: true })]);
+
+    shown.bringBack(entry(1));
+
+    expect(saveAll()).toEqual([[1, { isDefeated: false }]]);
   });
 
   it('names what could not be saved for everyone in the row, and tries all of it again', () => {

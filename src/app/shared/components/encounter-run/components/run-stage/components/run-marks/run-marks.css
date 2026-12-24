@@ -1,0 +1,17 @@
+/* Not a box of its own, so that the message can stay in view along the whole stat block. */
+:host { display: contents; }
+
+.block__numbers { --row-gap: 0; }
+/* Leaves room for the Difficulty beside it. */
+.block__minions { max-width: calc(100% - 80px); }
+.block__hp,
+.block__stress { margin-left: -4px; }
+.block__hp { --mark-size: 28px; --mark-gap: 12px; --mark-line-gap: 16px; padding: 8px 4px; }
+.block__stress { --mark-size: 23px; --mark-gap: 17px; --mark-line-gap: 21px; padding: 10.5px 4px; }
+@media (min-width: 1100px) and (pointer: fine) {
+  .block__hp { --mark-size: 20px; --mark-gap: 8px; --mark-line-gap: 12px; padding: 6px 4px; }
+  .block__stress { --mark-size: 17px; --mark-gap: 11px; --mark-line-gap: 15px; padding: 7.5px 4px; }
+}
+/* Lies over the line below the name, and stays in view while the GM marks further down. It moves nothing. */
+.block__problem { position: sticky; top: calc(var(--stage-top, 0px) + 32px); z-index: 1; display: flex; justify-content: flex-end; height: 0; }
+.block__problem > app-save-problem { --control-min-h: 1.75rem; flex: none; flex-wrap: nowrap; height: 34px; margin-top: -26px; }

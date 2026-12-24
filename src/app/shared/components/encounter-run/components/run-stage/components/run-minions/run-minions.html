@@ -2,7 +2,6 @@
   @for (creature of entry().creatures; track creature.id; let index = $index) {
     <li class="minion" [class.is-defeated]="creature.isDefeated">
       <span class="minion__number">{{ index + 1 }}</span>
-      <span class="minion__label" aria-hidden="true">HP</span>
       <app-resource-tracker
         class="minion__hp"
         size="sm"
@@ -11,10 +10,9 @@
         [marked]="creature.hitPointsMarked"
         [ariaLabel]="entry().name + ' #' + (index + 1) + ' HP'"
         [showCount]="false"
-        [readonly]="readonly()"
-        (markedChange)="hpMarked.emit({ id: creature.id, marked: $event })"
+        [readonly]="fight().isReadonly()"
+        (markedChange)="fight().markCreatureHp(creature.id, $event)"
       />
-      <span class="minion__label" aria-hidden="true">Stress</span>
       <app-resource-tracker
         class="minion__stress"
         size="sm"
@@ -24,8 +22,8 @@
         [marked]="creature.stressMarked"
         [ariaLabel]="entry().name + ' #' + (index + 1) + ' Stress'"
         [showCount]="false"
-        [readonly]="readonly()"
-        (markedChange)="stressMarked.emit({ id: creature.id, marked: $event })"
+        [readonly]="fight().isReadonly()"
+        (markedChange)="fight().markCreatureStress(creature.id, $event)"
       />
     </li>
   }

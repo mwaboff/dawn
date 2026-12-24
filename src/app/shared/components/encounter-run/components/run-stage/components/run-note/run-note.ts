@@ -1,8 +1,9 @@
-import { ChangeDetectionStrategy, Component, ElementRef, Injector, computed, inject, input, output, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, Injector, computed, inject, input, viewChild } from '@angular/core';
 
 import { focusCentered } from '../../../../../../utils/focus.utils';
 import { SaveProblem } from '../../../../../save-problem/save-problem';
 import { RosterEntry } from '../../../../roster';
+import { ShownFight } from '../../../../shown-fight';
 
 const MAX_LENGTH = 2000;
 /** From here on the GM is told how much room is left. */
@@ -20,28 +21,24 @@ export class RunNote {
   private readonly injector = inject(Injector);
   private readonly box = viewChild.required<ElementRef<HTMLElement>>('box');
 
+  readonly fight = input.required<ShownFight>();
   readonly entry = input.required<RosterEntry>();
-  readonly readonly = input(false);
-  readonly isNotSaved = input(false);
 
-  /** For every key, so that nothing typed is only kept here. */
-  readonly typed = output<string>();
-  readonly done = output<void>();
-  readonly retrySave = output<void>();
-
+  readonly isNotSaved = computed(() => this.fight().notSaved(this.entry()).includes('Note'));
   readonly maxLength = MAX_LENGTH;
   readonly note = computed(() => this.entry().creatures[0].note ?? '');
   readonly isNearlyFull = computed(() => this.note().length >= NEARLY_FULL);
   /** Written on single Minions before they shared a stat block. */
   readonly otherNotes = computed(() => this.entry().creatures.slice(1).flatMap(({ note }) => note || []));
 
+  /** For every key, so that nothing typed is only kept here. */
   onInput(event: Event): void {
-    this.typed.emit((event.target as HTMLTextAreaElement).value);
+    this.fight().typeNote(this.entry(), (event.target as HTMLTextAreaElement).value);
   }
 
   /** The button goes with its message. */
   onRetry(): void {
-    this.retrySave.emit();
+    this.fight().retry(this.entry());
     focusCentered(() => this.box().nativeElement, this.injector);
   }
 }

@@ -1,6 +1,7 @@
 import { Signal, computed, signal } from '@angular/core';
 
 import { mapEnvironmentToCardData } from '../../mappers/environment.mapper';
+import { EncounterRunAdversaryResponse } from '../../models/encounter-run-api.model';
 import { nameInFight } from './adversary-names';
 import { FightState } from './fight-state';
 import { RosterEntry, rosterOf } from './roster';
@@ -38,14 +39,18 @@ export class ShownFight {
   private readonly previousId = signal<OpenId | null>(null);
   /** The stat block that stays while the GM opens others, where there is room for two. */
   readonly keptId = signal<OpenId | null>(null);
-  /** The kept stat block first, then the one that follows the clicks. */
+  private readonly isKeptSecond = signal(false);
+  /** From left to right. The kept one stays on its side, and the one that follows the clicks has the other. */
   readonly shownIds = computed<readonly OpenId[]>(() => {
     const open = this.openId();
     const kept = this.keptId();
-    const shown = kept === null ? [open] : [kept, open === kept ? this.previousId() : open];
-    const inFight = this.ids().filter(id => shown.includes(id));
-    return inFight.sort((a, b) => shown.indexOf(a) - shown.indexOf(b));
+    const other = open === kept ? this.previousId() : open;
+    const inOrder = this.isKeptSecond() ? [other, kept] : [kept, other];
+    return inOrder.filter(id => id !== null && id !== undefined).filter(id => this.ids().includes(id));
   });
+
+  /** The Minions that went down here, first to last. Taking a mark back starts at the end. */
+  private defeatedHere: number[] = [];
 
   /** Polite live region text: lets a GM with a screen reader hear the result of a click. */
   readonly announcement = signal('');
@@ -60,11 +65,16 @@ export class ShownFight {
   }
 
   toggleKept(id: OpenId): void {
+    this.isKeptSecond.set(this.shownIds().indexOf(id) === 1);
     this.keptId.update(kept => (kept === id ? null : id));
   }
 
   entryOf(id: OpenId): RosterEntry | undefined {
     return this.entries().find(entry => entry.id === id);
+  }
+
+  titleOf(id: OpenId): string {
+    return this.entryOf(id)?.name ?? this.environment()?.name ?? '';
   }
 
   /** For Minions, how many are defeated. */
@@ -82,6 +92,7 @@ export class ShownFight {
     });
     if (!row) return;
 
+    this.rememberDefeat(row);
     const defeated = row.isDefeated ? ' Defeated.' : '';
     this.announcement.set(`${this.nameOf(id)} marked ${value} of ${row.hitPointMax} HP.${defeated}`);
   }
@@ -112,7 +123,7 @@ export class ShownFight {
 
   bringBack(entry: RosterEntry): void {
     const row = this.fight().change(entry.id, ({ hitPointsMarked, hitPointMax }) =>
-      ({ isDefeated: false, hitPointsMarked: Math.min(hitPointsMarked, hitPointMax - 1) }));
+      ({ isDefeated: false, hitPointsMarked: Math.max(0, Math.min(hitPointsMarked, hitPointMax - 1)) }));
     if (row) this.announcement.set(`${entry.name} is back in the fight.`);
   }
 
@@ -140,12 +151,23 @@ export class ShownFight {
   /** Starts from the creatures as they are now, which fast clicks may have changed since the row was drawn. */
   private markMinions(entry: RosterEntry, count: number): void {
     const creatures = this.creaturesOf(entry);
-    const defeated = creatures.filter(({ isDefeated }) => isDefeated);
     const standing = creatures.filter(({ isDefeated }) => !isDefeated);
-    standing.slice(0, Math.max(0, count - defeated.length)).forEach(({ id }) =>
-      this.fight().change(id, ({ hitPointMax }) => ({ hitPointsMarked: hitPointMax, isDefeated: true })));
-    defeated.slice(count).forEach(({ id }) => this.fight().change(id, () => ({ hitPointsMarked: 0, isDefeated: false })));
+    // Those from before this view was opened come first, as the list has them.
+    const defeated = creatures.filter(({ isDefeated }) => isDefeated)
+      .sort((a, b) => this.defeatedHere.indexOf(a.id) - this.defeatedHere.indexOf(b.id));
+
+    const changed = [
+      ...standing.slice(0, Math.max(0, count - defeated.length)).map(({ id }) =>
+        this.fight().change(id, ({ hitPointMax }) => ({ hitPointsMarked: hitPointMax, isDefeated: true }))),
+      ...defeated.slice(count).map(({ id }) => this.fight().change(id, () => ({ hitPointsMarked: 0, isDefeated: false }))),
+    ];
+    changed.forEach(row => row && this.rememberDefeat(row));
     this.announcement.set(`${entry.name}: ${creatures.length - count} of ${creatures.length} left.`);
+  }
+
+  private rememberDefeat({ id, isDefeated }: EncounterRunAdversaryResponse): void {
+    const others = this.defeatedHere.filter(other => other !== id);
+    this.defeatedHere = isDefeated ? [...others, id] : others;
   }
 
   private changeTokens(entry: RosterEntry, creatureId: number, by: number): void {

@@ -28,18 +28,18 @@ export class RunStage {
   readonly hasPrevious = computed(() => this.place() > 0);
   readonly hasNext = computed(() => this.place() < this.fight().ids().length - 1);
 
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private readonly injector = inject(Injector);
   private readonly back = viewChild.required<ElementRef<HTMLElement>>('back');
 
   constructor() {
-    const host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
-    // Another stat block is read from its top.
+    // Another stat block is read from its top. Where there is room for two, each scrolls on its own, and a new one starts there.
     effect(() => {
       this.fight().openId();
-      host.scrollTop = 0;
+      this.host.scrollTop = 0;
       afterNextRender(() => {
         // The page scrolls instead on the GM screen of a phone.
-        if (host.getBoundingClientRect().top < 0) host.scrollIntoView();
+        if (this.host.getBoundingClientRect().top < 0) this.host.scrollIntoView();
       }, { injector: this.injector });
     });
   }
@@ -50,8 +50,10 @@ export class RunStage {
 
   onKeep(id: OpenId, { currentTarget }: Event): void {
     this.fight().toggleKept(id);
-    // The two may change places, which drops the focus.
-    afterNextRender(() => (currentTarget as HTMLElement).focus(), { injector: this.injector });
+    // A stat block that is no longer kept may close. The focus goes on to the one that stays.
+    afterNextRender(() => {
+      if (!(currentTarget as HTMLElement).isConnected) this.host.querySelector<HTMLElement>('.stage__keep')?.focus();
+    }, { injector: this.injector });
   }
 
   focusBack(): void {

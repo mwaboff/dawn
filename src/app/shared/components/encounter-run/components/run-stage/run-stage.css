@@ -42,9 +42,11 @@
 .stage__block.is-second,
 .stage__keep { display: none; }
 @container run-view (min-width: 1200px) {
-  .stage__blocks { --stage-head-end: 96px; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); min-height: 100%; }
+  :host { overflow: hidden; }
+  .stage__blocks { --stage-head-end: 96px; display: grid; grid: minmax(0, 1fr) / auto-flow minmax(0, 1fr); height: 100%; }
+  .stage__block { overflow-y: auto; scrollbar-width: thin; }
   .stage__block + .stage__block { border-left: 1px solid var(--run-rule); }
   .stage__block.is-second { display: block; }
   .stage__keep { --control-min-h: 28px; position: absolute; top: 8px; right: 14px; z-index: 1; display: inline-flex; align-items: center; padding: 0 8px; }
-  .stage__keep[aria-pressed='true'] { border-color: var(--color-accent); color: var(--color-accent-bright); }
+  .stage__keep.is-on { border-color: var(--color-accent); color: var(--color-accent-bright); }
 }

@@ -24,7 +24,11 @@ describe('the damage of an adversary', () => {
 
   it('says what it was when it is another one now', () => {
     expect(shownDamage(horde(5)).before).toBe('2d6+3 phy');
-    expect(shownDamage(source({ tierDamage: '3d8+3 to 3d12+5' }))).toEqual({ damage: '3d8+3 to 3d12+5', before: '2d6+3 phy' });
+    expect(shownDamage(source({ tierDamage: '3d8+3 to 3d12+5' }))).toEqual({ damage: '3d8+3 to 3d12+5 phy', before: '2d6+3 phy' });
+  });
+
+  it('of a weakened Horde in another tier is about half, because the rules give no number', () => {
+    expect(shownDamage({ ...horde(3), tierDamage: '3d8+3 to 3d12+5' }).damage).toBe('about half of 3d8+3 to 3d12+5 phy');
   });
 
   it('of a Minion stays the printed one in another tier', () => {

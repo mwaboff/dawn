@@ -22,13 +22,16 @@ export function isWeakenedHorde({ featureNames, hitPointsMarked, hitPointMax }: 
 
 export function shownDamage(source: DamageSource): ShownDamage {
   const { printed, featureNames, tierDamage } = source;
-  // The rules have no other numbers for these: a Minion deals a fixed amount, not dice.
-  if (tierDamage && minionNumber(featureNames) === undefined) return { damage: tierDamage, before: printed };
-
-  const weakened = weakenedDamage(featureNames);
-  if (weakened === undefined || !isWeakenedHorde(source)) return { damage: printed };
   const damageType = printed?.split(' ')[1];
-  return { damage: [weakened, damageType].filter(Boolean).join(' '), before: printed };
+  const withType = (damage: string) => [damage, damageType].filter(Boolean).join(' ');
+
+  // The rules have no other numbers for a Minion: it deals a fixed amount, not dice.
+  if (tierDamage && minionNumber(featureNames) === undefined) {
+    // Nor any for a weakened Horde in another tier, only that it deals about half.
+    return { damage: withType(isWeakenedHorde(source) ? `about half of ${tierDamage}` : tierDamage), before: printed };
+  }
+  const weakened = weakenedDamage(featureNames);
+  return weakened !== undefined && isWeakenedHorde(source) ? { damage: withType(weakened), before: printed } : { damage: printed };
 }
 
 /** The number of a Minion's feature "Minion (4)": that much damage beyond the first defeats one more. */

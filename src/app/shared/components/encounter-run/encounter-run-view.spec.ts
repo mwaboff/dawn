@@ -183,6 +183,11 @@ describe('EncounterRunView', () => {
         expect([marked('Marsh Warden HP', place), marked('Marsh Warden Stress', place)]).toEqual([2, 1]);
       }
       answerSaves([{ hitPointsMarked: 2 }, { stressMarked: 1 }]);
+
+      circles('Marsh Warden Stress', roster())[1].click();
+      fixture.detectChanges();
+      expect(marked('Marsh Warden Stress', stage())).toBe(2);
+      answerSaves([{ stressMarked: 2 }]);
     });
 
     it('should mark in each of two stat blocks what belongs to it, and keep the focus on the button', async () => {
@@ -191,11 +196,12 @@ describe('EncounterRunView', () => {
       flushRun(buildRun({ adversaries: TWO }));
       fixture.nativeElement.querySelectorAll('.row__name')[1].click();
       fixture.detectChanges();
+      fixture.nativeElement.querySelector('.stage__keep').focus();
       press('.stage__keep');
       await fixture.whenStable();
 
       expect([...stage().querySelectorAll('h3')].map(name => name.textContent)).toEqual(['Marsh Warden 2', 'Marsh Warden 1']);
-      expect(document.activeElement?.textContent).toBe('Kept open');
+      expect(document.activeElement?.textContent?.trim()).toBe('Kept open');
 
       circles('Marsh Warden 1 HP', stage())[0].click();
       circles('Marsh Warden 2 HP', stage())[1].click();
@@ -206,13 +212,13 @@ describe('EncounterRunView', () => {
       fixture.nativeElement.remove();
     });
 
-    it('should agree about the Minions of a kind in the row, the total and each one', () => {
+    it('should agree about the Minions of a kind in the row and each one in the stat block', () => {
       setup();
       flushRun(buildRun({ adversaries: buildMinions(1, 2, 3) }));
 
       circles('Reed Imp #3 HP', stage())[0].click();
       fixture.detectChanges();
-      expect([marked('Reed Imp defeated', roster()), marked('Reed Imp defeated', stage())]).toEqual([1, 1]);
+      expect(marked('Reed Imp defeated', roster())).toBe(1);
 
       circles('Reed Imp defeated', roster())[1].click();
       fixture.detectChanges();
@@ -255,7 +261,7 @@ describe('EncounterRunView', () => {
 
       press('.block__in-or-out');
       expect(roster().textContent).toContain('Out of the fight');
-      expect(stage().querySelector('.block__in-or-out').textContent).toBe('Bring back');
+      expect(stage().querySelector('.block__in-or-out').textContent.trim()).toBe('Bring back');
       press('.block__in-or-out');
       expect(roster().textContent).not.toContain('Out of the fight');
       answerSaves([{ isDefeated: true }, { isDefeated: false }]);

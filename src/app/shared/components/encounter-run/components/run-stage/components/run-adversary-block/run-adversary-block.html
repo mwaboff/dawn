@@ -1,5 +1,3 @@
-@let numbers = entry().numbers;
-
 <article [class.is-defeated]="entry().isDefeated">
   <div class="block__head">
     <h3 class="block__name">{{ entry().name }}</h3>
@@ -7,79 +5,7 @@
     <p class="block__short-numbers">{{ shortNumbers() }}</p>
   </div>
 
-  @if (notSavedMarks().length > 0) {
-    <div class="block__problem">
-      <app-save-problem
-        [message]="'Not saved: ' + notSavedMarks().join(', ')"
-        [retryLabel]="readonly() ? undefined : 'Try again to save ' + notSavedMarks().join(', ') + ' for ' + entry().name"
-        (retry)="onRetry()"
-      />
-    </div>
-  }
-
-  <div class="block__numbers">
-    <div class="block__in-row"><span class="block__label">Difficulty</span><span class="block__number">{{ numbers?.difficulty ?? '–' }}</span></div>
-    @if (entry().isMinions) {
-      <div>
-        <span class="block__label">Defeated {{ entry().defeatedCount }} of {{ entry().creatures.length }}</span>
-        <app-resource-tracker
-          class="block__hp"
-          size="sm"
-          shape="round"
-          [max]="entry().creatures.length"
-          [marked]="entry().defeatedCount"
-          [ariaLabel]="entry().name + ' defeated'"
-          [showCount]="false"
-          [readonly]="readonly()"
-          (markedChange)="hpMarked.emit($event)"
-        />
-      </div>
-    } @else {
-      <div class="block__in-row"><span class="block__label">Major</span><span class="block__number">{{ numbers?.majorThreshold ?? '–' }}</span></div>
-      <div class="block__in-row"><span class="block__label">Severe</span><span class="block__number">{{ numbers?.severeThreshold ?? '–' }}</span></div>
-      <div>
-        <span class="block__label">HP {{ first().hitPointsMarked }} of {{ first().hitPointMax }}</span>
-        <app-resource-tracker
-          class="block__hp"
-          size="sm"
-          shape="round"
-          [max]="first().hitPointMax"
-          [marked]="first().hitPointsMarked"
-          [ariaLabel]="entry().name + ' HP'"
-          [showCount]="false"
-          [readonly]="readonly()"
-          (markedChange)="hpMarked.emit($event)"
-        />
-      </div>
-      <div>
-        <span class="block__label">Stress {{ first().stressMarked }} of {{ first().stressMax }}</span>
-        <app-resource-tracker
-          class="block__stress"
-          size="sm"
-          shape="round"
-          variant="stress"
-          [max]="first().stressMax"
-          [marked]="first().stressMarked"
-          [ariaLabel]="entry().name + ' Stress'"
-          [showCount]="false"
-          [readonly]="readonly()"
-          (markedChange)="stressMarked.emit($event)"
-        />
-      </div>
-    }
-    <div>
-      <span class="block__label">Tokens</span>
-      <app-quantity-stepper
-        [value]="tokens()"
-        [lessLabel]="'Remove a token from ' + entry().name"
-        [moreLabel]="'Add a token to ' + entry().name"
-        [canLess]="tokens() > 0 && !readonly()"
-        [canMore]="!readonly()"
-        (less)="tokenRemoved.emit()"
-        (more)="tokenAdded.emit()"
-      />
-    </div>
-  </div>
+  <app-run-marks [fight]="fight()" [entry]="entry()" />
 
   @if (restrictedMessage(); as message) {
     <p class="block__text">{{ message }}</p>
@@ -87,16 +13,11 @@
   @if (attack(); as attack) {
     <p class="block__attack">
       <b>{{ entry().statBlock?.weaponName }}</b> {{ attack }}
-      @if (damageChange(); as change) {
-        <span class="block__change">{{ change }}</span>
-      }
+      <span class="block__change">{{ damageChange() }}</span>
     </p>
   }
   @if (entry().statBlock?.features; as features) {
     <app-stat-block-features [features]="features" />
-  }
-  @if (entry().isMinions) {
-    <app-run-minions [entry]="entry()" [readonly]="readonly()" (hpMarked)="creatureHpMarked.emit($event)" (stressMarked)="creatureStressMarked.emit($event)" />
   }
   @if (experiences(); as experiences) {
     <p class="block__text">Experiences: {{ experiences }}</p>
@@ -108,20 +29,11 @@
     <p class="block__text block__text--printed">{{ description }}</p>
   }
 
-  <app-run-note
-    [entry]="entry()"
-    [readonly]="readonly()"
-    [isNotSaved]="isNoteNotSaved()"
-    (typed)="noteChange.emit($event)"
-    (done)="noteDone.emit()"
-    (retrySave)="retrySave.emit()"
-  />
+  <app-run-note [fight]="fight()" [entry]="entry()" />
 
-  @if (!entry().isMinions && !readonly()) {
-    @if (entry().isDefeated) {
-      <button type="button" class="block__in-or-out" (click)="broughtBack.emit()">Bring back</button>
-    } @else {
-      <button type="button" class="block__in-or-out" (click)="takenOut.emit()">Mark as defeated or fled</button>
-    }
+  @if (!entry().isMinions && !fight().isReadonly()) {
+    <button type="button" class="block__in-or-out" [attr.aria-label]="(entry().isDefeated ? 'Bring back ' : 'Mark as defeated or fled: ') + entry().name" (click)="onInOrOut()">
+      {{ entry().isDefeated ? 'Bring back' : 'Mark as defeated or fled' }}
+    </button>
   }
 </article>

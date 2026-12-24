@@ -105,22 +105,22 @@
 
   /* The stat block lies under the roster here. A row is one line, so that both fit. */
   @container run-view (min-width: 520px) and (max-width: 719.98px) {
-    .row { grid-template-columns: minmax(0, 1fr) 24px 72px 138px 88px; column-gap: 6px; padding: 2px 4px 2px 14px; }
-    .row__top { grid-area: 1 / 1; flex-direction: column; align-items: flex-start; justify-content: center; min-height: 38px; padding: 10px 0; }
-    /* Under the name, in the room that the padding kept. */
-    .row__top:has(.row__state, .row__condition, .row__problem) { padding: 0; }
+    .row { grid-template-columns: minmax(0, 1fr) 24px 72px 138px 88px; column-gap: 6px; align-items: start; padding: 2px 4px 0 14px; }
+    /* Below the name is always room for one of these. */
+    .row__top { grid-area: 1 / 1; min-height: 0; padding: 3px 0 19px; }
     .row__state,
     .row__condition,
-    .row__problem { position: static; flex: none; max-width: none; height: 20px; }
+    .row__problem { right: auto; bottom: 0; left: 0; max-width: none; height: 19px; }
     /* Solid, because the longest one reaches over the Difficulty. */
-    .row__problem { --control-min-h: 20px; --space-3: 4px; --text-sm: .8125rem; gap: 4px; padding: 0; }
+    .row__problem { --control-min-h: 19px; --space-3: 4px; --text-sm: .8125rem; gap: 4px; padding: 0; }
+    .row__condition { height: auto; bottom: 2px; line-height: 15px; }
     .row__condition:has(~ .row__problem) { display: none; }
     .row__name { font-size: .875rem; line-height: 1.2; }
-    .row__difficulty { grid-area: 1 / 2; }
-    .row__thresholds { grid-area: 1 / 3; font-size: .875rem; }
+    .row__difficulty { grid-area: 1 / 2; line-height: 25px; }
+    .row__thresholds { grid-area: 1 / 3; font-size: .875rem; line-height: 25px; }
     .row__hp { --mark-size: 17px; --mark-gap: 6px; --mark-line-gap: 8px; grid-area: 1 / 4; padding: 4px 3px; }
     .row__stress { --mark-gap: 7px; --mark-line-gap: 9px; grid-area: 1 / 5; padding: 4.5px 3.5px; }
-    .row__left { grid-area: 1 / 5; }
+    .row__left { grid-area: 1 / 5; line-height: 25px; }
   }
 }
 

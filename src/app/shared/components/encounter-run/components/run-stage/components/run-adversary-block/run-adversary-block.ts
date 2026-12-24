@@ -1,15 +1,12 @@
-import { ChangeDetectionStrategy, Component, ElementRef, Injector, computed, inject, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 
 import { restrictedCardMessage } from '../../../../../daggerheart-card/daggerheart-card.model';
-import { QuantityStepper } from '../../../../../quantity-stepper/quantity-stepper';
-import { ResourceTracker } from '../../../../../resource-tracker/resource-tracker';
-import { SaveProblem } from '../../../../../save-problem/save-problem';
 import { StatBlockFeatures } from '../../../../../stat-block-features/stat-block-features';
-import { focusCentered } from '../../../../../../utils/focus.utils';
 import { titleCase } from '../../../../../../utils/text.utils';
 import { adversaryName } from '../../../../adversary-names';
 import { RosterEntry } from '../../../../roster';
-import { CreatureMark, RunMinions } from '../run-minions/run-minions';
+import { ShownFight } from '../../../../shown-fight';
+import { RunMarks } from '../run-marks/run-marks';
 import { RunNote } from '../run-note/run-note';
 
 /** The stat block of an adversary in a fight, or of all Minions of a kind, with the same marks as in the roster, larger. */
@@ -17,33 +14,12 @@ import { RunNote } from '../run-note/run-note';
   selector: 'app-run-adversary-block',
   templateUrl: './run-adversary-block.html',
   styleUrls: ['../run-block.css', './run-adversary-block.css'],
-  imports: [QuantityStepper, ResourceTracker, RunMinions, RunNote, SaveProblem, StatBlockFeatures],
+  imports: [RunMarks, RunNote, StatBlockFeatures],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class RunAdversaryBlock {
-  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
-  private readonly injector = inject(Injector);
-
+  readonly fight = input.required<ShownFight>();
   readonly entry = input.required<RosterEntry>();
-  readonly tokens = input(0);
-  readonly readonly = input(false);
-  /** What could not be saved, such as "Stress" and "Note". */
-  readonly notSaved = input<readonly string[]>([]);
-
-  /** For Minions, how many are defeated. */
-  readonly hpMarked = output<number>();
-  readonly stressMarked = output<number>();
-  /** One Minion of a kind. */
-  readonly creatureHpMarked = output<CreatureMark>();
-  readonly creatureStressMarked = output<CreatureMark>();
-  readonly tokenAdded = output<void>();
-  readonly tokenRemoved = output<void>();
-  readonly takenOut = output<void>();
-  readonly broughtBack = output<void>();
-  /** For every key, so that nothing typed is only kept here. */
-  readonly noteChange = output<string>();
-  readonly noteDone = output<void>();
-  readonly retrySave = output<void>();
 
   readonly first = computed(() => this.entry().creatures[0]);
 
@@ -84,13 +60,10 @@ export class RunAdversaryBlock {
     return statBlock?.restricted ? restrictedCardMessage(statBlock.expansionName) : '';
   });
 
-  readonly notSavedMarks = computed(() => this.notSaved().filter(label => label !== 'Note'));
-  readonly isNoteNotSaved = computed(() => this.notSaved().includes('Note'));
-
-  /** The button goes with its message. */
-  onRetry(): void {
-    this.retrySave.emit();
-    focusCentered(() => this.host.querySelector<HTMLElement>('.block__numbers [tabindex="0"]'), this.injector);
+  /** One button for both, so that it keeps the keyboard focus. */
+  onInOrOut(): void {
+    if (this.entry().isDefeated) this.fight().bringBack(this.entry());
+    else this.fight().takeOut(this.entry());
   }
 }
 

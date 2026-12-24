@@ -1,12 +1,8 @@
-import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 
 import { ResourceTracker } from '../../../../../resource-tracker/resource-tracker';
 import { RosterEntry } from '../../../../roster';
-
-export interface CreatureMark {
-  readonly id: number;
-  readonly marked: number;
-}
+import { ShownFight } from '../../../../shown-fight';
 
 /** Each Minion of a kind with its number, to say which one is down and to mark the Stress of one. */
 @Component({
@@ -17,9 +13,6 @@ export interface CreatureMark {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class RunMinions {
+  readonly fight = input.required<ShownFight>();
   readonly entry = input.required<RosterEntry>();
-  readonly readonly = input(false);
-
-  readonly hpMarked = output<CreatureMark>();
-  readonly stressMarked = output<CreatureMark>();
 }

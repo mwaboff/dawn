@@ -9,25 +9,11 @@
   @for (id of fight().shownIds(); track id) {
     @let isKept = fight().keptId() === id;
     <div class="stage__block" [class.is-second]="id !== fight().openId()">
-      <button type="button" class="btn btn--secondary btn--sm stage__keep" [attr.aria-pressed]="isKept" (click)="onKeep(id, $event)">{{ isKept ? 'Kept open' : 'Keep open' }}</button>
+      <button type="button" class="btn btn--secondary btn--sm stage__keep" [class.is-on]="isKept" [attr.aria-label]="(isKept ? 'Kept open: ' : 'Keep open: ') + fight().titleOf(id)" (click)="onKeep(id, $event)">
+        {{ isKept ? 'Kept open' : 'Keep open' }}
+      </button>
       @if (fight().entryOf(id); as entry) {
-        <app-run-adversary-block
-          [entry]="entry"
-          [tokens]="fight().tokensOf(entry)"
-          [readonly]="fight().isReadonly()"
-          [notSaved]="fight().notSaved(entry)"
-          (hpMarked)="fight().markHp(entry, $event)"
-          (stressMarked)="fight().markCreatureStress(entry.id, $event)"
-          (creatureHpMarked)="fight().markCreatureHp($event.id, $event.marked)"
-          (creatureStressMarked)="fight().markCreatureStress($event.id, $event.marked)"
-          (tokenAdded)="fight().addToken(entry)"
-          (tokenRemoved)="fight().removeToken(entry)"
-          (takenOut)="fight().takeOut(entry)"
-          (broughtBack)="fight().bringBack(entry)"
-          (noteChange)="fight().typeNote(entry, $event)"
-          (noteDone)="fight().saveNote(entry)"
-          (retrySave)="fight().retry(entry)"
-        />
+        <app-run-adversary-block [fight]="fight()" [entry]="entry" />
       } @else if (fight().environment(); as environment) {
         <app-run-environment-block [card]="environment" />
       }
