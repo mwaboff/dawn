@@ -1,8 +1,9 @@
 .add__bestiary { flex: 1; }
 
-/* The content of the window scrolls then, and the list is tall enough to show some of itself. */
+/* The content of the window scrolls then, so the filters go out of sight with the start of the list. */
 @media (max-height: 500px) {
-  .add__bestiary { flex: none; height: 34rem; }
+  .add__bestiary { flex: 1 0 auto; }
+  .add__now small { display: inline; margin-left: var(--space-3); }
   .add__foot { position: sticky; bottom: -1rem; z-index: 5; background: color-mix(in srgb, var(--color-wood) 50%, var(--color-bg-dark)); }
 }
 
