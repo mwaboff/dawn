@@ -149,6 +149,35 @@ describe('Fights', () => {
     expect(fights.get(5).run()?.adversaries[0].hitPointsMarked).toBe(3);
   });
 
+  it.each(['end', 'reopen', 'restart', 'load'] as const)('does not %s a fight for the next user', action => {
+    mark(5);
+    const save = expectSave(5);
+    const fight = fights.get(5);
+    if (action === 'load') fight.load();
+    else (action === 'end' ? fight.end(() => true) : fight[action]()).subscribe({ error: () => undefined });
+
+    user.set(null);
+    TestBed.tick();
+    user.set({ id: 2 });
+    TestBed.tick();
+    save.flush(buildRun(5, 3));
+
+    http.expectNone(request => request.url.startsWith(`${runsUrl}/5`));
+  });
+
+  it('keeps a mark that waited while the user was gone', () => {
+    mark(5);
+    const save = expectSave(5);
+    fights.get(5).change(50, () => ({ tokens: 2 }));
+    user.set(null);
+    TestBed.tick();
+    save.flush(buildRun(5, 3));
+
+    user.set({ id: 1 });
+    TestBed.tick();
+    expect(fights.failedText()).toBe('Adversary (Tokens) in Mill cellar');
+  });
+
   it('keeps nothing for another user', () => {
     mark(5);
     expectSave(5).flush('no', { status: 401, statusText: 'Unauthorized' });

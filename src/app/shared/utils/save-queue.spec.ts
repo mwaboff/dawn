@@ -7,6 +7,7 @@ describe('SaveQueue', () => {
   let recovery$: Observable<unknown>;
   let queue: SaveQueue;
   let answers: Record<string, Subject<unknown>>;
+  let isSameUser: boolean;
 
   beforeEach(() => {
     vi.useFakeTimers();
@@ -16,7 +17,8 @@ describe('SaveQueue', () => {
     queue = new SaveQueue(() => {
       log.push('recover');
       return recovery$;
-    });
+    }, () => isSameUser);
+    isSameUser = true;
   });
 
   afterEach(() => vi.useRealTimers());
@@ -49,6 +51,39 @@ describe('SaveQueue', () => {
       error: () => log.push(`failed ${name}`),
     });
   }
+
+  it('sends nothing any more when its user is gone, neither what waits nor what comes later', () => {
+    change('a');
+    change('b');
+    isSameUser = false;
+    change('c');
+
+    answers['a'].complete();
+
+    expect(log).toEqual(['send a', 'saved a', 'failed b', 'failed c']);
+  });
+
+  it('sends and recovers nothing for presses either', () => {
+    press('a');
+    press('b');
+    isSameUser = false;
+    answers['a'].complete();
+
+    press('c');
+
+    expect(log).toEqual(['send a', 'saved a', 'failed b', 'failed c']);
+  });
+
+  it('sends a change that waits when its user has signed in again', () => {
+    change('a');
+    set('b 1');
+    isSameUser = false;
+    isSameUser = true;
+
+    answers['a'].complete();
+
+    expect(log).toEqual(['send a', 'saved a', 'send b 1']);
+  });
 
   it('sends the next request when the one before it is done', () => {
     press('a');
