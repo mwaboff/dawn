@@ -12,10 +12,10 @@
 .row:hover { background: color-mix(in srgb, var(--color-accent) 5%, transparent); }
 .row.is-open { background: color-mix(in srgb, var(--color-accent) 10%, transparent); box-shadow: inset 3px 0 var(--color-accent); }
 
-/* What a mark can bring up beside the name has its room from the start, or lies over it. No row may move
-   under the next click. */
+/* What a mark can bring up beside the name has its room from the start, also "Not saved", which is the widest.
+   No row may move under the next click. */
 .row__top {
-  --status-width: 92px;
+  --status-width: 132px;
   grid-area: 1 / 2;
   position: relative;
   display: flex;
@@ -23,8 +23,6 @@
   min-height: 36px;
   padding-right: var(--status-width);
 }
-/* "Not saved" is wider. A long name takes a second line then, and two fit the height that is there. */
-.row__top:where(:has(.row__problem)) { --status-width: 132px; }
 .row__status,
 .row__problem { position: absolute; right: 0; }
 .row__status { display: flex; flex-direction: column; align-items: flex-end; width: var(--status-width); }
@@ -61,8 +59,6 @@
 .row__stress { --mark-size: 22px; --mark-gap: 18px; --mark-line-gap: 18px; grid-area: 3 / 2; padding: 9px; }
 /* Under the thresholds, clear of what stands beside the name. */
 .row__left { grid-area: 3 / 1; font-size: .875rem; }
-/* "Defeated" says it. Its room stays, so nothing moves. */
-.row.is-defeated .row__left { visibility: hidden; }
 
 .row__state { font-size: .8125rem; line-height: 17px; text-align: right; color: var(--color-parchment); }
 .row__state.is-acted { color: var(--color-accent-bright); }
@@ -93,12 +89,11 @@
   .row__top { --status-width: 110px; }
   .row__condition { font-size: .8125rem; line-height: 18px; }
   .row__problem { --control-min-h: 1.5rem; --text-sm: inherit; flex-direction: row; align-items: center; gap: .5rem; padding-left: .5rem; }
-  .row.is-defeated .row__left { visibility: visible; }
 
   /* The columns have heads there. */
   @container run-view (min-width: 520px) {
     .row__label { display: none; }
-    .row__left { justify-self: start; padding-left: 5px; }
+    .row__left { padding-left: 5px; }
   }
 
   /* Under the name, one line of numbers and marks. */
