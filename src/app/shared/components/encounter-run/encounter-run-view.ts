@@ -87,7 +87,7 @@ export class EncounterRunView implements HoldsChanges {
   private readonly stageElement = viewChild(RunStage, { read: ElementRef });
   private readonly escapeStack = inject(EscapeStack);
   private readonly dice = inject(DiceRollerService);
-  protected readonly isPhone = inject(ScreenLayout).isPhone;
+  protected readonly screen = inject(ScreenLayout);
   private leaveStack?: () => void;
 
   constructor() {
@@ -170,7 +170,7 @@ export class EncounterRunView implements HoldsChanges {
     this.shown.open(id);
     this.isReading.set(true);
     // The tray of a phone would lie over the stat block.
-    if (this.isPhone()) this.dice.close();
+    if (this.screen.isPhone()) this.dice.close();
     this.leaveStack?.();
     this.leaveStack = this.escapeStack.add(() => this.backToRoster(), () => this.isCoveringRoster());
     afterNextRender(() => {

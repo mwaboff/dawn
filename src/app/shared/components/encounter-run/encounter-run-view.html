@@ -1,4 +1,4 @@
-<div class="run-view" [class.is-phone]="isPhone()">
+<div class="run-view" [class.is-phone]="screen.isPhone()">
   <header #header class="run-view__header" tabindex="-1">
     <ng-content />
     @if (run() && !shown.isReadonly()) {
