@@ -82,9 +82,8 @@ export const REST_PANELS: readonly GmPanelDef[] = [
           ],
         },
         {
-          kind: 'callout',
-          tone: 'fear',
-          text: 'GM Fear: 1d4 on a short rest. 1d4 + the number of PCs on a long rest, when you can also advance a long-term countdown.',
+          kind: 'keyValue',
+          entries: [{ key: 'GM Fear', value: '1d4 on a short rest. 1d4 + the number of PCs on a long rest, when you can also advance a long-term countdown.' }],
         },
         {
           kind: 'keyValue',

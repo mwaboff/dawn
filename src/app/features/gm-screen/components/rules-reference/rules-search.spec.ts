@@ -124,6 +124,19 @@ describe('searchRules', () => {
     expect(ids(query)[0]).toBe(id);
   });
 
+  it.each([
+    ['how much fear on a long rest', 'rests', 'GM Fear'],
+    ['death saving throw', 'death-moves', undefined],
+    ['knock down', 'conditions', undefined],
+    // A near match. Without the order by names, "Range" would come first.
+    ['grapple adversary roll', 'attacks', 'Adversary attacks'],
+  ])('answers "%s" with the topic %s, opened at the row %s', (query, id, row) => {
+    const { topic, hits, startAt } = first(query);
+
+    expect(topic.id).toBe(id);
+    expect(startAt && hits[0].label).toBe(row);
+  });
+
   it('matches words from their start', () => {
     expect(ids('idden')).toEqual([]);
     expect(ids('hidd')).toContain('conditions');

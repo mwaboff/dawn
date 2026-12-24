@@ -23,7 +23,7 @@ const EXPECTED: Readonly<Record<string, string>> = {
   'spotlight': 'text:1 list:4 callout:1',
   'gm-moves-triggers': 'text:1 list:5 callout:1',
   'countdowns': 'text:1 keyValue:3 table:5x3 text:2 text:1 keyValue:3 text:2 keyValue:4 text:1 text:2 keyValue:3 text:2',
-  'rests': 'table:4x2 table:5x2 text:1 keyValue:4 callout:1 keyValue:3 keyValue:1 table:4x2 keyValue:1',
+  'rests': 'table:4x2 table:5x2 text:1 keyValue:4 keyValue:1 keyValue:3 keyValue:1 table:4x2 keyValue:1',
   'environment-hazards': 'keyValue:3 text:1 list:5 text:1 table:4x2',
   'death-moves': 'callout:1 keyValue:3',
   'battle-guide': 'callout:1 text:1 table:6x2 text:1 table:6x2',
