@@ -83,7 +83,7 @@ export const COMBAT_PANELS: readonly GmPanelDef[] = [
               value:
                 'Roll the Duality Dice and add the associated trait (e.g. Strength +3). Resources such as Experiences and class abilities are spent before the roll. It hits if the total meets or beats the adversary’s Difficulty.',
             },
-            { key: 'Unarmed attacks', value: 'Roll with Strength or Finesse; the attack deals d4 damage.' },
+            { key: 'Unarmed attacks', value: 'Roll with Strength or Finesse. Damage is physical: one d4 per point of Proficiency.' },
             { key: 'Throwing', value: 'A Very Close attack roll made with Finesse.' },
             {
               key: 'Spellcast Rolls',
@@ -108,7 +108,7 @@ export const COMBAT_PANELS: readonly GmPanelDef[] = [
           entries: [
             {
               key: 'Help an Ally',
-              value: 'For 1 Hope, roll a d6 advantage die and add it to an ally’s roll.',
+              value: 'For 1 Hope, roll a d6 advantage die for an ally’s action roll. Several can help, but only the highest die counts. Not on reaction rolls.',
             },
             {
               key: 'Group Action Roll',
@@ -123,7 +123,7 @@ export const COMBAT_PANELS: readonly GmPanelDef[] = [
             {
               key: 'Reaction Rolls',
               value:
-                'Rolled like action rolls, but they generate no Hope, no Fear and no extra GM moves. Call for one by naming the trait and Difficulty — e.g. “Agility Reaction (14) or take the damage”. On a critical success the character ignores effects that would still trigger on a success, such as damage or Stress.',
+                'Rolled like action rolls, but they generate no Hope, no Fear and no extra GM moves. Call for one by naming the trait and Difficulty — e.g. “Agility Reaction (14) or take the damage”. On a critical success the character ignores effects that would still trigger on a success, such as damage or Stress. Nobody can Help an Ally here.',
             },
           ],
         },

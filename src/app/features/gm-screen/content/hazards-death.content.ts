@@ -83,17 +83,17 @@ export const HAZARDS_DEATH_PANELS: readonly GmPanelDef[] = [
           entries: [
             {
               key: 'Blaze of Glory',
-              value: 'Take one action, which automatically critically succeeds, then the PC dies.',
+              value: 'Take one action the GM agrees to. It critically succeeds, then the PC dies.',
             },
             {
               key: 'Avoid Death',
               value:
-                'The PC goes unconscious; roll the Hope Die. At or under the PC’s level means a scar: cross out a Hope slot, and with none left, retire the character. An ally clearing at least 1 of the PC’s Hit Points wakes them; if none does, they stay out until the party completes a long rest.',
+                'The PC goes unconscious; until they wake they can’t move, act or be targeted by attacks. Say with the player how things get worse. Then roll the Hope Die. At or under the PC’s level means a scar: cross out a Hope slot, and with none left, retire the character. An ally clearing at least 1 of the PC’s Hit Points wakes them; if none does, they stay out until the party completes a long rest.',
             },
             {
               key: 'Risk It All',
               value:
-                'Roll the Duality Dice. With Hope: clear as many Hit Points or Stress as the Hope Die shows. With Fear: your character passes beyond the veil of death. Critical success: clear every Hit Point and all Stress.',
+                'Roll the Duality Dice. With Hope: stay standing and clear the Hope Die’s value, split between Hit Points and Stress as you like. With Fear: your character passes beyond the veil of death. Critical success: clear every Hit Point and all Stress.',
             },
           ],
         },

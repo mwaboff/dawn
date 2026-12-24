@@ -118,8 +118,8 @@ export const ACTION_ROLL_PANELS: readonly GmPanelDef[] = [
             { key: 'Melee', value: 'Touch, up to 5 feet.' },
             { key: 'Very Close', value: '5–10 feet. You can move this far with an action.' },
             { key: 'Close', value: '10–30 feet. You can move this far with an action.' },
-            { key: 'Far', value: '30–100 feet. Moving this far requires an Agility Roll.' },
-            { key: 'Very Far', value: '100–300 feet. Moving this far requires an Agility Roll.' },
+            { key: 'Far', value: '30–100 feet. Under pressure, a PC needs an Agility Roll to get this far; an adversary uses its whole action, no roll.' },
+            { key: 'Very Far', value: '100–300 feet. Under pressure, a PC needs an Agility Roll to get this far; an adversary uses its whole action, no roll.' },
           ],
         },
       ],
@@ -148,8 +148,8 @@ export const ACTION_ROLL_PANELS: readonly GmPanelDef[] = [
         {
           kind: 'list',
           items: [
-            'Advantage and disadvantage stack, and cancel each other out one for one — e.g. 2 advantage + 1 disadvantage = 1 advantage.',
-            'If more than one advantage die is being used on the roll, they only take the highest result.',
+            'Advantage and disadvantage cancel one for one: 2 advantage and 1 disadvantage leave 1 advantage. More of the same kind doesn’t add up.',
+            'When allies help, each rolls a d6; only the highest counts.',
           ],
         },
       ],

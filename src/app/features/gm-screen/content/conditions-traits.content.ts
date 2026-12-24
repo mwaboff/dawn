@@ -168,7 +168,7 @@ export const CONDITIONS_TRAITS_PANELS: readonly GmPanelDef[] = [
             'PCs gain Stress from adversaries, complications, or GM moves.',
             'Swapping a domain card outside of a rest costs Stress equal to the card’s Recall Cost.',
             'Marking your last Stress makes you Vulnerable until you clear 1 or more.',
-            'If you can’t mark a Stress slot, you must instead mark one Hit Point.',
+            'Forced to mark more Stress than you have slots for? The overflow costs 1 Hit Point, however big it is. With no free slot, you can’t choose a move that costs Stress.',
           ],
         },
       ],

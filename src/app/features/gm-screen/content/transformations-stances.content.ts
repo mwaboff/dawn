@@ -37,11 +37,11 @@ export const TRANSFORMATIONS_STANCES_PANELS: readonly GmPanelDef[] = [
             ],
             [
               'Ghost',
-              'Resistant to physical damage, but takes double magic damage. Spend 2 Stress to pass through solid objects.',
+              'Resistant to physical damage, but takes double magic damage. Mark 2 Stress to pass through solid objects.',
             ],
             [
               'Reanimated',
-              'Can only clear HP during a rest if you have access to your remains. Can permanently mark HP to survive Risk It All.',
+              'Can clear HP in a rest only with remains from a creature that died recently. Can permanently mark HP to survive Risk It All.',
             ],
             [
               'Shapeshifter',
@@ -49,11 +49,11 @@ export const TRANSFORMATIONS_STANCES_PANELS: readonly GmPanelDef[] = [
             ],
             [
               'Vampire',
-              'Gains a Fangs bite attack. A spent Feed token (max 6) makes your Fear Die a d20; lose one per long rest, and suffer disadvantage at zero.',
+              'Gains a Fangs bite attack. Before an action roll, can spend a Feed token (max 6 held) to make the Fear Die a d20. Loses one per long rest; with none, action and reaction rolls have disadvantage.',
             ],
             [
               'Werewolf',
-              'Mark Stress to enter Wolf Form after marking HP; gain +1d10 to attack and damage rolls. Howling Rampage triggers on your last Stress.',
+              'After marking HP, can mark a Stress to enter Wolf Form: +1d10 to attack and damage rolls, but gaining a Hope also marks a Stress. Marking the last Stress in this form sets off Howling Rampage. The form lasts until then or a rest.',
             ],
           ],
         },
@@ -83,6 +83,7 @@ export const TRANSFORMATIONS_STANCES_PANELS: readonly GmPanelDef[] = [
             'Spend 1 Focus to shift into a known stance. Only one stance is active at a time.',
           ],
         },
+        { kind: 'text', paragraphs: ['Your stance ends when:'] },
         {
           kind: 'list',
           items: [
@@ -124,7 +125,7 @@ export const TRANSFORMATIONS_STANCES_PANELS: readonly GmPanelDef[] = [
             [
               '3',
               'Grappling',
-              'On a Melee hit, you can spend 1 Focus or mark 1 Stress to Restrain the target or throw it up to Close range.',
+              'On a Melee hit, you can spend 1 Focus or mark 1 Stress: temporarily Restrain the target, or throw it up to Close range.',
             ],
             ['3', 'Scary', 'Targets you successfully attack must mark a Stress.'],
             ['3', 'Stable', 'When you reduce damage, you can spend 1 Focus in place of an Armor Slot.'],
