@@ -1,14 +1,17 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { signal } from '@angular/core';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 
 import { CampaignResponse } from '../../../../../shared/models/campaign-api.model';
 import { DomainCardResponse } from '../../../../../shared/models/domain-card-api.model';
 import { FeatureActionResponse } from '../../../../../shared/models/feature-action-api.model';
 import { action, modify, saved, studyChoice } from '../../../../character-sheet-beta/utils/actions/testing/action-fixtures';
 import { CharacterSheetResponse } from '../../../../create-character/models/character-sheet-api.model';
+import { CampaignLive } from '../../campaign-live.service';
 import { GmScreenContext } from '../../gm-screen-context.service';
+import { PartySheets } from '../../party-sheets.service';
 import { SheetViewerPanel } from './sheet-viewer-panel';
 
 const BASE_URL = 'http://localhost:8080/api/dh/character-sheets';
@@ -85,8 +88,9 @@ describe('SheetViewerPanel', () => {
   let fixture: ComponentFixture<SheetViewerPanel>;
   let component: SheetViewerPanel;
   let httpMock: HttpTestingController;
+  let party: PartySheets;
 
-  /** Answers the roster's initial fan-out so each test starts from loaded vitals. */
+  /** Answers the first load, so each test starts from loaded vitals. */
   const flushAll = () => {
     httpMock.expectOne(r => r.url === BRENNA_URL).flush(sheet());
     httpMock.expectOne(r => r.url === MARROW_URL).flush(sheet(43, 'Old Marrow'));
@@ -96,9 +100,14 @@ describe('SheetViewerPanel', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
       imports: [SheetViewerPanel],
-      providers: [provideHttpClient(), provideHttpClientTesting(), GmScreenContext],
+      providers: [
+        provideHttpClient(), provideHttpClientTesting(), GmScreenContext, PartySheets,
+        { provide: CampaignLive, useValue: { connection: signal('live'), lastChecked: signal(0), checkingNow: signal(false) } },
+      ],
     });
     TestBed.inject(GmScreenContext).setCampaign(campaign());
+    party = TestBed.inject(PartySheets);
+    party.loadChanged();
     httpMock = TestBed.inject(HttpTestingController);
     fixture = TestBed.createComponent(SheetViewerPanel);
     component = fixture.componentInstance;
@@ -113,15 +122,6 @@ describe('SheetViewerPanel', () => {
     flushAll();
     expect(component.groups().map(g => g.label)).toEqual(['Player characters', 'NPCs']);
     expect(component.groups()[0].members.map(m => m.name)).toEqual(['Brenna']);
-  });
-
-  it('GETs every campaign character up front with the full expand set', () => {
-    const requests = httpMock.match(r => r.url.startsWith(BASE_URL));
-    expect(requests.map(r => r.request.url).sort()).toEqual([BRENNA_URL, MARROW_URL]);
-    const expand = requests[0].request.params.get('expand')?.split(',');
-    expect(expand).toEqual(expect.arrayContaining(['inventoryWeapons', 'actions', 'associatedDomain']));
-    requests[0].flush(sheet());
-    requests[1].flush(sheet(43, 'Old Marrow'));
   });
 
   it('shows each member with vitals on the roster row', () => {
@@ -194,41 +194,38 @@ describe('SheetViewerPanel', () => {
     expect(component.isExpanded(43)).toBe(true);
   });
 
-  it('does not refetch a sheet it already holds', () => {
+  it('marks the one value that changed, and leaves the open row and the focus alone', () => {
     flushAll();
-    fixture.detectChanges();
-    httpMock.expectNone(() => true);
-  });
+    const row: HTMLElement = fixture.nativeElement.querySelector('.stat-row__item');
+    const toggle = row.querySelector<HTMLButtonElement>('.stat-row__toggle')!;
+    document.body.append(fixture.nativeElement);
+    toggle.click();
+    toggle.focus();
+    const values = Array.from(row.querySelectorAll('.stat-row__vital b'));
+    const flashes = values.map(value => (value.animate = vi.fn()));
 
-  it('refetches every sheet when refresh is pressed', () => {
-    flushAll();
-    component.refresh();
-    httpMock.expectOne(r => r.url === BRENNA_URL).flush(sheet());
-    httpMock.expectOne(r => r.url === MARROW_URL).flush(sheet(43, 'Old Marrow'));
-  });
-
-  it('keeps the old vitals on screen during a refresh', () => {
-    flushAll();
-    component.refresh();
-    fixture.detectChanges();
-
-    expect(fixture.nativeElement.querySelector('.stat-row__vitals').textContent).toContain('2/7');
+    party.loadAll().subscribe();
     httpMock.expectOne(r => r.url === BRENNA_URL).flush({ ...sheet(), hitPointMarked: 5 });
     httpMock.expectOne(r => r.url === MARROW_URL).flush(sheet(43, 'Old Marrow'));
     fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('.stat-row__vitals').textContent).toContain('5/7');
+
+    expect(flashes.map(flash => flash.mock.calls.length)).toEqual([0, 1, 0, 0, 0]);
+    expect(values[1].textContent).toBe('5/7');
+    expect(values.every(value => value.isConnected)).toBe(true);
+    expect(component.isExpanded(42)).toBe(true);
+    expect(document.activeElement).toBe(toggle);
   });
 
   it('keeps the old vitals when a refresh fails, and says so until one works', () => {
     flushAll();
-    component.refresh();
+    party.loadAll().subscribe();
     httpMock.expectOne(r => r.url === BRENNA_URL).flush('boom', { status: 500, statusText: 'Server Error' });
     httpMock.expectOne(r => r.url === MARROW_URL).flush(sheet(43, 'Old Marrow'));
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('.stat-row__vitals').textContent).toContain('2/7');
     expect(fixture.nativeElement.textContent).toContain("Couldn't refresh");
 
-    component.refresh();
+    party.loadAll().subscribe();
     flushAll();
     expect(fixture.nativeElement.textContent).not.toContain("Couldn't refresh");
   });

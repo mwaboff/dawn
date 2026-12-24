@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, ElementRef, Injector, PLATFORM_ID, computed, inject, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, Injector, PLATFORM_ID, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
 
 import { SaveProblem } from '../../../../../shared/components/save-problem/save-problem';
@@ -43,6 +43,12 @@ export class GmNotesPanel {
 
   constructor() {
     this.onResize();
+
+    // Every check offers newer notes again, so they appear soon after the GM leaves the box.
+    effect(() => {
+      const input = this.input()?.nativeElement;
+      if (this.notes.newer() && input && input !== document.activeElement) untracked(() => this.notes.showNewer());
+    });
   }
 
   onResize(): void {
@@ -62,6 +68,11 @@ export class GmNotesPanel {
 
   onUseTheirs(): void {
     this.notes.useTheirs();
+    this.returnToText();
+  }
+
+  onShowNewer(): void {
+    this.notes.showNewer();
     this.returnToText();
   }
 

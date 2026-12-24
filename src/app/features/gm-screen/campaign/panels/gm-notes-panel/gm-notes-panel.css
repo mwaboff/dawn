@@ -14,12 +14,18 @@
   min-height: 2.75rem;
 }
 
+.notes__state {
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+}
+
 .notes__status {
   font-size: var(--text-sm);
   color: var(--color-parchment-a70);
 }
 
-.notes__status:empty { display: none; }
+.notes__state:has(> .notes__status:only-child:empty) { display: none; }
 
 .notes__alert {
   margin: 0;
@@ -33,6 +39,14 @@
   letter-spacing: .1em;
   text-transform: uppercase;
   color: rgba(245, 230, 211, .68);
+}
+
+/* Makes room for "Show" on the same line, so that the text doesn't move under the cursor. */
+@media (max-width: 700px) {
+  .notes__head--newer .notes__label {
+    position: absolute;
+    clip-path: inset(50%);
+  }
 }
 
 .notes__input {
