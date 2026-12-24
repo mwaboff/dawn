@@ -731,6 +731,16 @@ describe('DiceRoller', () => {
       expect(text('.ts-history-dice')).toBe('d20:4, d20:17, highest 17');
     });
 
+    it('records the lowest die the same way', () => {
+      service.history.set([
+        makeResult({ total: 4, takeLowest: true, diceResults: [{ type: 'd20', value: 4 }, { type: 'd20', value: 17 }] }),
+      ]);
+      service.isOpen.set(true);
+      fixture.detectChanges();
+
+      expect(text('.ts-history-dice')).toBe('d20:4, d20:17, lowest 4');
+    });
+
     it('records the damage type and reaction as badges', () => {
       service.history.set([makeResult({ total: 9, damageType: 'PHYSICAL', reaction: true })]);
       service.isOpen.set(true);

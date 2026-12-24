@@ -1,0 +1,10 @@
+<button type="button" class="btn btn--secondary turn__end" [attr.aria-disabled]="acted() === 0 && !fight().canTakeBackEnd()" (click)="onClick($event)">
+  @if (fight().canTakeBackEnd()) {
+    Turn ended <span class="turn__count">Take back</span>
+  } @else {
+    End GM turn
+    @if (acted() > 0) {
+      <span class="turn__count">{{ acted() }} acted</span>
+    }
+  }
+</button>

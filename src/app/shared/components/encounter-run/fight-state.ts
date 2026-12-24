@@ -1,11 +1,12 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { computed, signal } from '@angular/core';
-import { AsyncSubject, EMPTY, Observable, TimeoutError, catchError, filter, finalize, of, switchMap, tap, throwError, timeout } from 'rxjs';
+import { AsyncSubject, EMPTY, Observable, TimeoutError, catchError, defer, filter, finalize, of, switchMap, tap, throwError, timeout } from 'rxjs';
 
 import { EncounterResponse } from '../../models/encounter-api.model';
 import { EncounterRunService } from '../../services/encounter-run.service';
 import {
   EncounterRunAdversaryResponse,
+  EncounterRunConditionResponse,
   EncounterRunResponse,
   UpdateEncounterRunAdversaryRequest,
 } from '../../models/encounter-run-api.model';
@@ -15,13 +16,16 @@ import { ANSWER_TIMEOUT_MS, SaveQueue } from '../../utils/save-queue';
 import { nameInFight } from './adversary-names';
 import { ReopenRefused, isRefused } from './fight-refusals';
 
-type Field = keyof UpdateEncounterRunAdversaryRequest;
+type Field = keyof UpdateEncounterRunAdversaryRequest | 'condition';
 
 /** A value the GM set that the server has not confirmed yet. */
 interface Change {
   readonly rowId: number;
   readonly field: Field;
+  /** For a condition, whether the adversary has it. */
   readonly value: string | number | boolean;
+  /** Which condition. */
+  readonly condition?: string;
   readonly state: 'typing' | 'saving' | 'failed';
 }
 
@@ -40,14 +44,15 @@ export interface FightNotice {
   readonly unsavedNotes: readonly { readonly name: string; readonly note: string }[];
 }
 
-const LABELS: Record<Field, string> = {
+const LABELS: Record<keyof UpdateEncounterRunAdversaryRequest, string> = {
   hitPointsMarked: 'HP',
   isDefeated: 'Defeated',
   stressMarked: 'Stress',
   tokens: 'Tokens',
   note: 'Note',
+  spotlightsTaken: 'Spotlight',
 };
-const FIELDS = Object.keys(LABELS) as Field[];
+const FIELDS = Object.keys(LABELS) as (keyof UpdateEncounterRunAdversaryRequest)[];
 
 const TYPING_PAUSE_MS = 500;
 
@@ -145,6 +150,28 @@ export class FightState {
       if (value !== undefined && value !== row[field]) this.save({ rowId, field, value, state: 'saving' });
     }
     return this.findRow(rowId);
+  }
+
+  /** Puts a condition on an adversary, or takes it off. */
+  setCondition(rowId: number, condition: string, isOn: boolean): void {
+    this.save({ rowId, field: 'condition', condition, value: isOn, state: 'saving' });
+  }
+
+  /**
+   * Ends the GM turn: nobody has been in the spotlight. One request clears all of them, also those that
+   * another GM set and that are not on screen here. If it fails, each one can be saved again on its own.
+   */
+  endTurn(): void {
+    const cleared = (this.run()?.adversaries ?? []).filter(row => row.spotlightsTaken > 0)
+      .map(({ id }): Change => ({ rowId: id, field: 'spotlightsTaken', value: 0, state: 'saving' }));
+    for (const change of cleared) {
+      this.saves.giveUp(keyOf(change));
+      this.put(change);
+    }
+    this.saves.add(this.runService.endGmTurn(this.runId)).subscribe({
+      next: run => this.onSaved(cleared, run),
+      error: (error: unknown) => this.onSaveFailed(cleared, error),
+    });
   }
 
   /** Keeps a note from the first key on, and saves it when the GM pauses. */
@@ -332,20 +359,42 @@ export class FightState {
 
   private save(change: Change): void {
     this.put(change);
-    const request: UpdateEncounterRunAdversaryRequest = { [change.field]: change.value };
+    this.saves.addLatest(keyOf(change), this.requestFor(change)).subscribe({
+      next: run => this.onSaved([change], run),
+      error: (error: unknown) => this.onSaveFailed([change], error),
+    });
+  }
 
-    this.saves.addLatest(keyOf(change), this.runService.updateAdversary(this.runId, change.rowId, request)).subscribe({
-      next: run => {
-        this.changes.update(changes => changes.filter(other => other !== change));
-        this.fill(run);
-      },
-      error: (error: unknown) => {
-        // A newer change to the same value has its own answer coming.
-        if (!this.changes().includes(change)) return;
-        this.put({ ...change, state: 'failed' });
-        if (isSignedOut(error)) this.signedOut.set(true);
-        if (mayHaveChangedElsewhere(error)) this.load();
-      },
+  private onSaved(saved: readonly Change[], run: EncounterRunResponse): void {
+    this.changes.update(changes => changes.filter(change => !saved.includes(change)));
+    this.fill(run);
+  }
+
+  private onSaveFailed(failed: readonly Change[], error: unknown): void {
+    // A newer change to the same value has its own answer coming.
+    const latest = failed.filter(change => this.changes().includes(change));
+    if (latest.length === 0) return;
+    latest.forEach(change => this.put({ ...change, state: 'failed' }));
+    if (isSignedOut(error)) this.signedOut.set(true);
+    if (mayHaveChangedElsewhere(error)) this.load();
+  }
+
+  private requestFor({ rowId, field, value, condition }: Change): Observable<EncounterRunResponse> {
+    if (condition === undefined) return this.runService.updateAdversary(this.runId, rowId, { [field]: value });
+    if (value) return this.runService.addCondition(this.runId, rowId, condition);
+    return this.removeCondition(rowId, condition);
+  }
+
+  /** The server gives a condition its id, so the answer to adding it may have to be loaded first. */
+  private removeCondition(rowId: number, condition: string): Observable<EncounterRunResponse> {
+    const idIn = (run: EncounterRunResponse | null) => run?.adversaries.find(({ id }) => id === rowId)?.conditions.find(isNamed(condition))?.id;
+    return defer(() => {
+      const id = idIn(this.answer());
+      if (id !== undefined) return this.runService.removeCondition(this.runId, rowId, id);
+      return this.runService.getRun(this.runId).pipe(switchMap(run => {
+        const loadedId = idIn(run);
+        return loadedId === undefined ? of(run) : this.runService.removeCondition(this.runId, rowId, loadedId);
+      }));
     });
   }
 
@@ -354,8 +403,8 @@ export class FightState {
     if (before) this.explain(before, answer);
 
     // A save whose answer got lost may have arrived all the same.
-    this.giveUp(this.failedChanges().filter(({ rowId, field, value }) =>
-      answer.adversaries.some(row => row.id === rowId && (row[field] ?? '') === value),
+    this.giveUp(this.failedChanges().filter(change =>
+      answer.adversaries.some(row => row.id === change.rowId && isIn(row, change)),
     ));
     this.show(answer);
   }
@@ -433,7 +482,7 @@ export class FightState {
 
   private withChanges(row: EncounterRunAdversaryResponse): EncounterRunAdversaryResponse {
     const changes = this.changes().filter(change => change.rowId === row.id);
-    return changes.length > 0 ? changes.reduce((shown, { field, value }) => ({ ...shown, [field]: value }), row) : row;
+    return changes.length > 0 ? changes.reduce(withChange, row) : row;
   }
 
   private findRow(rowId: number): EncounterRunAdversaryResponse | undefined {
@@ -461,14 +510,30 @@ export class FightState {
 
 function labelsOf(changes: readonly Change[]): Map<number, string[]> {
   const labels = new Map<number, string[]>();
-  for (const { rowId, field } of changes) {
-    labels.set(rowId, [...(labels.get(rowId) ?? []), LABELS[field]]);
+  for (const { rowId, field, condition = '' } of changes) {
+    labels.set(rowId, [...(labels.get(rowId) ?? []), field === 'condition' ? condition : LABELS[field]]);
   }
   return labels;
 }
 
-function keyOf({ rowId, field }: Change): string {
-  return `${rowId}-${field}`;
+function keyOf({ rowId, field, condition = '' }: Change): string {
+  return `${rowId}-${field}-${condition.toLowerCase()}`;
+}
+
+function withChange(row: EncounterRunAdversaryResponse, { field, value, condition }: Change): EncounterRunAdversaryResponse {
+  if (condition === undefined) return { ...row, [field]: value };
+  if (value) return row.conditions.some(isNamed(condition)) ? row : { ...row, conditions: [...row.conditions, { id: 0, name: condition }] };
+  return { ...row, conditions: row.conditions.filter(other => !isNamed(condition)(other)) };
+}
+
+/** Whether the server has this change. */
+function isIn(row: EncounterRunAdversaryResponse, { field, value, condition = '' }: Change): boolean {
+  return (field === 'condition' ? row.conditions.some(isNamed(condition)) : (row[field] ?? '')) === value;
+}
+
+/** The server doesn't tell upper and lower case apart either. */
+function isNamed(condition: string): (other: EncounterRunConditionResponse) => boolean {
+  return ({ name }) => name?.toLowerCase() === condition.toLowerCase();
 }
 
 /** A restart replaces every adversary. */

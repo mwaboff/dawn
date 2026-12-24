@@ -34,6 +34,11 @@ export function shownDamage(source: DamageSource): ShownDamage {
   return weakened !== undefined && isWeakenedHorde(source) ? { damage: withType(weakened), before: printed } : { damage: printed };
 }
 
+/** "phy" and "mag" as words, for where there is room. */
+export function spelledOutDamage(damage: string): string {
+  return damage.replace(/\bphy\b/, 'physical').replace(/\bmag\b/, 'magic');
+}
+
 /** The number of a Minion's feature "Minion (4)": that much damage beyond the first defeats one more. */
 export function minionNumber(featureNames: readonly string[]): number | undefined {
   const number = inBrackets('Minion', featureNames);

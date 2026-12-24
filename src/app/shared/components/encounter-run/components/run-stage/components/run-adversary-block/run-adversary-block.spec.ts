@@ -46,14 +46,14 @@ describe('RunAdversaryBlock', () => {
     show([buildRunAdversary({ adversary: { ...HORDE, features: [] }, label: 'Old Bram', tierOverride: 2 })]);
 
     expect(page().querySelector('.block__kind')!.textContent).toBe('Marsh Warden, tier 2 horde, was tier 1');
-    expect(text()).toContain('Oars Melee, +2 to hit, 2d6+3 to 2d12+4 phy damage');
-    expect(text()).toContain('Changed from tier 1, was 2d6+3 phy');
+    expect(text()).toContain('Oars Melee, +2 to hit, 2d6+3 to 2d12+4 physical damage');
+    expect(text()).toContain('Changed from tier 1, was 2d6+3 physical');
   });
 
   it('has the lower damage of a weakened Horde, and says why', () => {
     show([buildRunAdversary({ adversary: HORDE, hitPointMax: 4, hitPointsMarked: 2 })]);
 
-    expect(text()).toContain('Oars Melee, −1 to hit, 1d6+1 phy damage Weakened, was 2d6+3 phy');
+    expect(text()).toContain('Oars Melee, −1 to hit, 1d6+1 physical damage Weakened, was 2d6+3 physical');
   });
 
   it('says so when the GM may not see the stat block, and can still be marked', () => {

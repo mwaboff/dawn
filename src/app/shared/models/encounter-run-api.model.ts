@@ -59,6 +59,8 @@ export interface EncounterRunResponse {
   /** Null while `ACTIVE`. */
   endedAt?: string;
   adversaries: EncounterRunAdversaryResponse[];
+  /** The GM took fewer points for this encounter, and its adversaries deal extra damage instead. */
+  adjustmentBonusDamage?: boolean;
   createdAt: string;
   lastModifiedAt: string;
 }
@@ -85,4 +87,6 @@ export interface UpdateEncounterRunAdversaryRequest {
   tokens?: number;
   isDefeated?: boolean;
   note?: string;
+  /** In this GM turn. Absolute value, never a delta. No maximum. */
+  spotlightsTaken?: number;
 }

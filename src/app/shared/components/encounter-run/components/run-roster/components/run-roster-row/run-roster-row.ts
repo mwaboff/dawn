@@ -33,12 +33,19 @@ export class RunRosterRow {
   readonly retrySave = output<void>();
 
   readonly first = computed(() => this.entry().creatures[0]);
-  /** Says in words what the dimmed row shows. */
+  /** Out of the fight, or has acted. */
   readonly state = computed(() => {
     const { isDefeated, isMinions } = this.entry();
-    if (!isDefeated) return '';
+    if (!isDefeated) return this.entry().acted;
     const { hitPointsMarked, hitPointMax } = this.first();
     return isMinions || hitPointsMarked >= hitPointMax ? 'Defeated' : 'Out of the fight';
+  });
+  /** There is room for one, so the first is the one that changes rolls most. */
+  readonly conditions = computed(() => {
+    const { conditions, isDefeated, numbers } = this.entry();
+    const all = numbers?.isWeakened ? [...conditions, 'Weakened'] : conditions;
+    if (isDefeated || all.length === 0) return null;
+    return { short: all.length === 1 ? all[0] : `${all[0]} +${all.length - 1}`, all: all.join(', ') };
   });
   readonly problem = computed(() => {
     const labels = this.notSaved();

@@ -381,7 +381,7 @@ describe('Encounters', () => {
 
       component.onOpen(buildRunResponse({ id: 10, encounterId: 7 }));
 
-      expect(navigateSpy).toHaveBeenCalledWith(['/encounters/7/run'], { queryParams: { fight: 10 } });
+      expect(navigateSpy).toHaveBeenCalledWith(['/encounters/7/run'], { queryParams: { fight: 10 }, replaceUrl: false });
     });
 
     it('removes the run from the rendered list after a confirmed discard', () => {

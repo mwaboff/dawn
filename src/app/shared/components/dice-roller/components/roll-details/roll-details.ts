@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import { DICE_TYPES, RollResult } from '../../../../models/dice-roller.model';
-import { highestDie } from '../../../../utils/dice-roll.utils';
+import { countedDie } from '../../../../utils/dice-roll.utils';
 import { DieShape } from '../die-shape/die-shape';
 
 /**
@@ -19,11 +19,10 @@ export class RollDetails {
   /** Keeps the dice faces blank, so nothing moves when the numbers land. */
   readonly rolling = input(false);
 
-  protected readonly showsDice = computed(() => this.result().showDice || this.result().takeHighest);
+  /** The one die that counts. */
+  protected readonly counted = computed(() => countedDie(this.result().diceResults, this.result()));
 
-  protected readonly highest = computed(() =>
-    this.result().takeHighest ? highestDie(this.result().diceResults) : undefined
-  );
+  protected readonly showsDice = computed(() => this.result().showDice || this.counted());
 
   private readonly pools = computed(() =>
     DICE_TYPES.map(type => ({

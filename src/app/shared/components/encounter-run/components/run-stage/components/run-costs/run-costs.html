@@ -1,0 +1,18 @@
+@for (item of costs(); track $index) {
+  @if (item.isButton) {
+    <button
+      type="button"
+      class="run-button run-button--either cost"
+      [class.cost--fear]="item.cost.resource === 'fear'"
+      [attr.aria-disabled]="!item.isEnough"
+      [attr.aria-label]="(item.isEnough ? item.verb : 'Needs') + ' ' + item.amount + ' for ' + feature().name + (item.cost.spotlightsOwner ? ', and spotlight it' : '')"
+      [title]="item.cost.spotlightsOwner ? 'Also marks it as acted' : ''"
+      (click)="fight().pay(item.cost, entry())"
+    >
+      <span [class.is-out]="!item.isEnough">{{ item.verb }} {{ item.amount }}</span>
+      <span [class.is-out]="item.isEnough">Needs {{ item.amount }}</span>
+    </button>
+  } @else {
+    <span class="cost cost--text" [class.cost--fear]="item.cost.resource === 'fear'">{{ item.verb }} {{ item.amount }}</span>
+  }
+}

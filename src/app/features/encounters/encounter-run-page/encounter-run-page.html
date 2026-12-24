@@ -1,7 +1,18 @@
-<div class="run-page page-fill">
+<div class="run-page page-fill" [class.page-bare]="isPhone()">
   <!-- The visible name of the encounter is an h2, so the page gets its h1 here. -->
   <h1 class="sr-only">Running an encounter</h1>
-  <a class="run-page-back" [routerLink]="[encountersListPath]">&larr; Back to Encounters</a>
+  <div class="run-page-top">
+    <a class="run-page-back" [routerLink]="[encountersListPath]">&larr; Back to Encounters</a>
+    <button
+      #diceButton
+      type="button"
+      class="btn btn--secondary btn--sm run-page-dice"
+      aria-controls="dice-roller-menu"
+      [attr.aria-expanded]="dice.isOpen()"
+      (click)="dice.toggle()"
+    >Dice</button>
+  </div>
+  <app-dice-roller [opener]="diceButton" />
 
   @if (loadFailed()) {
     <div class="run-page-error">

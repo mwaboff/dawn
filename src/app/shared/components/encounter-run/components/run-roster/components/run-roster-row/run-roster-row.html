@@ -2,10 +2,7 @@
 
 <div class="row" [class.is-open]="isOpen()" [class.is-defeated]="entry().isDefeated">
   <div class="row__top">
-    <button #name type="button" class="row__name" [attr.aria-current]="isOpen() || null" (click)="opened.emit()">{{ entry().name }}</button>
-    @if (numbers?.isWeakened && !entry().isDefeated) {
-      <span class="row__condition">Weakened</span>
-    }
+    <button #name type="button" class="row__name" [attr.aria-current]="isOpen() || null" [title]="conditions()?.all ?? ''" (click)="opened.emit()">{{ entry().name }}</button>
     @if (problem(); as problem) {
       <app-save-problem
         class="row__problem"
@@ -13,8 +10,15 @@
         [retryLabel]="readonly() ? undefined : 'Try again to save ' + notSaved().join(', ') + ' for ' + entry().name"
         (retry)="onRetry()"
       />
-    } @else if (state()) {
-      <span class="row__state">{{ state() }}</span>
+    } @else {
+      <span class="row__status">
+        @if (conditions(); as conditions) {
+          <span class="row__condition"><span aria-hidden="true">{{ conditions.short }}</span><span class="sr-only">{{ conditions.all }}</span></span>
+        }
+        @if (state()) {
+          <span class="row__state" [class.is-acted]="!entry().isDefeated">{{ state() }}</span>
+        }
+      </span>
     }
   </div>
 

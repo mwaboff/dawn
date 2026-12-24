@@ -81,7 +81,7 @@
   @container run-view (min-width: 720px) {
     .roster__columns {
       position: static;
-      grid-template-columns: 32px 82px minmax(0, 1fr) 122px;
+      grid-template-columns: 32px 82px minmax(0, 1fr) 126px;
       padding: 0 10px 5px 14px;
       background: none;
       overflow: hidden;

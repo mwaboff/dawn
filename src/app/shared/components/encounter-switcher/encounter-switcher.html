@@ -4,7 +4,7 @@
   <!-- A view for each fight, so that no question or message of one shows in another. -->
   @for (shownId of [id]; track shownId) {
     <app-encounter-run-view [runId]="shownId" (otherFightOpened)="onOtherFightOpened($event)">
-      <h2 class="switcher__heading">
+      <h2 class="switcher__heading" [class.is-below]="isPhone()">
         <button
           #nameButton
           type="button"

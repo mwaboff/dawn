@@ -1,5 +1,5 @@
-@if (result().takeHighest) {
-  <div class="note">highest of {{ notation() }}</div>
+@if (counted()) {
+  <div class="note">{{ result().takeLowest ? 'lowest' : 'highest' }} of {{ notation() }}</div>
 }
 @if (result().damageType; as damageType) {
   <div class="note">{{ damageType.toLowerCase() }} damage</div>
@@ -15,7 +15,7 @@
     @for (die of result().diceResults; track $index) {
       <app-die-shape
         class="die"
-        [class.die--highest]="!rolling() && die === highest()"
+        [class.die--counted]="!rolling() && die === counted()"
         [type]="die.type"
         [value]="rolling() ? null : die.value"
       />

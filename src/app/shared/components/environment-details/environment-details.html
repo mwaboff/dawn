@@ -1,5 +1,5 @@
 @if (card().features; as features) {
-  <app-stat-block-features [features]="features" />
+  <app-stat-block-features [features]="features" [beside]="beside()" />
 }
 @if (impulses(); as impulses) {
   <p class="details__text">Impulses: {{ impulses }}</p>

@@ -16,7 +16,7 @@ import { FightLauncher } from './fight-launcher.service';
 const inCampaign = { id: 42, encounterId: 3, campaignId: 7 } as EncounterRunResponse;
 const without = { id: 43, encounterId: 3 } as EncounterRunResponse;
 const runBy = (...gameMasterIds: number[]) => of({ id: 7, gameMasterIds } as CampaignResponse);
-const ownPage = [['/encounters/3/run'], { queryParams: { fight: 42 } }];
+const ownPage = [['/encounters/3/run'], { queryParams: { fight: 42 }, replaceUrl: false }];
 
 describe('FightLauncher', () => {
   let launcher: FightLauncher;
@@ -45,15 +45,21 @@ describe('FightLauncher', () => {
   it("opens a campaign's fight on its GM screen, which is asked to show it", () => {
     launcher.open(inCampaign);
 
-    expect(navigate).toHaveBeenCalledWith(['/campaign', 7, 'gm-screen']);
+    expect(navigate).toHaveBeenCalledWith(['/campaign', 7, 'gm-screen'], { replaceUrl: false });
     expect([lastFight.requested(7), lastFight.read(7)]).toEqual([42, 42]);
     expect(start).not.toHaveBeenCalled();
+  });
+
+  it('takes the place of a page that only passes the fight on, so that Back does not lead there', () => {
+    launcher.open(inCampaign, { replaceUrl: true });
+
+    expect(navigate).toHaveBeenCalledWith(['/campaign', 7, 'gm-screen'], { replaceUrl: true });
   });
 
   it('opens a fight without a campaign on its own page', () => {
     launcher.open(without);
 
-    expect(navigate).toHaveBeenCalledWith(['/encounters/3/run'], { queryParams: { fight: 43 } });
+    expect(navigate).toHaveBeenCalledWith(['/encounters/3/run'], { queryParams: { fight: 43 }, replaceUrl: false });
     expect(campaign).not.toHaveBeenCalled();
   });
 
@@ -75,7 +81,7 @@ describe('FightLauncher', () => {
 
     launcher.open(inCampaign);
 
-    expect(navigate).toHaveBeenCalledWith(['/campaign', 7, 'gm-screen']);
+    expect(navigate).toHaveBeenCalledWith(['/campaign', 7, 'gm-screen'], { replaceUrl: false });
   });
 
   it('does not take away a GM who has gone somewhere else meanwhile', async () => {
@@ -95,7 +101,7 @@ describe('FightLauncher', () => {
     launcher.start(3, 7).subscribe();
 
     expect(start).toHaveBeenCalledWith(3, 7);
-    expect(navigate).toHaveBeenCalledWith(['/campaign', 7, 'gm-screen']);
+    expect(navigate).toHaveBeenCalledWith(['/campaign', 7, 'gm-screen'], { replaceUrl: false });
     expect(campaign).not.toHaveBeenCalled();
   });
 });

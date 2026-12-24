@@ -1,0 +1,11 @@
+:host { flex: none; }
+
+.turn__end { display: inline-flex; align-items: center; gap: 0 8px; min-height: 40px; padding-block: 4px; white-space: nowrap; }
+.turn__end[aria-disabled='true'] { opacity: .5; cursor: default; }
+/* The width of the fight. */
+@container run-view (max-width: 500px) { .turn__end { flex-direction: column; padding-inline: 14px; } }
+
+.turn__count { font-family: var(--font-body); font-weight: 400; color: var(--color-parchment-a85); }
+
+/* For a thumb, on a phone as `ScreenLayout` has it. */
+@media (max-width: 699px), (max-width: 1099px) and (max-height: 500px) { .turn__end { min-height: 44px; } }

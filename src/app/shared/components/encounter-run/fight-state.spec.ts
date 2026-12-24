@@ -205,6 +205,122 @@ describe('FightState', () => {
     });
   });
 
+  describe('a condition', () => {
+    const url = `${runsUrl}/5/adversaries/1/conditions`;
+    const names = () => shown().conditions.map(({ name }) => name);
+
+    it('shows at once, and is added by name', () => {
+      open(buildRow());
+
+      fight.setCondition(1, 'Soaked', true);
+      expect(names()).toEqual(['Soaked']);
+
+      const save = http.expectOne({ method: 'POST', url });
+      expect(save.request.body).toEqual({ name: 'Soaked' });
+      save.flush(buildRun([buildRow({ conditions: [{ id: 8, name: 'Soaked' }] })]));
+      expect(names()).toEqual(['Soaked']);
+      expect(fight.hasUnsavedChanges()).toBe(false);
+    });
+
+    it('goes away at once, also when the click to add it is still on its way', () => {
+      open(buildRow());
+      fight.setCondition(1, 'Soaked', true);
+      const add = http.expectOne({ method: 'POST', url });
+
+      fight.setCondition(1, 'Soaked', false);
+      expect(names()).toEqual([]);
+
+      add.flush(buildRun([buildRow({ conditions: [{ id: 8, name: 'Soaked' }] })]));
+      expect(names()).toEqual([]);
+      http.expectOne({ method: 'DELETE', url: `${url}/8` }).flush(buildRun([buildRow()]));
+      expect(fight.hasUnsavedChanges()).toBe(false);
+    });
+
+    it('is looked up before it is removed when the answer to adding it was lost', () => {
+      open(buildRow());
+      fight.setCondition(1, 'Soaked', true);
+      fail(http.expectOne({ method: 'POST', url }), 500);
+      expect(failed()).toEqual(['Soaked']);
+
+      fight.setCondition(1, 'Soaked', false);
+      expectLoad().flush(buildRun([buildRow({ conditions: [{ id: 8, name: 'Soaked' }] })]));
+
+      http.expectOne({ method: 'DELETE', url: `${url}/8` }).flush(buildRun([buildRow()]));
+      expect(names()).toEqual([]);
+      expect(failed()).toBeUndefined();
+    });
+
+    it('stays on screen when it could not be saved, and goes out again with the rest', () => {
+      open(buildRow({ conditions: [{ id: 3, name: 'Hidden' }] }));
+      fight.setCondition(1, 'Hidden', false);
+      fail(http.expectOne({ method: 'DELETE', url: `${url}/3` }), 500);
+      expect(names()).toEqual([]);
+      expect(failed()).toEqual(['Hidden']);
+
+      fight.retry(1);
+
+      http.expectOne({ method: 'DELETE', url: `${url}/3` }).flush(buildRun([buildRow()]));
+      expect(failed()).toBeUndefined();
+    });
+
+    it('is the same one in upper and lower case', () => {
+      open(buildRow({ conditions: [{ id: 3, name: 'Hidden' }] }));
+
+      fight.setCondition(1, 'hidden', true);
+
+      expect(names()).toEqual(['Hidden']);
+      http.expectOne({ method: 'POST', url }).flush(buildRun([buildRow({ conditions: [{ id: 3, name: 'Hidden' }] })]));
+    });
+  });
+
+  describe('the end of a GM turn', () => {
+    const spotlight = (rowId = 1) => fight.change(rowId, ({ spotlightsTaken }) => ({ spotlightsTaken: spotlightsTaken + 1 }));
+    const expectEnd = () => http.expectOne({ method: 'POST', url: `${runsUrl}/5/end-gm-turn` });
+
+    it('clears every spotlight with one request, also one that another GM set meanwhile', () => {
+      open(buildRow({ spotlightsTaken: 2 }), buildRow({ id: 2 }));
+
+      fight.endTurn();
+      expect(shown().spotlightsTaken).toBe(0);
+
+      expectEnd().flush(buildRun([buildRow(), buildRow({ id: 2 })]));
+      expect(fight.hasUnsavedChanges()).toBe(false);
+    });
+
+    it('comes after the spotlights before it, and before those after it', () => {
+      open(buildRow());
+      spotlight();
+      spotlight();
+      fight.endTurn();
+      spotlight();
+      expect(shown().spotlightsTaken).toBe(1);
+
+      // The second one waited, and the end made it needless.
+      expectSave().flush(buildRun([buildRow({ spotlightsTaken: 1 })]));
+      expect(shown().spotlightsTaken).toBe(1);
+      expectEnd().flush(buildRun([buildRow()]));
+      const last = expectSave();
+      expect(last.request.body).toEqual({ spotlightsTaken: 1 });
+      last.flush(buildRun([buildRow({ spotlightsTaken: 1 })]));
+      expect(shown().spotlightsTaken).toBe(1);
+    });
+
+    it('says for whom it could not be saved, and clears those again one by one', () => {
+      open(buildRow({ spotlightsTaken: 1 }), buildRow({ id: 2, spotlightsTaken: 1 }), buildRow({ id: 3 }));
+      fight.endTurn();
+      fail(expectEnd(), 500);
+      expect([failed(1), failed(2), failed(3)]).toEqual([['Spotlight'], ['Spotlight'], undefined]);
+      expect(shown().spotlightsTaken).toBe(0);
+
+      fight.retry(1);
+
+      const save = expectSave();
+      expect(save.request.body).toEqual({ spotlightsTaken: 0 });
+      save.flush(buildRun([buildRow(), buildRow({ id: 2, spotlightsTaken: 1 }), buildRow({ id: 3 })]));
+      expect([failed(1), failed(2)]).toEqual([undefined, ['Spotlight']]);
+    });
+  });
+
   describe('a note', () => {
     it('is unsaved from the first key and is saved once, after a pause', () => {
       vi.useFakeTimers();

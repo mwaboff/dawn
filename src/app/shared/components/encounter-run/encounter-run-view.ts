@@ -11,11 +11,14 @@ import { SaveProblem } from '../save-problem/save-problem';
 import { RunFoot } from './components/run-foot/run-foot';
 import { RunRoster } from './components/run-roster/run-roster';
 import { RunStage } from './components/run-stage/run-stage';
+import { RunTurn } from './components/run-turn/run-turn';
 import { focusAfterRender } from '../../utils/focus.utils';
 import { fightName } from '../../utils/fight-name.utils';
 import { onPageReturn } from '../../utils/page-return.utils';
+import { ScreenLayout } from '../../services/screen-layout.service';
 import { losingChangesText } from '../../services/unsaved-changes.service';
 import { RESTART_CONSEQUENCES } from './fight-refusals';
+import { FIGHT_FEAR } from './fight-fear';
 import { Fights } from './fights';
 import { OpenId, ShownFight } from './shown-fight';
 
@@ -48,12 +51,13 @@ interface Question {
   selector: 'app-encounter-run-view',
   templateUrl: './encounter-run-view.html',
   styleUrl: './encounter-run-view.css',
-  imports: [CardSkeleton, CardError, ConfirmDialog, SaveProblem, RunFoot, RunRoster, RunStage],
+  imports: [CardSkeleton, CardError, ConfirmDialog, SaveProblem, RunFoot, RunRoster, RunStage, RunTurn],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class EncounterRunView implements HoldsChanges {
   private readonly fights = inject(Fights);
   private readonly authService = inject(AuthService);
+  protected readonly isPhone = inject(ScreenLayout).isPhone;
   private readonly signOut = inject(SignOut);
   private readonly injector = inject(Injector);
   private isDestroyed = false;
@@ -68,7 +72,7 @@ export class EncounterRunView implements HoldsChanges {
 
   readonly fight = computed(() => this.fights.get(this.runId()));
   readonly run = computed(() => this.fight().run());
-  readonly shown = new ShownFight(this.fight);
+  readonly shown = new ShownFight(this.fight, inject(FIGHT_FEAR, { optional: true }));
   /** On a small screen the stat block takes the place of the roster while the GM reads it. */
   readonly isReading = signal(false);
 

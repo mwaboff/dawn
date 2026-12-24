@@ -57,6 +57,26 @@ export class EncounterRunService {
     });
   }
 
+  /** Clears every count of `spotlightsTaken` in the fight. */
+  endGmTurn(runId: number): Observable<EncounterRunResponse> {
+    return this.http.post<EncounterRunResponse>(`${this.runsBaseUrl}/${runId}/end-gm-turn`, {}, { withCredentials: true });
+  }
+
+  /** Changes nothing if the adversary has a condition of that name already. */
+  addCondition(runId: number, instanceId: number, name: string): Observable<EncounterRunResponse> {
+    return this.http.post<EncounterRunResponse>(`${this.runsBaseUrl}/${runId}/adversaries/${instanceId}/conditions`, { name }, {
+      withCredentials: true,
+    });
+  }
+
+  /** Changes nothing if the condition is gone already. */
+  removeCondition(runId: number, instanceId: number, conditionId: number): Observable<EncounterRunResponse> {
+    return this.http.delete<EncounterRunResponse>(
+      `${this.runsBaseUrl}/${runId}/adversaries/${instanceId}/conditions/${conditionId}`,
+      { withCredentials: true },
+    );
+  }
+
   completeRun(runId: number): Observable<EncounterRunResponse> {
     return this.http.post<EncounterRunResponse>(`${this.runsBaseUrl}/${runId}/complete`, {}, { withCredentials: true });
   }

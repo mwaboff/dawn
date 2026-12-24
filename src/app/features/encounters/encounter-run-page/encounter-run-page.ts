@@ -4,6 +4,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { finalize, forkJoin } from 'rxjs';
 
 import { AuthService } from '../../../core/services/auth.service';
+import { DiceRollerService } from '../../../core/services/dice-roller.service';
 import { HoldsChanges } from '../../../core/guards/unsaved-changes.guard';
 import { EncounterResponse } from '../../../shared/models/encounter-api.model';
 import { EncounterRunResponse } from '../../../shared/models/encounter-run-api.model';
@@ -13,9 +14,12 @@ import { FightStarter } from '../../../shared/components/encounter-run/fight-sta
 import { Fights } from '../../../shared/components/encounter-run/fights';
 import { EncounterSwitcher } from '../../../shared/components/encounter-switcher/encounter-switcher';
 import { FightList } from '../../../shared/components/encounter-switcher/fight-list';
+import { DiceRoller } from '../../../shared/components/dice-roller/dice-roller';
+import { ScreenLayout } from '../../../shared/services/screen-layout.service';
 import { CardError } from '../../../shared/components/card-error/card-error';
 import { SaveProblem } from '../../../shared/components/save-problem/save-problem';
 import { ENCOUNTERS_LIST_PATH, ENCOUNTER_NEW_PATH, encounterEditPath, encounterRunPath } from '../encounter-routes';
+import { FightLauncher } from '../fight-launcher.service';
 import { RunPageFights } from './run-page-fights.service';
 
 function toId(value: unknown): number | null {
@@ -28,14 +32,14 @@ function toId(value: unknown): number | null {
  * bookmark comes back to it. Without `fight` it moves on to the fight in progress, or offers to start
  * one. Opening an address never starts a fight.
  *
- * Campaign-free: a fight started from an address belongs to no campaign. The list under the name of a
- * campaign's fight is that campaign's.
+ * A fight started from an address belongs to no campaign. A campaign's fight goes on to the GM screen, if the
+ * GM still runs that campaign.
  */
 @Component({
   selector: 'app-encounter-run-page',
   templateUrl: './encounter-run-page.html',
   styleUrl: './encounter-run-page.css',
-  imports: [EncounterSwitcher, CardError, SaveProblem, RouterLink],
+  imports: [EncounterSwitcher, CardError, DiceRoller, SaveProblem, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   providers: [{ provide: FightList, useClass: RunPageFights }],
 })
@@ -47,6 +51,9 @@ export class EncounterRunPage implements HoldsChanges {
   private readonly fights = inject(Fights);
   private readonly starter = inject(FightStarter);
   private readonly fightList = inject(FightList);
+  private readonly launcher = inject(FightLauncher);
+  protected readonly dice = inject(DiceRollerService);
+  protected readonly isPhone = inject(ScreenLayout).isPhone;
   private readonly destroyRef = inject(DestroyRef);
   private readonly injector = inject(Injector);
 
@@ -73,12 +80,12 @@ export class EncounterRunPage implements HoldsChanges {
     return encounter && encounter.creatorId === this.authService.user()?.id ? encounterEditPath(encounter.id) : undefined;
   });
 
-  /** The campaign of the fight on screen, if it has one. Null until the fight has loaded. */
-  private readonly campaignId = computed(() => {
+  private readonly run = computed(() => {
     const runId = this.fight();
-    const run = runId === null ? null : this.fights.get(runId).run();
-    return run && run.campaignId;
+    return runId === null ? null : this.fights.get(runId).run();
   });
+  /** The campaign of the fight on screen, if it has one. Null until the fight has loaded. */
+  private readonly campaignId = computed(() => this.run() && this.run()?.campaignId);
 
   constructor() {
     effect(() => {
@@ -89,6 +96,10 @@ export class EncounterRunPage implements HoldsChanges {
     effect(() => {
       const campaignId = this.campaignId();
       if (campaignId !== null) untracked(() => this.fightList.setCampaign(campaignId));
+    });
+    effect(() => {
+      this.fight();
+      if (this.campaignId()) untracked(() => this.launcher.open(this.run()!, { replaceUrl: true }));
     });
   }
 

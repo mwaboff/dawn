@@ -28,10 +28,11 @@
 
 .run-page-fight { flex: 1; min-height: 0; }
 
+.run-page-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: .35rem; }
+.run-page-dice { --control-min-h: 32px; }
+@media (max-width: 1099px), (pointer: coarse) { .run-page-dice { --control-min-h: 44px; } }
+
 .run-page-back {
-  align-self: flex-start;
-  display: inline-block;
-  margin-bottom: .35rem;
   font-family: var(--font-display);
   font-size: .72rem;
   font-weight: 600;
@@ -85,3 +86,8 @@
   align-items: center;
   gap: var(--space-9);
 }
+
+/* There is no menu for the line to run along. */
+:host:has(.page-bare)::before { display: none; }
+/* Never taller than a phone, whose bar at the bottom has to stay in view. */
+.run-page.page-bare { min-height: 0; padding: .5rem 12px; }

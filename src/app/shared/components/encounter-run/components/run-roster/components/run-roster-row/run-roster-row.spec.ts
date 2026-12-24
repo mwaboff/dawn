@@ -57,6 +57,28 @@ describe('RunRosterRow', () => {
     expect(text().includes('Weakened')).toBe(isWeakened);
   });
 
+  it('shows the condition that changes rolls most, how many more there are, and all of them in its title', () => {
+    const adversary = buildStatBlock({ features: [{ name: 'Horde (1d6+1)' }] });
+    show([buildRunAdversary({ adversary, stressMarked: 2, hitPointsMarked: 2, conditions: [{ id: 1, name: 'Soaked' }], spotlightsTaken: 1 })]);
+
+    expect(page().querySelector('.row__condition [aria-hidden]')!.textContent).toBe('Vulnerable +2');
+    expect(page().querySelector('.row__condition .sr-only')!.textContent).toBe('Vulnerable, Soaked, Weakened');
+    expect(page().querySelector<HTMLElement>('.row__name')!.title).toBe('Vulnerable, Soaked, Weakened');
+    expect(page().querySelector('.row__state')!.textContent).toBe('Acted');
+  });
+
+  it('says that it is defeated instead of its conditions, and what could not be saved instead of both', () => {
+    const row = buildRunAdversary({ hitPointsMarked: 3, isDefeated: true, conditions: [{ id: 1, name: 'Hidden' }], spotlightsTaken: 1 });
+    show([row]);
+    expect(page().querySelector('.row__status')!.textContent!.trim()).toBe('Defeated');
+
+    fixture.componentRef.setInput('notSaved', ['Spotlight']);
+    fixture.detectChanges();
+
+    expect(page().querySelector('.row__status')).toBeNull();
+    expect(text()).toContain('Not saved: Spotlight');
+  });
+
   it('cannot be marked or saved again while it is readonly', () => {
     show([buildRunAdversary()], { readonly: true, notSaved: ['HP'] });
 

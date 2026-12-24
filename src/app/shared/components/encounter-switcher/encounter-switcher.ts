@@ -7,6 +7,7 @@ import { Observable, of } from 'rxjs';
 
 import { HoldsChanges } from '../../../core/guards/unsaved-changes.guard';
 import { EncounterRunResponse } from '../../models/encounter-run-api.model';
+import { ScreenLayout } from '../../services/screen-layout.service';
 import { fightName, fightStanding } from '../../utils/fight-name.utils';
 import { EncounterRunView } from '../encounter-run/encounter-run-view';
 import { Fights } from '../encounter-run/fights';
@@ -39,6 +40,7 @@ export class EncounterSwitcher implements HoldsChanges {
   private readonly fights = inject(Fights);
   private readonly destroyRef = inject(DestroyRef);
   private readonly injector = inject(Injector);
+  protected readonly isPhone = inject(ScreenLayout).isPhone;
 
   /** The fight on screen. */
   readonly runId = input.required<number | null>();

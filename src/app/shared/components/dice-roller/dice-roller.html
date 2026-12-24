@@ -132,7 +132,7 @@
                   }
                   <div class="ts-history-main">
                     <span class="ts-history-dice">
-                      {{ historyDiceStr(entry) }}{{ entry.takeHighest ? ', highest' : ' =' }} <strong>{{ masked ? displayTotal() : entry.total }}</strong>
+                      {{ historyDiceStr(entry) }}{{ entry.takeHighest ? ', highest' : entry.takeLowest ? ', lowest' : ' =' }} <strong>{{ masked ? displayTotal() : entry.total }}</strong>
                     </span>
                     <span class="ts-history-badges">
                       @for (mod of entry.modifiers; track mod.label) {

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { signal } from '@angular/core';
+import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter, withComponentInputBinding } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
@@ -11,6 +11,7 @@ import { AuthService } from '../../../core/services/auth.service';
 import { EncounterRunView } from '../../../shared/components/encounter-run/encounter-run-view';
 import { EncounterRunResponse } from '../../../shared/models/encounter-run-api.model';
 import { buildRunAdversary } from '../../../shared/testing/build-fight';
+import { LastFight } from '../../../shared/services/last-fight.service';
 import { EncounterRunPage } from './encounter-run-page';
 
 const api = 'http://localhost:8080/api/dh';
@@ -32,6 +33,9 @@ function buildRun(overrides: Partial<EncounterRunResponse> = {}): EncounterRunRe
     ...overrides,
   };
 }
+
+@Component({ template: '' })
+class OtherPage {}
 
 describe('EncounterRunPage', () => {
   let http: HttpTestingController;
@@ -59,13 +63,13 @@ describe('EncounterRunPage', () => {
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
-        provideRouter([{ path: 'encounters/:id/run', component: EncounterRunPage }], withComponentInputBinding()),
-        { provide: AuthService, useValue: { user: signal({ id: 1 }) } },
+        provideRouter([{ path: 'encounters/:id/run', component: EncounterRunPage }, { path: '**', component: OtherPage }], withComponentInputBinding()),
+        { provide: AuthService, useValue: { user: signal({ id: 1 }), isAdmin: () => false } },
       ],
     });
     http = TestBed.inject(HttpTestingController);
     harness = await RouterTestingHarness.create();
-    page = await harness.navigateByUrl(url, EncounterRunPage);
+    page = await harness.navigateByUrl(url) as EncounterRunPage;
   }
 
   afterEach(() => http.verify());
@@ -222,12 +226,13 @@ describe('EncounterRunPage', () => {
     });
 
     it.each([
-      { name: "the campaign's fights for a fight of a campaign", campaignId: 7, url: `${api}/encounter-runs?campaignId=7` },
+      { name: "the campaign's fights for a fight of a campaign the GM no longer runs", campaignId: 7, url: `${api}/encounter-runs?campaignId=7` },
       { name: "the GM's own fights for one without", campaignId: undefined, url: `${api}/encounter-runs` },
     ])('lists $name, and opens the chosen one', async ({ campaignId, url }) => {
       const other = buildRun({ id: 43, encounterId: 2, encounterName: 'Bridge', campaignId });
       await open('/encounters/1/run?fight=42');
       await answer(`${api}/encounter-runs/42`, buildRun({ campaignId }));
+      if (campaignId) await answer(`${api}/campaigns/7`, { id: 7, gameMasterIds: [2] });
       element().querySelector<HTMLButtonElement>('.switcher__name')!.click();
       await settle();
       http.expectOne(url).flush([other, buildRun({ campaignId })]);
@@ -237,7 +242,33 @@ describe('EncounterRunPage', () => {
       await settle();
       expect(TestBed.inject(Router).url).toBe('/encounters/2/run?fight=43');
       await answer(`${api}/encounter-runs/43`, other);
+      if (campaignId) await answer(`${api}/campaigns/7`, { id: 7, gameMasterIds: [2] });
       expect(document.activeElement).toBe(element().querySelector('.switcher__name'));
+    });
+
+    it("passes a campaign's fight on to the GM screen, once, and Back doesn't lead here", async () => {
+      await open('/reference');
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate');
+      await harness.navigateByUrl('/encounters/1/run?fight=42');
+      await answer(`${api}/encounter-runs/42`, buildRun({ campaignId: 7 }));
+      await answer(`${api}/campaigns/7`, { id: 7, gameMasterIds: [1] });
+
+      expect(TestBed.inject(Router).url).toBe('/campaign/7/gm-screen');
+      expect(navigate.mock.calls).toEqual([[['/campaign', 7, 'gm-screen'], { replaceUrl: true }]]);
+      expect(TestBed.inject(LastFight).requested(7)).toBe(42);
+    });
+
+    it('opens the dice window, and closes it back to its button', async () => {
+      await open('/encounters/1/run?fight=42');
+      await answer(`${api}/encounter-runs/42`, buildRun());
+
+      button('Dice')!.click();
+      await settle();
+      element().querySelector<HTMLButtonElement>('.ts-close-btn')!.click();
+      await settle();
+
+      expect(element().querySelector('#dice-roller-menu')).toBeNull();
+      expect(document.activeElement).toBe(button('Dice'));
     });
 
     it('takes the focus to the name of the other fight when the GM goes back', async () => {

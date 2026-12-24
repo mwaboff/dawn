@@ -21,17 +21,17 @@ export class FightLauncher {
   private readonly campaigns = inject(CampaignService);
   private readonly auth = inject(AuthService);
 
-  private readonly opening = new Subject<EncounterRunResponse>();
+  private readonly opening = new Subject<{ run: EncounterRunResponse; replaceUrl: boolean }>();
 
   constructor() {
     this.opening.pipe(
-      switchMap(run => this.hasGmScreenFor(run.campaignId).pipe(
+      switchMap(({ run, replaceUrl }) => this.hasGmScreenFor(run.campaignId).pipe(
         // Not once the GM has gone somewhere else meanwhile.
         takeUntil(this.router.events.pipe(filter(event => event instanceof NavigationStart))),
-        map(onGmScreen => ({ run, onGmScreen })),
+        map(onGmScreen => ({ run, onGmScreen, replaceUrl })),
       )),
       takeUntilDestroyed(),
-    ).subscribe(({ run, onGmScreen }) => this.show(run, onGmScreen));
+    ).subscribe(({ run, onGmScreen, replaceUrl }) => this.show(run, onGmScreen, replaceUrl));
   }
 
   start(encounterId: number, campaignId: number | undefined): Observable<EncounterRunResponse> {
@@ -39,9 +39,13 @@ export class FightLauncher {
     return this.starter.start(encounterId, campaignId).pipe(tap(run => this.show(run, !!run.campaignId)));
   }
 
-  /** Goes to where this fight is run, in progress or ended. Starts nothing. */
-  open(run: EncounterRunResponse): void {
-    this.opening.next(run);
+  /**
+   * Goes to where this fight is run, in progress or ended. Starts nothing.
+   *
+   * @param replaceUrl for a page that only passes the fight on, so that Back doesn't lead to it
+   */
+  open(run: EncounterRunResponse, { replaceUrl = false } = {}): void {
+    this.opening.next({ run, replaceUrl });
   }
 
   /** A GM who no longer runs the campaign still has their fight, but only on its own page. */
@@ -55,12 +59,12 @@ export class FightLauncher {
     );
   }
 
-  private show(run: EncounterRunResponse, onGmScreen: boolean): void {
+  private show(run: EncounterRunResponse, onGmScreen: boolean, replaceUrl = false): void {
     if (onGmScreen) {
       this.lastFight.showOnArrival(run.campaignId!, run.id);
-      this.router.navigate(['/campaign', run.campaignId, 'gm-screen']);
+      this.router.navigate(['/campaign', run.campaignId, 'gm-screen'], { replaceUrl });
     } else {
-      this.router.navigate([encounterRunPath(run.encounterId)], { queryParams: { fight: run.id } });
+      this.router.navigate([encounterRunPath(run.encounterId)], { queryParams: { fight: run.id }, replaceUrl });
     }
   }
 }

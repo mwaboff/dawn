@@ -7,6 +7,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { of } from 'rxjs';
 import { CampaignGmScreen } from './campaign-gm-screen';
 import { CampaignResponse } from '../../../shared/models/campaign-api.model';
+import { FIGHT_FEAR } from '../../../shared/components/encounter-run/fight-fear';
 import { Fights } from '../../../shared/components/encounter-run/fights';
 import { AuthService } from '../../../core/services/auth.service';
 import { UnsavedChanges } from '../../../shared/services/unsaved-changes.service';
@@ -98,6 +99,15 @@ describe('CampaignGmScreen', () => {
     expect(el.querySelector('aside h2')?.textContent).toBe('Party');
     expect(el.querySelector('#gm-notes-textarea')).toBeTruthy();
     expect(el.querySelector('app-pinned-rules')).toBeTruthy();
+  });
+
+  it('lets a fight spend the Fear of its own bar', () => {
+    setup();
+    fixture.detectChanges();
+    httpTesting.expectOne(r => r.url.includes('/campaigns/1')).flush(buildCampaign());
+
+    const { injector } = fixture.debugElement;
+    expect(injector.get(FIGHT_FEAR)).toBe(injector.get(GmScreenContext));
   });
 
   it('looks up rules from the top row and from the pinned topics', () => {
