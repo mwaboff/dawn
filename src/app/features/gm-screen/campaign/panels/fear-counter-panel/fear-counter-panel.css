@@ -6,12 +6,12 @@
 }
 
 /* Hangs below the bar of the page, so that the tokens stay where they are when it appears, and beside
-   the tabs, so that they stay in reach. */
+   the tabs, also when the fight's says that something is not saved, so that they stay in reach. */
 .fear__problem {
   position: absolute;
   z-index: 2;
   top: calc(100% + 4px);
-  left: calc(var(--table-pad) + 22rem);
+  left: calc(var(--table-pad) + 27rem);
   width: max-content;
   max-width: calc(100vw - 2.5rem);
 }
@@ -86,7 +86,9 @@
   50% { opacity: 1; }
 }
 
-@media (max-width: 1099px) {
+/* Upright, the party is below the bar instead of the tabs, and how old it is stands at its right end. In a small
+   window there is no room beside the tabs. */
+@media (orientation: portrait) and (max-width: 1099px), (orientation: landscape) and (max-width: 811px) {
   .fear__problem { left: var(--table-pad); }
 }
 

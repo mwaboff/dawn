@@ -16,6 +16,16 @@
 .run-view__header { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
 .run-view__header:focus { outline: none; }
 
+/* While it is there, the name of the fight has less room and stays on one line. */
+.run-view__header.can-retry { --fight-name-wrap: nowrap; min-height: var(--kept-height); }
+.run-view__retry { display: inline-flex; flex: none; align-items: center; gap: 0 8px; min-height: 40px; margin-left: auto; padding-block: 4px; line-height: 1.2; white-space: nowrap; }
+.run-view__retry-count { font-family: var(--font-body); font-weight: 400; color: var(--color-error-text-on-dark); }
+.run-view__retry + app-run-turn { margin-left: 0; }
+/* Beside the open rules. Narrower still, the standing has a line of its own under the name. */
+@container run-view (min-width: 501px) and (max-width: 560px) { .run-view__header.can-retry { --fight-standing: none; } }
+@container run-view (max-width: 560px) { .run-view__retry { flex-direction: column; padding-inline: 8px; } }
+@media (max-width: 1099px), (pointer: coarse) { .run-view__retry { min-height: 44px; } }
+
 /* One at a time, for a phone. */
 .run-view__fight { flex: 1; min-height: 0; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
 .run-view__fight:not(.is-reading) .run-view__stage,
@@ -32,6 +42,9 @@
 .is-phone .run-view__header { order: 2; margin: 8px 0 0; }
 .is-phone .run-view__messages { position: static; order: 1; }
 .is-phone .run-view__header app-run-turn { align-self: stretch; }
+/* On one line with the end of the turn, and as high. */
+.is-phone .run-view__header.can-retry { align-items: flex-start; }
+.is-phone .run-view__retry { line-height: inherit; }
 
 /* Side by side. */
 @container run-view (min-width: 720px) {
@@ -69,9 +82,18 @@
 
 /* A phone held sideways has little height, so the foot shares the row with the name and the turn. */
 @media (orientation: landscape) {
-  .is-phone .run-view__header { justify-content: flex-start; margin-right: 264px; }
+  .is-phone .run-view__header { --fight-name-wrap: nowrap; justify-content: flex-start; margin-right: 264px; }
   .is-phone .run-view__header app-run-turn { margin-left: auto; }
+  /* The name has one line here in any case, so the height from before the phone was turned is not for this. */
+  .is-phone .run-view__header.can-retry { --fight-standing: none; min-height: 0; }
+  .is-phone .run-view__retry { flex-direction: column; justify-content: center; padding-inline: 8px; line-height: 1.2; }
+  .is-phone .run-view__retry + app-run-turn { margin-left: 0; }
   .is-phone app-run-foot { position: absolute; right: 0; bottom: 0; z-index: 1; max-width: 100%; padding: 0; border: none; }
   /* Longer, but then there is no turn to end. */
   .is-phone:has(.foot__ended) .run-view__header { margin-right: 400px; }
+}
+
+/* On a small one the name would have no room beside all of that. */
+@media (orientation: landscape) and (max-width: 811px) {
+  .is-phone .run-view__header { --fight-standing: none; }
 }

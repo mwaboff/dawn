@@ -147,6 +147,21 @@ describe('adding and removing in the fight', () => {
     expect(openName()).toBe(opens);
   });
 
+  it('opens the newest only once, and not again after a window in which nobody joined', async () => {
+    await open(row(1));
+    await openWindow();
+    await click(inWindow('.row__add')!);
+    http.expectOne(`${run}/adversaries`).flush(fight(row(1), row(2)));
+    await settle();
+    await click(inWindow('.popover__close')!);
+    await click(rowName('Wolf 1'));
+
+    await openWindow();
+    await click(inWindow('.popover__close')!);
+
+    expect(openName()).toBe('Wolf 1');
+  });
+
   it('closes the window when the fight has ended', async () => {
     await open(row(1));
     await openWindow();

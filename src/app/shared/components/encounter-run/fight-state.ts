@@ -58,6 +58,14 @@ const FIELDS = Object.keys(LABELS) as (keyof UpdateEncounterRunAdversaryRequest)
 
 const TYPING_PAUSE_MS = 500;
 
+/** What the dice showed for the attack of a row, for the GM to read. */
+export interface AttackRoll {
+  readonly total: string;
+  readonly text: string;
+  /** The last roll to hit was a natural 20, so the damage is critical. */
+  readonly isCritical: boolean;
+}
+
 /**
  * One fight: what the server last said, and on top of it the GM's changes that are not saved yet.
  * An answer always carries the whole fight. A change stays on screen until it is saved or given up,
@@ -97,6 +105,8 @@ export class FightState {
   readonly failedText = computed(() => this.textOf(this.failedChanges()));
 
   readonly payments = new SpotlightPayments();
+  /** The last one of each row in this GM turn. Kept here, so that a natural 20 outlives a look at something else. */
+  readonly attackRolls = signal<ReadonlyMap<number, AttackRoll>>(new Map());
   readonly rosterChanges = new RosterChanges();
   /** The row of the adversary that joined last. The view reads it when the window for adding closes. */
   newestId: number | null = null;
@@ -214,7 +224,7 @@ export class FightState {
     const cleared = (this.run()?.adversaries ?? []).filter(row => row.spotlightsTaken > 0)
       .map(({ id }): Change => ({ rowId: id, field: 'spotlightsTaken', value: 0, state: 'saving' }));
     cleared.forEach(change => this.put(change));
-    this.payments.clear();
+    this.forgetTurn();
     this.saves.add(this.runService.endGmTurn(this.runId)).subscribe({
       next: run => this.onSaved(cleared, run),
       error: (error: unknown) => this.onSaveFailed(cleared, error),
@@ -491,7 +501,7 @@ export class FightState {
     const others = before && { ...before, adversaries: before.adversaries.filter(({ id }) => !this.rosterChanges.wasRemoved(id)) };
     const isTurnChanged = others && this.isTurnChangedElsewhere(others, answer, saved);
     if (others) this.explain(others, answer);
-    if (isTurnChanged) this.payments.clear();
+    if (isTurnChanged) this.forgetTurn();
     const done = this.rosterChanges.settle(answer, added);
     done.filter(({ change }) => change.kind === 'remove').forEach(({ change }) => this.forget(change.id, answer));
 
@@ -502,6 +512,11 @@ export class FightState {
     this.show(answer);
     const brought = new Set(done.flatMap(each => each.brought));
     done.filter(({ change }) => change.kind === 'add').forEach(each => this.onAdded(each.brought, brought, !!each.change.actsNow));
+  }
+
+  private forgetTurn(): void {
+    this.payments.clear();
+    this.attackRolls.set(new Map());
   }
 
   /** Drops what was not saved for an adversary the GM has removed, and says so if Fear comes back with that. */

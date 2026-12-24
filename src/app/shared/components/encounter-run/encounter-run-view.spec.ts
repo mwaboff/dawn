@@ -155,7 +155,7 @@ describe('EncounterRunView', () => {
   it('should take the Fear for a spotlight from the counter of the page, and only for a fight of a campaign', () => {
     const fear = signal(3);
     const setFear = vi.fn(() => ({ isDropped: signal(false) }));
-    TestBed.configureTestingModule({ providers: [{ provide: FIGHT_FEAR, useValue: { fear, setFear } }] });
+    TestBed.configureTestingModule({ providers: [{ provide: FIGHT_FEAR, useValue: { fear, fearFailed: signal(false), setFear } }] });
     setup();
     flushRun(buildRun({ campaignId: 7, adversaries: [buildRunAdversary({ id: 1, spotlightsTaken: 1 }), buildRunAdversary({ id: 2, displayOrder: 1 })] }));
 
@@ -281,6 +281,56 @@ describe('EncounterRunView', () => {
       fixture.detectChanges();
       expect(marked('Marsh Warden HP', roster())).toBe(2);
       expect(fixture.nativeElement.querySelector('[role="alert"]')).toBeNull();
+    });
+
+    it('should send everything again with one button, once more than one thing is not saved', () => {
+      const retryAll = () => fixture.nativeElement.querySelector('.run-view__retry');
+      const failNext = () => {
+        httpTesting.expectOne(`${runsBaseUrl}/5/adversaries/1`).flush('boom', { status: 500, statusText: 'Server Error' });
+        fixture.detectChanges();
+      };
+      setup();
+      flushRun();
+      document.body.append(fixture.nativeElement);
+      circles('Marsh Warden HP', roster())[1].click();
+      circles('Marsh Warden Stress', roster())[0].click();
+      failNext();
+      expect(retryAll()).toBeNull();
+      failNext();
+      expect(retryAll().textContent.trim().replace(/\s+/g, ' ')).toBe('Try again 2 not saved');
+
+      const heldEnter = new KeyboardEvent('keydown', { key: 'Enter', repeat: true, cancelable: true });
+      retryAll().dispatchEvent(heldEnter);
+      expect(heldEnter.defaultPrevented).toBe(true);
+
+      retryAll().focus();
+      retryAll().click();
+      fixture.detectChanges();
+      expect(retryAll()).toBeNull();
+      expect(document.activeElement).toBe(fixture.nativeElement.querySelector('.run-view__header'));
+
+      answerSaves([{ hitPointsMarked: 2 }, { stressMarked: 1 }]);
+      fixture.detectChanges();
+      expect(fixture.nativeElement.querySelector('[role="alert"]')).toBeNull();
+      fixture.nativeElement.remove();
+    });
+
+    it('should not offer that button in a fight that has ended', () => {
+      const adversaries = [buildRunAdversary({ id: 1 }), buildRunAdversary({ id: 2, displayOrder: 1 })];
+      setup();
+      flushRun(buildRun({ adversaries }));
+      for (const id of [1, 2]) {
+        fixture.componentInstance.fight().typeNote(id, 'Flees at dawn');
+        fixture.componentInstance.fight().saveNote(id);
+        httpTesting.expectOne(`${runsBaseUrl}/5/adversaries/${id}`).flush('boom', { status: 500, statusText: 'Server Error' });
+      }
+      fixture.detectChanges();
+      expect(fixture.nativeElement.querySelector('.run-view__retry')).not.toBeNull();
+
+      flushAgain(buildRun({ adversaries, status: 'COMPLETED' }));
+
+      expect(fixture.componentInstance.shown.notSavedCount()).toBe(2);
+      expect(fixture.nativeElement.querySelector('.run-view__retry')).toBeNull();
     });
 
     it('should count tokens without a maximum, and take them away again', () => {
@@ -483,7 +533,7 @@ describe('EncounterRunView', () => {
         fear.set(value);
         return { isDropped: signal(false) };
       };
-      TestBed.configureTestingModule({ providers: [{ provide: FIGHT_FEAR, useValue: { fear, setFear } }] });
+      TestBed.configureTestingModule({ providers: [{ provide: FIGHT_FEAR, useValue: { fear, fearFailed: signal(false), setFear } }] });
       setup();
       signIn();
       flushRun(buildRun({ campaignId: 7, adversaries: [buildRunAdversary({ id: 1, spotlightsTaken: 1 })] }));

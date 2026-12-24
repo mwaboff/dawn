@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, linkedSignal, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 
 import { DiceRollerService } from '../../../../../../../core/services/dice-roller.service';
 import { AdvantageState, RollResult } from '../../../../../../models/dice-roller.model';
@@ -8,11 +8,6 @@ import { signed } from '../../../../../../utils/signed.utils';
 import { titleCase } from '../../../../../../utils/text.utils';
 import { RosterEntry } from '../../../../roster';
 import { ShownFight } from '../../../../shown-fight';
-
-interface ShownRoll {
-  readonly total: string;
-  readonly text: string;
-}
 
 /** The standard attack, with its rolls against a player character. The dice window keeps them too. */
 @Component({
@@ -43,27 +38,26 @@ export class RunAttack {
     const why = [isWeakened && 'Weakened', tierBefore !== undefined && `Changed from tier ${tierBefore}`].filter(Boolean).join('. ');
     return why && damageBefore ? `${why}, was ${spelledOutDamage(damageBefore)}` : why;
   });
-  /** The last attack roll of this GM turn was a natural 20, so that its damage is critical. */
-  readonly isCritical = linkedSignal<boolean, boolean>({
-    source: () => this.fight().actedCount() === 0,
-    computation: (isTurnOver, previous) => !isTurnOver && (previous?.value ?? false),
-  });
+  /** Of this GM turn, for the attack or its damage. */
+  readonly rolled = computed(() => this.fight().lastAttackRoll(this.entry()));
+  readonly isCritical = computed(() => this.rolled()?.isCritical ?? false);
   readonly damages = computed(() => damageRolls(this.entry().name, this.entry().numbers?.damage, this.isCritical()));
   readonly hasExtraDamage = computed(() => this.fight().run()?.adjustmentBonusDamage ?? false);
 
-  /** The last one here. */
-  readonly rolled = signal<ShownRoll | null>(null);
-
   onAttack(advantage?: AdvantageState): void {
     const result = this.dice.roll(attackRoll(this.entry().name, this.modifier() ?? 0, advantage));
-    this.isCritical.set(result.total - result.modifierTotal === 20);
-    this.rolled.set({ total: this.isCritical() ? `${result.total}, critical hit` : `${result.total} to hit`, text: diceOf(result) });
+    const isCritical = result.total - result.modifierTotal === 20;
+    this.fight().keepAttackRoll(this.entry(), { total: isCritical ? `${result.total}, critical hit` : `${result.total} to hit`, text: diceOf(result), isCritical });
   }
 
   onDamage({ request, notation, isHalved }: DamageRoll): void {
     const result = this.dice.roll(request);
     const total = isHalved ? Math.ceil(result.total / 2) : result.total;
-    this.rolled.set({ total: `${total} damage${this.hasExtraDamage() ? ', plus 1d4 or 2' : ''}`, text: `${notation}: ${diceOf(result)}${isHalved ? `, half of ${result.total}` : ''}` });
+    this.fight().keepAttackRoll(this.entry(), {
+      total: `${total} damage${this.hasExtraDamage() ? ', plus 1d4 or 2' : ''}`,
+      text: `${notation}: ${diceOf(result)}${isHalved ? `, half of ${result.total}` : ''}`,
+      isCritical: this.isCritical(),
+    });
   }
 }
 

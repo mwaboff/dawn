@@ -1,4 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { signal } from '@angular/core';
+import { HttpTestingController } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { DiceRollerService } from '../../../../../../../core/services/dice-roller.service';
@@ -6,6 +8,7 @@ import { AdversaryApiResponse } from '../../../../../../models/adversary-api.mod
 import { EncounterRunAdversaryResponse } from '../../../../../../models/encounter-run-api.model';
 import { buildRunAdversary, buildStatBlock } from '../../../../../../testing/build-fight';
 import { openFight } from '../../../../../../testing/open-fight';
+import { ShownFight } from '../../../../shown-fight';
 import { RunAttack } from './run-attack';
 
 describe('RunAttack', () => {
@@ -30,9 +33,13 @@ describe('RunAttack', () => {
     opened = openFight([buildRunAdversary({ adversary, ...row })], { adjustmentBonusDamage });
     const { shown } = opened;
     vi.spyOn(TestBed.inject(DiceRollerService) as unknown as { rollOne(sides: number): number }, 'rollOne').mockImplementation(() => faces.shift()!);
+    openBlock(shown);
+  }
+
+  function openBlock(shown: ShownFight, index = 0): void {
     fixture = TestBed.createComponent(RunAttack);
     fixture.componentRef.setInput('fight', shown);
-    fixture.componentRef.setInput('entry', shown.entries()[0]);
+    fixture.componentRef.setInput('entry', shown.entries()[index]);
     fixture.detectChanges();
   }
 
@@ -71,18 +78,66 @@ describe('RunAttack', () => {
     expect(labels()[3]).toBe('Roll damage');
   });
 
-  it('ends the critical damage with the GM turn', () => {
+  it('ends the critical damage with the GM turn, and brings it back with that', () => {
     show({}, { spotlightsTaken: 1 });
     roll(0, 20);
 
     opened.shown.endTurn();
     fixture.detectChanges();
     expect(labels()[3]).toBe('Roll damage');
+    expect(result()).toBe('');
 
     opened.shown.takeBackEnd();
     fixture.detectChanges();
-    expect(labels()[3]).toBe('Roll damage');
+    expect(labels()[3]).toBe('Roll critical damage');
+    expect(result()).toBe('22, critical hit rolled 20, +2');
     opened.answerSaves();
+  });
+
+  it('keeps a roll from after the end when that is taken back', () => {
+    show({}, { spotlightsTaken: 1 });
+    roll(0, 20);
+    opened.shown.endTurn();
+    fixture.detectChanges();
+    roll(0, 7);
+
+    opened.shown.takeBackEnd();
+    fixture.detectChanges();
+
+    expect([labels()[3], result()]).toEqual(['Roll damage', '9 to hit rolled 7, +2']);
+    opened.answerSaves();
+  });
+
+  it('forgets the roll when the fight turns out to be in another turn', () => {
+    show({}, { spotlightsTaken: 1 });
+    roll(0, 20);
+    const { fight } = opened;
+    const [row] = fight.run()!.adversaries;
+
+    fight.load();
+    TestBed.inject(HttpTestingController).expectOne(({ method }) => method === 'GET')
+      .flush({ ...fight.run()!, adversaries: [{ ...row, spotlightsTaken: 0 }] });
+    fixture.detectChanges();
+
+    expect([labels()[3], result()]).toEqual(['Roll damage', '']);
+  });
+
+  it('keeps the last roll and the critical damage of a row while the GM looks at something else', () => {
+    show();
+    const { fight } = opened;
+    fight.load();
+    TestBed.inject(HttpTestingController).expectOne(({ method }) => method === 'GET')
+      .flush({ ...fight.run()!, adversaries: [fight.run()!.adversaries[0], buildRunAdversary({ id: 2, displayOrder: 1, adversary: fight.run()!.adversaries[0].adversary })] });
+    roll(0, 20);
+
+    fixture.destroy();
+    openBlock(opened.shown, 1);
+    expect([labels()[3], result()]).toEqual(['Roll damage', '']);
+
+    fixture.destroy();
+    // Another fight or tab was open, and this one gets a view of its own.
+    openBlock(new ShownFight(signal(fight)));
+    expect([labels()[3], result()]).toEqual(['Roll critical damage', '22, critical hit rolled 20, +2']);
   });
 
   it.each([

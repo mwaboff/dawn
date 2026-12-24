@@ -30,7 +30,7 @@ describe('RunSpotlight', () => {
       return { isDropped: signal(false) };
     };
     const adversary = buildStatBlock({ features: [{ name: 'Relentless (2)' }] });
-    opened = openFight([buildRunAdversary({ adversary, ...row })], { campaignId: 7, ...overrides }, { fear: counter, setFear });
+    opened = openFight([buildRunAdversary({ adversary, ...row })], { campaignId: 7, ...overrides }, { fear: counter, fearFailed: signal(false), setFear });
     fixture = TestBed.createComponent(RunSpotlight);
     fixture.componentRef.setInput('fight', opened.shown);
     fixture.componentRef.setInput('entry', opened.shown.entries()[0]);

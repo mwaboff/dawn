@@ -1,6 +1,12 @@
 <div class="run-view" [class.is-phone]="screen.isPhone()">
-  <header #header class="run-view__header" tabindex="-1">
+  <header #header class="run-view__header" [class.can-retry]="canRetryAll()" [style.--kept-height.px]="keptHeight()" tabindex="-1">
     <ng-content />
+    <!-- In the free middle of a row that is always there, so that nothing moves when it appears. -->
+    @if (canRetryAll()) {
+      <button type="button" class="btn btn--secondary run-view__retry no-print" (keydown)="ignoreHeldEnter($event)" (click)="onRetryAll()">
+        Try again <span class="run-view__retry-count">{{ shown.notSavedCount() }} not saved</span>
+      </button>
+    }
     @if (run() && !shown.isReadonly()) {
       <app-run-turn [fight]="shown" />
     }

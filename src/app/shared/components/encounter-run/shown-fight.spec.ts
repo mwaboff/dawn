@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
@@ -310,6 +310,39 @@ describe('ShownFight', () => {
     expect(shown.notSaved(entry(1))).toEqual([]);
   });
 
+  it('counts everything that is not saved, and tries it again with one call', () => {
+    load([buildRunAdversary({ id: 1 }), buildRunAdversary({ id: 2, displayOrder: 1 })]);
+    shown.markCreatureHp(1, 1);
+    shown.markCreatureStress(1, 1);
+    shown.setCondition(entry(2), 'Hidden', true);
+    expect(shown.notSavedCount()).toBe(0);
+    http.expectOne(`${runUrl}/adversaries/1`).flush('no', { status: 500, statusText: 'Refused' });
+    http.expectOne(`${runUrl}/adversaries/1`).flush('no', { status: 500, statusText: 'Refused' });
+    http.expectOne(`${runUrl}/adversaries/2/conditions`).flush('no', { status: 500, statusText: 'Refused' });
+    expect(shown.notSavedCount()).toBe(3);
+
+    shown.retryAll();
+    expect(shown.notSavedCount()).toBe(0);
+    // What the server has: everything but the Stress.
+    const saved = { ...fight.run()!, adversaries: fight.run()!.adversaries.map(row => ({ ...row, stressMarked: 0 })) };
+    http.expectOne(`${runUrl}/adversaries/1`).flush(saved);
+    http.expectOne(`${runUrl}/adversaries/1`).flush('no', { status: 500, statusText: 'Refused' });
+    http.expectOne(`${runUrl}/adversaries/2/conditions`).flush(saved);
+
+    expect(shown.notSavedCount()).toBe(1);
+    expect(shown.notSaved(entry(1))).toEqual(['Stress']);
+  });
+
+  it('leaves the Fear of the campaign out of a fight without one', () => {
+    const setFear = vi.fn();
+    shown = new ShownFight(signal(fight), { fear: signal(3), fearFailed: signal(true), setFear });
+    load([buildRunAdversary()]);
+
+    expect(shown.notSavedCount()).toBe(0);
+    shown.retryAll();
+    expect(setFear).not.toHaveBeenCalled();
+  });
+
   describe('the GM turn', () => {
     const fear = signal(5);
     let isDropped = signal(false);
@@ -322,7 +355,7 @@ describe('ShownFight', () => {
 
     beforeEach(() => {
       fear.set(5);
-      shown = new ShownFight(signal(fight), { fear, setFear });
+      shown = new ShownFight(signal(fight), { fear, fearFailed: signal(false), setFear });
     });
 
     function loadInCampaign(adversaries: EncounterRunAdversaryResponse[]): void {
@@ -493,7 +526,7 @@ describe('ShownFight', () => {
       shown.spotlight(entry(2));
 
       expect(new ShownFight(signal(fight)).returnedCost(entry(2))).toBeUndefined();
-      shown = new ShownFight(signal(fight), { fear, setFear });
+      shown = new ShownFight(signal(fight), { fear, fearFailed: signal(false), setFear });
       expect(shown.returnedCost(entry(2))).toEqual({ resource: 'fear', amount: 1 });
       shown.takeBackSpotlight(entry(2));
 
