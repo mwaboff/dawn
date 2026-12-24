@@ -86,7 +86,7 @@ export class Encounters implements OnInit {
     this.fights.reload();
   }
 
-  /** An empty roster has no tier to name. */
+  /** An empty roster says so, also when the encounter has a tier. */
   getTierRangeLabel(encounter: EncounterResponse): string {
     if (encounter.adversaries.length === 0) return NO_ADVERSARIES;
     return tierRangeLabel(encounter);

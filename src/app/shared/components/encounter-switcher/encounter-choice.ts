@@ -29,7 +29,8 @@ export interface ChoiceGroup {
 
 /**
  * Every encounter once: in progress if it has a fight in progress, else ended if it has any fight,
- * else new. Groups without an encounter are left out. In a campaign, only its own encounters are new.
+ * else new. Groups without an encounter are left out. In a campaign, an encounter without a fight is listed only
+ * if it belongs to that campaign.
  *
  * @param runs newest first
  * @param shownRunId the fight on screen, which stands for its encounter if it has several like it

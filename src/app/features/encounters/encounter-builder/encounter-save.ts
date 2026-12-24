@@ -135,7 +135,7 @@ export class EncounterSave {
    * have typed more meanwhile.
    */
   send(): Observable<EncounterResponse | null> {
-    // Before `saving` and `last` are set: the question waits for them.
+    // Before `saving` and `lastSave` are set: the check waits for them.
     const check$ = this.pendingCheck ?? this.check();
     this.saving.set(true);
     this.failure.set(null);

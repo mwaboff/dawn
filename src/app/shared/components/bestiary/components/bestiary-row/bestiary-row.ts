@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, input, output } from '@an
 
 import { AdversaryCard } from '../../../adversary-card/adversary-card';
 import { ignoreHeldEnter } from '../../../../utils/double-click.utils';
+import { signed } from '../../../../utils/signed.utils';
 import { titleCase } from '../../../../utils/text.utils';
 import { AddProgress, BestiaryMatch, PointsLeftWith } from '../../bestiary.model';
 import { pointsLabel } from '../../bestiary.utils';
@@ -45,7 +46,7 @@ export class BestiaryRow {
   });
   readonly attack = computed(() => {
     const { attackModifier, attackRange, damage } = this.adversary();
-    const modifier = attackModifier == null ? '' : attackModifier < 0 ? `${attackModifier}` : `+${attackModifier}`;
+    const modifier = attackModifier == null ? '' : signed(attackModifier);
     return [`${modifier} ${titleCase(attackRange)}`.trim(), damage?.notation].filter(Boolean).join(', ') || '–';
   });
   readonly addLabel = computed(() => {

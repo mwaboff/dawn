@@ -162,7 +162,7 @@ describe('Bestiary', () => {
       for (const fact of ['Skulk, tier 1, 2 points', 'Difficulty 12', 'HP 4', 'Stress 3', 'Thresholds 5 / 9', '+2 Melee, 1d6+2 phy']) {
         expect(text).toContain(fact);
       }
-      expect(row('Wolf Lord').textContent).toContain('-1 Far');
+      expect(row('Wolf Lord').textContent).toContain('−1 Far');
     });
 
     it('offers Minions as a group, defeated by any hit', () => {
