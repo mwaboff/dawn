@@ -6,7 +6,7 @@ export const GM_MOVES_PANELS: readonly GmPanelDef[] = [
     title: 'Spotlighting Adversaries',
     category: 'Combat',
     defaultOrder: 120,
-    keywords: ['turn', 'initiative', 'action tracker', 'spend fear', 'monster turn'],
+    keywords: ['turn', 'initiative', 'action tracker', 'spend fear', 'monster turn', 'sprint'],
     body: {
       blocks: [
         {
@@ -65,7 +65,19 @@ export const GM_MOVES_PANELS: readonly GmPanelDef[] = [
     title: 'Example GM Moves',
     category: 'GM Moves',
     defaultOrder: 210,
-    keywords: ['soft move', 'hard move', 'consequence', 'complication', 'inspiration'],
+    keywords: [
+      'soft move',
+      'hard move',
+      'consequence',
+      'complication',
+      'inspiration',
+      'split',
+      'capture',
+      'collateral',
+      'reveal',
+      'threat',
+      'off-screen',
+    ],
     body: {
       blocks: [
         {

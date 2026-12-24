@@ -113,7 +113,7 @@ export const COMBAT_PANELS: readonly GmPanelDef[] = [
             {
               key: 'Group Action Roll',
               value:
-                'Pick one PC to lead. Everyone else taking part makes a reaction roll first. The leader then makes the action roll, with +1 for each of those that succeeded and −1 for each that failed.',
+                'Nominate one PC to lead. Everyone else taking part makes a reaction roll first. The leader then makes the action roll, with +1 for each of those that succeeded and −1 for each that failed.',
             },
             {
               key: 'Tag Team Roll',

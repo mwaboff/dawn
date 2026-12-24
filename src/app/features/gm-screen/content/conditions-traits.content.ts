@@ -6,7 +6,7 @@ export const CONDITIONS_TRAITS_PANELS: readonly GmPanelDef[] = [
     title: 'Conditions',
     category: 'Conditions & Resources',
     defaultOrder: 60,
-    keywords: ['hidden', 'restrained', 'vulnerable', 'temporary', 'clear a condition', 'stealth'],
+    keywords: ['hidden', 'restrained', 'vulnerable', 'temporary', 'clear a condition', 'stealth', 'out of sight'],
     body: {
       blocks: [
         {
