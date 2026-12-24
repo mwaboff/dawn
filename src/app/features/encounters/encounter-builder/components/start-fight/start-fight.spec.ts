@@ -39,6 +39,8 @@ describe('StartFight', () => {
     const encounters = TestBed.inject(EncounterService);
     const create = vi.spyOn(encounters, 'createEncounter').mockReturnValue(of(response()));
     const update = vi.spyOn(encounters, 'updateEncounter').mockReturnValue(of(response()));
+    // What the server holds, asked for before each save.
+    vi.spyOn(encounters, 'getEncounter').mockReturnValue(of(response(saved)));
     const getRuns = vi.spyOn(TestBed.inject(EncounterRunService), 'getRuns').mockReturnValue(of(runs.map(run => ({ adversaries: [], ...run })) as EncounterRunResponse[]));
     const open = vi.spyOn(TestBed.inject(FightLauncher), 'open').mockImplementation(() => undefined);
     const start = vi.spyOn(TestBed.inject(FightLauncher), 'start').mockReturnValue(new Subject<EncounterRunResponse>());
@@ -294,6 +296,21 @@ describe('StartFight', () => {
     expect(update).not.toHaveBeenCalled();
     expect(start).not.toHaveBeenCalled();
     expect(problem()).toBe(message);
+  });
+
+  it('starts nothing while the choice is open, also with nothing left unsaved', async () => {
+    const entry = { id: 1, adversaryId: guard.id, adversary: guard, displayOrder: 0 } as EncounterResponse['adversaries'][number];
+    const { start } = await show({ saved: { adversaries: [entry] } });
+    vi.spyOn(TestBed.inject(EncounterService), 'getEncounter').mockReturnValue(of(response({ name: 'Ambush at the ford' })));
+    draft.changePartySize(1);
+    saves.check();
+    draft.changePartySize(-1);
+    await update$();
+
+    await press();
+
+    expect(start).not.toHaveBeenCalled();
+    expect(problem()).toBe('Choose a version at the top before the fight.');
   });
 
   it('waits for the question to the server before it starts the fight', async () => {

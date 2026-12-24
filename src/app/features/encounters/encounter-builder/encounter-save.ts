@@ -6,6 +6,7 @@ import { EncounterResponse } from '../../../shared/models/encounter-api.model';
 import { EncounterService } from '../../../shared/services/encounter.service';
 import { ANSWER_TIMEOUT_MS } from '../../../shared/utils/save-queue';
 import { EncounterDraft } from './encounter-draft';
+import { BUILDER_EXPAND } from './encounter-builder.mapper';
 import { SentDraft } from './sent-draft';
 
 /** 'none' is a new encounter nobody has touched: there is nothing saved and nothing to lose. */
@@ -27,8 +28,8 @@ const FAILED_CAMPAIGN = "Couldn't save: you don't run that campaign any more. Ch
 /** A new encounter may be there all the same, and saving once more would make a second one. */
 const UNCONFIRMED = "Couldn't reach the server, so it isn't known whether the encounter was saved. It may be there already.";
 
-const CHANGED_ELSEWHERE = 'This encounter was changed in another tab. Load that version and your changes here are lost, or keep this one and Save replaces it.';
-const DELETED = "This encounter was deleted in another tab, so it can't be saved.";
+const CHANGED_ELSEWHERE = 'A newer version was saved elsewhere. Load it and lose your changes here, or keep yours and replace it when you save.';
+const DELETED = "This encounter was deleted elsewhere, so it can't be saved.";
 
 /** Sends the builder's draft to the server, and says how that stands. */
 export class EncounterSave {
@@ -47,7 +48,7 @@ export class EncounterSave {
   readonly elsewhere = signal<{ newer: EncounterResponse | null } | null>(null);
   readonly elsewhereMessage = computed(() => this.elsewhere()?.newer ? CHANGED_ELSEWHERE : DELETED);
   /** The question to the server that is on its way. */
-  private asking: Observable<boolean> | null = null;
+  private asking: Observable<EncounterResponse | null> | null = null;
   private unanswered: SentDraft[] = [];
 
   readonly status = computed<SaveStatus>(() => {
@@ -60,7 +61,12 @@ export class EncounterSave {
   /** The last save got no answer, and may have made the encounter. */
   readonly isUnconfirmed = computed(() => this.failure()?.message === UNCONFIRMED);
 
-  constructor(private readonly draft: EncounterDraft, private readonly encounterService: EncounterService) {}
+  /** `afterLoad` runs when a version from the server has been put into the form. */
+  constructor(
+    private readonly draft: EncounterDraft,
+    private readonly encounterService: EncounterService,
+    private readonly afterLoad: () => void = () => undefined,
+  ) {}
 
   /** Waits for the save and the question that are on their way, if any. */
   settled(): Observable<unknown> {
@@ -77,25 +83,29 @@ export class EncounterSave {
 
   /**
    * Asks the server whether the encounter is still what this screen knows, after any save on its way.
-   * Gives true when a newer version was loaded into the form. Without an answer, nothing changes.
+   * Gives the newer version if it was loaded into the form. Without an answer, nothing changes.
    */
-  check(): Observable<boolean> {
+  check(): Observable<EncounterResponse | null> {
     const id = this.encounterId();
-    if (id === null || this.asking) return of(false);
+    if (id === null || this.asking) return of(null);
 
-    const answer = new ReplaySubject<boolean>(1);
+    const answer = new ReplaySubject<EncounterResponse | null>(1);
     const saved$ = this.saveOnItsWay();
     this.asking = answer;
     saved$.pipe(
-      switchMap(() => this.encounterService.getEncounter(id, 'environment,adversaryDetails').pipe(timeout(ANSWER_TIMEOUT_MS))),
+      switchMap(() => this.encounterService.getEncounter(id, BUILDER_EXPAND).pipe(timeout(ANSWER_TIMEOUT_MS))),
       map(response => {
         const found = this.draft.catchUp(response, this.unanswered);
         this.elsewhere.set(found === 'changed' ? { newer: response } : null);
-        return found === 'loaded';
+        // What was sent before has no say over a version that came after it.
+        if (found === 'loaded' || found === 'recognised') this.unanswered = [];
+        if (found !== 'loaded') return null;
+        this.afterLoad();
+        return response;
       }),
       catchError((error: unknown) => {
         if (error instanceof HttpErrorResponse && error.status === 404) this.elsewhere.set({ newer: null });
-        return of(false);
+        return of(null);
       }),
       finalize(() => (this.asking = null)),
     ).subscribe(answer);
@@ -108,29 +118,38 @@ export class EncounterSave {
     if (!newer) return;
     if (version === 'newer') this.draft.load(newer);
     else this.draft.saveOver(newer);
+    this.unanswered = [];
     this.failure.set(null);
     this.elsewhere.set(null);
+    if (version === 'newer') this.afterLoad();
   }
 
   /**
-   * Sends at once, or once the server has said that nothing changed elsewhere. Gives null when it failed or
-   * was held back. The response is not copied back into the form: the GM may have typed more since sending.
+   * Asks the server first, as this page may have stayed in front while the encounter was saved elsewhere,
+   * and then sends the form as it was at the call. Gives null when it failed or was held back, and the newer
+   * version when that was loaded instead. The answer to a save is not copied back into the form: the GM may
+   * have typed more meanwhile.
    */
   send(): Observable<EncounterResponse | null> {
+    // Before `saving` and `last` are set: the question waits for them.
+    const asked$ = this.asking ?? this.check();
     this.saving.set(true);
     this.failure.set(null);
 
+    const sent = this.draft.toSend();
     const done = new ReplaySubject<EncounterResponse | null>(1);
     this.last = done;
-    this.asked().pipe(
-      switchMap(() => this.elsewhere() ? of(null) : this.post()),
+    asked$.pipe(
+      switchMap(newer => {
+        if (newer) return of(newer);
+        return this.elsewhere() ? of(null) : this.post(sent);
+      }),
       tap(() => this.saving.set(false)),
     ).subscribe(done);
     return done;
   }
 
-  private post(): Observable<EncounterResponse | null> {
-    const sent = this.draft.toSend();
+  private post(sent: SentDraft): Observable<EncounterResponse | null> {
     const { payload, clearsCampaign } = sent;
     const id = this.encounterId();
     const request$ = id === null

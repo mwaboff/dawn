@@ -31,8 +31,8 @@
     @if (saves.elsewhere(); as elsewhere) {
       <app-save-problem class="builder__problem" [message]="saves.elsewhereMessage()">
         @if (elsewhere.newer) {
-          <button type="button" class="btn btn--secondary btn--sm" (click)="chooseVersion('newer')">Load that version</button>
-          <button type="button" class="btn btn--secondary btn--sm" (click)="chooseVersion('this')">Keep this one</button>
+          <button type="button" class="btn btn--secondary btn--sm" (click)="chooseVersion('newer')">Load newer version</button>
+          <button type="button" class="btn btn--secondary btn--sm" (click)="chooseVersion('this')">Keep mine</button>
         }
       </app-save-problem>
     } @else if (saveStatus() === 'failed') {

@@ -22,6 +22,7 @@ import { EnvironmentList } from './components/environment-list/environment-list'
 import { FightPanel } from './components/fight-panel/fight-panel';
 import { Pane, PaneSwitch } from './components/pane-switch/pane-switch';
 import { StartFight } from './components/start-fight/start-fight';
+import { BUILDER_EXPAND } from './encounter-builder.mapper';
 import { EncounterCampaigns } from './encounter-campaigns.service';
 import { EncounterDraft } from './encounter-draft';
 import { EncounterSave } from './encounter-save';
@@ -67,7 +68,7 @@ export class EncounterBuilder implements ChangeKeeper, OnInit {
   readonly maxNameLength = MAX_NAME_LENGTH;
 
   readonly draft = new EncounterDraft();
-  readonly saves = new EncounterSave(this.draft, this.encounterService);
+  readonly saves = new EncounterSave(this.draft, this.encounterService, () => this.meetLoadedParty());
   readonly encounterId = this.saves.encounterId;
   readonly saving = this.saves.saving;
   readonly saveStatus = this.saves.status;
@@ -99,7 +100,7 @@ export class EncounterBuilder implements ChangeKeeper, OnInit {
       if (this.pane() === 'fight') onCleanup(escapeStack.add(() => this.closeFight(), () => this.budgetBar()?.nativeElement.offsetParent !== null));
     });
     inject(UnsavedChanges).watch(this);
-    // The encounter may have been changed in another tab meanwhile.
+    // The encounter may have been saved elsewhere meanwhile.
     onPageReturn(() => this.checkForNewer());
   }
 
@@ -129,7 +130,7 @@ export class EncounterBuilder implements ChangeKeeper, OnInit {
     this.loading.set(true);
     this.loadError.set(false);
     this.encounterService
-      .getEncounter(this.encounterId()!, 'environment,adversaryDetails')
+      .getEncounter(this.encounterId()!, BUILDER_EXPAND)
       .pipe(catchError(() => { this.loadError.set(true); return of(null); }))
       .subscribe(response => {
         this.loading.set(false);
@@ -140,17 +141,18 @@ export class EncounterBuilder implements ChangeKeeper, OnInit {
   }
 
   private checkForNewer(): void {
-    if (this.loading() || this.loadError()) return;
-    this.saves.check().pipe(takeUntilDestroyed(this.destroyRef)).subscribe(isLoaded => {
-      if (isLoaded) this.loadCampaigns();
-    });
+    if (!this.loading() && !this.loadError()) this.saves.check();
+  }
+
+  private meetLoadedParty(): void {
+    // A save that was on its way can end after the GM has left.
+    if (!this.destroyRef.destroyed) this.loadCampaigns();
   }
 
   chooseVersion(version: 'newer' | 'this'): void {
     // The button that was pressed goes away with the message.
     this.saveButton()?.nativeElement.focus();
     this.saves.choose(version);
-    if (version === 'newer') this.loadCampaigns();
   }
 
   onPicked(pick: BestiaryPick): void {

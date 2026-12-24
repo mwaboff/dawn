@@ -7,6 +7,9 @@ import { DEFAULT_PARTY_SIZE } from '../../../shared/utils/party.utils';
 import { inFight } from './fight-roster.utils';
 import { FightCopy } from './fight.model';
 
+/** What the builder asks to have filled in when it reads an encounter. */
+export const BUILDER_EXPAND = 'environment,adversaryDetails';
+
 export function toChosenAdjustments(response: EncounterResponse): ChosenAdjustments {
   return {
     easier: response.adjustmentEasier,

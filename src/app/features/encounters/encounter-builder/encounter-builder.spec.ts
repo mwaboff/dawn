@@ -63,6 +63,8 @@ function setup(id: string | null, query: Record<string, string> = {}, campaigns:
   vi.spyOn(TestBed.inject(EncounterRunService), 'getRuns').mockReturnValue(of([]));
   vi.spyOn(TestBed.inject(AdversaryService), 'getAllAdversaries').mockReturnValue(of([]));
   vi.spyOn(TestBed.inject(EnvironmentService), 'getAllEnvironments').mockReturnValue(of([]));
+  // A saved encounter is asked for before each save. Without an answer, the save goes out all the same.
+  vi.spyOn(TestBed.inject(EncounterService), 'getEncounter').mockReturnValue(throwError(() => new Error('no answer')));
   const fixture = TestBed.createComponent(EncounterBuilder);
   return {
     fixture,
@@ -610,8 +612,8 @@ describe('EncounterBuilder', () => {
     });
 
     it.each([
-      ['Load that version', 'Changed elsewhere', 'Saved'],
-      ['Keep this one', 'Mine', 'Unsaved changes'],
+      ['Load newer version', 'Changed elsewhere', 'Saved'],
+      ['Keep mine', 'Mine', 'Unsaved changes'],
     ])('says so when something is unsaved, until the GM presses "%s"', (button, name, status) => {
       const context = setupLoaded();
       typeInto(context.fixture, '.builder__name-input', 'Mine');
@@ -621,12 +623,42 @@ describe('EncounterBuilder', () => {
       comeBack(context.fixture);
       context.component.onSave();
 
-      expect(context.fixture.nativeElement.querySelector('[role="alert"]').textContent).toContain('changed in another tab');
+      expect(context.fixture.nativeElement.querySelector('[role="alert"]').textContent).toContain('A newer version was saved elsewhere.');
       expect([update.mock.calls.length, context.component.draft.name()]).toEqual([0, 'Mine']);
       press(context.fixture, button);
 
       expect(context.fixture.nativeElement.querySelector('[role="alert"]')).toBeNull();
       expect([context.component.draft.name(), statusText(context.fixture)]).toEqual([name, status]);
+    });
+
+    it('gives a newer version loaded this way the party of its campaign', () => {
+      TestBed.overrideProvider(AuthService, { useValue: { user: () => ({ id: 1 }) } });
+      const context = setup('7', {}, [{ id: 3, name: 'Lanterns', gameMasterIds: [1], playerCharacters: [{ level: 5 }] }]);
+      vi.spyOn(context.encounterService, 'getEncounter')
+        .mockReturnValueOnce(of(buildEncounterResponse({ id: 7 })))
+        .mockReturnValue(of(buildEncounterResponse({ id: 7, campaignId: 3 })));
+      context.fixture.detectChanges();
+
+      comeBack(context.fixture);
+
+      expect([context.component.draft.campaignId(), context.component.draft.tier()]).toEqual([3, 3]);
+    });
+
+    it('shows "saving" from the press on, and sends once however often Save is pressed', () => {
+      const context = setupLoaded();
+      typeInto(context.fixture, '.builder__name-input', 'Mine');
+      const answer = new Subject<EncounterResponse>();
+      vi.mocked(context.encounterService.getEncounter).mockReturnValue(answer);
+      const update = vi.spyOn(context.encounterService, 'updateEncounter').mockReturnValue(of(buildEncounterResponse({ id: 7 })));
+
+      context.component.onSave();
+      context.component.onSave();
+      context.fixture.detectChanges();
+      expect(context.fixture.nativeElement.querySelector('app-saving-spinner')).not.toBeNull();
+      answer.next(buildEncounterResponse({ id: 7 }));
+      answer.complete();
+
+      expect(update).toHaveBeenCalledTimes(1);
     });
 
     it('asks nothing for an encounter that was never saved', () => {

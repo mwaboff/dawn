@@ -366,7 +366,7 @@ describe('EncounterDraft', () => {
       const draft = loaded();
       draft.changePartySize(1);
 
-      expect(draft.catchUp(newer({ partySize: 5 }), [])).toBe('same');
+      expect(draft.catchUp(newer({ partySize: 5 }), [])).toBe('recognised');
       expect(draft.hasUnsavedChanges()).toBe(false);
     });
 
@@ -376,8 +376,16 @@ describe('EncounterDraft', () => {
       const sent = draft.toSend();
       draft.changePartySize(1);
 
-      expect(draft.catchUp(newer({ partySize: 5 }), [sent])).toBe('same');
+      expect(draft.catchUp(newer({ partySize: 5 }), [sent])).toBe('recognised');
       expect([draft.partySize(), draft.hasUnsavedChanges()]).toEqual([6, true]);
+    });
+
+    it('counts the screen as unsaved when the GM keeps it, also if it is as it was last saved', () => {
+      const draft = loaded();
+
+      draft.saveOver(newer({ name: 'Ambush at the ford' }));
+
+      expect(draft.hasUnsavedChanges()).toBe(true);
     });
 
     it('sends everything that differs from it when the GM keeps this version', () => {

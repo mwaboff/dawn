@@ -208,15 +208,17 @@ export class EncounterDraft {
 
   /**
    * Takes in what the server holds now, where that loses nothing that is on screen. `sent` is what was
-   * saved without an answer: it may have arrived. 'changed' means someone else's work and unsaved work here.
+   * saved without an answer: it may have arrived. 'recognised' is this screen's own work, 'changed' is
+   * other work while there is unsaved work here.
    */
-  catchUp(response: EncounterResponse, sent: readonly SentDraft[]): 'same' | 'loaded' | 'changed' {
+  catchUp(response: EncounterResponse, sent: readonly SentDraft[]): 'same' | 'recognised' | 'loaded' | 'changed' {
     const held = heldText(response);
     const own = held === this.text() ? this.toSend() : sent.find(save => save.text === held);
     if (held === this.saved().held) {
       this.saved.update(saved => ({ ...saved, editedAt: response.lastModifiedAt }));
     } else if (own) {
       this.markSaved(own, response);
+      return 'recognised';
     } else if (this.hasUnsavedChanges()) {
       return 'changed';
     } else {
