@@ -1,0 +1,135 @@
+import { Component, signal } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { InteractivityChecker } from '@angular/cdk/a11y';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { Popover } from './popover';
+
+@Component({
+  imports: [Popover],
+  template: `
+    <button id="opener" #opener (click)="open.set(!open())">Open</button>
+    <input id="elsewhere" />
+    @if (open()) {
+      <app-popover title="Third Toll" [origin]="opener" [closeOnOutsideClick]="closeOnOutsideClick()" (closed)="open.set(false)">
+        @if (withControls()) {
+          <button id="first">Tick</button>
+        }
+      </app-popover>
+    }
+  `,
+})
+class Host {
+  readonly open = signal(false);
+  readonly closeOnOutsideClick = signal(true);
+  readonly withControls = signal(true);
+}
+
+describe('Popover', () => {
+  let fixture: ComponentFixture<Host>;
+  let host: Host;
+
+  const element = (id: string) => document.getElementById(id) as HTMLElement;
+  const panel = () => document.querySelector<HTMLElement>('.popover');
+
+  async function open(): Promise<void> {
+    element('opener').focus();
+    element('opener').click();
+    await fixture.whenStable();
+  }
+
+  async function clickOn(target: HTMLElement): Promise<void> {
+    target.click();
+    await fixture.whenStable();
+  }
+
+  beforeEach(async () => {
+    fixture = TestBed.createComponent(Host);
+    host = fixture.componentInstance;
+    document.body.appendChild(fixture.nativeElement);
+    fixture.autoDetectChanges();
+    await fixture.whenStable();
+  });
+
+  afterEach(() => {
+    fixture.destroy();
+    fixture.nativeElement.remove();
+  });
+
+  it('is a dialog with its title as its name', async () => {
+    await open();
+
+    const labelledBy = panel()?.getAttribute('aria-labelledby') ?? '';
+    expect(panel()?.getAttribute('role')).toBe('dialog');
+    expect(document.getElementById(labelledBy)?.textContent).toBe('Third Toll');
+  });
+
+  it('moves the focus to its first control', async () => {
+    // Without a layout, nothing here has a size and so nothing counts as visible.
+    vi.spyOn(TestBed.inject(InteractivityChecker), 'isVisible').mockReturnValue(true);
+
+    await open();
+
+    expect(document.activeElement?.id).toBe('first');
+  });
+
+  it('takes the focus itself when there is nothing to use in it', async () => {
+    host.withControls.set(false);
+    await open();
+
+    expect(document.activeElement).toBe(panel());
+  });
+
+  it('closes with Escape and gives the focus back', async () => {
+    await open();
+
+    element('first').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    await fixture.whenStable();
+
+    expect(panel()).toBeNull();
+    expect(document.activeElement?.id).toBe('opener');
+  });
+
+  it('closes with its Close button', async () => {
+    await open();
+
+    await clickOn(document.querySelector<HTMLElement>('.popover__close')!);
+
+    expect(panel()).toBeNull();
+  });
+
+  it('closes on a click elsewhere and leaves the focus where the user put it', async () => {
+    await open();
+
+    element('elsewhere').focus();
+    await clickOn(element('elsewhere'));
+
+    expect(panel()).toBeNull();
+    expect(document.activeElement?.id).toBe('elsewhere');
+  });
+
+  it('stays open on a click elsewhere when the host says so', async () => {
+    host.closeOnOutsideClick.set(false);
+    await open();
+
+    await clickOn(element('elsewhere'));
+
+    expect(panel()).not.toBeNull();
+  });
+
+  it('is closed, not opened again, by a second click on its button', async () => {
+    await open();
+
+    await clickOn(element('opener'));
+
+    expect(panel()).toBeNull();
+  });
+
+  it('is gone together with its host', async () => {
+    await open();
+
+    fixture.destroy();
+
+    expect(panel()).toBeNull();
+  });
+});
