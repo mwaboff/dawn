@@ -78,6 +78,14 @@ describe('UnsavedChanges', () => {
       expect(saveTyped).toHaveBeenCalledTimes(1);
     });
 
+    it('also saves an edit that comes back when a save is refused', async () => {
+      const saveTyped = vi.fn();
+      open('Hazel (HP)', { saveTyped }).page.isOnItsWay = true;
+      await saveAll();
+      await wait(50);
+      expect(saveTyped).toHaveBeenCalledTimes(2);
+    });
+
     it('ends after five seconds without an answer, and lasts longer while answers arrive', async () => {
       open('Fear 5').page.isOnItsWay = true;
       post('/one');

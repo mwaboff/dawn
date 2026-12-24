@@ -96,13 +96,15 @@ export class UnsavedChanges {
     this.hasUnnamedFailed = false;
     let answers = this.answers;
     let quietSince = Date.now();
-    this.current().forEach(keeper => keeper.saveTyped?.());
+    this.saveTyped();
     while (this.isSaving() && Date.now() - quietSince < PATIENCE_MS) {
       await new Promise(resolve => setTimeout(resolve, CHECK_EVERY_MS));
       if (answers !== this.answers) {
         answers = this.answers;
         quietSince = Date.now();
       }
+      // A refused save can leave an edit behind that waits for a pause again.
+      this.saveTyped();
     }
   }
 
@@ -128,6 +130,10 @@ export class UnsavedChanges {
   /** Emits once a condition holds. That can be at once. */
   when(isTrue: () => boolean): Observable<void> {
     return interval(CHECK_EVERY_MS).pipe(startWith(0), filter(isTrue), first(), map(() => undefined));
+  }
+
+  private saveTyped(): void {
+    this.current().forEach(keeper => keeper.saveTyped?.());
   }
 
   /** Without what another user left, and without a page that a later one for the same thing has replaced. */
