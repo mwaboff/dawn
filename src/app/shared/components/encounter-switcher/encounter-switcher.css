@@ -52,7 +52,7 @@
 .switcher__list { max-width: 820px; }
 
 /* The width of the fight, as in the fight view. */
-@container run-view (max-width: 420px) {
+@container run-view (max-width: 500px) {
   .switcher__name {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;

@@ -32,6 +32,7 @@ import { EncounterChoices } from './encounter-choices.service';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [EncounterList, EncounterRunView, Popover],
   providers: [EncounterChoices],
+  host: { '(document:focusin)': 'onFocusMoved($event)' },
 })
 export class EncounterSwitcher implements HoldsChanges {
   private readonly choices = inject(EncounterChoices);
@@ -101,6 +102,14 @@ export class EncounterSwitcher implements HoldsChanges {
   /** An answer that is still coming has to find the list, or a failure would go unseen. */
   closeList(): void {
     if (this.choices.busyId() === null && !this.isAsking()) this.isListOpen.set(false);
+  }
+
+  /** With a key, the GM can go from the list to something it covers, such as the rules beside the fight. */
+  protected onFocusMoved({ target }: FocusEvent): void {
+    if (!this.isListOpen() || !(target instanceof Element)) return;
+    // A click on the name closes the list itself.
+    const isOnName = this.nameButton()?.nativeElement.contains(target);
+    if (!isOnName && !target.closest('[role="dialog"]')) this.closeList();
   }
 
   async onPicked({ choice, action }: PickedChoice): Promise<void> {

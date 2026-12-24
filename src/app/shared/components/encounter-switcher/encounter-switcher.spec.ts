@@ -150,6 +150,22 @@ describe('EncounterSwitcher', () => {
       expect(row('Mill cellar').textContent).toContain('On screen');
     });
 
+    it('closes when the GM goes to something else with a key, and leaves the focus there', async () => {
+      await setUp();
+      await openList();
+      nameButton().focus();
+      expect(isListOpen()).toBe(true);
+      document.querySelector<HTMLElement>('.popover__close')!.focus();
+      expect(isListOpen()).toBe(true);
+
+      const search = document.createElement('input');
+      page().append(search);
+      search.focus();
+      await settle();
+      expect(isListOpen()).toBe(false);
+      expect(document.activeElement).toBe(search);
+    });
+
     it('says what helps to choose', async () => {
       await setUp();
       await openList();
