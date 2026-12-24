@@ -1,0 +1,38 @@
+:host {
+  /* The bar on top of it, on a small screen. */
+  --stage-top: calc(var(--fight-top, 0px) + 57px);
+  display: block;
+  min-width: 0;
+  min-height: 0;
+  border: 1px solid var(--run-rule);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--color-bg-darker) 60%, transparent);
+  /* A host that scrolls as a page keeps the bar in view, so this must not scroll as well. */
+  overflow-y: var(--fight-overflow, auto);
+  scroll-margin-top: var(--fight-top, 0px);
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-accent-a30) transparent;
+}
+
+/* Only for a screen that shows either the roster or the stat block. */
+.stage__steps {
+  position: sticky;
+  top: var(--fight-top, 0px);
+  z-index: 2;
+  display: flex;
+  gap: 6px;
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--run-rule);
+  background: var(--color-bg-darker);
+}
+.stage__step { min-height: 44px; }
+.stage__steps > :first-child { margin-right: auto; }
+.stage__steps > [aria-disabled='true'] { opacity: .45; cursor: not-allowed; }
+@media (min-width: 1100px) {
+  :host { --stage-top: 0px; }
+  .stage__steps { display: none; }
+}
+@container run-view (min-width: 720px) {
+  :host { --stage-top: 0px; overflow-y: auto; }
+  .stage__steps { display: none; }
+}

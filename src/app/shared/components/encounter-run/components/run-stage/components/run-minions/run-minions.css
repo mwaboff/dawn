@@ -1,0 +1,15 @@
+:host { display: block; }
+
+.minions { --row-gap: 0; margin: 10px 0 0; padding: 0; list-style: none; }
+
+.minion { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; }
+.minion__number { min-width: 1.5em; font-weight: 600; font-variant-numeric: lining-nums tabular-nums; }
+.minion__label { font-size: .8125rem; color: var(--color-parchment-a70); }
+.minion.is-defeated .minion__number { text-decoration: line-through; color: var(--color-parchment-a65); }
+
+.minion__hp { --mark-size: 22px; --mark-gap: 22px; --mark-line-gap: 22px; padding: 11px; }
+.minion__stress { --mark-size: 18px; --mark-gap: 26px; --mark-line-gap: 26px; padding: 13px; }
+@media (min-width: 1100px) and (pointer: fine) {
+  .minion__hp { --mark-size: 15px; --mark-gap: 9px; --mark-line-gap: 11px; padding: 5.5px 4.5px; }
+  .minion__stress { --mark-size: 13px; --mark-gap: 11px; --mark-line-gap: 13px; padding: 6.5px 5.5px; }
+}

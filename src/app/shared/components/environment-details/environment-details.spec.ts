@@ -1,85 +1,27 @@
-import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { Component, signal } from '@angular/core';
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, expect, it } from 'vitest';
+import { TestBed } from '@angular/core/testing';
 
-import { EnvironmentDetails } from './environment-details';
 import { CardData } from '../daggerheart-card/daggerheart-card.model';
+import { EnvironmentDetails } from './environment-details';
 
-function buildCard(overrides: Partial<CardData> = {}): CardData {
-  return {
-    id: 7,
-    name: 'Sundered Ruins',
-    description: 'A crumbling stone ruin.',
-    cardType: 'environment',
-    subtitle: 'Exploration',
-    subtitleSecondary: 'Tier 1',
-    ...overrides,
-  };
-}
-
-@Component({
-  imports: [EnvironmentDetails],
-  template: `
-    <app-environment-details [card]="card()" [impulses]="impulses()" [potentialAdversaries]="potentialAdversaries()" />
-  `,
-})
-class TestHost {
-  card = signal<CardData>(buildCard());
-  impulses = signal<string | undefined>(undefined);
-  potentialAdversaries = signal<string | undefined>(undefined);
+function linesFor(overrides: Partial<CardData> = {}): string[] {
+  const fixture = TestBed.createComponent(EnvironmentDetails);
+  fixture.componentRef.setInput('card', { id: 7, name: 'Sunken Mill', description: 'A mill below the waterline.', cardType: 'environment', ...overrides });
+  fixture.detectChanges();
+  return [...fixture.nativeElement.querySelectorAll('p')].map(line => line.textContent.trim());
 }
 
 describe('EnvironmentDetails', () => {
-  let fixture: ComponentFixture<TestHost>;
-  let host: TestHost;
-
-  beforeEach(async () => {
-    await TestBed.configureTestingModule({ imports: [TestHost] }).compileComponents();
-    fixture = TestBed.createComponent(TestHost);
-    host = fixture.componentInstance;
-    fixture.detectChanges();
+  it('shows only the description when that is all there is', () => {
+    expect(linesFor()).toEqual(['A mill below the waterline.']);
   });
 
-  it('should not render type/tier here -- they moved inline onto the row itself', () => {
-    expect(fixture.nativeElement.querySelector('.run-detail__meta')).toBeFalsy();
-  });
-
-  it('should render the description', () => {
-    expect(fixture.nativeElement.querySelector('.run-detail__description').textContent.trim()).toBe(
-      'A crumbling stone ruin.',
-    );
-  });
-
-  it('should render Impulses when set', () => {
-    host.impulses.set('Trap the party, collapse the ceiling');
-    fixture.detectChanges();
-
-    expect(fixture.nativeElement.textContent).toContain('Impulses');
-    expect(fixture.nativeElement.textContent).toContain('Trap the party');
-  });
-
-  it('should not render an Impulses section when absent', () => {
-    expect(fixture.nativeElement.textContent).not.toContain('Impulses');
-  });
-
-  it('should render Potential Adversaries when set', () => {
-    host.potentialAdversaries.set('Skeletons, a Cave Troll');
-    fixture.detectChanges();
-
-    expect(fixture.nativeElement.textContent).toContain('Potential Adversaries');
-    expect(fixture.nativeElement.textContent).toContain('Skeletons');
-  });
-
-  it('should render Features with their timing subtitle', () => {
-    host.card.set(
-      buildCard({ features: [{ name: 'Overwhelming Assault', description: 'The siege presses forward.', subtitle: 'Action' }] }),
-    );
-    fixture.detectChanges();
-
-    expect(fixture.nativeElement.querySelector('app-card-feature-item')).toBeTruthy();
-  });
-
-  it('should not render a Features section when there are none', () => {
-    expect(fixture.nativeElement.querySelector('app-card-feature-item')).toBeFalsy();
+  it('shows the features first, then impulses and potential adversaries', () => {
+    expect(linesFor({
+      features: [{ name: 'Rising Water', description: 'The room floods.', subtitle: 'Action' }],
+      metadata: { impulses: 'Drown the light', potentialAdversaries: 'Reed Imps' },
+    })).toEqual([
+      'Rising WaterAction', 'The room floods.', 'Impulses: Drown the light', 'Potential adversaries: Reed Imps', 'A mill below the waterline.',
+    ]);
   });
 });

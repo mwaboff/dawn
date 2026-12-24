@@ -1,7 +1,16 @@
 import { AdversaryApiResponse } from './adversary-api.model';
 import { RetieredStatisticsResponse } from './encounter-api.model';
+import { EnvironmentResponse } from './environment-api.model';
 
 export type EncounterRunStatus = 'ACTIVE' | 'COMPLETED';
+
+export interface EncounterRunConditionResponse {
+  id: number;
+  /** Left out for a condition the GM named. */
+  conditionId?: number;
+  /** Left out when the caller may not see the content. */
+  name?: string;
+}
 
 /**
  * One snapshotted, live-tracked instance within a run (mirrors one `encounter_run_adversaries`
@@ -26,6 +35,9 @@ export interface EncounterRunAdversaryResponse {
   stressMax: number;
   /** Adversary Tokens (Core rulebook) -- gates features like Slow, Relentless, Pool, Evolution. No maximum. */
   tokens: number;
+  /** In this GM turn. */
+  spotlightsTaken: number;
+  conditions: EncounterRunConditionResponse[];
   isDefeated: boolean;
   note?: string;
   displayOrder: number;
@@ -38,8 +50,9 @@ export interface EncounterRunResponse {
   encounterName?: string;
   /** Null for a standalone run -- a campaign is never required to start or play one. */
   campaignId?: number;
-  /** The source encounter's environment. */
   environmentId?: number;
+  /** The stat block, as it was when the fight started. Left out of lists. */
+  environment?: EnvironmentResponse;
   startedById: number;
   status: EncounterRunStatus;
   startedAt: string;

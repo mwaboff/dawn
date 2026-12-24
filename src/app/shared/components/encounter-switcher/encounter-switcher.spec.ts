@@ -38,7 +38,7 @@ function encounter(id: number, name: string, overrides: Partial<EncounterRespons
 function run(id: number, encounterName: string, overrides: Partial<EncounterRunResponse> = {}): EncounterRunResponse {
   const adversaries = [0, 1].map(order => ({
     id: id * 100 + order, adversaryId: 5, adversary: { id: 5, name: 'Wolf', tier: 1, adversaryType: 'SKULK' }, label: `Wolf ${order}`,
-    hitPointsMarked: 0, hitPointMax: 6, stressMarked: 0, stressMax: 3, tokens: 0, isDefeated: false, displayOrder: order,
+    hitPointsMarked: 0, hitPointMax: 6, stressMarked: 0, stressMax: 3, tokens: 0, spotlightsTaken: 0, conditions: [], isDefeated: false, displayOrder: order,
   }));
   return { id, encounterId: id * 10, encounterName, status: 'ACTIVE', startedAt: '2026-01-02', adversaries, ...overrides } as EncounterRunResponse;
 }
@@ -100,7 +100,7 @@ describe('EncounterSwitcher', () => {
   const problems = () => document.querySelector('.list__problems')!.textContent!.trim();
   /** Marks 3 HP on the first adversary. The caller answers. */
   const mark = async (runId: number) => {
-    page().querySelectorAll<HTMLButtonElement>('.resource-box')[2].click();
+    page().querySelectorAll<HTMLButtonElement>('app-run-roster .resource-box')[2].click();
     await settle();
     return http.expectOne(`${RUNS}/${runId}/adversaries/${runId * 100}`);
   };
@@ -336,14 +336,14 @@ describe('EncounterSwitcher', () => {
       await openList();
       await press('Ford', 'Open');
       await answer(`${RUNS}/2`, FORD);
-      expect(page().querySelectorAll('.resource-box--marked')).toHaveLength(0);
+      expect(page().querySelectorAll('app-run-roster .resource-box--marked')).toHaveLength(0);
 
       const saved = { ...MILL, adversaries: [{ ...MILL.adversaries[0], hitPointsMarked: 3 }, MILL.adversaries[1]] };
       save.flush(saved);
       await openList([FORD, saved]);
       await press('Mill cellar', 'Open');
       await answer(`${RUNS}/1`, saved);
-      expect(page().querySelectorAll('.resource-box--marked')).toHaveLength(3);
+      expect(page().querySelectorAll('app-run-roster .resource-box--marked')).toHaveLength(3);
     });
 
     it('keeps a mark that fails after the switch out of the other fight, and shows it in the list', async () => {

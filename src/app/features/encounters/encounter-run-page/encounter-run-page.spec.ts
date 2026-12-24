@@ -10,6 +10,7 @@ import { By } from '@angular/platform-browser';
 import { AuthService } from '../../../core/services/auth.service';
 import { EncounterRunView } from '../../../shared/components/encounter-run/encounter-run-view';
 import { EncounterRunResponse } from '../../../shared/models/encounter-run-api.model';
+import { buildRunAdversary } from '../../../shared/testing/build-fight';
 import { EncounterRunPage } from './encounter-run-page';
 
 const api = 'http://localhost:8080/api/dh';
@@ -123,7 +124,7 @@ describe('EncounterRunPage', () => {
     });
 
     it('says so when Start leads to a fight that was in progress already, with marks', async () => {
-      const marked = { id: 1, adversaryId: 10, hitPointsMarked: 2, hitPointMax: 3, stressMarked: 0, stressMax: 2, tokens: 0, isDefeated: false, displayOrder: 0 };
+      const marked = buildRunAdversary({ hitPointsMarked: 2 });
       await open('/encounters/1/run');
       http.expectOne(activeRunsUrl).flush([]);
       await answer(encounterUrl, ENCOUNTER);
@@ -148,9 +149,8 @@ describe('EncounterRunPage', () => {
   });
 
   describe('with two fights that are both loaded', () => {
-    const adversary = { id: 1, adversaryId: 10, adversary: { id: 10, name: 'Ogre' }, hitPointsMarked: 0, hitPointMax: 3, stressMarked: 0, stressMax: 2, tokens: 0, isDefeated: false, displayOrder: 0 };
+    const running = buildRun({ adversaries: [buildRunAdversary()] });
     const ended = buildRun({ id: 41, status: 'COMPLETED' });
-    const running = buildRun({ adversaries: [adversary] } as Partial<EncounterRunResponse>);
 
     /** Shows a fight. It was open before, so its last known values are on screen at once. */
     async function show(run: EncounterRunResponse): Promise<void> {
@@ -207,7 +207,7 @@ describe('EncounterRunPage', () => {
 
       await show(running);
       expect(element().textContent).toContain('Not saved: HP');
-      expect(element().querySelectorAll('.resource-box--marked').length).toBe(2);
+      expect(element().querySelectorAll('app-run-roster .resource-box--marked').length).toBe(2);
     });
   });
 

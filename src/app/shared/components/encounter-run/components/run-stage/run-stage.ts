@@ -1,0 +1,51 @@
+import { ChangeDetectionStrategy, Component, ElementRef, Injector, afterNextRender, computed, effect, inject, input, output, viewChild } from '@angular/core';
+
+import { ShownFight } from '../../shown-fight';
+import { RunAdversaryBlock } from './components/run-adversary-block/run-adversary-block';
+import { RunEnvironmentBlock } from './components/run-environment-block/run-environment-block';
+
+/** The stat block beside the roster. On a small screen it takes the roster's place, with a way back. */
+@Component({
+  selector: 'app-run-stage',
+  templateUrl: './run-stage.html',
+  styleUrl: './run-stage.css',
+  imports: [RunAdversaryBlock, RunEnvironmentBlock],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class RunStage {
+  readonly fight = input.required<ShownFight>();
+
+  /** Back to the roster. */
+  readonly closed = output<void>();
+
+  private readonly place = computed(() => {
+    const id = this.fight().openId();
+    return id === undefined ? -1 : this.fight().ids().indexOf(id);
+  });
+  readonly hasPrevious = computed(() => this.place() > 0);
+  readonly hasNext = computed(() => this.place() < this.fight().ids().length - 1);
+
+  private readonly back = viewChild.required<ElementRef<HTMLElement>>('back');
+
+  constructor() {
+    const host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+    const injector = inject(Injector);
+    // Another stat block is read from its top.
+    effect(() => {
+      this.fight().openId();
+      host.scrollTop = 0;
+      afterNextRender(() => {
+        // The page scrolls instead on the GM screen of a phone.
+        if (host.getBoundingClientRect().top < 0) host.scrollIntoView();
+      }, { injector });
+    });
+  }
+
+  step(by: 1 | -1): void {
+    this.fight().open(this.fight().ids()[this.place() + by]);
+  }
+
+  focusBack(): void {
+    this.back().nativeElement.focus();
+  }
+}

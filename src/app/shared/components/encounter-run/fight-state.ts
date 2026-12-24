@@ -10,6 +10,7 @@ import {
 } from '../../models/encounter-run-api.model';
 import { fightName } from '../../utils/fight-name.utils';
 import { ANSWER_TIMEOUT_MS, SaveQueue } from '../../utils/save-queue';
+import { nameInFight } from './adversary-names';
 import { ReopenRefused, isRefused } from './fight-refusals';
 
 type Field = keyof UpdateEncounterRunAdversaryRequest;
@@ -47,10 +48,6 @@ const LABELS: Record<Field, string> = {
 const FIELDS = Object.keys(LABELS) as Field[];
 
 const TYPING_PAUSE_MS = 500;
-
-export function adversaryName(row: EncounterRunAdversaryResponse): string {
-  return row.label ?? row.adversary?.name ?? 'Adversary';
-}
 
 /** Tells a GM who is about to give up failed changes which ones. */
 export function losingChangesText(failedText: string): string {
@@ -107,7 +104,7 @@ export class FightState {
     const names = [...run.adversaries]
       .sort((a, b) => a.displayOrder - b.displayOrder)
       .filter(row => failed.has(row.id))
-      .map(row => `${adversaryName(row)} (${failed.get(row.id)?.join(', ')})`);
+      .map(row => `${nameInFight(run.adversaries, row.id)} (${failed.get(row.id)?.join(', ')})`);
     return `${names.join(', ')} in ${fightName(run)}`;
   });
 
@@ -410,7 +407,7 @@ export class FightState {
       text: lost.length > 0 ? `${text} What you changed after that was not saved.` : text,
       unsavedNotes: lost.flatMap(({ rowId, field, value }) => {
         const row = this.findRow(rowId);
-        return row && field === 'note' && value ? [{ name: adversaryName(row), note: String(value) }] : [];
+        return row && field === 'note' && value ? [{ name: nameInFight(this.run()?.adversaries ?? [], row.id), note: String(value) }] : [];
       }),
     };
   }
@@ -458,7 +455,8 @@ function isRestarted(before: EncounterRunResponse, after: EncounterRunResponse):
 }
 
 function hasMarks(row: EncounterRunAdversaryResponse): boolean {
-  return row.hitPointsMarked > 0 || row.stressMarked > 0 || row.tokens > 0 || row.isDefeated || !!row.note;
+  return row.hitPointsMarked > 0 || row.stressMarked > 0 || row.tokens > 0 || row.isDefeated || !!row.note
+    || row.spotlightsTaken > 0 || row.conditions.length > 0;
 }
 
 /** Deleted, or no longer this user's to see. */

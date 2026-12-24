@@ -19,6 +19,8 @@ function buildRow(overrides: Partial<EncounterRunAdversaryResponse> = {}): Encou
     stressMarked: 0,
     stressMax: 3,
     tokens: 0,
+    spotlightsTaken: 0,
+    conditions: [],
     isDefeated: false,
     displayOrder: 0,
     ...overrides,
@@ -662,6 +664,36 @@ describe('FightState', () => {
 
     giveUp();
     expect(failed()).toEqual(['Stress']);
+  });
+
+  describe('a fight that was in progress before the GM pressed Start', () => {
+    const start = (row: Partial<EncounterRunAdversaryResponse>) => {
+      open(buildRow(row));
+      fight.checkForEarlierMarks(buildRun([buildRow(row)]));
+    };
+
+    it.each<Partial<EncounterRunAdversaryResponse>>([
+      { hitPointsMarked: 1 }, { stressMarked: 1 }, { tokens: 1 }, { isDefeated: true }, { note: 'Limping' },
+      { spotlightsTaken: 1 }, { conditions: [{ id: 1, name: 'Restrained' }] },
+    ])('is recognised by %o', row => {
+      start(row);
+      expect(fight.hasEarlierMarks()).toBe(true);
+    });
+
+    it('is not one without any of these', () => {
+      start({});
+      expect(fight.hasEarlierMarks()).toBe(false);
+    });
+
+    it.each([
+      { how: 'ended', answer: buildRun([buildRow({ tokens: 1 })], { status: 'COMPLETED' }) },
+      { how: 'restarted', answer: buildRun([buildRow({ id: 2 })]) },
+    ])('has no earlier marks to speak of once it was $how somewhere else', ({ answer }) => {
+      start({ tokens: 1 });
+      fight.load();
+      expectLoad().flush(answer);
+      expect(fight.hasEarlierMarks()).toBe(false);
+    });
   });
 
   describe('opening a fight', () => {

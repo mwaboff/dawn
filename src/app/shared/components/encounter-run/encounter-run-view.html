@@ -1,9 +1,6 @@
 <div class="run-view">
   <header #header class="run-view__header" tabindex="-1">
     <ng-content />
-    @if (run()) {
-      <app-run-lifecycle-actions [fight]="fight()" [mayEnd]="mayEnd" (otherFightOpened)="otherFightOpened.emit($event)" />
-    }
   </header>
 
   @if (fight().loading()) {
@@ -11,47 +8,21 @@
   } @else if (fight().loadFailed()) {
     <app-card-error />
     <button type="button" class="btn btn--secondary btn--sm" (click)="onLoadAgain()">Try again</button>
-  } @else if (run(); as currentRun) {
-    <p class="sr-only" aria-live="polite">{{ announcement() }}</p>
+  } @else if (run()) {
+    <p class="sr-only" aria-live="polite">{{ shown.announcement() }}</p>
 
-    @if (currentRun.environmentId === undefined) {
-      <p class="run-view__no-environment">No environment set for this encounter.</p>
-    }
-
-    @if (currentRun.environmentId !== undefined || adversaries().length > 0) {
-      <!-- A plain div with an explicit role, not a <ul> -- a native <ul> may only contain <li>
-           children, and its direct children here are component selectors
-           (<app-run-environment-panel>, <app-run-adversary-row>), not <li> elements. role="list" +
-           role="listitem" (set on those two components' own hosts) expresses the same semantics
-           without the invalid content model. -->
-      <div class="run-view__adversaries" role="list" [class.run-view__adversaries--compact]="density() === 'compact'">
-        @if (currentRun.environmentId !== undefined) {
-          <app-run-environment-panel [environmentId]="currentRun.environmentId" [density]="density()" />
-        }
-        @for (row of adversaries(); track row.id) {
-          <app-run-adversary-row
-            [adversary]="row"
-            [density]="density()"
-            [readonly]="isReadonly()"
-            [notSaved]="fight().failedLabels().get(row.id)"
-            (hpMarkedChange)="onHpChange(row.id, $event)"
-            (stressMarkedChange)="onStressChange(row.id, $event)"
-            (tokensAdded)="onTokensAdded(row.id, $event)"
-            (defeatedToggle)="onDefeatToggle(row.id)"
-            (noteChange)="fight().typeNote(row.id, $event)"
-            (noteDone)="fight().saveNote(row.id)"
-            (retrySave)="fight().retry(row.id)"
-          />
-        }
-      </div>
-    }
-    @if (adversaries().length === 0) {
-      <p class="run-view__empty">No adversaries in this fight.</p>
-    }
+    <div class="run-view__fight" [class.is-reading]="isReading()">
+      <app-run-roster class="run-view__roster" [fight]="shown" (opened)="onOpened($event)">
+        <app-run-foot [fight]="fight()" [mayEnd]="mayEnd" (otherFightOpened)="otherFightOpened.emit($event)" />
+      </app-run-roster>
+      @if (shown.openId() !== undefined) {
+        <app-run-stage class="run-view__stage" [fight]="shown" (closed)="backToRoster()" (keydown.escape)="onEscape($event)" />
+      }
+    </div>
   }
 
   <!-- Last, and kept in view, so that nothing the GM is clicking on moves when one appears. -->
-  <div class="run-view__messages">
+  <div #messages class="run-view__messages">
     @if (fight().notice(); as notice) {
       <app-save-problem [message]="notice.text">
         @for (unsaved of notice.unsavedNotes; track $index) {

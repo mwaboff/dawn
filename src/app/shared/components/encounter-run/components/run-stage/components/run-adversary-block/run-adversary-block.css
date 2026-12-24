@@ -1,0 +1,21 @@
+.is-defeated app-stat-block-features { opacity: .6; }
+.is-defeated .block__name { text-decoration: line-through; text-decoration-thickness: 1px; color: var(--color-parchment-a65); }
+.block__numbers { --row-gap: 0; }
+.block__hp,
+.block__stress { margin-left: -4px; }
+.block__hp { --mark-size: 28px; --mark-gap: 12px; --mark-line-gap: 16px; padding: 8px 4px; }
+.block__stress { --mark-size: 23px; --mark-gap: 17px; --mark-line-gap: 21px; padding: 10.5px 4px; }
+@media (min-width: 1100px) and (pointer: fine) {
+  .block__hp { --mark-size: 20px; --mark-gap: 8px; --mark-line-gap: 12px; padding: 6px 4px; }
+  .block__stress { --mark-size: 17px; --mark-gap: 11px; --mark-line-gap: 15px; padding: 7.5px 4px; }
+}
+/* Lies over the line below the name, and stays in view while the GM marks further down. It moves nothing. */
+.block__problem { position: sticky; top: calc(var(--stage-top, 0px) + 32px); z-index: 1; display: flex; justify-content: flex-end; height: 0; }
+.block__problem > app-save-problem { --control-min-h: 1.75rem; flex: none; flex-wrap: nowrap; height: 34px; margin-top: -26px; }
+
+.block__attack { margin: 12px 0 0; }
+.block__change { color: var(--color-parchment-a70); }
+
+.block__in-or-out { min-height: 36px; margin-top: 8px; padding: 0; border: none; background: none; font: inherit; font-size: .875rem; color: var(--color-accent-bright); cursor: pointer; }
+.block__in-or-out:hover { text-decoration: underline; text-underline-offset: 3px; }
+.block__in-or-out:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 2px; }

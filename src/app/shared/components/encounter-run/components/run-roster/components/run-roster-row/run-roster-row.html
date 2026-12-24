@@ -1,0 +1,69 @@
+@let numbers = entry().numbers;
+
+<div class="row" [class.is-open]="isOpen()" [class.is-defeated]="entry().isDefeated">
+  <div class="row__top">
+    <button #name type="button" class="row__name" [attr.aria-current]="isOpen() || null" (click)="opened.emit()">{{ entry().name }}</button>
+    @if (numbers?.isWeakened && !entry().isDefeated) {
+      <span class="row__condition">Weakened</span>
+    }
+    @if (problem(); as problem) {
+      <app-save-problem
+        class="row__problem"
+        [message]="problem"
+        [retryLabel]="readonly() ? undefined : 'Try again to save ' + notSaved().join(', ') + ' for ' + entry().name"
+        (retry)="onRetry()"
+      />
+    } @else if (state()) {
+      <span class="row__state">{{ state() }}</span>
+    }
+  </div>
+
+  <span class="row__difficulty"><span class="row__label" aria-hidden="true">Diff.</span><span class="sr-only">Difficulty</span> {{ numbers?.difficulty ?? '–' }}</span>
+  <span class="row__thresholds">
+    @if (numbers?.minionNumber; as minionNumber) {
+      Minion {{ minionNumber }}
+    } @else {
+      <span class="sr-only">Major and Severe thresholds</span> {{ numbers?.majorThreshold ?? '–' }} / {{ numbers?.severeThreshold ?? '–' }}
+    }
+  </span>
+
+  @if (entry().isMinions) {
+    <app-resource-tracker
+      class="row__hp"
+      size="sm"
+      shape="round"
+      [max]="entry().creatures.length"
+      [marked]="entry().defeatedCount"
+      [ariaLabel]="entry().name + ' defeated'"
+      [showCount]="false"
+      [readonly]="readonly()"
+      (markedChange)="hpMarked.emit($event)"
+    />
+    <span class="row__left">{{ entry().creatures.length - entry().defeatedCount }} left</span>
+  } @else {
+    <app-resource-tracker
+      class="row__hp"
+      size="sm"
+      shape="round"
+      [max]="first().hitPointMax"
+      [marked]="first().hitPointsMarked"
+      [ariaLabel]="entry().name + ' HP'"
+      [showCount]="false"
+      [readonly]="readonly()"
+      (markedChange)="hpMarked.emit($event)"
+    />
+    <span class="row__label row__stress-label" aria-hidden="true">Stress</span>
+    <app-resource-tracker
+      class="row__stress"
+      size="sm"
+      shape="round"
+      variant="stress"
+      [max]="first().stressMax"
+      [marked]="first().stressMarked"
+      [ariaLabel]="entry().name + ' Stress'"
+      [showCount]="false"
+      [readonly]="readonly()"
+      (markedChange)="stressMarked.emit($event)"
+    />
+  }
+</div>

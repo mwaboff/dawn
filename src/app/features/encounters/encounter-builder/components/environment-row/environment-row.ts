@@ -25,6 +25,4 @@ export class EnvironmentRow {
     const difficulty = metadata?.['difficulty'] ?? metadata?.['difficultySpecial'];
     return [subtitle, `tier ${metadata?.['tier']}`, difficulty && `Difficulty ${difficulty}`].filter(Boolean).join(', ');
   });
-  readonly impulses = computed(() => this.card().metadata?.['impulses'] as string | undefined);
-  readonly potentialAdversaries = computed(() => this.card().metadata?.['potentialAdversaries'] as string | undefined);
 }
