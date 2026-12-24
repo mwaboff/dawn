@@ -424,11 +424,12 @@ describe('GmNotes', () => {
       notes.ngOnDestroy();
     }
 
-    function comeBack(stored: CampaignResponse): void {
+    function comeBack(stored: CampaignResponse): EnvironmentInjector {
       const page = createEnvironmentInjector([GmScreenContext, GmNotes], TestBed.inject(EnvironmentInjector));
       notes = page.get(GmNotes);
       page.get(GmScreenContext).setCampaign(stored);
       notes.open(stored);
+      return page;
     }
 
     const bothSent = () => httpMock.match(NOTES_URL).filter(request => !request.cancelled);
@@ -494,6 +495,26 @@ describe('GmNotes', () => {
 
       expect(notes.status()).toBe('saved');
       expect(localStorage.length).toBe(0);
+    });
+
+    it('still sends the notes of the new page when the old save is refused and Fear made both share a queue', () => {
+      const before = comeBack(campaign('start', 3));
+      typeAndPause('one');
+      const old = sent();
+      before.get(GmScreenContext).setFear(1);
+      before.destroy();
+      comeBack(campaign('start', 3));
+      notes.type('one two');
+      refuse(old, 409);
+      httpMock.expectOne(`${CAMPAIGN_URL}/fear`).flush(campaign('theirs', 5));
+
+      refuse(sent(), 409);
+      // Each page looks at the other text.
+      httpMock.expectOne(CAMPAIGN_URL).flush(campaign('theirs', 5));
+      httpMock.expectOne(CAMPAIGN_URL).flush(campaign('theirs', 5));
+      expect(notes.status()).toBe('changed');
+      expect(notes.theirs()?.text).toBe('theirs');
+      expect(notes.text()).toBe('one two');
     });
 
     it('does not go back to older notes when the campaign was read before the last save', () => {
