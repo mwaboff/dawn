@@ -169,7 +169,9 @@ export class EncounterSave {
       timeout(ANSWER_TIMEOUT_MS),
       catchError((error: unknown) => {
         const refused = error instanceof HttpErrorResponse && error.status === 403 && payload.campaignId !== undefined;
-        const unconfirmed = id === null && error instanceof TimeoutError;
+        // Too late, or the connection broke.
+        const unanswered = error instanceof TimeoutError || (error instanceof HttpErrorResponse && error.status === 0);
+        const unconfirmed = id === null && unanswered;
         this.failedSaves.push(sent);
         this.failure.set({ text: this.draft.text(), message: refused ? FAILED_CAMPAIGN : unconfirmed ? UNCONFIRMED : FAILED });
         return of(null);

@@ -68,6 +68,23 @@ describe('EncounterSave', () => {
     expect(saves.failureMessage()).toBe("Couldn't save. Your changes are still here.");
   });
 
+  it.each([
+    ['a new one, broken connection', null, 0, true, "Couldn't reach the server, so it isn't known whether the encounter was saved. It may be there already."],
+    ['a saved one, broken connection', 7, 0, false, "Couldn't save. Your changes are still here."],
+    ['a new one, server error', null, 500, false, "Couldn't save. Your changes are still here."],
+  ])('says what is known after a save that failed: %s', (_, id, status, isUnconfirmed, message) => {
+    const fail = () => throwError(() => new HttpErrorResponse({ status }));
+    const service = { createEncounter: fail, updateEncounter: fail, getEncounter: () => of(stored()) };
+    const draft = new EncounterDraft();
+    const saves = new EncounterSave(draft, service as unknown as EncounterService);
+    if (id !== null) draft.load(stored());
+    saves.encounterId.set(id);
+
+    saves.send().subscribe();
+
+    expect([saves.isUnconfirmed(), saves.failureMessage()]).toEqual([isUnconfirmed, message]);
+  });
+
   it('does not say that a new encounter was not saved when only the answer is missing', () => {
     vi.useFakeTimers();
     const createEncounter = vi.fn().mockReturnValue(NEVER);
