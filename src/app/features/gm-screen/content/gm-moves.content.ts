@@ -6,7 +6,7 @@ export const GM_MOVES_PANELS: readonly GmPanelDef[] = [
     title: 'Spotlighting Adversaries',
     category: 'Combat',
     defaultOrder: 120,
-    keywords: ['turn', 'initiative', 'action tracker', 'spend fear', 'monster turn', 'sprint', 'who goes first'],
+    keywords: ['turn', 'initiative', 'action tracker', 'spend fear', 'monster turn', 'sprint', 'who goes first', 'relentless'],
     body: {
       blocks: [
         {
@@ -26,6 +26,21 @@ export const GM_MOVES_PANELS: readonly GmPanelDef[] = [
           kind: 'callout',
           tone: 'fear',
           text: 'For 1 Fear, spotlight one more adversary in the fight.',
+        },
+        {
+          kind: 'keyValue',
+          entries: [
+            { key: 'Once per turn', value: 'An adversary normally gets the spotlight only once in a GM turn.' },
+            {
+              key: 'Relentless (X)',
+              value: 'Up to X times in a GM turn. Each spotlight after the turn’s first costs Fear as usual.',
+            },
+            {
+              key: 'Spotlighted by a feature',
+              value:
+                'No Fear beyond what the feature itself asks for. In a fight you run here, leave that adversary’s Spotlight button alone.',
+            },
+          ],
         },
       ],
     },
