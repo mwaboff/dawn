@@ -86,7 +86,8 @@
   50% { opacity: 1; }
 }
 
-@media (max-width: 1099px) {
+/* No room beside the tabs. */
+@media (max-width: 999px) {
   .fear__problem { left: var(--table-pad); }
 }
 

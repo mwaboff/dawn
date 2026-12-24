@@ -15,7 +15,7 @@ const PORTRAIT = '(orientation: portrait)';
 
 /**
  * The layout of the window as it is now. Style sheets follow it by class. Where only the room matters some
- * ask for a width themselves; `table-top.css`, `fear-counter-panel.css` and `gm-notes-panel.css` repeat
+ * ask for a width themselves; `table-top.css` and `gm-notes-panel.css` repeat
  * the 1099px below.
  */
 @Injectable({ providedIn: 'root' })

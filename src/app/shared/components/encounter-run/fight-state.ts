@@ -105,9 +105,8 @@ export class FightState {
   readonly failedText = computed(() => this.textOf(this.failedChanges()));
 
   readonly payments = new SpotlightPayments();
-  private readonly attackRolls = signal<ReadonlyMap<number, AttackRoll>>(new Map());
   /** The last one of each row in this GM turn. Kept here, so that a natural 20 outlives a look at something else. */
-  readonly lastAttackRolls = this.attackRolls.asReadonly();
+  readonly attackRolls = signal<ReadonlyMap<number, AttackRoll>>(new Map());
   readonly rosterChanges = new RosterChanges();
   /** The row of the adversary that joined last. The view reads it when the window for adding closes. */
   newestId: number | null = null;
@@ -215,10 +214,6 @@ export class FightState {
       next: run => this.fill(run),
       error: () => this.rosterChanges.update(key, { state: isUnreachable ? 'unknown' : 'failed' }),
     });
-  }
-
-  keepAttackRoll(rowId: number, roll: AttackRoll): void {
-    this.attackRolls.update(all => new Map(all).set(rowId, roll));
   }
 
   /**

@@ -14,6 +14,7 @@ import { Payment, Payments, isFearSpent } from './spotlight-payments';
 interface EndedTurn {
   readonly acted: readonly EncounterRunAdversaryResponse[];
   readonly payments: Payments;
+  readonly attackRolls: ReadonlyMap<number, AttackRoll>;
 }
 
 /** What a stat block is open for: a row of adversaries by its id, or the environment. */
@@ -196,7 +197,11 @@ export class ShownFight {
   }
 
   endTurn(): void {
-    this.endedTurn.set({ acted: this.run()?.adversaries.filter(row => row.spotlightsTaken > 0) ?? [], payments: this.fight().payments.all() });
+    this.endedTurn.set({
+      acted: this.run()?.adversaries.filter(row => row.spotlightsTaken > 0) ?? [],
+      payments: this.fight().payments.all(),
+      attackRolls: this.fight().attackRolls(),
+    });
     this.fight().endTurn();
     this.announcement.set('GM turn ended.');
   }
@@ -207,6 +212,8 @@ export class ShownFight {
     if (!ended) return;
     ended.acted.forEach(({ id, spotlightsTaken }) => this.fight().change(id, () => ({ spotlightsTaken })));
     this.fight().payments.set(ended.payments);
+    // One from after the end is newer.
+    this.fight().attackRolls.update(since => new Map([...ended.attackRolls, ...since]));
     this.announcement.set('The GM turn goes on.');
   }
 
@@ -227,11 +234,11 @@ export class ShownFight {
   }
 
   lastAttackRoll(entry: RosterEntry): AttackRoll | undefined {
-    return this.fight().lastAttackRolls().get(entry.id);
+    return this.fight().attackRolls().get(entry.id);
   }
 
   keepAttackRoll(entry: RosterEntry, roll: AttackRoll): void {
-    this.fight().keepAttackRoll(entry.id, roll);
+    this.fight().attackRolls.update(all => new Map(all).set(entry.id, roll));
   }
 
   setCondition(entry: RosterEntry, condition: string, isOn: boolean): void {

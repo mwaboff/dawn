@@ -299,6 +299,10 @@ describe('EncounterRunView', () => {
       failNext();
       expect(retryAll().textContent.trim().replace(/\s+/g, ' ')).toBe('Try again 2 not saved');
 
+      const heldEnter = new KeyboardEvent('keydown', { key: 'Enter', repeat: true, cancelable: true });
+      retryAll().dispatchEvent(heldEnter);
+      expect(heldEnter.defaultPrevented).toBe(true);
+
       retryAll().focus();
       retryAll().click();
       fixture.detectChanges();

@@ -78,7 +78,7 @@ describe('RunAttack', () => {
     expect(labels()[3]).toBe('Roll damage');
   });
 
-  it('ends the critical damage with the GM turn', () => {
+  it('ends the critical damage with the GM turn, and brings it back with that', () => {
     show({}, { spotlightsTaken: 1 });
     roll(0, 20);
 
@@ -89,8 +89,37 @@ describe('RunAttack', () => {
 
     opened.shown.takeBackEnd();
     fixture.detectChanges();
-    expect(labels()[3]).toBe('Roll damage');
+    expect(labels()[3]).toBe('Roll critical damage');
+    expect(result()).toBe('22, critical hit rolled 20, +2');
     opened.answerSaves();
+  });
+
+  it('keeps a roll from after the end when that is taken back', () => {
+    show({}, { spotlightsTaken: 1 });
+    roll(0, 20);
+    opened.shown.endTurn();
+    fixture.detectChanges();
+    roll(0, 7);
+
+    opened.shown.takeBackEnd();
+    fixture.detectChanges();
+
+    expect([labels()[3], result()]).toEqual(['Roll damage', '9 to hit rolled 7, +2']);
+    opened.answerSaves();
+  });
+
+  it('forgets the roll when the fight turns out to be in another turn', () => {
+    show({}, { spotlightsTaken: 1 });
+    roll(0, 20);
+    const { fight } = opened;
+    const [row] = fight.run()!.adversaries;
+
+    fight.load();
+    TestBed.inject(HttpTestingController).expectOne(({ method }) => method === 'GET')
+      .flush({ ...fight.run()!, adversaries: [{ ...row, spotlightsTaken: 0 }] });
+    fixture.detectChanges();
+
+    expect([labels()[3], result()]).toEqual(['Roll damage', '']);
   });
 
   it('keeps the last roll and the critical damage of a row while the GM looks at something else', () => {
