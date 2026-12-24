@@ -59,7 +59,7 @@ export const COUNTDOWN_TYPE_OPTIONS: readonly {
   {
     value: 'CONSEQUENCE',
     label: 'Consequence',
-    trigger: 'Toward something bad. Tick down:\n3 on a failure with Fear\n2 on a failure with Hope\n1 on a success with Fear\n0 on a success with Hope or a critical',
+    trigger: 'Toward something bad. Tick down:\n3 on a failure with Fear\n2 on a failure with Hope\n1 on a success with Fear\n0 on a success with Hope or a critical success',
   },
   { value: 'LONG_TERM', label: 'Long-term', trigger: 'Tick down 1 on a long rest.' },
 ];

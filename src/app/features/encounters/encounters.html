@@ -23,7 +23,7 @@
 
   @if (activeRunEntries().length > 0) {
     <section class="active-runs" aria-labelledby="active-runs-heading">
-      <span id="active-runs-heading" class="active-runs-eyebrow">In Progress</span>
+      <span id="active-runs-heading" class="active-runs-eyebrow">In progress</span>
       <ol class="active-runs-list">
         @for (entry of activeRunEntries(); track entry.run.id) {
           <li class="active-runs-entry">
@@ -31,9 +31,7 @@
               <span class="active-runs-pulse" aria-hidden="true"></span>
               <div class="active-runs-text">
                 <span class="active-runs-name">{{ entry.encounterName }}</span>
-                <span class="active-runs-meta">
-                  {{ entry.run.adversaries.length }} adversar{{ entry.run.adversaries.length === 1 ? 'y' : 'ies' }} in the field
-                </span>
+                <span class="active-runs-meta">{{ standingOf(entry.run) }}</span>
               </div>
             </div>
             <div class="active-runs-actions">
@@ -127,8 +125,8 @@
 
   @if (confirmingDeleteId() !== null) {
     <app-confirm-dialog
-      title="Delete Encounter"
-      message="Removes this encounter from your list. If a fight is in progress, its live HP, Stress, tokens, and notes are deleted with it — that data cannot be recovered."
+      title="Delete encounter"
+      message="This takes the encounter off your list. A fight in progress is deleted with it, with its HP, Stress, tokens, conditions and notes. The fight can't be brought back."
       confirmLabel="Delete"
       cancelLabel="Cancel"
       [processing]="deletingId() !== null"
@@ -140,7 +138,7 @@
   @if (pendingDiscardId() !== null) {
     <app-confirm-dialog
       title="Delete fight"
-      message="This deletes the fight with its HP, Stress, tokens and notes. They can't be brought back. The saved encounter stays."
+      message="This deletes the fight with its HP, Stress, tokens, conditions and notes. It can't be brought back. In a campaign, the other GMs lose it too. The saved encounter stays. To keep the marks, open the fight and end it instead."
       confirmLabel="Delete fight"
       cancelLabel="Cancel"
       [processing]="discardingId() !== null"

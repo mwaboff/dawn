@@ -84,6 +84,18 @@ describe('RunAttack', () => {
     expect(isMarked()).toBe(false);
   });
 
+  it('writes a result anew also when it is the same as the last, so that a screen reader says it', () => {
+    show();
+    const total = () => page().querySelector('output b')!;
+
+    roll(0, 11);
+    const first = total();
+    roll(0, 11);
+
+    expect(total()).not.toBe(first);
+    expect(result()).toBe('13 to hit rolled 11, +2');
+  });
+
   it('rolls the damage', () => {
     show();
     roll(3, 4, 5);

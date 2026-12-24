@@ -69,7 +69,7 @@ describe('CountdownDetails', () => {
 
   it.each([
     { type: 'PROGRESS' as const, lines: ['3 on a critical success', '2 on a success with Hope', '1 on a success with Fear', '0 on a failure'] },
-    { type: 'CONSEQUENCE' as const, lines: ['3 on a failure with Fear', '2 on a failure with Hope', '1 on a success with Fear', '0 on a success with Hope or a critical'] },
+    { type: 'CONSEQUENCE' as const, lines: ['3 on a failure with Fear', '2 on a failure with Hope', '1 on a success with Fear', '0 on a success with Hope or a critical success'] },
   ])('says how far a $type countdown ticks on each roll', ({ type, lines }) => {
     setUp(countdown({ type }));
     expect(text('.details__rule').split('\n').slice(1)).toEqual(lines);

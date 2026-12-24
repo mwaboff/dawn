@@ -42,6 +42,11 @@ export class RunAttack {
   });
   /** Of this GM turn, for the attack or its damage. */
   readonly rolled = computed(() => this.fight().lastAttackRoll(this.entry()));
+  /** The one to show, if there is one. */
+  readonly results = computed(() => {
+    const rolled = this.rolled();
+    return rolled ? [rolled] : [];
+  });
   readonly isCritical = computed(() => this.rolled()?.isCritical ?? false);
   readonly damages = computed(() => damageRolls(this.entry().name, this.entry().numbers?.damage, this.isCritical()));
   readonly hasExtraDamage = computed(() => this.fight().run()?.adjustmentBonusDamage ?? false);

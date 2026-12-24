@@ -196,7 +196,7 @@ describe('Encounters', () => {
     fixture.detectChanges();
 
     const message = fixture.nativeElement.querySelector('.dialog-message')?.textContent?.trim();
-    expect(message).toContain('live HP, Stress, tokens, and notes');
+    expect(message).toContain('A fight in progress is deleted with it, with its HP, Stress, tokens, conditions and notes.');
     expect(message).not.toContain('permanently delete this encounter');
   });
 
@@ -362,9 +362,7 @@ describe('Encounters', () => {
       expect(fixture.nativeElement.querySelector('.active-runs-name').textContent).toContain('Goblin Ambush');
     });
 
-    // The discard control's aria-label used to read "Discard {{encounterName}}" -- indistinguishable
-    // from deleting the saved encounter itself, when it only ends the in-progress run. Locking the
-    // wording in place so it can't regress back to that ambiguity.
+    // The control deletes the fight and leaves the saved encounter. Its words must say which of the two goes.
     it('says that the fight is deleted, not the encounter', () => {
       vi.spyOn(encounterRunService, 'getRuns').mockReturnValue(of([buildRunResponse({ id: 10, encounterId: 1 })]));
 

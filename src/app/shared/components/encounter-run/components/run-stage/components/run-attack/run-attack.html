@@ -5,9 +5,10 @@
 @if (hasExtraDamage()) {
   <p class="attack__extra">Extra damage: add 1d4, or 2, to each damage roll.</p>
 }
-<!-- Above the buttons, so that it is in view when they are. -->
+<!-- Above the buttons, so that it is in view when they are. A loop by identity, so that each roll gets new
+     elements: a screen reader says nothing when only the same text is written again. -->
 <output #result class="attack__result no-print" [class.is-critical]="isCritical()" aria-live="polite">
-  @if (rolled(); as rolled) {
+  @for (rolled of results(); track rolled) {
     <b>{{ rolled.total }}</b>&ngsp;<span class="attack__dice" [title]="rolled.text">{{ rolled.text }}</span>
   }
 </output>

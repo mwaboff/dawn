@@ -11,7 +11,7 @@ import { EncounterResponse } from '../../shared/models/encounter-api.model';
 import { EncounterRunResponse } from '../../shared/models/encounter-run-api.model';
 import { pointsText } from '../../shared/utils/encounter-points.utils';
 import { NO_ADVERSARIES, tierRangeLabel } from '../../shared/utils/encounter-tier.utils';
-import { fightName } from '../../shared/utils/fight-name.utils';
+import { fightName, fightStanding } from '../../shared/utils/fight-name.utils';
 import { ConfirmDialog } from '../../shared/components/confirm-dialog/confirm-dialog';
 import { InlineDeleteConfirm } from '../../shared/components/inline-delete-confirm/inline-delete-confirm';
 import { SaveProblem } from '../../shared/components/save-problem/save-problem';
@@ -51,6 +51,7 @@ export class Encounters implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
 
   readonly newEncounterPath = ENCOUNTER_NEW_PATH;
+  readonly standingOf = fightStanding;
 
   readonly encounters = signal<EncounterResponse[]>([]);
   readonly loading = signal(true);
