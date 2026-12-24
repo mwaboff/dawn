@@ -26,7 +26,7 @@ const FAILED = "Couldn't save. Your changes are still here.";
 const FAILED_CAMPAIGN = "Couldn't save: you don't run that campaign any more. Choose another, or none.";
 
 /** A new encounter may be there all the same, and saving once more would make a second one. */
-const UNCONFIRMED = "Couldn't reach the server, so it isn't known whether the encounter was saved. It may be there already.";
+const UNCONFIRMED = "Couldn't reach the server, so it isn't known whether the encounter was saved. It may be there already. Your changes are still here.";
 
 const CHANGED_ELSEWHERE = 'A newer version was saved elsewhere. Load it and lose your changes here, or keep yours and replace it when you save.';
 const DELETED = "This encounter was deleted elsewhere, so it can't be saved.";

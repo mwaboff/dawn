@@ -69,7 +69,7 @@ describe('EncounterSave', () => {
   });
 
   it.each([
-    ['a new one, broken connection', null, 0, true, "Couldn't reach the server, so it isn't known whether the encounter was saved. It may be there already."],
+    ['a new one, broken connection', null, 0, true, "Couldn't reach the server, so it isn't known whether the encounter was saved. It may be there already. Your changes are still here."],
     ['a saved one, broken connection', 7, 0, false, "Couldn't save. Your changes are still here."],
     ['a new one, server error', null, 500, false, "Couldn't save. Your changes are still here."],
   ])('says what is known after a save that failed: %s', (_, id, status, isUnconfirmed, message) => {
