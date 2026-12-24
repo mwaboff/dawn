@@ -4,6 +4,9 @@ export interface EnvironmentFeatureResponse {
   id: number;
   name: string;
   description?: string;
+  /** Sent without a name or text, because the user lacks the book it is from. */
+  restricted?: boolean;
+  expansionName?: string;
 }
 
 /**

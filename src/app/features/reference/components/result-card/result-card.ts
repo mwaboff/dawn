@@ -36,8 +36,7 @@ import { PreferencesService } from '../../../../core/services/preferences.servic
  * control, in either card format.
  *
  * Adversaries: beta routes through the same `EntityCard` face as the card branch, via
- * `adversaryToEntityCard` (`adversary-data-to-entity-card.mapper.ts`) -- the same mapper/component
- * pair the encounter manager's `adversary-browser`/`encounter-roster` use at `size="compact"`. Here
+ * `adversaryToEntityCard` (`adversary-data-to-entity-card.mapper.ts`). Here
  * it renders at `size="expanded"`, matching the card branch's own reasoning: reference is a
  * read-everything browse surface, so the body is always visible with no click needed. Adversaries
  * never get a `CustomizeItemAction` -- they aren't in its customizable-types map, so it would render

@@ -19,7 +19,6 @@
     @for (card of cards(); track card.id; let i = $index) {
       <app-entity-card
         [card]="entityCard(card)"
-        [size]="size()"
         [class.entity-selection-grid__card--selected]="isSelected(card)"
       >
         <div card-controls class="card-action-row">

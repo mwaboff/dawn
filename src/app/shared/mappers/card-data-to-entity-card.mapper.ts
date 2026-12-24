@@ -1,4 +1,4 @@
-import { CardData, CardEntityDisplay, CardFeature } from '../components/daggerheart-card/daggerheart-card.model';
+import { CardData, CardEntityDisplay, CardFeature, CardType } from '../components/daggerheart-card/daggerheart-card.model';
 import { EntityCardBadge, EntityCardData, EntityCardFeature } from '../components/entity-card/entity-card.model';
 import { CUSTOM_CONTENT_TAG, CUSTOM_ITEM_BADGE } from './custom-content.util';
 
@@ -74,7 +74,7 @@ export function cardDataToEntityCard(card: CardData): EntityCardData {
     name: card.name,
     cardType: card.cardType,
     description: card.description || undefined,
-    features: card.features?.length ? card.features.map(mapFeature) : undefined,
+    features: card.features?.length ? card.features.map(feature => mapFeature(feature, card.cardType)) : undefined,
   };
 
   if (!display) {
@@ -115,22 +115,20 @@ function buildBadges(display: CardEntityDisplay, tags: string[] | undefined): En
 }
 
 /**
- * `CardFeature.subtitle` is dropped, not carried into `EntityCardFeature` (which has no subtitle
- * slot). Its callers use it one of two ways: as a fixed per-card-type category repeated on every
- * feature ("Weapon Feature", "Subclass Feature", ...) -- already said once by the card's own type
- * tab, so repeating it on every feature line is exactly the "same fact twice" `entity-card.mapper
- * .ts`'s `weaponToEntity` doc comment calls out as deliberately avoided -- or as genuinely
- * per-feature info (`environment.mapper.ts`'s timing label). Both are lost here; a caller that
- * needs the second case can still reach `CardFeature.subtitle` on the original `CardData`.
+ * On most cards `CardFeature.subtitle` is the same category on every feature ("Weapon Feature",
+ * "Subclass Feature", ...). The card's own type tab already says that, so it is dropped here. On an
+ * environment it says when the feature is used (Action, Reaction, Passive), which nothing else on the
+ * card does, so it becomes the first tag, as on an adversary.
  *
  * `modifiers` is left unset for the same reason `metadata` is dropped above: `CardFeature` carries
  * no per-feature modifiers at all (they live in `CardData.metadata.modifiers`, in the raw
  * `{ target, operation, value }` shape, not the display-ready strings `EntityCardData` expects).
  */
-function mapFeature(feature: CardFeature): EntityCardFeature {
+function mapFeature(feature: CardFeature, cardType: CardType): EntityCardFeature {
+  const timing = cardType === 'environment' ? feature.subtitle : undefined;
   return {
     name: feature.name || undefined,
     description: feature.description,
-    tags: feature.tags,
+    tags: timing ? [timing, ...(feature.tags ?? [])] : feature.tags,
   };
 }

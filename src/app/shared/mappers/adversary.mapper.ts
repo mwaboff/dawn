@@ -1,16 +1,7 @@
-import { CardFeature, RESTRICTED_CARD_TITLE } from '../components/daggerheart-card/daggerheart-card.model';
+import { RESTRICTED_CARD_TITLE } from '../components/daggerheart-card/daggerheart-card.model';
 import { AdversaryData } from '../components/adversary-card/adversary-card.model';
-import { AdversaryApiResponse, AdversaryFeature, ExperienceResponse } from '../models/adversary-api.model';
-import { parseFeatureTiming } from '../utils/feature-timing.utils';
-
-function mapAdversaryFeature(feature: AdversaryFeature): CardFeature {
-  const { name, timing } = parseFeatureTiming(feature.name);
-  return {
-    name,
-    description: feature.description ?? '',
-    subtitle: timing,
-  };
-}
+import { AdversaryApiResponse, ExperienceResponse } from '../models/adversary-api.model';
+import { mapStatBlockFeature } from './feature.mapper';
 
 function mapAdversaryExperience(experience: ExperienceResponse): { description: string; modifier: number } {
   return { description: experience.description, modifier: experience.modifier };
@@ -32,7 +23,7 @@ export function mapAdversaryToAdversaryData(response: AdversaryApiResponse): Adv
     };
   }
 
-  const features = response.features?.map(mapAdversaryFeature);
+  const features = response.features?.map(mapStatBlockFeature);
   const experiences = response.experiences?.map(mapAdversaryExperience);
 
   return {

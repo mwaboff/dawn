@@ -1,0 +1,53 @@
+<div class="settings__line">
+  <span class="settings__label">Players</span>
+  <app-quantity-stepper
+    [value]="partySize()"
+    lessLabel="One player fewer"
+    moreLabel="One player more"
+    [canLess]="partySize() > 1"
+    [canMore]="partySize() < maxPartySize"
+    (less)="partySizeStepped.emit(-1)"
+    (more)="partySizeStepped.emit(1)"
+  />
+  <span class="settings__note">Base {{ base() }}</span>
+</div>
+
+<div class="settings__line">
+  <span class="settings__label" aria-hidden="true">Difficulty</span>
+  <div class="flow-segmented" role="group" aria-label="Difficulty">
+    @for (difficulty of difficulties; track difficulty.value) {
+      <button
+        type="button"
+        class="flow-segmented__choice settings__choice"
+        [class.flow-segmented__choice--active]="isChosen(difficulty.value)"
+        [attr.aria-pressed]="isChosen(difficulty.value)"
+        (click)="difficultyChosen.emit(difficulty.value)"
+      >{{ difficulty.label }}</button>
+    }
+  </div>
+</div>
+
+<div class="settings__line">
+  <span class="settings__label">Damage</span>
+  <button type="button" class="settings__toggle" [attr.aria-pressed]="!!adjustments().bonusDamage" (click)="toggled.emit('bonusDamage')">
+    1d4 more on every hit
+  </button>
+</div>
+
+<div class="settings__line">
+  <span class="settings__label">Tier</span>
+  <button type="button" class="settings__toggle" [attr.aria-pressed]="!!adjustments().lowerTier" (click)="toggled.emit('lowerTier')">
+    One is from a lower tier
+  </button>
+</div>
+
+<!-- The scene, which costs no points. -->
+<ng-content />
+
+@if (reasons().length) {
+  <ul class="settings__reasons" role="list" aria-label="What changes the budget">
+    @for (reason of reasons(); track reason.text) {
+      <li><b>{{ reason.points }}</b> {{ reason.text }}</li>
+    }
+  </ul>
+}

@@ -20,11 +20,6 @@
   padding: 1.5rem 1.25rem;
 }
 
-.adversary-card--wide .adversary-card__header-main {
-  flex-flow: column;
-  align-items: flex-start;
-}
-
 .adversary-card--wide .adversary-card__body {
   flex: 1;
   min-width: 0;

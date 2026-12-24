@@ -20,7 +20,7 @@
   @if (card().features?.length) {
     <div class="run-detail__section">
       <span class="run-detail__section-label">Features</span>
-      @for (feature of card().features; track feature.name) {
+      @for (feature of card().features; track $index) {
         <app-card-feature-item [feature]="feature" />
       }
     </div>

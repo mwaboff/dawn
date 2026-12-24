@@ -1,0 +1,24 @@
+:host { display: inline-flex; align-items: center; }
+
+/* A size of its own: these stay easy to hit in the condensed layout too. */
+.stepper__button {
+  width: 2.25rem;
+  height: 2.25rem;
+  min-height: 0;
+  padding: 0;
+  font-family: var(--font-body);
+  font-size: var(--text-md);
+  line-height: 1;
+}
+.stepper__button[aria-disabled='true'] { opacity: .45; cursor: not-allowed; }
+
+.stepper__value {
+  min-width: 2.25rem;
+  text-align: center;
+  font-weight: 600;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+@media (pointer: coarse) {
+  .stepper__button { width: 2.75rem; height: 2.75rem; }
+}

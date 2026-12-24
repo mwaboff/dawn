@@ -25,7 +25,7 @@
  *
  * Choose by what the widest ROW on the page has to hold, not by how important the page feels:
  *   board  -- tables, multi-column boards, card grids. Content fills the width. admin, reference,
- *             dashboard, the beta sheet, the encounter builder.
+ *             dashboard, the beta sheet.
  *   page   -- a work surface whose rows are full of things: stats, controls, meters. The classic
  *             character sheet (whose 960px measure this is), the encounter run page, item builder.
  *   column -- one column of content, where a row is a label at one end and maybe a control at the
@@ -152,3 +152,12 @@
 html:has(.card-edit-toolbar) {
   scroll-padding-top: calc(var(--nav-height) + 5.5rem);
 }
+
+/* A page that fills the window below the menu and scrolls only inside its own panes, such as the
+   encounter builder. Without the footer, because scrolling down to it would take the top of the panes
+   out of view. On a very low window the page scrolls after all, rather than squeezing them. */
+.page-fill {
+  height: calc(100dvh - var(--nav-height));
+  min-height: 30rem;
+}
+body:has(.page-fill) app-footer { display: none; }
