@@ -20,7 +20,7 @@ export interface RuleResult {
 /** Words that say nothing about a rule. Without this, "hope and fear" would miss "Hope & Fear". */
 const SMALL_WORDS = new Set([
   'a', 'an', 'and', 'the', 'of', 'to', 'in', 'on', 'for', 'is', 'how', 'do', 'does', 'what', '&',
-  'much', 'many', 'when', 'i', 'get', 'can', 'my', 'they', 'are', 'with',
+  'much', 'many', 'when', 'i', 'get', 'can', 'my', 'they', 'are', 'with', 'down',
 ]);
 
 /** A long list of near matches hides the good ones. */

@@ -142,6 +142,10 @@ describe('searchRules', () => {
     expect(ids('zebra stress')[0]).toBe('stress');
   });
 
+  it('does not take "down" alone for a question about traits', () => {
+    expect(ids('down')[0]).not.toBe('traits');
+  });
+
   it('waits with near matches for a last word of one or two letters', () => {
     expect(ids('loot t')).toEqual([]);
     expect(ids('loot the d')).toEqual([]);

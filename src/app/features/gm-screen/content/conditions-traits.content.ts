@@ -72,7 +72,7 @@ export const CONDITIONS_TRAITS_PANELS: readonly GmPanelDef[] = [
       'perception check',
       'sneak past a guard',
       'lie to a guard',
-      'break down a door',
+      'break a door',
     ],
     body: {
       blocks: [
