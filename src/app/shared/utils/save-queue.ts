@@ -1,7 +1,14 @@
-import { EMPTY, Observable, Observer, Subject, TimeoutError, catchError, concatMap, defer, tap, timeout } from 'rxjs';
+import { HttpErrorResponse } from '@angular/common/http';
+import {
+  BehaviorSubject, EMPTY, Observable, Observer, Subject, TimeoutError, catchError, concatMap, defer, first, switchMap, tap,
+  throwError, timeout,
+} from 'rxjs';
 
 /** Long enough for a slow connection. A request this small that takes longer is most likely lost. */
 export const ANSWER_TIMEOUT_MS = 10_000;
+
+/** True while the app doesn't know who is signed in. Until then nothing in any queue is sent, and nothing fails. */
+export const areQueuesWaiting = new BehaviorSubject(false);
 
 /**
  * Sends a page's requests one at a time, so that they reach the server in the order the user made the
@@ -23,8 +30,13 @@ export class SaveQueue {
   /**
    * @param recover runs after a failed press or a missing answer, before the next request goes out.
    *   It must not fail or wait forever, because the queue waits for it.
+   * @param isSameUser tells whether the user this queue belongs to is still the one signed in. If not,
+   *   a request isn't sent, but fails as if the server had answered 401. Nothing is recovered then.
    */
-  constructor(private readonly recover: () => Observable<unknown>) {
+  constructor(
+    private readonly recover: () => Observable<unknown>,
+    private readonly isSameUser: () => boolean = () => true,
+  ) {
     // Never cut short: what is waiting when the user leaves the page still has to be sent. The
     // queue holds nothing but its own subject, so it goes when the page does.
     this.turns.pipe(concatMap(turn => turn)).subscribe();
@@ -33,10 +45,9 @@ export class SaveQueue {
   /** For a change that stands on its own, such as a value the user set. */
   add<T>(request$: Observable<T>): Observable<T> {
     return new Observable(caller => {
-      this.turns.next(request$.pipe(
-        timeout({ first: ANSWER_TIMEOUT_MS }),
+      this.turns.next(this.send(request$).pipe(
         tap(caller),
-        catchError((error: unknown) => (error instanceof TimeoutError ? this.recover() : EMPTY)),
+        catchError((error: unknown) => (error instanceof TimeoutError && this.isSameUser() ? this.recover() : EMPTY)),
       ));
     });
   }
@@ -98,16 +109,26 @@ export class SaveQueue {
     return new Observable(caller => {
       this.openPresses.add(caller);
       caller.add(() => this.openPresses.delete(caller));
-      this.turns.next(defer(() => caller.closed ? EMPTY : request$.pipe(
-        timeout({ first: ANSWER_TIMEOUT_MS }),
+      this.turns.next(defer(() => caller.closed ? EMPTY : this.send(request$).pipe(
         tap({ next: value => caller.next(value), complete: () => caller.complete() }),
         catchError((error: unknown) => {
           // Newest first. Each one takes its own values off the screen, back to those of the press
           // before it, and the oldest can then put back a value the user had set just before.
           [...this.openPresses].reverse().forEach(press => press.error(error));
-          return recover();
+          return this.isSameUser() ? recover() : EMPTY;
         }),
       )));
     });
   }
+
+  private send<T>(request$: Observable<T>): Observable<T> {
+    return areQueuesWaiting.pipe(
+      first(isWaiting => !isWaiting),
+      switchMap(() => (this.isSameUser() ? request$ : throwError(signedOut)).pipe(timeout({ first: ANSWER_TIMEOUT_MS }))),
+    );
+  }
+}
+
+function signedOut(): HttpErrorResponse {
+  return new HttpErrorResponse({ status: 401 });
 }

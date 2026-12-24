@@ -63,7 +63,7 @@ describe('FightState', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
     http = TestBed.inject(HttpTestingController);
-    fight = new FightState(5, TestBed.inject(EncounterRunService));
+    fight = new FightState(5, TestBed.inject(EncounterRunService), () => true);
   });
 
   afterEach(() => {

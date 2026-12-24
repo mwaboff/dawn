@@ -41,7 +41,7 @@ export class CampaignCountdowns {
   readonly notices = signal<readonly CountdownNotice[]>([]);
 
   private readonly queues = new Map<number, SaveQueue>();
-  private readonly adds = new SaveQueue(() => EMPTY);
+  private readonly adds = new SaveQueue(() => EMPTY, this.context.isSameUser);
   private readonly loads = new Subject<void>();
   /** What the server had before a change that isn't saved yet. Otherwise what is on screen. */
   private readonly confirmed = new Map<number, CountdownResponse>();
@@ -250,7 +250,7 @@ export class CampaignCountdowns {
     let queue = this.queues.get(id);
     if (!queue) {
       // Nothing to recover after a missing answer: the value stays on screen as unsaved.
-      queue = new SaveQueue(() => EMPTY);
+      queue = new SaveQueue(() => EMPTY, this.context.isSameUser);
       this.queues.set(id, queue);
     }
     return queue;

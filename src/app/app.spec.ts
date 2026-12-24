@@ -1,8 +1,9 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { provideHttpClient } from '@angular/common/http';
-import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { App } from './app';
+import { AuthService } from './core/services/auth.service';
 
 describe('App', () => {
   beforeEach(async () => {
@@ -20,6 +21,17 @@ describe('App', () => {
     const fixture = TestBed.createComponent(App);
     const app = fixture.componentInstance;
     expect(app).toBeTruthy();
+  });
+
+  it('should ask who is signed in when the browser brings the page back from its memory', () => {
+    TestBed.createComponent(App);
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    (TestBed.inject(AuthService) as any)['currentUser'].set({ id: 1 });
+
+    window.dispatchEvent(Object.assign(new Event('pageshow'), { persisted: true }));
+
+    TestBed.inject(HttpTestingController).expectOne(request => request.url.endsWith('/auth/me')).flush({ id: 1 });
+    expect(document.body.style.opacity).toBe('');
   });
 
   it('should render navigation', async () => {

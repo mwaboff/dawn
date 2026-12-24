@@ -230,7 +230,7 @@ export class CharacterSheetBeta extends CharacterSheet {
   /** Non-null after what a card did couldn't be saved, or a save got no answer. */
   readonly saveNotice = signal<string | null>(null);
 
-  private readonly saveQueue = new SaveQueue(() => this.recoverFromFailedSave());
+  private readonly saveQueue = new SaveQueue(() => this.recoverFromFailedSave(), () => this.isOwner());
 
   /** Asks what the press still needs, then carries it out. */
   onActionPress(press: ActionPress): void {

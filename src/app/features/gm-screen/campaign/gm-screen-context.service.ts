@@ -1,6 +1,7 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { EMPTY } from 'rxjs';
 
+import { AuthService } from '../../../core/services/auth.service';
 import { CampaignService } from '../../../shared/services/campaign.service';
 import { CampaignResponse } from '../../../shared/models/campaign-api.model';
 import { SaveQueue } from '../../../shared/utils/save-queue';
@@ -19,6 +20,11 @@ const FEAR = 'fear';
 @Injectable()
 export class GmScreenContext {
   private readonly campaignService = inject(CampaignService);
+  private readonly authService = inject(AuthService);
+
+  private userId?: number;
+  /** For the queues of this page: nothing goes out under another login than the one it was opened with. */
+  readonly isSameUser = () => this.authService.user()?.id === this.userId;
 
   readonly campaign = signal<CampaignResponse | null>(null);
   readonly campaignId = signal<number | null>(null);
@@ -33,10 +39,11 @@ export class GmScreenContext {
    * There is nothing to recover after a missing answer: the change stays on screen as unsaved, and
    * saving it a second time does no harm.
    */
-  readonly saves = new SaveQueue(() => EMPTY);
+  readonly saves = new SaveQueue(() => EMPTY, this.isSameUser);
 
   /** Called by the page shell once the campaign loads. */
   setCampaign(campaign: CampaignResponse): void {
+    this.userId = this.authService.user()?.id;
     this.campaign.set(campaign);
     this.campaignId.set(campaign.id);
     this.fear.set(campaign.fear);

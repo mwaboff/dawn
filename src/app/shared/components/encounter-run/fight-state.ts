@@ -101,13 +101,16 @@ export class FightState {
    * Everything about this fight goes through here, in order. That includes loading it: an answer
    * from beside the queue could bring values from before the last save.
    */
-  readonly saves = new SaveQueue(() => EMPTY);
+  readonly saves: SaveQueue;
   private readonly typingTimers = new Map<number, ReturnType<typeof setTimeout>>();
 
   constructor(
     private readonly runId: number,
     private readonly runService: EncounterRunService,
-  ) {}
+    isSameUser: () => boolean,
+  ) {
+    this.saves = new SaveQueue(() => EMPTY, isSameUser);
+  }
 
   load(): void {
     if (!this.answer()) {
