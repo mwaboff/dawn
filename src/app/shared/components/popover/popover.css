@@ -20,6 +20,8 @@
   line-height: 1.5;
 }
 
+.popover--wide { width: 38.75rem; }
+
 .popover:focus { outline: none; }
 
 .popover__title {

@@ -28,7 +28,7 @@ const EXPECTED: Readonly<Record<string, string>> = {
   'battle-guide': 'callout:1 text:1 table:6x2 text:1 table:6x2',
   'improvised-adversaries': 'table:4x5',
   'transformations': 'text:2 table:6x2',
-  'martial-stances': 'text:3 list:4 table:16x3',
+  'martial-stances': 'text:3 text:1 list:4 table:16x3',
   'example-gm-moves': 'list:16',
   'gold': 'keyValue:3 table:12x2',
   'random-tables': 'text:1 table:12x5 text:1 table:12x5 text:1 table:12x5',

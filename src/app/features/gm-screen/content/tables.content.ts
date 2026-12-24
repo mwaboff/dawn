@@ -23,7 +23,7 @@ export const TABLES_PANELS: readonly GmPanelDef[] = [
           headers: ['Purchase', 'Gold'],
           dense: true,
           rows: [
-            ['Meals per night', '1 Handful'],
+            ['Meals for the party, per night', '1 Handful'],
             ['Standard inn room per night', '1 Handful'],
             ['Luxury inn room per night', '1 Bag'],
             ['Carriage ride', '2 Handfuls'],

@@ -7,12 +7,9 @@ function effectiveAdversaryTier(entry: EncounterAdversaryResponse): number | und
 /**
  * "Tier 2", "Tier 1–3" across a mixed-tier roster, or "Mixed Tier" when no tier can be resolved
  * at all. Prefers the server's own rolled-up `tier` (null only for a deliberately multi-tier
- * encounter) so the common case needs no `?expand=adversaryDetails` -- none of this app's
- * consumers (dashboard preview, profile preview, encounters list) request that expansion, since
- * `EncounterService.getOwnEncounters` doesn't offer one. The adversary-derived range below only
- * ever runs for the genuinely multi-tier case, and only resolves for retiered adversaries
- * (`tierOverride`, which isn't gated by expand) -- unretiered ones need the expansion and won't
- * have a resolvable tier here, so they fall out of the range rather than skewing it.
+ * encounter), then the lowest and highest tier the server reports. Neither needs
+ * `?expand=adversaryDetails`. The adversaries' own tiers only matter for an encounter that came
+ * without those.
  *
  * Single source for every surface that displays an encounter's tier. Previously duplicated: a
  * simple `tier`-only version (used by the dashboard and profile previews) and this range-aware
@@ -25,7 +22,8 @@ function effectiveAdversaryTier(entry: EncounterAdversaryResponse): number | und
 export function tierRangeLabel(encounter: EncounterResponse): string {
   if (encounter.tier !== undefined && encounter.tier !== null) return `Tier ${encounter.tier}`;
 
-  const tiers = encounter.adversaries.map(effectiveAdversaryTier).filter((t): t is number => t !== undefined);
+  const tiers = [encounter.lowestTier, encounter.highestTier, ...encounter.adversaries.map(effectiveAdversaryTier)]
+    .filter((t): t is number => t !== undefined);
   if (tiers.length === 0) return 'Mixed Tier';
   const min = Math.min(...tiers);
   const max = Math.max(...tiers);

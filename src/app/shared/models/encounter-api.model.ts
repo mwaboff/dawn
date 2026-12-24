@@ -52,6 +52,9 @@ export interface EncounterResponse {
   adjustmentHarder: boolean;
   suggestedBattlePoints: number;
   spentBattlePoints: number;
+  /** Tiers of the adversaries the caller may see. Left out when there are none. */
+  lowestTier?: number;
+  highestTier?: number;
   createdAt: string;
   lastModifiedAt: string;
   deletedAt?: string;

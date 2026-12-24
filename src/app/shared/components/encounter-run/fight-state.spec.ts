@@ -607,6 +607,63 @@ describe('FightState', () => {
     });
   });
 
+  describe('restarting a fight that was never opened', () => {
+    const resetUrl = `${runsUrl}/5/reset`;
+
+    it('recognises that it is done, from what the list knew', () => {
+      vi.useFakeTimers();
+      const done = vi.fn();
+      fight.restart(buildRun([buildRow()])).subscribe(done);
+      http.expectOne(resetUrl);
+      vi.advanceTimersByTime(ANSWER_TIMEOUT_MS);
+      expectLoad().flush(buildRun([buildRow({ id: 2 })]));
+
+      expect(done).toHaveBeenCalled();
+    });
+
+    it('says that it is not known when the server cannot be reached', () => {
+      fight.restart(buildRun([buildRow()])).subscribe({ error: () => undefined });
+      http.expectOne(resetUrl).error(new ProgressEvent('error'));
+      expectLoad().error(new ProgressEvent('error'));
+
+      expect(fight.unconfirmed()).toBe('restarting');
+    });
+  });
+
+  describe('as a list shows it', () => {
+    const listed = buildRun([buildRow({ hitPointsMarked: 1 }), buildRow({ id: 2 })]);
+    const hp = (askedAt: number) => fight.latest(listed, askedAt).adversaries.map(row => row.hitPointsMarked);
+
+    it('is what the list was told, unless the fight has heard something since', () => {
+      const before = performance.now();
+      expect(hp(before)).toEqual([1, 0]);
+      open(buildRow({ hitPointsMarked: 4 }), buildRow({ id: 2 }));
+
+      expect(hp(before)).toEqual([4, 0]);
+      expect(hp(performance.now() + 1)).toEqual([1, 0]);
+    });
+
+    it('has the marks that are not saved yet', () => {
+      open(buildRow(), buildRow({ id: 2 }));
+      markHp(3, 2);
+      expect(hp(performance.now() + 1)).toEqual([1, 3]);
+      expectSave(2);
+    });
+  });
+
+  it('gives up later what had failed when the GM agreed, and nothing that failed since', () => {
+    open(buildRow());
+    markHp(3);
+    fail(expectSave(), 500);
+    const giveUp = fight.giveUpFailedChangesLater();
+    markStress(2);
+    fail(expectSave(), 500);
+    expect(failed()).toEqual(['HP', 'Stress']);
+
+    giveUp();
+    expect(failed()).toEqual(['Stress']);
+  });
+
   describe('opening a fight', () => {
     it('says when it cannot be loaded', () => {
       fight.load();

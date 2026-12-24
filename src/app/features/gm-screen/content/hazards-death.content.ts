@@ -76,24 +76,24 @@ export const HAZARDS_DEATH_PANELS: readonly GmPanelDef[] = [
         {
           kind: 'callout',
           tone: 'fear',
-          text: 'When you mark your last Hit Point, you must make a death move.',
+          text: 'Marked your last Hit Point? You have to make a death move.',
         },
         {
           kind: 'keyValue',
           entries: [
             {
               key: 'Blaze of Glory',
-              value: 'Take one action, which automatically critically succeeds, then the PC dies.',
+              value: 'Take one action the GM agrees to. It critically succeeds, then the PC dies.',
             },
             {
               key: 'Avoid Death',
               value:
-                'The PC drops unconscious. Roll your Hope Die; if its value is equal to or under the PC’s level, they gain a scar — cross out one Hope slot, and when they have no Hope slots left, retire the character. One Hit Point cleared by an ally is enough to wake them; otherwise they stay out until the party completes a long rest.',
+                'The PC goes unconscious; until they wake they can’t move, act or be targeted by attacks. Say with the player how things get worse. Then roll the Hope Die. At or under the PC’s level means a scar: cross out a Hope slot, and with none left, retire the character. An ally clearing at least 1 of the PC’s Hit Points wakes them; if none does, they stay out until the party completes a long rest.',
             },
             {
               key: 'Risk It All',
               value:
-                'Roll your Duality Dice. With Hope: clear Hit Points or Stress equal to the Hope Die value. With Fear: your character crosses through the veil of death. On a critical success: clear all Hit Points and Stress.',
+                'Roll the Duality Dice. With Hope: stay standing and clear the Hope Die’s value, split between Hit Points and Stress as you like. With Fear: your character passes beyond the veil of death. Critical success: clear every Hit Point and all Stress.',
             },
           ],
         },
