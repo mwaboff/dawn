@@ -110,7 +110,7 @@ function fieldNames(fields: readonly SheetField[]): string {
   return [...new Set(fields.map(field => FIELD_LABELS[field] ?? 'Other changes'))].join(', ');
 }
 
-/** Lets an edit without an answer fail, so that it doesn't hold up the ones after it. */
+/** Lets a save without an answer fail, so that it doesn't hold up what comes after it. */
 function answeredInTime<T>(request$: Observable<T>): Observable<T> {
   return request$.pipe(timeout({ first: ANSWER_TIMEOUT_MS, with: () => throwError(() => new Error('No answer')) }));
 }
@@ -494,6 +494,7 @@ export class CharacterSheet implements ChangeKeeper, HoldsChanges, OnInit {
   protected loadCharacterSheet(id: number): void {
     this.reloadSaved(id).subscribe({
       next: () => {
+        this.saveNotice.set(null);
         this.loading.set(false);
         this.loadTransformationCatalog();
         this.loadCompanions(id);
@@ -698,7 +699,8 @@ export class CharacterSheet implements ChangeKeeper, HoldsChanges, OnInit {
   private saveOrSay(values: SheetValues, request?: UpdateCharacterSheetRequest): Observable<unknown> {
     this.saveNotice.set(null);
     return this.save(values, request).pipe(catchError(() => {
-      this.saveNotice.set(`Not saved: ${fieldNames(Object.keys(values) as SheetField[])}. The sheet shows what was there before.`);
+      const wentBack = (Object.keys(values) as SheetField[]).filter(field => !this.isUnsaved(field));
+      this.saveNotice.set(`Not saved: ${fieldNames(wentBack)}. The sheet shows what was there before.`);
       return EMPTY;
     }));
   }
@@ -1167,7 +1169,7 @@ export class CharacterSheet implements ChangeKeeper, HoldsChanges, OnInit {
   }
 
   /** Decides when the request of a change goes out. `CharacterSheetBeta` makes it wait its turn. */
-  protected readonly send: SendRequest = request$ => request$;
+  protected readonly send: SendRequest = answeredInTime;
 
   /**
    * Shows `values` at once and saves them together in one request. If the save fails they go back

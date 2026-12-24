@@ -1637,6 +1637,7 @@ describe('CharacterSheet', () => {
       failSwap();
       component.onVaultCard(10);
       expect(notice()).toBeNull();
+      expect(component.characterSheet()!.equippedDomainCards.map(c => c.id)).toEqual([11]);
     });
 
     it('keeps hope saved while a wolf form toggle was in flight when that toggle fails', () => {
@@ -1825,6 +1826,11 @@ describe('CharacterSheet', () => {
         expect(component.saveNotice()).toContain('could not be loaded again');
         expect(component.markedHp()).toBe(3);
         expect(failed()).toBe('HP');
+
+        mockService.getCharacterSheet.mockReturnValue(of(untouchedSheet));
+        component.onRemoveInventoryItem({ type: 'weapon', inventoryEntryId: 1 });
+
+        expect(component.saveNotice()).toBeNull();
       });
 
       it('is shown and sent again when an action that carried it fails', () => {
@@ -1836,7 +1842,7 @@ describe('CharacterSheet', () => {
 
         stance$.error(new Error('fail'));
         expect(component.markedFocus()).toBe(3);
-        expect(component.saveNotice()).toContain('Not saved: Stance, Focus.');
+        expect(component.saveNotice()).toContain('Not saved: Stance.');
         sendSave().succeed();
 
         expect(mockService.updateCharacterSheet).toHaveBeenLastCalledWith(1, { focusMarked: 3 });
@@ -2070,6 +2076,21 @@ describe('CharacterSheet', () => {
         stance$.error(new Error('fail'));
 
         expect(component.markedFocus()).toBe(3);
+      });
+
+      it('takes a stance back that gets no answer, says so, and lets the player try again', () => {
+        component.setResourceMarked('focus', 2);
+        sendSave().succeed();
+        mockService.updateCharacterSheet.mockReturnValue(new Subject<CharacterSheetResponse>());
+        component.onActivateMartialStance(7);
+        expect(component.hfActionInFlight()).toBe(true);
+
+        vi.advanceTimersByTime(ANSWER_TIMEOUT_MS);
+
+        expect(component.activeMartialStanceId()).toBeNull();
+        expect(component.markedFocus()).toBe(2);
+        expect(component.saveNotice()).toContain('Not saved: Stance, Focus.');
+        expect(component.hfActionInFlight()).toBe(false);
       });
 
       it('leaves an action\'s Hope cost out of a Stress save made during it', () => {
