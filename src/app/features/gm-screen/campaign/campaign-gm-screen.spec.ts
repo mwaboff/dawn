@@ -1,6 +1,6 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter, ActivatedRoute } from '@angular/router';
+import { provideRouter } from '@angular/router';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { CampaignGmScreen } from './campaign-gm-screen';
@@ -36,35 +36,39 @@ describe('CampaignGmScreen', () => {
   let el: HTMLElement;
   let httpTesting: HttpTestingController;
 
-  function setup(routeId = '1') {
+  function setup(): void {
     TestBed.configureTestingModule({
       imports: [CampaignGmScreen],
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
         provideRouter([]),
-        {
-          provide: ActivatedRoute,
-          useValue: { snapshot: { paramMap: { get: () => routeId } } },
-        },
       ],
     });
 
-    fixture = TestBed.createComponent(CampaignGmScreen);
+    fixture = createScreen();
     component = fixture.componentInstance;
     el = fixture.nativeElement;
     httpTesting = TestBed.inject(HttpTestingController);
   }
 
+  function createScreen(): ComponentFixture<CampaignGmScreen> {
+    const screen = TestBed.createComponent(CampaignGmScreen);
+    screen.componentRef.setInput('id', 1);
+    return screen;
+  }
+
   afterEach(() => {
-    // Once the campaign resolves, the Countdowns and Encounters panels load their own lists.
+    // Once the campaign resolves, the Countdowns and Encounters panels load their own lists, and the
+    // page checks the campaign once more.
     // That belongs to each panel's own spec, not the shell's, so drain it here rather than
     // asserting on it in every test. Already-cancelled ones are the panel being torn down
     // mid-flight, which cannot be flushed.
     httpTesting
-      .match(r => r.url.includes('/countdowns') || r.url.includes('/encounters') || r.url.includes('/encounter-runs'))
+      .match(r => /\/countdowns|\/encounters|\/encounter-runs/.test(r.url))
       .filter(request => !request.cancelled)
       .forEach(request => request.flush([]));
+    httpTesting.match(r => r.url.endsWith('/campaigns/1')).forEach(request => request.flush(buildCampaign()));
     httpTesting.verify();
   });
 
@@ -152,6 +156,83 @@ describe('CampaignGmScreen', () => {
     expect(el.querySelector('app-gm-panel-grid')).toBeTruthy();
   });
 
+  describe('keeping itself current', () => {
+    const checkAgain = () => httpTesting.expectOne(r => r.url.endsWith('/campaigns/1'));
+
+    function openPage(): void {
+      setup();
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      (TestBed.inject(AuthService) as any)['currentUser'].set({ id: 1, username: 'gm_user', email: '', role: 'USER', createdAt: '', lastModifiedAt: '' });
+      fixture.detectChanges();
+      checkAgain().flush(buildCampaign());
+      fixture.detectChanges();
+    }
+
+    it('shows what another GM changed', () => {
+      openPage();
+      checkAgain().flush(buildCampaign({ fear: 9, gmNotes: 'theirs', gmNotesVersion: 1 }));
+      fixture.detectChanges();
+
+      expect(el.querySelector('.fear__value')?.textContent).toBe('9');
+      expect(el.querySelector<HTMLTextAreaElement>('#gm-notes-textarea')?.value).toBe('theirs');
+    });
+
+    it.each([
+      [401, 'You are signed out'],
+      [403, 'You are no longer a GM of this campaign'],
+      [404, 'This campaign no longer exists'],
+    ])('says why it stopped after a %i, and keeps the page and the typed notes', (status, reason) => {
+      openPage();
+      const input = el.querySelector<HTMLTextAreaElement>('#gm-notes-textarea')!;
+      input.value = 'typed';
+      input.dispatchEvent(new Event('input'));
+      checkAgain().flush('no', { status, statusText: 'Refused' });
+      fixture.detectChanges();
+
+      expect(el.querySelector('app-gm-board-controls app-save-problem')?.textContent).toContain(reason);
+      expect(el.querySelector<HTMLTextAreaElement>('#gm-notes-textarea')?.value).toBe('typed');
+      fixture.destroy();
+      httpTesting.match(r => r.url.includes('/gm-notes')).forEach(request => request.flush(buildCampaign()));
+      localStorage.clear();
+    });
+
+    it('holds up closing the tab until a change to Fear is saved, but not a link', () => {
+      openPage();
+      const closeTab = () => {
+        const event = new Event('beforeunload', { cancelable: true });
+        window.dispatchEvent(event);
+        return event.defaultPrevented;
+      };
+      expect(closeTab()).toBe(false);
+
+      // It waits for the first check.
+      el.querySelector<HTMLButtonElement>('[aria-label="Gain a Fear"]')!.click();
+      expect(closeTab()).toBe(true);
+      expect(component.canLeave()).toBe(true);
+
+      checkAgain().flush(buildCampaign());
+      httpTesting.expectOne(r => r.url.endsWith('/fear')).flush(buildCampaign({ fear: 4 }));
+      expect(closeTab()).toBe(false);
+    });
+
+    it('does not check for a user who is not a game master', () => {
+      setup();
+      fixture.detectChanges();
+      checkAgain().flush(buildCampaign());
+
+      httpTesting.expectNone(r => r.url.endsWith('/campaigns/1'));
+    });
+
+    it('does nothing with a campaign that arrives after the GM left', () => {
+      setup();
+      fixture.detectChanges();
+      const request = checkAgain();
+      fixture.destroy();
+
+      expect(request.cancelled).toBe(true);
+    });
+  });
+
   it('leaves a copy of notes on the device alone when the user is no longer a game master', () => {
     localStorage.setItem('gm-notes:2:1:0', JSON.stringify({ text: 'typed', version: 0, unanswered: null }));
     setup();
@@ -177,6 +258,8 @@ describe('CampaignGmScreen', () => {
       signIn();
       fixture.detectChanges();
       httpTesting.expectOne(r => r.url.includes('/campaigns/1')).flush(buildCampaign());
+      // The first check. A save waits for its answer.
+      httpTesting.expectOne(r => r.url.endsWith('/campaigns/1')).flush(buildCampaign());
       fixture.detectChanges();
       const input: HTMLTextAreaElement = el.querySelector('#gm-notes-textarea')!;
       input.value = 'typed';
@@ -287,7 +370,7 @@ describe('CampaignGmScreen', () => {
         httpTesting.expectOne(r => r.url.includes('/gm-notes')).flush('no', { status: 401, statusText: 'Unauthorized' });
 
         signIn();
-        fixture = TestBed.createComponent(CampaignGmScreen);
+        fixture = createScreen();
         fixture.detectChanges();
         httpTesting.expectOne(r => r.url.includes('/campaigns/1')).flush(buildCampaign());
         fixture.detectChanges();

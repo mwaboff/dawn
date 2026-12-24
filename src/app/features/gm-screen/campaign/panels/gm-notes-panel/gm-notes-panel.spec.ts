@@ -14,11 +14,14 @@ function notesStub() {
     refusedBecause: signal<string | null>(null),
     keptOnDevice: signal(true),
     tooLongBy: signal(0),
+    newer: signal<{ text: string; version: number } | null>(null),
+    cameFromElsewhere: signal(false),
     type: vi.fn(),
     save: vi.fn(),
     retry: vi.fn(),
     keepBoth: vi.fn(),
     useTheirs: vi.fn(),
+    showNewer: vi.fn(),
   };
 }
 
@@ -117,6 +120,54 @@ describe('GmNotesPanel', () => {
 
       expect(notes.keepBoth).toHaveBeenCalledOnce();
       expect(notes.useTheirs).toHaveBeenCalledOnce();
+    });
+  });
+
+  describe('when newer notes arrive', () => {
+    const arrive = () => {
+      notes.newer.set({ text: 'the door is a door', version: 5 });
+      fixture.detectChanges();
+    };
+
+    it('shows them when the cursor is somewhere else', () => {
+      arrive();
+
+      expect(notes.showNewer).toHaveBeenCalledOnce();
+    });
+
+    it('only says so while the cursor is in the box', () => {
+      input().focus();
+      arrive();
+
+      expect(notes.showNewer).not.toHaveBeenCalled();
+      expect(status()).toBe('Changed somewhere else');
+    });
+
+    it('shows them on request and returns to the text', async () => {
+      input().focus();
+      arrive();
+      button('Show')?.click();
+      await fixture.whenStable();
+
+      expect(notes.showNewer).toHaveBeenCalledOnce();
+      expect(document.activeElement).toBe(input());
+    });
+
+    it('shows them with the first check after the GM left the box', () => {
+      input().focus();
+      arrive();
+      input().blur();
+      expect(notes.showNewer).not.toHaveBeenCalled();
+      arrive();
+
+      expect(notes.showNewer).toHaveBeenCalledOnce();
+    });
+
+    it('says where the text came from', () => {
+      notes.cameFromElsewhere.set(true);
+      fixture.detectChanges();
+
+      expect(status()).toBe('Updated');
     });
   });
 

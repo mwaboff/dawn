@@ -157,6 +157,103 @@ describe('GmNotes', () => {
     });
   });
 
+  describe('newer notes from a check', () => {
+    it('are offered, and shown when asked for', () => {
+      notes.takeIn(campaign('theirs', 4));
+      expect(notes.text()).toBe('start');
+      expect(notes.newer()).toEqual({ text: 'theirs', version: 4 });
+
+      notes.showNewer();
+      expect(notes.text()).toBe('theirs');
+      expect(notes.newer()).toBeNull();
+      expect(notes.cameFromElsewhere()).toBe(true);
+    });
+
+    it('are what the next save starts from', () => {
+      notes.takeIn(campaign('theirs', 4));
+      notes.showNewer();
+      typeAndPause('theirs and mine');
+
+      expect(notes.cameFromElsewhere()).toBe(false);
+      const request = sent();
+      expect(request.request.body).toEqual({ gmNotes: 'theirs and mine', gmNotesVersion: 4 });
+      request.flush(campaign('theirs and mine', 5));
+    });
+
+    it.each([2, 3])('are not newer with version %i', version => {
+      notes.takeIn(campaign('old', version));
+
+      expect(notes.newer()).toBeNull();
+    });
+
+    it('leave typed text alone, and the save asks the GM', () => {
+      notes.type('typed');
+      notes.takeIn(campaign('theirs', 4));
+      notes.showNewer();
+      expect(notes.text()).toBe('typed');
+      expect(notes.newer()).toBeNull();
+
+      vi.advanceTimersByTime(800);
+      refuse(sent(), 409);
+      httpMock.expectOne(CAMPAIGN_URL).flush(campaign('theirs', 4));
+      expect(notes.status()).toBe('changed');
+      expect(notes.text()).toBe('typed');
+    });
+
+    it('are not shown once the GM types after they were offered', () => {
+      notes.takeIn(campaign('theirs', 4));
+      notes.type('typed');
+      notes.showNewer();
+
+      expect(notes.newer()).toBeNull();
+      expect(notes.text()).toBe('typed');
+      vi.advanceTimersByTime(800);
+      const request = sent();
+      expect(request.request.body).toEqual({ gmNotes: 'typed', gmNotesVersion: 3 });
+      request.flush(campaign('typed', 5));
+    });
+
+    it.each(['failed', 'unanswered'])('leave text alone whose save %s', kind => {
+      typeAndPause('typed');
+      if (kind === 'failed') refuse(sent(), 500);
+      else loseAnswer(sent());
+      notes.takeIn(campaign('theirs', 4));
+
+      expect(notes.newer()).toBeNull();
+      expect(notes.text()).toBe('typed');
+      expect(notes.status()).toBe('failed');
+    });
+
+    it('make the GM choose again, also about a text that another tab once took over from here', () => {
+      typeAndPause('one');
+      refuse(sent(), 401);
+      // The GM signs in in another tab, which takes over the copy and saves it.
+      localStorage.clear();
+      typeAndPause('one two');
+      refuse(sent(), 409);
+      httpMock.expectOne(CAMPAIGN_URL).flush(campaign('one', 4));
+      sent().flush(campaign('one two', 5));
+      notes.takeIn(campaign('theirs', 6));
+      notes.showNewer();
+
+      typeAndPause('theirs and mine');
+      refuse(sent(), 409);
+      httpMock.expectOne(CAMPAIGN_URL).flush(campaign('one', 7));
+      expect(notes.status()).toBe('changed');
+    });
+
+    it('are nothing to show when only spaces at the end differ', () => {
+      notes.takeIn(campaign('start  ', 4));
+      expect(notes.newer()).toBeNull();
+      expect(notes.text()).toBe('start');
+
+      typeAndPause('start typed');
+      const request = sent();
+      expect(request.request.body).toEqual({ gmNotes: 'start typed', gmNotesVersion: 4 });
+      request.flush(campaign('start typed', 5));
+    });
+  });
+
   describe('a failed save', () => {
     it.each([400, 401, 403, 500])('keeps the text after a %i, and saves it on a retry', status => {
       typeAndPause('typed');

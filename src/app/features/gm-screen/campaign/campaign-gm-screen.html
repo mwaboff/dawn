@@ -37,6 +37,9 @@
 
     <app-gm-panel-grid [panels]="panels()" storageKey="gm-screen-campaign">
       <app-fear-counter-panel gmBoardLead />
+      @if (stopped(); as message) {
+        <app-save-problem gmBoardLead class="gm-screen-stopped" [message]="message" />
+      }
     </app-gm-panel-grid>
 
     <app-dice-roller />

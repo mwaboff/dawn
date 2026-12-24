@@ -1,4 +1,4 @@
-<div class="notes__head">
+<div class="notes__head" [class.notes__head--newer]="notes.newer()">
   <label class="notes__label" for="gm-notes-textarea">Private to game masters</label>
 
   @if (notes.tooLongBy(); as extra) {
@@ -8,12 +8,19 @@
   } @else if (notes.status() === 'changed') {
     <p class="notes__alert" role="alert">Not saved. Changed somewhere else, see below.{{ notes.keptOnDevice() ? '' : ' Keep this page open.' }}</p>
   }
-  <span class="notes__status" role="status">
-    @if (!notes.tooLongBy()) {
-      @switch (notes.status()) {
-        @case ('saving') { Saving }
-        @case ('saved') { Saved }
+  <span class="notes__state">
+    <span class="notes__status" role="status">
+      @if (notes.newer()) {
+        Changed somewhere else
+      } @else if (!notes.tooLongBy()) {
+        @switch (notes.status()) {
+          @case ('saving') { Saving }
+          @case ('saved') { {{ notes.cameFromElsewhere() ? 'Updated' : 'Saved' }} }
+        }
       }
+    </span>
+    @if (notes.newer()) {
+      <button type="button" class="btn btn--secondary btn--sm" aria-label="Show the changed notes" (click)="onShowNewer()">Show</button>
     }
   </span>
 </div>
