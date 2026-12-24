@@ -120,6 +120,11 @@ describe('searchRules', () => {
     ['when does a countdown tick', 'countdowns'],
     ['how many stress', 'stress'],
     ['saving throw', 'teamwork-rolls'],
+    ['help a friend', 'teamwork-rolls'],
+    ['0 hp', 'death-moves'],
+    ['critical hit', 'action-roll-results'],
+    ['who goes first', 'spotlight'],
+    ['how hard should it be', 'difficulty'],
   ])('answers "%s" with the topic %s first', (query, id) => {
     expect(ids(query)[0]).toBe(id);
   });

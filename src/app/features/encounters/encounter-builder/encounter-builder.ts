@@ -14,6 +14,7 @@ import { EncounterService } from '../../../shared/services/encounter.service';
 import { EscapeStack } from '../../../shared/services/escape-stack.service';
 import { ScreenLayout } from '../../../shared/services/screen-layout.service';
 import { ChangeKeeper, UnsavedChanges } from '../../../shared/services/unsaved-changes.service';
+import { onPageReturn } from '../../../shared/utils/page-return.utils';
 import { ENCOUNTERS_LIST_PATH, encounterEditPath } from '../encounter-routes';
 import { BudgetBar } from './components/budget-bar/budget-bar';
 import { CampaignLine } from './components/campaign-line/campaign-line';
@@ -98,6 +99,8 @@ export class EncounterBuilder implements ChangeKeeper, OnInit {
       if (this.pane() === 'fight') onCleanup(escapeStack.add(() => this.closeFight(), () => this.budgetBar()?.nativeElement.offsetParent !== null));
     });
     inject(UnsavedChanges).watch(this);
+    // The encounter may have been changed in another tab meanwhile.
+    onPageReturn(() => this.checkForNewer());
   }
 
   ngOnInit(): void {
@@ -134,6 +137,20 @@ export class EncounterBuilder implements ChangeKeeper, OnInit {
         this.draft.load(response);
         this.loadCampaigns();
       });
+  }
+
+  private checkForNewer(): void {
+    if (this.loading() || this.loadError()) return;
+    this.saves.check().pipe(takeUntilDestroyed(this.destroyRef)).subscribe(isLoaded => {
+      if (isLoaded) this.loadCampaigns();
+    });
+  }
+
+  chooseVersion(version: 'newer' | 'this'): void {
+    // The button that was pressed goes away with the message.
+    this.saveButton()?.nativeElement.focus();
+    this.saves.choose(version);
+    if (version === 'newer') this.loadCampaigns();
   }
 
   onPicked(pick: BestiaryPick): void {

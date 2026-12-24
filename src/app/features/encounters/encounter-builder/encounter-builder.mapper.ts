@@ -3,6 +3,7 @@ import { mapEnvironmentToCardData } from '../../../shared/mappers/environment.ma
 import { CardData, RESTRICTED_CARD_TITLE } from '../../../shared/components/daggerheart-card/daggerheart-card.model';
 import { CreateEncounterRequest, EncounterResponse } from '../../../shared/models/encounter-api.model';
 import { BattleBudget, ChosenAdjustments } from '../../../shared/utils/battle-points.utils';
+import { DEFAULT_PARTY_SIZE } from '../../../shared/utils/party.utils';
 import { inFight } from './fight-roster.utils';
 import { FightCopy } from './fight.model';
 
@@ -57,6 +58,20 @@ export function buildEncounterPayload(state: EncounterBuilderFormState): CreateE
     adjustmentLowerTier: !!state.adjustments.lowerTier,
     adversaries: inFight(state.roster).map(({ adversaryId, label, tierOverride }) => ({ adversaryId, label, tierOverride })),
   };
+}
+
+/** What the server holds of an encounter, written as `buildEncounterPayload` writes the form, to compare the two. */
+export function heldText(response: EncounterResponse): string {
+  return JSON.stringify(buildEncounterPayload({
+    name: response.name,
+    description: response.description ?? '',
+    partySize: response.partySize ?? DEFAULT_PARTY_SIZE,
+    adjustments: toChosenAdjustments(response),
+    environmentId: response.environmentId,
+    campaignId: response.campaignId ?? undefined,
+    tier: response.tier ?? undefined,
+    roster: mapResponseToRoster(response),
+  }));
 }
 
 /** The loaded encounter's environment. Needs `?expand=environment`. */

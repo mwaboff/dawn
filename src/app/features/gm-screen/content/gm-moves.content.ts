@@ -6,7 +6,7 @@ export const GM_MOVES_PANELS: readonly GmPanelDef[] = [
     title: 'Spotlighting Adversaries',
     category: 'Combat',
     defaultOrder: 120,
-    keywords: ['turn', 'initiative', 'action tracker', 'spend fear', 'monster turn', 'sprint'],
+    keywords: ['turn', 'initiative', 'action tracker', 'spend fear', 'monster turn', 'sprint', 'who goes first'],
     body: {
       blocks: [
         {

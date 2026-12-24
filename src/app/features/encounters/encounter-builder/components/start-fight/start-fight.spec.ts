@@ -278,4 +278,39 @@ describe('StartFight', () => {
 
     expect(problem()).toBeUndefined();
   });
+
+  it.each([
+    ['was changed elsewhere', () => of(response({ name: 'Ambush at the ford' })), 'Choose a version at the top before the fight.'],
+    ['was deleted', () => throwError(() => new HttpErrorResponse({ status: 404 })), 'There is no fight to start: this encounter was deleted.'],
+  ])('starts nothing for an encounter that %s', async (_, answer, message) => {
+    const { update, start } = await show({ saved: {} });
+    vi.spyOn(TestBed.inject(EncounterService), 'getEncounter').mockReturnValue(answer());
+    draft.add(guard, 1);
+    saves.check().subscribe();
+    await update$();
+
+    await press();
+
+    expect(update).not.toHaveBeenCalled();
+    expect(start).not.toHaveBeenCalled();
+    expect(problem()).toBe(message);
+  });
+
+  it('waits for the question to the server before it starts the fight', async () => {
+    const { start } = await show({ saved: {} });
+    const answer = new Subject<EncounterResponse>();
+    vi.spyOn(TestBed.inject(EncounterService), 'getEncounter').mockReturnValue(answer);
+    draft.add(guard, 1);
+    saves.send();
+    saves.check().subscribe();
+    await update$();
+
+    await press();
+    expect(start).not.toHaveBeenCalled();
+    answer.next(response());
+    answer.complete();
+    await update$();
+
+    expect(start).toHaveBeenCalledTimes(1);
+  });
 });

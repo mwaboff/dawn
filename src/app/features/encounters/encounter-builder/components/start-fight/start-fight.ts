@@ -15,6 +15,8 @@ import { EncounterSave } from '../../encounter-save';
 
 const SAVE_FAILED = 'The fight did not start, because the encounter could not be saved.';
 const SAVE_UNCONFIRMED = 'The fight did not start, because the save was not confirmed.';
+const HELD_BY_CHANGE = 'Choose a version at the top before the fight.';
+const HELD_BY_DELETION = 'There is no fight to start: this encounter was deleted.';
 
 /**
  * The fight button at the foot of the builder: saves what is not saved, then opens the fight in progress, or
@@ -39,9 +41,9 @@ export class StartFight {
   readonly saved = output<number>();
 
   readonly starting = signal(false);
-  /** Gone once another campaign is chosen. */
+  /** Gone once another campaign is chosen, or once a change from elsewhere comes up or is settled. */
   private readonly failure = linkedSignal({
-    source: () => this.draft().campaignId(),
+    source: () => `${this.draft().campaignId()} ${!!this.saves().elsewhere()}`,
     computation: (): { text: string; isStart?: boolean } | null => null,
   });
   /** A start that seemed to fail says nothing once its fight turns out to be in progress. */
@@ -79,13 +81,14 @@ export class StartFight {
 
     // What the button said at the press is what happens: with a fight in progress, nothing is started.
     const shown = this.fight().run;
-    const { encounterId, saving } = this.saves();
-    const onItsWay$ = saving() ? this.saves().pending() : of(null);
-    onItsWay$.pipe(
+    const { encounterId, elsewhere } = this.saves();
+    this.saves().settled().pipe(
       switchMap(() => this.save(encounterId() === null || this.draft().lacksPartySize())),
       switchMap(isSaved => {
         if (!isSaved) {
-          this.fail({ text: this.saves().isUnconfirmed() ? SAVE_UNCONFIRMED : SAVE_FAILED });
+          const held = elsewhere();
+          const unsaved = this.saves().isUnconfirmed() ? SAVE_UNCONFIRMED : SAVE_FAILED;
+          this.fail({ text: held ? (held.newer ? HELD_BY_CHANGE : HELD_BY_DELETION) : unsaved });
           return of(null);
         }
         if (!shown) return this.launcher.start(encounterId()!, this.draft().campaignId(), this.draft().editedAt());
@@ -112,6 +115,7 @@ export class StartFight {
 
   /** Until nothing is left to save, so that the fight is of what is on screen. False when a save failed. */
   private save(mustSend = false): Observable<boolean> {
+    if (this.saves().elsewhere()) return of(false);
     if (!mustSend && !this.draft().hasUnsavedChanges()) return of(true);
     return this.saves().send().pipe(switchMap(response => {
       if (!response) return of(false);

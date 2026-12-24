@@ -584,4 +584,59 @@ describe('EncounterBuilder', () => {
       expect(context.component.draft.campaignId()).toBeUndefined();
     });
   });
+
+  describe('coming back to the page', () => {
+    function comeBack(fixture: ComponentFixture<EncounterBuilder>): void {
+      window.dispatchEvent(new Event('blur'));
+      window.dispatchEvent(new Event('focus'));
+      fixture.detectChanges();
+    }
+    const changedElsewhere = (context: ReturnType<typeof setupLoaded>) => vi.mocked(context.encounterService.getEncounter)
+      .mockReturnValue(of(buildEncounterResponse({ id: 7, name: 'Changed elsewhere' })));
+    const press = (fixture: ComponentFixture<EncounterBuilder>, text: string) => {
+      const buttons: HTMLButtonElement[] = Array.from(fixture.nativeElement.querySelectorAll('button'));
+      buttons.find(button => button.textContent?.trim() === text)!.click();
+      fixture.detectChanges();
+    };
+
+    it('shows a newer version when nothing is unsaved', () => {
+      const context = setupLoaded();
+      changedElsewhere(context);
+
+      comeBack(context.fixture);
+
+      expect(context.component.draft.name()).toBe('Changed elsewhere');
+      expect(statusText(context.fixture)).toBe('Saved');
+    });
+
+    it.each([
+      ['Load that version', 'Changed elsewhere', 'Saved'],
+      ['Keep this one', 'Mine', 'Unsaved changes'],
+    ])('says so when something is unsaved, until the GM presses "%s"', (button, name, status) => {
+      const context = setupLoaded();
+      typeInto(context.fixture, '.builder__name-input', 'Mine');
+      changedElsewhere(context);
+      const update = vi.spyOn(context.encounterService, 'updateEncounter');
+
+      comeBack(context.fixture);
+      context.component.onSave();
+
+      expect(context.fixture.nativeElement.querySelector('[role="alert"]').textContent).toContain('changed in another tab');
+      expect([update.mock.calls.length, context.component.draft.name()]).toEqual([0, 'Mine']);
+      press(context.fixture, button);
+
+      expect(context.fixture.nativeElement.querySelector('[role="alert"]')).toBeNull();
+      expect([context.component.draft.name(), statusText(context.fixture)]).toEqual([name, status]);
+    });
+
+    it('asks nothing for an encounter that was never saved', () => {
+      const context = setup(null);
+      context.fixture.detectChanges();
+      const get = vi.spyOn(context.encounterService, 'getEncounter');
+
+      comeBack(context.fixture);
+
+      expect(get).not.toHaveBeenCalled();
+    });
+  });
 });

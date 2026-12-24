@@ -1,7 +1,7 @@
 import { CreateEncounterRequest, EncounterResponse } from '../../../shared/models/encounter-api.model';
 import { hiddenShare } from '../../../shared/utils/battle-points.utils';
 import { SavedPoints, visibleTypes } from './draft-budget';
-import { toSavedBudget } from './encounter-builder.mapper';
+import { heldText, toSavedBudget } from './encounter-builder.mapper';
 import { FightCopy } from './fight.model';
 
 /** What was on screen when a save was sent, to compare with once the answer is here. */
@@ -17,6 +17,8 @@ export interface SentDraft {
 /** What the server is known to hold. */
 export interface SavedEncounter extends SavedPoints {
   text: string;
+  /** The same as the server answered it, to tell when someone else has changed it. */
+  held: string;
   name: string;
   campaignId?: number;
   /** An encounter can be saved without a party size. The screen then works with the default. */
@@ -39,6 +41,7 @@ export function onlyChangedCampaign(
 export function savedFrom(sent: SentDraft, response: EncounterResponse): SavedEncounter {
   return {
     text: sent.text,
+    held: heldText(response),
     name: sent.payload.name,
     campaignId: response.campaignId ?? undefined,
     lacksPartySize: response.partySize == null,

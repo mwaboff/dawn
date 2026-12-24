@@ -334,4 +334,61 @@ describe('EncounterDraft', () => {
       expect(draft.name()).toBe('Ambush');
     });
   });
+
+  describe('when the server holds something newer', () => {
+    const newer = (overrides: Partial<EncounterResponse> = {}) => response({ lastModifiedAt: '2', ...overrides });
+    const bears = [entry(1, ogre)];
+
+    it('takes only the time when what it holds is what this screen already knows', () => {
+      const draft = loaded();
+      draft.add(guard, 1);
+
+      expect(draft.catchUp(newer(), [])).toBe('same');
+      expect([draft.editedAt(), draft.counts().get(guard.id), draft.hasUnsavedChanges()]).toEqual(['2', 1, true]);
+    });
+
+    it('loads it when nothing here is unsaved', () => {
+      const draft = loaded();
+
+      expect(draft.catchUp(newer({ adversaries: bears }), [])).toBe('loaded');
+      expect([draft.counts().get(ogre.id), draft.hasUnsavedChanges()]).toEqual([1, false]);
+    });
+
+    it('replaces nothing when there is unsaved work here', () => {
+      const draft = loaded();
+      draft.add(guard, 1);
+
+      expect(draft.catchUp(newer({ adversaries: bears }), [])).toBe('changed');
+      expect([...draft.counts()]).toEqual([[guard.id, 1]]);
+    });
+
+    it('counts as saved what is the same as on screen', () => {
+      const draft = loaded();
+      draft.changePartySize(1);
+
+      expect(draft.catchUp(newer({ partySize: 5 }), [])).toBe('same');
+      expect(draft.hasUnsavedChanges()).toBe(false);
+    });
+
+    it('knows a save of its own that got no answer, and keeps what was done since', () => {
+      const draft = loaded();
+      draft.changePartySize(1);
+      const sent = draft.toSend();
+      draft.changePartySize(1);
+
+      expect(draft.catchUp(newer({ partySize: 5 }), [sent])).toBe('same');
+      expect([draft.partySize(), draft.hasUnsavedChanges()]).toEqual([6, true]);
+    });
+
+    it('sends everything that differs from it when the GM keeps this version', () => {
+      const draft = loaded();
+      draft.add(guard, 1);
+
+      draft.saveOver(newer({ campaignId: 3 }));
+
+      expect(draft.toSend().clearsCampaign).toBe(true);
+      expect(draft.catchUp(newer({ campaignId: 3 }), [])).toBe('same');
+      expect(draft.hasUnsavedChanges()).toBe(true);
+    });
+  });
 });
