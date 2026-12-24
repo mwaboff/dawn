@@ -1,18 +1,18 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { Observable, Subject, defer, of } from 'rxjs';
+import { EMPTY, Observable, Subject, defer, of } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AuthService } from '../../core/services/auth.service';
 import { checkUserOnRestoredPage } from './restored-page.utils';
-import { ANSWER_TIMEOUT_MS } from './save-queue';
+import { ANSWER_TIMEOUT_MS, SaveQueue, areQueuesWaiting } from './save-queue';
 
 describe('checkUserOnRestoredPage', () => {
   const user = signal<{ id: number } | null>(null);
   const askServer = vi.fn<() => Observable<{ id: number } | null>>();
   const reload = vi.fn();
 
-  const isVisible = () => document.documentElement.style.opacity !== '0';
+  const isVisible = () => document.body.style.opacity !== '0';
   const showPage = (persisted = true) => window.dispatchEvent(Object.assign(new Event('pageshow'), { persisted }));
   /** The real service also changes `user`, except when the server can't be reached. */
   const answer = (signedIn: { id: number } | null) => {
@@ -33,7 +33,8 @@ describe('checkUserOnRestoredPage', () => {
   afterEach(() => {
     // Uses up the listener that a real reload would take with it.
     window.dispatchEvent(new Event('beforeunload'));
-    document.documentElement.style.opacity = '';
+    document.body.style.opacity = '';
+    areQueuesWaiting.next(false);
     vi.unstubAllGlobals();
     vi.useRealTimers();
   });
@@ -97,6 +98,76 @@ describe('checkUserOnRestoredPage', () => {
     vi.advanceTimersByTime(10_000);
     expect(askServer).toHaveBeenCalledTimes(3);
     expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  it('stops asking when the user signs out in the app meanwhile', () => {
+    askServer.mockReturnValue(of(null));
+    showPage();
+
+    user.set(null);
+    vi.advanceTimersByTime(60_000);
+
+    expect(askServer).toHaveBeenCalledTimes(1);
+    expect(reload).not.toHaveBeenCalled();
+    expect(areQueuesWaiting.value).toBe(false);
+  });
+
+  describe('a change that waits to be saved', () => {
+    let first: Subject<unknown>;
+    const send = vi.fn(() => of('saved'));
+    const settled = vi.fn();
+
+    /** The page is left while the change waits behind another one, whose answer comes after the return. */
+    beforeEach(() => {
+      send.mockClear();
+      settled.mockReset();
+      first = new Subject();
+      const queue = new SaveQueue(() => EMPTY, () => user()?.id === 1);
+      queue.add(first).subscribe();
+      queue.add(defer(send)).subscribe({ next: settled, error: settled });
+    });
+
+    it('goes out once for the same user, when the server has answered', () => {
+      const session = new Subject<{ id: number }>();
+      askServer.mockReturnValue(session);
+      showPage();
+      first.complete();
+      expect(send).not.toHaveBeenCalled();
+
+      session.next({ id: 1 });
+      session.complete();
+
+      expect(send).toHaveBeenCalledTimes(1);
+      expect(settled).toHaveBeenCalledWith('saved');
+    });
+
+    it.each([null, { id: 2 }])('never goes out when the page now belongs to %o', signedIn => {
+      const session = new Subject<{ id: number } | null>();
+      askServer.mockReturnValue(session);
+      showPage();
+      first.complete();
+
+      user.set(signedIn);
+      session.next(signedIn);
+      session.complete();
+
+      expect(send).not.toHaveBeenCalled();
+    });
+
+    it('keeps waiting without a connection, also when the page is restored again', () => {
+      askServer.mockReturnValue(of(null));
+      showPage();
+      first.complete();
+      showPage();
+      vi.advanceTimersByTime(3 * ANSWER_TIMEOUT_MS);
+      expect(send).not.toHaveBeenCalled();
+      expect(settled).not.toHaveBeenCalled();
+
+      askServer.mockImplementation(() => answer({ id: 1 }));
+      vi.advanceTimersByTime(5_000);
+
+      expect(send).toHaveBeenCalledTimes(1);
+    });
   });
 
   it('asks nothing for a normal page load, or on a page of a guest', () => {

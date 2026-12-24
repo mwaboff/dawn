@@ -1,8 +1,14 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { EMPTY, Observable, Observer, Subject, TimeoutError, catchError, concatMap, defer, tap, throwError, timeout } from 'rxjs';
+import {
+  BehaviorSubject, EMPTY, Observable, Observer, Subject, TimeoutError, catchError, concatMap, defer, first, switchMap, tap,
+  throwError, timeout,
+} from 'rxjs';
 
 /** Long enough for a slow connection. A request this small that takes longer is most likely lost. */
 export const ANSWER_TIMEOUT_MS = 10_000;
+
+/** True while the app doesn't know who is signed in. Until then nothing in any queue is sent, and nothing fails. */
+export const areQueuesWaiting = new BehaviorSubject(false);
 
 /**
  * Sends a page's requests one at a time, so that they reach the server in the order the user made the
@@ -39,8 +45,7 @@ export class SaveQueue {
   /** For a change that stands on its own, such as a value the user set. */
   add<T>(request$: Observable<T>): Observable<T> {
     return new Observable(caller => {
-      this.turns.next(defer(() => (this.isSameUser() ? request$ : throwError(signedOut))).pipe(
-        timeout({ first: ANSWER_TIMEOUT_MS }),
+      this.turns.next(this.send(request$).pipe(
         tap(caller),
         catchError((error: unknown) => (error instanceof TimeoutError ? this.recover() : EMPTY)),
       ));
@@ -115,6 +120,13 @@ export class SaveQueue {
         }),
       )));
     });
+  }
+
+  private send<T>(request$: Observable<T>): Observable<T> {
+    return areQueuesWaiting.pipe(
+      first(isWaiting => !isWaiting),
+      switchMap(() => (this.isSameUser() ? request$ : throwError(signedOut)).pipe(timeout({ first: ANSWER_TIMEOUT_MS }))),
+    );
   }
 }
 

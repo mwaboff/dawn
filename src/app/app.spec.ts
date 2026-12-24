@@ -31,7 +31,7 @@ describe('App', () => {
     window.dispatchEvent(Object.assign(new Event('pageshow'), { persisted: true }));
 
     TestBed.inject(HttpTestingController).expectOne(request => request.url.endsWith('/auth/me')).flush({ id: 1 });
-    expect(document.documentElement.style.opacity).toBe('');
+    expect(document.body.style.opacity).toBe('');
   });
 
   it('should render navigation', async () => {

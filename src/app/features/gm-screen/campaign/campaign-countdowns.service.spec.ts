@@ -235,6 +235,16 @@ describe('CampaignCountdowns', () => {
   describe('adding and deleting', () => {
     const request = { campaignId: 7, name: 'Guards', type: 'STANDARD', loopBehavior: 'NONE', startingValue: 4 } as const;
 
+    it('does not add a countdown under another login', () => {
+      load();
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      (TestBed.inject(AuthService) as any)['currentUser'].set({ id: 2 });
+
+      tracker.add(request).subscribe({ error: () => undefined });
+
+      httpMock.expectNone(BASE_URL);
+    });
+
     it('keeps a new countdown that a list on its way does not know', () => {
       load(countdown());
       tracker.reload();
