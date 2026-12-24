@@ -1,0 +1,141 @@
+import { isPlatformBrowser } from '@angular/common';
+import { ElementRef, Injector, PLATFORM_ID, Signal, WritableSignal, afterNextRender, computed, inject } from '@angular/core';
+
+import { hostWidth } from '../../../../shared/utils/host-width.utils';
+import { createStoredIds } from '../../../../shared/utils/stored-ids';
+import { isInField } from '../../components/rules-reference/is-look-up-key';
+import { RulesReference } from '../../components/rules-reference/rules-reference';
+import { STAGE_TABS, StageTabId } from './stage-tab.model';
+
+/** From this width, in px, the rules fit beside another tab. */
+const ROOM_FOR_RULES = 720;
+
+const RULES_BESIDE_AT_FIRST: readonly string[] = ['notes'];
+
+/** Where the GM was before going to the rules. */
+interface CameFrom {
+  readonly element: HTMLElement;
+  readonly tab: StageTabId;
+  /** Set if the rules were opened for this, and close again on the way back. */
+  readonly openedRules: boolean;
+}
+
+/** What looking up a rule needs to know of the stage. */
+export interface StageForRules {
+  readonly active: WritableSignal<StageTabId>;
+  readonly opened: Signal<ReadonlySet<StageTabId>>;
+  readonly rulesTab: Signal<RulesReference | undefined>;
+  /** In the order of `tabsWithRules`. */
+  readonly rulesBeside: Signal<readonly RulesReference[]>;
+}
+
+/**
+ * Looking up a rule while the GM is busy in another tab, and the way back. The rules open beside that tab,
+ * or in their own if there is no room.
+ *
+ * Make it in a field of the stage, because it needs that component's element and lifetime.
+ */
+export class RulesLookUp {
+  private readonly injector = inject(Injector);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+  private readonly width = hostWidth();
+  /** The tabs that have the rules beside them, as the GM left them on this device. */
+  private readonly savedTabs = createStoredIds({ storageKey: 'rules-beside', isBrowser: isPlatformBrowser(inject(PLATFORM_ID)) });
+  private readonly hasRoom = computed(() => this.width() >= ROOM_FOR_RULES);
+  private cameFrom: CameFrom | null = null;
+
+  /** The opened tabs that have the rules beside them. */
+  readonly tabsWithRules = computed<readonly StageTabId[]>(() => {
+    const saved = this.savedTabs.ids() ?? RULES_BESIDE_AT_FIRST;
+    return this.hasRoom() ? STAGE_TABS.map(({ id }) => id).filter(id => id !== 'rules' && saved.includes(id) && this.stage.opened().has(id)) : [];
+  });
+
+  constructor(private readonly stage: StageForRules) {}
+
+  /** Goes to the search of the rules: beside the open tab, or in their own. */
+  lookUp(): void {
+    this.show();
+    this.withRules(rules => rules.focusSearch());
+  }
+
+  /** Opens a topic. A GM who is typing can go on, as long as the text stays in view. */
+  openTopic(topicId: string): void {
+    const isTyping = isInField(document.activeElement);
+    this.show();
+    this.withRules(rules => {
+      rules.openTopic(topicId);
+      if (!isTyping || this.stage.active() === 'rules') rules.focusTopic();
+    });
+  }
+
+  isBeside(tab: StageTabId): boolean {
+    return this.tabsWithRules().includes(tab);
+  }
+
+  close(): void {
+    this.setBeside(this.stage.active(), false);
+    this.goBack(this.cameFrom);
+  }
+
+  /** Remembers what had the focus when the GM clicks into the rules. */
+  onFocus(event: FocusEvent): void {
+    const from = event.relatedTarget;
+    const isFromRules = (event.currentTarget as HTMLElement).contains(from as Node | null);
+    if (from instanceof HTMLElement && !isFromRules && from !== this.cameFrom?.element) {
+      this.cameFrom = { element: from, tab: this.stage.active(), openedRules: false };
+    }
+  }
+
+  /** Undoes the look-up: the focus goes back, and rules that were opened for it close. */
+  onEscape(event: KeyboardEvent): void {
+    const { cameFrom } = this;
+    const tab = this.stage.active();
+    const isInOwnTab = tab === 'rules';
+    if (!cameFrom || (cameFrom.tab !== tab && !(isInOwnTab && cameFrom.openedRules))) return;
+
+    // Tells a countdown's window or the dice, if they are open too, that the key has been used.
+    event.preventDefault();
+    if (isInOwnTab) this.stage.active.set(cameFrom.tab);
+    else if (cameFrom.openedRules) this.setBeside(cameFrom.tab, false);
+    this.goBack(cameFrom);
+  }
+
+  private show(): void {
+    const tab = this.stage.active();
+    const isInSight = tab === 'rules' || this.isBeside(tab);
+    const element = document.activeElement;
+    if (element instanceof HTMLElement && !element.closest('app-rules-reference')) {
+      this.cameFrom = { element, tab, openedRules: !isInSight };
+    }
+    if (isInSight) return;
+    if (this.hasRoom()) this.setBeside(tab, true);
+    else this.stage.active.set('rules');
+  }
+
+  private withRules(act: (rules: RulesReference) => void): void {
+    afterNextRender(() => {
+      const tab = this.stage.active();
+      const rules = tab === 'rules' ? this.stage.rulesTab() : this.stage.rulesBeside()[this.tabsWithRules().indexOf(tab)];
+      if (rules) act(rules);
+    }, { injector: this.injector });
+  }
+
+  private goBack(cameFrom: CameFrom | null): void {
+    this.cameFrom = null;
+    afterNextRender(() => {
+      const element = cameFrom?.element;
+      const canTakeFocus = element?.isConnected && element !== document.body && !element.closest('[inert]');
+      const target = canTakeFocus ? element : this.host.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]');
+      // Leaves a text box scrolled as it was, and moves the page only if that is out of sight.
+      target?.focus({ preventScroll: true });
+      target?.scrollIntoView?.({ block: 'nearest' });
+    }, { injector: this.injector });
+  }
+
+  private setBeside(tab: StageTabId, isBeside: boolean): void {
+    this.savedTabs.update(saved => {
+      const others = (saved ?? RULES_BESIDE_AT_FIRST).filter(id => id !== tab);
+      return isBeside ? [...others, tab] : others;
+    });
+  }
+}

@@ -384,6 +384,15 @@ describe('Navbar', () => {
       expect(component.isUserMenuOpen()).toBe(false);
     });
 
+    it('should stay open on an Escape that something else on the page has used', () => {
+      component.isUserMenuOpen.set(true);
+      const escape = new KeyboardEvent('keydown', { key: 'Escape', cancelable: true });
+      escape.preventDefault();
+      component.onKeydown(escape);
+
+      expect(component.isUserMenuOpen()).toBe(true);
+    });
+
     it('should return focus to the user button when the user menu closes via Escape', () => {
       vi.spyOn(authService, 'isLoggedIn').mockReturnValue(true);
       fixture.detectChanges();
@@ -733,6 +742,30 @@ describe('Navbar', () => {
 
       const createBtn = fixture.nativeElement.querySelector('.nav-create-btn');
       expect(document.activeElement).toBe(createBtn);
+    });
+  });
+
+  describe('one rule for Escape', () => {
+    const escape = () => new KeyboardEvent('keydown', { key: 'Escape', cancelable: true });
+
+    it('marks the key as used only when it closes something', () => {
+      const unused = escape();
+      component.onKeydown(unused);
+      component.isDropdownOpen.set(true);
+      const used = escape();
+      component.onKeydown(used);
+
+      expect([unused.defaultPrevented, used.defaultPrevented]).toEqual([false, true]);
+    });
+
+    it('leaves an Escape that something else has used', () => {
+      component.isDropdownOpen.set(true);
+      const event = escape();
+      event.preventDefault();
+
+      component.onKeydown(event);
+
+      expect(component.isDropdownOpen()).toBe(true);
     });
   });
 

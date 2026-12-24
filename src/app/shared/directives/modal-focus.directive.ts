@@ -67,6 +67,8 @@ export class ModalFocusDirective implements OnInit, AfterViewInit, OnDestroy {
 
   onKeydown(event: KeyboardEvent): void {
     if (event.key === 'Escape') {
+      // Tells a window behind this dialog that the key has been used.
+      event.preventDefault();
       this.escape.emit();
       return;
     }

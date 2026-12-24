@@ -1,0 +1,24 @@
+<section>
+  <h2 class="list__title">Pinned</h2>
+  <div class="list__pins">
+    @for (topic of pinned(); track topic.id) {
+      <button type="button" class="list__pin" [attr.aria-current]="topic.id === currentId() || null" (click)="opened.emit({ topicId: topic.id })">{{ topic.title }}</button>
+    } @empty {
+      <p class="list__none">Pin a topic below to keep it here.</p>
+    }
+  </div>
+</section>
+
+@for (category of categories; track category.name) {
+  <section>
+    <h2 class="list__title">{{ category.name }}</h2>
+    <ul class="list__topics">
+      @for (topic of category.topics; track topic.id) {
+        <li class="list__row" [class.is-current]="topic.id === currentId()">
+          <button type="button" class="list__topic" [attr.aria-current]="topic.id === currentId() || null" (click)="opened.emit({ topicId: topic.id })">{{ topic.title }}</button>
+          <app-pin-button [topic]="topic" />
+        </li>
+      }
+    </ul>
+  </section>
+}

@@ -1,34 +1,28 @@
 import { ChangeDetectionStrategy, Component, ElementRef, input, output, viewChild } from '@angular/core';
 
 /**
- * The shared shell for one party-list-style disclosure row on the run screen -- the campaign GM
- * screen's `sheet-viewer-panel.html`'s `.party__row` pattern, generalized so both
+ * The shared shell for one disclosure row on the run screen, so that both
  * `RunAdversaryRow` and the environment row build on one implementation instead of each
  * reimplementing the toggle/chevron/`[hidden]`-detail mechanics.
  *
  * The `.stat-row__*` classes this template uses (and the ones `RunAdversaryRow`/
  * `RunEnvironmentPanel` project in via `[row-identity]`/`[row-secondary]`/`[row-vitals]`) are
- * declared once in the global `shared/styles/stat-row.css`, shared with `sheet-viewer-panel.css`'s
- * `.party__row` -- the two used to be a copy-renamed fork with identical values, which this
- * project's CLAUDE.md bans.
+ * declared once in the global `shared/styles/stat-row.css`.
  *
  * `[row-identity]` (the name line) and `[row-secondary]` (the "Solo · Tier 3" / "Level 3" / "Event"
  * line beneath it) are two *separate* `<ng-content>` selectors landing as direct siblings inside
  * `.stat-row__identity`, not one slot with both lines nested inside a single wrapper -- that's
  * what makes `.stat-row__identity`'s `flex-direction: column` (in `shared/styles/stat-row.css`)
  * genuinely arrange two real flex items, rather than getting one child that happens to stack its
- * own contents as a side effect of an inner element being block-level. `sheet-viewer-panel.html`'s
- * `.party__row` never had this indirection (it writes `.stat-row__name`/`.stat-row__secondary`
- * directly, with no projection layer in between), which is why the party row's stacking was never
- * fragile the way the projected version briefly was.
+ * own contents as a side effect of an inner element being block-level.
  *
 
  * `[row-message]` takes the place of the second line, as one low line. It can hold a button.
  *
  * Deliberately just a shell: with every interactive control (HP/Stress marking, tokens, defeat)
  * now living in the expanded detail rather than the row, the row itself is pure read-only content
- * plus one disclosure control, so it can be a single `<button>` exactly like `.party__row` -- no
- * nested-interactive-control workaround needed.
+ * plus one disclosure control, so it can be a single `<button>` -- no nested-interactive-control
+ * workaround needed.
  *
  * Root element is a plain `<div>`, not an `<li>` -- this component is nested one level *inside*
  * `RunAdversaryRow`/`RunEnvironmentPanel`'s own host element, which is the actual direct child of

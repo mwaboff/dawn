@@ -1,34 +1,43 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 
 import { CampaignCharacterSheet } from '../../../../../shared/models/campaign-api.model';
-import { CharacterSheetView } from '../../../../character-sheet/models/character-sheet-view.model';
-import { FlashOnChange } from '../../flash-on-change.directive';
+import { injectNow } from '../../data-age';
 import { GmScreenContext } from '../../gm-screen-context.service';
-import { PartySheets } from '../../party-sheets.service';
-import { PartyMemberDetail } from './components/party-member-detail/party-member-detail';
+import { PartySheet, PartySheets } from '../../party-sheets.service';
+import { PartyCard } from './components/party-card/party-card';
+import { injectStaleText } from './stale-text';
 
 export interface PartyGroup {
   readonly label: string;
   readonly members: readonly CampaignCharacterSheet[];
 }
 
+/** A character whose name was pressed, and the button it was pressed on. */
+export interface PressedCharacter {
+  readonly id: number;
+  readonly origin: HTMLElement;
+}
+
 /**
- * Every campaign character as a vitals-first roster, because mid-combat the GM's question is
- * "what is everyone's Evasion and who is bloodied", not "show me one sheet". Each row expands into
- * the full stat block. {@link PartySheets} loads the sheets and keeps them current.
+ * Every campaign character, one card each, because mid-combat the GM's question is "who is nearly down
+ * and what does it take to hit them". {@link PartySheets} loads the sheets and keeps them current.
  */
 @Component({
   selector: 'app-sheet-viewer-panel',
   templateUrl: './sheet-viewer-panel.html',
   styleUrl: './sheet-viewer-panel.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FlashOnChange, PartyMemberDetail],
+  imports: [PartyCard],
 })
 export class SheetViewerPanel {
   private readonly context = inject(GmScreenContext);
   private readonly partySheets = inject(PartySheets);
+  protected readonly staleText = injectStaleText();
+  protected readonly now = injectNow();
 
-  readonly expandedId = signal<number | null>(null);
+  /** Whose character is open over the stage. */
+  readonly openId = input<number | null>(null);
+  readonly pressed = output<PressedCharacter>();
 
   readonly groups = computed<readonly PartyGroup[]>(() => {
     const campaign = this.context.campaign();
@@ -40,20 +49,11 @@ export class SheetViewerPanel {
 
   readonly hasMembers = computed(() => this.groups().length > 0);
 
-  sheetFor(id: number): CharacterSheetView | null {
+  sheetFor(id: number): PartySheet | null {
     return this.partySheets.sheets().get(id) ?? null;
   }
 
   hasFailed(id: number): boolean {
-    return this.partySheets.failedIds().has(id);
-  }
-
-  isExpanded(id: number): boolean {
-    return this.expandedId() === id;
-  }
-
-  /** One open at a time: two full stat blocks in a panel column is unreadable. */
-  toggle(id: number): void {
-    this.expandedId.update(current => (current === id ? null : id));
+    return this.partySheets.failedSince().has(id);
   }
 }

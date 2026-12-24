@@ -1,26 +1,37 @@
-import { ChangeDetectionStrategy, Component, computed, inject, linkedSignal, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, linkedSignal, output, signal, viewChild, viewChildren } from '@angular/core';
 
+import { isLookUpKey } from '../../components/rules-reference/is-look-up-key';
+import { RulesReference } from '../../components/rules-reference/rules-reference';
 import { CampaignFights } from '../campaign-fights.service';
 import { GmNotes } from '../gm-notes.service';
 import { EncounterBuilderPanel } from '../panels/encounter-builder-panel/encounter-builder-panel';
 import { GmNotesPanel } from '../panels/gm-notes-panel/gm-notes-panel';
+import { RulesLookUp } from './rules-look-up';
 import { STAGE_TABS, StageTabId, StageTabMark, StageTabMarks } from './stage-tab.model';
 import { StageTabs } from './stage-tabs/stage-tabs';
 
 /**
  * The large area of the GM screen, one tab at a time. A tab loads when it is first opened. After that it
  * stays on the page, out of sight, with everything typed in it and its place.
+ *
+ * The rules are a tab, and also open beside the other tabs, which make room for them. Nothing that the GM is
+ * working on is covered or built anew for that. See `RulesLookUp`.
  */
 @Component({
   selector: 'app-table-stage',
   templateUrl: './table-stage.html',
   styleUrl: './table-stage.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [EncounterBuilderPanel, GmNotesPanel, StageTabs],
+  imports: [EncounterBuilderPanel, GmNotesPanel, RulesReference, StageTabs],
+  host: { '(document:keydown)': 'onKeydown($event)' },
 })
 export class TableStage {
   private readonly fights = inject(CampaignFights);
   private readonly notes = inject(GmNotes);
+
+  /** The rules were asked for. Comes before they are shown, for whatever covers them to make way. */
+  readonly lookingUp = output<void>();
+
   protected readonly tabs = STAGE_TABS;
 
   readonly active = signal<StageTabId>(STAGE_TABS[0].id);
@@ -38,6 +49,26 @@ export class TableStage {
     source: this.active,
     computation: (active, previous) => new Set([...(previous?.value ?? []), active]),
   });
+
+  private readonly rulesTab = viewChild<RulesReference>('rulesTab');
+  private readonly rulesBeside = viewChildren<RulesReference>('rulesBeside');
+  protected readonly rules = new RulesLookUp({ active: this.active, opened: this.opened, rulesTab: this.rulesTab, rulesBeside: this.rulesBeside });
+
+  lookUp(): void {
+    this.lookingUp.emit();
+    this.rules.lookUp();
+  }
+
+  openTopic(topicId: string): void {
+    this.lookingUp.emit();
+    this.rules.openTopic(topicId);
+  }
+
+  protected onKeydown(event: KeyboardEvent): void {
+    if (!isLookUpKey(event)) return;
+    event.preventDefault();
+    this.lookUp();
+  }
 }
 
 function markOf(state: string, isProblem: boolean): StageTabMark | undefined {

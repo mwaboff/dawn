@@ -67,8 +67,6 @@ function setup(
       provideHttpClient(),
       provideHttpClientTesting(),
       provideRouter([]),
-      // `paramMap` as a stream as well as a snapshot: the builder subscribes so that Duplicate,
-      // which navigates from one item's edit URL to another's, reloads the component in place.
       {
         provide: ActivatedRoute,
         useValue: {
@@ -76,7 +74,6 @@ function setup(
             paramMap: convertToParamMap(params),
             queryParamMap: convertToParamMap(queryParams),
           },
-          paramMap: of(convertToParamMap(params)),
         },
       },
       { provide: AuthService, useValue: { isModerator: signal(isModerator) } },

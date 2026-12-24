@@ -2,7 +2,7 @@ import { Component, ChangeDetectionStrategy } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
 import { Navbar } from './layout/navbar/navbar';
 import { Footer } from './layout/footer/footer';
-import { checkUserOnRestoredPage } from './shared/utils/restored-page.utils';
+import { watchSignedInUser } from './shared/utils/signed-in-user.utils';
 
 @Component({
   selector: 'app-root',
@@ -13,6 +13,6 @@ import { checkUserOnRestoredPage } from './shared/utils/restored-page.utils';
 })
 export class App {
   constructor() {
-    checkUserOnRestoredPage();
+    watchSignedInUser();
   }
 }

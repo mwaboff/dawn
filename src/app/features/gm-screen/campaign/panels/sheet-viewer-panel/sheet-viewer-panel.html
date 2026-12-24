@@ -8,62 +8,16 @@
 
     <ul class="party">
       @for (member of group.members; track member.id) {
-        <li class="stat-row__item" [class.is-open]="isExpanded(member.id)">
-          <button
-            type="button"
-            class="stat-row__toggle"
-            [attr.aria-expanded]="isExpanded(member.id)"
-            [attr.aria-controls]="'party-detail-' + member.id"
-            (click)="toggle(member.id)"
-          >
-            <span class="stat-row__identity">
-              <span class="stat-row__name">{{ member.name }}</span>
-              <span class="stat-row__secondary">Level {{ member.level }}</span>
-              @if (sheetFor(member.id) && hasFailed(member.id)) {
-                <span class="party__status">Couldn't refresh</span>
-              }
-            </span>
-
-            @if (sheetFor(member.id); as s) {
-              <span class="stat-row__vitals">
-                <span class="stat-row__vital">
-                  <b [appFlashOnChange]="s.evasion.modified">{{ s.evasion.modified }}</b><small>Evasion</small>
-                </span>
-                <span class="stat-row__vital">
-                  <b [appFlashOnChange]="s.hitPointMarked + '/' + s.hitPointMax.modified">{{ s.hitPointMarked }}/{{ s.hitPointMax.modified }}</b><small>HP marked</small>
-                </span>
-                <span class="stat-row__vital">
-                  <b [appFlashOnChange]="s.stressMarked + '/' + s.stressMax.modified">{{ s.stressMarked }}/{{ s.stressMax.modified }}</b><small>Stress</small>
-                </span>
-                <span class="stat-row__vital">
-                  <b [appFlashOnChange]="s.hopeMarked + '/' + s.hopeMax.modified">{{ s.hopeMarked }}/{{ s.hopeMax.modified }}</b><small>Hope</small>
-                </span>
-                <span class="stat-row__vital">
-                  <!-- See `party-member-detail.html` for why: both thresholds derive from the
-                       equipped armor's own numbers, redacted along with everything else once that
-                       armor is restricted. -->
-                  <b
-                    [appFlashOnChange]="s.majorDamageThreshold.modified + '/' + s.severeDamageThreshold.modified"
-                    [attr.aria-label]="s.armorRestricted ? 'Major and Severe Damage Threshold unavailable' : null">{{ s.armorRestricted ? '—/—' : s.majorDamageThreshold.modified + '/' + s.severeDamageThreshold.modified }}</b>
-                  <small>Maj / Sev</small>
-                </span>
-              </span>
-            } @else {
-              <span class="party__status">{{ hasFailed(member.id) ? 'Vitals unavailable' : 'Loading vitals…' }}</span>
-            }
-
-            <span class="stat-row__chevron" [class.stat-row__chevron--open]="isExpanded(member.id)" aria-hidden="true">▾</span>
-          </button>
-
-          <div [id]="'party-detail-' + member.id" [hidden]="!isExpanded(member.id)">
-            @if (sheetFor(member.id); as s) {
-              <app-party-member-detail [sheet]="s" />
-            } @else {
-              <p class="party__detail-note">
-                {{ hasFailed(member.id) ? 'Could not load this character sheet.' : 'Loading…' }}
-              </p>
-            }
-          </div>
+        <li>
+          <app-party-card
+            [name]="member.name"
+            [sheet]="sheetFor(member.id)"
+            [hasFailed]="hasFailed(member.id)"
+            [stale]="staleText(member.id, now())"
+            [now]="now()"
+            [isOpen]="openId() === member.id"
+            (opened)="pressed.emit({ id: member.id, origin: $event })"
+          />
         </li>
       }
     </ul>

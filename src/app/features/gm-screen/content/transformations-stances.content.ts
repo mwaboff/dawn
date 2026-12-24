@@ -5,9 +5,7 @@ export const TRANSFORMATIONS_STANCES_PANELS: readonly GmPanelDef[] = [
     id: 'transformations',
     title: 'Transformations',
     category: 'Tables',
-    colSpan: 2,
     defaultOrder: 190,
-    defaultCollapsed: true,
     keywords: [
       'hope and fear',
       'demigod',
@@ -21,7 +19,6 @@ export const TRANSFORMATIONS_STANCES_PANELS: readonly GmPanelDef[] = [
       'community feature',
     ],
     body: {
-      kind: 'static',
       blocks: [
         {
           kind: 'text',
@@ -67,9 +64,7 @@ export const TRANSFORMATIONS_STANCES_PANELS: readonly GmPanelDef[] = [
     id: 'martial-stances',
     title: 'Martial Stances & Focus',
     category: 'Tables',
-    colSpan: 2,
     defaultOrder: 200,
-    defaultCollapsed: true,
     keywords: [
       'hope and fear',
       'martial artist',
@@ -79,7 +74,6 @@ export const TRANSFORMATIONS_STANCES_PANELS: readonly GmPanelDef[] = [
       'instinct',
     ],
     body: {
-      kind: 'static',
       blocks: [
         {
           kind: 'text',

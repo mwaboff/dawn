@@ -1,6 +1,6 @@
 import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { EncounterRunResponse } from '../../../../shared/models/encounter-run-api.model';
 import { CampaignFights } from '../campaign-fights.service';
@@ -30,15 +30,17 @@ describe('TableStage', () => {
   /** The panel in sight, found the way a screen reader finds its name. */
   const panel = () => element.querySelector<HTMLElement>('[role="tabpanel"]:not(.is-closed)')!;
   function open(index: number): void {
+    tabs()[index].focus();
     tabs()[index].click();
     fixture.detectChanges();
   }
   function press(key: string): void {
-    document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+    document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
     fixture.detectChanges();
   }
 
   beforeEach(() => {
+    localStorage.clear();
     inProgress.set([]);
     hasFailedMarks.set(false);
     notesStatus.set('saved');
@@ -54,14 +56,24 @@ describe('TableStage', () => {
       remove: { imports: [GmNotesPanel, EncounterBuilderPanel] },
       add: { imports: [NotesStub, FightStub] },
     });
+    render();
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    element.remove();
+  });
+
+  function render(): void {
+    element?.remove();
     fixture = TestBed.createComponent(TableStage);
     element = fixture.nativeElement;
     document.body.append(element);
     fixture.detectChanges();
-  });
+  }
 
-  it('starts with Notes, and has Fight last', () => {
-    expect(labels()).toEqual(['Notes', 'Fight']);
+  it('starts with Notes, then Rules, and has Fight last', () => {
+    expect(labels()).toEqual(['Notes', 'Rules', 'Fight']);
     expect(selected()).toBe('Notes');
     expect(panel().querySelector('textarea')).toBeTruthy();
     expect(panel().getAttribute('aria-labelledby')).toBe(tabs()[0].id);
@@ -71,25 +83,25 @@ describe('TableStage', () => {
   it('loads a tab when it is first opened', () => {
     expect(element.querySelector('app-encounter-builder-panel')).toBeNull();
 
-    open(1);
+    open(2);
     expect(panel().querySelector('app-encounter-builder-panel')).toBeTruthy();
   });
 
   it('keeps what was typed in a tab when it is left', () => {
-    open(1);
+    open(2);
     const search = panel().querySelector('input')!;
     search.value = 'ford';
     open(0);
     expect(panel().querySelector('textarea')).toBeTruthy();
     expect(element.querySelector('input')).toBe(search);
 
-    open(1);
+    open(2);
     expect(panel().querySelector('input')?.value).toBe('ford');
   });
 
   it('keeps the notes on the page while another tab is open', () => {
     const notes = element.querySelector('textarea');
-    open(1);
+    open(2);
 
     expect(element.querySelector('textarea')).toBe(notes);
   });
@@ -97,20 +109,20 @@ describe('TableStage', () => {
   it('shows the mark while a fight is in progress', () => {
     inProgress.set([{} as EncounterRunResponse]);
     fixture.detectChanges();
-    expect(labels()[1]).toBe('Fight, 1 in progress');
+    expect(labels()[2]).toBe('Fight, 1 in progress');
 
     inProgress.set([]);
     fixture.detectChanges();
-    expect(labels()[1]).toBe('Fight');
+    expect(labels()[2]).toBe('Fight');
   });
 
   it.each<NotesStatus>(['failed', 'changed'])('says on the tab that the notes are not saved when they are "%s"', status => {
-    open(1);
+    open(2);
     expect(announced()).toBe('');
     notesStatus.set(status);
     fixture.detectChanges();
 
-    expect(labels()).toEqual(['Notes, not saved', 'Fight']);
+    expect(labels()).toEqual(['Notes, not saved', 'Rules', 'Fight']);
     expect(announced()).toBe('Notes, not saved');
     open(0);
     expect(announced()).toBe('');
@@ -131,26 +143,213 @@ describe('TableStage', () => {
     hasFailedMarks.set(true);
     fixture.detectChanges();
 
-    expect(labels()[1]).toBe('Fight, 1 in progress, not saved');
+    expect(labels()[2]).toBe('Fight, 1 in progress, not saved');
   });
 
   it('keeps clicks and keys out of a closed tab', () => {
     const inert = () => Array.from(element.querySelectorAll<HTMLElement>('[role="tabpanel"]'), each => each.hasAttribute('inert'));
-    expect(inert()).toEqual([false, true]);
+    expect(inert()).toEqual([false, true, true]);
 
-    open(1);
-    expect(inert()).toEqual([true, false]);
+    open(2);
+    expect(inert()).toEqual([true, false, true]);
   });
 
   it('moves along the tabs with the keys, and is one stop for Tab', () => {
-    expect(tabs().map(tab => tab.tabIndex)).toEqual([0, -1]);
+    expect(tabs().map(tab => tab.tabIndex)).toEqual([0, -1, -1]);
     tabs()[0].focus();
     press('ArrowRight');
     expect(document.activeElement).toBe(tabs()[1]);
     expect(selected()).toBe('Notes');
+    press('End');
+    expect(document.activeElement).toBe(tabs()[2]);
     press('ArrowRight');
     expect(document.activeElement).toBe(tabs()[0]);
-    press('End');
-    expect(document.activeElement).toBe(tabs()[1]);
+  });
+
+  describe('the rules', () => {
+    const stage = () => fixture.componentInstance;
+    const beside = () => element.querySelector<HTMLElement>('.stage__beside:not(.is-closed)');
+    const topic = (from: Element) => from.querySelector('app-rules-topic h2')?.textContent;
+    const search = (from: Element) => from.querySelector<HTMLInputElement>('input[type="search"]')!;
+    const notes = () => element.querySelector('textarea')!;
+
+    function setWidth(width: number): void {
+      vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(function (this: HTMLElement) {
+        return this.closest('.stage__beside') ? 440 : width;
+      });
+      render();
+    }
+    function type(query: string): void {
+      const input = document.activeElement as HTMLInputElement;
+      input.value = query;
+      input.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+    }
+    function run(act: () => void): void {
+      act();
+      fixture.detectChanges();
+    }
+
+    describe('with room beside a tab', () => {
+      beforeEach(() => setWidth(980));
+
+      it('are beside the notes at first, with the list, and not beside a fight', () => {
+        expect(beside()!.querySelectorAll('.list__pin').length).toBe(4);
+        expect(topic(beside()!)).toBeUndefined();
+        open(2);
+        expect(beside()).toBeNull();
+      });
+
+      it('open with "/" from every tab, at the search', () => {
+        open(2);
+        press('/');
+        expect(document.activeElement).toBe(search(beside()!));
+
+        open(1);
+        press('/');
+        expect(document.activeElement).toBe(search(panel()));
+        expect(selected()).toBe('Rules');
+      });
+
+      it('stay closed while the GM types a slash', () => {
+        open(2);
+        panel().querySelector('input')!.focus();
+        press('/');
+
+        expect(beside()).toBeNull();
+      });
+
+      it('close with Escape after a look-up, which gives the focus back', () => {
+        open(2);
+        tabs()[2].focus();
+        press('/');
+        type('hidden');
+        press('Enter');
+        expect(topic(beside()!)).toBe('Conditions');
+        press('Escape');
+
+        expect(beside()).toBeNull();
+        expect(document.activeElement).toBe(tabs()[2]);
+      });
+
+      it('give the focus to the open tab if the GM came from one that is closed now', () => {
+        open(2);
+        press('/');
+        open(0);
+        notes().focus();
+        run(() => stage().lookUp());
+        tabs()[2].click();
+        fixture.detectChanges();
+        run(() => beside()!.querySelector<HTMLElement>('[aria-label="Close rules"]')!.click());
+
+        expect(document.activeElement).toBe(tabs()[2]);
+      });
+
+      it('stay as they are on Escape if they were open before', () => {
+        tabs()[0].focus();
+        press('/');
+        type('stress');
+        press('Enter');
+        press('Escape');
+
+        expect(document.activeElement).toBe(tabs()[0]);
+        expect(topic(beside()!)).toBe('Stress');
+        expect(search(beside()!).value).toBe('stress');
+      });
+
+      it('give the notes their cursor back', () => {
+        notes().value = 'The keeper lies';
+        notes().focus();
+        notes().setSelectionRange(4, 10);
+        run(() => stage().lookUp());
+        expect(document.activeElement).toBe(search(beside()!));
+        press('Escape');
+
+        expect(document.activeElement).toBe(notes());
+        expect([notes().selectionStart, notes().selectionEnd]).toEqual([4, 10]);
+      });
+
+      it('leave the cursor in the notes when a pinned topic opens beside them', () => {
+        notes().focus();
+        run(() => stage().openTopic('traits'));
+
+        expect(topic(beside()!)).toBe('Character Traits');
+        expect(document.activeElement).toBe(notes());
+      });
+
+      it('take the focus to a pinned topic that is opened with the keyboard', () => {
+        tabs()[0].focus();
+        run(() => stage().openTopic('rests'));
+
+        expect(document.activeElement?.textContent).toBe('Short Rest & Long Rest');
+      });
+
+      it('open a pinned topic in their own tab if that is the open one', () => {
+        open(1);
+        run(() => stage().openTopic('rests'));
+
+        expect(topic(panel())).toBe('Short Rest & Long Rest');
+        expect(beside()).toBeNull();
+      });
+
+      it('are as the GM left them when a tab is opened again', () => {
+        tabs()[0].focus();
+        press('/');
+        type('stress');
+        const before = beside();
+        open(2);
+        press('/');
+        type('hidden');
+        open(0);
+
+        expect(beside()).toBe(before);
+        expect(search(beside()!).value).toBe('stress');
+      });
+
+      it('do not build the fight anew', () => {
+        open(2);
+        const fight = panel().querySelector('app-encounter-builder-panel');
+        press('/');
+        press('Escape');
+
+        expect(panel().querySelector('app-encounter-builder-panel')).toBe(fight);
+      });
+
+      it('remember for each tab whether they are open', () => {
+        run(() => beside()!.querySelector<HTMLElement>('[aria-label="Close rules"]')!.click());
+        expect(beside()).toBeNull();
+        open(2);
+        press('/');
+        render();
+
+        expect(beside()).toBeNull();
+        open(2);
+        expect(beside()).toBeTruthy();
+      });
+    });
+
+    describe('without room beside a tab', () => {
+      beforeEach(() => setWidth(700));
+
+      it('open in their own tab, and Escape goes back to where the GM was', () => {
+        expect(beside()).toBeNull();
+        notes().focus();
+        run(() => stage().lookUp());
+        expect(selected()).toBe('Rules');
+        expect(document.activeElement).toBe(search(panel()));
+        press('Escape');
+
+        expect(selected()).toBe('Notes');
+        expect(document.activeElement).toBe(notes());
+      });
+
+      it('stay open on Escape if the GM opened the tab', () => {
+        open(1);
+        search(panel()).focus();
+        press('Escape');
+
+        expect(selected()).toBe('Rules');
+      });
+    });
   });
 });

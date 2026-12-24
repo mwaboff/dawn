@@ -1,4 +1,38 @@
-/* Page chrome lives in the global shared/styles/gm-screen-shell.css. */
-:host {
-  display: block;
+:host { display: block; }
+
+.page {
+  display: grid;
+  grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
+  gap: .75rem;
+  max-width: var(--shell-max);
+  margin: 0 auto;
+  padding: 1rem var(--shell-pad-inline);
+}
+
+.page__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: last baseline;
+  gap: .1rem 1.25rem;
+}
+
+.page__eyebrow {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--color-accent-bright);
+}
+
+.page__title {
+  margin: 0;
+  font-size: 1.5rem;
+  color: var(--color-parchment);
+}
+
+.page__intro { flex: 1 1 18rem; margin: 0; color: var(--color-parchment-a70); }
+
+.page__dice { flex: none; }
+
+@media (max-width: 700px) {
+  .page__head > div { flex: 1; }
+  .page__intro { order: 1; flex-basis: 100%; }
 }

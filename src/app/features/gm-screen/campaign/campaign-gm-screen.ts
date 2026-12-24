@@ -1,4 +1,4 @@
-import { Component, ChangeDetectionStrategy, DestroyRef, OnInit, inject, input, signal, computed, effect } from '@angular/core';
+import { Component, ChangeDetectionStrategy, DestroyRef, OnInit, inject, input, signal, computed, effect, numberAttribute } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
 import { catchError, of } from 'rxjs';
@@ -15,7 +15,9 @@ import { ConfirmDialog } from '../../../shared/components/confirm-dialog/confirm
 import { Fights } from '../../../shared/components/encounter-run/fights';
 import { losingChangesText } from '../../../shared/services/unsaved-changes.service';
 import { HoldsChanges } from '../../../core/guards/unsaved-changes.guard';
-import { SheetViewerPanel } from './panels/sheet-viewer-panel/sheet-viewer-panel';
+import { PinnedRulesPanel } from './panels/pinned-rules-panel/pinned-rules-panel';
+import { PartyCharacter } from './panels/sheet-viewer-panel/components/party-character/party-character';
+import { PressedCharacter, SheetViewerPanel } from './panels/sheet-viewer-panel/sheet-viewer-panel';
 import { TableStage } from './table-stage/table-stage';
 import { TableTop } from './table-top/table-top';
 import { isCampaignGameMaster } from '../../../shared/utils/campaign-access.utils';
@@ -32,7 +34,7 @@ const NOTES_WARNING = 'Your last notes are not saved yet, and this device could 
   templateUrl: './campaign-gm-screen.html',
   styleUrl: './campaign-gm-screen.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ConfirmDialog, SheetViewerPanel, TableStage, TableTop],
+  imports: [ConfirmDialog, PartyCharacter, PinnedRulesPanel, SheetViewerPanel, TableStage, TableTop],
   host: { '(window:beforeunload)': 'onBeforeUnload($event)' },
   // Component-scoped so each campaign page gets its own context; the public
   // /gm-screen page never provides these tokens at all.
@@ -48,14 +50,16 @@ export class CampaignGmScreen implements OnInit, HoldsChanges {
   private readonly live = inject(CampaignLive);
   private readonly destroyRef = inject(DestroyRef);
 
-  /** One screen shows one campaign: {@link CampaignGmScreenPage} builds another one for another id. */
-  readonly id = input.required<number>();
+  /** From the address. Not a number when it is not a usable id. One screen shows one campaign: see {@link PageReuseStrategy}. */
+  readonly id = input.required({ transform: numberAttribute });
 
   readonly campaign = signal<CampaignResponse | null>(null);
   readonly loading = signal(true);
   readonly errorStatus = signal<number | null>(null);
   /** Set while the GM is asked whether to leave without saving. */
   readonly answerLeaving = signal<((leave: boolean) => void) | null>(null);
+  /** The character open over the stage. */
+  readonly openCharacter = signal<PressedCharacter | null>(null);
 
   readonly canManage = computed(() =>
     isCampaignGameMaster(this.campaign(), this.authService.user()?.id) || this.authService.isAdmin(),
@@ -76,6 +80,21 @@ export class CampaignGmScreen implements OnInit, HoldsChanges {
       return;
     }
     this.loadCampaign(id);
+  }
+
+  /** A second press on the same name closes the character again. */
+  onCharacterPressed(pressed: PressedCharacter): void {
+    this.openCharacter.update(open => (open?.id === pressed.id ? null : pressed));
+  }
+
+  /** For the rules, which the character would cover. */
+  closeCharacter(): void {
+    const open = this.openCharacter();
+    if (!open) return;
+    // The focus must not go with the window: the rules remember it, as the place to lead back to.
+    const focused = document.activeElement;
+    if (!focused || focused === document.body || focused.closest('app-party-character')) open.origin.focus({ preventScroll: true });
+    this.openCharacter.set(null);
   }
 
   /**

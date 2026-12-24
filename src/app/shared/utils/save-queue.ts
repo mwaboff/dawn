@@ -7,7 +7,7 @@ import {
 /** Long enough for a slow connection. A request this small that takes longer is most likely lost. */
 export const ANSWER_TIMEOUT_MS = 10_000;
 
-/** True while the app doesn't know who is signed in. Until then nothing in any queue is sent, and nothing fails. */
+/** True while the app doesn't know who is signed in. Until then no change is sent, in a queue or not, and nothing fails. */
 export const areQueuesWaiting = new BehaviorSubject(false);
 
 /**

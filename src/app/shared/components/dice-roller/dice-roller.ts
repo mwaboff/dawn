@@ -32,7 +32,7 @@ import { RollDetails } from './components/roll-details/roll-details';
   styleUrl: './dice-roller.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
-    '(document:keydown.escape)': 'onEscape()',
+    '(document:keydown.escape)': 'onEscape($event)',
   },
 })
 export class DiceRoller implements OnDestroy {
@@ -188,8 +188,10 @@ export class DiceRoller implements OnDestroy {
     this.returnToOpener();
   }
 
-  onEscape(): void {
-    if (!this.service.isOpen()) return;
+  onEscape(event?: Event): void {
+    if (!this.service.isOpen() || event?.defaultPrevented) return;
+    // So that nothing behind the tray closes with it.
+    event?.preventDefault();
     this.service.close();
     this.returnToOpener();
   }

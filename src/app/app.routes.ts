@@ -18,7 +18,7 @@ export const routes: Routes = [
       {
         path: 'gm-screen',
         loadComponent: () => import('./features/gm-screen/gm-screen').then(m => m.GmScreen),
-        title: 'GM Screen'
+        title: 'Rules Reference'
       },
       {
         path: 'encounters',
@@ -136,7 +136,7 @@ export const routes: Routes = [
         // every remaining segment when it has no children, so 'campaign/:id' alone never matches
         // a 3-segment URL -- but this order is verified by app.routes.spec.ts, not assumed.
         path: 'campaign/:id/gm-screen',
-        loadComponent: () => import('./features/gm-screen/campaign/campaign-gm-screen-page').then(m => m.CampaignGmScreenPage),
+        loadComponent: () => import('./features/gm-screen/campaign/campaign-gm-screen').then(m => m.CampaignGmScreen),
         canDeactivate: [unsavedChangesGuard],
         title: 'Campaign GM Screen'
       },

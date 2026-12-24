@@ -1,0 +1,39 @@
+:host { flex: none; }
+
+.pin {
+  min-width: 3.75rem;
+  min-height: 34px;
+  padding: 0 .55rem;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: none;
+  color: var(--color-parchment-a70);
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
+.pin:hover { border-color: var(--color-accent-a30); color: var(--color-parchment); }
+
+.pin[aria-pressed='true'] {
+  border-color: var(--color-accent-a30);
+  background: rgba(212, 160, 86, .1);
+  color: var(--color-accent-bright);
+}
+
+.pin[aria-pressed='true']:hover { border-color: var(--color-accent); }
+
+/* Says what a press does, once the GM points at it. */
+.pin__action,
+.pin:is(:hover, :focus-visible) .pin__state { display: none; }
+.pin:is(:hover, :focus-visible) .pin__action { display: inline; }
+
+/* A finger leaves the hover behind. */
+@media (hover: none) {
+  .pin:hover:not(:focus-visible) .pin__state { display: inline; }
+  .pin:hover:not(:focus-visible) .pin__action { display: none; }
+}
+
+@media (pointer: coarse) {
+  .pin { min-height: 44px; }
+}
