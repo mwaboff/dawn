@@ -27,7 +27,7 @@ export class ListFightStarts {
 
   /** Opens the fight that is in progress, or else starts one. */
   press(encounter: EncounterResponse, { run }: EncounterFight): void {
-    const { id, name, campaignId } = encounter;
+    const { id, name, campaignId, lastModifiedAt } = encounter;
     // One at a time, also for a double click.
     if (this.startingId() !== null) return;
     this.failure.set(null);
@@ -36,7 +36,7 @@ export class ListFightStarts {
       return;
     }
     this.startingId.set(id);
-    this.launcher.start(id, campaignId ?? undefined).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    this.launcher.start(id, campaignId ?? undefined, lastModifiedAt).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       error: (error: unknown) => {
         this.startingId.set(null);
         this.failure.set({ encounter, text: startFailedText(name, error) });

@@ -25,6 +25,7 @@ export class RunRemove {
   readonly isRemoving = computed(() => this.fight().isRemoving(this.entry()));
   /** Of a row of Minions, one leaves at a time. */
   readonly isOneOfMany = computed(() => this.entry().creatures.length > 1);
+  readonly renamed = computed(() => this.fight().renamedByRemoving(this.entry()));
 
   protected readonly ignoreHeldEnter = ignoreHeldEnter;
 

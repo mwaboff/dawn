@@ -17,8 +17,16 @@
       @if (inFight()) {
         <span class="row__in-fight">{{ inFight() }} in fight</span>
       }
-      @if (problem()) {
-        <span class="row__problem">{{ problem() }}</span>
+      @if (progress(); as progress) {
+        @if (progress.onTheWay) {
+          <span class="row__on-the-way">{{ progress.onTheWay }} on the way</span>
+        }
+        @if (progress.failed) {
+          <span class="row__problem">{{ progress.failed }} not added</span>
+        }
+        @if (progress.unknown) {
+          <span class="row__problem">{{ progress.unknown }} not confirmed</span>
+        }
       }
       @if (entry().foundIn; as foundIn) {
         <span class="row__found-in"><span class="sr-only">Found in </span>{{ foundIn }}</span>
@@ -39,16 +47,12 @@
     class="btn btn--secondary btn--sm row__add"
     data-row-control="add"
     [class.row__add--added]="justAdded()"
-    [class.row__add--slow]="addState()"
     [tabindex]="tabbable() ? 0 : -1"
-    [attr.aria-disabled]="addState() === 'adding' || null"
-    [attr.aria-label]="(addState() === 'adding' ? 'Adding' : addLabel()) + ' ' + adversary().name + ', ' + cost().label"
-    (keydown)="ignoreHeldEnter($event)"
-    (click)="onAdd($event)"
+    [attr.aria-label]="addLabel() + ' ' + adversary().name + ', ' + cost().label"
+    (keydown)="onKeydown($event)"
+    (click)="added.emit()"
   >
-    @if (addState() === 'adding') {
-      Adding…
-    } @else if (justAdded()) {
+    @if (justAdded()) {
       <span aria-hidden="true">&#10003;</span>
     } @else {
       {{ addLabel() }}

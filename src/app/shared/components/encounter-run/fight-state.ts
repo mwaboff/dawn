@@ -2,7 +2,6 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { computed, signal } from '@angular/core';
 import { AsyncSubject, EMPTY, Observable, TimeoutError, catchError, defer, filter, finalize, of, switchMap, tap, throwError, timeout } from 'rxjs';
 
-import { EncounterResponse } from '../../models/encounter-api.model';
 import { EncounterRunService } from '../../services/encounter-run.service';
 import {
   EncounterRunAdversaryResponse,
@@ -168,39 +167,43 @@ export class FightState {
   /**
    * Brings an adversary into the fight, once or several times. It shows when the server has it.
    *
-   * @param actsNow the new ones count as acted, without costing Fear
+   * Sent as a press: the ones waiting behind one that fails are not sent, and the fight is loaded before
+   * anything else goes out. So it is clear which of them arrived.
+   *
+   * @param actsNow if they get a row of their own, it counts as acted, without costing Fear
    */
   add({ id: adversaryId, name }: { readonly id: number; readonly name: string }, count: number, actsNow: boolean): void {
-    if (this.rosterChanges.find('add', adversaryId)?.state === 'sending') return;
-    /** Who was in the fight when the request went out. */
-    let before: Set<number> | undefined;
-    const newIn = (run: EncounterRunResponse) => (before
-      ? run.adversaries.filter(row => row.adversaryId === adversaryId && !before?.has(row.id))
-      : []);
-
-    this.changeRoster({
-      kind: 'add',
-      id: adversaryId,
-      name,
-      state: 'sending',
-      isDone: run => newIn(run).length > 0,
-      whenDone: () => this.onAdded(newIn(this.answer()!)[0].id, actsNow),
-    }, defer(() => {
-      before = new Set(this.answer()?.adversaries.map(row => row.id));
+    const key = this.rosterChanges.start({ kind: 'add', id: adversaryId, name, count, actsNow });
+    const request$ = defer(() => {
+      this.rosterChanges.update(key, { before: new Set(this.answer()?.adversaries.map(row => row.id)) });
       return this.runService.addAdversary(this.runId, { adversaryId, count });
-    }));
+    });
+
+    this.saves.addPress(request$, () => this.lookForAdded(key)).subscribe({
+      next: run => this.fill(run, [], key),
+      error: (error: unknown) => {
+        if (isSignedOut(error)) this.signedOut.set(true);
+        // One that was sent may have arrived all the same, and `lookForAdded` finds out.
+        else if (this.rosterChanges.find(key)?.before) return;
+        this.rosterChanges.update(key, { state: 'failed' });
+      },
+    });
   }
 
   /** Takes an adversary out of the fight for good. It stays on screen until the server has done it. */
   remove(rowId: number): void {
-    if (!this.findRow(rowId) || this.rosterChanges.find('remove', rowId)?.state === 'sending') return;
-    this.changeRoster({
-      kind: 'remove',
-      id: rowId,
-      name: nameInFight(this.run()!.adversaries, rowId),
-      state: 'sending',
-      isDone: run => !run.adversaries.some(({ id }) => id === rowId),
-    }, this.runService.removeAdversary(this.runId, rowId));
+    if (!this.findRow(rowId) || this.rosterChanges.isRemoving(rowId)) return;
+    const name = nameInFight(this.run()!.adversaries, rowId);
+    const key = this.rosterChanges.start({ kind: 'remove', id: rowId, name, count: 1 });
+    let isUnreachable = false;
+    this.request(
+      this.runService.removeAdversary(this.runId, rowId),
+      run => !run.adversaries.some(({ id }) => id === rowId),
+      () => (isUnreachable = true),
+    ).subscribe({
+      next: run => this.fill(run),
+      error: () => this.rosterChanges.update(key, { state: isUnreachable ? 'unknown' : 'failed' }),
+    });
   }
 
   /**
@@ -290,17 +293,12 @@ export class FightState {
 
   /**
    * Call it with the answer to Start. The server doesn't say whether the fight is new, but a new one has no marks.
-   * One without marks looks as the GM expects, unless the encounter was edited since: see {@link checkForLaterEdits}.
+   * One without marks looks as the GM expects, unless the encounter was edited since.
+   *
+   * @param editedAt when the encounter was last edited
    */
-  checkForEarlierMarks(started: EncounterRunResponse): void {
-    this.earlierText.set(earlierFightText(started, false));
-  }
-
-  /** Call it after {@link checkForEarlierMarks}, with the encounter as the server has it now. */
-  checkForLaterEdits(started: EncounterRunResponse, encounter: EncounterResponse): void {
-    // By now the fight may have been restarted, with the edits in it.
-    const now = this.answer() ?? started;
-    if (isEditedSince(now, encounter)) this.earlierText.set(earlierFightText(now, true));
+  checkForEarlierMarks(started: EncounterRunResponse, editedAt?: string): void {
+    this.earlierText.set(earlierFightText(started, isEditedSince(started, editedAt)));
   }
 
   hasFailedChanges(): boolean {
@@ -364,23 +362,31 @@ export class FightState {
     return this.request(request$, hasHappened, () => this.unconfirmed.set(change));
   }
 
-  private changeRoster(change: RosterChange, request$: Observable<EncounterRunResponse>): void {
-    const { kind, id } = change;
-    let isUnreachable = false;
-    this.rosterChanges.put(change);
-    this.request(request$, change.isDone, () => (isUnreachable = true)).subscribe({
-      next: run => this.fill(run),
-      error: () => this.rosterChanges.setState(kind, id, isUnreachable ? 'unknown' : 'failed'),
-    });
+  /** Loads the fight after an add without a good answer, before the next request goes out. */
+  private lookForAdded(key: number): Observable<unknown> {
+    return this.runService.getRun(this.runId).pipe(
+      timeout(ANSWER_TIMEOUT_MS),
+      tap(run => {
+        this.fill(run);
+        // Still on the list, so the fight doesn't have it.
+        this.rosterChanges.update(key, { state: 'failed' });
+      }),
+      catchError((error: unknown) => {
+        this.onLoadFailed(error);
+        this.rosterChanges.update(key, { state: 'unknown' });
+        return of(null);
+      }),
+    );
   }
 
-  private onAdded(creatureId: number, actsNow: boolean): void {
-    const row = rosterOf(this.run()?.adversaries ?? []).find(({ creatures }) => creatures.some(({ id }) => id === creatureId));
+  /** @param brought everyone the server added just now, of this and of other presses */
+  private onAdded(ids: readonly number[], brought: ReadonlySet<number>, actsNow: boolean): void {
+    const row = rosterOf(this.run()?.adversaries ?? []).find(({ creatures }) => creatures.some(({ id }) => id === ids[0]));
     if (!row) return;
     this.newestId.set(row.id);
-    // A row of Minions acts as one, so those who join one that has acted have acted too.
-    if (!actsNow || row.spotlightsTaken > 0) return;
-    this.change(creatureId, () => ({ spotlightsTaken: 1 }));
+    // Only a row of their own: who was in a row already has acted or hasn't, and that stays.
+    if (!actsNow || row.spotlightsTaken > 0 || !row.creatures.every(({ id }) => brought.has(id))) return;
+    this.change(ids[0], () => ({ spotlightsTaken: 1 }));
     this.payments.add(row.id, undefined);
   }
 
@@ -479,22 +485,23 @@ export class FightState {
   }
 
   /** @param saved the changes that this is the answer to */
-  private fill(answer: EncounterRunResponse, saved: readonly Change[] = []): void {
+  private fill(answer: EncounterRunResponse, saved: readonly Change[] = [], added?: number): void {
     const before = this.answer();
     // What the GM removed here is no restart, and not the work of somebody else.
-    const others = before && { ...before, adversaries: before.adversaries.filter(({ id }) => !this.rosterChanges.find('remove', id)) };
+    const others = before && { ...before, adversaries: before.adversaries.filter(({ id }) => !this.rosterChanges.wasRemoved(id)) };
     const isTurnChanged = others && this.isTurnChangedElsewhere(others, answer, saved);
     if (others) this.explain(others, answer);
     if (isTurnChanged) this.payments.clear();
-    const done = this.rosterChanges.settle(answer);
-    done.filter(({ kind }) => kind === 'remove').forEach(({ id }) => this.forget(id, answer));
+    const done = this.rosterChanges.settle(answer, added);
+    done.filter(({ change }) => change.kind === 'remove').forEach(({ change }) => this.forget(change.id, answer));
 
     // A save whose answer got lost may have arrived all the same.
     this.giveUp(this.failedChanges().filter(change =>
       answer.adversaries.some(row => row.id === change.rowId && isIn(row, change)),
     ), answer);
     this.show(answer);
-    done.forEach(change => change.whenDone?.());
+    const brought = new Set(done.flatMap(each => each.brought));
+    done.filter(({ change }) => change.kind === 'add').forEach(each => this.onAdded(each.brought, brought, !!each.change.actsNow));
   }
 
   /** Drops what was not saved for an adversary the GM has removed, and says so if Fear comes back with that. */

@@ -58,6 +58,7 @@ export class EncounterDraft {
   private readonly saved = signal<SavedEncounter>({ text: this.text(), name: '', budgetInputs: '' });
   readonly hasUnsavedChanges = computed(() => this.text() !== this.saved().text);
   readonly lacksPartySize = computed(() => !!this.saved().lacksPartySize);
+  readonly editedAt = computed(() => this.saved().editedAt);
   /** Who earns the point for a lower tier, if the tier is known. */
   readonly lowerTierName = computed(() => {
     const tier = this.tier();

@@ -88,7 +88,7 @@ export class StartFight {
           this.fail({ text: this.saves().isUnconfirmed() ? SAVE_UNCONFIRMED : SAVE_FAILED });
           return of(null);
         }
-        if (!shown) return this.launcher.start(encounterId()!, this.draft().campaignId());
+        if (!shown) return this.launcher.start(encounterId()!, this.draft().campaignId(), this.draft().editedAt());
         this.launcher.open(shown);
         return of(shown);
       }),

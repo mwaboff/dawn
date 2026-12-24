@@ -50,8 +50,9 @@ export class EncounterChoices {
   }
 
   /** The server gives back the fight in progress if there is one already, so trying again is safe. */
-  start({ encounterId, name }: EncounterChoice): Observable<EncounterRunResponse> {
-    const started$ = this.starter.start(encounterId, this.fightList.campaignId()).pipe(tap(run => this.fightList.add(run)));
+  start({ encounterId, name, own }: EncounterChoice): Observable<EncounterRunResponse> {
+    const started$ = this.starter.start(encounterId, this.fightList.campaignId(), own?.lastModifiedAt)
+      .pipe(tap(run => this.fightList.add(run)));
     return this.act(encounterId, started$, error => {
       // It may have started all the same, and then the list has it.
       const isInProgress = this.fightList.inProgress().some(run => run.encounterId === encounterId);

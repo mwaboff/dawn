@@ -1,7 +1,7 @@
 @if (isAsking()) {
   <div class="remove no-print" role="group" [attr.aria-labelledby]="'remove-' + entry().id">
     <p class="remove__question" [id]="'remove-' + entry().id">
-      Remove {{ isOneOfMany() ? 'one Minion from ' : '' }}{{ entry().name }}{{ isOneOfMany() ? '' : ' from the fight' }}? This can't be taken back.
+      Remove {{ isOneOfMany() ? 'one ' : '' }}{{ entry().name }}? {{ renamed() }} This can't be taken back.
     </p>
     <button #keep type="button" class="btn btn--secondary btn--sm remove__button" [disabled]="isRemoving()" (click)="onKeep()">Keep</button>
     <button type="button" class="btn btn--danger btn--sm remove__button" [attr.aria-disabled]="isRemoving() || null" (keydown)="ignoreHeldEnter($event)" (click)="onRemove($event)">

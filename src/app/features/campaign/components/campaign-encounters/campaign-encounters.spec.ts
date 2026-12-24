@@ -57,7 +57,7 @@ describe('CampaignEncounters', () => {
     button()!.click();
     button()!.click();
 
-    expect(start.mock.calls).toEqual([[3, 7]]);
+    expect(start.mock.calls).toEqual([[3, 7, undefined]]);
   });
 
   it('opens the fight that is in progress, and starts nothing', async () => {
@@ -108,7 +108,7 @@ describe('CampaignEncounters', () => {
 
     button()!.click();
 
-    expect(start.mock.calls).toEqual([[3, 7]]);
+    expect(start.mock.calls).toEqual([[3, 7, undefined]]);
   });
 
   it('says how to add an encounter made earlier when the campaign has none', async () => {

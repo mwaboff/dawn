@@ -24,7 +24,7 @@
         [inFight]="inFight().get(entry.adversary.id) ?? 0"
         [pointsLeftWith]="pointsLeftWith()"
         [justAdded]="justAddedId() === entry.adversary.id"
-        [addState]="addStates() && (addStates()!.get(entry.adversary.id) ?? 'ready')"
+        [progress]="addProgress() && (addProgress()!.get(entry.adversary.id) ?? noProgress)"
         (toggled)="toggleRow(entry.adversary.id, $event)"
         (added)="picked.emit(entry)"
       />

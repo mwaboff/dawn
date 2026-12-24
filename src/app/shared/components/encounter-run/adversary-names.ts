@@ -40,6 +40,31 @@ export function nameInFight(adversaries: readonly EncounterRunAdversaryResponse[
   return 'Adversary';
 }
 
+/**
+ * Which numbers move when this one leaves, such as "Wolf 2 and 3 then become 1 and 2." Empty if no name of
+ * another row changes.
+ */
+export function renamedText(adversaries: readonly EncounterRunAdversaryResponse[], leavingId: number): string {
+  const namesAfter = new Map(groupAdversaries(adversaries.filter(({ id }) => id !== leavingId))
+    .map(({ name, creatures }) => [creatures[0].id, name]));
+  const renamed = groupAdversaries(adversaries).flatMap(({ name, creatures }) => {
+    const after = namesAfter.get(creatures[0].id);
+    return after && after !== name ? [{ base: adversaryName(creatures[0]), before: name, after }] : [];
+  });
+  if (renamed.length === 0) return '';
+
+  const [{ base }] = renamed;
+  // The number alone, but the whole name for the last of its kind, which has none.
+  const short = (name: string) => (name === base ? name : name.slice(base.length + 1));
+  const become = renamed.length === 1 ? 'becomes' : 'become';
+  return `${base} ${listed(renamed.map(({ before }) => short(before)))} then ${become} ${listed(renamed.map(({ after }) => short(after)))}.`;
+}
+
+/** "2", "2 and 3", "2, 3 and 4". */
+function listed(words: readonly string[]): string {
+  return words.length < 2 ? words.join() : `${words.slice(0, -1).join(', ')} and ${words.at(-1)}`;
+}
+
 function isMinion(row: EncounterRunAdversaryResponse): boolean {
   return row.adversary?.adversaryType === 'MINION';
 }

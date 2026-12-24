@@ -3,7 +3,7 @@ import { Signal, computed, linkedSignal, signal } from '@angular/core';
 import { mapEnvironmentToCardData } from '../../mappers/environment.mapper';
 import { EncounterRunAdversaryResponse } from '../../models/encounter-run-api.model';
 import { BestiaryPick } from '../bestiary/bestiary.model';
-import { nameInFight } from './adversary-names';
+import { nameInFight, renamedText } from './adversary-names';
 import { FeatureCost, alwaysCostsFear, costText } from '../../utils/feature-cost.utils';
 import { FEAR_MAX, FearChange, FightFear } from './fight-fear';
 import { FightState } from './fight-state';
@@ -107,7 +107,12 @@ export class ShownFight {
   }
 
   isRemoving(entry: RosterEntry): boolean {
-    return entry.creatures.some(({ id }) => this.fight().rosterChanges.find('remove', id)?.state === 'sending');
+    return entry.creatures.some(({ id }) => this.fight().rosterChanges.isRemoving(id));
+  }
+
+  /** Which numbers of other rows move when this one leaves with its row. Empty for one of several Minions. */
+  renamedByRemoving(entry: RosterEntry): string {
+    return entry.creatures.length > 1 ? '' : renamedText(this.run()?.adversaries ?? [], entry.id);
   }
 
   open(id: OpenId): void {

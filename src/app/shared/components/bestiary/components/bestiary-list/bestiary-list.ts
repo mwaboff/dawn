@@ -2,7 +2,7 @@ import {
   ChangeDetectionStrategy, Component, ElementRef, Injector, afterNextRender, computed, effect, inject, input, model, output, signal, viewChild,
 } from '@angular/core';
 
-import { AddState, BestiaryMatch, BestiaryPick, BestiarySort, PointsLeftWith } from '../../bestiary.model';
+import { AddProgress, BestiaryMatch, BestiaryPick, BestiarySort, PointsLeftWith } from '../../bestiary.model';
 import { BestiaryRow } from '../bestiary-row/bestiary-row';
 import { scrollerAround, scrolls } from './scroller.utils';
 
@@ -35,7 +35,8 @@ export class BestiaryList {
   readonly inFight = input.required<ReadonlyMap<number, number>>();
   readonly pointsLeftWith = input<PointsLeftWith>();
   readonly justAddedId = input<number | null>(null);
-  readonly addStates = input<ReadonlyMap<number, AddState>>();
+  readonly addProgress = input<ReadonlyMap<number, AddProgress>>();
+  readonly noProgress: AddProgress = { onTheWay: 0, failed: 0, unknown: 0 };
   readonly sort = model.required<BestiarySort>();
 
   readonly picked = output<BestiaryPick>();

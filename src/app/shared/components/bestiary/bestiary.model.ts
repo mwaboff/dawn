@@ -12,8 +12,13 @@ export interface BestiaryPick {
   points: number;
 }
 
-/** Where the adding of one adversary stands, in a host that has to ask a server. */
-export type AddState = 'ready' | 'adding' | 'failed' | 'unknown';
+/** How many of one adversary are not in the fight yet, in a host that has to ask a server. */
+export interface AddProgress {
+  readonly onTheWay: number;
+  readonly failed: number;
+  /** Nobody knows whether these arrived. */
+  readonly unknown: number;
+}
 
 export interface BestiaryEntry extends BestiaryPick {
   type: AdversaryTypeKey;

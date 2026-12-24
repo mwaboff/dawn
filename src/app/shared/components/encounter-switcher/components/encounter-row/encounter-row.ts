@@ -72,7 +72,7 @@ export class EncounterRow {
   });
   readonly isEditedSince = computed(() => {
     const { state, run, own } = this.choice();
-    return state === 'inProgress' && !!run && !!own && isEditedSince(run, own);
+    return state === 'inProgress' && !!run && !!own && isEditedSince(run, own.lastModifiedAt);
   });
 
   private readonly mainButton = viewChild<ElementRef<HTMLElement>>('mainButton');

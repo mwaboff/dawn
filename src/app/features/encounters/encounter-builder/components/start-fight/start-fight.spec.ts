@@ -82,7 +82,7 @@ describe('StartFight', () => {
     await press();
 
     expect(create).toHaveBeenCalledTimes(1);
-    expect(start.mock.calls).toEqual([[7, 3]]);
+    expect(start.mock.calls).toEqual([[7, 3, '']]);
     expect(create.mock.invocationCallOrder[0]).toBeLessThan(start.mock.invocationCallOrder[0]);
   });
 

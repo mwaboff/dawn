@@ -7,13 +7,13 @@ import { FightState } from '../../fight-state';
 @Component({
   selector: 'app-run-roster-problems',
   template: `
-    @for (problem of fight().rosterChanges.problems(); track problem.change.kind + problem.change.id) {
+    @for (problem of fight().rosterChanges.problems(); track problem.id) {
       <app-save-problem
         [message]="problem.message"
-        [retryLabel]="problem.change.state === 'unknown' ? 'Try again to load this fight' : undefined"
+        [retryLabel]="problem.isUnknown ? 'Try again to load this fight' : undefined"
         (retry)="fight().load()"
       >
-        <button type="button" class="btn btn--secondary btn--sm" (click)="fight().rosterChanges.drop(problem.change)">Dismiss</button>
+        <button type="button" class="btn btn--secondary btn--sm" (click)="fight().rosterChanges.drop(problem.keys)">Dismiss</button>
       </app-save-problem>
     }
   `,
