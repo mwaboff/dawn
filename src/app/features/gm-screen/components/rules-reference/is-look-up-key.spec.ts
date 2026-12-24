@@ -28,6 +28,10 @@ describe('isLookUpKey', () => {
     expect(press('<button class="here"></button>', { [modifier]: true })).toBe(false);
   });
 
+  it('does not wait for a window that closes for the rules', () => {
+    expect(press('<button class="here"></button><div aria-modal="true" data-gives-way></div>')).toBe(true);
+  });
+
   it('waits until a dialog is answered', () => {
     expect(press('<button class="here"></button><div aria-modal="true"></div>')).toBe(false);
   });

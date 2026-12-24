@@ -87,6 +87,16 @@ export class CampaignGmScreen implements OnInit, HoldsChanges {
     this.openCharacter.update(open => (open?.id === pressed.id ? null : pressed));
   }
 
+  /** For the rules, which the character would cover. */
+  closeCharacter(): void {
+    const open = this.openCharacter();
+    if (!open) return;
+    // The focus must not go with the window: the rules remember it, as the place to lead back to.
+    const focused = document.activeElement;
+    if (!focused || focused === document.body || focused.closest('app-party-character')) open.origin.focus({ preventScroll: true });
+    this.openCharacter.set(null);
+  }
+
   /**
    * What the GM would lose by leaving now, in one text so that they are asked only once. Empty if nothing.
    *

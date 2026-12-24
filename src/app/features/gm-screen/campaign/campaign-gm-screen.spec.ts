@@ -207,6 +207,24 @@ describe('CampaignGmScreen', () => {
       expect(document.activeElement).toBe(name);
     });
 
+    it.each([
+      ['a pinned rule', () => el.querySelector<HTMLButtonElement>('app-pinned-rules button')!.click()],
+      ['"Look up a rule"', () => el.querySelector<HTMLButtonElement>('[aria-keyshortcuts="/"]')!.click()],
+      ['"/"', () => document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: '/', bubbles: true }))],
+    ])('makes way for the rules on %s, and leaves the focus to come back to the name', (_, ask) => {
+      const name = pressName();
+      el.querySelector<HTMLButtonElement>('.character__close')!.focus();
+      const focus = vi.spyOn(name, 'focus');
+
+      ask();
+      fixture.detectChanges();
+
+      expect(characterWindow()).toBeNull();
+      expect(stage().hasAttribute('inert')).toBe(false);
+      expect(el.querySelector('[role="tab"][aria-selected="true"]')!.textContent).toContain('Rules');
+      expect(focus).toHaveBeenCalledOnce();
+    });
+
     it('gives the focus to "Party" when the character has left the campaign', () => {
       pressName();
       fixture.debugElement.injector.get(GmScreenContext).setCampaign(buildCampaign());

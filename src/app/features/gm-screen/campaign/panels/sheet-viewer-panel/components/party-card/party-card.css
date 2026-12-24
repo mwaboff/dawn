@@ -1,8 +1,8 @@
-/* One height, about 103px, whatever it says: the name and what changed, then two lines of three. */
+/* One height, about 101px, whatever it says: the name and what changed, then two lines of three. */
 :host {
   display: block;
   min-width: 0;
-  padding: 3px 4px 5px 9px;
+  padding: 2px 4px 4px 9px;
   border-top: 1px solid var(--gm-border);
   line-height: 18px;
   white-space: nowrap;
