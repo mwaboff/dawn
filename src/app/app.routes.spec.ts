@@ -84,6 +84,7 @@ describe('App Routes', () => {
     const characterRoutes = children.filter(r => r.path === 'character/:id');
     expect(characterRoutes.length).toBe(2);
     expect(characterRoutes[0]?.canMatch).toContain(classicSheetGuard);
+    expect(characterRoutes.map(route => route.canDeactivate)).toEqual([[unsavedChangesGuard], [unsavedChangesGuard]]);
   });
 
   it('should ask before unsaved notes on the campaign gm-screen are lost', () => {

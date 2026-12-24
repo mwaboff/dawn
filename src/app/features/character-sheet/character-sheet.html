@@ -951,6 +951,14 @@
       </section>
     }
     <app-dice-roller />
+    <app-unsaved-edits
+      [failed]="failedText()"
+      [notice]="saveNotice()"
+      [isLeaving]="answerLeaving() !== null"
+      (retry)="retryFailedEdits()"
+      (dismissed)="saveNotice.set(null)"
+      (answered)="onLeavingAnswered($event)"
+    />
 
     @if (creatingItemKind(); as kind) {
       <app-item-form-modal

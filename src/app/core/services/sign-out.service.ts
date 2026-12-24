@@ -16,7 +16,7 @@ interface Question {
 
 const STILL_SIGNED_IN: Question = {
   title: 'You are still signed in',
-  message: 'The server could not sign you out. Nothing was given up. Check your connection, then try again.',
+  message: 'The server could not sign you out. Your changes are still here. Check your connection, then try again.',
   confirmLabel: 'Try again',
 };
 
@@ -60,7 +60,7 @@ export class SignOut {
     const text = this.unsavedChanges.text();
     if (!text) return true;
     const saved$ = this.unsavedChanges.when(() => !this.unsavedChanges.text()).pipe(map(() => true));
-    return this.ask({ title: 'Sign out without saving?', message: losingChangesText(text), confirmLabel: 'Leave' }, saved$);
+    return this.ask({ title: 'Sign out without saving?', message: losingChangesText(text), confirmLabel: 'Sign out' }, saved$);
   }
 
   private async endSession(): Promise<boolean> {

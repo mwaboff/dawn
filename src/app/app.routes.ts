@@ -93,11 +93,13 @@ export const routes: Routes = [
         // reversing them would strand every classic user on the beta sheet.
         path: 'character/:id',
         canMatch: [classicSheetGuard],
+        canDeactivate: [unsavedChangesGuard],
         loadComponent: () => import('./features/character-sheet/character-sheet').then(m => m.CharacterSheet),
         title: 'Character Sheet'
       },
       {
         path: 'character/:id',
+        canDeactivate: [unsavedChangesGuard],
         loadComponent: () => import('./features/character-sheet-beta/character-sheet-beta').then(m => m.CharacterSheetBeta),
         title: 'Character Sheet'
       },

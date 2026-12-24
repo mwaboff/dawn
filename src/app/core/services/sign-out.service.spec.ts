@@ -122,6 +122,7 @@ describe('SignOut', () => {
     unsaved = 'Fear 5';
     await begin();
     expect(signOut.question()?.message).toBe('These changes are not saved and will be lost: Fear 5.');
+    expect(signOut.question()?.confirmLabel).toBe('Sign out');
 
     await answer(false);
 
@@ -132,7 +133,7 @@ describe('SignOut', () => {
     expect(router.url).toBe('/edit');
   });
 
-  it('signs out on "Leave", and only then gives the changes up', async () => {
+  it('signs out on "Sign out", and only then gives the changes up', async () => {
     unsaved = 'Fear 5';
     serverAnswers(new Observable(subscriber => {
       expect(giveUp).not.toHaveBeenCalled();
@@ -169,6 +170,7 @@ describe('SignOut', () => {
       await answer(true);
       await wait(ms);
       expect(signOut.question()?.title).toBe('You are still signed in');
+      expect(signOut.question()?.message).toContain('Your changes are still here.');
 
       await answer(false);
 
