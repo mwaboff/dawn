@@ -86,8 +86,9 @@
   50% { opacity: 1; }
 }
 
-/* No room beside the tabs. */
-@media (max-width: 999px) {
+/* Upright, the party is below the bar instead of the tabs, and how old it is stands at its right end. In a small
+   window there is no room beside the tabs. */
+@media (orientation: portrait) and (max-width: 1099px), (orientation: landscape) and (max-width: 811px) {
   .fear__problem { left: var(--table-pad); }
 }
 

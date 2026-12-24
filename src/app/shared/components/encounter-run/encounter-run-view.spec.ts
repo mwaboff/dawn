@@ -315,6 +315,24 @@ describe('EncounterRunView', () => {
       fixture.nativeElement.remove();
     });
 
+    it('should not offer that button in a fight that has ended', () => {
+      const adversaries = [buildRunAdversary({ id: 1 }), buildRunAdversary({ id: 2, displayOrder: 1 })];
+      setup();
+      flushRun(buildRun({ adversaries }));
+      for (const id of [1, 2]) {
+        fixture.componentInstance.fight().typeNote(id, 'Flees at dawn');
+        fixture.componentInstance.fight().saveNote(id);
+        httpTesting.expectOne(`${runsBaseUrl}/5/adversaries/${id}`).flush('boom', { status: 500, statusText: 'Server Error' });
+      }
+      fixture.detectChanges();
+      expect(fixture.nativeElement.querySelector('.run-view__retry')).not.toBeNull();
+
+      flushAgain(buildRun({ adversaries, status: 'COMPLETED' }));
+
+      expect(fixture.componentInstance.shown.notSavedCount()).toBe(2);
+      expect(fixture.nativeElement.querySelector('.run-view__retry')).toBeNull();
+    });
+
     it('should count tokens without a maximum, and take them away again', () => {
       setup();
       flushRun(buildRun({ adversaries: [buildRunAdversary({ tokens: 5 })] }));
