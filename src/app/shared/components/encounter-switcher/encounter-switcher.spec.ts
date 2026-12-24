@@ -3,11 +3,12 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AuthService } from '../../../core/services/auth.service';
 import { EncounterResponse } from '../../models/encounter-api.model';
 import { EncounterRunResponse } from '../../models/encounter-run-api.model';
+import { ANSWER_TIMEOUT_MS } from '../../utils/save-queue';
 import { EncounterSwitcher } from './encounter-switcher';
 import { FightList } from './fight-list';
 
@@ -91,6 +92,12 @@ describe('EncounterSwitcher', () => {
     await settle();
     await loadLists(runs);
   };
+  const comeBack = async () => {
+    window.dispatchEvent(new Event('blur'));
+    window.dispatchEvent(new Event('focus'));
+    await settle();
+  };
+  const problems = () => document.querySelector('.list__problems')!.textContent!.trim();
   /** Marks 3 HP on the first adversary. The caller answers. */
   const mark = async (runId: number) => {
     page().querySelectorAll<HTMLButtonElement>('.resource-box')[2].click();
@@ -123,9 +130,12 @@ describe('EncounterSwitcher', () => {
   });
 
   afterEach(() => {
-    http.verify();
+    vi.useRealTimers();
+    vi.unstubAllEnvs();
+    delete (Element.prototype as Partial<Element>).scrollIntoView;
     fixture.destroy();
     page().remove();
+    http.verify();
   });
 
   describe('the list', () => {
@@ -198,6 +208,70 @@ describe('EncounterSwitcher', () => {
       expect(page().textContent).toContain('No encounter has “sea” in its name');
     });
 
+    it('has what the GM made in the other tab when they come back, with one request each', async () => {
+      await setUp(null);
+      await comeBack();
+      await loadLists([], [encounter(60, 'Just made')]);
+      expect(row('Just made')).toBeTruthy();
+    });
+
+    it('loads again on return while it is open over a fight', async () => {
+      await setUp();
+      await openList();
+      await comeBack();
+      await answer(`${RUNS}/1`, MILL);
+      await loadLists([MILL], [encounter(10, 'New name')]);
+      expect(labels('New name')).toContain('Edit');
+    });
+
+    it('shows the day a fight ended where the GM is', async () => {
+      vi.stubEnv('TZ', 'America/New_York');
+      await setUp();
+      await openList([{ ...CROWS, endedAt: '2026-12-24T02:30:00' }]);
+      expect(row('Crows').textContent).toContain('Ended December 23');
+    });
+
+    it('brings the row of the fight on screen into view, once', async () => {
+      const placed: string[] = [];
+      Element.prototype.scrollIntoView = function (this: Element) {
+        if (this.matches('app-encounter-row')) placed.push(this.querySelector('h4')!.textContent!);
+      };
+      await setUp();
+      nameButton().click();
+      await settle();
+      http.expectOne(RUNS).flush([FORD, MILL]);
+      await settle();
+      expect(placed).toEqual([]);
+
+      await answer(ENCOUNTERS, { content: OWN, totalPages: 1 });
+      expect(placed).toEqual(['Mill cellar']);
+      await comeBack();
+      await answer(`${RUNS}/1`, MILL);
+      await loadLists();
+      expect(placed).toEqual(['Mill cellar']);
+    });
+
+    it('keeps the focus with a row that changes its group', async () => {
+      await setUp();
+      await openList();
+      row('Ford').querySelector<HTMLElement>('[aria-label="Open Ford"]')!.focus();
+      await comeBack();
+      await answer(`${RUNS}/1`, MILL);
+      await loadLists([{ ...FORD, status: 'COMPLETED' }, MILL]);
+
+      expect(document.activeElement!.getAttribute('aria-label')).toBe('Reopen Ford');
+    });
+
+    it('says that the GM no longer runs the campaign, without a way to try again', async () => {
+      await setUp();
+      nameButton().click();
+      await settle();
+      await refuse(RUNS, 403);
+      await answer(ENCOUNTERS, { content: OWN, totalPages: 1 });
+
+      expect(problems()).toBe("You no longer run this campaign, so its fights can't be loaded.");
+    });
+
     it('shows what it can when one half cannot be loaded, and loads again', async () => {
       await setUp();
       nameButton().click();
@@ -207,7 +281,9 @@ describe('EncounterSwitcher', () => {
       expect(row('Ford')).toBeTruthy();
       expect(document.querySelector('.list__problems')!.textContent).toContain('may be out of date');
 
+      document.querySelector<HTMLElement>('.save-problem__retry')!.focus();
       await pressIn('.save-problem__retry');
+      expect(document.activeElement).toBe(document.querySelector('.list'));
       await loadLists();
       expect(document.querySelector('.list__problems')!.textContent!.trim()).toBe('');
     });
@@ -223,6 +299,19 @@ describe('EncounterSwitcher', () => {
       expect(shownName()).toBe('Ford');
       expect(isListOpen()).toBe(false);
       expect(document.activeElement).toBe(nameButton());
+    });
+
+    it('leaves the focus where the GM is typing', async () => {
+      await setUp();
+      const notes = document.createElement('textarea');
+      page().append(notes);
+      notes.focus();
+      fixture.componentInstance.runId.set(2);
+      await settle();
+      await answer(`${RUNS}/2`, FORD);
+
+      expect(shownName()).toBe('Ford');
+      expect(document.activeElement).toBe(notes);
     });
 
     it('lets a waiting mark reach the fight it was made in, and has it on return', async () => {
@@ -313,6 +402,67 @@ describe('EncounterSwitcher', () => {
       expect(shownName()).toBe('Crows');
     });
 
+    it('takes no second click while it waits for the first, on any row', async () => {
+      await setUp();
+      await openList();
+      await press('Weir', 'Start');
+
+      const usable = rows().flatMap(each => [...each.querySelectorAll('button')]).filter(({ disabled }) => !disabled);
+      expect(usable).toEqual([]);
+      http.expectOne(`${API}/encounters/50/runs`);
+    });
+
+    it('gives the focus back to the row after an answer', async () => {
+      await setUp();
+      await openList();
+      await press('Weir', 'Start');
+      // A browser takes the focus from a button that is disabled. The test's DOM doesn't, and refuses to be told.
+      nameButton().focus();
+      nameButton().blur();
+      await refuse(`${API}/encounters/50/runs`, 500);
+
+      expect(document.activeElement!.getAttribute('aria-label')).toBe('Start Weir');
+      await loadLists();
+    });
+
+    it('gives up waiting for a start that is never answered, and then shows whether it started', async () => {
+      await setUp();
+      await openList();
+      vi.useFakeTimers();
+      const start = row('Weir').querySelector<HTMLElement>('[aria-label="Start Weir"]')!;
+      start.focus();
+      start.click();
+      await vi.advanceTimersByTimeAsync(0);
+      http.expectOne(`${API}/encounters/50/runs`);
+      await vi.advanceTimersByTimeAsync(ANSWER_TIMEOUT_MS + 100);
+      vi.useRealTimers();
+      await settle();
+      expect(problems()).toContain("Couldn't start Weir.");
+
+      await loadLists([run(5, 'Weir'), MILL]);
+      expect(problems()).toBe('');
+      expect(labels('Weir')).toContain('Open');
+      expect(document.activeElement!.getAttribute('aria-label')).toBe('Open Weir');
+      await pressIn('.popover__close');
+      expect(isListOpen()).toBe(false);
+    });
+
+    it.each([
+      { name: 'says so when the fight was in progress already, with marks', change: { hitPointsMarked: 2 }, says: true },
+      { name: 'counts a note as a mark', change: { note: 'Bribed' }, says: true },
+      { name: 'says nothing about a fight that looks new, whoever started it', change: {}, says: false },
+    ])('$name', async ({ change, says }) => {
+      const weir = run(5, 'Weir');
+      const started = { ...weir, adversaries: [weir.adversaries[0], { ...weir.adversaries[1], ...change }] };
+      await setUp();
+      await openList();
+      await press('Weir', 'Start');
+      await answer(`${API}/encounters/50/runs`, started);
+      await answer(`${RUNS}/5`, started);
+
+      expect(page().textContent!.includes('This fight was already in progress, so its marks are still here.')).toBe(says);
+    });
+
     it('reopens a finished fight', async () => {
       await setUp();
       await openList();
@@ -329,6 +479,7 @@ describe('EncounterSwitcher', () => {
       await press('Crows', 'Reopen');
       await refuse(`${RUNS}/4/reopen`, 400);
       await answer(`${RUNS}/4`, CROWS);
+      await answer(`${RUNS}?status=ACTIVE`, [run(8, 'Crows', { encounterId: 40 })]);
       await loadLists([run(8, 'Crows', { encounterId: 40 }), CROWS, MILL]);
 
       expect(document.querySelector('.list__problems')!.textContent).toContain('Crows already has another fight in progress');
@@ -345,7 +496,8 @@ describe('EncounterSwitcher', () => {
 
     it('asks first, and does nothing on Cancel', async () => {
       await ask('Tower');
-      expect(row('Tower').textContent).toContain('Restart Tower? This clears its HP, Stress, tokens and notes');
+      expect(row('Tower').textContent).toContain('Restart Tower? This clears all HP, Stress, tokens and notes');
+      expect(row('Tower').textContent).toContain('Adversaries added during the fight are taken out.');
       expect(document.activeElement!.textContent).toBe('Cancel');
 
       await press('Tower', 'Cancel');

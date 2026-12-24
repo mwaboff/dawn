@@ -11,7 +11,9 @@ import { RunAdversaryRow } from './components/run-adversary-row/run-adversary-ro
 import { RunEnvironmentPanel } from './components/run-environment-panel/run-environment-panel';
 import { RunLifecycleActions } from './components/run-lifecycle-actions/run-lifecycle-actions';
 import { focusAfterRender } from '../../utils/focus.utils';
+import { fightName } from '../../utils/fight-name.utils';
 import { onPageReturn } from '../../utils/page-return.utils';
+import { RESTART_CONSEQUENCES } from './fight-refusals';
 import { adversaryName, losingChangesText } from './fight-state';
 import { Fights } from './fights';
 
@@ -21,6 +23,7 @@ interface Question {
   /** Read while it shows, because another change can still fail then. */
   readonly message: () => string;
   readonly confirmLabel: string;
+  readonly cancelLabel: string;
   readonly answer: (yes: boolean) => void;
 }
 
@@ -66,6 +69,7 @@ export class EncounterRunView implements HoldsChanges {
 
   readonly question = signal<Question | null>(null);
   private readonly header = viewChild<ElementRef<HTMLElement>>('header');
+  private readonly actions = viewChild(RunLifecycleActions);
 
   /** Polite live region text -- lets a screen-reader GM hear the result of a click. */
   readonly announcement = signal('');
@@ -86,6 +90,7 @@ export class EncounterRunView implements HoldsChanges {
     inject(DestroyRef).onDestroy(() => {
       this.isDestroyed = true;
       this.question()?.answer(false);
+      untracked(this.fight).hasEarlierMarks.set(false);
     });
   }
 
@@ -120,6 +125,19 @@ export class EncounterRunView implements HoldsChanges {
   onLoadAgain(): void {
     this.fight().load();
     focusAfterRender(() => this.header(), this.injector);
+  }
+
+  async onRestart(): Promise<void> {
+    const yes = await this.ask({
+      title: `Restart ${fightName(this.run() ?? {})}?`,
+      message: () => RESTART_CONSEQUENCES,
+      confirmLabel: 'Restart',
+      cancelLabel: 'Cancel',
+    });
+    if (!yes) return;
+    // The button goes with its message.
+    this.header()?.nativeElement.focus();
+    this.actions()?.restart();
   }
 
   onAnswered(yes: boolean): void {
@@ -158,7 +176,7 @@ export class EncounterRunView implements HoldsChanges {
 
   private canLoseFailedChanges(title: string, confirmLabel: string): boolean | Promise<boolean> {
     if (!this.fight().hasFailedChanges()) return true;
-    return this.ask({ title, message: () => losingChangesText(this.fight().failedText()), confirmLabel });
+    return this.ask({ title, message: () => losingChangesText(this.fight().failedText()), confirmLabel, cancelLabel: 'Stay' });
   }
 
   private ask(question: Omit<Question, 'answer'>): Promise<boolean> {

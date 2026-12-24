@@ -4,6 +4,8 @@ import { RouterLink } from '@angular/router';
 import { tierRangeLabel } from '../../../../utils/encounter-tier.utils';
 import { fightStanding } from '../../../../utils/fight-name.utils';
 import { focusAfterRender } from '../../../../utils/focus.utils';
+import { readServerTime } from '../../../../utils/server-time.utils';
+import { RESTART_CONSEQUENCES } from '../../../encounter-run/fight-refusals';
 import { Fights } from '../../../encounter-run/fights';
 import { ChoiceAction, EncounterChoice } from '../../encounter-choice';
 
@@ -38,6 +40,8 @@ export class EncounterRow {
   readonly editPath = input.required<(encounterId: number) => string>();
 
   readonly acted = output<ChoiceAction>();
+
+  readonly restartConsequences = RESTART_CONSEQUENCES;
 
   /** While the GM is asked whether to restart it. */
   readonly isAsking = signal(false);
@@ -82,6 +86,10 @@ export class EncounterRow {
     (this.mainButton() ?? this.restartButton())?.nativeElement.focus();
   }
 
+  scrollIntoView(): void {
+    this.host.nativeElement.scrollIntoView?.({ block: 'nearest' });
+  }
+
   ask(): void {
     this.isAsking.set(true);
     focusAfterRender(() => this.cancelButton(), this.injector);
@@ -98,7 +106,7 @@ export class EncounterRow {
   }
 }
 
-/** Without the time of day: the server doesn't say in which time zone it is. */
+/** Such as "December 23", the day it was for the GM. */
 function shortDate(time: string | undefined): string {
-  return time ? new Date(time).toLocaleDateString('en-US', { month: 'long', day: 'numeric' }) : '';
+  return time ? readServerTime(time).toLocaleDateString('en-US', { month: 'long', day: 'numeric' }) : '';
 }

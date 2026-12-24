@@ -8,7 +8,8 @@ import { EncounterRunResponse } from '../../models/encounter-run-api.model';
 import { EncounterRunService } from '../../services/encounter-run.service';
 import { EncounterService } from '../../services/encounter.service';
 import { ANSWER_TIMEOUT_MS } from '../../utils/save-queue';
-import { UNCONFIRMED_TEXT, isRefused } from '../encounter-run/fight-state';
+import { ReopenRefused, failedRestartText, isRefused } from '../encounter-run/fight-refusals';
+import { UNCONFIRMED_TEXT } from '../encounter-run/fight-state';
 import { Fights } from '../encounter-run/fights';
 import { EncounterChoice } from './encounter-choice';
 import { FightList } from './fight-list';
@@ -30,7 +31,7 @@ export class EncounterChoices {
 
   /** The encounter of the row that is waiting for an answer. Until then no other row can be used. */
   readonly busyId = signal<number | null>(null);
-  /** What went wrong with the last action. It is read while it shows, because the lists may still be loading. */
+  /** What went wrong with the last action. It is read while it shows, because the lists are loaded again after it. */
   readonly problem = signal<(() => string) | null>(null);
 
   private readonly reloads = new Subject<void>();
@@ -42,6 +43,10 @@ export class EncounterChoices {
   /** Two requests, however many encounters and fights there are. What was known stays on screen meanwhile. */
   reload(): void {
     this.fightList.reload();
+    this.reloadEncounters();
+  }
+
+  reloadEncounters(): void {
     this.reloads.next();
   }
 
@@ -50,21 +55,24 @@ export class EncounterChoices {
     const campaignId = this.fightList.campaignId();
     const started$ = this.runService.startRun(encounterId, { campaignId }).pipe(
       timeout(ANSWER_TIMEOUT_MS),
-      tap(run => this.fightList.add(run)),
+      tap(run => {
+        this.fightList.add(run);
+        this.fights.get(run.id).checkForEarlierMarks(run);
+      }),
     );
-    return this.act(encounterId, started$, error => (isRefused(error)
-      ? `${name} can't be started, because the campaign has ended.`
-      : `Couldn't start ${name}.`));
+    return this.act(encounterId, started$, error => {
+      if (isRefused(error)) return `${name} can't be started, because the campaign has ended.`;
+      // It may have started all the same, and then the list has it.
+      const isInProgress = this.fightList.inProgress().some(run => run.encounterId === encounterId);
+      return isInProgress ? '' : `Couldn't start ${name}.`;
+    });
   }
 
   reopen({ encounterId, name }: EncounterChoice, run: EncounterRunResponse): Observable<EncounterRunResponse> {
     const fight = this.fights.get(run.id);
     return this.act(encounterId, defer(() => fight.reopen()), error => {
       if (fight.unconfirmed()) return `${name}: ${UNCONFIRMED_TEXT.reopening}`;
-      if (!isRefused(error) || this.fightList.loading()) return `Couldn't reopen ${name}.`;
-      return this.fightList.inProgress().some(other => other.encounterId === encounterId)
-        ? `${name} already has another fight in progress, so this one can't be reopened.`
-        : `${name} can't be reopened. The encounter was deleted, or its campaign has ended.`;
+      return error instanceof ReopenRefused ? error.message : `Couldn't reopen ${name}.`;
     });
   }
 
@@ -73,9 +81,7 @@ export class EncounterChoices {
     return this.act(encounterId, defer(() => fight.restart(run)), error => {
       if (fight.unconfirmed()) return `${name}: ${UNCONFIRMED_TEXT.restarting}`;
       if (fight.run()?.status === 'COMPLETED') return `${name} was ended somewhere else, so it was not restarted.`;
-      return isRefused(error)
-        ? `${name} can't be restarted. The encounter was deleted, or its campaign has ended.`
-        : `Couldn't restart ${name}.`;
+      return failedRestartText(name, error);
     });
   }
 

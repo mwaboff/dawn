@@ -1,7 +1,6 @@
 import { Injectable, effect, inject, untracked } from '@angular/core';
 
 import { FightList } from '../../../shared/components/encounter-switcher/fight-list';
-import { onPageReturn } from '../../../shared/utils/page-return.utils';
 import { GmScreenContext } from './gm-screen-context.service';
 
 /**
@@ -22,9 +21,9 @@ export class CampaignFights extends FightList {
         this.reload();
       });
     });
-    onPageReturn(() => this.reload());
   }
 
+  /** Also asked for by the page, which may not know its campaign yet. */
   override reload(): void {
     if (this.context.campaignId() !== null) super.reload();
   }

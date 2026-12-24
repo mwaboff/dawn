@@ -47,11 +47,11 @@
 
   <!-- Last, and kept in view, so that nothing moves when one appears. -->
   <div class="list__problems">
-    @if (data.problem(); as text) {
-      <app-save-problem [message]="text()" />
+    @if (problem(); as message) {
+      <app-save-problem [message]="message" />
     }
     @if (loadProblem(); as message) {
-      <app-save-problem [message]="message" retryLabel="Try again to load the encounters" (retry)="data.reload()" />
+      <app-save-problem [message]="message" [retryLabel]="retryLabel()" (retry)="onLoadAgain()" />
     }
   </div>
 </div>

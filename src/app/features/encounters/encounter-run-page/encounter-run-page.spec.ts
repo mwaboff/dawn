@@ -122,6 +122,18 @@ describe('EncounterRunPage', () => {
       expect(button('Start fight')!.disabled).toBe(false);
     });
 
+    it('says so when Start leads to a fight that was in progress already, with marks', async () => {
+      const marked = { id: 1, adversaryId: 10, hitPointsMarked: 2, hitPointMax: 3, stressMarked: 0, stressMax: 2, tokens: 0, isDefeated: false, displayOrder: 0 };
+      await open('/encounters/1/run');
+      http.expectOne(activeRunsUrl).flush([]);
+      await answer(encounterUrl, ENCOUNTER);
+      button('Start fight')!.click();
+      await answer(`${encounterUrl}/runs`, buildRun({ adversaries: [marked] }));
+      await answer(`${api}/encounter-runs/42`, buildRun({ adversaries: [marked] }));
+
+      expect(element().textContent).toContain('This fight was already in progress');
+    });
+
     it('offers to load again after a failure', async () => {
       await open('/encounters/1/run');
       http.expectOne(activeRunsUrl).flush([]);

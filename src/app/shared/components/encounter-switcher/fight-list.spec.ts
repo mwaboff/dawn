@@ -49,6 +49,21 @@ describe('FightList', () => {
     http.expectNone(() => true);
   });
 
+  it('loads again when the GM comes back, once it has been used', () => {
+    const comeBack = () => {
+      window.dispatchEvent(new Event('blur'));
+      window.dispatchEvent(new Event('focus'));
+    };
+    comeBack();
+    http.expectNone(() => true);
+
+    list.reload();
+    answer([run(1)]);
+    comeBack();
+    answer([run(2)]);
+    expect(shown()).toEqual(['2 ACTIVE']);
+  });
+
   it('takes the newest of two answers', () => {
     list.reload();
     const first = http.expectOne(RUNS_URL);

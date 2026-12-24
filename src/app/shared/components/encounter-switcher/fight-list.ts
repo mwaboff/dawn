@@ -1,9 +1,11 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { EMPTY, Observable, Subject, catchError, defer, map, switchMap } from 'rxjs';
 
 import { EncounterRunResponse } from '../../models/encounter-run-api.model';
 import { EncounterRunService } from '../../services/encounter-run.service';
+import { onPageReturn } from '../../utils/page-return.utils';
 import { Fights } from '../encounter-run/fights';
 
 interface ListAnswer {
@@ -14,18 +16,22 @@ interface ListAnswer {
 
 /**
  * The fights to switch between, in progress and finished: those of one campaign, whoever started them, or
- * else the GM's own. One request loads them all. Provided by the page that shows `EncounterSwitcher`.
+ * else the GM's own. One request loads them all, and again when the GM comes back to the page. Provided by
+ * the page that shows `EncounterSwitcher`.
  */
 @Injectable()
 export class FightList {
   private readonly runService = inject(EncounterRunService);
   private readonly fights = inject(Fights);
 
+  protected readonly chosenCampaignId = signal<number | undefined>(undefined);
   /** Without one, these are the GM's own fights. */
-  readonly campaignId = signal<number | undefined>(undefined);
+  readonly campaignId = this.chosenCampaignId.asReadonly();
   readonly loading = signal(false);
   /** The fights known before stay when loading fails. */
   readonly loadFailed = signal(false);
+  /** Loading failed because they are no longer a game master of the campaign. */
+  readonly isForbidden = signal(false);
   private readonly answer = signal<ListAnswer | null>(null);
   readonly hasLoaded = computed(() => this.answer() !== null);
 
@@ -46,6 +52,9 @@ export class FightList {
       this.answer.set(answer);
       this.loading.set(false);
     });
+    onPageReturn(() => {
+      if (this.isInUse()) this.reload();
+    });
   }
 
   reload(): void {
@@ -55,8 +64,8 @@ export class FightList {
   /** Doesn't load yet, unless this list is in use. */
   setCampaign(campaignId: number | undefined): void {
     if (campaignId === this.campaignId()) return;
-    const isInUse = this.hasLoaded() || this.loading();
-    this.campaignId.set(campaignId);
+    const isInUse = this.isInUse();
+    this.chosenCampaignId.set(campaignId);
     this.answer.set(null);
     if (isInUse) this.reload();
   }
@@ -72,15 +81,21 @@ export class FightList {
     return this.runService.getRuns({ campaignId: this.campaignId() });
   }
 
+  private isInUse(): boolean {
+    return this.hasLoaded() || this.loading() || this.loadFailed();
+  }
+
   private load(): Observable<ListAnswer> {
     return defer(() => {
       this.loading.set(true);
       this.loadFailed.set(false);
+      this.isForbidden.set(false);
       const askedAt = performance.now();
       return this.request().pipe(map(runs => ({ runs, askedAt })));
-    }).pipe(catchError(() => {
+    }).pipe(catchError((error: unknown) => {
       this.loading.set(false);
       this.loadFailed.set(true);
+      this.isForbidden.set(error instanceof HttpErrorResponse && error.status === 403);
       return EMPTY;
     }));
   }

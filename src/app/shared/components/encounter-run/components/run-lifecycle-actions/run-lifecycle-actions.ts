@@ -2,14 +2,15 @@ import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, Injector, c
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Observable, tap } from 'rxjs';
 
-import { EncounterRunService } from '../../../../services/encounter-run.service';
 import { EncounterRunResponse } from '../../../../models/encounter-run-api.model';
 import { focusAfterRender } from '../../../../utils/focus.utils';
 import { SaveProblem } from '../../../save-problem/save-problem';
-import { FightState, UNCONFIRMED_TEXT, isRefused } from '../../fight-state';
+import { fightName } from '../../../../utils/fight-name.utils';
+import { ReopenRefused, failedRestartText, isRefused } from '../../fight-refusals';
+import { FightState, UNCONFIRMED_TEXT } from '../../fight-state';
 
 /**
- * End or reopen the fight on screen.
+ * End or reopen the fight on screen, and restart it for a host that asks for that.
  *
  * The question comes from the host. This sits in a sticky header, and a dialog drawn there would be
  * covered by the page's own bars.
@@ -22,7 +23,6 @@ import { FightState, UNCONFIRMED_TEXT, isRefused } from '../../fight-state';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class RunLifecycleActions {
-  private readonly runService = inject(EncounterRunService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly injector = inject(Injector);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
@@ -37,6 +37,7 @@ export class RunLifecycleActions {
   readonly unconfirmedText = UNCONFIRMED_TEXT;
   readonly hasEnded = computed(() => this.fight().run()?.status === 'COMPLETED');
   readonly error = signal<string | null>(null);
+  /** Goes with the error, when that other fight is the reason. */
   readonly otherFight = signal<EncounterRunResponse | null>(null);
   /** Polite live region text. */
   readonly announcement = signal('');
@@ -59,7 +60,17 @@ export class RunLifecycleActions {
   }
 
   onReopen(): void {
-    this.follow(this.fight().reopen(), 'Fight reopened.', error => this.explainRefusedReopen(error));
+    this.follow(this.fight().reopen(), 'Fight reopened.', error => {
+      const isExplained = error instanceof ReopenRefused;
+      this.error.set(isExplained ? error.message : "Couldn't reopen the fight.");
+      this.otherFight.set(isExplained ? error.otherFight ?? null : null);
+    });
+  }
+
+  /** The host has asked the GM. */
+  restart(): void {
+    const name = fightName(this.fight().run() ?? {});
+    this.follow(this.fight().restart(), 'Fight restarted.', error => this.error.set(failedRestartText(name, error)));
   }
 
   private follow(change$: Observable<EncounterRunResponse>, done: string, onError: (error: unknown) => void): void {
@@ -78,26 +89,6 @@ export class RunLifecycleActions {
         if (this.fight().run()?.status === status && !this.fight().unconfirmed()) onError(error);
       },
     });
-  }
-
-  /** The server doesn't say why in a form the app can read, so this looks for the usual reason. */
-  private explainRefusedReopen(error: unknown): void {
-    const run = this.fight().run();
-    if (!run || !isRefused(error)) {
-      this.error.set("Couldn't reopen the fight.");
-      return;
-    }
-
-    this.runService.getRuns({ status: 'ACTIVE', campaignId: run.campaignId })
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: runs => {
-          const other = runs.find(({ encounterId, campaignId }) => encounterId === run.encounterId && campaignId === run.campaignId);
-          if (other) this.otherFight.set(other);
-          else this.error.set("This fight can't be reopened. Its encounter was deleted, or its campaign has ended.");
-        },
-        error: () => this.error.set("Couldn't reopen the fight."),
-      });
   }
 
   /** The pressed button is gone or was disabled. Leaves the focus alone if the GM moved on meanwhile. */

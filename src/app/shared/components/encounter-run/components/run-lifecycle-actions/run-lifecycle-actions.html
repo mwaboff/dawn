@@ -20,11 +20,10 @@
     />
   }
   @if (error(); as message) {
-    <app-save-problem [message]="message" />
-  }
-  @if (otherFight(); as other) {
-    <app-save-problem message="This encounter already has another fight in progress, so this one can't be reopened.">
-      <button type="button" class="btn btn--secondary btn--sm" (click)="otherFightOpened.emit(other)">Open that fight</button>
+    <app-save-problem [message]="message">
+      @if (otherFight(); as other) {
+        <button type="button" class="btn btn--secondary btn--sm" (click)="otherFightOpened.emit(other)">Open that fight</button>
+      }
     </app-save-problem>
   }
 </div>

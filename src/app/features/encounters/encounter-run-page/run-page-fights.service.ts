@@ -20,7 +20,7 @@ export class RunPageFights extends FightList {
       const isRefused = error instanceof HttpErrorResponse && error.status === 403;
       if (campaignId === undefined || !isRefused) return throwError(() => error);
       this.refusedCampaigns.add(campaignId);
-      this.campaignId.set(undefined);
+      this.chosenCampaignId.set(undefined);
       return super.request();
     }));
   }

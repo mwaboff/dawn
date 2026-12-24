@@ -148,7 +148,7 @@ describe('RunLifecycleActions', () => {
       const other = buildRun({ id: 9, campaignId: 7 });
       answer(`${runsUrl}?status=ACTIVE&campaignId=7`, [buildRun({ id: 8, encounterId: 4, campaignId: 7 }), other]);
 
-      expect(text()).toContain('This encounter already has another fight in progress');
+      expect(text()).toContain('already has another fight in progress');
       press('Open that fight');
       expect(opened).toHaveBeenCalledWith(other);
     });
@@ -158,7 +158,7 @@ describe('RunLifecycleActions', () => {
       answer(`${runsUrl}?status=ACTIVE`, [buildRun({ id: 8, campaignId: 7 })]);
 
       expect(button('Open that fight')).toBeUndefined();
-      expect(text()).toContain('Its encounter was deleted, or its campaign has ended.');
+      expect(text()).toContain('The encounter was deleted, or its campaign has ended.');
     });
   });
 });

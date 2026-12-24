@@ -110,6 +110,7 @@ export class EncounterRunPage implements HoldsChanges {
       .pipe(finalize(() => this.starting.set(false)), takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: async run => {
+          this.fights.get(run.id).checkForEarlierMarks(run);
           await this.openFight(run, { replaceUrl: true });
           afterNextRender(() => this.switcher()?.focusName(), { injector: this.injector });
         },

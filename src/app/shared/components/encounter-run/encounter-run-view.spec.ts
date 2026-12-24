@@ -482,6 +482,62 @@ describe('EncounterRunView', () => {
     });
   });
 
+  describe('a fight that was in progress before the GM pressed Start', () => {
+    const messages = () => fixture.nativeElement.querySelector('.run-view__messages');
+    const pressIn = async (selector: string) => {
+      fixture.nativeElement.querySelector(selector).click();
+      await fixture.whenStable();
+      fixture.detectChanges();
+    };
+
+    beforeEach(() => {
+      setup();
+      flushRun(buildRun({ encounterName: 'Ambush at the Ford', adversaries: [buildRunAdversary({ hitPointsMarked: 2 })] }));
+      fixture.componentInstance.fight().checkForEarlierMarks(buildRun({ adversaries: [buildRunAdversary({ hitPointsMarked: 2 })] }));
+      fixture.detectChanges();
+    });
+
+    it('should offer to restart it, but ask first', async () => {
+      document.body.append(fixture.nativeElement);
+      await pressIn('.run-view__messages button');
+      const dialog = fixture.nativeElement.querySelector('app-confirm-dialog');
+      expect(dialog.textContent).toContain('Restart Ambush at the Ford?');
+      expect(dialog.textContent).toContain('Adversaries added during the fight are taken out.');
+
+      await pressIn('.dialog-btn--cancel');
+      httpTesting.expectNone(`${runsBaseUrl}/5/reset`);
+      expect(messages().textContent).toContain('its marks are still here');
+
+      await pressIn('.run-view__messages button');
+      await pressIn('.dialog-btn--confirm');
+      httpTesting.expectOne(`${runsBaseUrl}/5/reset`).flush(buildRun({ adversaries: [buildRunAdversary({ id: 9 })] }));
+      fixture.detectChanges();
+      expect(messages().textContent.trim()).toBe('');
+      expect(document.activeElement).toBe(fixture.nativeElement.querySelector('.run-view__header'));
+    });
+
+    it('should say why the restart failed, and keep the marks', async () => {
+      await pressIn('.run-view__messages button');
+      await pressIn('.dialog-btn--confirm');
+      httpTesting.expectOne(`${runsBaseUrl}/5/reset`).flush('no', { status: 400, statusText: 'Bad Request' });
+      flushRun(buildRun({ encounterName: 'Ambush at the Ford', adversaries: [buildRunAdversary({ hitPointsMarked: 2 })] }));
+      fixture.detectChanges();
+
+      expect(fixture.nativeElement.textContent).toContain("Ambush at the Ford can't be restarted.");
+      expect(messages().textContent).toContain('its marks are still here');
+    });
+
+    it('should say it until it is dismissed, or the GM has left the fight', async () => {
+      const fight = fixture.componentInstance.fight();
+      await pressIn('.run-view__messages button:last-of-type');
+      expect(fight.hasEarlierMarks()).toBe(false);
+
+      fight.hasEarlierMarks.set(true);
+      fixture.destroy();
+      expect(fight.hasEarlierMarks()).toBe(false);
+    });
+  });
+
   it('should show a fight that has ended with its marks, which cannot be changed', () => {
     setup();
     flushRun(buildRun({ status: 'COMPLETED', adversaries: [buildRunAdversary({ hitPointsMarked: 2 })] }));

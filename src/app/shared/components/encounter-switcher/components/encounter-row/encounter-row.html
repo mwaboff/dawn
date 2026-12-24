@@ -1,7 +1,6 @@
 @if (isAsking()) {
   <p class="row__question">
-    Restart {{ choice().name }}? This clears its HP, Stress, tokens and notes, and takes the encounter as it is
-    saved now. You can't undo this.
+    Restart {{ choice().name }}? {{ restartConsequences }}
   </p>
   <div class="row__answers">
     <button type="button" class="btn btn--primary btn--sm" [disabled]="disabled()" (click)="restart()">Restart</button>

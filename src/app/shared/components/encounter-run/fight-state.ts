@@ -1,6 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { computed, signal } from '@angular/core';
-import { AsyncSubject, EMPTY, Observable, TimeoutError, catchError, filter, finalize, of, switchMap, tap, throwError } from 'rxjs';
+import { AsyncSubject, EMPTY, Observable, TimeoutError, catchError, filter, finalize, of, switchMap, tap, throwError, timeout } from 'rxjs';
 
 import { EncounterRunService } from '../../services/encounter-run.service';
 import {
@@ -9,7 +9,8 @@ import {
   UpdateEncounterRunAdversaryRequest,
 } from '../../models/encounter-run-api.model';
 import { fightName } from '../../utils/fight-name.utils';
-import { SaveQueue } from '../../utils/save-queue';
+import { ANSWER_TIMEOUT_MS, SaveQueue } from '../../utils/save-queue';
+import { ReopenRefused, isRefused } from './fight-refusals';
 
 type Field = keyof UpdateEncounterRunAdversaryRequest;
 
@@ -86,6 +87,8 @@ export class FightState {
 
   /** The GM ended the fight and went on to something else, and then a change before the end could not be saved. */
   readonly endCalledOff = signal(false);
+  /** The GM pressed Start, and got a fight that was in progress already, with marks in it. */
+  readonly hasEarlierMarks = signal(false);
 
   /** What could not be saved, by adversary, such as "Stress" and "Note". */
   readonly failedLabels = computed(() => {
@@ -207,10 +210,13 @@ export class FightState {
     ));
   }
 
-  /** Takes up a fight that has ended, with every mark it had. */
+  /** Takes up a fight that has ended, with every mark it had. Fails with {@link ReopenRefused} if the server doesn't allow it. */
   reopen(): Observable<EncounterRunResponse> {
     const reopened$ = this.request('reopening', this.runService.reopenRun(this.runId), run => run.status === 'ACTIVE');
-    return this.changeFight('reopening', reopened$.pipe(tap(() => this.notice.set(null))));
+    return this.changeFight('reopening', reopened$.pipe(
+      tap(() => this.notice.set(null)),
+      catchError((error: unknown) => this.explainRefusedReopen(error)),
+    ));
   }
 
   /**
@@ -226,6 +232,14 @@ export class FightState {
       run => run.status === 'ACTIVE' && before !== undefined && isRestarted(before, run),
     );
     return this.changeFight('restarting', restarted$.pipe(tap(() => this.giveUpEverything())));
+  }
+
+  /**
+   * Call it with the answer to Start. The server doesn't say whether the fight is new, but a new one has no marks.
+   * One without marks looks as the GM expects, whoever started it.
+   */
+  checkForEarlierMarks(started: EncounterRunResponse): void {
+    this.hasEarlierMarks.set(started.adversaries.some(hasMarks));
   }
 
   hasFailedChanges(): boolean {
@@ -258,7 +272,10 @@ export class FightState {
     this.unconfirmed.set(null);
     this.endCalledOff.set(false);
     changed$.pipe(
-      tap(run => this.show(run)),
+      tap(run => {
+        this.hasEarlierMarks.set(false);
+        this.show(run);
+      }),
       finalize(() => this.underway.set(null)),
     ).subscribe(result);
     return result;
@@ -292,6 +309,25 @@ export class FightState {
         }),
       );
     }));
+  }
+
+  /** Looks for the usual reason, another fight of the same encounter in the same place. */
+  private explainRefusedReopen(error: unknown): Observable<never> {
+    const run = this.run();
+    if (!run || !isRefused(error) || this.unconfirmed()) return throwError(() => error);
+
+    const { encounterId, campaignId } = run;
+    return this.runService.getRuns({ status: 'ACTIVE', campaignId }).pipe(
+      timeout(ANSWER_TIMEOUT_MS),
+      catchError(() => throwError(() => error)),
+      switchMap(runs => {
+        const other = runs.find(each => each.encounterId === encounterId && each.campaignId === campaignId);
+        const text = other
+          ? `${fightName(run)} already has another fight in progress, so this one can't be reopened.`
+          : `${fightName(run)} can't be reopened. The encounter was deleted, or its campaign has ended.`;
+        return throwError(() => new ReopenRefused(text, other));
+      }),
+    );
   }
 
   private save(change: Change): void {
@@ -350,6 +386,7 @@ export class FightState {
     else if (isRestarted(before, answer)) text = `This fight was restarted${by('restarting')}.`;
     else if (gone.length > 0) text = 'An adversary was removed somewhere else.';
 
+    if (hasEnded || isRestarted(before, answer)) this.hasEarlierMarks.set(false);
     if (text) this.notice.set(this.noticeAbout(text, lost));
     else if (before.status === 'COMPLETED' && !hasEnded) this.notice.set(null);
     this.giveUp(lost);
@@ -420,9 +457,8 @@ function isRestarted(before: EncounterRunResponse, after: EncounterRunResponse):
     && !before.adversaries.some(row => after.adversaries.some(({ id }) => id === row.id));
 }
 
-/** The state of the fight, its encounter or its campaign doesn't allow it. The server doesn't say which in a form the app can read. */
-export function isRefused(error: unknown): boolean {
-  return error instanceof HttpErrorResponse && error.status === 400;
+function hasMarks(row: EncounterRunAdversaryResponse): boolean {
+  return row.hitPointsMarked > 0 || row.stressMarked > 0 || row.tokens > 0 || row.isDefeated || !!row.note;
 }
 
 /** Deleted, or no longer this user's to see. */
