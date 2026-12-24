@@ -53,7 +53,7 @@ export const COMBAT_PANELS: readonly GmPanelDef[] = [
             { key: 'Magic damage', value: 'Spells.' },
             {
               key: 'Direct damage',
-              value: 'Physical or magic damage that can’t be reduced by marking an Armor Slot — e.g. poison.',
+              value: 'Armor Slots can’t soften it, whether it’s physical or magic (poison, for one).',
             },
             { key: 'Resistance', value: 'Halve the damage, rounding up.' },
             { key: 'Immunity', value: 'Take no damage.' },
@@ -81,14 +81,14 @@ export const COMBAT_PANELS: readonly GmPanelDef[] = [
             {
               key: 'PC attacks',
               value:
-                'Roll the Duality Dice and add the associated trait (e.g. Strength +3). Resources such as Experiences and class abilities are spent before the roll. It hits if the total meets or beats the adversary’s Difficulty.',
+                'Roll the Duality Dice plus the attack’s trait (say, Strength +3). Spend Experiences, class abilities and the like before rolling. It hits if the total meets or beats the adversary’s Difficulty.',
             },
             { key: 'Unarmed attacks', value: 'Roll with Strength or Finesse. Damage is physical: one d4 per point of Proficiency.' },
             { key: 'Throwing', value: 'A Very Close attack roll made with Finesse.' },
             {
               key: 'Spellcast Rolls',
               value:
-                'An action roll made with the character’s Spellcast trait, either as an attack or against a set Difficulty — e.g. “Spellcast Roll (14)”.',
+                'An action roll using the character’s Spellcast trait. It may be an attack, or face a set Difficulty, written like “Spellcast Roll (14)”.',
             },
           ],
         },
@@ -123,7 +123,7 @@ export const COMBAT_PANELS: readonly GmPanelDef[] = [
             {
               key: 'Reaction Rolls',
               value:
-                'Rolled like action rolls, but they generate no Hope, no Fear and no extra GM moves. Call for one by naming the trait and Difficulty — e.g. “Agility Reaction (14) or take the damage”. On a critical success the character ignores effects that would still trigger on a success, such as damage or Stress. Nobody can Help an Ally here.',
+                'Rolled like action rolls, but they generate no Hope, no Fear and no extra GM moves. Name the trait and Difficulty to call for one: “Agility Reaction (14) to dive clear.” A critical success also shrugs off whatever a plain success would still inflict, like damage or Stress. Nobody can Help an Ally here.',
             },
           ],
         },

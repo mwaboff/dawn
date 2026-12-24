@@ -59,7 +59,7 @@ export const ACTION_ROLL_PANELS: readonly GmPanelDef[] = [
             },
             {
               key: 'Success with Fear',
-              value: 'You stay hidden, but leave a footprint the next patrol will find.',
+              value: 'You slip by unseen, though your muddy prints will tell the next patrol someone did.',
             },
             {
               key: 'Failure with Hope',
@@ -137,11 +137,11 @@ export const ACTION_ROLL_PANELS: readonly GmPanelDef[] = [
           kind: 'table',
           headers: ['', 'GM', 'Player'],
           rows: [
-            ['Advantage', 'Roll an additional d20 and take the higher result.', 'Add a d6 advantage die to the roll.'],
+            ['Advantage', 'Roll a second d20; keep the higher.', 'Roll a d6 advantage die and add it.'],
             [
               'Disadvantage',
-              'Roll an additional d20 and take the lower result.',
-              'Subtract a d6 disadvantage die from the roll.',
+              'Roll a second d20; keep the lower.',
+              'Roll a d6 disadvantage die and subtract it.',
             ],
           ],
         },

@@ -30,7 +30,7 @@ export const CONDITIONS_TRAITS_PANELS: readonly GmPanelDef[] = [
             {
               key: 'Temporary Conditions — GM',
               value:
-                'To have an adversary shake off a temporary condition, use a GM move: spotlight it and show how. No roll, but that takes up its spotlight. Where the story allows, you may end the condition another way.',
+                'To have an adversary shake off a temporary condition, make a GM move of it: spotlight it and show how. No roll, but that takes up its spotlight. Where the story allows, you may end the condition another way.',
             },
             {
               key: 'Temporary Conditions — Player',
@@ -165,7 +165,7 @@ export const CONDITIONS_TRAITS_PANELS: readonly GmPanelDef[] = [
         {
           kind: 'list',
           items: [
-            'PCs gain Stress from adversaries, complications, or GM moves.',
+            'Adversaries, complications and GM moves can all make a PC mark Stress.',
             'Swapping a domain card outside of a rest costs Stress equal to the card’s Recall Cost.',
             'Marking your last Stress makes you Vulnerable until you clear 1 or more.',
             'Forced to mark more Stress than you have slots for? The overflow costs 1 Hit Point, however big it is. With no free slot, you can’t choose a move that costs Stress.',
