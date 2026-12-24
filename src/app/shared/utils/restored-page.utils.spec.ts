@@ -14,6 +14,7 @@ describe('checkUserOnRestoredPage', () => {
 
   const isVisible = () => document.body.style.opacity !== '0';
   const showPage = (persisted = true) => window.dispatchEvent(Object.assign(new Event('pageshow'), { persisted }));
+  const signInElsewhere = (id: number) => window.dispatchEvent(new StorageEvent('storage', { key: 'last-login', newValue: String(id) }));
   /** The real service also changes `user`, except when the server can't be reached. */
   const answer = (signedIn: { id: number } | null) => {
     user.set(signedIn);
@@ -31,8 +32,6 @@ describe('checkUserOnRestoredPage', () => {
   });
 
   afterEach(() => {
-    // Uses up the listener that a real reload would take with it.
-    window.dispatchEvent(new Event('beforeunload'));
     document.body.style.opacity = '';
     areQueuesWaiting.next(false);
     vi.unstubAllGlobals();
@@ -64,14 +63,15 @@ describe('checkUserOnRestoredPage', () => {
 
   it('asks nobody about unsaved changes when it loads the page again', () => {
     const onBeforeUnload = vi.fn();
-    window.addEventListener('beforeunload', onBeforeUnload);
+    // With `capture`, listeners run here in the order they were added, as they do in a browser without it.
+    window.addEventListener('beforeunload', onBeforeUnload, { capture: true });
     askServer.mockImplementation(() => answer(null));
 
     showPage();
     window.dispatchEvent(new Event('beforeunload'));
 
     expect(onBeforeUnload).not.toHaveBeenCalled();
-    window.removeEventListener('beforeunload', onBeforeUnload);
+    window.removeEventListener('beforeunload', onBeforeUnload, { capture: true });
   });
 
   it('keeps the page out of sight until the server answers', () => {
@@ -110,6 +110,42 @@ describe('checkUserOnRestoredPage', () => {
     expect(askServer).toHaveBeenCalledTimes(1);
     expect(reload).not.toHaveBeenCalled();
     expect(areQueuesWaiting.value).toBe(false);
+  });
+
+  describe('when someone signs in in another tab', () => {
+    it('loads the page again for the new user, and sends nothing until it is gone', () => {
+      askServer.mockImplementation(() => answer({ id: 2 }));
+
+      signInElsewhere(2);
+
+      expect(isVisible()).toBe(false);
+      expect(reload).toHaveBeenCalledTimes(1);
+      expect(areQueuesWaiting.value).toBe(true);
+    });
+
+    it('asks nothing when it is the same user', () => {
+      signInElsewhere(1);
+      expect(askServer).not.toHaveBeenCalled();
+    });
+
+    it('goes on when the server still knows the same user', () => {
+      askServer.mockImplementation(() => answer({ id: 1 }));
+
+      signInElsewhere(2);
+
+      expect(isVisible()).toBe(true);
+      expect(reload).not.toHaveBeenCalled();
+      expect(areQueuesWaiting.value).toBe(false);
+    });
+
+    it('leaves the page of a guest alone, and other things kept on the device', () => {
+      window.dispatchEvent(new StorageEvent('storage', { key: 'something-else', newValue: '2' }));
+      window.dispatchEvent(new StorageEvent('storage', { key: null, newValue: null }));
+      user.set(null);
+      signInElsewhere(2);
+
+      expect(askServer).not.toHaveBeenCalled();
+    });
   });
 
   describe('a change that waits to be saved', () => {
