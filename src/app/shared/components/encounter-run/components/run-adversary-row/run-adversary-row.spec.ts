@@ -385,7 +385,7 @@ describe('RunAdversaryRow', () => {
   });
 
   describe('narrow width', () => {
-    // The GM panel's grid floors a column at `minmax(300px, 1fr)` (gm-panel-grid.css) -- the row
+    // About the narrowest place a row gets, on a phone or beside the rules -- the row
     // is now a single disclosure button with no other interactive content, so this just confirms
     // it stays visible and clickable at that width.
     beforeEach(() => {

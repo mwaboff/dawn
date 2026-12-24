@@ -91,7 +91,26 @@ describe('CampaignGmScreen', () => {
     expect(el.querySelector('.fear__value')?.textContent).toBe('3');
     expect(el.querySelector('aside h2')?.textContent).toBe('Party');
     expect(el.querySelector('#gm-notes-textarea')).toBeTruthy();
-    expect(el.querySelector('a[href="/gm-screen"]')).toBeTruthy();
+    expect(el.querySelector('app-pinned-rules')).toBeTruthy();
+  });
+
+  it('looks up rules from the top row and from the pinned topics', () => {
+    setup();
+    const authService = TestBed.inject(AuthService);
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    (authService as any)['currentUser'].set({ id: 1, username: 'gm_user', email: '', role: 'USER', createdAt: '', lastModifiedAt: '' });
+    fixture.detectChanges();
+    httpTesting.expectOne(r => r.url.includes('/campaigns/1')).flush(buildCampaign());
+    fixture.detectChanges();
+    const press = (label: string) => {
+      Array.from(el.querySelectorAll('button')).find(button => button.textContent!.includes(label))!.click();
+      fixture.detectChanges();
+    };
+
+    press('Look up a rule');
+    expect(el.querySelector('#stage-tab-rules')!.ariaSelected).toBe('true');
+    press('Short Rest & Long Rest');
+    expect(el.querySelector('app-rules-topic h2')?.textContent).toBe('Short Rest & Long Rest');
   });
 
   it('should offer the dice roller to a game master but not on an access-denied screen', () => {

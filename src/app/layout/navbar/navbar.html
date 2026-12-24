@@ -147,7 +147,7 @@
   @if (gmScreen.failed()) {
     <p class="nav-gm-note" role="alert">Your campaigns didn't load.</p>
     <button type="button" [class]="itemClass + ' nav-gm-retry'" (click)="retryGmScreen($event)">Try again</button>
-    <a routerLink="/gm-screen" [class]="itemClass">Quick reference</a>
+    <a routerLink="/gm-screen" [class]="itemClass">Rules reference</a>
   }
   @for (campaign of gmScreen.campaigns(); track campaign.id) {
     <a [routerLink]="['/campaign', campaign.id, 'gm-screen']" [class]="itemClass + ' nav-campaign'">

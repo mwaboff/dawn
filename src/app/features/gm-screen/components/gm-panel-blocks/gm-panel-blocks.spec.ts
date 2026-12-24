@@ -19,11 +19,35 @@ describe('GmPanelBlocks', () => {
   });
 
   it('renders one paragraph per text entry', () => {
-    render([{ kind: 'text', paragraphs: ['One', 'Two'] }]);
+    render([{ kind: 'text', paragraphs: ['One.', 'Two.'] }]);
     expect(Array.from(host.querySelectorAll('p')).map(p => p.textContent?.trim())).toEqual([
-      'One',
-      'Two',
+      'One.',
+      'Two.',
     ]);
+  });
+
+  it('makes a heading of a short line without an end mark', () => {
+    render([{ kind: 'text', paragraphs: ['Falling', 'It hurts.'] }]);
+    expect(host.querySelector('h3')?.textContent).toBe('Falling');
+    expect(host.querySelectorAll('p').length).toBe(1);
+  });
+
+  it.each<[GmContentBlock, string]>([
+    [{ kind: 'text', paragraphs: ['a.', 'b.'] }, 'b.'],
+    [{ kind: 'text', paragraphs: ['a', 'b'] }, 'b'],
+    [{ kind: 'list', items: ['a', 'b'] }, 'b'],
+    [{ kind: 'list', ordered: true, items: ['a', 'b'] }, 'b'],
+    [{ kind: 'keyValue', entries: [{ key: 'a', value: '1' }, { key: 'b', value: '2' }] }, 'b2'],
+    [{ kind: 'table', headers: ['h'], rows: [['a', '1'], ['b', '2']] }, 'b2'],
+    [{ kind: 'steps', items: [{ label: 'a' }, { label: 'b' }] }, 'b'],
+  ])('points out one row that can take the focus: %o', (block, text) => {
+    fixture.componentRef.setInput('highlight', { block: 1, row: 1 });
+    render([block, block]);
+    const found = host.querySelectorAll<HTMLElement>('.is-found');
+
+    expect(Array.from(found, row => row.textContent?.trim())).toEqual([text]);
+    expect(host.querySelector('[data-block="1"] .is-found')).toBe(found[0]);
+    expect(found[0].tabIndex).toBe(-1);
   });
 
   it('renders an unordered list by default and an ordered list when asked', () => {
@@ -44,7 +68,8 @@ describe('GmPanelBlocks', () => {
     render([
       { kind: 'table', headers: ['Roll', 'Result'], rows: [['1', 'Minor'], ['2', 'Major']] },
     ]);
-    expect(host.querySelectorAll('th').length).toBe(2);
+    expect(host.querySelectorAll('thead th').length).toBe(2);
+    expect(Array.from(host.querySelectorAll('tbody th'), th => th.textContent)).toEqual(['1', '2']);
     expect(host.querySelectorAll('tbody tr').length).toBe(2);
     expect(host.querySelector('.gm-panel__table--dense')).toBeNull();
 

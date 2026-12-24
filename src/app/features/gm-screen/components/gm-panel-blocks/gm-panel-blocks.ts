@@ -1,8 +1,9 @@
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
-import { GmContentBlock } from '../../models/gm-panel.model';
+import { GmContentBlock, RulePosition } from '../../models/gm-panel.model';
+import { FoundRow } from './found-row.directive';
 
 /**
- * Renders a static panel body. All chrome comes from the global `.gm-panel__*` vocabulary in
+ * Renders the blocks of a rules topic. All chrome comes from the global `.gm-panel__*` vocabulary in
  * `shared/styles/gm-panel.css`, so this component contributes markup and almost no styling.
  */
 @Component({
@@ -10,7 +11,25 @@ import { GmContentBlock } from '../../models/gm-panel.model';
   templateUrl: './gm-panel-blocks.html',
   styleUrl: './gm-panel-blocks.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [FoundRow],
 })
 export class GmPanelBlocks {
   readonly blocks = input.required<readonly GmContentBlock[]>();
+  /** The row to point out, e.g. the one that a search found. It can take the focus. */
+  readonly highlight = input<RulePosition>();
+
+  protected isHighlighted(block: number, row: number): boolean {
+    const position = this.highlight();
+    return position?.block === block && position.row === row;
+  }
+
+  /** Lets "Major 7/Severe 12" go on below, so that a table with five columns fits in a narrow panel. */
+  protected breakable(cell: string): string {
+    return cell.replaceAll('/', '/\u200b');
+  }
+
+  /** A short line without an end mark, such as "Spending Battle Points", heads the block below it. */
+  protected isHeading(paragraph: string): boolean {
+    return !/[.:?!]$/.test(paragraph);
+  }
 }

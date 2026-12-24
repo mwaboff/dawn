@@ -1,62 +1,60 @@
-import { TestBed } from '@angular/core/testing';
 import { describe, expect, it } from 'vitest';
-import { GmPanelBlocks } from '../components/gm-panel-blocks/gm-panel-blocks';
-import { matchesFilter } from '../layout/panel-search.util';
 import { GmContentBlock, PANEL_CATEGORY_ORDER } from '../models/gm-panel.model';
 import { STATIC_GM_PANELS } from './panel-registry';
 
 /**
- * Listed literally rather than derived from the registry: this is the guard that catches a content
- * file silently dropping or renaming a panel.
+ * Every topic with the kind of each block and its number of rows (and columns). Written out rather than
+ * derived from the registry: this is the guard that catches a content file silently dropping something.
  */
-const EXPECTED_IDS = [
-  'action-roll-results',
-  'roll-result-examples',
-  'difficulty',
-  'range',
-  'advantage',
-  'damage-thresholds',
-  'conditions',
-  'traits',
-  'hope-fear',
-  'stress',
-  'attacks',
-  'teamwork-rolls',
-  'spotlight',
-  'gm-moves-triggers',
-  'rests',
-  'environment-hazards',
-  'death-moves',
-  'battle-guide',
-  'improvised-adversaries',
-  'success-with-fear',
-  'example-gm-moves',
-  'transformations',
-  'martial-stances',
-  'gold',
-  'random-tables',
-];
+const EXPECTED: Readonly<Record<string, string>> = {
+  'action-roll-results': 'callout:1 table:5x3',
+  'roll-result-examples': 'keyValue:5',
+  'success-with-fear': 'text:1 keyValue:5 callout:1',
+  'difficulty': 'table:6x2 text:1',
+  'range': 'keyValue:5',
+  'advantage': 'table:2x3 list:2',
+  'damage-thresholds': 'table:3x3 text:3 callout:1 keyValue:5',
+  'conditions': 'keyValue:5',
+  'traits': 'table:6x3 callout:1 keyValue:6',
+  'hope-fear': 'text:1 list:4 text:1 list:6 callout:1',
+  'stress': 'list:4',
+  'attacks': 'keyValue:5',
+  'teamwork-rolls': 'keyValue:4',
+  'spotlight': 'text:1 list:4 callout:1',
+  'gm-moves-triggers': 'text:1 list:5 callout:1',
+  'rests': 'keyValue:4 callout:1 text:1 table:4x2 table:5x2 keyValue:3 keyValue:1 table:4x2 keyValue:1',
+  'environment-hazards': 'keyValue:3 text:1 list:5 text:1 table:4x2',
+  'death-moves': 'callout:1 keyValue:3',
+  'battle-guide': 'callout:1 text:1 table:6x2 text:1 table:6x2',
+  'improvised-adversaries': 'table:4x5',
+  'transformations': 'text:2 table:6x2',
+  'martial-stances': 'text:3 list:4 table:16x3',
+  'example-gm-moves': 'list:16',
+  'gold': 'keyValue:3 table:12x2',
+  'random-tables': 'text:1 table:12x5 text:1 table:12x5 text:1 table:12x5',
+};
 
-function blockIsNonEmpty(block: GmContentBlock): boolean {
+function sizeOf(block: GmContentBlock): string {
   switch (block.kind) {
     case 'text':
-      return block.paragraphs.length > 0;
+      return `text:${block.paragraphs.length}`;
     case 'list':
-      return block.items.length > 0;
-    case 'keyValue':
-      return block.entries.length > 0;
-    case 'table':
-      return block.headers.length > 0 && block.rows.length > 0;
     case 'steps':
-      return block.items.length > 0;
+      return `${block.kind}:${block.items.length}`;
+    case 'keyValue':
+      return `keyValue:${block.entries.length}`;
+    case 'table':
+      return `table:${block.rows.length}x${block.headers.length}`;
     case 'callout':
-      return block.text.length > 0;
+      return 'callout:1';
   }
 }
 
 describe('STATIC_GM_PANELS', () => {
-  it('contains exactly the expected panel ids', () => {
-    expect([...STATIC_GM_PANELS.map((p) => p.id)].sort()).toEqual([...EXPECTED_IDS].sort());
+  it('contains every topic with every block', () => {
+    const actual = Object.fromEntries(STATIC_GM_PANELS.map(({ id, body }) => [id, body.blocks.map(sizeOf).join(' ')]));
+
+    expect(actual).toEqual(EXPECTED);
   });
 
   it('has unique ids', () => {
@@ -74,22 +72,10 @@ describe('STATIC_GM_PANELS', () => {
     expect(orders).toEqual([...orders].sort((a, b) => a - b));
   });
 
-  it('uses a column span of 1, 2 or 3', () => {
-    for (const panel of STATIC_GM_PANELS) {
-      expect([1, 2, 3], panel.id).toContain(panel.colSpan);
-    }
-  });
-
   it('files every panel under a known category', () => {
     for (const panel of STATIC_GM_PANELS) {
       expect(PANEL_CATEGORY_ORDER, panel.id).toContain(panel.category);
     }
-  });
-
-  it('opens a small enough set by default to be scannable on arrival', () => {
-    const open = STATIC_GM_PANELS.filter(p => !p.defaultCollapsed);
-    expect(open.length).toBeLessThanOrEqual(8);
-    expect(open.length).toBeGreaterThan(0);
   });
 
   it('has a non-empty title', () => {
@@ -98,26 +84,8 @@ describe('STATIC_GM_PANELS', () => {
     }
   });
 
-  it('has a static body with at least one block', () => {
-    for (const panel of STATIC_GM_PANELS) {
-      expect(panel.body.kind, panel.id).toBe('static');
-      if (panel.body.kind !== 'static') continue;
-      expect(panel.body.blocks.length, panel.id).toBeGreaterThan(0);
-    }
-  });
-
-  it('has no internally empty blocks', () => {
-    for (const panel of STATIC_GM_PANELS) {
-      if (panel.body.kind !== 'static') continue;
-      panel.body.blocks.forEach((block, index) => {
-        expect(blockIsNonEmpty(block), `${panel.id} block ${index} (${block.kind})`).toBe(true);
-      });
-    }
-  });
-
   it('gives every table row the same width as its headers', () => {
     for (const panel of STATIC_GM_PANELS) {
-      if (panel.body.kind !== 'static') continue;
       for (const block of panel.body.blocks) {
         if (block.kind !== 'table') continue;
         for (const row of block.rows) {
@@ -127,55 +95,30 @@ describe('STATIC_GM_PANELS', () => {
     }
   });
 
-  it('renders every panel body', () => {
-    for (const panel of STATIC_GM_PANELS) {
-      if (panel.body.kind !== 'static') continue;
-      const fixture = TestBed.createComponent(GmPanelBlocks);
-      fixture.componentRef.setInput('blocks', panel.body.blocks);
-      fixture.detectChanges();
-      expect(fixture.nativeElement.textContent.trim(), panel.id).not.toBe('');
+  it('names only parts that exist, in order', () => {
+    for (const { id, parts = [], body } of STATIC_GM_PANELS) {
+      const blocks = parts.map(({ block }) => block);
+
+      expect(blocks, id).toEqual([...new Set(blocks)].sort((a, b) => a - b));
+      expect(blocks.every(block => block < body.blocks.length), id).toBe(true);
     }
   });
-});
 
-describe('searching the panels', () => {
   it.each([
-    ['interrupted', 'rests'],
-    ['three short rests', 'rests'],
-    ['per long rest', 'rests'],
-    ['once per session', 'rests'],
-    ['time skip', 'rests'],
-    ['skipping days', 'rests'],
-    ['perception', 'traits'],
-    ['insight', 'traits'],
-    ['lockpick', 'traits'],
-    ['pick lock', 'traits'],
-    ['swap cards', 'rests'],
-    ['sneak', 'traits'],
-    ['track', 'traits'],
-    ['intimidate', 'traits'],
-    ['climb', 'traits'],
-    ['natural 20', 'attacks'],
-    ['starting fear', 'hope-fear'],
-    ['for each PC', 'hope-fear'],
-    ['natural 20', 'damage-thresholds'],
-    ['3 or higher', 'environment-hazards'],
-    ['1d20+5 direct', 'environment-hazards'],
-    ['completes a long rest', 'death-moves'],
-    ['flat +2', 'battle-guide'],
-  ])('finds "%s" in the %s panel', (query, id) => {
-    const found = STATIC_GM_PANELS.filter(panel => matchesFilter(panel, query)).map(panel => panel.id);
+    ['Short rest', 'Short rest move'],
+    ['Long rest', 'Long rest move'],
+    ['Projects', 'Projects'],
+    ['Skipping days', 'Skipping days'],
+  ])('leads to "%s" in the rests', (label, start) => {
+    const { parts, body } = STATIC_GM_PANELS.find(({ id }) => id === 'rests')!;
+    const block = body.blocks[parts!.find(part => part.label === label)!.block];
 
-    expect(found).toContain(id);
+    expect(block.kind === 'table' ? block.headers[0] : block.kind === 'keyValue' && block.entries[0].key).toBe(start);
   });
-});
 
-describe('the rests panel', () => {
-  it('heads projects and skipped days so they stand out', () => {
-    const body = STATIC_GM_PANELS.find(panel => panel.id === 'rests')!.body;
-    const blocks = body.kind === 'static' ? body.blocks : [];
-    const headings = blocks.flatMap(block => block.kind === 'keyValue' ? block.entries.map(entry => entry.key) : []);
+  it('leaves it to the GM to advance countdowns after skipped days', () => {
+    const blocks = STATIC_GM_PANELS.find(({ id }) => id === 'rests')!.body.blocks;
 
-    expect(headings).toEqual(expect.arrayContaining(['Projects', 'Skipping days']));
+    expect(JSON.stringify(blocks.at(-1))).toContain('you can advance long-term countdowns');
   });
 });

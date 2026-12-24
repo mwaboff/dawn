@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, ElementRef, Injector, computed, eff
 import { SaveProblem } from '../../../../../shared/components/save-problem/save-problem';
 import { focusAfterRender } from '../../../../../shared/utils/focus.utils';
 import { GmNotes, NOTES_MAX } from '../../gm-notes.service';
+import { keepTextInView } from './keep-text-in-view';
 
 /** With this many characters left or fewer, the GM sees the count. */
 const COUNT_FROM = 5_000;
@@ -38,6 +39,7 @@ export class GmNotesPanel {
   });
 
   constructor() {
+    keepTextInView(this.input);
     // Every check offers newer notes again, so they appear soon after the GM leaves the box.
     effect(() => {
       const input = this.input()?.nativeElement;

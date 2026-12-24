@@ -1,6 +1,24 @@
-/* Chrome lives in the global shared/styles/gm-panel.css. `display: contents` keeps the host
-   element out of the way so blocks are direct flex children of `.gm-panel__body` and inherit
-   its gap. */
-:host {
-  display: contents;
+/* Chrome lives in the global shared/styles/gm-panel.css. */
+:host,
+.block {
+  display: flex;
+  flex-direction: column;
+  gap: .85rem;
+}
+
+:where(.block > *) { margin: 0; }
+
+.is-found {
+  outline: none;
+  background: rgba(230, 181, 109, .15);
+  border-left: 3px solid var(--color-accent-bright);
+  margin-left: -11px;
+  padding-left: 8px;
+}
+
+/* A row can't paint outside its table, which scrolls. Wins over the stripes of the table. */
+.gm-panel__table tbody tr.is-found {
+  border-left: none;
+  background: rgba(230, 181, 109, .2);
+  box-shadow: inset 3px 0 var(--color-accent-bright);
 }

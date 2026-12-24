@@ -6,12 +6,9 @@ export const TABLES_PANELS: readonly GmPanelDef[] = [
     id: 'gold',
     title: 'Gold & Average Costs',
     category: 'Tables',
-    colSpan: 1,
     defaultOrder: 230,
-    defaultCollapsed: true,
     keywords: ['coins', 'handful', 'bag', 'chest', 'currency', 'price', 'shopping', 'inn', 'mount'],
     body: {
-      kind: 'static',
       blocks: [
         {
           kind: 'keyValue',
@@ -47,12 +44,14 @@ export const TABLES_PANELS: readonly GmPanelDef[] = [
     id: 'random-tables',
     title: 'Random Tables (d12)',
     category: 'Tables',
-    colSpan: 3,
     defaultOrder: 240,
-    defaultCollapsed: true,
     keywords: ['improvise', 'generator', 'npc', 'name', 'description', 'location', 'item', 'roll'],
+    parts: [
+      { label: 'Locations and items', block: 0 },
+      { label: 'Characters', block: 2 },
+      { label: 'Names', block: 4 },
+    ],
     body: {
-      kind: 'static',
       blocks: [
         { kind: 'text', paragraphs: ['Locations & items — roll d12 for each column you need.'] },
         {

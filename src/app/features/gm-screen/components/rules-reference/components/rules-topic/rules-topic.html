@@ -1,0 +1,19 @@
+<header class="topic__head">
+  @if (backLabel(); as label) {
+    <button type="button" class="topic__back" [attr.aria-label]="label" (click)="back.emit()"><span aria-hidden="true">&lsaquo;</span> Back</button>
+  }
+  <h2 #title class="topic__title" tabindex="-1">{{ topic().title }}</h2>
+  <app-pin-button [topic]="topic()" />
+  @if (topic().parts; as parts) {
+    <nav class="topic__parts" aria-label="Jump to">
+      @for (part of parts; track part.block) {
+        <button type="button" class="topic__part" (click)="jumpTo(part.block)">{{ part.label }}</button>
+      }
+    </nav>
+  }
+</header>
+
+<!-- Can take the focus, so that the arrow keys scroll it. -->
+<div #body class="topic__body" tabindex="0" role="region" [attr.aria-label]="topic().title">
+  <app-gm-panel-blocks class="topic__blocks" [blocks]="topic().body.blocks" [highlight]="place().position" />
+</div>
