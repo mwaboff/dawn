@@ -23,6 +23,13 @@ export const RESTART_CONSEQUENCES = 'This clears all HP, Stress, tokens and note
   + 'Adversaries added during the fight are taken out. Changes saved to the encounter since then come in. '
   + "You can't undo this.";
 
+export function startFailedText(name: string, error: unknown): string {
+  if (error instanceof HttpErrorResponse && error.status === 403) {
+    return `You don't run the campaign of ${name} any more, so its fight can't start there. Choose another campaign for it, or none.`;
+  }
+  return isRefused(error) ? `${name} can't be started, because the campaign has ended.` : `Couldn't start ${name}.`;
+}
+
 export function failedRestartText(name: string, error: unknown): string {
   return isRefused(error)
     ? `${name} can't be restarted. The encounter was deleted, or its campaign has ended.`

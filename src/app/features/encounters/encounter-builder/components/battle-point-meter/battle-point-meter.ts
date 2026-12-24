@@ -28,11 +28,14 @@ export function leftLabel(left: number): string {
   templateUrl: './battle-point-meter.html',
   styleUrl: './battle-point-meter.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { '[class.meter--compact]': 'compact()' },
 })
 export class BattlePointMeter {
   readonly rows = input.required<readonly FightRow[]>();
   readonly budget = input.required<BattleBudget>();
   readonly preview = input<BudgetPreview | null>(null);
+  /** Only the bar, without points in its pieces. */
+  readonly compact = input(false);
   /** The adversary pointed at, here or in its row. */
   readonly pointedId = model<number | null>(null);
 

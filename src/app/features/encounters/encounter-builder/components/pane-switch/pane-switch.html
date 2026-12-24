@@ -4,8 +4,4 @@
       {{ option.label }}
     </button>
   }
-  <button type="button" class="switch__button switch__button--fight" [attr.aria-pressed]="pane() === 'fight'" (click)="pane.set('fight')">
-    This fight
-    <span class="switch__left" [class.switch__left--over]="pointsLeft() < 0">{{ left() }}</span>
-  </button>
 </div>

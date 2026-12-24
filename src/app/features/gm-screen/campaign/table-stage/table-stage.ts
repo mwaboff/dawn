@@ -1,12 +1,17 @@
 import { isPlatformBrowser } from '@angular/common';
-import { ChangeDetectionStrategy, Component, PLATFORM_ID, computed, effect, inject, linkedSignal, output, untracked, viewChild, viewChildren } from '@angular/core';
+import {
+  ChangeDetectionStrategy, Component, OnInit, PLATFORM_ID, computed, effect, inject, linkedSignal, output, untracked, viewChild,
+  viewChildren,
+} from '@angular/core';
 
+import { LastFight } from '../../../../shared/services/last-fight.service';
 import { ScreenLayout } from '../../../../shared/services/screen-layout.service';
 import { isLookUpKey } from '../../components/rules-reference/is-look-up-key';
 import { RulesReference } from '../../components/rules-reference/rules-reference';
 import { CampaignCountdowns } from '../campaign-countdowns.service';
 import { CampaignFights } from '../campaign-fights.service';
 import { GmNotes } from '../gm-notes.service';
+import { GmScreenContext } from '../gm-screen-context.service';
 import { EncounterBuilderPanel } from '../panels/encounter-builder-panel/encounter-builder-panel';
 import { GmNotesPanel } from '../panels/gm-notes-panel/gm-notes-panel';
 import { RulesLookUp } from './rules-look-up';
@@ -36,7 +41,9 @@ import { createTabOrder } from './tab-order';
     '(document:keydown)': 'onKeydown($event)',
   },
 })
-export class TableStage {
+export class TableStage implements OnInit {
+  private readonly lastFight = inject(LastFight);
+  private readonly context = inject(GmScreenContext);
   private readonly fights = inject(CampaignFights);
   private readonly notes = inject(GmNotes);
   private readonly countdowns = inject(CampaignCountdowns);
@@ -105,6 +112,12 @@ export class TableStage {
 
   reorder(): void {
     this.tabRow()?.startReordering();
+  }
+
+  ngOnInit(): void {
+    // The fight buttons of the builder and of the lists of encounters lead here.
+    const campaignId = this.context.campaignId();
+    if (campaignId !== null && this.lastFight.requested(campaignId) !== null) this.active.set('fight');
   }
 
   lookUp(): void {

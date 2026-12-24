@@ -17,6 +17,8 @@ import { CampaignCharacterList } from './components/campaign-character-list/camp
 import { CampaignInvite } from './components/campaign-invite/campaign-invite';
 import { CampaignPendingList } from './components/campaign-pending-list/campaign-pending-list';
 import { CampaignNpcList } from './components/campaign-npc-list/campaign-npc-list';
+import { CampaignEncounters } from './components/campaign-encounters/campaign-encounters';
+import { ENCOUNTER_NEW_PATH } from '../encounters/encounter-routes';
 import { CampaignSheetPicker } from './components/campaign-sheet-picker/campaign-sheet-picker';
 import { isCampaignGameMaster } from '../../shared/utils/campaign-access.utils';
 
@@ -33,6 +35,7 @@ import { isCampaignGameMaster } from '../../shared/utils/campaign-access.utils';
     CampaignInvite,
     CampaignPendingList,
     CampaignNpcList,
+    CampaignEncounters,
     CampaignSheetPicker,
   ],
 })
@@ -43,6 +46,7 @@ export class Campaign implements OnInit {
   private readonly authService = inject(AuthService);
   private readonly transformationCardService = inject(TransformationCardService);
 
+  readonly newEncounterPath = ENCOUNTER_NEW_PATH;
   readonly campaign = signal<CampaignResponse | null>(null);
   readonly loading = signal(true);
   readonly errorStatus = signal<number | null>(null);

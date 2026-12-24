@@ -6,8 +6,10 @@ import { EncounterRunResponse } from '../../../../shared/models/encounter-run-ap
 import { ScreenKind, ScreenLayout } from '../../../../shared/services/screen-layout.service';
 import { installResizeObserverStub } from '../../../../shared/testing/resize-observer.stub';
 import { CampaignCountdowns } from '../campaign-countdowns.service';
+import { LastFight } from '../../../../shared/services/last-fight.service';
 import { CampaignFights } from '../campaign-fights.service';
 import { GmNotes, NotesStatus } from '../gm-notes.service';
+import { GmScreenContext } from '../gm-screen-context.service';
 import { EncounterBuilderPanel } from '../panels/encounter-builder-panel/encounter-builder-panel';
 import { GmNotesPanel } from '../panels/gm-notes-panel/gm-notes-panel';
 import { TableStage } from './table-stage';
@@ -27,6 +29,7 @@ describe('TableStage', () => {
   const tooLongBy = signal(0);
   const screen = signal<ScreenKind>('desktop');
   const failures = signal(new Map<number, string>());
+  const askedFor = signal<number | null>(null);
 
   const tabs = () => Array.from(element.querySelectorAll<HTMLElement>('[role="tab"]'));
   const labels = () => tabs().map(tab => tab.textContent);
@@ -52,6 +55,7 @@ describe('TableStage', () => {
     tooLongBy.set(0);
     screen.set('desktop');
     failures.set(new Map());
+    askedFor.set(null);
     TestBed.configureTestingModule({
       imports: [TableStage],
       providers: [
@@ -59,6 +63,9 @@ describe('TableStage', () => {
         { provide: CampaignCountdowns, useValue: { failures } },
         { provide: ScreenLayout, useValue: { isPhone: computed(() => screen() === 'phone') } },
         { provide: GmNotes, useValue: { status: notesStatus, tooLongBy } },
+        { provide: GmScreenContext, useValue: { campaignId: signal(7) } },
+        // The campaign that a fight was asked for on, if any.
+        { provide: LastFight, useValue: { requested: (campaignId: number) => campaignId === askedFor() ? 42 : null } },
       ],
     });
     TestBed.overrideComponent(TableStage, {
@@ -80,6 +87,31 @@ describe('TableStage', () => {
     document.body.append(element);
     fixture.detectChanges();
   }
+
+  it("opens on the fight when one of this campaign's was asked for elsewhere", () => {
+    askedFor.set(7);
+    render();
+
+    expect(panel().id).toBe('stage-panel-fight');
+  });
+
+  it('does the same on a phone, whose last tab was another', () => {
+    screen.set('phone');
+    render();
+    open(3);
+    askedFor.set(7);
+    render();
+
+    expect(selected()).toBe('Fight');
+    expect(panel().id).toBe('stage-panel-fight');
+  });
+
+  it('opens as usual when the fight asked for is of another campaign', () => {
+    askedFor.set(8);
+    render();
+
+    expect(panel().id).toBe('stage-panel-notes');
+  });
 
   it('starts with Notes, then Rules, and has Fight last', () => {
     expect(labels()).toEqual(['Notes', 'Rules', 'Fight']);

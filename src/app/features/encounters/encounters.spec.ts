@@ -1,11 +1,12 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
-import { provideHttpClient } from '@angular/common/http';
+import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { vi } from 'vitest';
-import { of, throwError } from 'rxjs';
+import { Subject, of, throwError } from 'rxjs';
 
 import { Encounters } from './encounters';
+import { FightLauncher } from './fight-launcher.service';
 import { AuthService } from '../../core/services/auth.service';
 import { EncounterService } from '../../shared/services/encounter.service';
 import { EncounterRunService } from '../../shared/services/encounter-run.service';
@@ -42,6 +43,7 @@ function buildEncounterResponse(overrides: Partial<EncounterResponse> = {}): Enc
     adjustmentLowerTier: false,
     adjustmentNoElites: false,
     adjustmentHarder: false,
+    partySize: 4,
     suggestedBattlePoints: 14,
     spentBattlePoints: 6,
     createdAt: '2026-01-01T00:00:00',
@@ -142,15 +144,6 @@ describe('Encounters', () => {
     });
   });
 
-  it('navigates to the edit route for a row', () => {
-    const router = TestBed.inject(Router);
-    const navigateSpy = vi.spyOn(router, 'navigate');
-
-    component.onEdit(3);
-
-    expect(navigateSpy).toHaveBeenCalledWith(['/encounters/3/edit']);
-  });
-
   it('navigates to create on onCreate', () => {
     const router = TestBed.inject(Router);
     const navigateSpy = vi.spyOn(router, 'navigate');
@@ -234,15 +227,15 @@ describe('Encounters', () => {
     expect(component.encounters()).toHaveLength(1);
   });
 
-  it('makes the card itself a link to the run route, as the row\'s primary action', () => {
+  it('makes the card itself a link to the encounter, under its name', () => {
     vi.spyOn(authService, 'user').mockReturnValue(buildUser({ id: 1 }));
     vi.spyOn(encounterService, 'getOwnEncounters').mockReturnValue(of([buildEncounterResponse({ id: 3, creatorId: 1, name: 'Goblin Ambush' })]));
 
     fixture.detectChanges();
 
     const link: HTMLAnchorElement | null = fixture.nativeElement.querySelector('.roster-entry-link');
-    expect(link?.getAttribute('href')).toBe('/encounters/3/run');
-    expect(link?.getAttribute('aria-label')).toBe('Run Goblin Ambush');
+    expect(link?.getAttribute('href')).toBe('/encounters/3/edit');
+    expect(link?.getAttribute('aria-label')).toBe('Open Goblin Ambush');
   });
 
   // The row itself used to be the focusable/interactive element, so shared/styles/roster.css's
@@ -273,22 +266,85 @@ describe('Encounters', () => {
     expect(rule?.style.getPropertyValue('outline')).toContain('solid');
   });
 
-  // This clicks the real rendered button rather than calling component.onEdit() directly --
-  // the Edit button sits inside the same row as the stretched run link (see .roster-entry-link
-  // in encounters.css), so a wiring mistake that let the row's link swallow the click would pass
-  // a method-level test while still being broken in the browser.
-  it('navigates to the edit route -- not the run route -- when the Edit button is clicked', () => {
+  describe('"Start fight" in a row', () => {
+  const ambush = buildEncounterResponse({ id: 3, campaignId: 7, adversaries: [{ id: 1, adversaryId: 5, displayOrder: 0 }] });
+
+  function show(...encounters: EncounterResponse[]) {
     vi.spyOn(authService, 'user').mockReturnValue(buildUser({ id: 1 }));
-    vi.spyOn(encounterService, 'getOwnEncounters').mockReturnValue(of([buildEncounterResponse({ id: 3, creatorId: 1, name: 'Goblin Ambush' })]));
+    vi.spyOn(encounterService, 'getOwnEncounters').mockReturnValue(of(encounters));
+    const start = vi.spyOn(TestBed.inject(FightLauncher), 'start').mockReturnValue(new Subject<EncounterRunResponse>());
     fixture.detectChanges();
-    const router = TestBed.inject(Router);
-    const navigateSpy = vi.spyOn(router, 'navigate');
+    const button = (): HTMLButtonElement => fixture.nativeElement.querySelector('.encounters-start-btn');
+    return { start, button };
+  }
 
-    const editBtn: HTMLButtonElement = fixture.nativeElement.querySelector('.encounters-edit-btn');
-    editBtn.click();
+  it('starts one fight in the encounter\'s campaign, however often it is pressed', () => {
+    const { start, button } = show(ambush);
 
-    expect(navigateSpy).toHaveBeenCalledTimes(1);
-    expect(navigateSpy).toHaveBeenCalledWith(['/encounters/3/edit']);
+    button().click();
+    button().click();
+    fixture.detectChanges();
+
+    expect(start.mock.calls).toEqual([[3, 7]]);
+    expect(button().textContent!.trim()).toBe('Starting…');
+  });
+
+  it('is off for an encounter without adversaries', () => {
+    const { button } = show(buildEncounterResponse({ id: 3 }));
+
+    expect(button().disabled).toBe(true);
+  });
+
+  it('says why a fight did not start, and can be pressed again', () => {
+    const { start, button } = show(ambush);
+    start.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 400 })));
+
+    button().click();
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('[role="alert"]').textContent)
+      .toContain('Goblin Ambush can\'t be started, because the campaign has ended.');
+    expect(button().textContent!.trim()).toBe('Start fight');
+  });
+  });
+
+  it('offers to open the fight that is in progress', () => {
+    vi.spyOn(authService, 'user').mockReturnValue(buildUser({ id: 1 }));
+    vi.spyOn(encounterService, 'getOwnEncounters').mockReturnValue(of([buildEncounterResponse({ id: 1 })]));
+    vi.spyOn(TestBed.inject(EncounterRunService), 'getRuns').mockReturnValue(of([buildRunResponse({ encounterId: 1 })]));
+
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('.encounters-start-btn').textContent.trim()).toBe('Open fight');
+  });
+
+  it('says "Open fight" in the card and in the row, and both open that fight', () => {
+    vi.spyOn(authService, 'user').mockReturnValue(buildUser({ id: 1 }));
+    vi.spyOn(encounterService, 'getOwnEncounters').mockReturnValue(of([buildEncounterResponse({ id: 1, campaignId: 7 })]));
+    vi.spyOn(TestBed.inject(EncounterRunService), 'getRuns').mockReturnValue(of([buildRunResponse({ encounterId: 1, campaignId: 7 })]));
+    const open = vi.spyOn(TestBed.inject(FightLauncher), 'open').mockImplementation(() => undefined);
+    const start = vi.spyOn(TestBed.inject(FightLauncher), 'start');
+    fixture.detectChanges();
+    const buttons = ['.active-runs-actions .btn--primary', '.encounters-start-btn']
+      .map(selector => fixture.nativeElement.querySelector(selector) as HTMLButtonElement);
+
+    buttons.forEach(button => button.click());
+
+    expect(buttons.map(button => button.textContent!.trim())).toEqual(['Open fight', 'Open fight']);
+    expect(open.mock.calls.map(([run]) => run.id)).toEqual([10, 10]);
+    expect(start).not.toHaveBeenCalled();
+  });
+
+  it('offers to start an ended fight again', () => {
+    vi.spyOn(authService, 'user').mockReturnValue(buildUser({ id: 1 }));
+    vi.spyOn(encounterService, 'getOwnEncounters').mockReturnValue(of([buildEncounterResponse({ id: 1 })]));
+    vi.spyOn(TestBed.inject(EncounterRunService), 'getRuns')
+      .mockReturnValue(of([buildRunResponse({ encounterId: 1, status: 'COMPLETED' })]));
+
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('.encounters-start-btn').textContent.trim()).toBe('Start again');
+    expect(fixture.nativeElement.querySelector('.active-runs')).toBeNull();
   });
 
   describe('active runs', () => {
@@ -319,11 +375,11 @@ describe('Encounters', () => {
       expect(discardBtn.textContent?.trim()).toBe('Discard Run');
     });
 
-    it('resumes the fight itself, not just its encounter', () => {
+    it('opens the fight itself, not just its encounter', () => {
       const router = TestBed.inject(Router);
       const navigateSpy = vi.spyOn(router, 'navigate');
 
-      component.onResume(buildRunResponse({ id: 10, encounterId: 7 }));
+      component.onOpen(buildRunResponse({ id: 10, encounterId: 7 }));
 
       expect(navigateSpy).toHaveBeenCalledWith(['/encounters/7/run'], { queryParams: { fight: 10 } });
     });

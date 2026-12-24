@@ -51,14 +51,24 @@ describe('FightSettings', () => {
     show([]);
     const pressedOutputs: unknown[] = [];
     fixture.componentInstance.difficultyChosen.subscribe(value => pressedOutputs.push(value));
-    fixture.componentInstance.toggled.subscribe(value => pressedOutputs.push(value));
+    fixture.componentInstance.bonusDamageToggled.subscribe(() => pressedOutputs.push('damage'));
+    fixture.componentInstance.tierChosen.subscribe(tier => pressedOutputs.push(`tier ${tier}`));
     fixture.componentInstance.partySizeStepped.subscribe(value => pressedOutputs.push(value));
 
     button('Harder').click();
-    button('One is from a lower tier').click();
+    button('1d4 more on every hit').click();
+    button('Tier 2').click();
     button('One player more').click();
 
-    expect(pressedOutputs).toEqual(['harder', 'lowerTier', 1]);
+    expect(pressedOutputs).toEqual(['harder', 'damage', 'tier 2', 1]);
+  });
+
+  it('names the adversary that earns the point for a lower tier', () => {
+    show(['BRUISER'], { lowerTier: true });
+    fixture.componentRef.setInput('lowerTierName', 'Giant Rat');
+    fixture.detectChanges();
+
+    expect(reasons()).toEqual(['+1 Automatic: Giant Rat is below the party’s tier']);
   });
 
   it.each([[1, 'One player fewer'], [12, 'One player more']])('goes no further at %d players', (partySize, label) => {

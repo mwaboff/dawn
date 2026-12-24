@@ -93,7 +93,7 @@ export class EncounterRunView implements HoldsChanges {
     inject(DestroyRef).onDestroy(() => {
       this.isDestroyed = true;
       this.question()?.answer(false);
-      untracked(this.fight).hasEarlierMarks.set(false);
+      untracked(this.fight).earlierText.set('');
     });
   }
 

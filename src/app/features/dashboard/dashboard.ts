@@ -14,6 +14,7 @@ import { mapToSummary } from '../profile/models/profile.mapper';
 import { DASHBOARD_PREVIEW_LIMIT } from './models/dashboard.model';
 import { classBorderColor } from './utils/class-color.utils';
 import { isCampaignGameMaster } from '../../shared/utils/campaign-access.utils';
+import { pointsText } from '../../shared/utils/encounter-points.utils';
 import { tierRangeLabel } from '../../shared/utils/encounter-tier.utils';
 import { ENCOUNTER_NEW_PATH, ENCOUNTERS_LIST_PATH, encounterEditPath } from '../encounters/encounter-routes';
 
@@ -48,6 +49,7 @@ export class Dashboard implements OnInit {
   /** Imported, not reimplemented -- also used by the profile roster panel's encounter mapper and
    *  the encounters list page. */
   readonly tierRangeLabel = tierRangeLabel;
+  readonly pointsText = pointsText;
 
   readonly newEncounterPath = ENCOUNTER_NEW_PATH;
   readonly encountersListPath = ENCOUNTERS_LIST_PATH;
