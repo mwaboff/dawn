@@ -43,7 +43,7 @@ export class StartFight {
   readonly starting = signal(false);
   /** Gone once another campaign is chosen, or once a change from elsewhere comes up or is settled. */
   private readonly failure = linkedSignal({
-    source: () => `${this.draft().campaignId()} ${!!this.saves().elsewhere()}`,
+    source: () => `${this.draft().campaignId()} ${!!this.saves().conflict()}`,
     computation: (): { text: string; isStart?: boolean } | null => null,
   });
   /** A start that seemed to fail says nothing once its fight turns out to be in progress. */
@@ -81,12 +81,12 @@ export class StartFight {
 
     // What the button said at the press is what happens: with a fight in progress, nothing is started.
     const shown = this.fight().run;
-    const { encounterId, elsewhere } = this.saves();
+    const { encounterId, conflict } = this.saves();
     this.saves().settled().pipe(
       switchMap(() => this.save(encounterId() === null || this.draft().lacksPartySize())),
       switchMap(isSaved => {
         if (!isSaved) {
-          const held = elsewhere();
+          const held = conflict();
           const unsaved = this.saves().isUnconfirmed() ? SAVE_UNCONFIRMED : SAVE_FAILED;
           this.fail({ text: held ? (held.newer ? HELD_BY_CHANGE : HELD_BY_DELETION) : unsaved });
           return of(null);
@@ -115,7 +115,7 @@ export class StartFight {
 
   /** Until nothing is left to save, so that the fight is of what is on screen. False when a save failed. */
   private save(mustSend = false): Observable<boolean> {
-    if (this.saves().elsewhere()) return of(false);
+    if (this.saves().conflict()) return of(false);
     if (!mustSend && !this.draft().hasUnsavedChanges()) return of(true);
     return this.saves().send().pipe(switchMap(response => {
       if (!response) return of(false);

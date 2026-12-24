@@ -66,7 +66,7 @@ describe('PartyMemberDetail', () => {
 
   it('renders trait modifiers with an explicit sign', () => {
     expect(host.textContent).toContain('+2');
-    expect(host.textContent).toContain('-1');
+    expect(host.textContent).toContain('−1');
   });
 
   it('says None rather than leaving armor blank when nothing is equipped', () => {

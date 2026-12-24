@@ -15,8 +15,8 @@ const PORTRAIT = '(orientation: portrait)';
 
 /**
  * The layout of the window as it is now. Style sheets follow it by class. Where only the room matters some
- * ask for a width themselves; `table-top.css` and `gm-notes-panel.css` repeat
- * the 1099px below.
+ * ask for a width themselves, so many repeat the 1099px below, or 1100px from the other side: search the
+ * style sheets for both.
  */
 @Injectable({ providedIn: 'root' })
 export class ScreenLayout {

@@ -5,6 +5,8 @@ import {
 } from '../../../../../shared/utils/battle-points.utils';
 import { Difficulty } from '../../encounter-draft';
 import { MAX_PARTY_SIZE } from '../../../../../shared/utils/party.utils';
+import { signed } from '../../../../../shared/utils/signed.utils';
+import { TIERS } from '../../../../../shared/utils/tier.utils';
 import { QuantityStepper } from '../../../../../shared/components/quantity-stepper/quantity-stepper';
 
 const DIFFICULTIES: readonly { value: Difficulty; label: string }[] = [
@@ -12,7 +14,6 @@ const DIFFICULTIES: readonly { value: Difficulty; label: string }[] = [
   { value: 'normal', label: 'Normal' },
   { value: 'harder', label: 'Harder' },
 ];
-const TIERS = [1, 2, 3, 4] as const;
 
 const REASONS: Record<keyof BattlePointAdjustments, string> = {
   easier: 'You chose Easier',
@@ -67,8 +68,4 @@ export class FightSettings {
     const { easier, harder } = this.adjustments();
     return difficulty === 'normal' ? !easier && !harder : !!this.adjustments()[difficulty];
   }
-}
-
-function signed(points: number): string {
-  return points < 0 ? `−${-points}` : `+${points}`;
 }

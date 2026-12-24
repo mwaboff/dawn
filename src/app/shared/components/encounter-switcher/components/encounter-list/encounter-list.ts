@@ -7,7 +7,7 @@ import { ChoiceState, PickedChoice, groupChoices } from '../../encounter-choice'
 import { EncounterChoices } from '../../encounter-choices.service';
 import { EncounterRow } from '../encounter-row/encounter-row';
 
-const TITLES: Record<ChoiceState, string> = { inProgress: 'In progress', ready: 'Ready', finished: 'Finished' };
+const TITLES: Record<ChoiceState, string> = { inProgress: 'In progress', new: 'Ready', ended: 'Finished' };
 /** Up to this many are found by looking. */
 const MAX_WITHOUT_SEARCH = 8;
 
@@ -38,7 +38,7 @@ export class EncounterList {
   /** Nothing is ready for this campaign, but the GM has encounters that could be. */
   readonly isReadyElsewhere = computed(() => {
     const campaignId = this.data.fightList.campaignId();
-    if (campaignId === undefined || this.all().some(({ state }) => state === 'ready')) return false;
+    if (campaignId === undefined || this.all().some(({ state }) => state === 'new')) return false;
     return (this.data.encounters() ?? []).some(encounter => encounter.campaignId !== campaignId);
   });
   /** A new encounter is made for the campaign the list is of. */

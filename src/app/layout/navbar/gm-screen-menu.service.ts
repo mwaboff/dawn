@@ -5,10 +5,8 @@ import { Subscription } from 'rxjs';
 import { AuthService } from '../../core/services/auth.service';
 import { CampaignResponse } from '../../shared/models/campaign-api.model';
 import { CampaignService } from '../../shared/services/campaign.service';
+import { MAX_PAGE_SIZE } from '../../shared/utils/all-pages.utils';
 import { isCampaignGameMaster } from '../../shared/utils/campaign-access.utils';
-
-/** The most the server returns in one page. */
-const MAX_CAMPAIGNS = 100;
 
 /**
  * What "GM Screen" in the menu does for a signed-in user. The campaigns are asked for when it is
@@ -55,7 +53,7 @@ export class GmScreenMenu {
 
   private load(): void {
     this.loading.set(true);
-    this.request = this.campaignService.getMyCampaigns(0, MAX_CAMPAIGNS).subscribe({
+    this.request = this.campaignService.getMyCampaigns(0, MAX_PAGE_SIZE).subscribe({
       next: page => this.openFor(page.content),
       error: () => {
         this.loading.set(false);

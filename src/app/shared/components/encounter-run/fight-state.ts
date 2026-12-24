@@ -523,7 +523,7 @@ export class FightState {
   private forget(rowId: number, answer: EncounterRunResponse): void {
     const lost = this.changes().filter(change => change.rowId === rowId);
     const returnedFear = this.giveUp(lost, answer);
-    if (returnedFear > 0) this.notice.set(this.noticeAbout(`${returnedFear} Fear came back, because the spotlight it paid for was not saved.`, [], 0));
+    if (returnedFear > 0) this.notice.set(this.noticeAbout(fearBackText(returnedFear), [], 0));
   }
 
   private show(answer: EncounterRunResponse): void {
@@ -590,7 +590,7 @@ export class FightState {
       text: [
         text,
         lost.length > 0 && 'What you changed after that was not saved.',
-        returnedFear > 0 && `${returnedFear} Fear came back, because the spotlight it paid for was not saved.`,
+        returnedFear > 0 && fearBackText(returnedFear),
       ].filter(Boolean).join(' '),
       unsavedNotes: lost.flatMap(({ rowId, field, value }) => {
         const row = this.findRow(rowId);
@@ -656,6 +656,10 @@ export class FightState {
 
 function spotlightsIn(run: EncounterRunResponse | null, rowId: number): number | undefined {
   return run?.adversaries.find(({ id }) => id === rowId)?.spotlightsTaken;
+}
+
+function fearBackText(fear: number): string {
+  return `${fear} Fear came back, because the spotlight it paid for was not saved.`;
 }
 
 function labelsOf(changes: readonly Change[]): Map<number, string[]> {

@@ -68,6 +68,23 @@ describe('EncounterSave', () => {
     expect(saves.failureMessage()).toBe("Couldn't save. Your changes are still here.");
   });
 
+  it.each([
+    ['a new one, broken connection', null, 0, true, "Couldn't reach the server, so it isn't known whether the encounter was saved. It may be there already. Your changes are still here."],
+    ['a saved one, broken connection', 7, 0, false, "Couldn't save. Your changes are still here."],
+    ['a new one, server error', null, 500, false, "Couldn't save. Your changes are still here."],
+  ])('says what is known after a save that failed: %s', (_, id, status, isUnconfirmed, message) => {
+    const fail = () => throwError(() => new HttpErrorResponse({ status }));
+    const service = { createEncounter: fail, updateEncounter: fail, getEncounter: () => of(stored()) };
+    const draft = new EncounterDraft();
+    const saves = new EncounterSave(draft, service as unknown as EncounterService);
+    if (id !== null) draft.load(stored());
+    saves.encounterId.set(id);
+
+    saves.send().subscribe();
+
+    expect([saves.isUnconfirmed(), saves.failureMessage()]).toEqual([isUnconfirmed, message]);
+  });
+
   it('does not say that a new encounter was not saved when only the answer is missing', () => {
     vi.useFakeTimers();
     const createEncounter = vi.fn().mockReturnValue(NEVER);
@@ -145,7 +162,7 @@ describe('EncounterSave', () => {
       saves.send().subscribe();
 
       expect(updateEncounter).not.toHaveBeenCalled();
-      expect([saves.elsewhere(), draft.partySize()]).toEqual([{ newer: null }, 5]);
+      expect([saves.conflict(), draft.partySize()]).toEqual([{ newer: null }, 5]);
     });
 
     it('saves as usual when the server can not be reached', () => {
@@ -155,7 +172,7 @@ describe('EncounterSave', () => {
 
       answer.error(new HttpErrorResponse({ status: 0 }));
 
-      expect([updateEncounter.mock.calls.length, saves.elsewhere()]).toEqual([1, null]);
+      expect([updateEncounter.mock.calls.length, saves.conflict()]).toEqual([1, null]);
     });
 
     it('asks only after a save that is on its way', () => {
@@ -185,7 +202,7 @@ describe('EncounterSave', () => {
       saves.check();
       reply({ partySize: 5 });
 
-      expect([saves.elsewhere(), saves.status()]).toEqual([null, 'unsaved']);
+      expect([saves.conflict(), saves.status()]).toEqual([null, 'unsaved']);
     });
 
     it('asks before a save, although the page was never left', () => {
@@ -195,7 +212,7 @@ describe('EncounterSave', () => {
       saves.send().subscribe();
       reply({ name: 'Ambush at the ford' });
 
-      expect([updateEncounter.mock.calls.length, saves.saving(), !!saves.elsewhere()]).toEqual([0, false, true]);
+      expect([updateEncounter.mock.calls.length, saves.saving(), !!saves.conflict()]).toEqual([0, false, true]);
     });
 
     it('loads a newer version instead of sending, when nothing is unsaved', () => {
@@ -229,7 +246,7 @@ describe('EncounterSave', () => {
       saves.send().subscribe();
 
       expect(updateEncounter).not.toHaveBeenCalled();
-      expect(saves.elsewhere()?.newer?.name).toBe('Ambush at dusk');
+      expect(saves.conflict()?.newer?.name).toBe('Ambush at dusk');
     });
 
     it('asks one question at a time, with the environment and the adversaries', () => {
@@ -258,7 +275,7 @@ describe('EncounterSave', () => {
 
       comeBack();
 
-      expect(saves.elsewhere()).toBeNull();
+      expect(saves.conflict()).toBeNull();
     });
 
     it.each([
@@ -295,7 +312,7 @@ describe('EncounterSave', () => {
 
       comeBack({ partySize: 5 });
 
-      expect(saves.elsewhere()).not.toBeNull();
+      expect(saves.conflict()).not.toBeNull();
     });
   });
 

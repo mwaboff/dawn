@@ -3,10 +3,10 @@ import { ChangeDetectionStrategy, Component, ElementRef, input, output, viewChil
 import { SELECTABLE_WEAPON_RANGES, WeaponRange } from '../../../../models/weapon-api.model';
 import { ADVERSARY_TYPES, AdversaryTypeKey } from '../../../../utils/battle-points.utils';
 import { titleCase } from '../../../../utils/text.utils';
+import { TIERS } from '../../../../utils/tier.utils';
 import { BestiaryFilters } from '../../bestiary.model';
 import { pointsFor } from '../../bestiary.utils';
 
-const TIERS = [1, 2, 3, 4] as const;
 const TYPES = ADVERSARY_TYPES.map(value => ({ value, label: titleCase(value), points: pointsFor(value) }));
 const RANGES = SELECTABLE_WEAPON_RANGES.map(value => ({ value, label: titleCase(value) }));
 

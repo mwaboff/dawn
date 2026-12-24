@@ -9,7 +9,7 @@ import { EncounterRunService } from '../../shared/services/encounter-run.service
 import { EncounterResponse } from '../../shared/models/encounter-api.model';
 import { EncounterRunResponse } from '../../shared/models/encounter-run-api.model';
 import { pointsText } from '../../shared/utils/encounter-points.utils';
-import { tierRangeLabel } from '../../shared/utils/encounter-tier.utils';
+import { NO_ADVERSARIES, tierRangeLabel } from '../../shared/utils/encounter-tier.utils';
 import { fightName } from '../../shared/utils/fight-name.utils';
 import { ConfirmDialog } from '../../shared/components/confirm-dialog/confirm-dialog';
 import { InlineDeleteConfirm } from '../../shared/components/inline-delete-confirm/inline-delete-confirm';
@@ -86,14 +86,9 @@ export class Encounters implements OnInit {
     this.fights.reload();
   }
 
-  /**
-   * The empty-roster case is a presentational choice specific to this page (it manages the
-   * adversary roster directly, so "you haven't added any yet" is more useful here than a tier
-   * placeholder) -- not part of the shared tier-resolution rule, so it wraps rather than folds
-   * into `tierRangeLabel`.
-   */
+  /** An empty roster says so, also when the encounter has a tier. */
   getTierRangeLabel(encounter: EncounterResponse): string {
-    if (encounter.adversaries.length === 0) return 'No adversaries yet';
+    if (encounter.adversaries.length === 0) return NO_ADVERSARIES;
     return tierRangeLabel(encounter);
   }
 

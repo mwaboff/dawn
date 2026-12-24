@@ -9,7 +9,7 @@ import { CampaignResponse } from '../../../../shared/models/campaign-api.model';
 import { EncounterResponse } from '../../../../shared/models/encounter-api.model';
 import { EncounterService } from '../../../../shared/services/encounter.service';
 import { pointsText } from '../../../../shared/utils/encounter-points.utils';
-import { tierRangeLabel } from '../../../../shared/utils/encounter-tier.utils';
+import { NO_ADVERSARIES, tierRangeLabel } from '../../../../shared/utils/encounter-tier.utils';
 import { encounterFight } from '../../../encounters/encounter-fight';
 import { ENCOUNTERS_LIST_PATH, encounterEditPath } from '../../../encounters/encounter-routes';
 import { ListFightStarts } from '../../../encounters/list-fight-starts.service';
@@ -59,6 +59,6 @@ export class CampaignEncounters {
 }
 
 function summaryOf(encounter: EncounterResponse): string {
-  if (encounter.adversaries.length === 0) return 'No adversaries yet';
+  if (encounter.adversaries.length === 0) return NO_ADVERSARIES;
   return `${tierRangeLabel(encounter)} · ${pointsText(encounter)}`;
 }

@@ -4,6 +4,7 @@ import { AdversaryData } from './adversary-card.model';
 import { CardFeatureItem } from '../daggerheart-card/card-feature-item/card-feature-item';
 import { FormatTextPipe } from '../../pipes/format-text.pipe';
 import { ELITE_ADVERSARY_TYPES } from '../../utils/battle-points.utils';
+import { signed } from '../../utils/signed.utils';
 import { titleCase } from '../../utils/text.utils';
 import { RESTRICTED_CARD_TITLE, restrictedCardMessage } from '../daggerheart-card/daggerheart-card.model';
 import { LockIcon } from '../lock-icon/lock-icon';
@@ -43,6 +44,8 @@ export class AdversaryCard {
   /** Exposed for the template; the copy itself lives in `daggerheart-card.model.ts` so this face
    * and the classic/beta `DaggerheartCard`/`EntityCard` faces never drift apart. */
   readonly restrictedTitle = RESTRICTED_CARD_TITLE;
+  /** `Thief +2` -- the book's own format for an Experience's Fear-spend bonus. */
+  readonly signed = signed;
 
   private readonly featuresExpanded = signal(false);
   private readonly descriptionExpanded = signal(false);
@@ -132,11 +135,6 @@ export class AdversaryCard {
   get attackModifierLabel(): string {
     const mod = this.adversary().attackModifier;
     if (mod === undefined || mod === null) return '';
-    return this.formatModifier(mod);
-  }
-
-  /** `Thief +2` -- the book's own format for an Experience's Fear-spend bonus. */
-  formatModifier(mod: number): string {
-    return mod >= 0 ? `+${mod}` : `${mod}`;
+    return signed(mod);
   }
 }
