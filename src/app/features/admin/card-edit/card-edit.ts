@@ -14,7 +14,7 @@ import { FormBuilder, ReactiveFormsModule, FormGroup, AbstractControl, FormContr
 import { forkJoin, Observable, tap } from 'rxjs';
 import { AdminCardService } from '../../../shared/services/admin-card.service';
 import { FeatureEditService } from '../../../shared/services/feature-edit.service';
-import { ChangeKeeper, UnsavedChanges, namedByKeeper } from '../../../shared/services/unsaved-changes.service';
+import { ChangeKeeper, UnsavedChanges } from '../../../shared/services/unsaved-changes.service';
 import { RawCardResponse } from '../models/admin-api.model';
 import { RawFeatureResponse, FeatureInput } from '../../../shared/models/feature-api.model';
 import { EditableFeature } from '../../../shared/components/feature-editor/feature-editor';
@@ -176,8 +176,6 @@ export class CardEdit implements ChangeKeeper, OnInit, HoldsChanges {
     return new Promise(resolve => this.answerLeaving.set(resolve));
   }
 
-  readonly about = () => 'card form';
-
   isSaving(): boolean {
     return this.saving();
   }
@@ -252,7 +250,7 @@ export class CardEdit implements ChangeKeeper, OnInit, HoldsChanges {
       return;
     }
 
-    namedByKeeper(forkJoin(saves))
+    forkJoin(saves)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: () => {

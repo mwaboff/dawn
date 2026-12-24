@@ -22,7 +22,7 @@ import { MartialStancePanel } from './components/martial-stance-panel/martial-st
 import { TransformationPanel } from './components/transformation-panel/transformation-panel';
 import { CompanionPanel, CompanionStressChangedEvent } from './components/companion-panel/companion-panel';
 import { CompanionCreateSubmission, CompanionUpdateSubmission } from './components/companion-panel/components/companion-form-modal/companion-form-modal';
-import { ChangeKeeper, UnsavedChanges, namedByKeeper } from '../../shared/services/unsaved-changes.service';
+import { ChangeKeeper, UnsavedChanges } from '../../shared/services/unsaved-changes.service';
 import { CompanionService } from '../../shared/services/companion.service';
 import { CompanionApiResponse } from '../../shared/models/companion-api.model';
 import { Experience, isExperienceComplete } from '../../shared/models/experience.model';
@@ -1140,7 +1140,7 @@ export class CharacterSheet implements ChangeKeeper, OnInit {
     const carriedEdits = this.takeWaitingEdits(Object.keys(values) as SheetField[]);
     return this.showUntilSettled(
       values,
-      send(namedByKeeper(this.characterSheetService.updateCharacterSheet(this.rawSheet()!.id, request))),
+      send(this.characterSheetService.updateCharacterSheet(this.rawSheet()!.id, request)),
       () => values,
     ).pipe(tap({ error: () => this.edit(pickFields(carriedEdits, field => !this.isUnsaved(field))) }));
   }
@@ -1162,7 +1162,7 @@ export class CharacterSheet implements ChangeKeeper, OnInit {
   private saveNotes(notes: string): Observable<unknown> {
     return this.showUntilSettled(
       { notes },
-      namedByKeeper(this.characterSheetService.updateCharacterSheetNotes(this.rawSheet()!.id, { notes })),
+      this.characterSheetService.updateCharacterSheetNotes(this.rawSheet()!.id, { notes }),
       response => ({ notes: response.notes ?? '' }),
     );
   }
@@ -1185,8 +1185,6 @@ export class CharacterSheet implements ChangeKeeper, OnInit {
       },
     }));
   }
-
-  readonly about = () => `sheet ${this.rawSheet()?.id}`;
 
   /** From the edit on, so also during the pause before it is sent. */
   isSaving(): boolean {

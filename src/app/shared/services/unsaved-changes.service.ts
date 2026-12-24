@@ -9,8 +9,6 @@ const PATIENCE_MS = 5_000;
 
 /** A part of the app that shows changes before the server has them. */
 export interface ChangeKeeper {
-  /** What the changes belong to, such as "fear 7". A page opened later for the same thing replaces one that was left. */
-  about(): string;
   /** True while a change is still being typed, waiting its turn or on its way. */
   isSaving(): boolean;
   /**
@@ -22,25 +20,13 @@ export interface ChangeKeeper {
   saveTyped?(): void;
   /** For a keeper that outlives its page. The others are forgotten when the user has signed out. */
   giveUp?(): void;
+  /** What the changes belong to, such as "countdowns 7". Only for {@link UnsavedChanges.takeOver}. */
+  about?(): string;
 }
 
 /** Tells a user who is about to lose changes which ones. */
 export function losingChangesText(unsavedText: string): string {
   return `These changes are not saved and will be lost: ${unsavedText}.`;
-}
-
-let isNamed = false;
-
-/** For a request whose change a {@link ChangeKeeper} names, so that it isn't "your last change" as well. */
-export function namedByKeeper<T>(request$: Observable<T>): Observable<T> {
-  return new Observable(subscriber => {
-    isNamed = true;
-    try {
-      return request$.subscribe(subscriber);
-    } finally {
-      isNamed = false;
-    }
-  });
 }
 
 /**
@@ -56,9 +42,8 @@ export class UnsavedChanges {
   private readonly keepers = new Map<ChangeKeeper, number | undefined>();
   private readonly left = new Set<ChangeKeeper>();
   private openRequests = 0;
-  private openUnnamed = 0;
   private answers = 0;
-  private hasUnnamedFailed = false;
+  private hasRequestFailed = false;
 
   /** Watches a keeper, after its page was left too, as long as it has something to save or to name. Needs an injection context. */
   watch(keeper: ChangeKeeper): void {
@@ -70,21 +55,18 @@ export class UnsavedChanges {
   /** Hands over what a page that was left still keeps about the same thing. */
   takeOver<T extends ChangeKeeper>(keeper: T): T | undefined {
     const userId = this.authService.user()?.id;
-    const before = [...this.left].filter(other => other.about() === keeper.about() && this.keepers.get(other) === userId).at(-1);
+    const before = [...this.left].filter(other => other.about?.() === keeper.about?.() && this.keepers.get(other) === userId).at(-1);
     if (before) this.forget(before);
     return before as T | undefined;
   }
 
   watchRequest<T>(request$: Observable<T>): Observable<T> {
     return defer(() => {
-      const unnamed = isNamed ? 0 : 1;
       this.openRequests++;
-      this.openUnnamed += unnamed;
       return request$.pipe(
-        tap({ error: () => (this.hasUnnamedFailed ||= unnamed > 0) }),
+        tap({ error: () => (this.hasRequestFailed = true) }),
         finalize(() => {
           this.openRequests--;
-          this.openUnnamed -= unnamed;
           this.answers++;
         }),
       );
@@ -93,7 +75,7 @@ export class UnsavedChanges {
 
   /** Waits until everything is saved or has failed, but not longer than {@link PATIENCE_MS} for any answer. */
   async saveAll(): Promise<void> {
-    this.hasUnnamedFailed = false;
+    this.hasRequestFailed = false;
     let answers = this.answers;
     let quietSince = Date.now();
     this.saveTyped();
@@ -114,9 +96,8 @@ export class UnsavedChanges {
 
   /** Everything that is not saved, by name. Empty if nothing. */
   text(): string {
-    const names = this.current().map(keeper => keeper.unsavedText());
-    if (this.openUnnamed > 0 || this.hasUnnamedFailed) names.push('your last change');
-    return names.filter(Boolean).join('; ');
+    const names = this.current().map(keeper => keeper.unsavedText()).filter(Boolean).join('; ');
+    return names || (this.openRequests > 0 || this.hasRequestFailed ? 'your last change' : '');
   }
 
   /** For a user who has signed out. */
@@ -136,13 +117,12 @@ export class UnsavedChanges {
     this.current().forEach(keeper => keeper.saveTyped?.());
   }
 
-  /** Without what another user left, and without a page that a later one for the same thing has replaced. */
+  /** Without what another user left. */
   private current(): ChangeKeeper[] {
     const userId = this.authService.user()?.id;
     return [...this.keepers]
       .filter(([keeper, owner]) => !this.left.has(keeper) || owner === userId)
-      .map(([keeper]) => keeper)
-      .filter((keeper, index, all) => keeper.isSaving() || !all.slice(index + 1).some(later => later.about() === keeper.about()));
+      .map(([keeper]) => keeper);
   }
 
   private forget(keeper: ChangeKeeper): void {

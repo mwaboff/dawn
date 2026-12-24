@@ -10,7 +10,7 @@ import { ConfirmDialog } from '../../../shared/components/confirm-dialog/confirm
 import { SaveProblem } from '../../../shared/components/save-problem/save-problem';
 import { SavingSpinner } from '../../../shared/components/saving-spinner/saving-spinner';
 import { EncounterService } from '../../../shared/services/encounter.service';
-import { ChangeKeeper, UnsavedChanges, namedByKeeper } from '../../../shared/services/unsaved-changes.service';
+import { ChangeKeeper, UnsavedChanges } from '../../../shared/services/unsaved-changes.service';
 import { ENCOUNTERS_LIST_PATH, encounterEditPath } from '../encounter-routes';
 import { EnvironmentList } from './components/environment-list/environment-list';
 import { FightPanel } from './components/fight-panel/fight-panel';
@@ -131,8 +131,6 @@ export class EncounterBuilder implements ChangeKeeper, OnInit {
     return new Promise(resolve => this.answerLeaving.set(resolve));
   }
 
-  readonly about = () => 'encounter form';
-
   isSaving(): boolean {
     return this.saving();
   }
@@ -168,7 +166,7 @@ export class EncounterBuilder implements ChangeKeeper, OnInit {
 
     // The response is not copied back into the form: the GM may have typed more since sending. Nor is
     // the request cancelled on leaving, so a save the GM asked for still arrives.
-    namedByKeeper(request$)
+    request$
       .pipe(catchError(() => of(null)))
       .subscribe(response => {
         this.saving.set(false);

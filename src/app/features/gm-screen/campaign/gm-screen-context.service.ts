@@ -105,8 +105,6 @@ export class GmScreenContext implements ChangeKeeper {
     return this.fearFailed() ? `Fear ${this.fear()}` : '';
   }
 
-  readonly about = () => `fear ${this.campaignId()}`;
-
   isSaving(): boolean {
     return this.fearSaving();
   }

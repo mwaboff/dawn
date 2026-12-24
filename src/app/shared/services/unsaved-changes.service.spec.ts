@@ -1,12 +1,12 @@
-import { HttpClient, provideHttpClient, withInterceptors } from '@angular/common/http';
+import { HttpClient, HttpContext, provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { EnvironmentInjector, createEnvironmentInjector, runInInjectionContext, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { watchChanges } from '../../core/interceptors/unsaved-changes.interceptor';
+import { IS_KEPT_ON_DEVICE, watchChanges } from '../../core/interceptors/unsaved-changes.interceptor';
 import { AuthService } from '../../core/services/auth.service';
-import { ChangeKeeper, UnsavedChanges, namedByKeeper } from './unsaved-changes.service';
+import { ChangeKeeper, UnsavedChanges } from './unsaved-changes.service';
 
 describe('UnsavedChanges', () => {
   const user = signal<{ id: number } | null>({ id: 1 });
@@ -117,22 +117,10 @@ describe('UnsavedChanges', () => {
       expect(changes.text()).toBe('Fear 5; Countdown: Flood');
     });
 
-    it('is still named after the page was left, until the same thing is opened again', () => {
+    it('is still named after the page was left', () => {
       open('Fear 5').leave();
       open('');
-      expect(changes.text()).toBe('');
-
-      open('Fear 6').leave();
-      open('', { about: () => 'fear 8' });
-      expect(changes.text()).toBe('Fear 6');
-    });
-
-    it('is named for both while the page before is still saving', () => {
-      const { page, leave } = open('Fear 5');
-      page.isOnItsWay = true;
-      leave();
-      open('Fear 6');
-      expect(changes.text()).toBe('Fear 5; Fear 6');
+      expect(changes.text()).toBe('Fear 5');
     });
 
     it('is not told to another user', () => {
@@ -174,10 +162,13 @@ describe('UnsavedChanges', () => {
       expect(changes.text()).toBe('your last change');
     });
 
-    it('comes on top of what the pages name', async () => {
-      open('Fear 5');
+    it('is only mentioned when no page names anything, because the request can belong to that', async () => {
+      const { page } = open('Fear 5');
       post('/item');
-      expect(changes.text()).toBe('Fear 5; your last change');
+      expect(changes.text()).toBe('Fear 5');
+
+      page.unsaved = '';
+      expect(changes.text()).toBe('your last change');
       server.expectOne('/item').flush({});
     });
 
@@ -188,14 +179,13 @@ describe('UnsavedChanges', () => {
       expect(changes.text()).toBe('');
     });
 
-    it('is not meant by a request whose page names it, or keeps it', async () => {
-      namedByKeeper(http.patch('/fear', {})).subscribe({ error: () => undefined });
+    it('is not meant by a request whose text the device keeps', async () => {
+      const context = new HttpContext().set(IS_KEPT_ON_DEVICE, true);
+      http.patch('/notes', {}, { context }).subscribe({ error: () => undefined });
       await saveAll();
       expect(changes.text()).toBe('');
-      expect(isDone).toBe(false);
 
-      refuse('/fear');
-      await wait(50);
+      refuse('/notes');
       expect(changes.text()).toBe('');
     });
   });

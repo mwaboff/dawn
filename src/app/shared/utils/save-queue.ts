@@ -4,7 +4,6 @@ import {
   throwError, timeout,
 } from 'rxjs';
 
-import { namedByKeeper } from '../services/unsaved-changes.service';
 
 /** Long enough for a slow connection. A request this small that takes longer is most likely lost. */
 export const ANSWER_TIMEOUT_MS = 10_000;
@@ -81,7 +80,7 @@ export class SaveQueue {
 
       this.latestCallers.set(key, caller);
       // Subscribed on its own, so that a caller who leaves early doesn't stop `markSaved`.
-      this.add(defer(() => (isLatest() ? namedByKeeper(request$) : EMPTY))).subscribe({
+      this.add(defer(() => (isLatest() ? request$ : EMPTY))).subscribe({
         next: value => {
           markSaved();
           caller.next(value);
