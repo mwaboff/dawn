@@ -358,6 +358,25 @@ describe('EncounterRunView', () => {
     });
   });
 
+  it('should take the fight off the screen when nobody is signed in any more, and bring it back', () => {
+    setup();
+    signIn();
+    flushRun();
+    fixture.nativeElement.querySelectorAll('.resource-box')[1].click();
+    httpTesting.expectOne(`${runsBaseUrl}/5/adversaries/1`).flush('no', { status: 401, statusText: 'Unauthorized' });
+
+    signIn(null);
+    fixture.detectChanges();
+    httpTesting.expectOne(`${runsBaseUrl}/5`).flush('no', { status: 401, statusText: 'Unauthorized' });
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).not.toContain('Giant Mosquito');
+    expect(fixture.nativeElement.querySelector('app-card-error')).toBeTruthy();
+
+    signIn();
+    flushRun();
+    expect(fixture.nativeElement.querySelector('[role="alert"]').textContent).toBe('Not saved: HP');
+  });
+
   describe('leaving', () => {
     const save = () => httpTesting.expectOne(`${runsBaseUrl}/5/adversaries/1`);
     const press = (selector: string) => {
