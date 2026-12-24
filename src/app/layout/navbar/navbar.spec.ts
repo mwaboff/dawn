@@ -267,6 +267,16 @@ describe('Navbar', () => {
       expect(logout).toHaveBeenCalledTimes(1);
     });
 
+    it('can be tried again after nothing worked, not even the start page', async () => {
+      vi.spyOn(router, 'navigate').mockRejectedValue(new Error('No such file'));
+      vi.spyOn(authService, 'logout').mockReturnValue(throwError(() => new Error('No connection')));
+      vi.spyOn(console, 'error').mockReturnValue(undefined);
+
+      await component.onLogout().catch(() => undefined);
+
+      expect(component.signOut.isUnderway()).toBe(false);
+    });
+
     it('logs the error and shows the start page when signing out fails', async () => {
       const error = new Error('Logout failed');
       vi.spyOn(authService, 'logout').mockReturnValue(throwError(() => error));

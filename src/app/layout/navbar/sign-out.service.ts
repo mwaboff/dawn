@@ -27,8 +27,12 @@ export class SignOut {
   }
 
   async finish(): Promise<void> {
-    if (await this.mayEnd()) await this.endSession();
-    this.isUnderway.set(false);
+    try {
+      if (await this.mayEnd()) await this.endSession();
+    } finally {
+      // Also when the start page can't be loaded, or the user could never try again.
+      this.isUnderway.set(false);
+    }
   }
 
   answer(leave: boolean): void {
