@@ -84,14 +84,14 @@ describe('Navbar', () => {
     it('asks what the sign-out has to ask, outside the bar', () => {
       const answer = vi.spyOn(signOut, 'answer');
       signOut.isUnderway.set(true);
-      signOut.question.set({ title: 'Sign out?', message: 'Fear 5 is lost.', confirmLabel: 'Leave' });
+      signOut.question.set({ title: 'Sign out?', message: 'Fear 5 is lost.', confirmLabel: 'Sign out' });
       fixture.detectChanges();
       const dialog = page().querySelector(':scope > app-confirm-dialog')!;
       const press = (text: string) => [...dialog.querySelectorAll('button')].find(button => button.textContent?.trim() === text)!.click();
       expect(dialog.textContent).toContain('Fear 5 is lost.');
       expect(page().querySelector('[role="status"]')).toBeNull();
 
-      press('Leave');
+      press('Sign out');
       press('Stay');
       expect(answer.mock.calls).toEqual([[true], [false]]);
     });
