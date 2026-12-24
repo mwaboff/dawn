@@ -12,11 +12,11 @@
       [class.is-fixed]="isFixed(condition)"
       [attr.aria-label]="isFixed(condition) ? 'Vulnerable, because all Stress is marked' : null"
       [title]="isFixed(condition) ? 'Because all Stress is marked' : ''"
-      (click)="!fight().isReadonly() && toggle(condition)"
+      (click)="toggle(condition)"
     >{{ condition }}</button>
   }
   @for (condition of named(); track condition) {
-    <button type="button" class="conditions__chip is-on" [attr.aria-label]="'Remove ' + condition" [attr.aria-disabled]="fight().isReadonly()" (click)="!fight().isReadonly() && remove(condition)">
+    <button type="button" class="conditions__chip is-on" [attr.aria-label]="'Remove ' + condition" [attr.aria-disabled]="fight().isReadonly()" (click)="remove(condition)">
       {{ condition }} <span class="no-print" aria-hidden="true">×</span>
     </button>
   }

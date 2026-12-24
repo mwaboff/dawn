@@ -62,6 +62,23 @@ describe('RunCosts', () => {
     expect(fear()).toBe(left);
   });
 
+  it.each([
+    { cost: 'Spend a Fear', key: 'Enter', repeat: false, isIgnored: false },
+    { cost: 'Spend a Fear', key: 'Enter', repeat: true, isIgnored: true },
+    { cost: 'Spend a Fear', key: 'Tab', repeat: false, isIgnored: false },
+    { cost: 'Spend any number of Fear', key: 'Enter', repeat: false, isIgnored: false },
+    { cost: 'Spend any number of Fear', key: 'Enter', repeat: true, isIgnored: false },
+    { cost: 'Spend any number of Fear', key: ' ', repeat: false, isIgnored: false },
+    { cost: 'Spend any number of Fear', key: 'Tab', repeat: false, isIgnored: false },
+  ])('has "$key" on "$cost" ignored, held $repeat: $isIgnored', ({ cost, key, repeat, isIgnored }) => {
+    show(`${cost} to flood the room.`);
+    const event = new KeyboardEvent('keydown', { key, repeat, cancelable: true });
+
+    buttons()[0].dispatchEvent(event);
+
+    expect(event.defaultPrevented).toBe(isIgnored);
+  });
+
   it('marks the Stress of the adversary', () => {
     show('Mark a Stress to flood the room.');
     press();

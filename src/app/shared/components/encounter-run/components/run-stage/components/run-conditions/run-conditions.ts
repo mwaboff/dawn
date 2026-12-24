@@ -41,11 +41,12 @@ export class RunConditions {
   }
 
   toggle(condition: string): void {
-    if (!this.isFixed(condition)) this.fight().setCondition(this.entry(), condition, !this.has(condition));
+    if (!this.fight().isReadonly() && !this.isFixed(condition)) this.fight().setCondition(this.entry(), condition, !this.has(condition));
   }
 
   /** For one of the GM's own, whose button goes with it. */
   remove(condition: string): void {
+    if (this.fight().isReadonly()) return;
     this.fight().setCondition(this.entry(), condition, false);
     focusAfterRender(() => this.add(), this.injector);
   }

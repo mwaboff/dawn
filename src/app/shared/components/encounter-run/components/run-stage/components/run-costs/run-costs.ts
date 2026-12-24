@@ -14,7 +14,6 @@ import { ShownFight } from '../../../../shown-fight';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class RunCosts {
-  protected readonly ignoreHeldEnter = ignoreHeldEnter;
   readonly fight = input.required<ShownFight>();
   readonly feature = input.required<CardFeature>();
   /** Whose feature it is. Leave it out for the environment, which has no Stress or HP of its own. */
@@ -27,6 +26,11 @@ export class RunCosts {
       const isEnough = this.fight().canPay(cost, this.entry());
       return { cost, isButton, isEnough, verb: cost.resource === 'fear' ? 'Spend' : 'Mark', amount: costText(cost) };
     }));
+
+  /** Not as an expression in the template: a listener that returns `false` prevents the key, also Tab. */
+  onKeydown(cost: FeatureCost, event: KeyboardEvent): void {
+    if (!cost.isRepeatable) ignoreHeldEnter(event);
+  }
 
   /** A double click pays once, but where the GM decides how often to pay, fast clicks all count. */
   onPay(cost: FeatureCost, event: MouseEvent): void {
