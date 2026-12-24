@@ -1,6 +1,4 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, Injector, computed, inject, input, output, signal, viewChild } from '@angular/core';
-import { HttpErrorResponse } from '@angular/common/http';
-import { RouterLink } from '@angular/router';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, Injector, computed, effect, inject, input, output, signal, untracked, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Observable, tap } from 'rxjs';
 
@@ -8,27 +6,20 @@ import { EncounterRunService } from '../../../../services/encounter-run.service'
 import { EncounterRunResponse } from '../../../../models/encounter-run-api.model';
 import { focusAfterRender } from '../../../../utils/focus.utils';
 import { SaveProblem } from '../../../save-problem/save-problem';
-import { FightState } from '../../fight-state';
-
-function isRefused(error: unknown): boolean {
-  return error instanceof HttpErrorResponse && error.status === 400;
-}
+import { FightState, UNCONFIRMED_TEXT, isRefused } from '../../fight-state';
 
 /**
- * End, reopen or restart the fight, and open its encounter for editing in a new tab. An edit never
- * touches the fight, which keeps its own copy of the adversaries until it is restarted.
+ * End or reopen the fight on screen.
  *
- * The questions come from the host. This sits in a sticky header, and a dialog drawn there would be
+ * The question comes from the host. This sits in a sticky header, and a dialog drawn there would be
  * covered by the page's own bars.
  */
 @Component({
   selector: 'app-run-lifecycle-actions',
   templateUrl: './run-lifecycle-actions.html',
   styleUrl: './run-lifecycle-actions.css',
-  imports: [RouterLink, SaveProblem],
+  imports: [SaveProblem],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  // On the host, because focus stays on the Edit link while its note is open.
-  host: { '(keydown.escape)': 'showEditNote.set(false)' },
 })
 export class RunLifecycleActions {
   private readonly runService = inject(EncounterRunService);
@@ -39,28 +30,27 @@ export class RunLifecycleActions {
   readonly fight = input.required<FightState>();
   /** Asks the GM if something could not be saved. */
   readonly mayEnd = input.required<() => boolean | Promise<boolean>>();
-  /** Always asks the GM. */
-  readonly mayRestart = input.required<() => Promise<boolean>>();
-  readonly encounterLabel = input.required<string>();
-  /** Without it there is no Edit link. */
-  readonly editHref = input<string>();
 
   /** The GM wants the other fight of this encounter, the one that keeps this one from being reopened. */
   readonly otherFightOpened = output<EncounterRunResponse>();
 
-  readonly unconfirmedText = {
-    ending: "Couldn't reach the server, so it isn't known whether the fight ended.",
-    reopening: "Couldn't reach the server, so it isn't known whether the fight was reopened.",
-    restarting: "Couldn't reach the server, so it isn't known whether the fight was restarted.",
-  };
+  readonly unconfirmedText = UNCONFIRMED_TEXT;
   readonly hasEnded = computed(() => this.fight().run()?.status === 'COMPLETED');
   readonly error = signal<string | null>(null);
   readonly otherFight = signal<EncounterRunResponse | null>(null);
   /** Polite live region text. */
   readonly announcement = signal('');
-  readonly showEditNote = signal(false);
 
   private readonly controls = viewChild<ElementRef<HTMLElement>>('controls');
+
+  constructor() {
+    let wasUnconfirmed = false;
+    effect(() => {
+      const isUnconfirmed = this.fight().unconfirmed() !== null;
+      if (wasUnconfirmed && !isUnconfirmed) untracked(() => this.keepFocus());
+      wasUnconfirmed = isUnconfirmed;
+    });
+  }
 
   onEnd(): void {
     this.follow(this.fight().end(this.mayEnd()), 'Fight ended.', error => this.error.set(isRefused(error)
@@ -70,13 +60,6 @@ export class RunLifecycleActions {
 
   onReopen(): void {
     this.follow(this.fight().reopen(), 'Fight reopened.', error => this.explainRefusedReopen(error));
-  }
-
-  async onRestart(): Promise<void> {
-    if (!(await this.mayRestart()())) return;
-    this.follow(this.fight().restart(), 'Fight restarted.', error => this.error.set(isRefused(error)
-      ? "This fight can't be restarted. Its encounter was deleted, or its campaign has ended."
-      : "Couldn't restart the fight."));
   }
 
   private follow(change$: Observable<EncounterRunResponse>, done: string, onError: (error: unknown) => void): void {

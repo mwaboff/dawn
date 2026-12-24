@@ -67,6 +67,12 @@ describe('tierRangeLabel', () => {
     expect(tierRangeLabel(encounter)).toBe('Tier 2');
   });
 
+  it('should take the lowest and highest tier from the server', () => {
+    const adversaries = [{ id: 1, adversaryId: 5, displayOrder: 0 }];
+    expect(tierRangeLabel(buildEncounterResponse({ lowestTier: 1, highestTier: 2, adversaries }))).toBe('Tier 1–2');
+    expect(tierRangeLabel(buildEncounterResponse({ lowestTier: 3, highestTier: 3, adversaries }))).toBe('Tier 3');
+  });
+
   // `tier` is null for a deliberately multi-tier encounter -- this encounter plainly has
   // adversaries, but none of them carry a resolvable tier without expansion.
   it('should fall back to "Mixed Tier" for a multi-tier encounter with no resolvable adversary tiers', () => {

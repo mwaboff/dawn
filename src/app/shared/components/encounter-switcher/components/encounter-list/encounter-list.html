@@ -1,0 +1,57 @@
+<!-- Takes the first focus in a small window: neither a button that starts something, nor a box that opens a phone's keyboard. -->
+<div #list class="list" tabindex="-1" cdkFocusInitial>
+  @if (hasSearch()) {
+    <input
+      type="search"
+      class="form-input--sm list__search"
+      placeholder="Search by name"
+      aria-label="Search encounters by name"
+      [value]="query()"
+      (input)="onQuery($event)"
+    />
+  }
+
+  @for (group of groups(); track group.state) {
+    <section class="list__group">
+      <h3 class="list__title">{{ titles[group.state] }}</h3>
+      <ul class="list__rows">
+        @for (choice of group.choices; track choice.encounterId) {
+          <li>
+            <app-encounter-row
+              [choice]="choice"
+              [isOnScreen]="choice.run !== undefined && choice.run.id === shownRunId()"
+              [isBusy]="data.busyId() === choice.encounterId"
+              [disabled]="data.busyId() !== null"
+              [editPath]="editPath()"
+              (acted)="picked.emit({ choice, action: $event })"
+            />
+          </li>
+        }
+      </ul>
+    </section>
+  } @empty {
+    @if (hasSearch()) {
+      <p class="list__note">No encounter has “{{ query() }}” in its name.</p>
+    } @else if (!data.loading() && !data.loadFailed()) {
+      <p class="list__note">You have no encounters yet. Make one to run it here.</p>
+    }
+  }
+
+  @if (data.loading()) {
+    <p class="list__note" role="status">Loading encounters…</p>
+  }
+
+  <a class="btn btn--secondary btn--sm list__new" [routerLink]="newPath()" target="_blank" rel="noopener" aria-label="New encounter (opens in a new tab)">
+    New encounter
+  </a>
+
+  <!-- Last, and kept in view, so that nothing moves when one appears. -->
+  <div class="list__problems">
+    @if (data.problem(); as text) {
+      <app-save-problem [message]="text()" />
+    }
+    @if (loadProblem(); as message) {
+      <app-save-problem [message]="message" retryLabel="Try again to load the encounters" (retry)="data.reload()" />
+    }
+  </div>
+</div>

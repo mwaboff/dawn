@@ -1,4 +1,5 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
+import { Component } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
@@ -131,81 +132,39 @@ describe('EncounterRunView', () => {
     expect(fixture.nativeElement.querySelector('.stat-row__name').textContent.trim()).toBe('Giant Mosquito');
   });
 
-  describe('showHeader', () => {
-    it('should render the title and standing count by default', () => {
+  describe('header', () => {
+    @Component({ template: '<app-encounter-run-view [runId]="5"><b>Mill cellar</b></app-encounter-run-view>', imports: [EncounterRunView] })
+    class Host {}
+
+    it("should show what the host puts in it, also while the fight loads and when that fails, and keep the focus", async () => {
       setup();
-      flushRun();
+      fixture.destroy();
+      const host = TestBed.createComponent(Host);
+      document.body.append(host.nativeElement);
+      const header = () => host.nativeElement.querySelector('.run-view__header');
+      host.detectChanges();
+      expect(header().textContent).toBe('Mill cellar');
 
-      expect(fixture.nativeElement.querySelector('.run-view__heading')).toBeTruthy();
-    });
+      httpTesting.expectOne(`${runsBaseUrl}/5`).flush('boom', { status: 500, statusText: 'Server Error' });
+      host.detectChanges();
+      expect(header().textContent).toBe('Mill cellar');
 
-    it('should hide the title and standing count when showHeader is false, but keep the controls', () => {
-      setup();
-      fixture.componentRef.setInput('showHeader', false);
-      flushRun();
-
-      expect(fixture.nativeElement.querySelector('.run-view__heading')).toBeFalsy();
-      expect(fixture.nativeElement.querySelector('app-run-lifecycle-actions')).toBeTruthy();
-    });
-  });
-
-  describe('title', () => {
-    it.each([
-      { encounterName: 'Ambush at the Ford', title: 'Ambush at the Ford' },
-      { encounterName: undefined, title: 'Unnamed encounter' },
-    ])('names the fight "$title" when the encounter name is $encounterName', ({ encounterName, title }) => {
-      setup();
-      flushRun(buildRun({ encounterName }));
-
-      expect(fixture.nativeElement.querySelector('.run-view__title').textContent.trim()).toBe(title);
+      host.nativeElement.querySelector('.run-view > button').click();
+      await host.whenStable();
+      httpTesting.expectOne(`${runsBaseUrl}/5`).flush(buildRun());
+      host.detectChanges();
+      expect(header().textContent).toContain('End fight');
+      expect(document.activeElement).toBe(header());
+      host.nativeElement.remove();
     });
   });
 
-  describe('standing count', () => {
-    it('counts only the adversaries not yet marked defeated', () => {
-      setup();
-      flushRun(
-        buildRun({
-          adversaries: [
-            buildRunAdversary({ id: 1, isDefeated: false }),
-            buildRunAdversary({ id: 2, isDefeated: true }),
-            buildRunAdversary({ id: 3, isDefeated: false }),
-          ],
-        }),
-      );
+  it.each([undefined, 7])('should say that a fight has no adversaries (environment %s)', environmentId => {
+    setup();
+    flushRun(buildRun({ adversaries: [], environmentId }));
+    if (environmentId) httpTesting.expectOne(r => r.url === `${environmentsBaseUrl}/7`).flush(buildEnvironment());
 
-      expect(fixture.nativeElement.querySelector('.run-view__standing').textContent.trim()).toBe('2 of 3 standing');
-    });
-
-    it('updates live as an adversary is marked defeated', () => {
-      setup();
-      flushRun(buildRun({ adversaries: [buildRunAdversary({ id: 1, isDefeated: false, hitPointMax: 3 })] }));
-      expect(fixture.nativeElement.querySelector('.run-view__standing').textContent.trim()).toBe('1 of 1 standing');
-
-      // Marking the last HP box is one path to a fresh defeat, alongside the standalone Mark
-      // Defeated control in the expanded detail (see `RunAdversaryDetail`'s doc comment) -- this
-      // exercises the HP path specifically.
-      fixture.nativeElement.querySelector('.stat-row__toggle').click();
-      fixture.detectChanges();
-      const boxes = fixture.nativeElement.querySelectorAll('.resource-box');
-      boxes[2].click();
-      fixture.detectChanges();
-      for (const marks of [{ hitPointsMarked: 3 }, { hitPointsMarked: 3, isDefeated: true }]) {
-        httpTesting
-          .expectOne(`${runsBaseUrl}/5/adversaries/1`)
-          .flush(buildRun({ adversaries: [buildRunAdversary({ id: 1, hitPointMax: 3, ...marks })] }));
-      }
-      fixture.detectChanges();
-
-      expect(fixture.nativeElement.querySelector('.run-view__standing').textContent.trim()).toBe('0 of 1 standing');
-    });
-
-    it('is omitted when the encounter has no adversaries', () => {
-      setup();
-      flushRun(buildRun({ adversaries: [] }));
-
-      expect(fixture.nativeElement.querySelector('.run-view__standing')).toBeFalsy();
-    });
+    expect(fixture.nativeElement.querySelector('.run-view__empty').textContent).toBe('No adversaries in this fight.');
   });
 
   describe('density', () => {
@@ -486,24 +445,41 @@ describe('EncounterRunView', () => {
       httpTesting.expectNone(`${runsBaseUrl}/5/complete`);
       expect(fight.underway()).toBeNull();
       expect(fight.hasFailedChanges()).toBe(true);
+      expect(fight.endCalledOff()).toBe(true);
     });
-  });
 
-  it('should say what a restart loses, outside the sticky header, and keep it all on Cancel', async () => {
-    setup();
-    flushRun(buildRun({ encounterName: 'Ambush at the Ford' }));
+    it('should say that the fight was not ended when the GM comes back to it, until it is dismissed', () => {
+      setup();
+      flushRun();
+      fixture.componentInstance.fight().endCalledOff.set(true);
+      fixture.detectChanges();
+      const messages = fixture.nativeElement.querySelector('.run-view__messages');
+      expect(messages.textContent).toContain('This fight was not ended');
 
-    const [, restart] = fixture.nativeElement.querySelectorAll('app-run-lifecycle-actions button');
-    restart.click();
-    fixture.detectChanges();
-    const dialog = fixture.nativeElement.querySelector('app-confirm-dialog');
-    expect(dialog.closest('.run-view')).toBeNull();
-    expect(dialog.textContent).toContain('Restart Ambush at the Ford?');
-    expect(dialog.textContent).toContain('Adversaries added during the fight are taken out');
-    dialog.querySelector('.dialog-btn--cancel').click();
-    await fixture.whenStable();
+      messages.querySelector('button').click();
+      fixture.detectChanges();
+      expect(messages.textContent.trim()).toBe('');
+    });
 
-    httpTesting.expectNone(`${runsBaseUrl}/5/reset`);
+    it('should not say that when the GM chose to stay', async () => {
+      failMark();
+      press('app-run-lifecycle-actions button');
+      await fixture.whenStable();
+      press('.dialog-btn--cancel');
+      await new Promise(resolve => setTimeout(resolve));
+
+      expect(fixture.componentInstance.fight().endCalledOff()).toBe(false);
+    });
+
+    it('should give nothing up when a host only asks', async () => {
+      failMark();
+      const answer = fixture.componentInstance.mayLeave();
+      fixture.detectChanges();
+      press('.dialog-btn--confirm');
+
+      expect(await answer).toBe(true);
+      expect(fixture.componentInstance.fight().hasFailedChanges()).toBe(true);
+    });
   });
 
   it('should show a fight that has ended with its marks, which cannot be changed', () => {

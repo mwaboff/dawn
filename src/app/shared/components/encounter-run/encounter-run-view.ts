@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, Injector, computed, effect, inject, input, output, signal, untracked, viewChild } from '@angular/core';
 
 import { HoldsChanges } from '../../../core/guards/unsaved-changes.guard';
 import { AuthService } from '../../../core/services/auth.service';
@@ -10,7 +10,7 @@ import { SaveProblem } from '../save-problem/save-problem';
 import { RunAdversaryRow } from './components/run-adversary-row/run-adversary-row';
 import { RunEnvironmentPanel } from './components/run-environment-panel/run-environment-panel';
 import { RunLifecycleActions } from './components/run-lifecycle-actions/run-lifecycle-actions';
-import { fightName } from '../../utils/fight-name.utils';
+import { focusAfterRender } from '../../utils/focus.utils';
 import { onPageReturn } from '../../utils/page-return.utils';
 import { adversaryName, losingChangesText } from './fight-state';
 import { Fights } from './fights';
@@ -21,19 +21,20 @@ interface Question {
   /** Read while it shows, because another change can still fail then. */
   readonly message: () => string;
   readonly confirmLabel: string;
-  readonly cancelLabel: string;
   readonly answer: (yes: boolean) => void;
 }
 
 /**
  * The screen a GM actually fights an encounter on: live HP/Stress/Tokens per adversary, the
- * scene's environment stat block, and ending, reopening and restarting the run as a whole.
+ * scene's environment stat block, and ending and reopening the run as a whole. What the host puts
+ * inside the tag, such as the fight's name, comes first in the header. It shows from the start, also
+ * while the fight loads and when that fails.
  *
  * {@link Fights} holds the fight: `FightState` loads it and saves every change. The environment stat
  * block and the controls for the run as a whole have a component each.
  *
- * Campaign-free by construction -- no `GmScreenContext`, no `ActivatedRoute` reads here. The campaign
- * GM screen and the `/encounters/:id/run` page both host it. A fight that has ended stays on screen,
+ * Campaign-free by construction -- no `GmScreenContext`, no `ActivatedRoute` reads here.
+ * `EncounterSwitcher` hosts it, for the GM screen and the `/encounters/:id/run` page. A fight that has ended stays on screen,
  * where it can be read and reopened, until the GM leaves it.
  */
 @Component({
@@ -46,6 +47,7 @@ interface Question {
 export class EncounterRunView implements HoldsChanges {
   private readonly fights = inject(Fights);
   private readonly authService = inject(AuthService);
+  private readonly injector = inject(Injector);
   private isDestroyed = false;
 
   /**
@@ -54,28 +56,16 @@ export class EncounterRunView implements HoldsChanges {
    */
   readonly runId = input.required<number>();
   readonly density = input<'comfortable' | 'compact'>('comfortable');
-  /** Gates the title and standing count only -- `RunLifecycleActions` always renders, since it's the
-   * only way to end a run and no host may lose it. */
-  readonly showHeader = input<boolean>(true);
-  /** The encounter editor's URL, opened in a new tab from `RunLifecycleActions`'s Edit control.
-   * Optional and passed straight through with no fallback: this component can't import
-   * `encounterEditPath()` itself (`shared/` must never import from `features/`), so a host that
-   * doesn't supply one simply doesn't get an Edit control, rather than this component inventing a
-   * hand-typed URL that could drift from the real route. */
-  readonly editHref = input<string>();
   /** The GM wants another fight of the same encounter instead of this one. */
   readonly otherFightOpened = output<EncounterRunResponse>();
 
   readonly fight = computed(() => this.fights.get(this.runId()));
   readonly run = computed(() => this.fight().run());
-  readonly title = computed(() => {
-    const run = this.run();
-    return run ? fightName(run) : '';
-  });
   /** The server takes no changes to a fight that has ended. */
   readonly isReadonly = computed(() => this.run()?.status === 'COMPLETED' || this.fight().underway() !== null);
 
   readonly question = signal<Question | null>(null);
+  private readonly header = viewChild<ElementRef<HTMLElement>>('header');
 
   /** Polite live region text -- lets a screen-reader GM hear the result of a click. */
   readonly announcement = signal('');
@@ -83,15 +73,6 @@ export class EncounterRunView implements HoldsChanges {
   readonly adversaries = computed(() =>
     [...(this.run()?.adversaries ?? [])].sort((a, b) => a.displayOrder - b.displayOrder),
   );
-
-  /** "4 of 7 standing" -- the single number a GM checks most often mid-fight. Absent when the
-   * encounter has no adversaries at all; there's no fight left to summarize. */
-  readonly standingCount = computed(() => {
-    const rows = this.adversaries();
-    if (rows.length === 0) return null;
-    const standing = rows.filter(row => !row.isDefeated).length;
-    return `${standing} of ${rows.length} standing`;
-  });
 
   constructor() {
     effect(() => {
@@ -108,13 +89,8 @@ export class EncounterRunView implements HoldsChanges {
     });
   }
 
-  /**
-   * Changes that are only waiting are still saved after the GM has left. After signing out, failed
-   * ones are kept for when the GM signs in again, and there is nothing here to stay for.
-   */
   canLeave(): boolean | Promise<boolean> {
-    if (!this.authService.user()) return true;
-    const answer = this.canLoseFailedChanges('Leave without saving?', 'Leave');
+    const answer = this.mayLeave();
     if (typeof answer === 'boolean') return answer;
     return answer.then(yes => {
       if (yes) this.fight().giveUpFailedChanges();
@@ -122,16 +98,29 @@ export class EncounterRunView implements HoldsChanges {
     });
   }
 
-  readonly mayEnd = () => this.canLoseFailedChanges('End this fight without saving?', 'End fight');
+  /**
+   * Asks the same as {@link canLeave}, but gives nothing up yet, for a host that may not get to leave.
+   *
+   * Changes that are only waiting are still saved after the GM has left. After signing out, failed
+   * ones are kept for when the GM signs in again, and there is nothing here to stay for.
+   */
+  mayLeave(): boolean | Promise<boolean> {
+    return !this.authService.user() || this.canLoseFailedChanges('Leave without saving?', 'Leave');
+  }
 
-  readonly mayRestart = () => this.ask({
-    title: `Restart ${this.title()}?`,
-    message: () => 'This clears all HP, Stress, tokens and notes, and brings back everyone who was defeated. '
-      + 'Adversaries added during the fight are taken out. Changes saved to the encounter since then come in. '
-      + "You can't undo this.",
-    confirmLabel: 'Restart',
-    cancelLabel: 'Cancel',
-  });
+  readonly mayEnd = () => {
+    const answer = this.canLoseFailedChanges('End this fight without saving?', 'End fight');
+    if (typeof answer === 'boolean') return answer;
+    return answer.then(yes => {
+      if (!yes && this.isDestroyed) this.fight().endCalledOff.set(true);
+      return yes;
+    });
+  };
+
+  onLoadAgain(): void {
+    this.fight().load();
+    focusAfterRender(() => this.header(), this.injector);
+  }
 
   onAnswered(yes: boolean): void {
     const question = this.question();
@@ -169,7 +158,7 @@ export class EncounterRunView implements HoldsChanges {
 
   private canLoseFailedChanges(title: string, confirmLabel: string): boolean | Promise<boolean> {
     if (!this.fight().hasFailedChanges()) return true;
-    return this.ask({ title, message: () => losingChangesText(this.fight().failedText()), confirmLabel, cancelLabel: 'Stay' });
+    return this.ask({ title, message: () => losingChangesText(this.fight().failedText()), confirmLabel });
   }
 
   private ask(question: Omit<Question, 'answer'>): Promise<boolean> {

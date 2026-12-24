@@ -23,6 +23,12 @@ interface Change {
 
 type FightChange = 'ending' | 'reopening' | 'restarting';
 
+export const UNCONFIRMED_TEXT: Record<FightChange, string> = {
+  ending: "Couldn't reach the server, so it isn't known whether the fight ended.",
+  reopening: "Couldn't reach the server, so it isn't known whether the fight was reopened.",
+  restarting: "Couldn't reach the server, so it isn't known whether the fight was restarted.",
+};
+
 /** Something the GM has to know about the fight as a whole. */
 export interface FightNotice {
   readonly text: string;
@@ -59,11 +65,13 @@ export function losingChangesText(failedText: string): string {
  */
 export class FightState {
   private readonly answer = signal<EncounterRunResponse | null>(null);
+  /** On the clock of `performance.now()`. */
+  private answeredAt = 0;
   private readonly changes = signal<readonly Change[]>([]);
 
   readonly run = computed(() => {
     const answer = this.answer();
-    return answer && { ...answer, adversaries: answer.adversaries.map(row => this.withChanges(row)) };
+    return answer && this.withUnsaved(answer);
   });
   readonly loading = signal(true);
   readonly loadFailed = signal(false);
@@ -75,6 +83,9 @@ export class FightState {
   readonly underway = signal<FightChange | null>(null);
   /** The server can't be reached, so it is not known whether this has happened. */
   readonly unconfirmed = signal<FightChange | null>(null);
+
+  /** The GM ended the fight and went on to something else, and then a change before the end could not be saved. */
+  readonly endCalledOff = signal(false);
 
   /** What could not be saved, by adversary, such as "Stress" and "Note". */
   readonly failedLabels = computed(() => {
@@ -110,6 +121,17 @@ export class FightState {
     isSameUser: () => boolean,
   ) {
     this.saves = new SaveQueue(() => EMPTY, isSameUser);
+  }
+
+  /**
+   * The fight as a list of fights should show it.
+   *
+   * @param listed what the list was told about this fight
+   * @param askedAt when the list was asked for, on the clock of `performance.now()`
+   */
+  latest(listed: EncounterRunResponse, askedAt: number): EncounterRunResponse {
+    const answer = this.answer();
+    return this.withUnsaved(answer && this.answeredAt >= askedAt ? answer : listed);
   }
 
   load(): void {
@@ -191,13 +213,17 @@ export class FightState {
     return this.changeFight('reopening', reopened$.pipe(tap(() => this.notice.set(null))));
   }
 
-  /** Starts the same fight over. Every mark and note is lost, saved or not. */
-  restart(): Observable<EncounterRunResponse> {
-    const before = this.answer();
+  /**
+   * Starts the same fight over. Every mark and note is lost, saved or not.
+   *
+   * @param listed what is known about a fight that may never have been opened here
+   */
+  restart(listed?: EncounterRunResponse): Observable<EncounterRunResponse> {
+    const before = this.answer() ?? listed;
     const restarted$ = this.request(
       'restarting',
       this.runService.resetRun(this.runId),
-      run => run.status === 'ACTIVE' && before !== null && isRestarted(before, run),
+      run => run.status === 'ACTIVE' && before !== undefined && isRestarted(before, run),
     );
     return this.changeFight('restarting', restarted$.pipe(tap(() => this.giveUpEverything())));
   }
@@ -215,6 +241,12 @@ export class FightState {
     this.giveUp(this.failedChanges());
   }
 
+  /** For a GM who agreed to give up what has failed by now, but may stay. Call the result once they have left. */
+  giveUpFailedChangesLater(): () => void {
+    const agreed = this.failedChanges();
+    return () => this.giveUp(agreed.filter(change => this.changes().includes(change)));
+  }
+
   giveUpEverything(): void {
     this.giveUp(this.changes());
   }
@@ -224,6 +256,7 @@ export class FightState {
     const result = new AsyncSubject<EncounterRunResponse>();
     this.underway.set(underway);
     this.unconfirmed.set(null);
+    this.endCalledOff.set(false);
     changed$.pipe(
       tap(run => this.show(run)),
       finalize(() => this.underway.set(null)),
@@ -249,7 +282,7 @@ export class FightState {
       return this.saves.add(this.runService.getRun(this.runId)).pipe(
         catchError((loadError: unknown) => {
           this.onLoadFailed(loadError);
-          if (this.answer()) this.unconfirmed.set(change);
+          if (!isGone(loadError)) this.unconfirmed.set(change);
           return throwError(() => error);
         }),
         tap(run => {
@@ -292,6 +325,7 @@ export class FightState {
   }
 
   private show(answer: EncounterRunResponse): void {
+    this.answeredAt = performance.now();
     this.answer.set(answer);
     this.loading.set(false);
     this.outOfDate.set(false);
@@ -323,7 +357,7 @@ export class FightState {
 
   private onLoadFailed(error: unknown): void {
     this.loading.set(false);
-    if (error instanceof HttpErrorResponse && [403, 404].includes(error.status)) {
+    if (isGone(error)) {
       this.notice.set(this.noticeAbout('This fight was deleted, or you can no longer open it.', this.changes()));
       this.giveUpEverything();
       this.answer.set(null);
@@ -342,6 +376,10 @@ export class FightState {
         return row && field === 'note' && value ? [{ name: adversaryName(row), note: String(value) }] : [];
       }),
     };
+  }
+
+  private withUnsaved(run: EncounterRunResponse): EncounterRunResponse {
+    return { ...run, adversaries: run.adversaries.map(row => this.withChanges(row)) };
   }
 
   private withChanges(row: EncounterRunAdversaryResponse): EncounterRunAdversaryResponse {
@@ -380,6 +418,16 @@ function keyOf({ rowId, field }: Change): string {
 function isRestarted(before: EncounterRunResponse, after: EncounterRunResponse): boolean {
   return before.adversaries.length > 0
     && !before.adversaries.some(row => after.adversaries.some(({ id }) => id === row.id));
+}
+
+/** The state of the fight, its encounter or its campaign doesn't allow it. The server doesn't say which in a form the app can read. */
+export function isRefused(error: unknown): boolean {
+  return error instanceof HttpErrorResponse && error.status === 400;
+}
+
+/** Deleted, or no longer this user's to see. */
+function isGone(error: unknown): boolean {
+  return error instanceof HttpErrorResponse && [403, 404].includes(error.status);
 }
 
 function isSignedOut(error: unknown): boolean {

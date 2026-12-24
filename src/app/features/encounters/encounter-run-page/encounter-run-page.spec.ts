@@ -86,7 +86,19 @@ describe('EncounterRunPage', () => {
 
       expect(TestBed.inject(Router).url).toBe('/encounters/1/run?fight=42');
       await answer(`${api}/encounter-runs/42`, buildRun());
-      expect(element().querySelector('.run-view__title')!.textContent).toBe('Ambush at the Ford');
+      expect(element().querySelector('.switcher__fight')!.textContent).toBe('Ambush at the Ford');
+      expect(document.activeElement).toBe(element().querySelector('.switcher__name'));
+    });
+
+    it.each([
+      { name: 'links to the editor for an own encounter', creatorId: 1, href: '/encounters/1/edit' },
+      { name: "has no Edit link for someone else's encounter", creatorId: 2, href: undefined },
+    ])('$name', async ({ creatorId, href }) => {
+      await open('/encounters/1/run');
+      http.expectOne(activeRunsUrl).flush([]);
+      await answer(encounterUrl, { ...ENCOUNTER, creatorId });
+
+      expect(element().querySelector('.run-page-start a')?.getAttribute('href') ?? undefined).toBe(href);
     });
 
     it('moves on to the fight in progress', async () => {
@@ -95,7 +107,6 @@ describe('EncounterRunPage', () => {
       await answer(encounterUrl, ENCOUNTER);
 
       expect(TestBed.inject(Router).url).toBe('/encounters/1/run?fight=42');
-      http.expectOne(encounterUrl);
       http.expectOne(`${api}/encounter-runs/42`);
     });
 
@@ -138,8 +149,7 @@ describe('EncounterRunPage', () => {
     async function openBoth(last: EncounterRunResponse): Promise<void> {
       const first = last === running ? ended : running;
       await open(`/encounters/1/run?fight=${first.id}`);
-      http.expectOne(`${api}/encounter-runs/${first.id}`).flush(first);
-      await answer(encounterUrl, ENCOUNTER);
+      await answer(`${api}/encounter-runs/${first.id}`, first);
       await show(last);
     }
 
@@ -160,14 +170,16 @@ describe('EncounterRunPage', () => {
 
     it('takes an open question as answered with no', async () => {
       await openBoth(running);
-      button('Restart')!.click();
+      element().querySelectorAll<HTMLButtonElement>('.resource-box')[1].click();
+      await refuse(`${api}/encounter-runs/42/adversaries/1`, 500);
+      button('End fight')!.click();
       await settle();
       expect(element().querySelector('app-confirm-dialog')).toBeTruthy();
 
       await show(ended);
 
       expect(element().querySelector('app-confirm-dialog')).toBeNull();
-      http.expectNone(`${api}/encounter-runs/42/reset`);
+      http.expectNone(`${api}/encounter-runs/42/complete`);
     });
 
     it('does not end a fight when a mark fails after the GM went to the other one', async () => {
@@ -188,49 +200,46 @@ describe('EncounterRunPage', () => {
   });
 
   describe('with a fight in the address', () => {
-    it('has no Edit link when the address names another encounter than the fight', async () => {
-      await open('/encounters/1/run?fight=42');
-      http.expectOne(`${api}/encounter-runs/42`).flush(buildRun({ encounterId: 6 }));
-      await answer(encounterUrl, ENCOUNTER);
-
-      expect(button('End fight')).toBeTruthy();
-      expect(element().querySelector('app-run-lifecycle-actions a')).toBeNull();
-    });
-
     it('opens that fight, also when it has ended, and starts nothing', async () => {
       await open('/encounters/1/run?fight=42');
-      http.expectOne(`${api}/encounter-runs/42`).flush(buildRun({ status: 'COMPLETED' }));
-      await answer(encounterUrl, ENCOUNTER);
+      await answer(`${api}/encounter-runs/42`, buildRun({ status: 'COMPLETED' }));
 
       expect(button('Reopen')).toBeTruthy();
     });
 
-    it('opens a fight from an encounter the GM may not see, without an Edit link', async () => {
+    it.each([
+      { name: "the campaign's fights for a fight of a campaign", campaignId: 7, url: `${api}/encounter-runs?campaignId=7` },
+      { name: "the GM's own fights for one without", campaignId: undefined, url: `${api}/encounter-runs` },
+    ])('lists $name, and opens the chosen one', async ({ campaignId, url }) => {
+      const other = buildRun({ id: 43, encounterId: 2, encounterName: 'Bridge', campaignId });
       await open('/encounters/1/run?fight=42');
-      http.expectOne(`${api}/encounter-runs/42`).flush(buildRun({ campaignId: 7 }));
-      await refuse(encounterUrl, 404);
+      await answer(`${api}/encounter-runs/42`, buildRun({ campaignId }));
+      element().querySelector<HTMLButtonElement>('.switcher__name')!.click();
+      await settle();
+      http.expectOne(url).flush([other, buildRun({ campaignId })]);
+      await answer(`${api}/encounters?page=0&size=100&creatorId=1`, { content: [ENCOUNTER], totalPages: 1 });
 
-      expect(button('Restart')).toBeTruthy();
-      expect(element().querySelector('app-run-lifecycle-actions a')).toBeNull();
+      document.querySelector<HTMLButtonElement>('[aria-label="Open Bridge"]')!.click();
+      await settle();
+      expect(TestBed.inject(Router).url).toBe('/encounters/2/run?fight=43');
+      await answer(`${api}/encounter-runs/43`, other);
+      expect(document.activeElement).toBe(element().querySelector('.switcher__name'));
     });
 
-    it.each([
-      { name: 'links to the editor for an own encounter', creatorId: 1, href: '/encounters/1/edit' },
-      { name: "has no Edit link for someone else's encounter", creatorId: 2, href: undefined },
-    ])('$name', async ({ creatorId, href }) => {
+    it('takes the focus to the name of the other fight when the GM goes back', async () => {
       await open('/encounters/1/run?fight=42');
-      http.expectOne(`${api}/encounter-runs/42`).flush(buildRun());
-      await answer(encounterUrl, { ...ENCOUNTER, creatorId });
+      await answer(`${api}/encounter-runs/42`, buildRun());
+      await harness.navigateByUrl('/encounters/1/run?fight=43');
+      await answer(`${api}/encounter-runs/43`, buildRun({ id: 43, encounterName: 'Bridge' }));
 
-      expect(page.editHref()).toBe(href);
+      expect(document.activeElement!.textContent).toContain('Bridge');
     });
 
     it('moves on to the other fight of the encounter when the GM wants that', async () => {
       await open('/encounters/1/run?fight=42');
-      http.expectOne(`${api}/encounter-runs/42`).flush(buildRun({ status: 'COMPLETED' }));
-      await answer(encounterUrl, ENCOUNTER);
+      await answer(`${api}/encounter-runs/42`, buildRun({ status: 'COMPLETED' }));
 
-      page.openFight(buildRun({ id: 43 }));
+      void page.openFight(buildRun({ id: 43 }));
       await settle();
 
       expect(TestBed.inject(Router).url).toBe('/encounters/1/run?fight=43');
@@ -240,8 +249,7 @@ describe('EncounterRunPage', () => {
 
     it('asks the fight before it is left', async () => {
       await open('/encounters/1/run?fight=42');
-      http.expectOne(`${api}/encounter-runs/42`).flush(buildRun());
-      await answer(encounterUrl, ENCOUNTER);
+      await answer(`${api}/encounter-runs/42`, buildRun());
       const leave = Promise.resolve(false);
       const view = harness.routeDebugElement!.query(By.directive(EncounterRunView)).componentInstance;
       vi.spyOn(view, 'canLeave').mockReturnValue(leave);

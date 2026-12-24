@@ -10,34 +10,6 @@
     <button type="button" class="btn btn--secondary btn--sm" [disabled]="underway !== null" (click)="onEnd()">
       {{ underway === 'ending' ? 'Ending…' : 'End fight' }}
     </button>
-    <button type="button" class="btn btn--secondary btn--sm" [disabled]="underway !== null" (click)="onRestart()">
-      {{ underway === 'restarting' ? 'Restarting…' : 'Restart' }}
-    </button>
-
-    @if (editHref(); as href) {
-      <span class="run-lifecycle-actions__edit-wrap">
-        <a
-          class="btn btn--secondary btn--sm"
-          [routerLink]="href"
-          target="_blank"
-          rel="noopener"
-          [attr.aria-label]="'Edit ' + encounterLabel() + ' (opens in a new tab)'"
-          (click)="showEditNote.set(true)"
-        >Edit<span class="run-lifecycle-actions__new-tab-icon" aria-hidden="true">&#8599;</span></a>
-
-        @if (showEditNote()) {
-          <span class="run-lifecycle-actions__edit-note" role="status" aria-live="polite">
-            This fight doesn't change while you edit. Restart it to bring your edits in.
-            <button
-              type="button"
-              class="run-lifecycle-actions__edit-note-dismiss"
-              aria-label="Dismiss"
-              (click)="showEditNote.set(false)"
-            >&times;</button>
-          </span>
-        }
-      </span>
-    }
   }
 
   @if (fight().unconfirmed(); as change) {

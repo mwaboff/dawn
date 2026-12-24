@@ -32,6 +32,10 @@
 
 @media (max-width: 1099px) {
   /* The page scrolls as a whole here, and a longer tab out of sight must not make it longer. */
-  .stage__panel { overflow-y: visible; }
+  .stage__panel {
+    overflow-y: visible;
+    /* The toolbar goes with the page. Pinned, it would lie behind the bar with Fear. */
+    --run-view-sticky-top: auto;
+  }
   .stage__panel.is-closed { display: none; }
 }
