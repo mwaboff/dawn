@@ -1,27 +1,35 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, input, output, signal } from '@angular/core';
-import { rxResource, takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { Observable, catchError, map, of, switchMap } from 'rxjs';
+import {
+  ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, input, linkedSignal, output, signal, untracked,
+} from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Observable, of, switchMap } from 'rxjs';
 
+import { startFailedText } from '../../../../../shared/components/encounter-run/fight-refusals';
 import { SaveProblem } from '../../../../../shared/components/save-problem/save-problem';
 import { SavingSpinner } from '../../../../../shared/components/saving-spinner/saving-spinner';
-import { EncounterRunService } from '../../../../../shared/services/encounter-run.service';
-import { FightLauncher, startFailedText } from '../../../fight-launcher.service';
+import { encounterFight } from '../../../encounter-fight';
+import { EncounterFights } from '../../../encounter-fights.service';
+import { FightLauncher } from '../../../fight-launcher.service';
 import { EncounterDraft } from '../../encounter-draft';
 import { EncounterSave } from '../../encounter-save';
 
 const SAVE_FAILED = 'The fight did not start, because the encounter could not be saved.';
 
-/** "Start fight" at the foot of the fight: saves what is not saved, then starts and opens the fight. */
+/**
+ * The fight button at the foot of the builder: saves what is not saved, then opens the fight in progress, or
+ * else starts one.
+ */
 @Component({
   selector: 'app-start-fight',
   templateUrl: './start-fight.html',
   styleUrl: './start-fight.css',
   imports: [SaveProblem, SavingSpinner],
+  providers: [EncounterFights],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class StartFight {
   private readonly launcher = inject(FightLauncher);
-  private readonly runService = inject(EncounterRunService);
+  private readonly fights = inject(EncounterFights);
   private readonly destroyRef = inject(DestroyRef);
 
   readonly draft = input.required<EncounterDraft>();
@@ -30,36 +38,34 @@ export class StartFight {
   readonly saved = output<number>();
 
   readonly starting = signal(false);
-  readonly problem = signal('');
+  /** Gone once another campaign is chosen. */
+  readonly problem = linkedSignal({ source: () => this.draft().campaignId(), computation: () => '' });
 
-  /** The fights of this encounter's campaign, or those without one, to say what a press leads to. */
-  private readonly runs = rxResource({
-    params: () => ({ encounterId: this.saves().encounterId(), campaignId: this.draft().campaignId() }),
-    stream: ({ params: { encounterId, campaignId } }) => encounterId === null ? of([]) : this.runService.getRuns({ campaignId }).pipe(
-      map(runs => runs.filter(run => run.encounterId === encounterId && (run.campaignId ?? undefined) === campaignId)),
-      // Without them the button says "Start fight", and the server still gives the fight that is in progress.
-      catchError(() => of([])),
-    ),
-  });
-
-  /** Where this encounter's fight stands: none yet, one in progress, or one that ended. */
-  readonly state = computed(() => {
-    const runs = this.runs.value() ?? [];
-    if (runs.some(run => run.status === 'ACTIVE')) return 'live';
-    return runs.length ? 'ended' : 'none';
-  });
+  readonly fight = computed(() =>
+    encounterFight(this.saves().encounterId(), this.draft().campaignId(), this.fights.runs()));
   readonly isEmpty = computed(() => this.draft().counts().size === 0);
   readonly label = computed(() => {
     if (this.isEmpty()) return 'Add an adversary first';
-    return { live: 'Save and open the fight', ended: 'Start again', none: 'Start fight' }[this.state()];
+    const { state, label } = this.fight();
+    return state === 'inProgress' ? 'Save and open the fight' : label;
   });
 
-  start(): void {
+  constructor() {
+    effect(() => {
+      const encounterId = this.saves().encounterId();
+      const campaignId = this.draft().campaignId();
+      if (encounterId !== null) untracked(() => this.fights.load(campaignId));
+    });
+  }
+
+  press(): void {
     // Set at once, so that a double click starts one fight.
     if (this.starting() || this.isEmpty()) return;
     this.starting.set(true);
     this.problem.set('');
 
+    // What the button said at the press is what happens: with a fight in progress, nothing is started.
+    const shown = this.fight().run;
     const { encounterId, saving } = this.saves();
     const onItsWay$ = saving() ? this.saves().pending() : of(null);
     onItsWay$.pipe(
@@ -69,13 +75,22 @@ export class StartFight {
           this.fail(SAVE_FAILED);
           return of(null);
         }
-        return this.launcher.start(encounterId()!, this.draft().campaignId());
+        if (!shown) return this.launcher.start(encounterId()!, this.draft().campaignId());
+        this.launcher.open(shown);
+        return of(shown);
       }),
       takeUntilDestroyed(this.destroyRef),
     ).subscribe({
       // The GM may have typed since, and chosen to stay when asked about that.
-      next: () => this.starting.set(false),
-      error: (error: unknown) => this.fail(startFailedText(this.draft().name(), error)),
+      next: run => {
+        this.starting.set(false);
+        if (run) this.fights.add(run);
+      },
+      error: (error: unknown) => {
+        this.fail(startFailedText(this.draft().name(), error));
+        // Only the answer may have got lost.
+        this.fights.reload();
+      },
     });
   }
 

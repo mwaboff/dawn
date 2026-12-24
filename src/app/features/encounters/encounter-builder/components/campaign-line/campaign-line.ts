@@ -29,7 +29,8 @@ export class CampaignLine {
       .filter(campaign => !campaign.isEnded || campaign.id === chosen)
       .map(({ id, name, isEnded }) => ({ id, name: isEnded ? `${name} (ended)` : name }));
     if (chosen === undefined || options.some(option => option.id === chosen)) return options;
-    const name = this.campaigns.list() ? "A campaign you don't run any more" : 'Loading…';
+    const unknown = this.failed() ? 'Its campaign' : 'Loading…';
+    const name = this.campaigns.list() ? "A campaign you don't run any more" : unknown;
     return [...options, { id: chosen, name }];
   });
   /** A GM without a campaign has nothing to choose. */
@@ -38,6 +39,11 @@ export class CampaignLine {
   private readonly campaign = computed(() => this.campaigns.find(this.draft().campaignId()));
   readonly party = computed(() => this.campaigns.party(this.draft().campaignId()));
   readonly hasNoCharacters = computed(() => !!this.campaign() && !this.party());
+  /** More characters than the budget can count. */
+  readonly isCapped = computed(() => {
+    const party = this.party();
+    return !!party && party.characters > party.size;
+  });
   readonly spansTiers = computed(() => {
     const party = this.party();
     return !!party && tierForLevel(party.lowestLevel) !== tierForLevel(party.highestLevel);

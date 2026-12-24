@@ -39,7 +39,8 @@ describe('StartFight', () => {
     const encounters = TestBed.inject(EncounterService);
     const create = vi.spyOn(encounters, 'createEncounter').mockReturnValue(of(response()));
     const update = vi.spyOn(encounters, 'updateEncounter').mockReturnValue(of(response()));
-    vi.spyOn(TestBed.inject(EncounterRunService), 'getRuns').mockReturnValue(of(runs as EncounterRunResponse[]));
+    const getRuns = vi.spyOn(TestBed.inject(EncounterRunService), 'getRuns').mockReturnValue(of(runs as EncounterRunResponse[]));
+    const open = vi.spyOn(TestBed.inject(FightLauncher), 'open').mockImplementation(() => undefined);
     const start = vi.spyOn(TestBed.inject(FightLauncher), 'start').mockReturnValue(new Subject<EncounterRunResponse>());
 
     draft = new EncounterDraft();
@@ -52,7 +53,7 @@ describe('StartFight', () => {
     fixture.componentRef.setInput('draft', draft);
     fixture.componentRef.setInput('saves', saves);
     await update$();
-    return { create, update, start };
+    return { create, update, start, open, getRuns };
   }
   async function update$() {
     await fixture.whenStable();
@@ -162,6 +163,7 @@ describe('StartFight', () => {
     [[{ encounterId: 7, status: 'ACTIVE' as const }], 'Save and open the fight', 'Changes here reach it only after you restart it.'],
     [[{ encounterId: 7, status: 'COMPLETED' as const }], 'Start again', 'The last one stays as it ended.'],
     [[{ encounterId: 8, status: 'ACTIVE' as const }], 'Start fight', ''],
+    [[{ encounterId: 7, campaignId: 9, status: 'ACTIVE' as const }], 'Start fight', ''],
   ])('says what a press leads to: %j', async (runs, label, note) => {
     await show({ saved: {}, runs });
     draft.add(guard, 1);
@@ -169,5 +171,69 @@ describe('StartFight', () => {
 
     expect(button().textContent!.trim()).toBe(label);
     expect(text()).toContain(note);
+  });
+
+  const live = { id: 42, encounterId: 7, status: 'ACTIVE' as const };
+
+  it('saves, then opens the fight in progress, and starts nothing', async () => {
+    const { update, start, open } = await show({ saved: {}, runs: [live] });
+    draft.add(guard, 1);
+    await update$();
+
+    await press();
+
+    expect(open).toHaveBeenCalledWith(expect.objectContaining({ id: 42 }));
+    expect(update.mock.invocationCallOrder[0]).toBeLessThan(open.mock.invocationCallOrder[0]);
+    expect(start).not.toHaveBeenCalled();
+  });
+
+  it('saves an encounter without a number of players before it starts its fight', async () => {
+    const entry = { id: 1, adversaryId: guard.id, adversary: guard, displayOrder: 0 } as EncounterResponse['adversaries'][number];
+    const { update, start } = await show({ saved: { partySize: undefined, adversaries: [entry] } });
+    expect(draft.hasUnsavedChanges()).toBe(false);
+
+    await press();
+
+    expect(update).toHaveBeenCalledTimes(1);
+    expect(update.mock.invocationCallOrder[0]).toBeLessThan(start.mock.invocationCallOrder[0]);
+  });
+
+  it('knows about the fight it started, also if the GM stayed', async () => {
+    const { start, getRuns } = await show();
+    start.mockReturnValue(of({ id: 42, encounterId: 7, status: 'ACTIVE' } as EncounterRunResponse));
+    // It knows from the answer, also when it can't load the fights again.
+    getRuns.mockReturnValue(throwError(() => new Error('down')));
+    draft.add(guard, 1);
+    await update$();
+
+    await press();
+
+    expect(button().textContent!.trim()).toBe('Save and open the fight');
+  });
+
+  it('looks again when the answer to a start did not come, and finds the fight', async () => {
+    const { start, getRuns } = await show({ saved: {} });
+    start.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 0 })));
+    getRuns.mockReturnValue(of([live as EncounterRunResponse]));
+    draft.add(guard, 1);
+    await update$();
+
+    await press();
+
+    expect([button().textContent!.trim(), problem()]).toEqual(['Save and open the fight', "Couldn't start Ambush."]);
+  });
+
+  it('takes down why it did not start once another campaign is chosen', async () => {
+    const { start } = await show({ saved: { campaignId: 3 } });
+    start.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 403 })));
+    draft.add(guard, 1);
+    await update$();
+    await press();
+    expect(problem()).toContain("You don't run the campaign");
+
+    draft.chooseCampaign(undefined, null);
+    await update$();
+
+    expect(problem()).toBeUndefined();
   });
 });

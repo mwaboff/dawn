@@ -318,6 +318,35 @@ describe('Encounters', () => {
     expect(fixture.nativeElement.querySelector('.encounters-start-btn').textContent.trim()).toBe('Open fight');
   });
 
+  it('says "Open fight" in the card and in the row, and both open that fight', () => {
+    vi.spyOn(authService, 'user').mockReturnValue(buildUser({ id: 1 }));
+    vi.spyOn(encounterService, 'getOwnEncounters').mockReturnValue(of([buildEncounterResponse({ id: 1, campaignId: 7 })]));
+    vi.spyOn(TestBed.inject(EncounterRunService), 'getRuns').mockReturnValue(of([buildRunResponse({ encounterId: 1, campaignId: 7 })]));
+    const open = vi.spyOn(TestBed.inject(FightLauncher), 'open').mockImplementation(() => undefined);
+    const start = vi.spyOn(TestBed.inject(FightLauncher), 'start');
+    fixture.detectChanges();
+    const buttons = ['.active-runs-actions .btn--primary', '.encounters-start-btn']
+      .map(selector => fixture.nativeElement.querySelector(selector) as HTMLButtonElement);
+
+    buttons.forEach(button => button.click());
+
+    expect(buttons.map(button => button.textContent!.trim())).toEqual(['Open fight', 'Open fight']);
+    expect(open.mock.calls.map(([run]) => run.id)).toEqual([10, 10]);
+    expect(start).not.toHaveBeenCalled();
+  });
+
+  it('offers to start an ended fight again', () => {
+    vi.spyOn(authService, 'user').mockReturnValue(buildUser({ id: 1 }));
+    vi.spyOn(encounterService, 'getOwnEncounters').mockReturnValue(of([buildEncounterResponse({ id: 1 })]));
+    vi.spyOn(TestBed.inject(EncounterRunService), 'getRuns')
+      .mockReturnValue(of([buildRunResponse({ encounterId: 1, status: 'COMPLETED' })]));
+
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('.encounters-start-btn').textContent.trim()).toBe('Start again');
+    expect(fixture.nativeElement.querySelector('.active-runs')).toBeNull();
+  });
+
   describe('active runs', () => {
     beforeEach(() => {
       vi.spyOn(authService, 'user').mockReturnValue(buildUser({ id: 1 }));
@@ -346,11 +375,11 @@ describe('Encounters', () => {
       expect(discardBtn.textContent?.trim()).toBe('Discard Run');
     });
 
-    it('resumes the fight itself, not just its encounter', () => {
+    it('opens the fight itself, not just its encounter', () => {
       const router = TestBed.inject(Router);
       const navigateSpy = vi.spyOn(router, 'navigate');
 
-      component.onResume(buildRunResponse({ id: 10, encounterId: 7 }));
+      component.onOpen(buildRunResponse({ id: 10, encounterId: 7 }));
 
       expect(navigateSpy).toHaveBeenCalledWith(['/encounters/7/run'], { queryParams: { fight: 10 } });
     });

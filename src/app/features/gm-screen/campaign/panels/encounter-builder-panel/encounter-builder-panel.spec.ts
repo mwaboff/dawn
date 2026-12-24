@@ -7,6 +7,7 @@ import { AuthService } from '../../../../../core/services/auth.service';
 import { EncounterSwitcher } from '../../../../../shared/components/encounter-switcher/encounter-switcher';
 import { CampaignResponse } from '../../../../../shared/models/campaign-api.model';
 import { EncounterRunResponse } from '../../../../../shared/models/encounter-run-api.model';
+import { LastFight } from '../../../../../shared/services/last-fight.service';
 import { CampaignFights } from '../../campaign-fights.service';
 import { GmScreenContext } from '../../gm-screen-context.service';
 import { EncounterBuilderPanel } from './encounter-builder-panel';
@@ -33,7 +34,7 @@ describe('EncounterBuilderPanel', () => {
   const switcher = (): SwitcherStub | undefined => fixture.debugElement.query(By.directive(SwitcherStub))?.componentInstance;
 
   /** Opens the tab, as after a reload of the page. */
-  function openTab(): void {
+  function openTab(before: () => void = () => undefined): void {
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
       imports: [EncounterBuilderPanel],
@@ -45,6 +46,7 @@ describe('EncounterBuilderPanel', () => {
     });
     TestBed.overrideComponent(EncounterBuilderPanel, { remove: { imports: [EncounterSwitcher] }, add: { imports: [SwitcherStub] } });
     TestBed.inject(GmScreenContext).setCampaign({ id: 7 } as CampaignResponse);
+    before();
     fixture = TestBed.createComponent(EncounterBuilderPanel);
     fixture.detectChanges();
   }
@@ -66,6 +68,12 @@ describe('EncounterBuilderPanel', () => {
   it('starts with the newest fight in progress', () => {
     openTab();
     expect(switcher()!.runId()).toBe(50);
+  });
+
+  it('shows the fight that was asked for elsewhere, also one that has ended', () => {
+    openTab(() => TestBed.inject(LastFight).showOnArrival(7, 99));
+
+    expect(switcher()!.runId()).toBe(99);
   });
 
   it('comes back to the fight the GM chose on this device', () => {

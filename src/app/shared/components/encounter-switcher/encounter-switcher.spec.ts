@@ -182,7 +182,7 @@ describe('EncounterSwitcher', () => {
       await settle();
       await loadLists([FORD], [encounter(50, 'Weir', { partySize: undefined })]);
 
-      expect(row('Weir').querySelector('.row__status')!.textContent).toBe('9 points, tier 1–2');
+      expect(row('Weir').querySelector('.row__status')!.textContent).toBe('9 points, players not set, tier 1–2');
     });
 
     it("has Edit and Start again only for the GM's own encounters", async () => {
@@ -448,6 +448,16 @@ describe('EncounterSwitcher', () => {
 
       expect(document.activeElement!.getAttribute('aria-label')).toBe('Start Weir');
       await loadLists();
+    });
+
+    it('says why a fight does not start in a campaign that the GM no longer runs', async () => {
+      await setUp();
+      await openList();
+      await press('Weir', 'Start');
+      await refuse(`${API}/encounters/50/runs`, 403);
+      await loadLists();
+
+      expect(problems()).toContain("You don't run the campaign of Weir any more");
     });
 
     it('gives up waiting for a start that is never answered, and then shows whether it started', async () => {

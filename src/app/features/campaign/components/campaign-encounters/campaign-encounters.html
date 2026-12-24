@@ -23,11 +23,11 @@
           <button
             type="button"
             class="btn btn--primary btn--sm encounters__start"
-            [disabled]="row.encounter.adversaries.length === 0"
+            [disabled]="!row.fight.run && row.encounter.adversaries.length === 0"
             [attr.aria-disabled]="starts.startingId() !== null"
-            [attr.aria-label]="(row.isFighting ? 'Open the fight of ' : 'Start a fight of ') + row.encounter.name"
-            (click)="starts.start(row.encounter)"
-          >{{ starts.startingId() === row.encounter.id ? 'Starting…' : row.isFighting ? 'Open fight' : 'Start fight' }}</button>
+            [attr.aria-label]="row.fight.label + ': ' + row.encounter.name"
+            (click)="starts.press(row.encounter, row.fight)"
+          >{{ starts.startingId() === row.encounter.id ? 'Starting…' : row.fight.label }}</button>
         }
       </li>
     }

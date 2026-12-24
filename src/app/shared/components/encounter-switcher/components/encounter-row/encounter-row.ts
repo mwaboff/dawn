@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, ElementRef, Injector, computed, inject, input, output, signal, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
+import { pointsText } from '../../../../utils/encounter-points.utils';
 import { tierRangeLabel } from '../../../../utils/encounter-tier.utils';
 import { fightStanding } from '../../../../utils/fight-name.utils';
 import { focusAfterRender } from '../../../../utils/focus.utils';
@@ -66,9 +67,7 @@ export class EncounterRow {
     if (state === 'inProgress' && run) return fightStanding(run);
     if (state === 'finished' && run) return `Ended ${shortDate(run.endedAt)}, ${fightStanding(run)}`;
     if (!own || this.isEmpty()) return 'No adversaries yet';
-    // Without a number of players there is no budget to compare with.
-    if (own.partySize == null) return `${own.spentBattlePoints} points, ${tierRangeLabel(own).toLowerCase()}`;
-    return `${own.spentBattlePoints} of ${own.suggestedBattlePoints} points, ${tierRangeLabel(own).toLowerCase()}`;
+    return `${pointsText(own, 'long')}, ${tierRangeLabel(own).toLowerCase()}`;
   });
   /** A fight keeps its own copy of the adversaries, so an edit doesn't show in it. */
   readonly isEditedSince = computed(() => {

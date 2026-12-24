@@ -8,19 +8,27 @@ import { AuthService } from '../../core/services/auth.service';
 export class LastFight {
   private readonly authService = inject(AuthService);
   private readonly isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
-  private asked = false;
+  private asked: { campaignId: number; runId: number } | null = null;
 
-  /** For a fight that was just started elsewhere: the GM screen opens on it, with its fight tab in front. */
+  /**
+   * For a fight that was started or chosen elsewhere: the campaign's GM screen opens on it, with its fight
+   * tab in front.
+   */
   showOnArrival(campaignId: number, runId: number): void {
     this.remember(campaignId, runId);
-    this.asked = true;
+    this.asked = { campaignId, runId };
   }
 
-  /** Whether that was asked for. Says so once. */
-  takeShowRequest(): boolean {
-    const asked = this.asked;
-    this.asked = false;
-    return asked;
+  /** The fight that was asked for on this campaign's GM screen, if any. */
+  requested(campaignId: number): number | null {
+    return this.asked?.campaignId === campaignId ? this.asked.runId : null;
+  }
+
+  /** The same, and forgets it: the GM screen follows the request once. */
+  takeRequest(campaignId: number): number | null {
+    const runId = this.requested(campaignId);
+    if (runId !== null) this.asked = null;
+    return runId;
   }
 
   read(campaignId: number): number | null {

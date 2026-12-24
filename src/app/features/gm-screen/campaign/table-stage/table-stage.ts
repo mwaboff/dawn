@@ -5,6 +5,7 @@ import { isLookUpKey } from '../../components/rules-reference/is-look-up-key';
 import { RulesReference } from '../../components/rules-reference/rules-reference';
 import { CampaignFights } from '../campaign-fights.service';
 import { GmNotes } from '../gm-notes.service';
+import { GmScreenContext } from '../gm-screen-context.service';
 import { EncounterBuilderPanel } from '../panels/encounter-builder-panel/encounter-builder-panel';
 import { GmNotesPanel } from '../panels/gm-notes-panel/gm-notes-panel';
 import { RulesLookUp } from './rules-look-up';
@@ -28,6 +29,7 @@ import { StageTabs } from './stage-tabs/stage-tabs';
 })
 export class TableStage implements OnInit {
   private readonly lastFight = inject(LastFight);
+  private readonly context = inject(GmScreenContext);
   private readonly fights = inject(CampaignFights);
   private readonly notes = inject(GmNotes);
 
@@ -57,8 +59,9 @@ export class TableStage implements OnInit {
   protected readonly rules = new RulesLookUp({ active: this.active, opened: this.opened, rulesTab: this.rulesTab, rulesBeside: this.rulesBeside });
 
   ngOnInit(): void {
-    // "Start fight" in the builder or in a list of encounters leads here.
-    if (this.lastFight.takeShowRequest()) this.active.set('fight');
+    // The fight buttons of the builder and of the lists of encounters lead here.
+    const campaignId = this.context.campaignId();
+    if (campaignId !== null && this.lastFight.requested(campaignId) !== null) this.active.set('fight');
   }
 
   lookUp(): void {

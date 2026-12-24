@@ -199,6 +199,14 @@ describe('EncounterDraft', () => {
       expect([draft.partySize(), draft.tier(), draft.campaignId()]).toEqual([5, 3, undefined]);
     });
 
+    it('leaves the players and the tier of a saved encounter when another campaign is chosen', () => {
+      const draft = loaded({ partySize: 2, tier: 1 });
+
+      draft.chooseCampaign(3, party);
+
+      expect([draft.partySize(), draft.tier()]).toEqual([2, 1]);
+    });
+
     it('does not change the players of a saved encounter', () => {
       const draft = loaded({ partySize: 2, campaignId: 3 });
 

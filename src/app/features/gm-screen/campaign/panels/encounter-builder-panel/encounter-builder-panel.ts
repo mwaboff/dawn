@@ -9,8 +9,8 @@ import { GmScreenContext } from '../../gm-screen-context.service';
 import { LastFight } from '../../../../../shared/services/last-fight.service';
 
 /**
- * The Fight tab. It starts with the fight the GM last opened on this device, or else with the newest one in
- * progress, or else with the list of encounters.
+ * The Fight tab. It starts with the fight that was asked for elsewhere, or else with the one in progress that
+ * the GM last opened on this device, or else with the newest one in progress, or else with the list of encounters.
  */
 @Component({
   selector: 'app-encounter-builder-panel',
@@ -44,9 +44,11 @@ export class EncounterBuilderPanel {
     this.runId.set(run.id);
   }
 
-  /** One that has ended meanwhile is not among those in progress. */
+  /** One that has ended meanwhile is not among those in progress. One that was asked for shows even so. */
   private fightToStartWith(): number | null {
     const campaignId = this.context.campaignId();
+    const askedFor = campaignId === null ? null : this.lastFight.takeRequest(campaignId);
+    if (askedFor !== null) return askedFor;
     const lastId = campaignId === null ? null : this.lastFight.read(campaignId);
     const inProgress = this.fights.inProgress();
     return (inProgress.find(({ id }) => id === lastId) ?? inProgress[0])?.id ?? null;

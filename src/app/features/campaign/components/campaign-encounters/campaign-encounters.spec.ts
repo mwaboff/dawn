@@ -39,11 +39,12 @@ describe('CampaignEncounters', () => {
       .mockReturnValue(fails ? throwError(() => new Error('down')) : of(encounters));
     vi.spyOn(TestBed.inject(EncounterRunService), 'getRuns').mockReturnValue(of(runs as EncounterRunResponse[]));
     const start = vi.spyOn(TestBed.inject(FightLauncher), 'start').mockReturnValue(new Subject<EncounterRunResponse>());
+    const open = vi.spyOn(TestBed.inject(FightLauncher), 'open').mockImplementation(() => undefined);
     fixture = TestBed.createComponent(CampaignEncounters);
     fixture.componentRef.setInput('campaign', { id: 7, isEnded } as CampaignResponse);
     await fixture.whenStable();
     fixture.detectChanges();
-    return { load, start };
+    return { load, start, open };
   }
 
   it("lists the GM's encounters of this campaign: the name opens one, the button starts a fight", async () => {
@@ -59,10 +60,23 @@ describe('CampaignEncounters', () => {
     expect(start.mock.calls).toEqual([[3, 7]]);
   });
 
-  it('offers to open a fight that is in progress', async () => {
-    await show({ runs: [{ encounterId: 3, campaignId: 7, status: 'ACTIVE' }] });
-
+  it('opens the fight that is in progress, and starts nothing', async () => {
+    const { start, open } = await show({ runs: [{ id: 42, encounterId: 3, campaignId: 7, status: 'ACTIVE' }] });
     expect(button()!.textContent!.trim()).toBe('Open fight');
+
+    button()!.click();
+
+    expect(open).toHaveBeenCalledWith(expect.objectContaining({ id: 42 }));
+    expect(start).not.toHaveBeenCalled();
+  });
+
+  it('offers to start an ended fight again', async () => {
+    const { start } = await show({ runs: [{ id: 42, encounterId: 3, campaignId: 7, status: 'COMPLETED' }] });
+    expect(button()!.textContent!.trim()).toBe('Start again');
+
+    button()!.click();
+
+    expect(start.mock.calls).toEqual([[3, 7]]);
   });
 
   it('says how to add an encounter made earlier when the campaign has none', async () => {

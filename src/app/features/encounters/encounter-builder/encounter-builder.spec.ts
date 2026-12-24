@@ -7,6 +7,7 @@ import { vi } from 'vitest';
 import { Subject, of, throwError } from 'rxjs';
 
 import { EncounterBuilder } from './encounter-builder';
+import { AuthService } from '../../../core/services/auth.service';
 import { EncounterService } from '../../../shared/services/encounter.service';
 import { AdversaryService } from '../../../shared/services/adversary.service';
 import { EnvironmentService } from '../../../shared/services/environment.service';
@@ -43,7 +44,7 @@ function buildEncounterResponse(overrides: Partial<EncounterResponse> = {}): Enc
   };
 }
 
-function setup(id: string | null): { fixture: ComponentFixture<EncounterBuilder>; component: EncounterBuilder; encounterService: EncounterService; router: Router } {
+function setup(id: string | null, query: Record<string, string> = {}, campaigns: object[] = []): { fixture: ComponentFixture<EncounterBuilder>; component: EncounterBuilder; encounterService: EncounterService; router: Router } {
   TestBed.configureTestingModule({
     imports: [EncounterBuilder],
     providers: [
@@ -51,12 +52,12 @@ function setup(id: string | null): { fixture: ComponentFixture<EncounterBuilder>
       provideHttpClientTesting(),
       {
         provide: ActivatedRoute,
-        useValue: { snapshot: { paramMap: convertToParamMap(id ? { id } : {}), queryParamMap: convertToParamMap({}) } },
+        useValue: { snapshot: { paramMap: convertToParamMap(id ? { id } : {}), queryParamMap: convertToParamMap(query) } },
       },
     ],
   });
   vi.spyOn(TestBed.inject(CampaignService), 'getMyCampaigns')
-    .mockReturnValue(of({ content: [], totalElements: 0, totalPages: 0, currentPage: 0, pageSize: 100 }));
+    .mockReturnValue(of({ content: campaigns, totalElements: campaigns.length, totalPages: 1, currentPage: 0, pageSize: 100 }) as never);
   vi.spyOn(TestBed.inject(EncounterRunService), 'getRuns').mockReturnValue(of([]));
   vi.spyOn(TestBed.inject(AdversaryService), 'getAllAdversaries').mockReturnValue(of([]));
   vi.spyOn(TestBed.inject(EnvironmentService), 'getAllEnvironments').mockReturnValue(of([]));
@@ -508,6 +509,27 @@ describe('EncounterBuilder', () => {
 
       expect(hidden(fixture)).toEqual(['app-bestiary']);
       expect(component.list()).toBe('environments');
+    });
+  });
+
+  describe('a campaign named in the address', () => {
+    it("is the new encounter's, with its party", () => {
+      TestBed.overrideProvider(AuthService, { useValue: { user: () => ({ id: 1 }) } });
+
+      const context = setup(null, { campaign: '3' }, [{ id: 3, name: 'Lanterns', gameMasterIds: [1], playerCharacters: [{ level: 5 }] }]);
+      context.fixture.detectChanges();
+      const draft = context.component.draft;
+
+      expect([draft.campaignId(), draft.partySize(), draft.tier(), draft.hasUnsavedChanges()]).toEqual([3, 1, 3, false]);
+    });
+
+    it("is dropped when it is not the GM's", () => {
+      TestBed.overrideProvider(AuthService, { useValue: { user: () => ({ id: 1 }) } });
+
+      const context = setup(null, { campaign: '9' }, []);
+      context.fixture.detectChanges();
+
+      expect(context.component.draft.campaignId()).toBeUndefined();
     });
   });
 });

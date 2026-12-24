@@ -6,6 +6,7 @@ import { EncounterRunResponse } from '../../../../shared/models/encounter-run-ap
 import { LastFight } from '../../../../shared/services/last-fight.service';
 import { CampaignFights } from '../campaign-fights.service';
 import { GmNotes, NotesStatus } from '../gm-notes.service';
+import { GmScreenContext } from '../gm-screen-context.service';
 import { EncounterBuilderPanel } from '../panels/encounter-builder-panel/encounter-builder-panel';
 import { GmNotesPanel } from '../panels/gm-notes-panel/gm-notes-panel';
 import { TableStage } from './table-stage';
@@ -23,6 +24,7 @@ describe('TableStage', () => {
   const hasFailedMarks = signal(false);
   const notesStatus = signal<NotesStatus>('saved');
   const tooLongBy = signal(0);
+  const askedFor = signal<number | null>(null);
 
   const tabs = () => Array.from(element.querySelectorAll<HTMLElement>('[role="tab"]'));
   const labels = () => tabs().map(tab => tab.textContent);
@@ -46,12 +48,15 @@ describe('TableStage', () => {
     hasFailedMarks.set(false);
     notesStatus.set('saved');
     tooLongBy.set(0);
+    askedFor.set(null);
     TestBed.configureTestingModule({
       imports: [TableStage],
       providers: [
         { provide: CampaignFights, useValue: { inProgress, hasFailedMarks } },
         { provide: GmNotes, useValue: { status: notesStatus, tooLongBy } },
-        { provide: LastFight, useValue: { takeShowRequest: () => false } },
+        { provide: GmScreenContext, useValue: { campaignId: signal(7) } },
+        // The campaign that a fight was asked for on, if any.
+        { provide: LastFight, useValue: { requested: (campaignId: number) => campaignId === askedFor() ? 42 : null } },
       ],
     });
     TestBed.overrideComponent(TableStage, {
@@ -74,25 +79,18 @@ describe('TableStage', () => {
     fixture.detectChanges();
   }
 
-  it('opens on the fight when one was started elsewhere', () => {
-    TestBed.resetTestingModule();
-    TestBed.configureTestingModule({
-      imports: [TableStage],
-      providers: [
-        { provide: CampaignFights, useValue: { inProgress, hasFailedMarks } },
-        { provide: GmNotes, useValue: { status: notesStatus, tooLongBy } },
-        { provide: LastFight, useValue: { takeShowRequest: () => true } },
-      ],
-    });
-    TestBed.overrideComponent(TableStage, {
-      remove: { imports: [GmNotesPanel, EncounterBuilderPanel] },
-      add: { imports: [NotesStub, FightStub] },
-    });
-    fixture = TestBed.createComponent(TableStage);
-    fixture.detectChanges();
-    element = fixture.nativeElement;
+  it("opens on the fight when one of this campaign's was asked for elsewhere", () => {
+    askedFor.set(7);
+    render();
 
     expect(panel().id).toBe('stage-panel-fight');
+  });
+
+  it('opens as usual when the fight asked for is of another campaign', () => {
+    askedFor.set(8);
+    render();
+
+    expect(panel().id).toBe('stage-panel-notes');
   });
 
   it('starts with Notes, then Rules, and has Fight last', () => {

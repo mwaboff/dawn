@@ -17,6 +17,9 @@
   <p class="campaign__note">This campaign has no characters yet. Set players and tier yourself.</p>
 }
 @if (party(); as party) {
+  @if (isCapped()) {
+    <p class="campaign__note">This campaign has {{ party.characters }} characters. The budget counts {{ party.size }} of them.</p>
+  }
   @if (spansTiers()) {
     <p class="campaign__note">Levels {{ party.lowestLevel }} to {{ party.highestLevel }}, so check the tier.</p>
   }

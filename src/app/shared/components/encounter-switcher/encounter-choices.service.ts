@@ -6,7 +6,7 @@ import { AuthService } from '../../../core/services/auth.service';
 import { EncounterResponse } from '../../models/encounter-api.model';
 import { EncounterRunResponse } from '../../models/encounter-run-api.model';
 import { EncounterService } from '../../services/encounter.service';
-import { ReopenRefused, failedRestartText, isRefused } from '../encounter-run/fight-refusals';
+import { ReopenRefused, failedRestartText, startFailedText } from '../encounter-run/fight-refusals';
 import { FightStarter } from '../encounter-run/fight-starter';
 import { UNCONFIRMED_TEXT } from '../encounter-run/fight-state';
 import { Fights } from '../encounter-run/fights';
@@ -53,10 +53,9 @@ export class EncounterChoices {
   start({ encounterId, name }: EncounterChoice): Observable<EncounterRunResponse> {
     const started$ = this.starter.start(encounterId, this.fightList.campaignId()).pipe(tap(run => this.fightList.add(run)));
     return this.act(encounterId, started$, error => {
-      if (isRefused(error)) return `${name} can't be started, because the campaign has ended.`;
       // It may have started all the same, and then the list has it.
       const isInProgress = this.fightList.inProgress().some(run => run.encounterId === encounterId);
-      return isInProgress ? '' : `Couldn't start ${name}.`;
+      return isInProgress ? '' : startFailedText(name, error);
     });
   }
 

@@ -1,9 +1,10 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { computed, signal } from '@angular/core';
-import { Observable, ReplaySubject, catchError, of, tap } from 'rxjs';
+import { Observable, ReplaySubject, catchError, of, tap, timeout } from 'rxjs';
 
 import { EncounterResponse } from '../../../shared/models/encounter-api.model';
 import { EncounterService } from '../../../shared/services/encounter.service';
+import { ANSWER_TIMEOUT_MS } from '../../../shared/utils/save-queue';
 import { EncounterDraft } from './encounter-draft';
 
 /** 'none' is a new encounter nobody has touched: there is nothing saved and nothing to lose. */
@@ -68,6 +69,8 @@ export class EncounterSave {
     const done = new ReplaySubject<EncounterResponse | null>(1);
     this.last = done;
     request$.pipe(
+      // Without a limit, a lost answer would leave Save and the fight button waiting for good.
+      timeout(ANSWER_TIMEOUT_MS),
       catchError((error: unknown) => {
         const refused = error instanceof HttpErrorResponse && error.status === 403 && payload.campaignId !== undefined;
         this.failure.set({ text: this.draft.text(), message: refused ? FAILED_CAMPAIGN : FAILED });

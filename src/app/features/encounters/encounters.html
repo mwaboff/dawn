@@ -22,7 +22,7 @@
     <p class="encounters-delete-error" role="alert">Couldn't discard this run — try again.</p>
   }
 
-  @if (!activeRunsLoading() && activeRunEntries().length > 0) {
+  @if (activeRunEntries().length > 0) {
     <section class="active-runs" aria-labelledby="active-runs-heading">
       <span id="active-runs-heading" class="active-runs-eyebrow">In Progress</span>
       <ol class="active-runs-list">
@@ -38,7 +38,12 @@
               </div>
             </div>
             <div class="active-runs-actions">
-              <button type="button" class="btn btn--primary btn--sm" (click)="onResume(entry.run)">Resume</button>
+              <button
+                type="button"
+                class="btn btn--primary btn--sm"
+                [attr.aria-label]="'Open fight: ' + entry.encounterName"
+                (click)="onOpen(entry.run)"
+              >Open fight</button>
               <button
                 type="button"
                 class="btn btn--danger-ghost btn--sm"
@@ -72,6 +77,7 @@
     } @else {
       <ol class="roster-list">
         @for (encounter of encounters(); track encounter.id) {
+          @let fight = fightOf(encounter);
           <li class="roster-entry">
             <div class="roster-info">
               <div class="roster-name-row">
@@ -84,23 +90,17 @@
               <p class="roster-class">
                 {{ getTierRangeLabel(encounter) }}
                 <span class="roster-class-sep" aria-hidden="true"> · </span>
-                @if (encounter.partySize) {
-                  <span [class.encounters-points--over]="isOverBudget(encounter)">
-                    {{ encounter.spentBattlePoints }}/{{ encounter.suggestedBattlePoints }} pts
-                  </span>
-                } @else {
-                  <span>{{ encounter.spentBattlePoints }} pts, players not set</span>
-                }
+                <span [class.encounters-points--over]="isOverBudget(encounter)">{{ pointsOf(encounter) }}</span>
               </p>
             </div>
             <button
               type="button"
               class="encounters-start-btn"
-              [disabled]="encounter.adversaries.length === 0"
+              [disabled]="!fight.run && encounter.adversaries.length === 0"
               [attr.aria-disabled]="starts.startingId() !== null"
-              [attr.aria-label]="(isFighting(encounter) ? 'Open the fight of ' : 'Start a fight of ') + encounter.name"
-              (click)="starts.start(encounter)"
-            >{{ starts.startingId() === encounter.id ? 'Starting…' : isFighting(encounter) ? 'Open fight' : 'Start fight' }}</button>
+              [attr.aria-label]="fight.label + ': ' + encounter.name"
+              (click)="starts.press(encounter, fight)"
+            >{{ starts.startingId() === encounter.id ? 'Starting…' : fight.label }}</button>
             <button
               type="button"
               class="encounters-copy-btn"

@@ -1,17 +1,18 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, input, untracked } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
-import { catchError, of } from 'rxjs';
 
 import { AuthService } from '../../../../core/services/auth.service';
 import { SaveProblem } from '../../../../shared/components/save-problem/save-problem';
 import { CampaignResponse } from '../../../../shared/models/campaign-api.model';
 import { EncounterResponse } from '../../../../shared/models/encounter-api.model';
-import { EncounterRunService } from '../../../../shared/services/encounter-run.service';
 import { EncounterService } from '../../../../shared/services/encounter.service';
+import { pointsText } from '../../../../shared/utils/encounter-points.utils';
 import { tierRangeLabel } from '../../../../shared/utils/encounter-tier.utils';
+import { encounterFight } from '../../../encounters/encounter-fight';
+import { EncounterFights } from '../../../encounters/encounter-fights.service';
 import { ENCOUNTERS_LIST_PATH, encounterEditPath } from '../../../encounters/encounter-routes';
-import { ListFightStarts, isFighting } from '../../../encounters/list-fight-starts.service';
+import { ListFightStarts } from '../../../encounters/list-fight-starts.service';
 
 /** The GM's own encounters for a campaign, on its page. */
 @Component({
@@ -19,12 +20,12 @@ import { ListFightStarts, isFighting } from '../../../encounters/list-fight-star
   templateUrl: './campaign-encounters.html',
   styleUrl: './campaign-encounters.css',
   imports: [RouterLink, SaveProblem],
-  providers: [ListFightStarts],
+  providers: [EncounterFights, ListFightStarts],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CampaignEncounters {
   private readonly encounterService = inject(EncounterService);
-  private readonly runService = inject(EncounterRunService);
+  private readonly fights = inject(EncounterFights);
   private readonly authService = inject(AuthService);
   readonly starts = inject(ListFightStarts);
 
@@ -40,23 +41,21 @@ export class CampaignEncounters {
     },
     stream: ({ params: { userId, campaignId } }) => this.encounterService.getOwnEncounters(userId, campaignId),
   });
-  private readonly runs = rxResource({
-    params: () => this.campaign().id,
-    // Without them a button says "Start fight", and the server still gives the fight that is in progress.
-    stream: ({ params: campaignId }) => this.runService.getRuns({ campaignId, status: 'ACTIVE' }).pipe(catchError(() => of([]))),
-  });
-
   readonly rows = computed(() => (this.encounters.hasValue() ? this.encounters.value() : []).map(encounter => ({
     encounter,
     summary: summaryOf(encounter),
-    isFighting: isFighting(encounter, this.runs.value() ?? []),
+    fight: encounterFight(encounter.id, encounter.campaignId, this.fights.runs()),
   })));
+
+  constructor() {
+    effect(() => {
+      const campaignId = this.campaign().id;
+      untracked(() => this.fights.load(campaignId));
+    });
+  }
 }
 
 function summaryOf(encounter: EncounterResponse): string {
   if (encounter.adversaries.length === 0) return 'No adversaries yet';
-  const { spentBattlePoints, suggestedBattlePoints, partySize } = encounter;
-  // Without a number of players there is no budget to compare with.
-  const points = partySize == null ? `${spentBattlePoints} pts, players not set` : `${spentBattlePoints}/${suggestedBattlePoints} pts`;
-  return `${tierRangeLabel(encounter)} · ${points}`;
+  return `${tierRangeLabel(encounter)} · ${pointsText(encounter)}`;
 }
