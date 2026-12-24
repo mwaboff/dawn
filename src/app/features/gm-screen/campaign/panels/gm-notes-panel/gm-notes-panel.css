@@ -55,7 +55,8 @@
 }
 
 .notes__input {
-  flex: 1 0 22rem;
+  /* Less on a low window, or the box would not fit it. */
+  flex: 1 0 min(22rem, 45dvh);
   width: 100%;
   /* The box fills the column, the lines stay short enough to read. */
   padding: 1rem max(1.1rem, 100% - 80ch) 1rem 1.1rem;

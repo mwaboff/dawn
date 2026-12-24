@@ -24,6 +24,8 @@ interface CameFrom {
 export interface StageForRules {
   readonly active: WritableSignal<StageTabId>;
   readonly opened: Signal<ReadonlySet<StageTabId>>;
+  /** Not on a phone, however wide it is when held sideways. */
+  readonly canBeBeside: Signal<boolean>;
   readonly rulesTab: Signal<RulesReference | undefined>;
   /** In the order of `tabsWithRules`. */
   readonly rulesBeside: Signal<readonly RulesReference[]>;
@@ -41,7 +43,7 @@ export class RulesLookUp {
   private readonly width = hostWidth();
   /** The tabs that have the rules beside them, as the GM left them on this device. */
   private readonly savedTabs = createStoredIds({ storageKey: 'rules-beside', isBrowser: isPlatformBrowser(inject(PLATFORM_ID)) });
-  private readonly hasRoom = computed(() => this.width() >= ROOM_FOR_RULES);
+  private readonly hasRoom = computed(() => this.stage.canBeBeside() && this.width() >= ROOM_FOR_RULES);
   private cameFrom: CameFrom | null = null;
 
   /** The opened tabs that have the rules beside them. */

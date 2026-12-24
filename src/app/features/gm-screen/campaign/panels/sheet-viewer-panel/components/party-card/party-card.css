@@ -117,10 +117,27 @@ app-resource-tracker {
   font-style: italic;
 }
 
-/* The smallest phones have no room for three columns. */
+/* A narrow card has no room for what changed beside the name, so it goes under it. One height still. */
+@container (max-width: 219px) {
+  .card__head {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0;
+    height: 40px;
+  }
+
+  .card__name { max-width: 100%; }
+  .card__note { margin-left: 0; line-height: 18px; }
+}
+
+/* Such cards, and the smallest phones, have no room for three columns. */
 @container (max-width: 299px) {
   .card__grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     grid-template-rows: 36px repeat(2, 32px);
   }
+
+  /* HP beside Stress, and Armor beside Hope. */
+  .card__cell:nth-child(3) { order: 1; }
+  .card__cell:nth-child(6) { order: 2; }
 }

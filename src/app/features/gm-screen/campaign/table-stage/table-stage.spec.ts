@@ -3,6 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { EncounterRunResponse } from '../../../../shared/models/encounter-run-api.model';
+import { CampaignCountdowns } from '../campaign-countdowns.service';
 import { CampaignFights } from '../campaign-fights.service';
 import { GmNotes, NotesStatus } from '../gm-notes.service';
 import { EncounterBuilderPanel } from '../panels/encounter-builder-panel/encounter-builder-panel';
@@ -49,6 +50,7 @@ describe('TableStage', () => {
       imports: [TableStage],
       providers: [
         { provide: CampaignFights, useValue: { inProgress, hasFailedMarks } },
+        { provide: CampaignCountdowns, useValue: { failures: signal(new Map()) } },
         { provide: GmNotes, useValue: { status: notesStatus, tooLongBy } },
       ],
     });

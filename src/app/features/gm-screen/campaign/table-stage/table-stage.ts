@@ -3,18 +3,23 @@ import { ChangeDetectionStrategy, Component, PLATFORM_ID, computed, effect, inje
 
 import { isLookUpKey } from '../../components/rules-reference/is-look-up-key';
 import { RulesReference } from '../../components/rules-reference/rules-reference';
+import { CampaignCountdowns } from '../campaign-countdowns.service';
 import { CampaignFights } from '../campaign-fights.service';
 import { GmNotes } from '../gm-notes.service';
+import { GmScreenLayout } from '../gm-screen-layout.service';
 import { EncounterBuilderPanel } from '../panels/encounter-builder-panel/encounter-builder-panel';
 import { GmNotesPanel } from '../panels/gm-notes-panel/gm-notes-panel';
 import { RulesLookUp } from './rules-look-up';
-import { STAGE_TABS, StageTabId, StageTabMark, StageTabMarks } from './stage-tab.model';
+import { PHONE_TABS, STAGE_TABS, StageTabId, StageTabMark, StageTabMarks } from './stage-tab.model';
 import { StageTabs } from './stage-tabs/stage-tabs';
 import { createTabOrder } from './tab-order';
 
 /**
  * The large area of the GM screen, one tab at a time. A tab loads when it is first opened. After that it
  * stays on the page, out of sight, with everything typed in it and its place.
+ *
+ * On a phone the tabs are a bar at the bottom, with two more: the party and the countdowns, which the page
+ * shows in the place of the stage.
  *
  * The rules are a tab, and also open beside the other tabs, which make room for them. Nothing that the GM is
  * working on is covered or built anew for that. See `RulesLookUp`.
@@ -25,24 +30,38 @@ import { createTabOrder } from './tab-order';
   styleUrl: './table-stage.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [EncounterBuilderPanel, GmNotesPanel, RulesReference, StageTabs],
-  host: { '(document:keydown)': 'onKeydown($event)' },
+  host: {
+    '[class.is-phone]': 'isPhone()',
+    '[class.is-reading-rules]': "active() === 'rules'",
+    '(document:keydown)': 'onKeydown($event)',
+  },
 })
 export class TableStage {
   private readonly fights = inject(CampaignFights);
   private readonly notes = inject(GmNotes);
+  private readonly countdowns = inject(CampaignCountdowns);
+  protected readonly isPhone = inject(GmScreenLayout).isPhone;
 
   /** The rules were asked for. Comes before they are shown, for whatever covers them to make way. */
   readonly lookingUp = output<void>();
+  /** The GM is done with a change of order that began with {@link reorder}. */
+  readonly reorderFinished = output<void>();
 
-  protected readonly order = createTabOrder({ tabs: STAGE_TABS, name: 'gm-tabs', isBrowser: isPlatformBrowser(inject(PLATFORM_ID)) });
+  private readonly isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
+  private readonly wideOrder = createTabOrder({ tabs: STAGE_TABS, name: 'gm-tabs', isBrowser: this.isBrowser });
+  private readonly phoneOrder = createTabOrder({ tabs: PHONE_TABS, name: 'gm-tabs-phone', isBrowser: this.isBrowser });
+  protected readonly order = computed(() => (this.isPhone() ? this.phoneOrder : this.wideOrder));
 
-  readonly active = signal<StageTabId>(this.order.opensOn());
+  readonly active = signal<StageTabId>(this.order().opensOn());
+  /** The last tab that larger screens have too. They show it when a phone's own tab is left behind. */
+  private lastWideTab = this.wideOrder.opensOn();
   /** What the GM has to know about a tab that may be out of sight. */
   protected readonly marks = computed<StageTabMarks>(() => {
     const count = this.fights.inProgress().length;
     const isNotesProblem = ['failed', 'changed'].includes(this.notes.status()) || this.notes.tooLongBy() > 0;
     return {
       notes: markOf('', isNotesProblem),
+      countdowns: markOf('', this.countdowns.failures().size > 0),
       fight: markOf(count > 0 ? `${count} in progress` : '', this.fights.hasFailedMarks()),
     };
   });
@@ -52,16 +71,35 @@ export class TableStage {
     computation: (active, previous) => new Set([...(previous?.value ?? []), active]),
   });
 
+  private readonly tabRow = viewChild(StageTabs);
   private readonly rulesTab = viewChild<RulesReference>('rulesTab');
   private readonly rulesBeside = viewChildren<RulesReference>('rulesBeside');
-  protected readonly rules = new RulesLookUp({ active: this.active, opened: this.opened, rulesTab: this.rulesTab, rulesBeside: this.rulesBeside });
+  readonly isReordering = computed(() => this.tabRow()?.isReordering() ?? false);
+  protected readonly rules = new RulesLookUp({
+    active: this.active,
+    opened: this.opened,
+    canBeBeside: computed(() => !this.isPhone()),
+    rulesTab: this.rulesTab,
+    rulesBeside: this.rulesBeside,
+  });
 
   constructor() {
     // The page opens again on the tab the GM was on last.
     effect(() => {
       const tab = this.active();
-      untracked(() => this.order.use(tab));
+      untracked(() => {
+        this.order().use(tab);
+        if (isWideTab(tab)) this.lastWideTab = tab;
+      });
     });
+    // The party and the countdowns are no tabs on a larger screen.
+    effect(() => {
+      if (!this.isPhone() && !isWideTab(this.active())) this.active.set(this.lastWideTab);
+    });
+  }
+
+  reorder(): void {
+    this.tabRow()?.startReordering();
   }
 
   lookUp(): void {
@@ -79,6 +117,10 @@ export class TableStage {
     event.preventDefault();
     this.lookUp();
   }
+}
+
+function isWideTab(id: StageTabId): boolean {
+  return STAGE_TABS.some(tab => tab.id === id);
 }
 
 function markOf(state: string, isProblem: boolean): StageTabMark | undefined {

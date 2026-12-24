@@ -41,7 +41,3 @@
 @media (prefers-reduced-motion: reduce) {
   .live-status__icon.is-checking { animation: none; opacity: .5; }
 }
-
-@media (max-width: 600px) {
-  :host { flex: 1 0 100%; flex-direction: row; gap: 1rem; align-items: center; }
-}

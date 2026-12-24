@@ -8,6 +8,9 @@
     (tick)="change(countdown.id, -1)"
     (opened)="open({ kind: 'details', id: countdown.id, inList: false }, $event)"
   />
+  @if (isList()) {
+    <p class="countdowns__about">{{ about(countdown) }}</p>
+  }
 }
 
 @if (hidden().length; as count) {
@@ -26,7 +29,7 @@
   <span class="countdowns__loading">Loading countdowns&hellip;</span>
 }
 <button #add type="button" class="countdowns__add" aria-haspopup="dialog" aria-label="Add countdown" (click)="open({ kind: 'new' }, add)">
-  {{ tracker.countdowns().length || isFirstLoad() ? '+ Add' : 'Add countdown' }}
+  {{ !isList() && (tracker.countdowns().length || isFirstLoad()) ? '+ Add' : 'Add countdown' }}
 </button>
 
 @if (problem(); as message) {

@@ -98,3 +98,38 @@
   :host { flex-wrap: wrap; }
   .countdowns__problem { position: static; flex: 0 1 auto; order: 1; }
 }
+
+/* The list of a phone: a card for each, its name and button above what it is about. */
+:host(.is-list) {
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  gap: 0;
+  margin: 0;
+  padding: 12px var(--table-pad);
+  overflow-y: auto;
+}
+
+:host(.is-list) .countdowns__chip {
+  --chip-name-max: none;
+  flex: none;
+  max-width: none;
+  height: 56px;
+  border-radius: 6px 6px 0 0;
+}
+
+.countdowns__about {
+  margin: 0 0 12px;
+  padding: 6px .65rem 8px;
+  border: 1px solid var(--gm-border);
+  border-top: none;
+  border-radius: 0 0 6px 6px;
+  color: var(--gm-muted);
+  font-size: var(--text-sm);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+:host(.is-list) .countdowns__add { align-self: center; flex: none; padding: 0 1rem; }
+
+:host(.is-list) .countdowns__problem { position: static; margin-bottom: 12px; order: -1; }

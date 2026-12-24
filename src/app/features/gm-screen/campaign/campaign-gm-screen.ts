@@ -7,6 +7,8 @@ import { AuthService } from '../../../core/services/auth.service';
 import { CampaignResponse } from '../../../shared/models/campaign-api.model';
 import { GmScreenContext } from './gm-screen-context.service';
 import { GmNotes } from './gm-notes.service';
+import { GmScreenLayout } from './gm-screen-layout.service';
+import { LiveStatus } from './live-status/live-status';
 import { CampaignCountdowns } from './campaign-countdowns.service';
 import { CampaignFights } from './campaign-fights.service';
 import { CampaignLive, GM_SCREEN_EXPAND } from './campaign-live.service';
@@ -27,14 +29,15 @@ const NOTES_WARNING = 'Your last notes are not saved yet, and this device could 
 
 /**
  * The GM's screen for running a session: Fear and countdowns above, the party beside, and one tab at a
- * time in the middle. On a desktop nothing but that tab and the party scrolls.
+ * time in the middle. A tablet held upright has the party above, and a phone shows one thing at a time
+ * with the tabs at the bottom. Nothing but the panes themselves scrolls.
  */
 @Component({
   selector: 'app-campaign-gm-screen',
   templateUrl: './campaign-gm-screen.html',
   styleUrl: './campaign-gm-screen.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ConfirmDialog, PartyCharacter, PinnedRulesPanel, SheetViewerPanel, TableStage, TableTop],
+  imports: [ConfirmDialog, LiveStatus, PartyCharacter, PinnedRulesPanel, SheetViewerPanel, TableStage, TableTop],
   host: { '(window:beforeunload)': 'onBeforeUnload($event)' },
   // Component-scoped so each campaign page gets its own context; the public
   // /gm-screen page never provides these tokens at all.
@@ -49,6 +52,10 @@ export class CampaignGmScreen implements OnInit, HoldsChanges {
   private readonly fights = inject(Fights);
   private readonly live = inject(CampaignLive);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly screen = inject(GmScreenLayout);
+
+  protected readonly layout = this.screen.layout;
+  protected readonly isPhone = this.screen.isPhone;
 
   /** From the address. Not a number when it is not a usable id. One screen shows one campaign: see {@link PageReuseStrategy}. */
   readonly id = input.required({ transform: numberAttribute });

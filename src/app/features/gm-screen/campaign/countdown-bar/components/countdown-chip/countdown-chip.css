@@ -62,3 +62,9 @@
 
 .chip__tick:hover:not([aria-disabled='true']) { background: rgba(212, 160, 86, .12); }
 .chip__tick[aria-disabled='true'] { color: var(--color-parchment-a50); cursor: default; }
+
+/* In the list of a phone there is room to read it from the table. */
+:host-context(app-countdown-bar.is-list) .chip__name { font-size: 1rem; }
+:host-context(app-countdown-bar.is-list) .chip__value { font-size: 1.75rem; }
+:host-context(app-countdown-bar.is-list):host(.is-now) .chip__value { font-size: 1.25rem; }
+:host-context(app-countdown-bar.is-list) .chip__tick { flex-basis: 64px; }

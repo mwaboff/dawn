@@ -134,12 +134,12 @@
   --font-display: 'Cinzel', serif;
   --font-body: 'Lora', serif;
 
-  /* Height of the fixed navbar. `app.css` pads the page by it and anything `position: sticky`
+  /* Height of the fixed navbar, which takes it from here. `app.css` pads the page by it and anything `position: sticky`
      must offset by it too, or it scrolls underneath. A sticky rail inside a page should pin at
      `calc(var(--nav-height) + var(--shell-pad-top))` -- where the page's own content starts -- not
      at a literal. Five rails had baked in `6rem`/`96px`, which was that sum under the old padding
      and silently became wrong the moment the padding changed. */
-  --nav-height: 4.5rem;
+  --nav-height: 4.875rem;
 
   /* Page frame. `--shell-max` and `--shell-pad-inline` are deliberately identical to the values on
      `.nav-container` and `.footer-container`. A board-measure page therefore starts at exactly the
@@ -461,7 +461,7 @@
    in one block is what makes `calc(var(--nav-height) + var(--shell-pad-top))` correct on a phone. */
 @media (max-width: 768px) {
   :root {
-    --nav-height: 4rem;
+    --nav-height: 4.1875rem;
     --shell-pad-inline: 1.25rem;
     --shell-pad-top: 2rem;
     --shell-pad-bottom: 3rem;
@@ -601,7 +601,7 @@ h1, h2, h3, h4, h5, h6 {
 
 .resource-row { display: flex; align-items: center; gap: var(--row-gap); margin-bottom: var(--row-gap); }
 .resource-row__label { font-size: var(--text-xs); text-transform: uppercase; letter-spacing: .1em; color: var(--color-accent-a75); min-width: 3rem; }
-.resource-row__boxes { display: flex; gap: 4px; flex-wrap: wrap; }
+.resource-row__boxes { display: flex; gap: var(--mark-line-gap, 4px) var(--mark-gap, 4px); flex-wrap: wrap; }
 .resource-row__count { font-family: var(--font-body); font-size: var(--text-sm); color: var(--color-parchment-a65); }
 
 /* An empty outline has to stand out from the page by 3:1, or an unmarked box can't be seen. */
@@ -629,7 +629,7 @@ h1, h2, h3, h4, h5, h6 {
 .resource-box--companion.resource-box--hope:hover::before { border-color: var(--color-card-companion); background: color-mix(in srgb, var(--color-card-companion) 12%, transparent); }
 .resource-box--companion.resource-box--hope.resource-box--marked::before { background: var(--color-card-companion); border-color: var(--color-card-companion); }
 
-.resource-box--sm { width: 22px; height: 22px; }
+.resource-box--sm { width: var(--mark-size, 22px); height: var(--mark-size, 22px); }
 .resource-box--round { border-radius: 50%; }
 
 /* Fear tokens, struck like coins. Pointing at one shows what a click would add or take away. */

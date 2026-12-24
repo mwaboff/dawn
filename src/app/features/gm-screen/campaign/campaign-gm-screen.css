@@ -50,24 +50,87 @@
   }
 }
 
-/* One column that scrolls as a page, with the party first. */
-@media (max-width: 1099px) {
-  .table {
-    display: flex;
-    flex-direction: column;
-    height: auto;
-  }
+/* A tablet on its side: as on a desktop, with less room for the party. */
+.table.is-sideways {
+  --table-pad: 16px;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  column-gap: 16px;
+}
 
-  .table__party {
-    order: 1;
-    padding: 0 var(--table-pad);
-    overflow-y: visible;
-  }
+/* A tablet upright: the party across the top, and the stage in what is left below it. */
+.table.is-upright {
+  --table-pad: 16px;
+  display: flex;
+  flex-direction: column;
+}
 
-  .table__stage {
-    order: 2;
-    padding: .75rem var(--table-pad) 0;
+.is-upright .table__party {
+  flex: none;
+  max-height: 45%;
+  padding: 0 var(--table-pad);
+}
+
+.is-upright .table__stage {
+  order: 1;
+  flex: 1;
+  padding: .5rem var(--table-pad) 0;
+}
+
+/* A phone: the name and Fear stay, one thing at a time below them, and the tabs at the bottom. */
+.table.is-phone {
+  --table-pad: 12px;
+  grid-template:
+    'name' 48px
+    'fear' 56px
+    'content' minmax(0, 1fr)
+    'tabs' auto
+    / minmax(0, 1fr);
+  column-gap: 0;
+}
+
+/* Held sideways it has little height, so the name and Fear share a row. */
+@media (orientation: landscape) {
+  .table.is-phone {
+    grid-template:
+      'name fear' 56px
+      'content content' minmax(0, 1fr)
+      'tabs tabs' auto
+      / minmax(0, 1fr) auto;
   }
+}
+
+/* Its tabs and panels take their places in the grid above. */
+.is-phone app-table-stage { display: contents; }
+
+.is-phone .table__party {
+  z-index: 1;
+  grid-area: content;
+  padding: 0 var(--table-pad) .75rem;
+}
+
+.table__party.is-closed { opacity: 0; }
+
+.is-upright .table__party-head,
+.is-phone .table__party-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: .25rem;
+  border-bottom: 1px solid var(--gm-border);
+}
+
+.is-upright .table__party-title,
+.is-phone .table__party-title {
+  margin: 0;
+  border: none;
+}
+
+.table__party-head app-live-status {
+  flex: none;
+  flex-direction: row;
+  align-items: center;
+  gap: 1rem;
 }
 
 .loading {

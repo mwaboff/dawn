@@ -4,6 +4,7 @@ import { ResourceTracker } from '../../../../../shared/components/resource-track
 import { SaveProblem } from '../../../../../shared/components/save-problem/save-problem';
 import { focusAfterRender } from '../../../../../shared/utils/focus.utils';
 import { GmScreenContext } from '../../gm-screen-context.service';
+import { GmScreenLayout } from '../../gm-screen-layout.service';
 
 /** Daggerheart caps the Fear pool at 12; the backend rejects anything outside 0-12. */
 const FEAR_MAX = 12;
@@ -15,10 +16,12 @@ const FEAR_MAX = 12;
   styleUrl: './fear-counter-panel.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [ResourceTracker, SaveProblem],
+  host: { '[class.is-phone]': 'isPhone()' },
 })
 export class FearCounterPanel {
   private readonly context = inject(GmScreenContext);
   private readonly injector = inject(Injector);
+  protected readonly isPhone = inject(GmScreenLayout).isPhone;
 
   private readonly more = viewChild<ElementRef<HTMLButtonElement>>('more');
 

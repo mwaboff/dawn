@@ -101,44 +101,91 @@
   .tabs__reorder { min-width: 2.75rem; }
 }
 
-/* Wider than a phone, their words stay on one line, which keeps them inside the row. */
-@media (min-width: 600px) {
-  .tabs__finish .btn { white-space: nowrap; }
+/* Their words stay on one line, which keeps them inside the row. */
+:host(:not(.is-bar)) .tabs__finish .btn { white-space: nowrap; }
+
+/* The bar at the bottom of a phone: every tab as wide as its share, and high enough for a thumb. */
+:host(.is-bar) .tabs {
+  flex-wrap: wrap;
+  height: auto;
+  min-height: 58px;
+  gap: 0;
+  border-top: 1px solid var(--color-accent-a30);
+  border-bottom: none;
+  background: var(--color-bg-darker);
 }
 
-/* A phone: the two buttons go under the name, so that the row fits and keeps its height. */
-@media (max-width: 599px) {
-  .tabs__list { gap: .25rem; }
+:host(.is-bar) .tabs__list { flex: 1 1 100%; }
 
-  /* Room for both marks on two lines. */
-  .tabs__item { font-size: .875rem; }
-  .tabs__tab { padding: 0 .5rem; }
-  .tabs__mark { font-size: .8125rem; }
-
-  .tabs__item.is-movable {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    align-content: center;
-    width: 4.5rem;
-    padding: 0;
-  }
-
-  .tabs__name {
-    grid-area: 1 / 1 / 2 / -1;
-    justify-content: center;
-    font-size: .8125rem;
-  }
-
-  .is-movable .tabs__move {
-    min-width: 0;
-    height: 1.625rem;
-  }
-
-  .tabs__finish .btn {
-    padding: .25rem .5rem;
-    line-height: 1.15;
-  }
+:host(.is-bar) .tabs__item {
+  flex: 1 1 auto;
+  min-height: 58px;
+  margin: 0;
+  border: none;
+  border-top: 3px solid transparent;
+  font-family: var(--font-body);
+  font-size: .875rem;
+  font-weight: 400;
 }
+
+:host(.is-bar) .tabs__item:has([aria-selected='true']) { border-top-color: var(--color-accent); }
+
+:host(.is-bar) .tabs__tab {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 0 .25rem;
+  font: inherit;
+}
+
+:host(.is-bar) .tabs__tab[aria-selected='true'] { font-weight: 600; }
+
+/* Under the name, so the comma that joins them for a screen reader is not drawn. */
+:host(.is-bar) .tabs__comma {
+  position: absolute;
+  clip-path: inset(50%);
+}
+
+:host(.is-bar) .tabs__mark { font-size: .75rem; line-height: 1.2; }
+
+/* Held sideways, a phone has little height to spare. */
+@media (orientation: landscape) {
+  :host(.is-bar) .tabs,
+  :host(.is-bar) .tabs__item { min-height: 48px; }
+}
+
+/* While reordering, each name has its two arrows under it, high enough for a finger. */
+:host(.is-bar) .tabs:has(.is-movable) { padding: 8px 6px; }
+:host(.is-bar) .tabs__list:has(.is-movable) { gap: 4px; }
+
+:host(.is-bar) .tabs__item.is-movable {
+  display: grid;
+  flex: 1 1 0;
+  grid-template-columns: 1fr 1fr;
+  align-content: center;
+  gap: 4px 2px;
+  padding: 0;
+}
+
+:host(.is-bar) .tabs__name {
+  grid-area: 1 / 1 / 2 / -1;
+  justify-content: center;
+  min-height: 24px;
+  padding: 0;
+  font-size: .8125rem;
+}
+
+:host(.is-bar) .tabs__move { min-width: 0; height: 44px; }
+
+:host(.is-bar) .tabs__finish {
+  flex: 1 1 100%;
+  justify-content: flex-end;
+  margin: 8px 0 0;
+}
+
+:host(.is-bar) .tabs__finish .btn { min-height: 44px; }
 
 .tabs__item.cdk-drag-preview {
   border-radius: 6px 6px 0 0;
