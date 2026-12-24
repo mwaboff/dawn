@@ -13,7 +13,7 @@ export interface StageTabMark {
 
 export type StageTabMarks = Partial<Record<StageTabId, StageTabMark>>;
 
-/** The tabs of the GM screen, in order. Fight comes last, because most sessions have none. */
+/** The tabs of the GM screen, in the order they have until the GM moves them. Fight is last: most sessions have none. */
 export const STAGE_TABS: readonly StageTab[] = [
   { id: 'notes', label: 'Notes' },
   { id: 'rules', label: 'Rules' },

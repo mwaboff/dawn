@@ -223,6 +223,17 @@ describe('RulesReference', () => {
       expect(escape().defaultPrevented).toBe(false);
     });
 
+    it('does nothing with a key that something else has used', () => {
+      const escaped = vi.fn();
+      fixture.componentInstance.escaped.subscribe(escaped);
+      const event = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+      event.preventDefault();
+      search().dispatchEvent(event);
+
+      expect(escaped).not.toHaveBeenCalled();
+      expect(search().value).toBe('hidden');
+    });
+
     it('keeps the search if the host uses the key', () => {
       fixture.componentInstance.escaped.subscribe(event => event.preventDefault());
       escape();
