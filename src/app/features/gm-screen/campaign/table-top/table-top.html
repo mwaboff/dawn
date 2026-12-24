@@ -1,6 +1,6 @@
 @if (campaign(); as campaign) {
   <header class="top__row" [class.has-news]="hasNews()" [class.has-stopped]="stopped()" [attr.inert]="isCovered() ? '' : null">
-    <a class="top__back" [routerLink]="['/campaign', campaign.id]" aria-label="Back to campaign"><span aria-hidden="true">&lsaquo;</span> <span class="top__back-word">Campaign</span></a>
+    <a class="top__back" [routerLink]="['/campaign', campaign.id]" aria-label="Back to campaign"><span aria-hidden="true">&lsaquo;</span>&ngsp;<span class="top__back-word">Campaign</span></a>
     <h1 class="top__name" [title]="campaign.name">{{ campaign.name }}</h1>
 
     <div class="top__messages">
