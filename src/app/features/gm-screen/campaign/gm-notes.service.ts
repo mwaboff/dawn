@@ -236,8 +236,8 @@ export class GmNotes implements ChangeKeeper, OnDestroy {
 
   private onChangedElsewhere(): void {
     this.status.set('changed');
-    // A newer save that still waits would be refused as well.
-    this.context.saves.giveUp(NOTES);
+    // A newer save that still waits would be refused as well. The page that took over finds that out itself.
+    if (!this.isHandedOver()) this.context.saves.giveUp(NOTES);
     this.context.saves.add(this.campaignService.getCampaign(this.campaignId)).subscribe({
       next: campaign => {
         this.context.patchCampaign(campaign);

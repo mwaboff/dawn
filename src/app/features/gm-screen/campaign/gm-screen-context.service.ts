@@ -23,6 +23,7 @@ const FEAR = 'fear';
 export class GmScreenContext implements ChangeKeeper, FightFear, OnDestroy {
   private readonly campaignService = inject(CampaignService);
   private readonly authService = inject(AuthService);
+  private readonly unsavedChanges = inject(UnsavedChanges);
 
   private userId?: number;
   /** For the queues of this page: nothing goes out under another login than the one it was opened with. */
@@ -36,6 +37,8 @@ export class GmScreenContext implements ChangeKeeper, FightFear, OnDestroy {
   /** `isDropped` of every change to Fear that isn't saved, oldest first. */
   private unsavedFear: WritableSignal<boolean>[] = [];
   private isLeft = false;
+  /** The page that shows this campaign now, once it has taken over from this one. */
+  private nextPage: GmScreenContext | null = null;
 
   /**
    * Everything saved on the campaign itself: Fear and the notes. Load the campaign again through this
@@ -43,17 +46,21 @@ export class GmScreenContext implements ChangeKeeper, FightFear, OnDestroy {
    *
    * There is nothing to recover after a missing answer: the change stays on screen as unsaved, and
    * saving it a second time does no harm.
+   *
+   * It is another one after {@link setCampaign} if the page before is still saving Fear.
    */
-  readonly saves = new SaveQueue(() => EMPTY, this.isSameUser);
+  saves = new SaveQueue(() => EMPTY, this.isSameUser);
 
   constructor() {
-    inject(UnsavedChanges).watch(this);
+    this.unsavedChanges.watch(this);
   }
 
   ngOnDestroy(): void {
     this.isLeft = true;
-    if (this.fearFailed()) this.dropUnsavedFear();
+    if (this.fearFailed()) this.markUnsavedFear(true);
   }
+
+  readonly about = () => `Fear ${this.campaignId()}`;
 
   /** Called by the page shell once the campaign loads. */
   setCampaign(campaign: CampaignResponse): void {
@@ -61,6 +68,7 @@ export class GmScreenContext implements ChangeKeeper, FightFear, OnDestroy {
     this.campaign.set(campaign);
     this.campaignId.set(campaign.id);
     this.fear.set(campaign.fear);
+    this.takeOver();
   }
 
   /**
@@ -98,21 +106,8 @@ export class GmScreenContext implements ChangeKeeper, FightFear, OnDestroy {
     this.fearFailed.set(false);
     // Not tied to the page: a save that is waiting when the GM leaves still has to finish.
     this.saves.addLatest(FEAR, this.campaignService.updateFear(id, fear)).subscribe({
-      next: campaign => {
-        // Each save sends all of the Fear, so those before it are saved too.
-        this.unsavedFear = this.unsavedFear.slice(this.unsavedFear.indexOf(isDropped) + 1);
-        this.fearSaving.set(this.isFearUnsaved());
-        this.fearFailed.set(false);
-        this.patchCampaign(campaign);
-      },
-      error: () => {
-        // A newer change has its own answer coming.
-        if (this.fear() !== fear) return;
-        this.fearSaving.set(false);
-        this.fearFailed.set(true);
-        // Nobody can try it again.
-        if (this.isLeft) this.dropUnsavedFear();
-      },
+      next: campaign => this.onFearSaved(isDropped, campaign),
+      error: () => this.onFearFailed(fear),
     });
     return { isDropped };
   }
@@ -155,8 +150,54 @@ export class GmScreenContext implements ChangeKeeper, FightFear, OnDestroy {
     });
   }
 
+  /**
+   * A GM who comes straight back finds a new page, while the one before may still be saving Fear, or could
+   * not. This page then goes on with the same value and queue, and gets the answers the other one waits for.
+   */
+  private takeOver(): void {
+    const before = this.unsavedChanges.takeOver<GmScreenContext>(this);
+    if (!before) return;
+
+    before.nextPage = this;
+    this.saves = before.saves;
+    this.unsavedFear = before.unsavedFear;
+    this.markUnsavedFear(false);
+    this.fear.set(before.fear());
+    this.fearSaving.set(before.fearSaving());
+    this.fearFailed.set(before.fearFailed());
+  }
+
+  private onFearSaved(isDropped: WritableSignal<boolean>, campaign: CampaignResponse): void {
+    if (this.nextPage) {
+      this.nextPage.onFearSaved(isDropped, campaign);
+      return;
+    }
+    // Each save sends all of the Fear, so those before it are saved too.
+    this.unsavedFear = this.unsavedFear.slice(this.unsavedFear.indexOf(isDropped) + 1);
+    this.fearSaving.set(this.isFearUnsaved());
+    this.fearFailed.set(false);
+    this.patchCampaign(campaign);
+  }
+
+  private onFearFailed(fear: number): void {
+    if (this.nextPage) {
+      this.nextPage.onFearFailed(fear);
+      return;
+    }
+    // A newer change has its own answer coming.
+    if (this.fear() !== fear) return;
+    this.fearSaving.set(false);
+    this.fearFailed.set(true);
+    // Only a page that takes over can try it again.
+    if (this.isLeft) this.markUnsavedFear(true);
+  }
+
   private dropUnsavedFear(): void {
-    this.unsavedFear.forEach(isDropped => isDropped.set(true));
+    this.markUnsavedFear(true);
     this.unsavedFear = [];
+  }
+
+  private markUnsavedFear(isDropped: boolean): void {
+    this.unsavedFear.forEach(change => change.set(isDropped));
   }
 }
