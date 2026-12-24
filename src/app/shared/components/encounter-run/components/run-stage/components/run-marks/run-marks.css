@@ -2,6 +2,8 @@
 :host { display: contents; }
 
 .block__numbers { --row-gap: 0; }
+/* The name beside its buttons, to spare a line above the rolls. */
+.block__tokens { display: flex; align-items: center; gap: 10px; }
 /* Leaves room for the Difficulty beside it. */
 .block__minions { max-width: calc(100% - 80px); }
 .block__hp,

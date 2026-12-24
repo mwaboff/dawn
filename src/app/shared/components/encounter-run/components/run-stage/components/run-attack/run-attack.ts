@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, computed, inject, input, viewChild } from '@angular/core';
 
 import { DiceRollerService } from '../../../../../../../core/services/dice-roller.service';
 import { AdvantageState, RollResult } from '../../../../../../models/dice-roller.model';
@@ -6,6 +6,7 @@ import { DamageRoll, attackRoll, damageRolls } from '../../../../../../utils/adv
 import { spelledOutDamage } from '../../../../../../utils/adversary-damage.utils';
 import { signed } from '../../../../../../utils/signed.utils';
 import { titleCase } from '../../../../../../utils/text.utils';
+import { AttackRoll } from '../../../../fight-state';
 import { RosterEntry } from '../../../../roster';
 import { ShownFight } from '../../../../shown-fight';
 
@@ -18,6 +19,7 @@ import { ShownFight } from '../../../../shown-fight';
 })
 export class RunAttack {
   private readonly dice = inject(DiceRollerService);
+  private readonly result = viewChild.required<ElementRef<HTMLElement>>('result');
 
   readonly fight = input.required<ShownFight>();
   readonly entry = input.required<RosterEntry>();
@@ -47,17 +49,24 @@ export class RunAttack {
   onAttack(advantage?: AdvantageState): void {
     const result = this.dice.roll(attackRoll(this.entry().name, this.modifier() ?? 0, advantage));
     const isCritical = result.total - result.modifierTotal === 20;
-    this.fight().keepAttackRoll(this.entry(), { total: isCritical ? `${result.total}, critical hit` : `${result.total} to hit`, text: diceOf(result), isCritical });
+    this.show({ total: isCritical ? `${result.total}, critical hit` : `${result.total} to hit`, text: diceOf(result), isCritical });
   }
 
   onDamage({ request, notation, isHalved }: DamageRoll): void {
     const result = this.dice.roll(request);
     const total = isHalved ? Math.ceil(result.total / 2) : result.total;
-    this.fight().keepAttackRoll(this.entry(), {
+    this.show({
       total: `${total} damage${this.hasExtraDamage() ? ', plus 1d4 or 2' : ''}`,
       text: `${notation}: ${diceOf(result)}${isHalved ? `, half of ${result.total}` : ''}`,
       isCritical: this.isCritical(),
     });
+  }
+
+  private show(roll: AttackRoll): void {
+    this.fight().keepAttackRoll(this.entry(), roll);
+    // The button may have been scrolled into view from above, with the result still out of it.
+    // Scrolls only then, and only as far as needed.
+    this.result().nativeElement.scrollIntoView?.({ block: 'nearest' });
   }
 }
 

@@ -1,22 +1,21 @@
-:host { display: block; margin-top: 12px; padding-bottom: 10px; }
+:host { display: block; margin-top: 8px; padding-bottom: 10px; }
 
 .attack__line { margin: 0; }
 .attack__change { color: var(--color-parchment-a70); }
 .attack__extra { margin: 2px 0 0; font-size: .875rem; color: var(--color-elite); }
 
-.attack__rolls { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.attack__rolls { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 2px; }
 .attack__group { display: inline-flex; flex-wrap: wrap; }
 .attack__group > .run-button { border-radius: 0; }
 .attack__group > :first-child { border-start-start-radius: 4px; border-end-start-radius: 4px; }
 .attack__group > :last-child { border-start-end-radius: 4px; border-end-end-radius: 4px; }
 .attack__group > :not(:first-child) { margin-left: -1px; }
 
-/* The result has its two lines beside or below the button from the start. */
-.attack__damage { display: flex; flex: 1 1 360px; flex-wrap: wrap; gap: 4px 12px; min-width: 0; }
-.attack__result { flex: 1 1 190px; min-width: 0; height: 36px; font-size: .8125rem; line-height: 16px; color: var(--color-parchment-a85); }
-.attack__result b { display: block; font-size: 1rem; line-height: 19px; font-variant-numeric: lining-nums; color: var(--color-parchment); }
+/* The result has its two lines from the start. The margin is for scrolling to it: clear of the bar on top. */
+.attack__result { display: block; height: 33px; margin-top: 2px; scroll-margin-top: calc(var(--stage-top, 0px) + 4px); font-size: .8125rem; line-height: 15px; color: var(--color-parchment-a85); }
+.attack__result b { display: block; font-size: 1rem; line-height: 18px; font-variant-numeric: lining-nums; color: var(--color-parchment); }
+.attack__result.is-critical b { color: var(--color-accent-bright); }
 .attack__dice { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-@media (max-width: 1099px), (pointer: coarse) { .attack__result { padding-block: 4px; box-sizing: content-box; } }
 /* All three beside each other on a phone, and in the narrow stat block of a tablet on its side. */
 @container run-view (max-width: 500px) or ((min-width: 720px) and (max-width: 760px)) { .run-button { padding-inline: 7px; font-size: .8125rem; } }

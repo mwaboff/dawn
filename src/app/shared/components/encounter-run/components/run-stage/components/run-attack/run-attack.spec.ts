@@ -57,6 +57,33 @@ describe('RunAttack', () => {
     expect(TestBed.inject(DiceRollerService).history().map(({ total }) => total)).toEqual([6, 19, 13]);
   });
 
+  it('shows the result above the buttons, and brings it into view after each of them', () => {
+    show();
+    const output = page().querySelector('output')!;
+    const scroll = vi.fn();
+    output.scrollIntoView = scroll;
+    expect(buttons().every(button => output.compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true);
+
+    roll(0, 11);
+    roll(1, 4, 17);
+    roll(2, 4, 17);
+    roll(3, 4, 5);
+
+    expect(scroll.mock.calls).toEqual(Array(4).fill([{ block: 'nearest' }]));
+  });
+
+  it('marks a critical hit, up to the next attack roll', () => {
+    show();
+    const isMarked = () => page().querySelector('output')!.classList.contains('is-critical');
+
+    roll(0, 20);
+    expect(isMarked()).toBe(true);
+    roll(3, 4, 5);
+    expect(isMarked()).toBe(true);
+    roll(0, 18);
+    expect(isMarked()).toBe(false);
+  });
+
   it('rolls the damage', () => {
     show();
     roll(3, 4, 5);
