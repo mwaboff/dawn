@@ -94,32 +94,20 @@ export class ItemBuilder implements OnInit {
     this.loadCampaigns();
     this.returnTo.set(readReturnTo(this.route.snapshot.queryParamMap.get('returnTo')));
 
-    // Reads the params as a stream, not a snapshot: Duplicate navigates from one item's edit URL
-    // to another's, and Angular reuses this component across that, so a snapshot read would leave
-    // the form showing the item that was just forked.
-    this.route.paramMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(params => {
-      const idParam = params.get('id');
-      if (idParam === null) return;
+    const params = this.route.snapshot.paramMap;
+    const idParam = params.get('id');
+    if (idParam === null) return;
 
-      const kind = params.get('type');
-      if (!isItemKind(kind)) {
-        this.loadError.set(true);
-        return;
-      }
+    const kind = params.get('type');
+    if (!isItemKind(kind)) {
+      this.loadError.set(true);
+      return;
+    }
 
-      const id = Number(idParam);
-      // The create flow rewrites the URL to the new item's edit path once the POST lands. That
-      // arrives here as a param change for a record whose response we already hold, so skip the
-      // refetch rather than clobbering the freshly-saved form.
-      if (this.itemId() === id && this.lockedKind() === kind) return;
-
-      this.saveError.set(null);
-      this.duplicateError.set(false);
-      this.loadError.set(false);
-      this.itemId.set(id);
-      this.lockedKind.set(kind);
-      this.loadItem(kind, id);
-    });
+    const id = Number(idParam);
+    this.itemId.set(id);
+    this.lockedKind.set(kind);
+    this.loadItem(kind, id);
   }
 
   onSubmitted(value: ItemFormValue): void {
