@@ -126,6 +126,41 @@ describe('ShownFight', () => {
     });
   });
 
+  describe('removing', () => {
+    const [one, two, three] = [1, 2, 3].map(id => buildRunAdversary({ id, displayOrder: id }));
+    const leaves = () => http.expectOne(({ method }) => method === 'DELETE');
+
+    it.each<{ which: string; others: Partial<EncounterRunAdversaryResponse>[]; leaving: number }>([
+      { which: 'the last of them, never the first', others: [{}, {}], leaving: 3 },
+      { which: 'one without marks before a marked one', others: [{}, { stressMarked: 1 }], leaving: 2 },
+      { which: 'a standing one before a defeated one', others: [{ tokens: 1 }, { isDefeated: true }], leaving: 2 },
+      { which: 'a defeated one rather than the first', others: [{ isDefeated: true }, { isDefeated: true }], leaving: 3 },
+    ])('takes of Minions $which', ({ others, leaving }) => {
+      const [first, ...rest] = buildMinions(1, 2, 3);
+      load([first, ...rest.map((minion, index) => ({ ...minion, ...others[index] }))]);
+
+      shown.removeOne(entry(1));
+
+      const request = leaves();
+      expect(request.request.url).toBe(`${runUrl}/adversaries/${leaving}`);
+      request.flush(buildRun({ adversaries: [first] }));
+    });
+
+    it.each([
+      { open: 2, after: 3 },
+      { open: 3, after: 2 },
+    ])('goes on from $open to $after once the open one is gone', ({ open, after }) => {
+      load([one, two, three]);
+      shown.open(open);
+
+      shown.removeOne(entry(open));
+      expect(shown.openId()).toBe(open);
+      leaves().flush(buildRun({ adversaries: [one, two, three].filter(({ id }) => id !== open) }));
+
+      expect(shown.openId()).toBe(after);
+    });
+  });
+
   describe('marking HP', () => {
     it.each([
       { name: 'defeats with the last circle', marked: 2, defeated: false, to: 3, sent: [{ hitPointsMarked: 3 }, { isDefeated: true }] },
