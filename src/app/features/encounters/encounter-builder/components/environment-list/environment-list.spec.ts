@@ -95,7 +95,7 @@ describe('EnvironmentList', () => {
 
     await click('.row__name');
 
-    expect(text('app-run-environment-detail')).toContain('Rising WaterReaction');
+    expect(text('app-environment-details')).toContain('Rising WaterReaction');
   });
 
   it('hands over the whole card when one is chosen, and nothing when it is taken out', async () => {

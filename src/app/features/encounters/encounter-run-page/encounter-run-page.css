@@ -1,9 +1,5 @@
 :host {
   display: block;
-  /* This page scrolls under the fixed navbar, so the run view's sticky header has to clear it or
-     its controls hide behind the navbar mid-fight. The component defaults to 0, which is right in
-     its other host, a GM screen panel that is its own scroll container. */
-  --run-view-sticky-top: var(--nav-height);
 }
 
 /* An ember line across the top of the page -- the one cue that distinguishes "you're in a live
@@ -23,7 +19,17 @@
   z-index: 2;
 }
 
+.run-page {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  padding: .75rem 20px;
+}
+
+.run-page-fight { flex: 1; min-height: 0; }
+
 .run-page-back {
+  align-self: flex-start;
   display: inline-block;
   margin-bottom: .35rem;
   font-family: var(--font-display);

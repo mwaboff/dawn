@@ -4,16 +4,13 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
 import { AuthService } from '../../../core/services/auth.service';
-import { EncounterRunResponse } from '../../models/encounter-run-api.model';
+import { buildRun, buildRunAdversary } from '../../testing/build-fight';
 import { FightStarter } from './fight-starter';
 import { Fights } from './fights';
 
 const API = 'http://localhost:8080/api/dh';
 const adversaries = [{ adversaryId: 10 }];
-const run = (marked = 0) => ({
-  id: 5, encounterId: 3, status: 'ACTIVE', startedAt: '2026-01-02',
-  adversaries: [{ id: 50, adversaryId: 10, hitPointsMarked: marked, hitPointMax: 6, stressMarked: 0, stressMax: 3, tokens: 0, isDefeated: false, displayOrder: 0 }],
-}) as EncounterRunResponse;
+const run = (marked = 0) => buildRun({ encounterId: 3, startedAt: '2026-01-02', adversaries: [buildRunAdversary({ hitPointsMarked: marked })] });
 
 describe('FightStarter', () => {
   let http: HttpTestingController;

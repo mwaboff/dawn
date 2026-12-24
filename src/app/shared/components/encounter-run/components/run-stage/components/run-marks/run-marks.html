@@ -1,0 +1,66 @@
+@let numbers = entry().numbers;
+@let isReadonly = fight().isReadonly();
+
+@if (notSaved().length > 0) {
+  <div class="block__problem">
+    <app-save-problem
+      [message]="'Not saved: ' + notSaved().join(', ')"
+      [retryLabel]="isReadonly ? undefined : 'Try again to save ' + notSaved().join(', ') + ' for ' + entry().name"
+      (retry)="onRetry()"
+    />
+  </div>
+}
+
+<div class="block__numbers">
+  <div class="block__in-row"><span class="block__label">Difficulty</span><span class="block__number">{{ numbers?.difficulty ?? '–' }}</span></div>
+  @if (entry().isMinions) {
+    <div class="block__minions">
+      <span class="block__label">HP and Stress of each</span>
+      <app-run-minions [fight]="fight()" [entry]="entry()" />
+    </div>
+  } @else {
+    <div class="block__in-row"><span class="block__label">Major</span><span class="block__number">{{ numbers?.majorThreshold ?? '–' }}</span></div>
+    <div class="block__in-row"><span class="block__label">Severe</span><span class="block__number">{{ numbers?.severeThreshold ?? '–' }}</span></div>
+    <div>
+      <span class="block__label">HP {{ first().hitPointsMarked }} of {{ first().hitPointMax }}</span>
+      <app-resource-tracker
+        class="block__hp"
+        size="sm"
+        shape="round"
+        [max]="first().hitPointMax"
+        [marked]="first().hitPointsMarked"
+        [ariaLabel]="entry().name + ' HP'"
+        [showCount]="false"
+        [readonly]="isReadonly"
+        (markedChange)="fight().markHp(entry(), $event)"
+      />
+    </div>
+    <div>
+      <span class="block__label">Stress {{ first().stressMarked }} of {{ first().stressMax }}</span>
+      <app-resource-tracker
+        class="block__stress"
+        size="sm"
+        shape="round"
+        variant="stress"
+        [max]="first().stressMax"
+        [marked]="first().stressMarked"
+        [ariaLabel]="entry().name + ' Stress'"
+        [showCount]="false"
+        [readonly]="isReadonly"
+        (markedChange)="fight().markCreatureStress(entry().id, $event)"
+      />
+    </div>
+  }
+  <div>
+    <span class="block__label">Tokens</span>
+    <app-quantity-stepper
+      [value]="tokens()"
+      [lessLabel]="'Remove a token from ' + entry().name"
+      [moreLabel]="'Add a token to ' + entry().name"
+      [canLess]="tokens() > 0 && !isReadonly"
+      [canMore]="!isReadonly"
+      (less)="fight().removeToken(entry())"
+      (more)="fight().addToken(entry())"
+    />
+  </div>
+</div>

@@ -1,0 +1,39 @@
+<article [class.is-defeated]="entry().isDefeated">
+  <div class="block__head">
+    <h3 class="block__name">{{ entry().name }}</h3>
+    <p class="block__kind">{{ kind() }}</p>
+    <p class="block__short-numbers">{{ shortNumbers() }}</p>
+  </div>
+
+  <app-run-marks [fight]="fight()" [entry]="entry()" />
+
+  @if (restrictedMessage(); as message) {
+    <p class="block__text">{{ message }}</p>
+  }
+  @if (attack(); as attack) {
+    <p class="block__attack">
+      <b>{{ entry().statBlock?.weaponName }}</b> {{ attack }}
+      <span class="block__change">{{ damageChange() }}</span>
+    </p>
+  }
+  @if (entry().statBlock?.features; as features) {
+    <app-stat-block-features [features]="features" />
+  }
+  @if (experiences(); as experiences) {
+    <p class="block__text">Experiences: {{ experiences }}</p>
+  }
+  @if (entry().statBlock?.motivesAndTactics; as motives) {
+    <p class="block__text">Motives: {{ motives }}</p>
+  }
+  @if (entry().statBlock?.description; as description) {
+    <p class="block__text block__text--printed">{{ description }}</p>
+  }
+
+  <app-run-note [fight]="fight()" [entry]="entry()" />
+
+  @if (!entry().isMinions && !fight().isReadonly()) {
+    <button type="button" class="block__in-or-out" [attr.aria-label]="(entry().isDefeated ? 'Bring back ' : 'Mark as defeated or fled: ') + entry().name" (click)="onInOrOut()">
+      {{ entry().isDefeated ? 'Bring back' : 'Mark as defeated or fled' }}
+    </button>
+  }
+</article>

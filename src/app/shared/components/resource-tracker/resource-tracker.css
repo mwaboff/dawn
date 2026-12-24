@@ -10,8 +10,23 @@
 .resource-box--xs.resource-box--hope::before { width: 70%; height: auto; aspect-ratio: 1; border-width: 1px; border-color: color-mix(in srgb, var(--color-hope) 60%, transparent); border-radius: 1px; }
 .resource-box--xs.resource-box--hope.resource-box--marked::before { background: var(--color-hope); border-color: var(--color-hope); }
 
-/* The small marks show Stress in its own colour, which has to be seen from a chair. */
-.resource-box--xs.resource-box--stress.resource-box--marked { background: var(--color-stress); border-color: var(--color-stress); }
+/* A round mark is hit as far as halfway to the next one. The host sets the size of the marks and the gaps. */
+.resource-box--round:not(.resource-box--fear) { position: relative; }
+.resource-box--round:not(.resource-box--fear)::after {
+  content: '';
+  position: absolute;
+  inset: calc(var(--mark-line-gap, 0px) / -2 - 1.5px) calc(var(--mark-gap, 0px) / -2 - 1.5px);
+}
+
+@media (hover: hover) {
+  /* Pointing at a mark shows which ones a click would fill or clear. */
+  .resource-box--round:not(.resource-box--fear, .resource-box--marked):is(:hover, :has(~ .resource-box:hover)) { border-color: var(--color-accent-bright); background: color-mix(in srgb, var(--color-accent) 20%, transparent); }
+  .resource-box--round.resource-box--stress:not(.resource-box--marked):is(:hover, :has(~ .resource-box:hover)) { border-color: var(--color-stress); background: color-mix(in srgb, var(--color-stress) 20%, transparent); }
+  .resource-box--round:hover ~ .resource-box--marked:not(.resource-box--fear) { border-style: dashed; background: none; }
+}
+
+/* The GM's marks show Stress in its own colour, which has to be seen from a chair. */
+.resource-box--round.resource-box--stress.resource-box--marked { background: var(--color-stress); border-color: var(--color-stress); }
 
 .resource-box--armor { border-color: color-mix(in srgb, var(--color-armor) 70%, transparent); border-radius: 2px 2px 50% 50%; }
 .resource-box--armor.resource-box--marked { background: var(--color-armor); border-color: var(--color-armor); }

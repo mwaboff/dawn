@@ -5,7 +5,7 @@ import {
 } from '../../../../../shared/utils/battle-points.utils';
 import { Difficulty } from '../../encounter-draft';
 import { MAX_PARTY_SIZE } from '../../party.utils';
-import { QuantityStepper } from '../quantity-stepper/quantity-stepper';
+import { QuantityStepper } from '../../../../../shared/components/quantity-stepper/quantity-stepper';
 
 const DIFFICULTIES: readonly { value: Difficulty; label: string }[] = [
   { value: 'easier', label: 'Easier' },

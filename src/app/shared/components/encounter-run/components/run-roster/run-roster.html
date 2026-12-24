@@ -1,0 +1,36 @@
+@let environment = fight().environment();
+
+@if (fight().entries().length > 0) {
+  <div class="roster__columns" aria-hidden="true">
+    <span>Diff.</span><span>Thresholds</span><span>HP</span><span>Stress</span>
+  </div>
+}
+
+<ul class="roster__rows">
+  @if (environment) {
+    <li class="roster__environment" [class.is-open]="fight().openId() === 'environment'" [class.is-kept]="fight().keptId() === 'environment'">
+      <button type="button" class="roster__environment-name" [attr.aria-current]="fight().openId() === 'environment' || null" (click)="opened.emit('environment')">
+        {{ environment.name }}
+      </button>
+      <span class="roster__environment-kind">{{ environment.subtitle }}@if (environment.metadata?.['difficulty']; as difficulty) {, Difficulty {{ difficulty }}}</span>
+    </li>
+  }
+  @for (entry of fight().entries(); track entry.id) {
+    <li [class.is-kept]="fight().keptId() === entry.id">
+      <app-run-roster-row
+        [entry]="entry"
+        [isOpen]="fight().openId() === entry.id"
+        [readonly]="fight().isReadonly()"
+        [notSaved]="fight().notSaved(entry)"
+        (opened)="opened.emit(entry.id)"
+        (hpMarked)="fight().markHp(entry, $event)"
+        (stressMarked)="fight().markCreatureStress(entry.id, $event)"
+        (retrySave)="fight().retry(entry)"
+      />
+    </li>
+  } @empty {
+    <li class="roster__empty">No adversaries in this fight.</li>
+  }
+</ul>
+
+<ng-content />

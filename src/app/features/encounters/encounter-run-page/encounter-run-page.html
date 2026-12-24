@@ -1,4 +1,4 @@
-<div class="run-page page-shell page-shell--page">
+<div class="run-page page-fill">
   <!-- The visible name of the encounter is an h2, so the page gets its h1 here. -->
   <h1 class="sr-only">Running an encounter</h1>
   <a class="run-page-back" [routerLink]="[encountersListPath]">&larr; Back to Encounters</a>
@@ -11,7 +11,7 @@
       }
     </div>
   } @else if (fight(); as shownId) {
-    <app-encounter-switcher [runId]="shownId" [editPath]="editPath" [newPath]="newPath" [listPath]="listPath" (opened)="openFight($event)" />
+    <app-encounter-switcher class="run-page-fight" [runId]="shownId" [editPath]="editPath" [newPath]="newPath" [listPath]="listPath" (opened)="openFight($event)" />
   } @else if (encounter(); as encounter) {
     <section class="run-page-start">
       <h2 class="run-page-start-title">{{ encounter.name }}</h2>
