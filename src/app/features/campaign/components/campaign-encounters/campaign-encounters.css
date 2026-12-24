@@ -7,7 +7,8 @@
 
 /* The whole row opens the encounter, as under the name alone; the button stays on top of that. */
 .encounters__entry { position: relative; }
-.encounters__name { color: var(--color-parchment); text-decoration: none; }
+/* A long name takes a second line: cut off, two encounters can look alike on a phone. */
+.encounters__name { color: var(--color-parchment); text-decoration: none; white-space: normal; overflow-wrap: anywhere; }
 .encounters__name::after { content: ''; position: absolute; inset: 0; }
 .encounters__entry:has(.encounters__name:focus-visible) { outline: 2px solid var(--color-accent); outline-offset: -2px; }
 .encounters__start { position: relative; z-index: 1; flex: none; }
