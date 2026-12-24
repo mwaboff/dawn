@@ -140,6 +140,7 @@ describe('searchRules', () => {
     ['budget', 'battle-guide'],
     ['relentless', 'spotlight'],
     ['max hope', 'hope-fear'],
+    ['max fear', 'hope-fear'],
   ])('answers "%s" with the topic %s first', (query, id) => {
     expect(ids(query)[0]).toBe(id);
   });

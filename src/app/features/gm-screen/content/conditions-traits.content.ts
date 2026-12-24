@@ -144,12 +144,13 @@ export const CONDITIONS_TRAITS_PANELS: readonly GmPanelDef[] = [
       'interrupt',
       'spotlight',
       'starting fear',
-      'max fear',
+      'maximum fear',
+      'maximum hope',
       'gm fear',
     ],
     body: {
       blocks: [
-        { kind: 'text', paragraphs: ['A roll with Hope earns that player 1 Hope; a PC can hold a maximum of 6. Players can spend Hope to:'] },
+        { kind: 'text', paragraphs: ['A roll with Hope earns that player 1 Hope. A PC has room for 6, or fewer with scars. Players can spend Hope to:'] },
         {
           kind: 'list',
           items: ['Help an Ally', 'Utilize an Experience', 'Initiate a Tag Team Roll', 'Activate a Hope Feature'],

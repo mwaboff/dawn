@@ -22,7 +22,7 @@ const GM_BEFORE = /(?:^|[,:;] )(?:and |or |then )?$|(?<!\bwhen )\byou (?:gain a 
 /** A second way to pay, as in "Spend a handful of gold (or a Fear)". */
 const OR_FEAR = /^spend [^(]*\(or (an?|\d+) fear\)/i;
 const BULLET = /^\s*[•–-]\s+/;
-/** A cost paid once for each PC, as in "Spend a Fear per PC in the party". */
+/** A cost paid once for each PC, as in "Spend a Fear per PC". */
 const FOR_EACH_PC = /^ (?:per|for each) PC\b/i;
 /** The second half of a cost, as in "Spend a Fear and mark a Stress to". */
 const JOINED_BEFORE = /\b(?:spend|mark) (?:an?|\d+) (?:fears?|stress|hp|hit points?) (?:and|or) $/i;

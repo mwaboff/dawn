@@ -44,7 +44,7 @@ describe('featureCosts', () => {
     expect(featureCosts({ name: 'Tidal Grasp', description })).toEqual([{ resource: 'fear', amount: 1, isRepeatable: true }]);
   });
 
-  it('is paid once if what follows "for each" is not the party', () => {
+  it('is paid once if the PCs are only named later', () => {
     expect(featureCosts({ name: 'Tidal Grasp', description: 'Spend a Fear to force each PC nearby to roll.' })).toEqual([{ resource: 'fear', amount: 1 }]);
   });
 

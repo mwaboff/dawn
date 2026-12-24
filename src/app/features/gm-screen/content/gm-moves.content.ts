@@ -38,7 +38,7 @@ export const GM_MOVES_PANELS: readonly GmPanelDef[] = [
             {
               key: 'Spotlighted by a feature',
               value:
-                'No Fear beyond what the feature itself asks for. In a fight you run here, leave that adversary’s Spotlight button alone.',
+                'No Fear beyond what the feature itself asks for. Until that adversary has acted, no other feature can spotlight anyone. If you run the fight on Oh Sheet, don’t press its Spotlight button: that would take 1 Fear more.',
             },
           ],
         },
