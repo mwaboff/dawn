@@ -16,19 +16,22 @@ const POPUP_TIMEOUT_MS = 5 * 60 * 1000;
 
 @Injectable({ providedIn: 'root' })
 export class AuthService {
-  private readonly currentUser = signal<UserResponse | null>(null);
-  readonly isLoggedIn = computed(() => this.currentUser() !== null);
-  readonly user = computed(() => this.currentUser());
+  /** Undefined until the server has said who is signed in. */
+  private readonly currentUser = signal<UserResponse | null | undefined>(undefined);
+  readonly user = computed(() => this.currentUser() ?? null);
+  readonly isLoggedIn = computed(() => this.user() !== null);
+  /** Only when that is certain: when the server can't be reached, nobody is known to be signed out. */
+  readonly isSignedOut = computed(() => this.currentUser() === null);
   readonly needsUsername = computed(() => {
-    const user = this.currentUser();
+    const user = this.user();
     return user !== null && !user.usernameChosen;
   });
   readonly isAdmin = computed(() => {
-    const user = this.currentUser();
+    const user = this.user();
     return user !== null && isAtLeast(user.role, 'ADMIN');
   });
   readonly isModerator = computed(() => {
-    const user = this.currentUser();
+    const user = this.user();
     return user !== null && isAtLeast(user.role, 'MODERATOR');
   });
   readonly isPrivileged = computed(() => this.isModerator());

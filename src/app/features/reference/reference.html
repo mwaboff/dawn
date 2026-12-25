@@ -1,231 +1,238 @@
-<div class="page-shell reference-page">
-  <header class="reference-header">
-    <h1 class="reference-title">The Codex</h1>
-    <p class="reference-subtitle">Search the archives of adversaries, artifacts, &amp; ancient lore.</p>
-  </header>
+@if (isSignedOut()) {
+  <app-sign-in-prompt
+    heading="Sign in to open the Codex"
+    text="Look up classes, domain cards, adversaries and gear, even mid-fight."
+  />
+} @else {
+  <div class="page-shell reference-page">
+    <header class="reference-header">
+      <h1 class="reference-title">The Codex</h1>
+      <p class="reference-subtitle">Search the archives of adversaries, artifacts, &amp; ancient lore.</p>
+    </header>
 
-  <div class="reference-search-wrap">
-    <app-codex-search-bar
-      [query]="query()"
-      [placeholder]="searchPlaceholder()"
-      (queryChange)="onQueryChanged($event)"
-    />
-    @if (isShortQuery()) {
-      <p class="reference-hint" aria-live="polite">Keep typing… (3 characters minimum)</p>
-    }
-  </div>
+    <div class="reference-search-wrap">
+      <app-codex-search-bar
+        [query]="query()"
+        [placeholder]="searchPlaceholder()"
+        (queryChange)="onQueryChanged($event)"
+      />
+      @if (isShortQuery()) {
+        <p class="reference-hint" aria-live="polite">Keep typing… (3 characters minimum)</p>
+      }
+    </div>
 
-  @switch (viewMode()) {
-    @case ('landing') {
-      <app-landing-type-grid (typeSelect)="onTypeSelected($event)" />
-    }
+    @switch (viewMode()) {
+      @case ('landing') {
+        <app-landing-type-grid (typeSelect)="onTypeSelected($event)" />
+      }
 
-    @case ('mixedSearch') {
-      <app-type-facet-tabs [activeType]="activeType()" (typeChange)="onTypeSelected($event)" />
-      <div class="reference-layout">
-        <button
-          type="button"
-          class="refine-toggle-btn"
-          aria-label="Open refine filters"
-          (click)="onRefineOpen()"
-        >
-          <span aria-hidden="true">⚙</span> Refine
-        </button>
-        <aside class="reference-rail" [class.loading]="loading()">
-          <app-filter-rail
-            [activeType]="activeType()"
-            [filters]="filters()"
-            [viewMode]="viewMode()"
-            [domainOptions]="domainOptions()"
-            [classOptions]="classOptions()"
-            [expansionOptions]="expansionOptions()"
-            (filtersChange)="onFiltersChanged($event)"
-          />
-        </aside>
-        <div class="reference-results">
-          @if (loading()) {
-            <app-codex-skeleton variant="mixed" />
-          } @else if (error()) {
-            <div class="codex-error-surface" role="alert">
-              <div class="codex-error-banner">
-                <p class="codex-error-title">Something went wrong</p>
-                <p class="codex-error-body">Unable to search the archives. Please try again.</p>
-              </div>
-            </div>
-          } @else if (mixedSections().length === 0) {
-            <app-codex-empty-state
-              variant="search"
-              [query]="query()"
-              [hasActiveFilters]="hasActiveFilters()"
-              (clearFilters)="onClearFilters()"
+      @case ('mixedSearch') {
+        <app-type-facet-tabs [activeType]="activeType()" (typeChange)="onTypeSelected($event)" />
+        <div class="reference-layout">
+          <button
+            type="button"
+            class="refine-toggle-btn"
+            aria-label="Open refine filters"
+            (click)="onRefineOpen()"
+          >
+            <span aria-hidden="true">⚙</span> Refine
+          </button>
+          <aside class="reference-rail" [class.loading]="loading()">
+            <app-filter-rail
+              [activeType]="activeType()"
+              [filters]="filters()"
+              [viewMode]="viewMode()"
+              [domainOptions]="domainOptions()"
+              [classOptions]="classOptions()"
+              [expansionOptions]="expansionOptions()"
+              (filtersChange)="onFiltersChanged($event)"
             />
-          } @else {
-            @for (section of mixedSections(); track section.type) {
-              <app-result-section
-                [type]="section.type"
-                [results]="section.results"
-                [totalCount]="section.totalCount"
-                [showViewAll]="isSectionBrowsable(section.type)"
-                (viewAll)="onViewAll($event)"
+          </aside>
+          <div class="reference-results">
+            @if (loading()) {
+              <app-codex-skeleton variant="mixed" />
+            } @else if (error()) {
+              <div class="codex-error-surface" role="alert">
+                <div class="codex-error-banner">
+                  <p class="codex-error-title">Something went wrong</p>
+                  <p class="codex-error-body">Unable to search the archives. Please try again.</p>
+                </div>
+              </div>
+            } @else if (mixedSections().length === 0) {
+              <app-codex-empty-state
+                variant="search"
+                [query]="query()"
+                [hasActiveFilters]="hasActiveFilters()"
+                (clearFilters)="onClearFilters()"
+              />
+            } @else {
+              @for (section of mixedSections(); track section.type) {
+                <app-result-section
+                  [type]="section.type"
+                  [results]="section.results"
+                  [totalCount]="section.totalCount"
+                  [showViewAll]="isSectionBrowsable(section.type)"
+                  (viewAll)="onViewAll($event)"
+                />
+              }
+            }
+          </div>
+        </div>
+      }
+
+      @case ('focusedSearch') {
+        <app-type-facet-tabs [activeType]="activeType()" (typeChange)="onTypeSelected($event)" />
+        <div class="reference-layout">
+          <button
+            type="button"
+            class="refine-toggle-btn"
+            aria-label="Open refine filters"
+            (click)="onRefineOpen()"
+          >
+            <span aria-hidden="true">⚙</span> Refine
+          </button>
+          <aside class="reference-rail" [class.loading]="loading()">
+            <app-filter-rail
+              [activeType]="activeType()"
+              [filters]="filters()"
+              [viewMode]="viewMode()"
+              [domainOptions]="domainOptions()"
+              [classOptions]="classOptions()"
+              [expansionOptions]="expansionOptions()"
+              (filtersChange)="onFiltersChanged($event)"
+            />
+          </aside>
+          <div class="reference-results">
+            <button class="back-to-all" aria-label="Back to all types" (click)="onAllTypes()"><span aria-hidden="true">←</span> All types</button>
+            @if (loading()) {
+              <app-codex-skeleton variant="focused" />
+            } @else if (error()) {
+              <div class="codex-error-surface" role="alert">
+                <div class="codex-error-banner">
+                  <p class="codex-error-title">Something went wrong</p>
+                  <p class="codex-error-body">Unable to search the archives. Please try again.</p>
+                </div>
+              </div>
+            } @else if (focusedResults().length === 0) {
+              <app-codex-empty-state
+                variant="search"
+                [query]="query()"
+                [type]="activeType()"
+                [hasActiveFilters]="hasActiveFilters()"
+                (clearFilters)="onClearFilters()"
+              />
+            } @else if (isSubclassView() && subclassCards().length > 0) {
+              <app-subclass-path-selector
+                [cards]="subclassCards()"
+                [collapsibleFeatures]="true"
+                [cardFormat]="sheetLayout() === 'beta' ? 'beta' : 'classic'"
+                [readOnly]="true"
+              />
+              <app-pagination-controls
+                [currentPage]="currentPage()"
+                [totalPages]="focusedTotalPages()"
+                (pageChanged)="onPageChanged($event)"
+              />
+            } @else {
+              <ul class="focused-cards" role="list">
+                @for (result of focusedResults(); track result.id) {
+                  <li class="focused-card-item">
+                    <app-result-card [result]="result" />
+                  </li>
+                }
+              </ul>
+              <app-pagination-controls
+                [currentPage]="currentPage()"
+                [totalPages]="focusedTotalPages()"
+                (pageChanged)="onPageChanged($event)"
               />
             }
-          }
+          </div>
         </div>
-      </div>
-    }
+      }
 
-    @case ('focusedSearch') {
-      <app-type-facet-tabs [activeType]="activeType()" (typeChange)="onTypeSelected($event)" />
-      <div class="reference-layout">
-        <button
-          type="button"
-          class="refine-toggle-btn"
-          aria-label="Open refine filters"
-          (click)="onRefineOpen()"
-        >
-          <span aria-hidden="true">⚙</span> Refine
-        </button>
-        <aside class="reference-rail" [class.loading]="loading()">
-          <app-filter-rail
-            [activeType]="activeType()"
-            [filters]="filters()"
-            [viewMode]="viewMode()"
-            [domainOptions]="domainOptions()"
-            [classOptions]="classOptions()"
-            [expansionOptions]="expansionOptions()"
-            (filtersChange)="onFiltersChanged($event)"
-          />
-        </aside>
-        <div class="reference-results">
-          <button class="back-to-all" aria-label="Back to all types" (click)="onAllTypes()"><span aria-hidden="true">←</span> All types</button>
-          @if (loading()) {
-            <app-codex-skeleton variant="focused" />
-          } @else if (error()) {
-            <div class="codex-error-surface" role="alert">
-              <div class="codex-error-banner">
-                <p class="codex-error-title">Something went wrong</p>
-                <p class="codex-error-body">Unable to search the archives. Please try again.</p>
+      @case ('focusedBrowse') {
+        <app-type-facet-tabs [activeType]="activeType()" (typeChange)="onTypeSelected($event)" />
+        <div class="reference-layout">
+          <button
+            type="button"
+            class="refine-toggle-btn"
+            aria-label="Open refine filters"
+            (click)="onRefineOpen()"
+          >
+            <span aria-hidden="true">⚙</span> Refine
+          </button>
+          <aside class="reference-rail" [class.loading]="loading()">
+            <app-filter-rail
+              [activeType]="activeType()"
+              [filters]="filters()"
+              [viewMode]="viewMode()"
+              [domainOptions]="domainOptions()"
+              [classOptions]="classOptions()"
+              [expansionOptions]="expansionOptions()"
+              (filtersChange)="onFiltersChanged($event)"
+            />
+          </aside>
+          <div class="reference-results">
+            <button class="back-to-all" aria-label="Back to all types" (click)="onAllTypes()"><span aria-hidden="true">←</span> All types</button>
+            @if (loading()) {
+              <app-codex-skeleton variant="focused" />
+            } @else if (error()) {
+              <div class="codex-error-surface" role="alert">
+                <div class="codex-error-banner">
+                  <p class="codex-error-title">Something went wrong</p>
+                  <p class="codex-error-body">Unable to load results. Please try again.</p>
+                </div>
               </div>
-            </div>
-          } @else if (focusedResults().length === 0) {
-            <app-codex-empty-state
-              variant="search"
-              [query]="query()"
-              [type]="activeType()"
-              [hasActiveFilters]="hasActiveFilters()"
-              (clearFilters)="onClearFilters()"
-            />
-          } @else if (isSubclassView() && subclassCards().length > 0) {
-            <app-subclass-path-selector
-              [cards]="subclassCards()"
-              [collapsibleFeatures]="true"
-              [cardFormat]="sheetLayout() === 'beta' ? 'beta' : 'classic'"
-              [readOnly]="true"
-            />
-            <app-pagination-controls
-              [currentPage]="currentPage()"
-              [totalPages]="focusedTotalPages()"
-              (pageChanged)="onPageChanged($event)"
-            />
-          } @else {
-            <ul class="focused-cards" role="list">
-              @for (result of focusedResults(); track result.id) {
-                <li class="focused-card-item">
-                  <app-result-card [result]="result" />
-                </li>
-              }
-            </ul>
-            <app-pagination-controls
-              [currentPage]="currentPage()"
-              [totalPages]="focusedTotalPages()"
-              (pageChanged)="onPageChanged($event)"
-            />
-          }
+            } @else if (focusedResults().length === 0) {
+              <app-codex-empty-state
+                variant="browse"
+                [type]="activeType()"
+                [hasActiveFilters]="hasActiveFilters()"
+                (clearFilters)="onClearFilters()"
+              />
+            } @else if (isSubclassView() && subclassCards().length > 0) {
+              <app-subclass-path-selector
+                [cards]="subclassCards()"
+                [collapsibleFeatures]="true"
+                [cardFormat]="sheetLayout() === 'beta' ? 'beta' : 'classic'"
+                [readOnly]="true"
+              />
+              <app-pagination-controls
+                [currentPage]="currentPage()"
+                [totalPages]="focusedTotalPages()"
+                (pageChanged)="onPageChanged($event)"
+              />
+            } @else {
+              <ul class="focused-cards" role="list">
+                @for (result of focusedResults(); track result.id) {
+                  <li class="focused-card-item">
+                    <app-result-card [result]="result" />
+                  </li>
+                }
+              </ul>
+              <app-pagination-controls
+                [currentPage]="currentPage()"
+                [totalPages]="focusedTotalPages()"
+                (pageChanged)="onPageChanged($event)"
+              />
+            }
+          </div>
         </div>
-      </div>
+      }
     }
 
-    @case ('focusedBrowse') {
-      <app-type-facet-tabs [activeType]="activeType()" (typeChange)="onTypeSelected($event)" />
-      <div class="reference-layout">
-        <button
-          type="button"
-          class="refine-toggle-btn"
-          aria-label="Open refine filters"
-          (click)="onRefineOpen()"
-        >
-          <span aria-hidden="true">⚙</span> Refine
-        </button>
-        <aside class="reference-rail" [class.loading]="loading()">
-          <app-filter-rail
-            [activeType]="activeType()"
-            [filters]="filters()"
-            [viewMode]="viewMode()"
-            [domainOptions]="domainOptions()"
-            [classOptions]="classOptions()"
-            [expansionOptions]="expansionOptions()"
-            (filtersChange)="onFiltersChanged($event)"
-          />
-        </aside>
-        <div class="reference-results">
-          <button class="back-to-all" aria-label="Back to all types" (click)="onAllTypes()"><span aria-hidden="true">←</span> All types</button>
-          @if (loading()) {
-            <app-codex-skeleton variant="focused" />
-          } @else if (error()) {
-            <div class="codex-error-surface" role="alert">
-              <div class="codex-error-banner">
-                <p class="codex-error-title">Something went wrong</p>
-                <p class="codex-error-body">Unable to load results. Please try again.</p>
-              </div>
-            </div>
-          } @else if (focusedResults().length === 0) {
-            <app-codex-empty-state
-              variant="browse"
-              [type]="activeType()"
-              [hasActiveFilters]="hasActiveFilters()"
-              (clearFilters)="onClearFilters()"
-            />
-          } @else if (isSubclassView() && subclassCards().length > 0) {
-            <app-subclass-path-selector
-              [cards]="subclassCards()"
-              [collapsibleFeatures]="true"
-              [cardFormat]="sheetLayout() === 'beta' ? 'beta' : 'classic'"
-              [readOnly]="true"
-            />
-            <app-pagination-controls
-              [currentPage]="currentPage()"
-              [totalPages]="focusedTotalPages()"
-              (pageChanged)="onPageChanged($event)"
-            />
-          } @else {
-            <ul class="focused-cards" role="list">
-              @for (result of focusedResults(); track result.id) {
-                <li class="focused-card-item">
-                  <app-result-card [result]="result" />
-                </li>
-              }
-            </ul>
-            <app-pagination-controls
-              [currentPage]="currentPage()"
-              [totalPages]="focusedTotalPages()"
-              (pageChanged)="onPageChanged($event)"
-            />
-          }
-        </div>
-      </div>
+    @if (refineSheetOpen()) {
+      <app-refine-sheet
+        [activeType]="activeType()"
+        [filters]="filters()"
+        [viewMode]="viewMode()"
+        [domainOptions]="domainOptions()"
+        [classOptions]="classOptions()"
+        [expansionOptions]="expansionOptions()"
+        (sheetClose)="onRefineClose()"
+        (filtersChange)="onFiltersChanged($event)"
+      />
     }
-  }
-
-  @if (refineSheetOpen()) {
-    <app-refine-sheet
-      [activeType]="activeType()"
-      [filters]="filters()"
-      [viewMode]="viewMode()"
-      [domainOptions]="domainOptions()"
-      [classOptions]="classOptions()"
-      [expansionOptions]="expansionOptions()"
-      (sheetClose)="onRefineClose()"
-      (filtersChange)="onFiltersChanged($event)"
-    />
-  }
-</div>
+  </div>
+}

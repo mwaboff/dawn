@@ -1,4 +1,5 @@
-import { Component, ChangeDetectionStrategy, signal, computed, effect, inject, DestroyRef, OnInit } from '@angular/core';
+import { Component, ChangeDetectionStrategy, signal, computed, effect, inject, untracked, viewChild, DestroyRef, Injector, OnInit } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router, ActivatedRoute } from '@angular/router';
 import { Subject, debounceTime } from 'rxjs';
@@ -20,7 +21,9 @@ import { CodexSkeleton } from './components/codex-skeleton/codex-skeleton';
 import { CodexEmptyState } from './components/codex-empty-state/codex-empty-state';
 import { ResultCard } from './components/result-card/result-card';
 import { SubclassPathSelector } from '../../shared/components/subclass-path-selector/subclass-path-selector';
+import { SignInPrompt } from '../../shared/components/sign-in-prompt/sign-in-prompt';
 import { CardData } from '../../shared/components/daggerheart-card/daggerheart-card.model';
+import { focusAfterRender } from '../../shared/utils/focus.utils';
 import { PreferencesService } from '../../core/services/preferences.service';
 import { AuthService } from '../../core/services/auth.service';
 
@@ -46,7 +49,7 @@ const MIXED_VIEW_CAP = 5;
   templateUrl: './reference.html',
   styleUrl: './reference.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CodexSearchBar, TypeFacetTabs, FilterRail, RefineSheet, LandingTypeGrid, ResultSection, PaginationControls, CodexSkeleton, CodexEmptyState, ResultCard, SubclassPathSelector],
+  imports: [CodexSearchBar, TypeFacetTabs, FilterRail, RefineSheet, LandingTypeGrid, ResultSection, PaginationControls, CodexSkeleton, CodexEmptyState, ResultCard, SubclassPathSelector, SignInPrompt],
 })
 export class Reference implements OnInit {
   private readonly router = inject(Router);
@@ -59,6 +62,11 @@ export class Reference implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
   private readonly preferencesService = inject(PreferencesService);
   private readonly authService = inject(AuthService);
+  private readonly injector = inject(Injector);
+
+  /** The server gives card data only to users, so nothing is asked of it before. */
+  readonly isSignedOut = this.authService.isSignedOut;
+  private readonly signInPrompt = viewChild(SignInPrompt);
 
   readonly sheetLayout = this.preferencesService.sheetLayout;
 
@@ -154,6 +162,11 @@ export class Reference implements OnInit {
       .pipe(debounceTime(250), takeUntilDestroyed(this.destroyRef))
       .subscribe(q => this.runSearch(q));
     effect(() => {
+      if (this.isSignedOut()) return;
+      untracked(() => this.loadOptions());
+    });
+    effect(() => {
+      if (this.isSignedOut()) return;
       const mode = this.viewMode();
       const q = this.query().trim();
       const type = this.activeType();
@@ -201,6 +214,9 @@ export class Reference implements OnInit {
     if (p['type']) this.activeType.set(p['type'] as SearchableEntityType);
     if (p['page']) this.currentPage.set(Number(p['page']));
     if (p['filters']) { try { this.filters.set(JSON.parse(p['filters'] as string) as SearchFilters); } catch { /* ignore */ } }
+  }
+
+  private loadOptions(): void {
     this.loadDomainOptions();
     this.loadClassOptions();
     this.loadExpansionOptions();
@@ -213,7 +229,7 @@ export class Reference implements OnInit {
         next: list => this.classOptions.set(
           list.map(c => ({ value: String(c.id), label: c.label })),
         ),
-        error: () => { /* silent — filter select simply won't appear */ },
+        error: (err: unknown) => this.noticeSignedOut(err), // otherwise silent — filter select simply won't appear
       });
   }
 
@@ -224,7 +240,7 @@ export class Reference implements OnInit {
         next: list => this.expansionOptions.set(
           list.map(e => ({ value: String(e.id), label: e.name })),
         ),
-        error: () => { /* silent — filter select simply won't appear */ },
+        error: (err: unknown) => this.noticeSignedOut(err), // otherwise silent — filter select simply won't appear
       });
   }
 
@@ -235,7 +251,7 @@ export class Reference implements OnInit {
         next: res => this.domainOptions.set(
           res.cards.map(c => ({ value: String(c.id), label: c.name })),
         ),
-        error: () => { /* silent — filter select simply won't appear */ },
+        error: (err: unknown) => this.noticeSignedOut(err), // otherwise silent — filter select simply won't appear
       });
   }
 
@@ -305,7 +321,7 @@ export class Reference implements OnInit {
   }
 
   private runSearch(q: string): void {
-    if (q.length < 3) return;
+    if (q.length < 3 || this.isSignedOut()) return;
     this.loading.set(true);
     this.error.set(false);
     const type = this.activeType();
@@ -318,7 +334,7 @@ export class Reference implements OnInit {
           this.totalPages.set(res.totalPages);
           this.loading.set(false);
         },
-        error: () => { this.error.set(true); this.loading.set(false); },
+        error: (err: unknown) => this.onLoadFailed(err),
       });
   }
 
@@ -329,8 +345,21 @@ export class Reference implements OnInit {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: res => { this.browseResult.set(res); this.loading.set(false); },
-        error: () => { this.error.set(true); this.loading.set(false); },
+        error: (err: unknown) => this.onLoadFailed(err),
       });
+  }
+
+  private onLoadFailed(err: unknown): void {
+    this.loading.set(false);
+    if (!this.noticeSignedOut(err)) this.error.set(true);
+  }
+
+  /** The session can end while the page is open. The page then makes way for the sign-in prompt. */
+  private noticeSignedOut(err: unknown): boolean {
+    if (!(err instanceof HttpErrorResponse) || err.status !== 401) return false;
+    this.authService.clearUser();
+    focusAfterRender(() => this.signInPrompt()?.headingElement(), this.injector);
+    return true;
   }
 
   private syncUrl(): void {

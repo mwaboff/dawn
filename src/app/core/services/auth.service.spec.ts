@@ -43,6 +43,10 @@ describe('AuthService', () => {
       expect(service.user()).toBeNull();
     });
 
+    it('should not claim that anybody is signed out before the server has answered', () => {
+      expect(service.isSignedOut()).toBe(false);
+    });
+
     it('should not need username initially', () => {
       expect(service.needsUsername()).toBe(false);
     });
@@ -274,6 +278,31 @@ describe('AuthService', () => {
       await expect(pending).resolves.toEqual({});
       expect(clearInterval).toHaveBeenCalled();
       expect(clearTimeout).toHaveBeenCalled();
+    });
+  });
+
+  describe('isSignedOut', () => {
+    const me = 'http://localhost:8080/api/auth/me';
+
+    it('is true once the server says so', () => {
+      service.checkSession().subscribe();
+      httpMock.expectOne(me).flush(null, { status: 401, statusText: 'Unauthorized' });
+      expect(service.isSignedOut()).toBe(true);
+    });
+
+    it('stays false when the server could not say', () => {
+      service.checkSession().subscribe();
+      httpMock.expectOne(me).flush(null, { status: 500, statusText: 'Server Error' });
+      expect(service.isSignedOut()).toBe(false);
+      expect(service.isLoggedIn()).toBe(false);
+    });
+
+    it('follows the user in and out', () => {
+      service.checkSession().subscribe();
+      httpMock.expectOne(me).flush(mockUser);
+      expect(service.isSignedOut()).toBe(false);
+      service.clearUser();
+      expect(service.isSignedOut()).toBe(true);
     });
   });
 });
