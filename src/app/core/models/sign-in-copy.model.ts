@@ -6,7 +6,7 @@ export interface SignInCopy {
   text: string;
   /**
    * The page holds nothing that somebody has typed, so the prompt may also replace it while it is open,
-   * when the session ends. Other pages stay, and say themselves what could not be saved.
+   * when the session ends. Other pages stay as they are, so that nothing typed there is lost.
    */
   isForOpenPage?: boolean;
 }
@@ -23,7 +23,7 @@ export const SIGN_IN = {
   },
   campaigns: {
     heading: 'Sign in to see your campaigns',
-    text: 'Your players, their characters and your next fight, all in one place.',
+    text: 'Your group and everyone’s characters, all in one place.',
     isForOpenPage: true,
   },
   createCampaign: {
@@ -44,7 +44,7 @@ export const SIGN_IN = {
     isForOpenPage: true,
   },
   buildEncounter: {
-    heading: 'Sign in to build an encounter',
+    heading: 'Sign in to open the encounter builder',
     text: 'Pick your adversaries and watch the Battle Points add up.',
   },
   runEncounter: {
@@ -65,7 +65,7 @@ export const SIGN_IN = {
   },
   levelDown: {
     heading: 'Sign in to level down',
-    text: 'Take a level back and choose again. No questions asked.',
+    text: 'Take a level back and choose again. Nobody has to know.',
   },
   createItem: {
     heading: 'Sign in to create an item',
@@ -73,7 +73,7 @@ export const SIGN_IN = {
   },
   editItem: {
     heading: 'Sign in to edit this item',
-    text: 'Fine-tune your homebrew, down to the last damage die.',
+    text: 'Fine-tune your homebrew until it’s just right.',
   },
   profile: {
     heading: 'Sign in to see your profile',
