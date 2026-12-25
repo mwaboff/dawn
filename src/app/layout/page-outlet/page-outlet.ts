@@ -19,6 +19,8 @@ import { SignInPrompt } from '../../shared/components/sign-in-prompt/sign-in-pro
       <router-outlet />
     }
   `,
+  // The page takes the place of this element in the layout.
+  styles: ':host { display: contents; }',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class PageOutlet {
