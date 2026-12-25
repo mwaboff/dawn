@@ -6,6 +6,7 @@ import { vi } from 'vitest';
 import { Navbar } from './navbar';
 import { EscapeStack } from '../../shared/services/escape-stack.service';
 import { AuthService } from '../../core/services/auth.service';
+import { SignInReturn } from '../../core/services/sign-in-return.service';
 import { SignOut } from '../../core/services/sign-out.service';
 import { CampaignResponse } from '../../shared/models/campaign-api.model';
 
@@ -246,6 +247,21 @@ describe('Navbar', () => {
       const compiled = fixture.nativeElement as HTMLElement;
       const links = compiled.querySelectorAll('a[routerLink="/reference"]');
       expect(links.length).toBeGreaterThan(0);
+    });
+  });
+
+  describe('Sign In link', () => {
+    it.each([true, false])('takes the place of the page in the history only if that page asks for it: %s', isAsking => {
+      TestBed.inject(SignInReturn).isAsking.set(isAsking);
+      component.isMobileMenuOpen.set(true);
+      fixture.detectChanges();
+      const navigate = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
+
+      const links = (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLAnchorElement>('a[routerLink="/auth"]');
+      links.forEach(link => link.click());
+
+      expect(links.length).toBe(2);
+      expect(navigate.mock.calls.map(([, extras]) => extras?.replaceUrl)).toEqual([isAsking, isAsking]);
     });
   });
 

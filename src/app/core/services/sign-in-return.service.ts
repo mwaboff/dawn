@@ -13,7 +13,10 @@ const KEPT_KEY = 'sign-in-return';
 export class SignInReturn {
   private readonly router = inject(Router);
 
-  /** Whether the page on screen asks the visitor to sign in. */
+  /**
+   * Whether the page on screen asks the visitor to sign in. Links to the sign-in page then replace it in
+   * the history, or it would be there twice once the visitor is back.
+   */
   readonly isAsking = signal(false);
 
   /** For every link to the sign-in page: the page on screen, if it is the one that asks. */

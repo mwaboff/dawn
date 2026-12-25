@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { SignInReturn } from '../../../core/services/sign-in-return.service';
 import { SignInPrompt } from './sign-in-prompt';
 
@@ -28,6 +28,13 @@ describe('SignInPrompt', () => {
     const url = new URL(link!.href);
     expect(url.pathname).toBe('/auth');
     expect(url.searchParams.get('returnTo')).toBe('/reference?q=axe');
+  });
+
+  it('gives way to the sign-in page in the history', async () => {
+    const { element } = await setup();
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+    element.querySelector('a')!.click();
+    expect(navigate).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ replaceUrl: true }));
   });
 
   it('asks only while it is on screen', async () => {

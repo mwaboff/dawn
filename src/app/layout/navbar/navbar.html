@@ -85,7 +85,7 @@
         <a routerLink="/reference" class="nav-link">Reference</a>
         <a routerLink="/gm-screen" class="nav-link">GM Screen</a>
         <a routerLink="/preferences" class="nav-link">Preferences</a>
-        <a routerLink="/auth" [queryParams]="signInReturn.queryParams()" class="nav-link-auth">Sign In</a>
+        <a routerLink="/auth" [queryParams]="signInReturn.queryParams()" [replaceUrl]="signInReturn.isAsking()" class="nav-link-auth">Sign In</a>
       }
     </div>
     <button
@@ -137,7 +137,7 @@
         <a routerLink="/reference" class="nav-mobile-item" (click)="closeMobileMenu()">Reference</a>
         <a routerLink="/gm-screen" class="nav-mobile-item" (click)="closeMobileMenu()">GM Screen</a>
         <a routerLink="/preferences" class="nav-mobile-item" (click)="closeMobileMenu()">Preferences</a>
-        <a routerLink="/auth" [queryParams]="signInReturn.queryParams()" class="nav-mobile-item" (click)="closeMobileMenu()">Sign In</a>
+        <a routerLink="/auth" [queryParams]="signInReturn.queryParams()" [replaceUrl]="signInReturn.isAsking()" class="nav-mobile-item" (click)="closeMobileMenu()">Sign In</a>
       }
     </div>
   }
