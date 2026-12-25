@@ -71,27 +71,27 @@ export const LANDING_CHAPTERS: LandingChapter[] = [
     die: 'fear',
     steps: [
       {
-        title: 'Pell says it’s fine',
-        body: 'Pell is out of Armor. What your players mark on their sheets shows up on your screen seconds later.',
+        title: 'See who’s fine and who’s bluffing',
+        body: 'When your players mark Hit Points, Armor or Stress, it shows up on your screen seconds later.',
         shot: {
           name: 'step-gather',
-          alt: 'A campaign’s GM screen, with the Fear counter and the Evasion, thresholds, Hit Points, Stress, Armor and Hope of four characters. Pell Cinderwick has no Armor left.',
+          alt: 'A campaign’s GM screen, with the Fear counter and the Evasion, thresholds, Hit Points, Stress, Armor and Hope of four characters.',
         },
       },
       {
-        title: 'Room for one more ghost',
-        body: 'Three Battle Points left, to be exact. The builder keeps count, so if the fight turns brutal, you meant it.',
+        title: 'Build brutal fights on purpose',
+        body: 'Battle Points add up while you pick adversaries, so you can see when a fight goes over budget.',
         shot: {
           name: 'step-plan',
           alt: 'A fight in the encounter builder. A bar shows 11 of 14 Battle Points spent and 3 left.',
         },
       },
       {
-        title: 'Which sentry was Vulnerable again?',
-        body: 'Sentry B. Every adversary keeps its own Hit Points, Stress and conditions, and its attack is right there to roll.',
+        title: 'Run big fights without sticky notes',
+        body: 'Every adversary keeps its own Hit Points, Stress and conditions, and its attack is right there to roll.',
         shot: {
           name: 'step-command',
-          alt: 'A fight in progress. Each adversary shows its Difficulty, thresholds, Hit Points and Stress. Drowned Sentry A is defeated and Drowned Sentry B is Vulnerable.',
+          alt: 'A fight in progress. Each adversary shows its Difficulty, thresholds, Hit Points and Stress. One is defeated and one is Vulnerable.',
         },
       },
     ],
@@ -101,11 +101,11 @@ export const LANDING_CHAPTERS: LandingChapter[] = [
 export const LANDING_FEATURES: LandingFeature[] = [
   {
     title: 'The Codex',
-    description: 'Classes, domain cards, adversaries and gear to browse when you should be doing something else.',
+    description: 'Search classes, domain cards, adversaries and gear.',
   },
   {
-    title: 'Secrets',
-    description: 'Session notes that only Game Masters can see. Write down who’s lying.',
+    title: 'GM notes',
+    description: 'Write down what your players don’t know yet. Only Game Masters can see it.',
   },
   {
     title: 'Homebrew',
