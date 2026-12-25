@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { routes } from '../../app.routes';
 import { noticeSessionEnd } from '../../core/interceptors/session-end.interceptor';
-import { SIGN_IN } from '../../core/models/sign-in-copy.model';
+import { SIGN_IN, signIn as signInData } from '../../core/models/sign-in-copy.model';
 import { AuthService } from '../../core/services/auth.service';
 import { environment } from '../../../environments/environment';
 import { PageOutlet } from './page-outlet';
@@ -143,6 +143,53 @@ describe('PageOutlet', () => {
     expect(heading()).toBeNull();
     expect(page()?.tagName).toBe('APP-PREFERENCES');
     http.verify();
+  });
+
+  describe('when the code of a page does not load', () => {
+    const returnTo = () => {
+      const link = element().querySelector('app-sign-in-prompt a')?.getAttribute('href');
+      return link ? new URL(link, 'http://x').searchParams.get('returnTo') : null;
+    };
+    let failToLoad: () => void;
+
+    beforeEach(() => {
+      const children = router.config[0].children!;
+      router.resetConfig([
+        ...children.filter(route => ['preferences', 'encounters'].includes(route.path!)),
+        { path: 'late', data: signInData('reference'), loadComponent: () => new Promise<never>((_, reject) => (failToLoad = () => reject(new Error('gone')))) },
+      ]);
+      TestBed.inject(AuthService).clearUser();
+    });
+
+    it.each(['/preferences', '/encounters'])('stays at %s, and asks for nothing else', async address => {
+      await router.navigateByUrl(address);
+      fixture.detectChanges();
+      const before = heading();
+
+      const navigation = router.navigateByUrl('/late').catch(() => 'failed');
+      await pause();
+      fixture.detectChanges();
+      expect(heading()).toBe(SIGN_IN.reference.heading);
+      expect(returnTo()).toBe('/late');
+
+      failToLoad();
+      expect(await navigation).toBe('failed');
+      fixture.detectChanges();
+      expect(router.url).toBe(address);
+      expect(heading()).toBe(before);
+      expect(returnTo()).toBe(before && address);
+      expect(page()?.tagName ?? null).toBe(before ? null : 'APP-PREFERENCES');
+    });
+
+    it('stays too when the visitor changes their mind before it is there', async () => {
+      await router.navigateByUrl('/preferences');
+      void router.navigateByUrl('/late');
+      await pause();
+      await router.navigateByUrl('/preferences');
+      fixture.detectChanges();
+      expect(heading()).toBeNull();
+      expect(page()?.tagName).toBe('APP-PREFERENCES');
+    });
   });
 
   describe('signing in', () => {

@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { NavigationEnd, ResolveEnd, Router, RouterOutlet } from '@angular/router';
+import { NavigationCancel, NavigationEnd, NavigationError, ResolveEnd, Event as RouterEvent, Router, RouterOutlet } from '@angular/router';
 
 import { SignInReturn } from '../../core/services/sign-in-return.service';
 import { SignInPrompt } from '../../shared/components/sign-in-prompt/sign-in-prompt';
@@ -28,16 +28,26 @@ export class PageOutlet {
   private readonly changeDetector = inject(ChangeDetectorRef);
   private readonly router = inject(Router);
 
+  /** Whether the prompt is up for a page that the router has yet to reach. */
+  private isAhead = false;
+
   constructor() {
     this.router.events.pipe(takeUntilDestroyed()).subscribe(event => {
       // The guards know by now whether there is a user. The outlet has to be gone before the router
       // builds the page, but may only come back after it has: a new outlet shows what was there last.
       if (event instanceof ResolveEnd && this.signInReturn.needsSignIn(event.state)) {
+        this.isAhead = true;
         this.signInReturn.askFor(event.state);
         this.changeDetector.detectChanges();
-      } else if (event instanceof NavigationEnd) {
+      } else if (event instanceof NavigationEnd || (this.isAhead && isGivenUp(event))) {
+        // Given up, for example because the page's code didn't load: the router stays where it was.
+        this.isAhead = false;
         this.signInReturn.askFor(this.router.routerState.snapshot);
       }
     });
   }
+}
+
+function isGivenUp(event: RouterEvent): boolean {
+  return event instanceof NavigationError || event instanceof NavigationCancel;
 }

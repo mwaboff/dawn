@@ -2,15 +2,17 @@ import { provideHttpClient } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { describe, expect, it, vi } from 'vitest';
-import { SIGN_IN } from '../../../core/models/sign-in-copy.model';
+import { signIn } from '../../../core/models/sign-in-copy.model';
+import { AuthService } from '../../../core/services/auth.service';
 import { SignInReturn } from '../../../core/services/sign-in-return.service';
 import { SignInPrompt } from './sign-in-prompt';
 
 describe('SignInPrompt', () => {
   async function setup() {
-    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideRouter([{ path: '**', children: [] }])] });
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideRouter([{ path: '**', children: [], data: signIn('reference') }])] });
     await TestBed.inject(Router).navigateByUrl('/reference?q=axe');
-    TestBed.inject(SignInReturn).prompt.set(SIGN_IN.reference);
+    TestBed.inject(AuthService).clearUser();
+    TestBed.inject(SignInReturn).askFor(TestBed.inject(Router).routerState.snapshot);
     const fixture = TestBed.createComponent(SignInPrompt);
     fixture.componentRef.setInput('heading', 'Sign in to open the page');
     fixture.componentRef.setInput('text', 'It is worth it.');

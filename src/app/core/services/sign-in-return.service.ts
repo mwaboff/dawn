@@ -18,17 +18,15 @@ export class SignInReturn {
 
   /** What is asked in place of the page. */
   readonly prompt = signal<SignInCopy | null>(null);
+  /** Of the page that `prompt` stands for. While its code loads, the router is still at the page before. */
+  private readonly address = signal('');
   /** Whether the prompt took the place of a page in use, and the focus with it. */
   readonly hasReplacedPage = signal(false);
   /** Links to the sign-in page then replace the page in the history, or it would be there twice. */
   readonly isAsking = computed(() => this.prompt() !== null);
 
   /** For every link to the sign-in page: the page on screen, if it is the one that asks. */
-  readonly queryParams = computed<Params | null>(() => {
-    // `router.url` is no signal, and the address can change while the page stays.
-    this.router.lastSuccessfulNavigation();
-    return this.isAsking() ? { returnTo: this.router.url } : null;
-  });
+  readonly queryParams = computed<Params | null>(() => (this.isAsking() ? { returnTo: this.address() } : null));
 
   needsSignIn(page: RouterStateSnapshot): boolean {
     return this.authService.isSignedOut() && copyOf(page) !== null;
@@ -37,15 +35,18 @@ export class SignInReturn {
   /** Asks if the page needs a user and there is none, and stops asking otherwise. */
   askFor(page: RouterStateSnapshot): void {
     this.hasReplacedPage.set(false);
+    this.address.set(page.url);
     this.prompt.set(this.needsSignIn(page) ? copyOf(page) : null);
   }
 
   /** The server doesn't know the user anymore. The open page makes way for the prompt, if it has one. */
   onSessionEnded(): void {
-    const copy = copyOf(this.router.routerState.snapshot);
+    const page = this.router.routerState.snapshot;
+    const copy = copyOf(page);
     if (!copy) return;
     this.authService.clearUser();
     this.hasReplacedPage.set(true);
+    this.address.set(page.url);
     this.prompt.set(copy);
   }
 
