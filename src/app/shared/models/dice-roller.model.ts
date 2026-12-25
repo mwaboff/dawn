@@ -70,6 +70,3 @@ export interface RollResult extends RollReadingOptions {
   total: number;
   label?: string;
 }
-
-export const DICE_ROLLER_THEMES = ['tavern-scroll'] as const;
-export type DiceRollerTheme = 'tavern-scroll';
