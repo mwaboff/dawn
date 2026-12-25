@@ -1,15 +1,11 @@
-<figure class="shot">
-  <div class="shot__frame">
-    <img
-      class="shot__img"
-      [ngSrc]="shot().src"
-      [ngSrcset]="srcset"
-      [sizes]="sizes()"
-      [width]="shot().width"
-      [height]="shot().height"
-      [alt]="shot().alt"
-      [priority]="priority()"
-    />
-  </div>
-  <figcaption class="shot__caption">{{ shot().caption }}</figcaption>
-</figure>
+<picture class="shot">
+  <source media="(max-width: 600px)" [srcset]="'/landing/' + shot().name + '-phone.webp'" />
+  <img
+    fill
+    [ngSrc]="'/landing/' + shot().name + '.webp'"
+    [ngSrcset]="srcset"
+    [sizes]="sizes()"
+    [alt]="shot().alt"
+    [priority]="priority()"
+  />
+</picture>

@@ -1,20 +1,15 @@
-/* Shared by the landing sections; each component lists this before its own stylesheet. The layout
-   variables are declared on every section host so the sections line up and breathe alike. */
+/* Shared by the landing sections; each component lists this before its own stylesheet. The spacing
+   variables are declared on every section host so the sections breathe alike. */
 :host {
-  --landing-max: 1240px;
-  --landing-gutter: clamp(1rem, 4vw, 1.5rem);
-  --landing-section-y: clamp(4rem, 8vw, 6.5rem);
-  --landing-stack: clamp(3.5rem, 7vw, 6.5rem);
+  display: block;
+  --landing-section-y: clamp(3.5rem, 7vw, 6rem);
 }
 
-.landing-eyebrow {
-  font-family: var(--font-display);
-  font-size: .8125rem;
-  font-weight: 600;
-  letter-spacing: .2em;
-  text-transform: uppercase;
-  color: var(--color-accent);
-  margin-bottom: var(--space-5);
+/* The navbar's frame, so the page starts and ends level with the logo and the Sign In button. */
+.landing-frame {
+  max-width: var(--shell-max);
+  margin-inline: auto;
+  padding-inline: var(--shell-pad-inline);
 }
 
 .landing-heading {

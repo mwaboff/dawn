@@ -5,7 +5,7 @@ import { LandingShot } from '../landing-shot/landing-shot';
 @Component({
   selector: 'app-landing-showcase',
   templateUrl: './landing-showcase.html',
-  styleUrls: ['../../landing-type.css', './landing-showcase.css'],
+  styleUrl: './landing-showcase.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [LandingShot],
   host: { '[class.reversed]': 'reversed()' },

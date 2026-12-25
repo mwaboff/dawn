@@ -10,11 +10,13 @@ describe('LandingClosing', () => {
     return fixture.nativeElement as HTMLElement;
   }
 
-  it('renders the closing heading', () => {
-    expect(setup().querySelector('h2')?.textContent?.trim()).toBe('Your table is waiting');
+  it('labels the closing section with its heading', () => {
+    const el = setup();
+    const labelledBy = el.querySelector('section')?.getAttribute('aria-labelledby');
+    expect(el.querySelector(`h2#${labelledBy}`)?.textContent?.trim()).toBeTruthy();
   });
 
-  it('renders the calls to action', () => {
-    expect(setup().querySelector('app-landing-cta-links')).toBeTruthy();
+  it('renders the call to action', () => {
+    expect(setup().querySelector('app-landing-cta')).toBeTruthy();
   });
 });

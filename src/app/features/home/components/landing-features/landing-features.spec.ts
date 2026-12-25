@@ -19,13 +19,8 @@ describe('LandingFeatures', () => {
     expect(titles).toEqual(LANDING_FEATURES.map(f => f.title));
   });
 
-  it('renders every icon path for a feature', () => {
-    const firstIcon = setup().querySelector('li.feature svg');
-    expect(firstIcon?.querySelectorAll('path').length).toBe(LANDING_FEATURES[0].iconPaths.length);
-  });
-
-  it('hides icons from assistive technology', () => {
-    const icons = Array.from(setup().querySelectorAll('svg'));
-    expect(icons.every(icon => icon.getAttribute('aria-hidden') === 'true')).toBe(true);
+  it('renders each feature description', () => {
+    const descriptions = Array.from(setup().querySelectorAll('.feature__description')).map(d => d.textContent?.trim());
+    expect(descriptions).toEqual(LANDING_FEATURES.map(f => f.description));
   });
 });

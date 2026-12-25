@@ -21,12 +21,12 @@ describe('LandingHero', () => {
     expect(el.querySelector(`#${labelledBy}`)?.tagName).toBe('H1');
   });
 
-  it('renders the calls to action', () => {
-    expect(setup().querySelector('app-landing-cta-links')).toBeTruthy();
+  it('renders the call to action', () => {
+    expect(setup().querySelector('app-landing-cta')).toBeTruthy();
   });
 
   it('renders the hero screenshot', () => {
-    expect(setup().querySelector('img')?.getAttribute('src')).toBe(HERO_SHOT.src);
+    expect(setup().querySelector('img')?.getAttribute('src')).toBe(`/landing/${HERO_SHOT.name}.webp`);
   });
 
   it('loads the hero screenshot with high priority', () => {

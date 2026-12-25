@@ -9,7 +9,7 @@ import { Home } from './home';
 import { AuthService } from '../../core/services/auth.service';
 import { UserService } from '../../shared/services/user.service';
 import { CampaignService } from '../../shared/services/campaign.service';
-import { LANDING_STEPS } from './landing.model';
+import { LANDING_CHAPTERS } from './landing.model';
 
 describe('Home', () => {
   let fixture: ComponentFixture<Home>;
@@ -42,20 +42,26 @@ describe('Home', () => {
       expect(el.querySelector('app-landing-hero')).toBeTruthy();
     });
 
-    it('renders one showcase row per landing step', () => {
-      const el = setup();
-      expect(el.querySelectorAll('app-landing-showcase').length).toBe(LANDING_STEPS.length);
+    it('labels each chapter with its own heading', () => {
+      const chapters = Array.from(setup().querySelectorAll('section.chapter'));
+      const labels = chapters.map(c => c.querySelector(`#${c.getAttribute('aria-labelledby')}`)?.textContent);
+      expect(labels).toEqual(LANDING_CHAPTERS.map(c => c.title));
     });
 
-    it('alternates showcase rows so every second one is reversed', () => {
-      const el = setup();
-      const reversed = Array.from(el.querySelectorAll('app-landing-showcase')).map(row => row.classList.contains('reversed'));
-      expect(reversed).toEqual(LANDING_STEPS.map((_, i) => i % 2 === 1));
+    it('renders one showcase row per step in each chapter', () => {
+      const chapters = Array.from(setup().querySelectorAll('section.chapter'));
+      const rows = chapters.map(c => c.querySelectorAll('app-landing-showcase').length);
+      expect(rows).toEqual(LANDING_CHAPTERS.map(c => c.steps.length));
     });
 
-    it('renders the steps section heading', () => {
-      const el = setup();
-      expect(el.querySelector('#landing-steps-title')?.textContent).toContain('From first roll to final encounter');
+    it('alternates the rows of a chapter so every second one is reversed', () => {
+      const rows = Array.from(setup().querySelector('section.chapter')!.querySelectorAll('app-landing-showcase'));
+      expect(rows.map(row => row.classList.contains('reversed'))).toEqual([false, true, false]);
+    });
+
+    it('marks only the Game Master chapter with the Fear die', () => {
+      const chapters = Array.from(setup().querySelectorAll('section.chapter'));
+      expect(chapters.map(c => c.classList.contains('chapter--fear'))).toEqual([false, true]);
     });
 
     it('renders the feature grid and closing call to action', () => {
