@@ -229,7 +229,7 @@ export class Reference implements OnInit {
         next: list => this.classOptions.set(
           list.map(c => ({ value: String(c.id), label: c.label })),
         ),
-        error: (err: unknown) => this.noticeSignedOut(err), // otherwise silent — filter select simply won't appear
+        error: () => { /* silent — filter select simply won't appear */ },
       });
   }
 
@@ -240,7 +240,7 @@ export class Reference implements OnInit {
         next: list => this.expansionOptions.set(
           list.map(e => ({ value: String(e.id), label: e.name })),
         ),
-        error: (err: unknown) => this.noticeSignedOut(err), // otherwise silent — filter select simply won't appear
+        error: () => { /* silent — filter select simply won't appear */ },
       });
   }
 
@@ -251,7 +251,7 @@ export class Reference implements OnInit {
         next: res => this.domainOptions.set(
           res.cards.map(c => ({ value: String(c.id), label: c.name })),
         ),
-        error: (err: unknown) => this.noticeSignedOut(err), // otherwise silent — filter select simply won't appear
+        error: () => { /* silent — filter select simply won't appear */ },
       });
   }
 

@@ -5,7 +5,6 @@ import { EMPTY, filter, fromEvent, merge, of, repeat, switchMap, tap, timeout, t
 
 import { AuthService } from '../../core/services/auth.service';
 import { loginInOtherTab } from '../../core/services/last-login';
-import { safeReturnPath } from './return-path.utils';
 import { ANSWER_TIMEOUT_MS, areQueuesWaiting } from './save-queue';
 
 const ASK_AGAIN_MS = 5_000;
@@ -53,7 +52,7 @@ export function watchSignedInUser(): void {
           isLoadingAgain = !isSameUser;
           if (isSameUser) setVisible(true);
           // The sign-in page has nothing to show again to somebody who is signed in.
-          else if (location.pathname === '/auth') location.assign(safeReturnPath(new URLSearchParams(location.search).get('returnTo')) ?? '/');
+          else if (location.pathname === '/auth') location.assign('/');
           else location.reload();
         }),
         // Stops when the user has signed out in the app meanwhile.

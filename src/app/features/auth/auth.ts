@@ -35,7 +35,8 @@ export class Auth {
     this.authError.set(null);
 
     this.signInReturn.keep(this.returnTo);
-    this.authService.loginWithGoogle().then(params => {
+    // By then the new window has its own copy, and this one would only grow old.
+    this.authService.loginWithGoogle().finally(() => this.signInReturn.keep(null)).then(params => {
       if (params.error) {
         this.authError.set('Sign-in failed. Please try again.');
         this.isLoading.set(false);

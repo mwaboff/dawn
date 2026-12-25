@@ -134,16 +134,6 @@ describe('watchSignedInUser', () => {
       expect(reload).not.toHaveBeenCalled();
     });
 
-    it('leaves the sign-in page for the page that asked for it', () => {
-      const assign = vi.fn();
-      vi.stubGlobal('location', { pathname: '/auth', search: '?returnTo=%2Freference%3Fq%3Daxe', assign, reload });
-      askServer.mockImplementation(() => answer({ id: 2 }));
-
-      signInElsewhere(2);
-
-      expect(assign).toHaveBeenCalledWith('/reference?q=axe');
-    });
-
     it('asks nothing when it is the same user', () => {
       signInElsewhere(1);
       expect(askServer).not.toHaveBeenCalled();

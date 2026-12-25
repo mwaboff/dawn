@@ -174,7 +174,7 @@ describe('Auth', () => {
     async function signInWithGoogle(usernameChosen: boolean) {
       vi.spyOn(TestBed.inject(AuthService), 'loginWithGoogle').mockResolvedValue({});
       component.onGoogleLogin();
-      await Promise.resolve();
+      await new Promise(resolve => setTimeout(resolve));
       httpMock.expectOne('http://localhost:8080/api/auth/me').flush({ ...user, usernameChosen });
     }
 
@@ -197,6 +197,24 @@ describe('Auth', () => {
       const { navigate } = open(returnTo);
       await signInWithGoogle(false);
       expect(navigate).toHaveBeenCalledWith(['/choose-username'], { queryParams: { returnTo }, replaceUrl: true });
+    });
+
+    it.each([
+      ['answers', () => Promise.resolve({ error: 'denied' })],
+      ['is closed', () => Promise.reject(new Error('Popup closed'))],
+    ])('keeps the address only until the Google window %s', async (_, answer) => {
+      open(returnTo);
+      const signIn = vi.spyOn(TestBed.inject(AuthService), 'loginWithGoogle').mockImplementation(() => {
+        expect(sessionStorage.length).toBe(1);
+        return answer();
+      });
+
+      component.onGoogleLogin();
+      await new Promise(resolve => setTimeout(resolve));
+
+      expect(signIn).toHaveBeenCalledOnce();
+      expect(sessionStorage.length).toBe(0);
+      expect(component.isLoading()).toBe(false);
     });
 
     it('goes home instead of to another site', () => {
