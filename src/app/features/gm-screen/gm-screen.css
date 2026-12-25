@@ -28,7 +28,7 @@
   color: var(--color-parchment);
 }
 
-.page__intro { flex: 1 1 18rem; margin: 0; color: var(--color-parchment-a70); }
+.page__head > div { flex: 1; }
 
 .page__dice,
 .page__print { flex: none; }
@@ -43,8 +43,6 @@ app-dice-roller {
 }
 
 @media (max-width: 700px) {
-  .page__head > div { flex: 1; }
-  .page__intro { order: 1; flex-basis: 100%; }
   /* No room for it beside the title. */
   .page__print { display: none; }
 }

@@ -4,7 +4,6 @@
       <p class="page__eyebrow">GM Screen</p>
       <h1 class="page__title">Rules reference</h1>
     </div>
-    <p class="page__intro">The rules a game master looks up at the table. Pinned topics are remembered on this device.</p>
     <!-- In the header, because a floating button would lie over the list. -->
     <button type="button" class="btn btn--secondary btn--sm page__print" (click)="printAll()">Print all topics</button>
     <button #diceButton type="button" class="btn btn--secondary btn--sm page__dice" aria-controls="dice-roller-menu" [attr.aria-expanded]="dice.isOpen()" (click)="dice.toggle()">Dice</button>
