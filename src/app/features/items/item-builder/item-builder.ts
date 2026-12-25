@@ -78,7 +78,7 @@ export class ItemBuilder implements OnInit {
   readonly returnTo = signal<string | null>(null);
   readonly backTarget = computed(() => this.returnTo() ?? '/reference');
   readonly backLabel = computed(() =>
-    this.returnTo() === null ? 'Back to the Codex' : 'Back to your sheet',
+    this.returnTo() === null ? 'Back to Reference' : 'Back to your sheet',
   );
 
   ngOnInit(): void {

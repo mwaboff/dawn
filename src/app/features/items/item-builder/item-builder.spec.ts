@@ -523,7 +523,7 @@ describe('ItemBuilder', () => {
   });
 
   describe('leaving the builder', () => {
-    it('goes to the codex when nobody said where the user came from', () => {
+    it('goes to the Reference page when nobody said where the user came from', () => {
       const { fixture, component, router } = setup();
       const navigate = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
       fixture.detectChanges();
@@ -531,6 +531,7 @@ describe('ItemBuilder', () => {
       component.onCancelled();
 
       expect(navigate).toHaveBeenCalledWith('/reference');
+      expect(component.backLabel()).toBe('Back to Reference');
     });
 
     it('returns to the caller that sent the user here, so an edit from a sheet lands back on it', () => {

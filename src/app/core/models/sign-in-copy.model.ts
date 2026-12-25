@@ -13,7 +13,7 @@ export interface SignInCopy {
 
 export const SIGN_IN = {
   reference: {
-    heading: 'Sign in to open the Codex',
+    heading: 'Sign in to open the Reference',
     text: 'Look up classes, domain cards, adversaries and gear, even mid-fight.',
     isForOpenPage: true,
   },

@@ -15,12 +15,12 @@ export const routes: Routes = [
         path: 'reference',
         data: signIn('reference'),
         loadComponent: () => import('./features/reference/reference').then(m => m.Reference),
-        title: 'The Codex'
+        title: 'Reference'
       },
       {
         path: 'gm-screen',
         loadComponent: () => import('./features/gm-screen/gm-screen').then(m => m.GmScreen),
-        title: 'Rules Reference'
+        title: 'GM Screen'
       },
       {
         path: 'encounters',

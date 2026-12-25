@@ -87,6 +87,10 @@ describe('Reference', () => {
     expect(component).toBeTruthy();
   });
 
+  it('is headed like its link in the menu', () => {
+    expect((fixture.nativeElement as HTMLElement).querySelector('h1')?.textContent).toBe('Reference');
+  });
+
   it('defaults filters to { isOfficial: true } so Official content is the initial filter', () => {
     expect(component.filters()).toEqual({ isOfficial: true });
   });
