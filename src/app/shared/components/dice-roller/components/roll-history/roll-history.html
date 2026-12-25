@@ -20,7 +20,7 @@
         <span class="roll__facts">
           @for (mod of roll.modifiers; track $index) {
             @if (mod.value !== 0) {
-              <span class="fact">{{ mod.label }} {{ formatModifier(mod.value) }}</span>
+              <span class="fact">{{ mod.label }} {{ signed(mod.value) }}</span>
             }
           }
           @if (roll.advantage; as advantage) {

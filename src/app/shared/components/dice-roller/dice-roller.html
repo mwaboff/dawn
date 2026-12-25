@@ -86,7 +86,7 @@
             <div class="ts-result-total">{{ isRolling() ? displayTotal() : roll.total }}</div>
             <app-roll-details [result]="roll" [rolling]="isRolling()" />
             @if (isRolling()) {
-              <!-- Keeps the line of the outcome free, so that nothing moves when it comes. -->
+              <!-- Keeps the line of the outcome free, so that nothing moves when it comes. A reaction rarely has one. -->
               @if (roll.duality && !roll.reaction) {
                 <div class="ts-result-outcome">&nbsp;</div>
               }
@@ -94,9 +94,6 @@
               <div class="ts-result-outcome">
                 <span class="ts-outcome--{{ outcome }}">{{ outcomeLabel(roll) }}</span>
               </div>
-              @if (outcome === 'crit') {
-                <span class="sr-only">Critical Success!</span>
-              }
             }
           } @else {
             <div class="ts-result-empty">—</div>

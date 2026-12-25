@@ -109,7 +109,7 @@ describe('RollHistory', () => {
       modifiers: [{ label: 'Agility', value: 2 }, { label: 'Bonus', value: -1 }, { label: 'Nothing', value: 0 }],
     })]);
 
-    expect(all('.fact')).toEqual(['Agility +2', 'Bonus -1']);
+    expect(all('.fact')).toEqual(['Agility +2', 'Bonus −1']);
   });
 
   it('shows the damage type and that it was a reaction', () => {

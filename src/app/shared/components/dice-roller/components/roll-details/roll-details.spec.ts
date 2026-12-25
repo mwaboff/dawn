@@ -62,7 +62,7 @@ describe('RollDetails', () => {
     expect(element.querySelector('.sr-only')?.textContent).toBe('Hope: 9; Fear: 4; d6: 2');
   });
 
-  it.each([[3, '+3'], [-2, '-2']])('shows a modifier of %i next to the dice', (modifierTotal, text) => {
+  it.each([[3, '+3'], [-2, '−2']])('shows a modifier of %i next to the dice', (modifierTotal, text) => {
     show({ diceResults: [{ type: 'd6', value: 4 }], modifierTotal });
 
     expect(element.querySelector('.modifier')?.textContent).toBe(text);

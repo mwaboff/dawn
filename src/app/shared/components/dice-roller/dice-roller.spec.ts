@@ -264,8 +264,8 @@ describe('DiceRoller', () => {
     service.isOpen.set(true);
     fixture.detectChanges();
 
-    const panel = fixture.nativeElement.querySelector('.ts-result-outcome');
-    expect(panel?.textContent?.trim()).toBe('Critical Success!');
+    const panel = fixture.nativeElement.querySelector('.ts-result-panel');
+    expect(panel.textContent.match(/Critical Success!/g)).toHaveLength(1);
   });
 
   it('clear history button calls service.clearHistory()', () => {
@@ -673,7 +673,7 @@ describe('DiceRoller', () => {
 
     it('carries them from the pending request into service.roll()', () => {
       const spy = vi.spyOn(service, 'roll');
-      const options = { takeHighest: true, showDice: true, damageType: 'MAGIC' as const, reaction: true };
+      const options = { takeHighest: true, damageType: 'MAGIC' as const, reaction: true };
 
       service.externalTrigger({ dice: [], includeDuality: true, autoRoll: true, ...options });
       fixture.detectChanges();
@@ -722,6 +722,21 @@ describe('DiceRoller', () => {
       fixture.detectChanges();
 
       expect(text('.ts-result-outcome')).toBeUndefined();
+    });
+
+    it('brings the result into view again when the dice have landed', () => {
+      vi.useFakeTimers();
+      const scrollIntoView = vi.fn();
+      Object.assign(Element.prototype, { scrollIntoView });
+      service.externalTrigger({ dice: [], includeDuality: true, reaction: true, autoRoll: true });
+      fixture.detectChanges();
+      scrollIntoView.mockClear();
+
+      vi.advanceTimersByTime(250);
+      fixture.detectChanges();
+
+      expect(scrollIntoView).toHaveBeenCalledOnce();
+      Reflect.deleteProperty(Element.prototype, 'scrollIntoView');
     });
 
     it('still shows a critical success on a reaction', () => {

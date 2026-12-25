@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import { DICE_TYPES, RollResult } from '../../../../models/dice-roller.model';
 import { countedDie } from '../../../../utils/dice-roll.utils';
+import { signed } from '../../../../utils/signed.utils';
 import { DieShape } from '../die-shape/die-shape';
 
 /**
@@ -18,6 +19,8 @@ export class RollDetails {
   readonly result = input.required<RollResult>();
   /** Keeps the dice faces blank, so nothing moves when the numbers land. */
   readonly rolling = input(false);
+
+  protected readonly signed = signed;
 
   /** The one die that counts. */
   protected readonly counted = computed(() => countedDie(this.result().diceResults, this.result()));

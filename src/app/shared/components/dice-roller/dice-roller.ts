@@ -85,8 +85,10 @@ export class DiceRoller implements OnDestroy {
       if (this.service.isOpen()) onCleanup(escapeStack.add(() => this.onEscape()));
     });
 
-    // In a short window a new result would otherwise land below the edge of the tray.
+    // In a short window a new result would otherwise land below the edge of the tray. Once more when the
+    // dice have landed, because the outcome of a reaction only takes its line then.
     afterRenderEffect(() => {
+      this.isRolling();
       if (this.recent()) this.resultRef()?.nativeElement.scrollIntoView?.({ block: 'nearest' });
     });
 

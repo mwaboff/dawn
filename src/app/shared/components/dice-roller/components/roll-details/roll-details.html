@@ -26,6 +26,6 @@
     />
   }
   @if (result().modifierTotal; as modifier) {
-    <span class="modifier">{{ modifier > 0 ? '+' : '' }}{{ modifier }}</span>
+    <span class="modifier">{{ signed(modifier) }}</span>
   }
 </div>

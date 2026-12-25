@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 import { DualityResult, RollResult } from '../../../../models/dice-roller.model';
+import { signed } from '../../../../utils/signed.utils';
 
 const OUTCOMES: Readonly<Record<NonNullable<DualityResult['outcome']>, string>> = {
   hope: 'Hope',
@@ -22,14 +23,11 @@ export class RollHistory {
   readonly cleared = output<void>();
 
   protected readonly outcomes = OUTCOMES;
+  protected readonly signed = signed;
 
   /** The dice that are not Duality Dice, such as "d6:4, d8:7". */
   protected diceText({ diceResults, duality }: RollResult): string {
     const text = diceResults.map(({ type, value }) => `${type}:${value}`).join(', ');
     return text && duality ? `${text} + ` : text;
-  }
-
-  protected formatModifier(value: number): string {
-    return value >= 0 ? `+${value}` : `${value}`;
   }
 }
