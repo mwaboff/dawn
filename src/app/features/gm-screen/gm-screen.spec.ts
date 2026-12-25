@@ -15,8 +15,8 @@ describe('GmScreen', () => {
     fixture.detectChanges();
   });
 
-  it('is the rules reference', () => {
-    expect(element.querySelector('h1')?.textContent).toBe('Rules reference');
+  it('is headed like its link in the menu, and has every rules topic', () => {
+    expect(element.querySelector('h1')?.textContent).toBe('GM Screen');
     expect(element.querySelectorAll('app-rules-reference .list__topic').length).toBe(26);
   });
 
