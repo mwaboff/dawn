@@ -7,15 +7,6 @@ import { AuthService } from './auth.service';
 
 const KEPT_KEY = 'sign-in-return';
 
-/** In the state of the history entry that a visitor comes back to, so that a reload doesn't lose it. */
-interface ReturnState {
-  isBackFromSignIn?: boolean;
-}
-
-export function isBackFromSignIn(state: unknown): boolean {
-  return (state as ReturnState | null)?.isBackFromSignIn === true;
-}
-
 /**
  * Asks visitors to sign in where a page needs it, and brings them back to that page. The address travels
  * as `returnTo` in the address of the sign-in pages, so that it survives a reload.
@@ -66,10 +57,9 @@ export class SignInReturn {
   /** Leaves a sign-in page. It is replaced, so that Back doesn't ask somebody signed in to sign in. */
   leave(returnTo: string | null, needsUsername = false): Promise<boolean> {
     const path = safeReturnPath(returnTo);
-    const state: ReturnState = { isBackFromSignIn: true };
     return needsUsername
       ? this.router.navigate(['/choose-username'], { queryParams: { returnTo: path }, replaceUrl: true })
-      : this.router.navigateByUrl(path ?? '/', { replaceUrl: true, state });
+      : this.router.navigateByUrl(path ?? '/', { replaceUrl: true });
   }
 
   /**

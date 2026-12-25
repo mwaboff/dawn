@@ -175,7 +175,7 @@ describe('PageOutlet', () => {
       expect(heading()).toBeNull();
     });
 
-    it('accepts an invite only once the visitor says so, also after choosing a username', async () => {
+    it('joins the campaign of an invite, once, also after choosing a username', async () => {
       const newUser = { ...USER, role: 'USER', usernameChosen: false };
       await followPrompt(`/campaigns/join/${INVITE}`);
       signIn(newUser);
@@ -191,10 +191,12 @@ describe('PageOutlet', () => {
       await arrive();
 
       expect(router.url).toBe(`/campaigns/join/${INVITE}`);
-      http.verify();
-      element().querySelector<HTMLElement>('app-campaign-join button')!.click();
       const join = http.expectOne(request => request.url.endsWith(`/campaigns/join/${INVITE}`));
       expect(join.request.method).toBe('POST');
+      join.flush({ campaignId: 5, campaignName: 'Dragon Slayers', message: '' });
+      fixture.detectChanges();
+      expect(page()?.textContent).toContain('Welcome to the Party!');
+      http.verify();
     });
   });
 

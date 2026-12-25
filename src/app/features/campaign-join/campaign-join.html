@@ -1,10 +1,6 @@
 <div class="campaign-join">
   <div class="join-card">
-    @if (asksFirst()) {
-      <h1 class="join-title">Ready to join?</h1>
-      <p class="join-message">Your group is waiting.</p>
-      <button type="button" class="join-btn" (click)="join()">Join Campaign</button>
-    } @else if (joining()) {
+    @if (joining()) {
       <div class="join-loading">
         <div class="join-spinner"></div>
         <h1 class="join-title">Joining campaign...</h1>

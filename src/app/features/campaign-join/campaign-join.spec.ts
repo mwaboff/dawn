@@ -12,7 +12,7 @@ describe('CampaignJoin', () => {
   let fixture: ComponentFixture<CampaignJoin>;
   let httpMock: HttpTestingController;
 
-  function setup(token = 'test-token', isBack = false): void {
+  function setup(token = 'test-token', state: object = {}): void {
     TestBed.configureTestingModule({
       imports: [CampaignJoin],
       providers: [
@@ -30,7 +30,7 @@ describe('CampaignJoin', () => {
       ],
     });
 
-    vi.spyOn(TestBed.inject(Location), 'getState').mockReturnValue(isBack ? { isBackFromSignIn: true, navigationId: 2 } : null);
+    TestBed.inject(Location).replaceState('/campaigns/join/' + token, '', state);
     fixture = TestBed.createComponent(CampaignJoin);
     component = fixture.componentInstance;
     httpMock = TestBed.inject(HttpTestingController);
@@ -101,18 +101,23 @@ describe('CampaignJoin', () => {
     expect(component.error()).toBe('expired');
   });
 
-  it('asks before joining when the visitor comes back from signing in', () => {
-    setup('test-token', true);
+  it('joins once, also when the page is loaded again or Back leads to it', () => {
+    const joined = { campaignId: 1, campaignName: 'Dragon Slayers', message: '' };
+    setup();
     fixture.detectChanges();
-    httpMock.expectNone(() => true);
+    httpMock.expectOne(r => r.url.includes('/dh/campaigns/join/test-token')).flush(joined);
 
-    const button = (fixture.nativeElement as HTMLElement).querySelector('button');
-    expect(button?.textContent).toBe('Join Campaign');
-    button?.click();
+    const again = TestBed.createComponent(CampaignJoin);
+    again.detectChanges();
+    httpMock.expectNone(() => true);
+    expect((again.nativeElement as HTMLElement).textContent).toContain('You have joined Dragon Slayers');
+  });
+
+  it('does not tell another user that they have joined', () => {
+    setup('test-token', { joined: { userId: 7, campaign: { campaignId: 1, campaignName: 'Dragon Slayers', message: '' } } });
     fixture.detectChanges();
-    httpMock.expectOne(r => r.url.includes('/dh/campaigns/join/test-token')).flush({ campaignId: 1, campaignName: 'A', message: '' });
-    fixture.detectChanges();
-    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Welcome to the Party!');
+    expect((fixture.nativeElement as HTMLElement).textContent).not.toContain('Dragon Slayers');
+    httpMock.expectOne(r => r.url.includes('/dh/campaigns/join/test-token')).flush({});
   });
 
   it('hands a visitor without a session over to the sign-in prompt', () => {

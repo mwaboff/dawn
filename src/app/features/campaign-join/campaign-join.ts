@@ -2,9 +2,15 @@ import { Component, ChangeDetectionStrategy, inject, signal, OnInit } from '@ang
 import { Location } from '@angular/common';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
-import { SignInReturn, isBackFromSignIn } from '../../core/services/sign-in-return.service';
+import { AuthService } from '../../core/services/auth.service';
+import { SignInReturn } from '../../core/services/sign-in-return.service';
 import { CampaignService } from '../../shared/services/campaign.service';
 import { JoinCampaignResponse } from '../../shared/models/campaign-api.model';
+
+/** Kept in the history entry of the invite. An invite works once, so a reload or Back must not send it again. */
+interface JoinedState {
+  joined?: { userId: number | undefined; campaign: JoinCampaignResponse };
+}
 
 @Component({
   selector: 'app-campaign-join',
@@ -16,28 +22,29 @@ import { JoinCampaignResponse } from '../../shared/models/campaign-api.model';
 export class CampaignJoin implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly campaignService = inject(CampaignService);
+  private readonly authService = inject(AuthService);
   private readonly signInReturn = inject(SignInReturn);
+  private readonly location = inject(Location);
 
-  /**
-   * Opening the link is what accepts the invite. Coming back from the sign-in page is no such click, so
-   * the page asks for one.
-   */
-  readonly asksFirst = signal(isBackFromSignIn(inject(Location).getState()));
-  readonly joining = signal(false);
+  readonly joining = signal(true);
   readonly result = signal<JoinCampaignResponse | null>(null);
   readonly error = signal<'expired' | 'not-found' | 'unknown' | null>(null);
 
   ngOnInit(): void {
-    if (!this.asksFirst()) this.join();
-  }
+    const joined = this.joinedBefore();
+    if (joined) {
+      this.result.set(joined);
+      this.joining.set(false);
+      return;
+    }
 
-  join(): void {
-    this.asksFirst.set(false);
-    this.joining.set(true);
+    const address = this.location.path();
     const token = this.route.snapshot.paramMap.get('token') ?? '';
     this.campaignService.joinCampaign(token).subscribe({
       next: (response) => {
         this.result.set(response);
+        // Not in the history entry of another page, if the user has gone on meanwhile.
+        if (this.location.path() === address) this.rememberJoined(response);
         this.joining.set(false);
       },
       error: (err: HttpErrorResponse) => {
@@ -58,5 +65,16 @@ export class CampaignJoin implements OnInit {
         }
       },
     });
+  }
+
+  private joinedBefore(): JoinCampaignResponse | null {
+    const { joined } = (this.location.getState() ?? {}) as JoinedState;
+    return joined && joined.userId === this.authService.user()?.id ? joined.campaign : null;
+  }
+
+  private rememberJoined(campaign: JoinCampaignResponse): void {
+    const state: JoinedState = { joined: { userId: this.authService.user()?.id, campaign } };
+    // The router keeps its own notes in there too.
+    this.location.replaceState(this.location.path(), '', { ...(this.location.getState() as object | null), ...state });
   }
 }

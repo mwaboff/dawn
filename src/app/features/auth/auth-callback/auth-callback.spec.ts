@@ -50,7 +50,7 @@ describe('AuthCallback', () => {
 
     it('goes back to the page that asked for signing in', async () => {
       const { navigateByUrl } = await open('');
-      expect(navigateByUrl).toHaveBeenCalledWith(returnTo, { replaceUrl: true, state: { isBackFromSignIn: true } });
+      expect(navigateByUrl).toHaveBeenCalledWith(returnTo, { replaceUrl: true });
     });
 
     it('takes the address along to the username page', async () => {
