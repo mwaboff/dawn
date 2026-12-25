@@ -45,28 +45,28 @@ export const HERO_SHOT: LandingShot = {
 export const LANDING_CHAPTERS: LandingChapter[] = [
   {
     id: 'players',
-    title: 'For players',
+    title: 'For the players',
     die: 'hope',
     steps: [
       {
-        title: 'Make a character',
-        body: 'Read the cards, pick what you like, and your Evasion, Armor and Hit Points fill in as you go. Not sure about your traits? Every class comes with a suggested set.',
+        title: 'No more passing the book around',
+        body: 'Classes, ancestries and cards are all there to read. Pick what sounds like trouble, and your Evasion and Hit Points fill themselves in.',
         shot: {
           name: 'step-build',
           alt: 'Vessa Thornwild, a level 1 Sorcerer, on the domain cards step. Both cards are picked, and her Evasion, Armor and Hit Points are filled in.',
         },
       },
       {
-        title: 'Roll from your sheet',
-        body: 'Tap a trait to roll your Duality Dice, modifier included. Attacks and damage are one tap too. Your Evasion, Armor and damage thresholds already count your gear.',
+        title: 'Tap Strength. Roll with Hope.',
+        body: 'Results may vary. The +4 won’t.',
         shot: {
           name: 'step-play',
           alt: 'The dice roller after a Strength roll. It shows the total, a result with Hope, and the +4 it added.',
         },
       },
       {
-        title: 'Level up, no page flipping',
-        body: 'You see what each advancement changes before you commit, and you’re only offered domain cards you can take.',
+        title: 'Level up before the pizza arrives',
+        body: 'See what every choice changes before you commit. Regret it anyway? Level back down.',
         shot: {
           name: 'step-grow',
           alt: 'Taking a Guardian from level 5 to 6. Two advancements raise Hit Points from 9 to 10 and Stress from 6 to 7.',
@@ -76,31 +76,31 @@ export const LANDING_CHAPTERS: LandingChapter[] = [
   },
   {
     id: 'game-masters',
-    title: 'For Game Masters',
+    title: 'Behind the GM screen',
     die: 'fear',
     steps: [
       {
-        title: 'Keep an eye on the party',
-        body: 'Send each player an invite link. Once their characters are in, you’ll see everyone’s Hit Points, Stress and Hope on one screen, with your Fear, countdowns and notes.',
+        title: 'Pell says it’s fine',
+        body: 'Pell is out of Armor. What your players mark on their sheets shows up on your screen seconds later.',
         shot: {
           name: 'step-gather',
-          alt: 'A campaign’s GM screen, with the Fear counter and the Evasion, thresholds, Hit Points, Stress, Armor and Hope of four characters.',
+          alt: 'A campaign’s GM screen, with the Fear counter and the Evasion, thresholds, Hit Points, Stress, Armor and Hope of four characters. Pell Cinderwick has no Armor left.',
         },
       },
       {
-        title: 'Build the fight',
-        body: 'Pick your adversaries and the Battle Points add up as you go.',
+        title: 'Room for one more ghost',
+        body: 'Three Battle Points left, to be exact. The builder keeps count, so if the fight turns brutal, you meant it.',
         shot: {
           name: 'step-plan',
           alt: 'A fight in the encounter builder. A bar shows 11 of 14 Battle Points spent and 3 left.',
         },
       },
       {
-        title: 'Run it at the table',
-        body: 'Mark Hit Points, Stress and conditions for each adversary. Open one to read what it can do and roll its attack.',
+        title: 'Which sentry was Vulnerable again?',
+        body: 'Sentry B. Every adversary keeps its own Hit Points, Stress and conditions, and its attack is right there to roll.',
         shot: {
           name: 'step-command',
-          alt: 'A fight in progress. Each adversary shows its Difficulty, thresholds, Hit Points and Stress. One is defeated and one is Vulnerable.',
+          alt: 'A fight in progress. Each adversary shows its Difficulty, thresholds, Hit Points and Stress. Drowned Sentry A is defeated and Drowned Sentry B is Vulnerable.',
         },
       },
     ],
@@ -110,14 +110,14 @@ export const LANDING_CHAPTERS: LandingChapter[] = [
 export const LANDING_FEATURES: LandingFeature[] = [
   {
     title: 'The Codex',
-    description: 'Look up classes, domain cards, adversaries, gear and more.',
+    description: 'Classes, domain cards, adversaries and gear, for when you should be doing something else.',
   },
   {
-    title: 'Rules reference',
-    description: 'Rolls, conditions, rests and GM moves. Pin the ones you look up most.',
+    title: 'The rules',
+    description: 'Settle the argument, then get back to the fight. No account needed.',
   },
   {
     title: 'Homebrew',
-    description: 'Make your own weapons, armor and loot, and share them with your campaign.',
+    description: 'Make your own weapons, armor and loot, and share them with your campaign. Cursed spoons welcome.',
   },
 ];

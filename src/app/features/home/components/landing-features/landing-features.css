@@ -23,7 +23,7 @@
   font-size: var(--text-base);
   line-height: 1.7;
   color: var(--color-parchment-a80);
-  text-wrap: pretty;
+  text-wrap: balance;
 }
 
 @media (max-width: 768px) {

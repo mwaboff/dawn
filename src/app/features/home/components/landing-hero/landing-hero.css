@@ -21,15 +21,14 @@
 }
 
 .hero__title {
-  font-size: clamp(1.75rem, 7.8vw, 5.25rem);
+  font-size: clamp(1.9rem, 4.7vw, 4.25rem);
   font-weight: 400;
   line-height: 1.1;
   color: var(--color-parchment);
-  text-wrap: balance;
   animation: fadeInUp .7s ease-out both;
 }
 
-.hero__line { display: block; }
+.hero__line { display: block; text-wrap: balance; }
 
 .hero__line--accent {
   font-weight: 900;
@@ -38,12 +37,11 @@
 }
 
 .hero__lede {
-  max-width: 40rem;
+  max-width: 50rem;
   margin: var(--space-10) auto 0;
   font-size: clamp(1.05rem, 2vw, 1.25rem);
   line-height: 1.7;
   color: var(--color-parchment-a80);
-  text-wrap: balance;
 }
 
 .hero__cta { margin-top: var(--space-11); }
