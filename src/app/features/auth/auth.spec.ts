@@ -1,7 +1,8 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter, ActivatedRoute } from '@angular/router';
+import { provideRouter, ActivatedRoute, Router } from '@angular/router';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting, HttpTestingController } from '@angular/common/http/testing';
+import { AuthService } from '../../core/services/auth.service';
 import { Auth } from './auth';
 
 describe('Auth', () => {
@@ -87,8 +88,7 @@ describe('Auth', () => {
 
   it('should handle dev login success', () => {
     setup();
-    const navigateSpy = // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    vi.spyOn((component as any).router, 'navigate');
+    const navigateSpy = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
 
     component.onDevLogin();
     expect(component.isLoading()).toBe(true);
@@ -105,13 +105,12 @@ describe('Auth', () => {
     });
 
     expect(component.isLoading()).toBe(false);
-    expect(navigateSpy).toHaveBeenCalledWith(['/']);
+    expect(navigateSpy).toHaveBeenCalledWith('/', { replaceUrl: true });
   });
 
   it('should navigate to choose-username when dev login returns usernameChosen false', () => {
     setup();
-    const navigateSpy = // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    vi.spyOn((component as any).router, 'navigate');
+    const navigateSpy = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
 
     component.onDevLogin();
 
@@ -126,7 +125,7 @@ describe('Auth', () => {
       usernameChosen: false
     });
 
-    expect(navigateSpy).toHaveBeenCalledWith(['/choose-username']);
+    expect(navigateSpy).toHaveBeenCalledWith(['/choose-username'], { queryParams: { returnTo: null }, replaceUrl: true });
   });
 
   it('should display error on dev login failure', () => {
@@ -149,5 +148,72 @@ describe('Auth', () => {
     const btn = fixture.nativeElement.querySelector('.google-btn');
     expect(btn.disabled).toBe(true);
     expect(btn.textContent).toContain('Signing in');
+  });
+
+  describe('coming from a page that asked for it', () => {
+    const returnTo = '/reference?type=WEAPON&q=axe';
+    const user = {
+      id: 1,
+      username: 'testuser',
+      role: 'USER',
+      email: 'test@example.com',
+      createdAt: '2026-01-01T00:00:00',
+      lastModifiedAt: '2026-01-01T00:00:00',
+      usernameChosen: true,
+    };
+
+    function open(address: string) {
+      setup({ returnTo: address });
+      const router = TestBed.inject(Router);
+      return {
+        navigate: vi.spyOn(router, 'navigate').mockResolvedValue(true),
+        navigateByUrl: vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true),
+      };
+    }
+
+    async function signInWithGoogle(usernameChosen: boolean) {
+      vi.spyOn(TestBed.inject(AuthService), 'loginWithGoogle').mockResolvedValue({});
+      component.onGoogleLogin();
+      await Promise.resolve();
+      httpMock.expectOne('http://localhost:8080/api/auth/me').flush({ ...user, usernameChosen });
+    }
+
+    afterEach(() => sessionStorage.clear());
+
+    it('goes back there after Dev Login', () => {
+      const { navigateByUrl } = open(returnTo);
+      component.onDevLogin();
+      httpMock.expectOne('http://localhost:8080/api/auth/dev-login').flush(user);
+      expect(navigateByUrl).toHaveBeenCalledWith(returnTo, { replaceUrl: true });
+    });
+
+    it('goes back there after signing in with Google', async () => {
+      const { navigateByUrl } = open(returnTo);
+      await signInWithGoogle(true);
+      expect(navigateByUrl).toHaveBeenCalledWith(returnTo, { replaceUrl: true });
+    });
+
+    it('takes the address along to the username page', async () => {
+      const { navigate } = open(returnTo);
+      await signInWithGoogle(false);
+      expect(navigate).toHaveBeenCalledWith(['/choose-username'], { queryParams: { returnTo }, replaceUrl: true });
+    });
+
+    it('goes home instead of to another site', () => {
+      const { navigateByUrl } = open('//evil.example');
+      component.onDevLogin();
+      httpMock.expectOne('http://localhost:8080/api/auth/dev-login').flush(user);
+      expect(navigateByUrl).toHaveBeenCalledWith('/', { replaceUrl: true });
+    });
+
+    it('goes on at once when the visitor is signed in already', () => {
+      TestBed.configureTestingModule({
+        providers: [{ provide: AuthService, useValue: { isLoggedIn: () => true } }],
+      });
+      const leave = vi.spyOn(Router.prototype, 'navigateByUrl').mockResolvedValue(true);
+      setup({ returnTo });
+      expect(leave).toHaveBeenCalledWith(returnTo, { replaceUrl: true });
+      leave.mockRestore();
+    });
   });
 });

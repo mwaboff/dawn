@@ -1,5 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting, HttpTestingController } from '@angular/common/http/testing';
 import { ChooseUsername } from './choose-username';
@@ -78,8 +78,7 @@ describe('ChooseUsername', () => {
   });
 
   it('should submit and navigate on success', () => {
-    const navigateSpy = // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    vi.spyOn((component as any).router, 'navigate');
+    const navigateSpy = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
     component.usernameControl.setValue('coolname');
 
     component.onSubmit();
@@ -95,7 +94,7 @@ describe('ChooseUsername', () => {
     });
 
     expect(component.isLoading()).toBe(false);
-    expect(navigateSpy).toHaveBeenCalledWith(['/']);
+    expect(navigateSpy).toHaveBeenCalledWith('/', { replaceUrl: true });
   });
 
   it('should display error on 409 conflict', () => {
@@ -144,5 +143,17 @@ describe('ChooseUsername', () => {
     const error = fixture.nativeElement.querySelector('.field-error');
     expect(error).toBeTruthy();
     expect(error.textContent).toContain('required');
+  });
+
+  it('goes back to the page that asked for signing in', () => {
+    const { snapshot } = TestBed.inject(ActivatedRoute);
+    vi.spyOn(snapshot, 'queryParamMap', 'get').mockReturnValue(convertToParamMap({ returnTo: '/reference?q=axe' }));
+    const navigateByUrl = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+
+    component.usernameControl.setValue('validname');
+    component.onSubmit();
+    httpMock.expectOne('http://localhost:8080/api/auth/choose-username').flush({ id: 1, usernameChosen: true });
+
+    expect(navigateByUrl).toHaveBeenCalledWith('/reference?q=axe', { replaceUrl: true });
   });
 });

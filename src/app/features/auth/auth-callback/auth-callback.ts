@@ -1,5 +1,6 @@
 import { Component, ChangeDetectionStrategy, inject, afterNextRender } from '@angular/core';
 import { Router } from '@angular/router';
+import { SignInReturn } from '../../../core/services/sign-in-return.service';
 
 @Component({
   selector: 'app-auth-callback',
@@ -9,6 +10,7 @@ import { Router } from '@angular/router';
 })
 export class AuthCallback {
   private readonly router = inject(Router);
+  private readonly signInReturn = inject(SignInReturn);
 
   constructor() {
     afterNextRender(() => {
@@ -25,12 +27,11 @@ export class AuthCallback {
         window.opener.postMessage(data, window.location.origin);
         window.close();
       } else {
+        const returnTo = this.signInReturn.takeKept();
         if (data.params.error) {
-          this.router.navigate(['/auth'], { queryParams: { error: data.params.error } });
-        } else if (data.params.needsUsername === 'true') {
-          this.router.navigate(['/choose-username']);
+          this.router.navigate(['/auth'], { queryParams: { error: data.params.error, returnTo } });
         } else {
-          this.router.navigate(['/']);
+          this.signInReturn.leave(returnTo, data.params.needsUsername === 'true');
         }
       }
     });

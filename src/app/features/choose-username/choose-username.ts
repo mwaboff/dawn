@@ -1,8 +1,9 @@
 import { Component, ChangeDetectionStrategy, signal, inject } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Router } from '@angular/router';
+import { ActivatedRoute } from '@angular/router';
 import { AuthService } from '../../core/services/auth.service';
+import { SignInReturn } from '../../core/services/sign-in-return.service';
 
 @Component({
   selector: 'app-choose-username',
@@ -13,7 +14,8 @@ import { AuthService } from '../../core/services/auth.service';
 })
 export class ChooseUsername {
   private readonly authService = inject(AuthService);
-  private readonly router = inject(Router);
+  private readonly signInReturn = inject(SignInReturn);
+  private readonly route = inject(ActivatedRoute);
   private readonly fb = inject(FormBuilder);
 
   readonly usernameError = signal<string | null>(null);
@@ -40,7 +42,7 @@ export class ChooseUsername {
       }).subscribe({
         next: () => {
           this.isLoading.set(false);
-          this.router.navigate(['/']);
+          this.signInReturn.leave(this.route.snapshot.queryParamMap.get('returnTo'));
         },
         error: (error: HttpErrorResponse) => {
           this.isLoading.set(false);

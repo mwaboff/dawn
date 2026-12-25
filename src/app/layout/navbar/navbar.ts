@@ -4,6 +4,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationSkipped, NavigationStart, Router, RouterLink } from '@angular/router';
 import { filter } from 'rxjs';
 import { AuthService } from '../../core/services/auth.service';
+import { SignInReturn } from '../../core/services/sign-in-return.service';
 import { SignOut } from '../../core/services/sign-out.service';
 import { ENCOUNTERS_LIST_PATH, ENCOUNTER_NEW_PATH } from '../../features/encounters/encounter-routes';
 import { focusAfterRender } from '../../shared/utils/focus.utils';
@@ -35,6 +36,7 @@ export class Navbar {
   readonly authService = inject(AuthService);
   readonly gmScreen = inject(GmScreenMenu);
   readonly signOut = inject(SignOut);
+  readonly signInReturn = inject(SignInReturn);
   readonly encountersPath = ENCOUNTERS_LIST_PATH;
 
   /**
