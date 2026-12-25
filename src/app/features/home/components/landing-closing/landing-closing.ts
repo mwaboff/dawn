@@ -1,11 +1,11 @@
 import { ChangeDetectionStrategy, Component } from '@angular/core';
-import { LandingCtaLinks } from '../landing-cta-links/landing-cta-links';
+import { LandingCta } from '../landing-cta/landing-cta';
 
 @Component({
   selector: 'app-landing-closing',
   templateUrl: './landing-closing.html',
   styleUrls: ['../../landing-type.css', './landing-closing.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [LandingCtaLinks],
+  imports: [LandingCta],
 })
 export class LandingClosing {}

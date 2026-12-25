@@ -21,8 +21,8 @@ describe('LandingHero', () => {
     expect(el.querySelector(`#${labelledBy}`)?.tagName).toBe('H1');
   });
 
-  it('renders the calls to action', () => {
-    expect(setup().querySelector('app-landing-cta-links')).toBeTruthy();
+  it('renders the call to action', () => {
+    expect(setup().querySelector('app-landing-cta')).toBeTruthy();
   });
 
   it('renders the hero screenshot', () => {

@@ -46,13 +46,6 @@
 
 .hero__cta { margin-top: var(--space-11); }
 
-.hero__fine {
-  margin-top: var(--space-7);
-  font-size: var(--text-sm);
-  color: var(--color-parchment-a55);
-  text-wrap: balance;
-}
-
 .hero__shot {
   position: relative;
   margin-top: clamp(2rem, 5vh, 4rem);

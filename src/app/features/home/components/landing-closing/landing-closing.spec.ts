@@ -16,7 +16,7 @@ describe('LandingClosing', () => {
     expect(el.querySelector(`h2#${labelledBy}`)?.textContent?.trim()).toBeTruthy();
   });
 
-  it('renders the calls to action', () => {
-    expect(setup().querySelector('app-landing-cta-links')).toBeTruthy();
+  it('renders the call to action', () => {
+    expect(setup().querySelector('app-landing-cta')).toBeTruthy();
   });
 });

@@ -23,19 +23,10 @@ export interface LandingFeature {
   description: string;
 }
 
-export interface LandingCta {
-  label: string;
-  route: string;
-  variant: 'primary' | 'secondary';
-}
-
 /** Widths each desktop shot is exported at: `{name}-{width}.webp`, and `{name}.webp` for the largest. */
 export const LANDING_SHOT_WIDTHS = [1080, 1620, 2160] as const;
 
-export const LANDING_CTAS: LandingCta[] = [
-  { label: 'Make a Character', route: '/auth', variant: 'primary' },
-  { label: 'Look Up a Rule', route: '/gm-screen', variant: 'secondary' },
-];
+export const LANDING_CTA = { label: 'Make a Character', route: '/auth' };
 
 export const HERO_SHOT: LandingShot = {
   name: 'hero-sheet',
@@ -49,8 +40,8 @@ export const LANDING_CHAPTERS: LandingChapter[] = [
     die: 'hope',
     steps: [
       {
-        title: 'No more passing the book around',
-        body: 'Classes, ancestries and cards are all there to read. Pick what sounds like trouble, and your Evasion and Hit Points fill themselves in.',
+        title: 'Pick what sounds like trouble',
+        body: 'Read the classes, ancestries and cards as you choose. Your Evasion and Hit Points fill themselves in.',
         shot: {
           name: 'step-build',
           alt: 'Vessa Thornwild, a level 1 Sorcerer, on the domain cards step. Both cards are picked, and her Evasion, Armor and Hit Points are filled in.',
@@ -66,7 +57,7 @@ export const LANDING_CHAPTERS: LandingChapter[] = [
       },
       {
         title: 'Level up before the pizza arrives',
-        body: 'See what every choice changes before you commit. Regret it anyway? Level back down.',
+        body: 'See what a choice changes before you commit. Regret it anyway? Level back down.',
         shot: {
           name: 'step-grow',
           alt: 'Taking a Guardian from level 5 to 6. Two advancements raise Hit Points from 9 to 10 and Stress from 6 to 7.',
@@ -110,11 +101,11 @@ export const LANDING_CHAPTERS: LandingChapter[] = [
 export const LANDING_FEATURES: LandingFeature[] = [
   {
     title: 'The Codex',
-    description: 'Classes, domain cards, adversaries and gear, for when you should be doing something else.',
+    description: 'Classes, domain cards, adversaries and gear to browse when you should be doing something else.',
   },
   {
-    title: 'The rules',
-    description: 'Settle the argument, then get back to the fight. No account needed.',
+    title: 'Secrets',
+    description: 'Session notes that only Game Masters can see. Write down who’s lying.',
   },
   {
     title: 'Homebrew',
