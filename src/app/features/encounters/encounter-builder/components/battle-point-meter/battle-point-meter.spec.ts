@@ -1,131 +1,72 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { BattlePointMeter } from './battle-point-meter';
-import { EncounterRosterInstance } from '../../models/encounter-roster-instance.model';
-import { BattlePointAdjustments } from '../../../../../shared/utils/battle-points.utils';
 
-function buildInstance(overrides: Partial<EncounterRosterInstance> = {}): EncounterRosterInstance {
-  return {
-    localId: 'a',
-    adversaryId: 1,
-    adversary: { id: 1, name: 'Goblin Scout', tier: 1, adversaryType: 'MINION' },
-    displayOrder: 0,
-    ...overrides,
-  };
+import { AdversaryTypeKey, battleBudget } from '../../../../../shared/utils/battle-points.utils';
+import { addCopies, toFightRows } from '../../fight-roster.utils';
+import { FightCopy } from '../../fight.model';
+import { BattlePointMeter } from './battle-point-meter';
+
+function rosterOf(types: Partial<Record<AdversaryTypeKey, number>>): FightCopy[] {
+  return Object.entries(types).reduce<FightCopy[]>((roster, [adversaryType, count], index) =>
+    addCopies(roster, { id: index + 1, name: adversaryType, tier: 1, adversaryType }, count), []);
 }
+const typesOf = (types: Partial<Record<AdversaryTypeKey, number>>) =>
+  Object.entries(types).flatMap(([type, count]) => Array<AdversaryTypeKey>(count).fill(type as AdversaryTypeKey));
 
 describe('BattlePointMeter', () => {
   let fixture: ComponentFixture<BattlePointMeter>;
-  let component: BattlePointMeter;
 
-  beforeEach(() => {
-    TestBed.configureTestingModule({ imports: [BattlePointMeter] });
+  function show(types: Partial<Record<AdversaryTypeKey, number>>): void {
     fixture = TestBed.createComponent(BattlePointMeter);
-    component = fixture.componentInstance;
-    fixture.componentRef.setInput('instances', []);
-    fixture.componentRef.setInput('partySize', 4);
-    fixture.componentRef.setInput('adjustments', {});
-  });
-
-  it('computes the suggested budget from party size and adjustments', () => {
+    fixture.componentRef.setInput('rows', toFightRows(rosterOf(types), 4));
+    fixture.componentRef.setInput('budget', battleBudget(typesOf(types), 4));
     fixture.detectChanges();
-    expect(component.suggested()).toBe(14);
+  }
+  const text = (selector: string) => fixture.nativeElement.querySelector(selector).textContent.replace(/\s+/g, ' ').trim();
+  const segments = (): HTMLElement[] => [...fixture.nativeElement.querySelectorAll('.meter__segment')];
+
+  it.each([
+    [{ LEADER: 1 }, '3 of 14 points 11 left'],
+    [{ SOLO: 2, STANDARD: 1 }, '12 of 12 points On budget'],
+    [{ SOLO: 3 }, '15 of 12 points 3 over'],
+  ])('says in words what %j costs', (types, expected) => {
+    show(types);
+
+    expect(text('.meter__total')).toBe(expected);
   });
 
-  it('computes spent points from the roster via the shared calculator', () => {
-    fixture.componentRef.setInput('instances', [buildInstance({ adversary: { id: 1, name: 'Bruiser', tier: 1, adversaryType: 'BRUISER' } })]);
-    fixture.detectChanges();
-    expect(component.spent()).toBe(4);
+  it('draws a piece per adversary, and one per group of Minions', () => {
+    show({ BRUISER: 2, MINION: 5, STANDARD: 1 });
+
+    expect(segments().map(segment => segment.textContent)).toEqual(['4', '4', '1', '1', '2']);
+    expect(fixture.nativeElement.querySelectorAll('.meter__segment--elite')).toHaveLength(2);
+    expect(fixture.nativeElement.querySelectorAll('.meter__segment--minion')).toHaveLength(2);
   });
 
-  it('flags over-budget when spent exceeds suggested', () => {
-    const instances = Array.from({ length: 4 }, (_, i) =>
-      buildInstance({ localId: `s${i}`, adversary: { id: i, name: `Solo ${i}`, tier: 1, adversaryType: 'SOLO' } }),
-    );
-    fixture.componentRef.setInput('instances', instances);
-    fixture.detectChanges();
-
-    expect(component.spent()).toBe(20);
-    expect(component.isOverBudget()).toBe(true);
-    expect(fixture.nativeElement.querySelector('.meter--over')).toBeTruthy();
-  });
-
-  it('groups minions by party size rather than charging per-instance', () => {
-    const instances = Array.from({ length: 5 }, (_, i) => buildInstance({ localId: `m${i}` }));
-    fixture.componentRef.setInput('instances', instances);
+  it('draws the points of hidden adversaries too, so that the bar matches the total', () => {
+    show({ LEADER: 1 });
+    fixture.componentRef.setInput('budget', { ...battleBudget(['LEADER'], 4), spent: 8 });
     fixture.detectChanges();
 
-    expect(component.minionCount()).toBe(5);
-    expect(component.minionGroups()).toBe(2);
-    expect(component.spent()).toBe(2);
+    expect(segments().map(segment => segment.textContent)).toEqual(['3', '5']);
   });
 
-  it('shows the minion grouping note when minions are present', () => {
-    fixture.componentRef.setInput('instances', [buildInstance()]);
+  it('marks what is past the budget, and keeps the colours of the adversaries', () => {
+    show({ SOLO: 3 });
+
+    expect(fixture.nativeElement.querySelector('.meter__beyond').style.left).toBe('80%');
+    expect(fixture.nativeElement.querySelectorAll('.meter__segment--elite')).toHaveLength(3);
+  });
+
+  it('shows what the next add would make of it, with the change it brings to the budget', () => {
+    show({ STANDARD: 5 });
+
+    fixture.componentRef.setInput('preview', {
+      label: 'Cave Ogre', budget: battleBudget([...typesOf({ STANDARD: 5 }), 'SOLO'], 4),
+    });
     fixture.detectChanges();
 
-    const note = fixture.nativeElement.querySelector('.meter__minion-note');
-    expect(note.textContent).toContain('1 Minion');
-    expect(note.textContent).toContain('1 group');
-  });
-
-  it('hides the minion grouping note when there are no minions', () => {
-    fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('.meter__minion-note')).toBeFalsy();
-  });
-
-  it('builds one segment per non-minion instance plus one merged minion segment', () => {
-    fixture.componentRef.setInput('instances', [
-      buildInstance({ localId: 'b', adversary: { id: 2, name: 'Bruiser', tier: 1, adversaryType: 'BRUISER' } }),
-      buildInstance({ localId: 'm1' }),
-      buildInstance({ localId: 'm2' }),
-    ]);
-    fixture.detectChanges();
-
-    expect(component.segments()).toHaveLength(2);
-    expect(component.segments().find(s => s.kind === 'minion')?.costPoints).toBe(1);
-  });
-
-  it('emits partySizeChange for a valid positive number', () => {
-    let emitted: number | undefined;
-    component.partySizeChange.subscribe(v => (emitted = v));
-
-    component.onPartySizeInput({ target: { value: '6' } } as unknown as Event);
-
-    expect(emitted).toBe(6);
-  });
-
-  it('does not emit partySizeChange for a non-positive value', () => {
-    let emitted: number | undefined;
-    component.partySizeChange.subscribe(v => (emitted = v));
-
-    component.onPartySizeInput({ target: { value: '0' } } as unknown as Event);
-
-    expect(emitted).toBeUndefined();
-  });
-
-  it('emits adjustmentsChange with the toggled key flipped', () => {
-    fixture.componentRef.setInput('adjustments', { harder: true } as BattlePointAdjustments);
-    let emitted: BattlePointAdjustments | undefined;
-    component.adjustmentsChange.subscribe(v => (emitted = v));
-
-    component.onAdjustmentToggle('easier');
-
-    expect(emitted).toEqual({ harder: true, easier: true });
-  });
-
-  it('renders all six adjustment toggles', () => {
-    fixture.detectChanges();
-    expect(fixture.nativeElement.querySelectorAll('.meter__adjustment')).toHaveLength(6);
-  });
-
-  it('uses the shared themed input for party size', () => {
-    fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('.meter__party-input').classList.contains('form-input')).toBe(true);
-  });
-
-  it('uses the shared themed checkbox for every adjustment toggle', () => {
-    fixture.detectChanges();
-    const checkboxes: HTMLInputElement[] = Array.from(fixture.nativeElement.querySelectorAll('.meter__adjustment input'));
-    expect(checkboxes.every(cb => cb.classList.contains('form-checkbox'))).toBe(true);
+    expect(text('.meter__preview')).toBe('With Cave Ogre: 15 of 14. 1 over.');
+    expect(text('.meter__segment--ghost')).toBe('+5');
+    expect(text('.meter__total')).toBe('10 of 15 points 5 left');
   });
 });

@@ -1,0 +1,99 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-accent-a30) transparent;
+}
+
+.roster__columns { display: none; }
+
+.roster__rows { margin: 0; padding: 0; list-style: none; }
+.roster__rows > li { border-bottom: 1px solid var(--run-rule); }
+
+.roster__environment {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem;
+  min-height: 44px;
+  padding: 0 .625rem 0 .875rem;
+}
+.roster__environment:hover { background: color-mix(in srgb, var(--color-accent) 5%, transparent); }
+.roster__environment.is-open { background: color-mix(in srgb, var(--color-accent) 10%, transparent); box-shadow: inset 3px 0 var(--color-card-environment); }
+
+.roster__environment-name {
+  padding: 0;
+  border: none;
+  background: none;
+  font-family: var(--font-display);
+  font-size: .9375rem;
+  font-weight: 600;
+  line-height: 1.3;
+  text-align: left;
+  color: var(--color-parchment);
+  cursor: pointer;
+}
+/* All of the row opens the stat block. */
+.roster__environment-name::after { content: ''; position: absolute; inset: 0; }
+.roster__environment-name:focus-visible { outline: none; }
+.roster__environment-name:focus-visible::after { outline: 2px solid var(--color-focus-ring); outline-offset: -2px; }
+
+.roster__environment-kind { flex: none; font-size: .875rem; color: color-mix(in srgb, var(--color-card-environment) 70%, var(--color-parchment)); }
+
+.roster__empty { padding: 2rem .875rem; color: var(--color-parchment-a70); }
+
+/* Beside the stat block only the rows scroll, and what is below them stays in view. */
+@container run-view (min-width: 720px) {
+  :host { overflow: visible; }
+  .roster__rows {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-accent-a30) transparent;
+    scrollbar-gutter: stable;
+  }
+}
+
+/* With a mouse, the numbers of a row stand in line under these. The widths are those of the row. */
+@media (min-width: 1100px) and (pointer: fine) {
+  @container run-view (min-width: 520px) {
+    .roster__columns {
+      position: sticky;
+      top: 0;
+      z-index: 2;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 24px 72px 138px 88px;
+      gap: 6px;
+      flex: none;
+      padding: 0 4px 2px 14px;
+      border-bottom: 1px solid var(--run-rule);
+      background: var(--color-bg-dark);
+      font-size: .8125rem;
+      color: var(--color-parchment-a70);
+    }
+    .roster__columns > :first-child { grid-column: 2; }
+  }
+  @container run-view (min-width: 720px) {
+    .roster__columns {
+      position: static;
+      grid-template-columns: 32px 82px minmax(0, 1fr) 126px;
+      padding: 0 10px 5px 14px;
+      background: none;
+      overflow: hidden;
+      scrollbar-width: thin;
+      scrollbar-gutter: stable;
+    }
+    .roster__columns > :first-child { grid-column: 1; }
+  }
+}
+
+/* Only where there is room for its stat block beside the open one. */
+@container run-view (min-width: 1200px) {
+  .is-kept:not(:has(.is-open)) { background: color-mix(in srgb, var(--color-accent) 10%, transparent); box-shadow: inset 3px 0 var(--color-accent); }
+  .roster__environment.is-kept { box-shadow: inset 3px 0 var(--color-card-environment); }
+}

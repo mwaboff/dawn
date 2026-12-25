@@ -1,0 +1,27 @@
+<div class="note__head">
+  <label [for]="'run-note-' + entry().id">Note</label>
+  @if (isNotSaved()) {
+    <app-save-problem
+      class="note__problem"
+      message="Not saved"
+      [retryLabel]="fight().isReadonly() ? undefined : 'Try again to save the note for ' + entry().name"
+      (retry)="onRetry()"
+    />
+  } @else if (isNearlyFull()) {
+    <span>{{ note().length }} of {{ maxLength }} characters</span>
+  }
+</div>
+<textarea
+  #box
+  [id]="'run-note-' + entry().id"
+  class="form-input"
+  rows="2"
+  [attr.maxlength]="maxLength"
+  [value]="note()"
+  [readonly]="fight().isReadonly()"
+  (input)="onInput($event)"
+  (blur)="fight().saveNote(entry())"
+></textarea>
+@for (other of otherNotes(); track $index) {
+  <p class="note__other">{{ other }}</p>
+}

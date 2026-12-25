@@ -1,39 +1,201 @@
-/* Page chrome lives in the global shared/styles/gm-screen-shell.css. Only the load and error
-   states are unique to this page. */
+:host { display: block; }
 
-.gm-screen-loading {
+.table {
+  --table-pad: 20px;
+  display: grid;
+  grid-template: auto auto minmax(0, 1fr) / minmax(0, 1fr) 400px;
+  column-gap: 24px;
+  font-family: var(--font-body);
+  font-size: .9375rem;
+  line-height: 1.55;
+  color: var(--gm-muted);
+}
+
+.table__stage {
+  grid-area: 3 / 1;
+  padding-left: var(--table-pad);
+}
+
+/* Over the stage, which keeps its place underneath. */
+.table__character { grid-area: 3 / 1; }
+
+.table__party {
+  /* Or the screen reader texts, which are absolutely positioned, make the page longer. */
+  position: relative;
+  grid-area: 3 / 2;
+  min-height: 0;
+  padding: 0 var(--table-pad) .75rem 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-accent-a30) transparent;
+}
+
+/* On one line with the tabs. */
+.table__party-title {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  margin: 0 0 .75rem;
+  border-bottom: 1px solid var(--gm-border);
+  font-size: 1.0625rem;
+  font-weight: 600;
+  color: var(--color-parchment);
+}
+
+@media (min-width: 1700px) {
+  .table {
+    --table-pad: 24px;
+    grid-template-columns: minmax(0, 1fr) 420px;
+    column-gap: 28px;
+  }
+}
+
+/* In a narrow window and on a tablet the party's column is as narrow as its cards allow. That gives the fight
+   the 720 px at which it shows the roster and the stat block side by side, from 1024 px of window on. */
+@media (max-width: 1199px) {
+  .table { grid-template-columns: minmax(0, 1fr) calc(max(256px, 12rem) + var(--table-pad)); }
+}
+
+/* A tablet on its side: as on a desktop, with less space around. */
+.table.is-sideways {
+  --table-pad: 16px;
+  column-gap: 16px;
+}
+
+/* A tablet upright: the party across the top, and the stage in what is left below it. */
+.table.is-upright {
+  --table-pad: 16px;
+  display: flex;
+  flex-direction: column;
+}
+
+/* The party gives way before the stage gets smaller than it can be used, as with large text. */
+.is-upright .table__party {
+  flex: 0 1 auto;
+  min-height: 0;
+  max-height: 45%;
+  padding: 0 var(--table-pad);
+}
+
+/* The heading and the pinned rules on one line, for what that gives the stage. */
+.is-upright app-pinned-rules { --pins-direction: row; }
+
+.is-upright .table__stage {
+  order: 1;
+  flex: 1 0 min(20rem, 45%);
+  padding: .5rem var(--table-pad) 0;
+}
+
+/* A phone: the name and Fear stay, one thing at a time below them, and the tabs at the bottom. */
+.table.is-phone {
+  --table-pad: 12px;
+  /* Never taller than the window: its panes scroll, and there is no menu to scroll away. */
+  min-height: 0;
+  grid-template:
+    'name' minmax(48px, auto)
+    'fear' minmax(56px, auto)
+    'content' minmax(0, 1fr)
+    'tabs' auto
+    / minmax(0, 1fr);
+  column-gap: 0;
+}
+
+/* Wide enough for Fear and a name that can be read, so they share a row. Only a phone held sideways is, and
+   it has little height. */
+@media (min-width: 812px) {
+  .table.is-phone {
+    grid-template:
+      'name fear' minmax(56px, auto)
+      'content content' minmax(0, 1fr)
+      'tabs tabs' auto
+      / minmax(0, 1fr) auto;
+  }
+}
+
+/* Its tabs and panels take their places in the grid above. */
+.is-phone app-table-stage { display: contents; }
+
+.is-phone .table__party {
+  z-index: 1;
+  grid-area: content;
+  padding: 0 var(--table-pad) .75rem;
+}
+
+.table__party.is-closed { opacity: 0; }
+
+.is-upright .table__party-head,
+.is-phone .table__party-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: .25rem;
+  border-bottom: 1px solid var(--gm-border);
+}
+
+.is-upright .table__party-title,
+.is-phone .table__party-title {
+  margin: 0;
+  border: none;
+}
+
+.table__party-head app-live-status {
+  flex: 0 1 auto;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 1rem;
+}
+
+.loading {
   display: flex;
   flex-direction: column;
   gap: 1rem;
-  padding-top: 1rem;
+  padding: 1rem 20px;
 }
 
-.gm-screen-skeleton {
+/* As the screen it stands for, no taller than the window. */
+.loading.page-bare { min-height: 0; }
+
+/* Where the same link is once the screen is there. */
+.loading__back {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 48px;
+  margin: -1rem 0 -.5rem -16px;
+  color: var(--color-accent-bright);
+  font-size: 1.5rem;
+  text-decoration: none;
+}
+
+.loading__line {
   background: rgba(245, 230, 211, 0.03);
   border-radius: 2px;
   animation: gmScreenSkeletonPulse 1.5s ease-in-out infinite;
 }
 
-.gm-screen-skeleton-title { height: 40px; width: 40%; }
-.gm-screen-skeleton-body { height: 400px; animation-delay: 0.15s; }
+.loading__line--title { height: 40px; width: 40%; }
+.loading__line--body { height: 400px; animation-delay: 0.15s; }
 
-.gm-screen-error {
-  position: relative;
-  z-index: 1;
+.error {
+  padding: 5rem 1.5rem;
   text-align: center;
-  padding: 4rem 2rem;
 }
 
-.gm-screen-error-title {
+.error__title {
+  margin-bottom: 1rem;
   font-size: clamp(1.75rem, 4vw, 2.5rem);
   color: var(--color-parchment);
-  margin-bottom: 1rem;
 }
 
-.gm-screen-error-text {
+.error__text {
   font-size: 1rem;
-  color: rgba(245, 230, 211, 0.68);
   font-style: italic;
+  color: var(--color-parchment-a70);
 }
 
 @keyframes gmScreenSkeletonPulse {
@@ -42,9 +204,5 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .gm-screen-skeleton { animation: none; }
-}
-
-@media (max-width: 640px) {
-  .gm-screen-error { padding: 3rem 1rem; }
+  .loading__line { animation: none; }
 }

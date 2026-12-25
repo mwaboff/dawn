@@ -1,7 +1,7 @@
-import { Component, OnInit, ChangeDetectionStrategy, DestroyRef, inject, signal, computed } from '@angular/core';
+import { Component, OnInit, ChangeDetectionStrategy, DestroyRef, inject, signal, computed, effect } from '@angular/core';
 import { DecimalPipe, LowerCasePipe } from '@angular/common';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { Subject, EMPTY, switchMap, debounceTime, tap, catchError } from 'rxjs';
+import { Observable, Subject, EMPTY, catchError, concatMap, debounce, filter, finalize, race, tap, throwError, timeout, timer } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CharacterSheetService } from '../../core/services/character-sheet.service';
 import { AuthService } from '../../core/services/auth.service';
@@ -22,6 +22,10 @@ import { MartialStancePanel } from './components/martial-stance-panel/martial-st
 import { TransformationPanel } from './components/transformation-panel/transformation-panel';
 import { CompanionPanel, CompanionStressChangedEvent } from './components/companion-panel/companion-panel';
 import { CompanionCreateSubmission, CompanionUpdateSubmission } from './components/companion-panel/components/companion-form-modal/companion-form-modal';
+import { UnsavedEdits } from './components/unsaved-edits/unsaved-edits';
+import { HoldsChanges } from '../../core/guards/unsaved-changes.guard';
+import { ANSWER_TIMEOUT_MS } from '../../shared/utils/save-queue';
+import { ChangeKeeper, UnsavedChanges } from '../../shared/services/unsaved-changes.service';
 import { CompanionService } from '../../shared/services/companion.service';
 import { CompanionApiResponse } from '../../shared/models/companion-api.model';
 import { Experience, isExperienceComplete } from '../../shared/models/experience.model';
@@ -63,14 +67,71 @@ import {
   InventoryEditEvent,
 } from './components/inventory-section/inventory-section';
 
+type SheetField = keyof CharacterSheetResponse;
+export type SheetValues = Partial<CharacterSheetResponse>;
+/** Decides when a request goes out. */
+export type SendRequest = (request$: Observable<CharacterSheetResponse>) => Observable<CharacterSheetResponse>;
+type InventoryValues = Pick<SheetValues, 'inventoryWeapons' | 'inventoryArmors' | 'inventoryItems'>;
+
+/** Fields edited in quick succession that share one delayed save and one saving indicator. */
+const SECTION_FIELDS = {
+  health: ['hitPointMarked', 'armorMarked'],
+  hopeStress: ['hopeMarked', 'stressMarked'],
+  gold: ['gold'],
+  focus: ['focusMarked'],
+  favor: ['favor'],
+  prayerDice: ['prayerDice'],
+  notes: ['notes'],
+} satisfies Record<string, SheetField[]>;
+type SaveSection = keyof typeof SECTION_FIELDS;
+
+/** What a player calls the values. */
+const FIELD_LABELS: Partial<Record<SheetField, string>> = {
+  hitPointMarked: 'HP',
+  armorMarked: 'Armor',
+  hopeMarked: 'Hope',
+  stressMarked: 'Stress',
+  gold: 'Gold',
+  focusMarked: 'Focus',
+  favor: 'Favor',
+  prayerDice: 'Prayer Dice',
+  notes: 'Notes',
+  activeMartialStanceId: 'Stance',
+  activeMartialStance: 'Stance',
+  transformationCardId: 'Transformation',
+  transformationCard: 'Transformation',
+  transformationTokens: 'Transformation tokens',
+  wolfFormActive: 'Wolf form',
+  equippedDomainCardIds: 'Cards',
+  vaultDomainCardIds: 'Cards',
+};
+
+function fieldNames(fields: readonly SheetField[]): string {
+  return [...new Set(fields.map(field => FIELD_LABELS[field] ?? 'Other changes'))].join(', ');
+}
+
+/** Lets a save without an answer fail, so that it doesn't hold up what comes after it. */
+function answeredInTime<T>(request$: Observable<T>): Observable<T> {
+  return request$.pipe(timeout({ first: ANSWER_TIMEOUT_MS, with: () => throwError(() => new Error('No answer')) }));
+}
+
+function pickFields(values: SheetValues, keep: (field: SheetField) => boolean): SheetValues {
+  return Object.fromEntries(Object.entries(values).filter(([field]) => keep(field as SheetField)));
+}
+
 @Component({
   selector: 'app-character-sheet',
   templateUrl: './character-sheet.html',
   styleUrls: ['./character-sheet.css', './character-sheet-layout.css', './character-sheet-panels.css', './character-sheet-equipment.css', './character-sheet-notes.css', './character-sheet-restricted.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [SavingSpinner, RouterLink, FormatTextPipe, InventorySection, ModifierIndicator, DiceRoller, DecimalPipe, LowerCasePipe, BeastformSection, MartialStancePanel, TransformationPanel, ResourceTracker, CompanionPanel, ItemFormModal, RestrictedCardPlaceholder, LockIcon, PrayerDiceTracker],
+  imports: [SavingSpinner, RouterLink, FormatTextPipe, InventorySection, ModifierIndicator, DiceRoller, DecimalPipe, LowerCasePipe, BeastformSection, MartialStancePanel, TransformationPanel, ResourceTracker, CompanionPanel, ItemFormModal, RestrictedCardPlaceholder, LockIcon, PrayerDiceTracker, UnsavedEdits],
+  host: {
+    '(window:beforeunload)': 'onBeforeUnload($event)',
+    // A phone can close a page it has hidden without another word.
+    '(document:visibilitychange)': 'saveTyped()',
+  },
 })
-export class CharacterSheet implements OnInit {
+export class CharacterSheet implements ChangeKeeper, HoldsChanges, OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly characterSheetService = inject(CharacterSheetService);
@@ -81,33 +142,37 @@ export class CharacterSheet implements OnInit {
 
   readonly loading = signal(true);
   readonly error = signal(false);
-  readonly characterSheet = signal<CharacterSheetView | null>(null);
+  /** Always derived from `rawSheet`, so it can't show an older value than the rest of the page. */
+  readonly characterSheet = computed<CharacterSheetView | null>(() => {
+    const raw = this.rawSheet();
+    return raw ? this.toView(raw) : null;
+  });
+  /** Set when the sheet went back to its saved values, or may be behind them. */
+  readonly saveNotice = signal<string | null>(null);
   readonly inventoryError = signal<string | null>(null);
   /** Non-null while the create-item modal is open; the kind it is locked to. */
   readonly creatingItemKind = signal<ItemKind | null>(null);
-  /** `protected` so `CharacterSheetBeta` can write it for a beta-only action, the same reason
-   * `loadCharacterSheet` is protected. Classic never reaches for it from outside this class. */
-  protected readonly rawSheet = signal<CharacterSheetResponse | null>(null);
+  /** The sheet as the server last confirmed it. */
+  private readonly savedSheet = signal<CharacterSheetResponse | null>(null);
+  /** Values on screen that the server hasn't confirmed. When saving fails, an edit stays here. Every
+   * other change is dropped, so what shows again is the saved value. */
+  private readonly unsavedValues = signal<SheetValues>({});
+  /** The sheet as shown. Change it through `edit` or `save`. `protected` so
+   * `CharacterSheetBeta` can read it for a beta-only action, the same reason `loadCharacterSheet`
+   * and `save` are protected. Classic never reaches for it from outside this class. */
+  protected readonly rawSheet = computed<CharacterSheetResponse | null>(() => {
+    const saved = this.savedSheet();
+    return saved && { ...saved, ...this.unsavedValues() };
+  });
   private readonly expandedCardIds = signal<Set<number>>(new Set());
   private nextTempInventoryId = -1;
 
-  /** The `local*` overrides are `protected` for the same reason as `rawSheet`: an immediate write
-   * from a subclass has to null them, or the debounced pipeline that still reads them fires 800ms
-   * later and silently reverts the write. See `onActivateMartialStance` for the same hazard. */
-  protected readonly localHpMarked = signal<number | null>(null);
-  protected readonly localStressMarked = signal<number | null>(null);
-  protected readonly localHopeMarked = signal<number | null>(null);
-  protected readonly localArmorMarked = signal<number | null>(null);
-  private readonly localGoldAdjustment = signal(0);
   private readonly swapInFlight = signal(false);
   /** True while a Hope & Fear stance/transformation PUT is in flight; disables the panel controls. */
   readonly hfActionInFlight = signal(false);
 
-  protected readonly localFocusMarked = signal<number | null>(null);
-  protected readonly localFavor = signal<number | null>(null);
   readonly lastFocusRoll = signal<number | null>(null);
 
-  protected readonly localPrayerDice = signal<readonly PrayerDie[] | null>(null);
   readonly lastPrayerDiceRoll = signal<PrayerDiceRollSummary | null>(null);
   /**
    * Whether to apply Devout's extra die. Defaults on because rolling one more d4 and dropping the
@@ -119,15 +184,23 @@ export class CharacterSheet implements OnInit {
 
   private readonly destroyRef = inject(DestroyRef);
 
-  private readonly healthSave$ = new Subject<void>();
-  private readonly hopeStressSave$ = new Subject<void>();
-  private readonly goldSave$ = new Subject<void>();
-  private readonly notesSave$ = new Subject<void>();
-  private readonly focusSave$ = new Subject<void>();
-  private readonly favorSave$ = new Subject<void>();
-  private readonly prayerDiceSave$ = new Subject<void>();
+  private readonly edited$ = new Subject<SheetValues>();
+  private readonly pauseEnded$ = new Subject<void>();
+  /** Edits whose delayed save hasn't been sent, or has failed. Kept apart from the values shown, which can also
+   * include the cost of an action the server may still reject. */
+  private waitingEdits: SheetValues = {};
+  /** What the player is told about, from the moment a save fails until it works or they try again. */
+  private readonly failedFields = signal<readonly SheetField[]>([]);
+  readonly failedText = computed(() => fieldNames(this.failedFields()));
+  /** Set while the player is asked whether to leave without those edits. */
+  readonly answerLeaving = signal<((leave: boolean) => void) | null>(null);
+  /** Taken off the sheet when their save failed, and not saved since. */
+  private lostValues: SheetValues = {};
+  private lastSaveNumber = 0;
+  /** The newest save of each field that the server accepted. */
+  private readonly acceptedSaves = new Map<SheetField, number>();
 
-  private readonly savingSections = signal<Set<string>>(new Set());
+  private readonly savingSections = signal<ReadonlySet<SaveSection>>(new Set());
   readonly isSavingHealth = computed(() => this.savingSections().has('health'));
   readonly isSavingHopeStress = computed(() => this.savingSections().has('hopeStress'));
   readonly isSavingGold = computed(() => this.savingSections().has('gold'));
@@ -135,19 +208,18 @@ export class CharacterSheet implements OnInit {
   readonly isSavingFavor = computed(() => this.savingSections().has('favor'));
   readonly isSavingPrayerDice = computed(() => this.savingSections().has('prayerDice'));
 
-  readonly markedHp = computed(() => this.localHpMarked() ?? (this.characterSheet()?.hitPointMarked ?? 0));
-  readonly markedStress = computed(() => this.localStressMarked() ?? (this.characterSheet()?.stressMarked ?? 0));
+  readonly markedHp = computed(() => this.rawSheet()?.hitPointMarked ?? 0);
+  readonly markedStress = computed(() => this.rawSheet()?.stressMarked ?? 0);
   /** Clamped against `hopeMax + companionGrantedHopeSlots`, not just `hopeMax` -- if a companion
    * carrying `LIGHT_IN_THE_DARK` is deleted (or that Training is removed) while a bonus slot was
    * marked, the derived total shrinks and a stale `hopeMarked` must not exceed it. Do not route
    * this through the `HOPE_MAX` modifier system -- see companions plan §6.4. */
   readonly markedHope = computed(() => {
-    const raw = this.localHopeMarked() ?? (this.characterSheet()?.hopeMarked ?? 0);
     const total = (this.characterSheet()?.hopeMax.modified ?? 0) + this.companionGrantedHopeSlots();
-    return Math.min(raw, total);
+    return Math.min(this.rawSheet()?.hopeMarked ?? 0, total);
   });
-  readonly markedArmor = computed(() => this.localArmorMarked() ?? (this.characterSheet()?.armorMarked ?? 0));
-  readonly currentGold = computed(() => (this.characterSheet()?.gold ?? 0) + this.localGoldAdjustment());
+  readonly markedArmor = computed(() => this.rawSheet()?.armorMarked ?? 0);
+  readonly currentGold = computed(() => this.rawSheet()?.gold ?? 0);
 
   /**
    * Armor score, Major Damage Threshold and Severe Damage Threshold are all derived from the
@@ -162,8 +234,8 @@ export class CharacterSheet implements OnInit {
   readonly armorRestricted = computed(() => this.characterSheet()?.armorRestricted === true);
 
   readonly focusMax = computed(() => this.rawSheet()?.focusMax ?? 0);
-  readonly markedFocus = computed(() => this.localFocusMarked() ?? (this.rawSheet()?.focusMarked ?? 0));
-  readonly currentFavor = computed(() => this.localFavor() ?? (this.rawSheet()?.favor ?? 0));
+  readonly markedFocus = computed(() => this.rawSheet()?.focusMarked ?? 0);
+  readonly currentFavor = computed(() => this.rawSheet()?.favor ?? 0);
 
   /**
    * Martial Stances are granted by the Martial Artist subclass foundation feature "Stance
@@ -183,9 +255,7 @@ export class CharacterSheet implements OnInit {
   /** Divine Wielder's "Devout", which lets a Prayer Dice roll drop its lowest die. */
   readonly showDevoutToggle = computed(() => hasDevout(this.rawSheet()?.subclassCards));
 
-  readonly prayerDice = computed<readonly PrayerDie[]>(
-    () => this.localPrayerDice() ?? this.rawSheet()?.prayerDice ?? [],
-  );
+  readonly prayerDice = computed<readonly PrayerDie[]>(() => this.rawSheet()?.prayerDice ?? []);
 
   /**
    * The Spellcast trait that sets how many Prayer Dice a roll produces. Null until both the raw
@@ -230,8 +300,9 @@ export class CharacterSheet implements OnInit {
   readonly transformationTokens = computed(() => this.rawSheet()?.transformationTokens ?? null);
   readonly wolfFormActive = computed(() => this.rawSheet()?.wolfFormActive ?? false);
 
+  /** Read from the raw sheet, because the beta sheet's view depends on who is looking. */
   readonly isOwner = computed(() => {
-    const sheet = this.characterSheet();
+    const sheet = this.rawSheet();
     const user = this.authService.user();
     return sheet !== null && user !== null && sheet.ownerId === user.id;
   });
@@ -307,16 +378,10 @@ export class CharacterSheet implements OnInit {
     this.armorRestricted() ? this.lockedStatLabel('Mark Armor Instead') : null,
   );
 
-  private readonly localNotes = signal<string | null>(null);
   readonly notesExpanded = signal(false);
   readonly notesSavedAt = signal<number | null>(null);
 
-  readonly currentNotes = computed(() => {
-    const local = this.localNotes();
-    if (local !== null) return local;
-    const sheet = this.characterSheet();
-    return sheet?.notes ?? '';
-  });
+  readonly currentNotes = computed(() => this.rawSheet()?.notes ?? '');
   readonly notesCharCount = computed(() => this.currentNotes().length);
   readonly isSavingNotes = computed(() => this.savingSections().has('notes'));
 
@@ -377,6 +442,14 @@ export class CharacterSheet implements OnInit {
     return !(raw.inventoryArmors ?? []).some(a => a.equipped);
   });
 
+  constructor() {
+    inject(UnsavedChanges).watch(this);
+    effect(() => {
+      // Nothing is left to lose, so go where the player was heading.
+      if (this.answerLeaving() && !this.failedText()) this.onLeavingAnswered(true);
+    });
+  }
+
   ngOnInit(): void {
     const id = Number(this.route.snapshot.paramMap.get('id'));
     if (isNaN(id) || id <= 0) {
@@ -388,8 +461,9 @@ export class CharacterSheet implements OnInit {
     this.initSavePipelines();
   }
 
-  protected loadCharacterSheet(id: number): void {
-    const expandFields = [
+  /** What to ask for with the sheet. `CharacterSheetBeta` adds to it. */
+  protected expandFields(): string[] {
+    return [
       'experiences',
       'communityCards',
       'ancestryCards',
@@ -407,22 +481,31 @@ export class CharacterSheet implements OnInit {
       'knownMartialStances',
       'activeMartialStance',
     ];
+  }
 
-    this.characterSheetService
-      .getCharacterSheet(id, expandFields)
-      .subscribe({
-        next: (response) => {
-          this.rawSheet.set(response);
-          this.characterSheet.set(mapToCharacterSheetView(response));
-          this.loading.set(false);
-          this.loadTransformationCatalog();
-          this.loadCompanions(id);
-        },
-        error: () => {
-          this.error.set(true);
-          this.loading.set(false);
-        },
-      });
+  /**
+   * What the sheet shows for a response. `CharacterSheetBeta` adds the bonuses from domain cards, and
+   * keeps cards and Experiences in a fixed order.
+   */
+  protected toView(raw: CharacterSheetResponse): CharacterSheetView {
+    return mapToCharacterSheetView(raw);
+  }
+
+  protected loadCharacterSheet(id: number): void {
+    this.reloadSaved(id).subscribe({
+      next: () => {
+        this.saveNotice.set(null);
+        this.loading.set(false);
+        this.loadTransformationCatalog();
+        this.loadCompanions(id);
+      },
+      error: () => {
+        // A sheet that is already open can hold values that aren't saved, so it has to stay.
+        if (this.rawSheet()) this.saveNotice.set('The sheet could not be loaded again. Some of it may be out of date.');
+        else this.error.set(true);
+        this.loading.set(false);
+      },
+    });
   }
 
   private loadCompanions(characterSheetId: number): void {
@@ -441,18 +524,11 @@ export class CharacterSheet implements OnInit {
   /** Applies a `ResourceTracker`'s already-resolved `markedChange` value and queues the save. */
   setResourceMarked(resource: 'hp' | 'stress' | 'hope' | 'armor' | 'focus', newValue: number): void {
     switch (resource) {
-      case 'hp': this.localHpMarked.set(newValue); break;
-      case 'stress': this.localStressMarked.set(newValue); break;
-      case 'hope': this.localHopeMarked.set(newValue); break;
-      case 'armor': this.localArmorMarked.set(newValue); break;
-      case 'focus': this.localFocusMarked.set(newValue); break;
-    }
-    if (resource === 'hp' || resource === 'armor') {
-      this.healthSave$.next();
-    } else if (resource === 'focus') {
-      this.focusSave$.next();
-    } else {
-      this.hopeStressSave$.next();
+      case 'hp': this.edit({ hitPointMarked: newValue }); break;
+      case 'stress': this.edit({ stressMarked: newValue }); break;
+      case 'hope': this.edit({ hopeMarked: newValue }); break;
+      case 'armor': this.edit({ armorMarked: newValue }); break;
+      case 'focus': this.edit({ focusMarked: newValue }); break;
     }
   }
 
@@ -489,8 +565,7 @@ export class CharacterSheet implements OnInit {
       (sides, count) => this.rollFaces(sides, count),
     );
     this.lastFocusRoll.set(result.highest);
-    this.localFocusMarked.set(result.focus);
-    this.focusSave$.next();
+    this.edit({ focusMarked: result.focus });
   }
 
   /** Adapts the dice service to the plain `(sides, count) => faces` shape the pure utils want,
@@ -510,12 +585,14 @@ export class CharacterSheet implements OnInit {
    * control and the rest workflow does not touch it.
    */
   onRollPrayerDice(): void {
-    if (!this.isOwner()) return;
-    const trait = this.prayerDiceSpellcastTrait();
-    if (!trait) return;
+    if (!this.isOwner() || !this.prayerDiceSpellcastTrait()) return;
+    this.edit({ prayerDice: this.rollNewPrayerDice() });
+  }
 
+  /** Rolls a new set and shows how it was rolled. The caller puts the dice on the sheet. */
+  protected rollNewPrayerDice(): PrayerDie[] {
     const result = rollPrayerDice(
-      trait.value ?? 0,
+      this.prayerDiceSpellcastTrait()?.value ?? 0,
       this.showDevoutToggle() && this.useDevout(),
       (sides, count) => this.rollFaces(sides, count),
     );
@@ -523,8 +600,7 @@ export class CharacterSheet implements OnInit {
       rolledCount: result.rolled.length,
       dropped: result.dropped,
     });
-    this.localPrayerDice.set(result.dice);
-    this.prayerDiceSave$.next();
+    return [...result.dice];
   }
 
   /** Marks a Prayer Die spent, or puts a mistakenly-spent one back. */
@@ -533,8 +609,7 @@ export class CharacterSheet implements OnInit {
     // Drop the roll report: it describes the roll, not the spend, and leaving it set would make the
     // panel's live region re-announce the whole roll every time a die is toggled.
     this.lastPrayerDiceRoll.set(null);
-    this.localPrayerDice.set(togglePrayerDieSpent(this.prayerDice(), index));
-    this.prayerDiceSave$.next();
+    this.edit({ prayerDice: [...togglePrayerDieSpent(this.prayerDice(), index)] });
   }
 
   setUseDevout(use: boolean): void {
@@ -542,8 +617,7 @@ export class CharacterSheet implements OnInit {
   }
 
   adjustFavor(amount: number): void {
-    this.localFavor.update(current => (current ?? this.rawSheet()?.favor ?? 0) + amount);
-    this.favorSave$.next();
+    this.edit({ favor: this.currentFavor() + amount });
   }
 
   onActivateMartialStance(stanceId: number): void {
@@ -556,107 +630,50 @@ export class CharacterSheet implements OnInit {
     const newFocus = focusBefore - 1;
     const activeStance = this.knownMartialStances().find(s => s.id === stanceId) ?? null;
 
-    const previousRaw = raw;
-    this.rawSheet.set({ ...raw, activeMartialStanceId: stanceId, activeMartialStance: activeStance ?? undefined, focusMarked: newFocus });
-    // Clear the pip-toggle override so `markedFocus()` reads the post-activation value from
-    // rawSheet. Without this, a Focus pip toggled within the last 800ms leaves a stale local
-    // override that both hides the spent Focus and gets PUT by the debounced focusSave$ pipeline
-    // when it fires, silently refunding the Focus this stance shift just cost.
-    this.localFocusMarked.set(null);
-    this.hfActionInFlight.set(true);
-
-    this.characterSheetService
-      .updateCharacterSheet(raw.id, { activeMartialStanceId: stanceId, focusMarked: newFocus })
-      .subscribe({
-        next: () => this.hfActionInFlight.set(false),
-        error: () => {
-          this.rawSheet.set(previousRaw);
-          this.hfActionInFlight.set(false);
-        },
-      });
+    this.savePanelAction(
+      { activeMartialStanceId: stanceId, activeMartialStance: activeStance ?? undefined, focusMarked: newFocus },
+      { activeMartialStanceId: stanceId, focusMarked: newFocus },
+    );
   }
 
   onClearMartialStance(): void {
     const raw = this.rawSheet();
     if (!raw || !this.isOwner() || this.hfActionInFlight()) return;
 
-    const previousRaw = raw;
-    this.rawSheet.set({ ...raw, activeMartialStanceId: undefined, activeMartialStance: undefined });
-    this.hfActionInFlight.set(true);
-
-    this.characterSheetService
-      .updateCharacterSheet(raw.id, { clearActiveMartialStance: true })
-      .subscribe({
-        next: () => this.hfActionInFlight.set(false),
-        error: () => {
-          this.rawSheet.set(previousRaw);
-          this.hfActionInFlight.set(false);
-        },
-      });
+    this.savePanelAction(
+      { activeMartialStanceId: undefined, activeMartialStance: undefined },
+      { clearActiveMartialStance: true },
+    );
   }
 
   onTransformationTokensChange(newTokens: number): void {
     const raw = this.rawSheet();
     if (!raw || !this.isOwner() || this.hfActionInFlight()) return;
 
-    const previousRaw = raw;
-    this.rawSheet.set({ ...raw, transformationTokens: newTokens });
-    this.hfActionInFlight.set(true);
-
-    this.characterSheetService
-      .updateCharacterSheet(raw.id, { transformationTokens: newTokens })
-      .subscribe({
-        next: () => this.hfActionInFlight.set(false),
-        error: () => {
-          this.rawSheet.set(previousRaw);
-          this.hfActionInFlight.set(false);
-        },
-      });
+    this.savePanelAction({ transformationTokens: newTokens });
   }
 
   onWolfFormToggle(active: boolean): void {
     const raw = this.rawSheet();
     if (!raw || !this.isOwner() || this.hfActionInFlight()) return;
 
-    const previousRaw = raw;
-    this.rawSheet.set({ ...raw, wolfFormActive: active });
-    this.hfActionInFlight.set(true);
-
-    this.characterSheetService
-      .updateCharacterSheet(raw.id, { wolfFormActive: active })
-      .subscribe({
-        next: () => this.hfActionInFlight.set(false),
-        error: () => {
-          this.rawSheet.set(previousRaw);
-          this.hfActionInFlight.set(false);
-        },
-      });
+    this.savePanelAction({ wolfFormActive: active });
   }
 
   /**
    * Handles both "Choose a transformation" and "Change" -- per "A PC can have only one
    * transformation," a selection always replaces the single FK, it never appends to a
-   * collection. Guarded by `hfActionInFlight` and mirrors the optimistic-update/rollback shape of
-   * `onWolfFormToggle` above.
+   * collection.
    */
   onTransformationSelected(cardId: number): void {
     const raw = this.rawSheet();
     if (!raw || !this.isOwner() || this.hfActionInFlight()) return;
     if (raw.transformationCardId === cardId) return;
 
-    const previousRaw = raw;
-    this.rawSheet.set({ ...raw, transformationCardId: cardId, transformationCard: undefined });
-    this.hfActionInFlight.set(true);
-
-    this.characterSheetService
-      .updateCharacterSheet(raw.id, { transformationCardId: cardId })
-      .subscribe({
-        next: () => this.hfActionInFlight.set(false),
-        error: () => {
-          this.rawSheet.set(previousRaw);
-          this.hfActionInFlight.set(false);
-        },
-      });
+    this.savePanelAction(
+      { transformationCardId: cardId, transformationCard: undefined },
+      { transformationCardId: cardId },
+    );
   }
 
   onTransformationRemoved(): void {
@@ -664,19 +681,28 @@ export class CharacterSheet implements OnInit {
     if (!raw || !this.isOwner() || this.hfActionInFlight()) return;
     if (raw.transformationCardId == null) return;
 
-    const previousRaw = raw;
-    this.rawSheet.set({ ...raw, transformationCardId: undefined, transformationCard: undefined });
-    this.hfActionInFlight.set(true);
+    this.savePanelAction(
+      { transformationCardId: undefined, transformationCard: undefined },
+      { clearTransformationCard: true },
+    );
+  }
 
-    this.characterSheetService
-      .updateCharacterSheet(raw.id, { clearTransformationCard: true })
-      .subscribe({
-        next: () => this.hfActionInFlight.set(false),
-        error: () => {
-          this.rawSheet.set(previousRaw);
-          this.hfActionInFlight.set(false);
-        },
-      });
+  /** Saves a stance or transformation change, with the panel controls disabled until it settles. */
+  private savePanelAction(values: SheetValues, request?: UpdateCharacterSheetRequest): void {
+    this.hfActionInFlight.set(true);
+    this.saveOrSay(values, request)
+      .pipe(finalize(() => this.hfActionInFlight.set(false)))
+      .subscribe();
+  }
+
+  /** For a change without a message of its own. */
+  private saveOrSay(values: SheetValues, request?: UpdateCharacterSheetRequest): Observable<unknown> {
+    this.saveNotice.set(null);
+    return this.save(values, request).pipe(catchError(() => {
+      const wentBack = (Object.keys(values) as SheetField[]).filter(field => !this.isUnsaved(field));
+      this.saveNotice.set(`Not saved: ${fieldNames(wentBack)}. The sheet shows what was there before.`);
+      return EMPTY;
+    }));
   }
 
   formatModifier(value: number): string {
@@ -710,17 +736,15 @@ export class CharacterSheet implements OnInit {
   }
 
   adjustGold(amount: number): void {
-    this.localGoldAdjustment.update(current => current + amount);
-    this.goldSave$.next();
+    this.edit({ gold: this.currentGold() + amount });
   }
 
   onNotesInput(event: Event): void {
     if (!this.canAccessNotes()) return;
     const value = (event.target as HTMLTextAreaElement).value;
     const capped = value.length > 10000 ? value.slice(0, 10000) : value;
-    this.localNotes.set(capped);
     this.notesSavedAt.set(null);
-    this.notesSave$.next();
+    this.edit({ notes: capped });
   }
 
   toggleNotesExpanded(): void {
@@ -788,20 +812,16 @@ export class CharacterSheet implements OnInit {
       return w;
     });
 
-    const updatedRaw = { ...raw, inventoryWeapons: updatedWeapons };
-    this.rawSheet.set(updatedRaw);
-    this.characterSheet.set(mapToCharacterSheetView(updatedRaw));
     this.swapInFlight.set(true);
 
-    this.characterSheetService
-      .updateCharacterSheet(raw.id, { inventoryWeapons: this.serializeInventory(updatedRaw).inventoryWeapons })
+    this.saveInventory({ inventoryWeapons: updatedWeapons })
       .subscribe({
         next: () => {
           this.inventoryError.set(null);
           this.swapInFlight.set(false);
         },
         error: () => {
-          this.handleInventoryError('Could not equip weapon. Please try again.', raw);
+          this.inventoryError.set('Could not equip weapon. Please try again.');
           this.swapInFlight.set(false);
         },
       });
@@ -819,20 +839,16 @@ export class CharacterSheet implements OnInit {
       return w;
     });
 
-    const updatedRaw = { ...raw, inventoryWeapons: updatedWeapons };
-    this.rawSheet.set(updatedRaw);
-    this.characterSheet.set(mapToCharacterSheetView(updatedRaw));
     this.swapInFlight.set(true);
 
-    this.characterSheetService
-      .updateCharacterSheet(raw.id, { inventoryWeapons: this.serializeInventory(updatedRaw).inventoryWeapons })
+    this.saveInventory({ inventoryWeapons: updatedWeapons })
       .subscribe({
         next: () => {
           this.inventoryError.set(null);
           this.swapInFlight.set(false);
         },
         error: () => {
-          this.handleInventoryError('Could not unequip weapon. Please try again.', raw);
+          this.inventoryError.set('Could not unequip weapon. Please try again.');
           this.swapInFlight.set(false);
         },
       });
@@ -849,20 +865,16 @@ export class CharacterSheet implements OnInit {
       return a;
     });
 
-    const updatedRaw = { ...raw, inventoryArmors: updatedArmors };
-    this.rawSheet.set(updatedRaw);
-    this.characterSheet.set(mapToCharacterSheetView(updatedRaw));
     this.swapInFlight.set(true);
 
-    this.characterSheetService
-      .updateCharacterSheet(raw.id, { inventoryArmors: this.serializeInventory(updatedRaw).inventoryArmors })
+    this.saveInventory({ inventoryArmors: updatedArmors })
       .subscribe({
         next: () => {
           this.inventoryError.set(null);
           this.swapInFlight.set(false);
         },
         error: () => {
-          this.handleInventoryError('Could not equip armor. Please try again.', raw);
+          this.inventoryError.set('Could not equip armor. Please try again.');
           this.swapInFlight.set(false);
         },
       });
@@ -877,20 +889,16 @@ export class CharacterSheet implements OnInit {
       equipped: false,
     }));
 
-    const updatedRaw = { ...raw, inventoryArmors: updatedArmors };
-    this.rawSheet.set(updatedRaw);
-    this.characterSheet.set(mapToCharacterSheetView(updatedRaw));
     this.swapInFlight.set(true);
 
-    this.characterSheetService
-      .updateCharacterSheet(raw.id, { inventoryArmors: this.serializeInventory(updatedRaw).inventoryArmors })
+    this.saveInventory({ inventoryArmors: updatedArmors })
       .subscribe({
         next: () => {
           this.inventoryError.set(null);
           this.swapInFlight.set(false);
         },
         error: () => {
-          this.handleInventoryError('Could not unequip armor. Please try again.', raw);
+          this.inventoryError.set('Could not unequip armor. Please try again.');
           this.swapInFlight.set(false);
         },
       });
@@ -901,8 +909,7 @@ export class CharacterSheet implements OnInit {
     if (!raw) return;
 
     const tempEntryId = this.nextTempInventoryId--;
-    let updatedRaw: CharacterSheetResponse;
-    let payload: UpdateCharacterSheetRequest;
+    let changed: InventoryValues;
 
     if (event.type === 'weapon') {
       const weapon = event.item as WeaponResponse;
@@ -913,8 +920,7 @@ export class CharacterSheet implements OnInit {
         weapon: weapon as unknown as CsWeaponResponse,
       };
       const updatedWeapons = [...(raw.inventoryWeapons ?? []), newEntry];
-      updatedRaw = { ...raw, inventoryWeapons: updatedWeapons };
-      payload = { inventoryWeapons: this.serializeInventory(updatedRaw).inventoryWeapons };
+      changed = { inventoryWeapons: updatedWeapons };
     } else if (event.type === 'armor') {
       const armor = event.item as ArmorResponse;
       const newEntry: InventoryArmorResponse = {
@@ -924,26 +930,21 @@ export class CharacterSheet implements OnInit {
         armor: armor as unknown as CsArmorResponse,
       };
       const updatedArmors = [...(raw.inventoryArmors ?? []), newEntry];
-      updatedRaw = { ...raw, inventoryArmors: updatedArmors };
-      payload = { inventoryArmors: this.serializeInventory(updatedRaw).inventoryArmors };
+      changed = { inventoryArmors: updatedArmors };
     } else {
       const loot = event.item as LootApiResponse;
       const newEntry: InventoryLootResponse = { id: tempEntryId, lootId: loot.id, loot };
       const updatedItems = [...(raw.inventoryItems ?? []), newEntry];
-      updatedRaw = { ...raw, inventoryItems: updatedItems };
-      payload = { inventoryItems: this.serializeInventory(updatedRaw).inventoryItems };
+      changed = { inventoryItems: updatedItems };
     }
 
-    this.rawSheet.set(updatedRaw);
-    this.characterSheet.set(mapToCharacterSheetView(updatedRaw));
-
-    this.characterSheetService.updateCharacterSheet(raw.id, payload).subscribe({
+    this.saveInventory(changed).subscribe({
       next: () => {
         this.inventoryError.set(null);
         this.loadCharacterSheet(raw.id);
       },
       error: () => {
-        this.handleInventoryError(`Could not add ${event.type}. Please try again.`, raw);
+        this.inventoryError.set(`Could not add ${event.type}. Please try again.`);
       },
     });
   }
@@ -975,56 +976,43 @@ export class CharacterSheet implements OnInit {
     const raw = this.rawSheet();
     if (!raw) return;
 
-    let updatedRaw: CharacterSheetResponse;
-    let payload: UpdateCharacterSheetRequest;
+    let changed: InventoryValues;
 
     if (event.type === 'weapon') {
       const updatedWeapons = (raw.inventoryWeapons ?? []).filter(w => w.id !== event.inventoryEntryId);
-      updatedRaw = { ...raw, inventoryWeapons: updatedWeapons };
-      payload = { inventoryWeapons: this.serializeInventory(updatedRaw).inventoryWeapons };
+      changed = { inventoryWeapons: updatedWeapons };
     } else if (event.type === 'armor') {
       const updatedArmors = (raw.inventoryArmors ?? []).filter(a => a.id !== event.inventoryEntryId);
-      updatedRaw = { ...raw, inventoryArmors: updatedArmors };
-      payload = { inventoryArmors: this.serializeInventory(updatedRaw).inventoryArmors };
+      changed = { inventoryArmors: updatedArmors };
     } else {
       const updatedItems = (raw.inventoryItems ?? []).filter(i => i.id !== event.inventoryEntryId);
-      updatedRaw = { ...raw, inventoryItems: updatedItems };
-      payload = { inventoryItems: this.serializeInventory(updatedRaw).inventoryItems };
+      changed = { inventoryItems: updatedItems };
     }
 
-    this.rawSheet.set(updatedRaw);
-    this.characterSheet.set(mapToCharacterSheetView(updatedRaw));
-
-    this.characterSheetService.updateCharacterSheet(raw.id, payload).subscribe({
+    this.saveInventory(changed).subscribe({
       next: () => {
         this.inventoryError.set(null);
         this.loadCharacterSheet(raw.id);
       },
       error: () => {
-        this.handleInventoryError(`Could not remove ${event.type}. Please try again.`, raw);
+        this.inventoryError.set(`Could not remove ${event.type}. Please try again.`);
       },
     });
   }
 
-  private serializeInventory(raw: CharacterSheetResponse): Pick<UpdateCharacterSheetRequest, 'inventoryWeapons' | 'inventoryArmors' | 'inventoryItems'> {
-    return {
-      inventoryWeapons: (raw.inventoryWeapons ?? []).map(w => ({
+  private saveInventory(changed: InventoryValues): Observable<unknown> {
+    return this.save(changed, {
+      inventoryWeapons: changed.inventoryWeapons?.map(w => ({
         weaponId: w.weaponId,
         equipped: w.equipped,
         ...(w.slot ? { slot: w.slot } : {}),
       })),
-      inventoryArmors: (raw.inventoryArmors ?? []).map(a => ({
+      inventoryArmors: changed.inventoryArmors?.map(a => ({
         armorId: a.armorId,
         equipped: a.equipped,
       })),
-      inventoryItems: (raw.inventoryItems ?? []).map(i => ({ lootId: i.lootId })),
-    };
-  }
-
-  private handleInventoryError(message: string, previousRaw: CharacterSheetResponse): void {
-    this.rawSheet.set(previousRaw);
-    this.characterSheet.set(mapToCharacterSheetView(previousRaw));
-    this.inventoryError.set(message);
+      inventoryItems: changed.inventoryItems?.map(i => ({ lootId: i.lootId })),
+    });
   }
 
   onDismissInventoryError(): void {
@@ -1032,40 +1020,42 @@ export class CharacterSheet implements OnInit {
   }
 
   private swapDomainCard(cardId: number, direction: 'to-vault' | 'to-equipped'): void {
+    const cardIds = this.swappedCardIds(cardId, direction);
+    if (!cardIds || this.swapInFlight()) return;
+
+    this.swapInFlight.set(true);
+
+    this.saveOrSay(cardIds).pipe(finalize(() => this.swapInFlight.set(false))).subscribe();
+  }
+
+  /** The loadout and vault once the card has moved, or null when it can't. */
+  protected swappedCardIds(
+    cardId: number,
+    direction: 'to-vault' | 'to-equipped',
+  ): Pick<SheetValues, 'equippedDomainCardIds' | 'vaultDomainCardIds'> | null {
     const sheet = this.characterSheet();
-    if (!sheet || this.swapInFlight()) return;
+    if (!sheet) return null;
 
     const equipped = [...sheet.equippedDomainCards];
     const vault = [...sheet.vaultDomainCards];
 
     if (direction === 'to-vault') {
       const idx = equipped.findIndex(c => c.id === cardId);
-      if (idx === -1) return;
+      if (idx === -1) return null;
       const [card] = equipped.splice(idx, 1);
       vault.push(card);
     } else {
-      if (equipped.length >= sheet.maxEquippedDomainCards) return;
+      if (equipped.length >= sheet.maxEquippedDomainCards) return null;
       const idx = vault.findIndex(c => c.id === cardId);
-      if (idx === -1) return;
+      if (idx === -1) return null;
       const [card] = vault.splice(idx, 1);
       equipped.push(card);
     }
 
-    this.characterSheet.set({ ...sheet, equippedDomainCards: equipped, vaultDomainCards: vault });
-    this.swapInFlight.set(true);
-
-    this.characterSheetService
-      .updateCharacterSheet(sheet.id, {
-        equippedDomainCardIds: equipped.map(c => c.id),
-        vaultDomainCardIds: vault.map(c => c.id),
-      })
-      .subscribe({
-        next: () => this.swapInFlight.set(false),
-        error: () => {
-          this.characterSheet.set(sheet);
-          this.swapInFlight.set(false);
-        },
-      });
+    return {
+      equippedDomainCardIds: equipped.map(c => c.id),
+      vaultDomainCardIds: vault.map(c => c.id),
+    };
   }
 
   /**
@@ -1178,209 +1168,198 @@ export class CharacterSheet implements OnInit {
     this.companionError.set(null);
   }
 
-  private initSavePipelines(): void {
-    this.healthSave$.pipe(
-      debounceTime(800),
-      switchMap(() => {
-        if (!this.isOwner()) return EMPTY;
-        const sheet = this.characterSheet()!;
-        const snapshot = { hp: sheet.hitPointMarked, armor: sheet.armorMarked };
-        this.markSaving('health');
-        return this.characterSheetService.updateCharacterSheet(sheet.id, {
-          hitPointMarked: this.markedHp(),
-          armorMarked: this.markedArmor(),
-        }).pipe(
-          tap(() => {
-            this.characterSheet.update(s => s ? { ...s, hitPointMarked: this.markedHp(), armorMarked: this.markedArmor() } : s);
-            this.localHpMarked.set(null);
-            this.localArmorMarked.set(null);
-            this.clearSaving('health');
-          }),
-          catchError(() => {
-            this.localHpMarked.set(snapshot.hp);
-            this.localArmorMarked.set(snapshot.armor);
-            this.clearSaving('health');
-            return EMPTY;
-          }),
-        );
-      }),
-      takeUntilDestroyed(this.destroyRef),
-    ).subscribe();
+  /** Decides when the request of a change goes out. `CharacterSheetBeta` makes it wait its turn. */
+  protected readonly send: SendRequest = answeredInTime;
 
-    this.hopeStressSave$.pipe(
-      debounceTime(800),
-      switchMap(() => {
-        if (!this.isOwner()) return EMPTY;
-        const sheet = this.characterSheet()!;
-        const snapshot = { hope: sheet.hopeMarked, stress: sheet.stressMarked };
-        this.markSaving('hopeStress');
-        return this.characterSheetService.updateCharacterSheet(sheet.id, {
-          hopeMarked: this.markedHope(),
-          stressMarked: this.markedStress(),
-        }).pipe(
-          tap(() => {
-            this.characterSheet.update(s => s ? { ...s, hopeMarked: this.markedHope(), stressMarked: this.markedStress() } : s);
-            this.localHopeMarked.set(null);
-            this.localStressMarked.set(null);
-            this.clearSaving('hopeStress');
-          }),
-          catchError(() => {
-            this.localHopeMarked.set(snapshot.hope);
-            this.localStressMarked.set(snapshot.stress);
-            this.clearSaving('hopeStress');
-            return EMPTY;
-          }),
-        );
-      }),
-      takeUntilDestroyed(this.destroyRef),
-    ).subscribe();
-
-    this.goldSave$.pipe(
-      debounceTime(800),
-      switchMap(() => {
-        if (!this.isOwner()) return EMPTY;
-        const sheet = this.characterSheet()!;
-        const goldSnapshot = this.localGoldAdjustment();
-        this.markSaving('gold');
-        return this.characterSheetService.updateCharacterSheet(sheet.id, {
-          gold: this.currentGold(),
-        }).pipe(
-          tap(() => {
-            this.characterSheet.update(s => s ? { ...s, gold: this.currentGold() } : s);
-            this.localGoldAdjustment.set(0);
-            this.clearSaving('gold');
-          }),
-          catchError(() => {
-            this.localGoldAdjustment.set(goldSnapshot);
-            this.clearSaving('gold');
-            return EMPTY;
-          }),
-        );
-      }),
-      takeUntilDestroyed(this.destroyRef),
-    ).subscribe();
-
-    this.focusSave$.pipe(
-      debounceTime(800),
-      switchMap(() => {
-        if (!this.isOwner()) return EMPTY;
-        const raw = this.rawSheet();
-        if (!raw) return EMPTY;
-        const snapshot = raw.focusMarked;
-        const newFocus = this.markedFocus();
-        this.markSaving('focus');
-        return this.characterSheetService.updateCharacterSheet(raw.id, {
-          focusMarked: newFocus,
-        }).pipe(
-          tap(() => {
-            this.rawSheet.update(s => s ? { ...s, focusMarked: newFocus } : s);
-            this.localFocusMarked.set(null);
-            this.clearSaving('focus');
-          }),
-          catchError(() => {
-            this.localFocusMarked.set(snapshot ?? null);
-            this.clearSaving('focus');
-            return EMPTY;
-          }),
-        );
-      }),
-      takeUntilDestroyed(this.destroyRef),
-    ).subscribe();
-
-    this.favorSave$.pipe(
-      debounceTime(800),
-      switchMap(() => {
-        if (!this.isOwner()) return EMPTY;
-        const raw = this.rawSheet();
-        if (!raw) return EMPTY;
-        const snapshot = this.localFavor();
-        const newFavor = this.currentFavor();
-        this.markSaving('favor');
-        return this.characterSheetService.updateCharacterSheet(raw.id, {
-          favor: newFavor,
-        }).pipe(
-          tap(() => {
-            this.rawSheet.update(s => s ? { ...s, favor: newFavor } : s);
-            this.localFavor.set(null);
-            this.clearSaving('favor');
-          }),
-          catchError(() => {
-            this.localFavor.set(snapshot);
-            this.clearSaving('favor');
-            return EMPTY;
-          }),
-        );
-      }),
-      takeUntilDestroyed(this.destroyRef),
-    ).subscribe();
-
-    this.prayerDiceSave$.pipe(
-      debounceTime(800),
-      switchMap(() => {
-        if (!this.isOwner()) return EMPTY;
-        const raw = this.rawSheet();
-        if (!raw) return EMPTY;
-        const newDice = this.prayerDice();
-        this.markSaving('prayerDice');
-        return this.characterSheetService.updateCharacterSheet(raw.id, {
-          prayerDice: [...newDice],
-        }).pipe(
-          tap(() => {
-            this.rawSheet.update(s => s ? { ...s, prayerDice: [...newDice] } : s);
-            this.localPrayerDice.set(null);
-            this.clearSaving('prayerDice');
-          }),
-          catchError(() => {
-            // Drop the optimistic override so the panel falls back to the last state the server
-            // confirmed. Snapshotting the local signal here would capture the value being sent,
-            // not the one before the change, and would leave unsaved dice looking persisted.
-            this.localPrayerDice.set(null);
-            this.lastPrayerDiceRoll.set(null);
-            this.clearSaving('prayerDice');
-            return EMPTY;
-          }),
-        );
-      }),
-      takeUntilDestroyed(this.destroyRef),
-    ).subscribe();
-
-    this.notesSave$.pipe(
-      debounceTime(800),
-      switchMap(() => {
-        if (!this.canAccessNotes()) return EMPTY;
-        const raw = this.rawSheet();
-        if (!raw) return EMPTY;
-        const snapshot = raw.notes ?? '';
-        const pending = this.currentNotes();
-        this.markSaving('notes');
-        return this.characterSheetService
-          .updateCharacterSheetNotes(raw.id, { notes: pending })
-          .pipe(
-            tap(response => {
-              const newNotes = response.notes ?? '';
-              this.rawSheet.update(s => s ? { ...s, notes: newNotes } : s);
-              this.characterSheet.update(s => s ? { ...s, notes: newNotes } : s);
-              this.localNotes.set(null);
-              this.clearSaving('notes');
-              this.notesSavedAt.set(Date.now());
-            }),
-            catchError(() => {
-              this.localNotes.set(snapshot);
-              this.clearSaving('notes');
-              this.notesSavedAt.set(null);
-              return EMPTY;
-            }),
-          );
-      }),
-      takeUntilDestroyed(this.destroyRef),
-    ).subscribe();
+  /**
+   * Shows `values` at once and saves them together in one request. If the save fails they go back
+   * to the last saved values. `request` is only needed where the endpoint wants something other
+   * than the values shown.
+   *
+   * An edit still waiting to be saved is already part of the values shown, so this save carries it.
+   * If the save fails, the edit is shown and queued again on its own.
+   */
+  protected save(
+    values: SheetValues,
+    request: UpdateCharacterSheetRequest = values,
+    send = this.send,
+  ): Observable<unknown> {
+    const carriedEdits = this.takeWaitingEdits(Object.keys(values) as SheetField[]);
+    return this.showUntilSettled(
+      values,
+      send(this.characterSheetService.updateCharacterSheet(this.rawSheet()!.id, request)),
+      () => values,
+    ).pipe(tap({
+      error: () => {
+        this.stopShowing(values);
+        this.lostValues = { ...this.lostValues, ...values };
+        this.edit(pickFields(carriedEdits, field => !this.isUnsaved(field)));
+      },
+    }));
   }
 
-  private markSaving(section: string): void {
+  /**
+   * Loads the saved values. Changes still waiting to be saved stay on screen, and so does a value
+   * that was accepted while this was loading, because the answer may be older than that.
+   */
+  protected reloadSaved(id = this.rawSheet()!.id): Observable<unknown> {
+    const acceptedBefore = new Map(this.acceptedSaves);
+    return this.characterSheetService.getCharacterSheet(id, this.expandFields()).pipe(
+      tap(loaded => this.savedSheet.update(sheet => ({
+        ...loaded,
+        ...pickFields(sheet ?? {}, field => this.acceptedSaves.get(field) !== acceptedBefore.get(field)),
+      }))),
+    );
+  }
+
+  private saveEdits(edits: SheetValues): Observable<unknown> {
+    const { id } = this.rawSheet()!;
+    const { notes } = edits;
+    const saved$ = notes === undefined
+      ? this.showUntilSettled(edits, this.send(answeredInTime(this.characterSheetService.updateCharacterSheet(id, edits))), () => edits)
+      : this.showUntilSettled(
+        edits,
+        answeredInTime(this.characterSheetService.updateCharacterSheetNotes(id, { notes })),
+        response => ({ notes: response.notes ?? '' }),
+      );
+    return saved$.pipe(tap({ error: () => this.keepFailed(edits) }));
+  }
+
+  /** Leaves edits on screen that couldn't be saved. A newer value of the same field is sent by itself. */
+  private keepFailed(edits: SheetValues): void {
+    const failed = pickFields(edits, field => this.unsavedValues()[field] === edits[field]);
+    this.waitingEdits = { ...this.waitingEdits, ...failed };
+    this.failedFields.update(fields => [...new Set([...fields, ...Object.keys(failed) as SheetField[]])]);
+  }
+
+  retryFailedEdits(): void {
+    const failed = pickFields(this.waitingEdits, field => this.failedFields().includes(field));
+    this.failedFields.set([]);
+    this.edited$.next(failed);
+    this.saveTyped();
+  }
+
+  /** What is still being saved goes on after the page is left, so only a failed edit is asked about. */
+  canLeave(): boolean | Promise<boolean> {
+    this.onLeavingAnswered(false);
+    if (!this.failedText() || !this.authService.user()) return true;
+    return new Promise(resolve => this.answerLeaving.set(resolve));
+  }
+
+  onLeavingAnswered(leave: boolean): void {
+    if (leave) {
+      this.stopShowing(this.takeWaitingEdits(this.failedFields()));
+      this.failedFields.set([]);
+    }
+    this.answerLeaving()?.(leave);
+    this.answerLeaving.set(null);
+  }
+
+  /** The browser cuts off what is on its way, so it has to ask. Until the player answers, most edits are saved. */
+  onBeforeUnload(event: BeforeUnloadEvent): void {
+    this.saveTyped();
+    if (this.authService.user() && (this.isSaving() || this.failedText())) event.preventDefault();
+  }
+
+  private showUntilSettled(
+    sent: SheetValues,
+    request$: Observable<CharacterSheetResponse>,
+    confirmed: (response: CharacterSheetResponse) => SheetValues,
+  ): Observable<unknown> {
+    const saveNumber = ++this.lastSaveNumber;
+    this.unsavedValues.update(unsaved => ({ ...unsaved, ...sent }));
+    return request$.pipe(tap({
+      next: response => {
+        this.accept(confirmed(response), saveNumber);
+        this.stopShowing(sent);
+      },
+    }));
+  }
+
+  /** From the edit on, so also during the pause before it is sent. A failed edit waits for the player instead. */
+  isSaving(): boolean {
+    const isIdle = (field: string) => field in this.waitingEdits && this.failedFields().includes(field as SheetField);
+    return Object.keys(this.unsavedValues()).some(field => !isIdle(field));
+  }
+
+  unsavedText(): string {
+    const names = fieldNames(Object.keys({ ...this.lostValues, ...this.unsavedValues() }) as SheetField[]);
+    return names && `${this.rawSheet()?.name} (${names})`;
+  }
+
+  saveTyped(): void {
+    this.pauseEnded$.next();
+  }
+
+  /** Answers can arrive out of order, so a value is ignored if a newer save of it was accepted. */
+  private accept(values: SheetValues, saveNumber: number): void {
+    const newest = pickFields(values, field => saveNumber > (this.acceptedSaves.get(field) ?? 0));
+    (Object.keys(newest) as SheetField[]).forEach(field => this.acceptedSaves.set(field, saveNumber));
+    this.savedSheet.update(sheet => sheet && { ...sheet, ...newest });
+    this.lostValues = pickFields(this.lostValues, field => !(field in values));
+    this.failedFields.update(fields => fields.filter(field => !(field in values)));
+  }
+
+  /** Goes back to showing the saved value of each field, unless it has changed since it was sent. */
+  private stopShowing(sent: SheetValues): void {
+    this.unsavedValues.update(unsaved =>
+      pickFields(unsaved, field => !(field in sent) || unsaved[field] !== sent[field]));
+  }
+
+  /** Shows `values` at once and saves them after a pause in editing. Does nothing for a reader. */
+  private edit(values: SheetValues): void {
+    if (!('notes' in values) && !this.isOwner()) return;
+    this.unsavedValues.update(unsaved => ({ ...unsaved, ...values }));
+    this.waitingEdits = { ...this.waitingEdits, ...values };
+    this.edited$.next(values);
+  }
+
+  private takeWaitingEdits(fields: readonly SheetField[]): SheetValues {
+    const taken = pickFields(this.waitingEdits, field => fields.includes(field));
+    this.waitingEdits = pickFields(this.waitingEdits, field => !fields.includes(field));
+    return taken;
+  }
+
+  private initSavePipelines(): void {
+    for (const section of Object.keys(SECTION_FIELDS) as SaveSection[]) {
+      this.edited$.pipe(
+        filter(values => SECTION_FIELDS[section].some(field => field in values)),
+        // Must come before `debounce`: ending the source there sends a waiting edit at once, so
+        // leaving the sheet doesn't lose it. Saves already queued or in flight still finish.
+        takeUntilDestroyed(this.destroyRef),
+        debounce(() => race(timer(800), this.pauseEnded$)),
+        // Not `switchMap`: cancelling a request doesn't stop the server from applying it.
+        concatMap(() => this.saveSection(section)),
+      ).subscribe();
+    }
+  }
+
+  private saveSection(section: SaveSection): Observable<unknown> {
+    const edits = this.takeWaitingEdits(SECTION_FIELDS[section]);
+    if (Object.keys(edits).length === 0) return EMPTY;
+    // The player's session can have ended since the edit.
+    if (!(section === 'notes' ? this.canAccessNotes() : this.isOwner())) {
+      this.keepFailed(edits);
+      return EMPTY;
+    }
+
+    this.markSaving(section);
+    return this.saveEdits(edits).pipe(
+      tap(() => { if (section === 'notes' && !this.isUnsaved('notes')) this.notesSavedAt.set(Date.now()); }),
+      catchError(() => EMPTY),
+      finalize(() => this.clearSaving(section)),
+    );
+  }
+
+  private isUnsaved(field: SheetField): boolean {
+    return field in this.unsavedValues();
+  }
+
+  private markSaving(section: SaveSection): void {
     this.savingSections.update(s => { const n = new Set(s); n.add(section); return n; });
   }
 
-  private clearSaving(section: string): void {
+  private clearSaving(section: SaveSection): void {
     this.savingSections.update(s => { const n = new Set(s); n.delete(section); return n; });
   }
 }

@@ -9,6 +9,7 @@ import {
   RollRequest,
   RollResult,
 } from '../../shared/models/dice-roller.model';
+import { countedDie } from '../../shared/utils/dice-roll.utils';
 
 @Injectable({ providedIn: 'root' })
 export class DiceRollerService {
@@ -47,7 +48,7 @@ export class DiceRollerService {
       duality = {
         hope,
         fear,
-        outcome: hope === fear ? 'crit' : hope > fear ? 'hope' : 'fear',
+        outcome: this.dualityOutcome(hope, fear, request.reaction),
       };
     }
     const advantage = request.advantage ?? null;
@@ -59,8 +60,12 @@ export class DiceRollerService {
     const modifiers = request.modifiers ?? [];
     const modifierTotal = modifiers.reduce((s, m) => s + m.value, 0);
 
+    const diceTotal = request.takeHighest || request.takeLowest
+      ? (countedDie(diceResults, request)?.value ?? 0)
+      : diceResults.reduce((s, d) => s + d.value, 0);
+
     const total =
-      diceResults.reduce((s, d) => s + d.value, 0) +
+      diceTotal +
       (duality ? duality.hope + duality.fear : 0) +
       modifierTotal;
 
@@ -74,6 +79,11 @@ export class DiceRollerService {
       advantage,
       total,
       label: request.label,
+      takeHighest: request.takeHighest,
+      takeLowest: request.takeLowest,
+      showDice: request.showDice,
+      damageType: request.damageType,
+      reaction: request.reaction,
     };
     this.history.update(h => [result, ...h]);
     return result;
@@ -84,6 +94,13 @@ export class DiceRollerService {
   externalTrigger(request: RollRequest): void {
     this.pendingRequest.set(request);
     this.open();
+  }
+
+  /** Rolls now and shows it in the tray, for a caller that needs the total right away. */
+  rollInTray(request: RollRequest): RollResult {
+    const result = this.roll(request);
+    this.externalTrigger({ ...request, autoRoll: false });
+    return result;
   }
 
   consumePendingRequest(): RollRequest | null {
@@ -99,6 +116,12 @@ export class DiceRollerService {
     return `${Date.now()}-${this.idCounter}`;
   }
 
+  private dualityOutcome(hope: number, fear: number, reaction = false): DualityResult['outcome'] {
+    if (hope === fear) return 'crit';
+    if (reaction) return null;
+    return hope > fear ? 'hope' : 'fear';
+  }
+
   private rollOne(sides: number): number {
     if (isPlatformBrowser(this.platformId) && typeof crypto !== 'undefined') {
       const buf = new Uint32Array(1);
@@ -110,9 +133,18 @@ export class DiceRollerService {
 
   private loadTheme(): DiceRollerTheme {
     if (!isPlatformBrowser(this.platformId)) return 'tavern-scroll';
-    const raw = localStorage.getItem(this.storageKey);
+    const raw = this.savedTheme();
     return (DICE_ROLLER_THEMES as readonly string[]).includes(raw as string)
       ? (raw as DiceRollerTheme)
       : 'tavern-scroll';
+  }
+
+  /** A browser that blocks storage throws here, which must not blank every page that has dice. */
+  private savedTheme(): string | null {
+    try {
+      return localStorage.getItem(this.storageKey);
+    } catch {
+      return null;
+    }
   }
 }

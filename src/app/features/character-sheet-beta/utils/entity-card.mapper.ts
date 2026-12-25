@@ -46,7 +46,7 @@ function mapFeatures(features: readonly FeatureDisplay[]): EntityCardFeature[] {
     name: feature.name || undefined,
     description: feature.description,
     tags: feature.tags,
-    modifiers: feature.modifiers.map(modifier => ({ label: modifier.label, value: modifier.value })),
+    modifiers: feature.modifiers.map(modifier => modifier.label),
   }));
 }
 

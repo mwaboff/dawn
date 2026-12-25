@@ -1,0 +1,88 @@
+:host { display: block; }
+
+.list__title {
+  margin: 1.1rem 0 .25rem;
+  font-size: .9375rem;
+  font-weight: 600;
+  color: var(--color-accent-bright);
+}
+
+section:first-child > .list__title { margin-top: 0; }
+
+/* Two columns, and one where large text leaves no room for two. */
+.list__pins {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(max(7rem, 40%), 1fr));
+  gap: 6px;
+}
+
+.list__pin {
+  overflow-wrap: anywhere;
+  min-height: 44px;
+  padding: .3rem .65rem;
+  border: 1px solid var(--color-accent-a30);
+  border-radius: 4px;
+  background: none;
+  color: var(--color-parchment);
+  font-weight: 600;
+  line-height: 1.25;
+  text-align: left;
+  cursor: pointer;
+}
+
+.list__pin:hover { border-color: var(--color-accent); }
+
+.list__pin[aria-current] {
+  border-color: var(--color-accent);
+  background: rgba(212, 160, 86, .12);
+  color: var(--color-accent-bright);
+}
+
+.list__none {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--color-parchment-a70);
+}
+
+.list__topics { margin: 0; padding: 0; list-style: none; }
+
+.list__row {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  border-bottom: 1px solid var(--gm-border);
+}
+
+/* As wide as the column, without moving the text. */
+.list__row.is-current {
+  background: rgba(212, 160, 86, .1);
+  box-shadow: -12px 0 rgba(212, 160, 86, .1), 12px 0 rgba(212, 160, 86, .1);
+}
+
+.list__topic {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  min-height: 40px;
+  padding: .3rem 0;
+  border: none;
+  background: none;
+  color: var(--color-parchment);
+  line-height: 1.3;
+  text-align: left;
+  cursor: pointer;
+}
+
+.list__topic:hover,
+.list__topic[aria-current] { color: var(--color-accent-bright); }
+
+@media (pointer: coarse) {
+  .list__topic { min-height: 46px; }
+}
+
+/* The pinned ones are in the list below as well. */
+@media print {
+  section:first-child,
+  app-pin-button { display: none; }
+  section:nth-child(2) > .list__title { margin-top: 0; }
+}

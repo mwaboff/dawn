@@ -1,0 +1,30 @@
+<div class="row">
+  <div class="row__who">
+    <button
+      type="button"
+      class="row__name"
+      [attr.aria-expanded]="open()"
+      [attr.aria-controls]="open() ? id() : null"
+      [attr.aria-describedby]="id() + '-facts'"
+      (click)="toggled.emit()"
+    >{{ card().name }}</button>
+    <p class="row__facts" [id]="id() + '-facts'">
+      {{ facts() }}
+      @if (chosen()) {
+        <span class="row__chosen">In this fight</span>
+      }
+    </p>
+  </div>
+  <button
+    type="button"
+    class="btn btn--secondary btn--sm row__use"
+    [attr.aria-label]="(chosen() ? 'Remove ' : 'Use ') + card().name"
+    (click)="picked.emit()"
+  >{{ chosen() ? 'Remove' : 'Use' }}</button>
+</div>
+
+@if (open()) {
+  <div class="row__block" [id]="id()">
+    <app-environment-details [card]="card()" />
+  </div>
+}

@@ -3,6 +3,7 @@ import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Observable, catchError, of, tap, throwError } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { UserResponse, ChooseUsernameRequest, DevLoginRequest } from '../models/auth.model';
+import { rememberLogin } from './last-login';
 import { isAtLeast } from '../../shared/models/role.model';
 
 export type { UserResponse, ChooseUsernameRequest, DevLoginRequest };
@@ -89,7 +90,7 @@ export class AuthService {
       request,
       { withCredentials: true }
     ).pipe(
-      tap(user => this.currentUser.set(user)),
+      tap(user => this.setUser(user)),
       catchError(this.handleError)
     );
   }
@@ -100,7 +101,7 @@ export class AuthService {
       request,
       { withCredentials: true }
     ).pipe(
-      tap(user => this.currentUser.set(user)),
+      tap(user => this.setUser(user)),
       catchError(this.handleError)
     );
   }
@@ -121,7 +122,7 @@ export class AuthService {
       `${environment.apiUrl}/auth/me`,
       { withCredentials: true }
     ).pipe(
-      tap(user => this.currentUser.set(user)),
+      tap(user => this.setUser(user)),
       catchError((error: HttpErrorResponse) => {
         if (error.status === 401) {
           this.currentUser.set(null);
@@ -129,6 +130,11 @@ export class AuthService {
         return of(null);
       })
     );
+  }
+
+  private setUser(user: UserResponse): void {
+    this.currentUser.set(user);
+    rememberLogin(user.id);
   }
 
   private handleError(error: HttpErrorResponse): Observable<never> {

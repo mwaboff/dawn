@@ -60,7 +60,7 @@ signed-in user who hasn't chosen a username yet to `/choose-username`):
 |---|---|---|
 | `/` | `Home` (embeds `Dashboard`) | Landing/marketing copy for signed-out users; a personal dashboard for signed-in ones |
 | `/reference` | `Reference` | The Codex — search/browse all game content |
-| `/gm-screen` | `GmScreen` | Static rules-reference board + dice roller (campaign-free) |
+| `/gm-screen` | `GmScreen` | Rules reference with search + dice roller (campaign-free) |
 | `/encounters` | `Encounters` | List of the caller's saved encounters + active runs |
 | `/encounters/new`, `/encounters/:id/edit` | `EncounterBuilder` | Create/edit an encounter |
 | `/encounters/:id/run` | `EncounterRunPage` | Live HP/Stress/token tracking for a fight |
@@ -442,108 +442,104 @@ otherwise). No history list of past level-ups is shown here or anywhere else in 
 
 ---
 
-## 7. GM Screen — Standalone (`/gm-screen`)
+## 7. GM Screen — Rules Reference (`/gm-screen`)
 
-Component: `features/gm-screen/gm-screen.ts`. **Entirely static reference content** plus the
-global dice roller — there is no campaign, no fear tracker, no state at all. Content is authored
-per-topic in `content/*.content.ts` and merged/sorted by `panel-registry.ts` into a fixed board:
+Component: `features/gm-screen/gm-screen.ts`. The rules a GM looks up, with no campaign and no state on
+the server.
 
-- Action Rolls
-- Combat
-- Conditions & Traits
-- Rests (Short Rest / Long Rest text, including the GM's Fear gain on each)
-- GM Moves
-- Adversaries (reference tables, not the campaign's live adversary roster)
-- Hazards & Death (includes the Death Move rules **as text only** — no interactive trigger)
-- Inspiration
-- Transformations & Stances (rules text for the Hope & Fear mechanics)
-- Tables (miscellaneous roll tables)
-
-Any authenticated user can view this page — it requires no GM role and is not tied to a campaign.
+- `RulesReference` (`components/rules-reference/`): every topic with a search (`rules-search.ts`), the list
+  beside the open topic or one at a time, by its own width. "/" goes to the search box. The campaign GM screen
+  uses the same component.
+- Topics are data, one `content/*.content.ts` file per subject, put in order by `content/panel-registry.ts`.
+  `GmPanelBlocks` renders them.
+- Pinned topics are kept on the device (`PinnedRules`). "Print all topics" prints them all; printing from the
+  browser gives the open one. A Dice button opens the dice roller.
+- "GM Screen" in the menu (`layout/navbar/gm-screen-menu.service.ts`) goes to the campaign GM screen of the one
+  campaign the user runs, offers a choice if there are several, and comes here if there is none.
 
 ---
 
 ## 8. GM Screen — Campaign (`/campaign/:id/gm-screen`)
 
-Component: `features/gm-screen/campaign/campaign-gm-screen.ts`. Same static reference panels as
-§7, **plus** live, persisted, campaign-scoped panels (`CAMPAIGN_GM_PANELS`) shown first. Requires
-being the campaign's GM (creator/game-master) or an admin to manage the interactive panels (`canManage`);
-non-GMs viewing the URL still see the static reference content.
+Component: `features/gm-screen/campaign/campaign-gm-screen.ts`. For the campaign's GMs and admins; anyone
+else is told that access is denied. Fear and countdowns are at the top (`TableTop`), the party is at the side,
+and one tab at a time is in the middle (`TableStage`: Notes, Rules, Fight). A tablet held upright has the party
+above, and a phone has Party and Countdowns as tabs too. The GM can reorder the tabs; the order is kept on the
+device.
 
-### Interactive panels
-- **Fear Counter** (`fear-counter-panel.ts`): a 0–12 pip track (Daggerheart's hard Fear cap) with
-  +/- buttons; each tap is an immediate `switchMap`-cancelled PATCH (no debounce — a tap is a
-  discrete decision), optimistic with rollback.
-- **Countdowns** (`countdowns-panel.ts` + `countdown-row`/`countdown-help` children): full CRUD
-  list of named countdowns. Each has a type and loop behavior (from `COUNTDOWN_TYPE_OPTIONS` /
-  `COUNTDOWN_LOOP_OPTIONS` — includes a "Long-term: tick down 1 on a long rest" type) and a
-  starting value (1–99). Ticking up/down is optimistic; the server may return a looped value on
-  hitting 0, which replaces the row. Deletion is confirm-gated.
-- **GM Notes** (`gm-notes-panel.ts`): a private, GM-only free-text field, 50,000-char cap,
-  responsive row count (6 rows narrow / 12 wide), 800ms-debounced autosave. The panel does not
-  itself gate visibility — absence of `gmNotes` in the API payload (rather than an empty string)
-  is what signals "not authorized," consumed one level up.
-- **Sheet Viewer** (`sheet-viewer-panel.ts` + `party-member-detail`): a vitals-first roster of
-  every campaign PC and NPC (grouped "Player characters" / "NPCs"), lazily fetched 4-at-a-time,
-  one row expandable at a time into a full read-only stat block (same view model as the character
-  sheet). Includes a manual "refresh" to drop the cache and refetch (vitals go stale mid-scene).
-- **Encounter Builder panel** (`encounter-builder-panel.ts`): an embedded encounter-authoring
-  surface scoped to the campaign, functionally overlapping the standalone Encounter Builder (§9)
-  but hosted inline in the GM dashboard.
+- **Fear** (`FearCounterPanel`): twelve tokens and a step either way. Held by `GmScreenContext`.
+- **Countdowns** (`CountdownBar`, `CampaignCountdowns`): as many chips as fit, a press to tick one, and a small
+  window for adding, changing and deleting. Each has a way of ticking, a behavior at zero and a note.
+- **Party** (`SheetViewerPanel`, `PartySheets`): a card for each player character and NPC with Evasion,
+  thresholds, armor, HP, Stress and Hope, which marks what just changed. A name opens the rest of the sheet,
+  read-only (`PartyCharacter`).
+- **Notes** (`GmNotesPanel`, `GmNotes`): private to the GMs, up to 50,000 characters, saved after a pause in
+  typing. A copy stays on the device until the server has them, and if they were changed somewhere else the GM
+  chooses which to keep.
+- **Rules**: the component of §7, as a tab or beside another tab (`RulesLookUp`). Pinned topics are listed with
+  the party.
+- **Fight** (`GmFightPanel`): the encounter switcher and the fight of §9.3, for this campaign.
 
-**Limitations**: No live multi-GM sync indicator beyond optimistic-UI-plus-refetch (no
-websocket-pushed updates to a second GM's open tab). No "advance the scene" or turn-order tracker
-beyond the encounter-run adversary panel (§9). No player-facing view of Fear/Countdowns — these
-are GM-only.
+`CampaignLive` asks for the campaign every few seconds, which keeps Fear, notes and party current, and
+`LiveStatus` says how old that is. Countdowns and fights are loaded when the page opens and when the GM comes
+back to it. Leaving with something that could not be saved asks first. There is no view of Fear, countdowns,
+notes or fights for players.
 
 ---
 
 ## 9. Encounters
 
+Words to know:
+
+- A **fight** is what the API calls a **run** (`EncounterRunResponse`): one playing of an encounter, with its
+  own marks. In the builder, "this fight" is the encounter being built.
+- `Fights` holds one `FightState` for each run, which loads it and saves every change. `ShownFight` is what the
+  roster and the stat blocks see of it.
+- `FightList` is the fights to switch between, and `FightStarter` starts one.
+- `SaveQueue` sends a page's changes one at a time. `UnsavedChanges` knows what is not saved, anywhere in the
+  app.
+
 ### 9.1 Encounters list (`/encounters`)
-Component: `features/encounters/encounters.ts`. Two sections:
-- **Saved encounters** (owned by the caller — the list endpoint returns official/public/own
-  together, narrowed client-side to `creatorId`): name, tier-range label, Battle Point
-  spent/suggested (flagged "over budget" if spent > suggested), Copy / Edit / Delete-with-confirm
-  actions, "+ New Encounter" entry point.
-- **Active runs**: any in-progress `EncounterRun`s, each resumable ("Continue") or discardable
-  (delete-with-confirm), paired with their source encounter's name.
+
+Component: `features/encounters/encounters.ts`. Fights in progress (open or discard), and the user's own
+encounters with tiers and Battle Points, each with its fight button (`ListFightStarts`), Copy and Delete, plus
+"+ New Encounter". The campaign page lists that campaign's encounters with the same fight button
+(`CampaignEncounters`).
 
 ### 9.2 Encounter Builder (`/encounters/new`, `/encounters/:id/edit`)
-Component: `features/encounters/encounter-builder/encounter-builder.ts`. Sections (Roster and
-Adversaries collapsible; Environment starts collapsed; Battle Points meter always visible):
-- **Battle Point Meter**: live-computed as the roster changes, against party-size-derived
-  suggested points, before any save round-trips (server value wins once saved).
-- **Roster**: add adversaries from a searchable/browsable `AdversaryBrowser`; each roster entry can
-  have a custom display label and a tier override (re-tiering an adversary up/down for budget
-  purposes), can be removed. Newly added entries get a brief highlight + a screen-reader
-  announcement.
-- **Environment**: optional single environment pick (`EnvironmentPicker`) — environments cost no
-  Battle Points.
-- **Name/Description** fields, **party size** selector (default 4) driving the suggested budget.
-- Save creates or updates the encounter; a fresh create redirects the URL to the new edit route.
 
-### 9.3 Encounter Run (`/encounters/:id/run`, and embedded in the campaign GM screen)
-Shared component: `shared/components/encounter-run/encounter-run-view.ts`, hosted by
-`features/encounters/encounter-run-page/encounter-run-page.ts` standalone (resolves/starts an
-`ACTIVE` run for the encounter) or by the GM-screen encounter-builder panel.
-- Per-adversary row: live HP/Stress marking (marking to HP max auto-sets Defeated), a token
-  counter (generic per-adversary counter for whatever the GM is tracking — conditions, charges,
-  etc., no fixed semantics), a Defeat/Revive toggle, and a free-text note. Every change is an
-  optimistic PATCH with rollback and a polite screen-reader announcement of the result
-  ("Goblin marked 4 of 6 HP. Defeated.").
-- **Environment stat block** shown read-only alongside the fight.
-- **Lifecycle actions**: Complete (ends the run), Reset (restarts the encounter to its starting
-  state, replacing the whole run in place), Discard/Delete Encounter, and an Edit shortcut back to
-  the builder.
-- A "N of M standing" summary line.
-- **Campaign-free by construction** — any signed-in user can run their own saved encounter with no
-  GM role required on the standalone page; the campaign GM screen hosts the identical component.
+Components: `encounter-builder-page.ts` and `encounter-builder.ts` in `features/encounters/encounter-builder/`.
 
-**Limitations across Encounters**: No initiative/turn-order tracker (adversaries are a flat list,
-not a sequenced round). No player-visible encounter state — running an encounter is entirely a
-GM/owner-side tool. No automatic Fear award tied to encounter events (Fear is a separate manual
-counter on the campaign GM screen).
+- A list to pick from, the bestiary (`shared/components/bestiary/`) or the environments (`EnvironmentList`),
+  beside "This fight" (`FightPanel`). A phone shows one of the two at a time, with the budget in a bar
+  (`BudgetBar`).
+- "This fight" has the Battle Point meter, the campaign (`CampaignLine`, which can fill in players and tier from
+  its characters), players, tier, difficulty and extra damage (`FightSettings`), one environment, the
+  adversaries, and notes. A row opens to name, re-tier or remove each copy (`FightRow`).
+- `EncounterDraft` is the form. `EncounterSave` sends it when the GM presses Save: nothing is saved on its own.
+  It asks the server before each save, and on return to the page, whether the encounter was changed somewhere
+  else; with unsaved changes here, the GM chooses which version to keep.
+- The fight button (`StartFight`) saves first, then opens the fight in progress or starts one
+  (`FightLauncher`): a campaign's on its GM screen, any other on the page of §9.3.
+- Leaving with unsaved changes asks first.
+
+### 9.3 Fight (`/encounters/:id/run`, and the Fight tab of the campaign GM screen)
+
+Both places show `EncounterSwitcher` (`shared/components/encounter-switcher/`) with `EncounterRunView`
+(`shared/components/encounter-run/`) inside. The page is `features/encounters/encounter-run-page/`; `?fight=`
+in the address names the run, and opening an address never starts one.
+
+- **Switcher:** the list of encounters, in progress, ready and finished, to open, start, reopen or restart one.
+  Changing fights ends nothing.
+- **Roster** (`RunRoster`): HP and Stress of everyone, with Minions of a kind on one row, and the environment.
+- **Stat blocks** (`RunStage`): the same marks, tokens, conditions, spotlights, attack rolls, what features
+  cost, a note, and removal from the fight. Fear is spent from the campaign's counter, so only a campaign's
+  fight can spend it.
+- **Below the roster** (`RunFoot`): add adversaries, end the fight, reopen it. `RunTurn` ends the GM turn.
+- A change shows at once and is saved on its own. One that fails stays on screen with a way to try again.
+
+**Limitations:** no initiative or turn order, only the spotlights of a GM turn. Players see none of it. Fear is
+never gained automatically.
 
 ---
 
@@ -765,8 +761,8 @@ otherwise have to rediscover by grepping the whole app itself:
   homebrew card authoring.
 - **Beastform** grants *reference access* to forms, never an "I am now this beastform" transformed
   state with derived stat overrides.
-- **Initiative/turn order** is not tracked in the Encounter Run view (adversaries are an
-  unordered list of trackers, not a sequenced round).
+- **Initiative/turn order** is not tracked in a fight: it counts the spotlights of a GM turn, with no
+  sequence.
 - **Advantage/Disadvantage** has no dedicated die-of-6 modifier in the Dice Roller — a player must
   manually add/subtract a d6 by adjusting counts themselves; the roller has no "adv/disadv" toggle.
 - No in-app chat, session log, or scheduling for campaigns.

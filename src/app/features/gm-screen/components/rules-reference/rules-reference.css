@@ -1,0 +1,92 @@
+:host {
+  --rules-pad: 14px;
+  display: grid;
+  grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
+  min-height: 0;
+  border: 1px solid var(--gm-border);
+  border-radius: 6px;
+  background: rgba(26, 20, 18, .72);
+  overflow: hidden;
+  font-family: var(--font-body);
+  font-size: .9375rem;
+  line-height: 1.55;
+  color: var(--color-parchment-a85);
+}
+
+.rules__top {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  padding: 12px;
+}
+
+.rules__field {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+
+.rules__search {
+  width: 100%;
+  height: 42px;
+  padding: 0 42px 0 12px;
+  border: 1px solid var(--color-accent-a30);
+  border-radius: 4px;
+  background: var(--color-bg-darker);
+  color: var(--color-parchment);
+  /* Smaller, and an iPhone zooms in when it is tapped. */
+  font-size: 16px;
+}
+
+.rules__search::placeholder { color: var(--color-parchment-a70); }
+.rules__search::-webkit-search-cancel-button { display: none; }
+
+.rules__clear {
+  position: absolute;
+  inset: 1px 1px 1px auto;
+  width: 40px;
+  border: none;
+  background: none;
+  color: var(--color-parchment-a70);
+  font-size: 1.375rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.rules__clear:hover { color: var(--color-accent-bright); }
+.rules__clear:focus-visible { outline-offset: -4px; }
+
+/* The list and the topic share a place until there is room for both. */
+.rules__list,
+.rules__topic {
+  grid-area: 2 / 1;
+  min-height: 0;
+}
+
+.rules__list {
+  padding: 0 var(--rules-pad) 1rem;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-accent-a30) transparent;
+}
+
+/* Keeps its scroll place for the way back. */
+.rules__list.is-covered { visibility: hidden; }
+
+:host(.is-wide) { grid-template-columns: clamp(270px, 33%, 380px) minmax(0, 1fr); }
+
+:host(.is-wide) .rules__topic {
+  --rules-pad: 24px;
+  grid-area: 1 / 2 / 3 / 3;
+  border-left: 1px solid var(--gm-border);
+}
+
+@media print {
+  :host,
+  :host(.is-wide) { display: block; overflow: visible; border: 0; background: none; }
+  .rules__top { display: none; }
+  .rules__list { overflow: visible; padding: 0; }
+  /* With a topic open, the topic is what was asked for. */
+  .rules__list.has-topic { display: none; }
+  :host(.is-wide) .rules__topic { --rules-pad: 0; border: 0; }
+}

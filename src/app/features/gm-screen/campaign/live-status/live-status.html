@@ -1,0 +1,6 @@
+<span class="live-status__age" [class.is-old]="live.connection() !== 'live'">{{ age() }}</span>
+<button type="button" class="live-status__check" (click)="onCheckNow()">
+  <span aria-hidden="true" class="live-status__icon" [class.is-checking]="live.checkingNow()">&#8635;</span>
+  Check now
+</button>
+<span class="sr-only" role="status">{{ announcement() }}</span>

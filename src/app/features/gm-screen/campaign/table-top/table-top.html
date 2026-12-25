@@ -1,0 +1,49 @@
+@if (campaign(); as campaign) {
+  <header class="top__row" [class.has-news]="hasNews()" [class.has-stopped]="stopped()" [attr.inert]="isCovered() ? '' : null">
+    <a class="top__back" [routerLink]="['/campaign', campaign.id]" aria-label="Back to campaign"><span aria-hidden="true">&lsaquo;</span>&ngsp;<span class="top__back-word">Campaign</span></a>
+    <h1 class="top__name" [title]="campaign.name">{{ campaign.name }}</h1>
+
+    <div class="top__messages">
+      <app-countdown-news (lastSeen)="onNewsSeen($event)" />
+      @if (stopped(); as message) {
+        <app-save-problem [message]="message" />
+      }
+    </div>
+
+    <!-- A click leaves the focus where it is, so that Escape leads back there. A phone has the Rules tab. -->
+    @if (!isPhone()) {
+      <button type="button" class="btn btn--secondary btn--sm top__button" aria-keyshortcuts="/" (mousedown)="$event.preventDefault()" (click)="lookUp.emit()">
+        Look up a rule <kbd class="top__key" aria-hidden="true">/</kbd>
+      </button>
+    }
+    <button
+      #diceButton
+      type="button"
+      class="btn btn--secondary btn--sm top__button"
+      aria-controls="dice-roller-menu"
+      [attr.aria-expanded]="dice.isOpen()"
+      (click)="dice.toggle()"
+    >Dice</button>
+    @if (isPhone() && canReorder()) {
+      <button #reorderButton type="button" class="top__reorder" (click)="reorder.emit()">Reorder tabs</button>
+    }
+  </header>
+  <app-dice-roller [opener]="diceButton" />
+}
+
+<!-- On a phone the parts of this bar take their own places on the page. -->
+<div class="top__bar" [attr.inert]="isCovered() ? '' : null">
+  <app-fear-counter-panel />
+  @if (layout() === 'desktop' || layout() === 'sideways') {
+    <app-live-status />
+  }
+  <app-countdown-bar
+    [isList]="isPhone()"
+    (windowOpened)="onWindowOpened()"
+    [class.is-closed]="isListClosed()"
+    [attr.inert]="isListClosed() ? '' : null"
+    [attr.id]="isPhone() ? 'stage-panel-countdowns' : null"
+    [attr.role]="isPhone() ? 'tabpanel' : null"
+    [attr.aria-labelledby]="isPhone() ? 'stage-tab-countdowns' : null"
+  />
+</div>

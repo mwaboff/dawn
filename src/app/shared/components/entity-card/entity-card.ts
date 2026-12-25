@@ -2,8 +2,8 @@ import {
   ChangeDetectionStrategy,
   Component,
   ElementRef,
+  afterRenderEffect,
   computed,
-  effect,
   input,
   linkedSignal,
   output,
@@ -116,8 +116,7 @@ export class EntityCard {
    * It carries both because the two answer different questions and a roster needs both at a glance:
    * `subtitle` is what the thing IS ("Bruiser", "Exploration", "Physical") and `headline` is its one
    * loudest number ("Difficulty 14", "2d8+1 phy", "Score 3"). Compact used to render `headline`
-   * alone, which left the encounter builder's adversary and environment rows with no way to say
-   * which of seven adversary types or four environment types they were without being expanded.
+   * alone, which left a row with no way to say which kind of thing it was without being expanded.
    * Joined with the same `·` the domain-card subtitle already uses for "Valor · Spell", so the
    * separator means the same thing here as everywhere else on the card.
    */
@@ -131,7 +130,7 @@ export class EntityCard {
     // it first and it is the only badge carrying a `value`, which is what distinguishes it from a
     // state chip like `Equipped`. Rendering it as a chip instead was measurably wrong: a chip is
     // ~60px of unshrinkable width, and tab + title + chip + chevron overflows a 19rem card, so
-    // every environment and adversary row in the encounter builder wrapped to two lines -- and the
+    // most rows of a list wrapped to two lines -- and the
     // width the chip took came out of the name, which then broke mid-word ("ABANDON/ED GROVE")
     // because `.entity-card__name` carries `overflow-wrap: anywhere`. In the text line the tier
     // costs nothing unshrinkable and ellipsises with everything else.
@@ -161,21 +160,23 @@ export class EntityCard {
   });
 
   constructor() {
-    effect((onCleanup) => {
+    // Measures only while the card is closed, because an open one has more room. The observer starts
+    // again at every close and always reports once, so a change made while it was open is noticed.
+    afterRenderEffect((onCleanup) => {
       const el = this.clip()?.nativeElement;
-      if (!el || typeof ResizeObserver === 'undefined') return;
-      const measure = () => this.overflows.set(el.scrollHeight - el.clientHeight > 1);
+      if (!el || typeof ResizeObserver === 'undefined' || this.isExpanded()) return;
       // Observes the scrolling box and its content: the box for viewport/density changes, the
       // content because feature text arrives after the first paint on a lazily-loaded catalog.
-      const observer = new ResizeObserver(measure);
+      const observer = new ResizeObserver(() => this.overflows.set(el.scrollHeight - el.clientHeight > 1));
       observer.observe(el);
       if (el.firstElementChild) observer.observe(el.firstElementChild);
-      measure();
       onCleanup(() => observer.disconnect());
     });
   }
 
   toggle(): void {
+    // Until the closed card is measured, its header stays a button, which keeps the keyboard focus.
+    if (this.isExpanded()) this.overflows.set(true);
     this.isExpanded.update((expanded) => !expanded);
     this.sizeChange.emit(this.displaySize());
   }

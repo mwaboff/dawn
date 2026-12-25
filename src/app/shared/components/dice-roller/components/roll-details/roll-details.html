@@ -1,0 +1,27 @@
+@if (counted()) {
+  <div class="note">{{ result().takeLowest ? 'lowest' : 'highest' }} of {{ notation() }}</div>
+}
+@if (result().damageType; as damageType) {
+  <div class="note">{{ damageType.toLowerCase() }} damage</div>
+}
+@if (result().reaction) {
+  <div class="note">reaction roll</div>
+}
+@if (showsDice()) {
+  @if (!rolling()) {
+    <span class="sr-only">{{ spokenDice() }}</span>
+  }
+  <div class="dice">
+    @for (die of result().diceResults; track $index) {
+      <app-die-shape
+        class="die"
+        [class.die--counted]="!rolling() && die === counted()"
+        [type]="die.type"
+        [value]="rolling() ? null : die.value"
+      />
+    }
+    @if (result().modifierTotal; as modifier) {
+      <span class="modifier">{{ modifier > 0 ? '+' : '' }}{{ modifier }}</span>
+    }
+  </div>
+}

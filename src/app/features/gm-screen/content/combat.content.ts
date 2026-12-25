@@ -5,7 +5,6 @@ export const COMBAT_PANELS: readonly GmPanelDef[] = [
     id: 'damage-thresholds',
     title: 'Damage, Thresholds & Armor',
     category: 'Combat',
-    colSpan: 2,
     defaultOrder: 50,
     keywords: [
       'minor',
@@ -23,7 +22,6 @@ export const COMBAT_PANELS: readonly GmPanelDef[] = [
       'direct damage',
     ],
     body: {
-      kind: 'static',
       blocks: [
         {
           kind: 'table',
@@ -37,16 +35,16 @@ export const COMBAT_PANELS: readonly GmPanelDef[] = [
         {
           kind: 'text',
           paragraphs: [
-            'On a successful weapon attack, roll a number of damage dice equal to your Proficiency, add their values together, then add any modifiers to determine the result. For example, a 2d4+2 weapon at Proficiency 2 rolls 4d4+2.',
-            'If the attack roll critically succeeds, start with the highest possible value the damage dice can roll, and then make a damage roll as usual, adding it to that value.',
-            'Adversaries deal damage equal to their stat block.',
+            'When a weapon attack succeeds, roll as many damage dice as your Proficiency, total them, then add modifiers. For example, a d6+3 weapon at Proficiency 2 rolls 2d6+3.',
+            'On a critical success, take the maximum your damage dice can show, then roll damage as normal and add that on top.',
+            'Adversaries roll the damage in their stat block. On a natural 20 attack, they add the highest possible dice result to a normal damage roll.',
           ],
         },
         {
           kind: 'callout',
           tone: 'neutral',
           text:
-            'Your Armor Score represents how many Armor Slots you have available. When you take damage, you can mark an Armor Slot to reduce the severity by one threshold. You can mark only one Armor Slot every time you take damage.',
+            'Your Armor Score is the number of Armor Slots you have. Each time you take damage, you may mark 1 of them, no more, to lower the severity by one threshold.',
         },
         {
           kind: 'keyValue',
@@ -55,7 +53,7 @@ export const COMBAT_PANELS: readonly GmPanelDef[] = [
             { key: 'Magic damage', value: 'Spells.' },
             {
               key: 'Direct damage',
-              value: 'Physical or magic damage that can’t be reduced by marking an Armor Slot — e.g. poison.',
+              value: 'Armor Slots can’t soften it, whether it’s physical or magic (poison, for one).',
             },
             { key: 'Resistance', value: 'Halve the damage, rounding up.' },
             { key: 'Immunity', value: 'Take no damage.' },
@@ -68,12 +66,9 @@ export const COMBAT_PANELS: readonly GmPanelDef[] = [
     id: 'attacks',
     title: 'Attack & Spellcast Rolls',
     category: 'Rolls & Resolution',
-    colSpan: 1,
     defaultOrder: 100,
-    defaultCollapsed: true,
-    keywords: ['evasion', 'attack modifier', 'unarmed', 'throwing', 'spellcast trait', 'd20', 'duality dice'],
+    keywords: ['evasion', 'attack modifier', 'unarmed', 'throwing', 'spellcast trait', 'd20', 'duality dice', 'nat 20'],
     body: {
-      kind: 'static',
       blocks: [
         {
           kind: 'keyValue',
@@ -81,19 +76,20 @@ export const COMBAT_PANELS: readonly GmPanelDef[] = [
             {
               key: 'Adversary attacks',
               value:
-                'Roll a d20 and add the adversary’s attack modifier. The attack hits if the result is equal to or greater than the target’s Evasion.',
+                'Roll a d20 and add the adversary’s attack modifier. It hits if the total meets or beats the target’s Evasion. A natural 20 always succeeds and deals extra damage.',
             },
             {
               key: 'PC attacks',
               value:
-                'Roll the Duality Dice and add the associated trait (e.g. Strength +3). Resources such as Experiences and class abilities are spent before the roll. The attack hits if the result is equal to or greater than the adversary’s Difficulty.',
+                'Roll the Duality Dice plus the attack’s trait (say, Strength +3). Decide on Experiences (1 Hope each), class abilities and the like before rolling. It hits if the total meets or beats the adversary’s Difficulty.',
             },
-            { key: 'Unarmed attacks', value: 'Roll with Strength or Finesse; the attack deals d4 damage.' },
+            { key: 'Unarmed attacks', value: 'Roll with Strength or Finesse. Damage is physical: one d4 per point of Proficiency.' },
             { key: 'Throwing', value: 'A Very Close attack roll made with Finesse.' },
+            { key: 'Several targets', value: 'Only if the attack or feature allows it. Roll once and check the total against each target.' },
             {
               key: 'Spellcast Rolls',
               value:
-                'An action roll made with the character’s Spellcast trait, either as an attack or against a set Difficulty — e.g. “Spellcast Roll (14)”.',
+                'An action roll using the character’s Spellcast trait. It may be an attack, or face a set Difficulty, written like “Spellcast Roll (14)”.',
             },
           ],
         },
@@ -104,34 +100,31 @@ export const COMBAT_PANELS: readonly GmPanelDef[] = [
     id: 'teamwork-rolls',
     title: 'Help, Group, Tag Team & Reaction Rolls',
     category: 'Rolls & Resolution',
-    colSpan: 1,
     defaultOrder: 110,
-    defaultCollapsed: true,
-    keywords: ['assist', 'd6', 'advantage die', 'leader', 'nominate', '3 hope', 'reaction'],
+    keywords: ['assist', 'd6', 'advantage die', 'leader', 'nominate', '3 hope', 'reaction', 'group check', 'saving throw', 'help a friend'],
     body: {
-      kind: 'static',
       blocks: [
         {
           kind: 'keyValue',
           entries: [
             {
               key: 'Help an Ally',
-              value: 'Spend a Hope and roll a d6 advantage die to add to an ally’s roll.',
+              value: 'For 1 Hope, roll a d6 advantage die for an ally’s action roll. Several can help, but only the highest die counts. Not on reaction rolls.',
             },
             {
               key: 'Group Action Roll',
               value:
-                'Nominate a leader of the action. All other participants in the group action make reaction rolls. The leader’s action roll gains a +1 bonus for each reaction roll that succeeds and a −1 penalty for each reaction roll that fails. After all other participants have contributed, the leader makes an action roll including these new modifiers.',
+                'Nominate one PC to lead. Everyone else taking part makes a reaction roll first. The leader then makes the action roll, with +1 for each of those that succeeded and −1 for each that failed.',
             },
             {
               key: 'Tag Team Roll',
               value:
-                'Once per session, each player can choose to spend 3 Hope and initiate a Tag Team Roll between their character and another PC. When you do, work with the other player to describe how you combine your actions. You both make separate action rolls, then choose one of the rolls to apply for both of your results. On a roll with Hope, all PCs involved gain a Hope. On a roll with Fear, the GM gains a Fear for each PC involved. On a successful attack, you both roll damage and add the totals together. If the attacks deal different types of damage (physical or magic), you choose which type to deal.',
+                'Once a session, each player may spend 3 Hope to start a Tag Team Roll with another PC. With that PC’s player, describe how your actions combine. Each of you makes an action roll, then you pick one to stand for you both. With Hope, both PCs gain a Hope; with Fear, the GM gets 1 Fear for each of them. If it’s a successful attack, both roll damage and total it together; should the damage types differ (physical or magic), you decide which one applies.',
             },
             {
               key: 'Reaction Rolls',
               value:
-                'Reaction rolls work similarly to action rolls, except they don’t generate Hope, Fear, or additional GM moves. Call for one by naming the trait and Difficulty — e.g. “Agility Reaction (14) or take the damage”. On a critical success the character ignores effects that would still trigger on a success, such as damage or Stress.',
+                'Rolled like action rolls, but they generate no Hope, no Fear and no extra GM moves. Name the trait and Difficulty to call for one: “Agility Reaction (14) to dive clear.” On a critical success the PC also escapes what a plain success would still cost, be it damage or Stress. It clears no Stress. Nobody can Help an Ally here.',
             },
           ],
         },

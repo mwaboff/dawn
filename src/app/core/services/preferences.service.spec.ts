@@ -66,6 +66,7 @@ describe('PreferencesService', () => {
         sheetLayout: 'beta',
         sheetLayoutChosen: false,
         cardTheme: 'default',
+        showCardActions: true,
       });
     });
 
@@ -80,6 +81,7 @@ describe('PreferencesService', () => {
         sheetLayout: 'beta',
         sheetLayoutChosen: false,
         cardTheme: 'default',
+        showCardActions: true,
       });
     });
   });
@@ -103,6 +105,7 @@ describe('PreferencesService', () => {
         sheetLayout: 'beta',
         sheetLayoutChosen: true,
         cardTheme: 'default',
+        showCardActions: true,
       });
     });
 
@@ -135,7 +138,47 @@ describe('PreferencesService', () => {
         sheetLayout: 'beta',
         sheetLayoutChosen: true,
         cardTheme: 'dark',
+        showCardActions: true,
       });
+    });
+  });
+
+  describe('showCardActions', () => {
+    function serviceWith(stored: string): PreferencesService {
+      localStorage.setItem(PREFERENCES_STORAGE_KEY, stored);
+      TestBed.resetTestingModule();
+      return TestBed.inject(PreferencesService);
+    }
+
+    it('is on when nothing is stored', () => {
+      expect(service.showCardActions()).toBe(true);
+    });
+
+    it.each([
+      ['a stored value from before this preference existed', '{"density":"condensed"}'],
+      ['text', '{"showCardActions":"false"}'],
+      ['null', '{"showCardActions":null}'],
+      ['a number', '{"showCardActions":0}'],
+      ['malformed JSON', 'not-json{{'],
+    ])('is on for %s', (_name, stored) => {
+      expect(serviceWith(stored).showCardActions()).toBe(true);
+    });
+
+    it('stays off after a reload and after changing every other preference', () => {
+      service.setShowCardActions(false);
+      service.setDensity('condensed');
+      service.setMotion('reduced');
+      service.setSheetLayout('beta');
+      service.setCardTheme('dark');
+
+      expect(serviceWith(localStorage.getItem(PREFERENCES_STORAGE_KEY)!).showCardActions()).toBe(false);
+    });
+
+    it('can be switched on again', () => {
+      service.setShowCardActions(false);
+      service.setShowCardActions(true);
+
+      expect(serviceWith(localStorage.getItem(PREFERENCES_STORAGE_KEY)!).showCardActions()).toBe(true);
     });
   });
 
@@ -154,6 +197,7 @@ describe('PreferencesService', () => {
       ['setDensity', (s) => s.setDensity('condensed')],
       ['setMotion', (s) => s.setMotion('reduced')],
       ['setCardTheme', (s) => s.setCardTheme('dark')],
+      ['setShowCardActions', (s) => s.setShowCardActions(false)],
     ];
 
     for (const [name, apply] of setters) {

@@ -1,0 +1,22 @@
+:host { display: block; }
+
+/* Stays in sight under the header, whichever button further down was pressed. */
+.encounters__problem { position: sticky; top: calc(var(--nav-height) + var(--space-3)); z-index: 2; margin-bottom: var(--space-5); }
+.encounters__note { margin: 0; padding: var(--space-9); text-align: center; color: var(--color-parchment-a70); }
+.encounters__link { color: var(--color-accent-bright); text-underline-offset: .2em; }
+
+/* The whole row opens the encounter, as under the name alone; the button stays on top of that. */
+.encounters__entry { position: relative; }
+/* A long name takes a second line: cut off, two encounters can look alike on a phone. */
+.encounters__name { color: var(--color-parchment); text-decoration: none; white-space: normal; overflow-wrap: anywhere; }
+.encounters__name::after { content: ''; position: absolute; inset: 0; }
+.encounters__entry:has(.encounters__name:focus-visible) { outline: 2px solid var(--color-accent); outline-offset: -2px; }
+.encounters__start { position: relative; z-index: 1; flex: none; }
+
+@media (pointer: coarse) {
+  .encounters__start { min-height: 2.75rem; }
+}
+
+@media (max-width: 640px) {
+  .encounters__entry { padding: var(--space-7); gap: var(--space-7); }
+}

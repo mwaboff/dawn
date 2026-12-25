@@ -1,9 +1,11 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 
 import { CharacterSheetView, WeaponDisplay } from '../../../../../../character-sheet/models/character-sheet-view.model';
+import { signed } from '../../../../../../../shared/utils/signed.utils';
+import { armorSlots } from '../../party-numbers';
 
 /**
- * The full read-only stat block for one party member, revealed under its roster row.
+ * The rest of one party member's sheet, read-only, below their HP and Stress.
  *
  * Editing is deliberately absent: NPC editing from the GM screen needs a campaign-aware
  * `CharacterSheetService.validateAccess` on the backend first.
@@ -23,7 +25,7 @@ export class PartyMemberDetail {
     ),
   );
 
-  signed(value: number): string {
-    return value >= 0 ? `+${value}` : `${value}`;
-  }
+  readonly armorSlots = computed(() => armorSlots(this.sheet()));
+
+  readonly signed = signed;
 }

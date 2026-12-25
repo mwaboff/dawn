@@ -29,17 +29,14 @@
 
 .experience-item { display: flex; align-items: baseline; gap: var(--space-3); padding: .3rem 0; border-bottom: 1px solid rgba(212,160,86,.08); }
 .experience-item__modifier { font-size: var(--text-sm); font-weight: 700; color: var(--ca); min-width: 2rem; }
+/* At the end of the row, so its box has the whole row to open over. */
+.experience-item__indicator { margin-left: auto; }
 .experience-item__description { font-family: var(--fb); font-size: var(--text-sm); color: rgba(245,230,211,.8); }
 
 .panel--hope-stress { border-color: var(--cb); background: rgba(26,20,15,.6); }
 .hope-stress-grid { display: flex; flex-direction: column; gap: var(--space-3); }
 .hope-stress-track { display: flex; align-items: center; gap: .6rem; }
 .hope-stress-track__label { font-size: var(--text-xs); text-transform: uppercase; letter-spacing: .1em; min-width: 3rem; font-weight: 600; }
-/* `--color-hope`/`--color-stress` were never defined anywhere in this codebase -- the `var(...,
-   fallback)` wrapper always resolved to its fallback. Read the fallback's own token instead of its
-   literal value, though: `--ca` (this file's alias for --color-accent) and --color-damage-severe
-   (declared on :host above) are the exact same colours already in scope, and a bare hex here would
-   be a palette literal. */
 .hope-stress-track__label--hope { color: var(--ca); }
 .hope-stress-track__label--stress { color: var(--color-damage-severe); }
 .hope-stress-divider { height: 1px; background: linear-gradient(to right, transparent, rgba(212,160,86,.15) 20%, rgba(212,160,86,.15) 80%, transparent); }
@@ -65,11 +62,17 @@
 .gold-btn--add:hover { border-color: rgba(74,124,89,.6); background: rgba(74,124,89,.15); color: var(--color-damage-minor); }
 .gold-btn--subtract:hover { border-color: rgba(160,50,50,.5); background: rgba(160,50,50,.12); color: var(--color-damage-severe); }
 
+/* Six to a row need this much, or their words push the page wider than the screen. */
+@media (max-width: 960px) {
+  .traits-row { grid-template-columns: repeat(3, 1fr); }
+}
+
 @media (max-width: 768px) {
   .sheet-columns { grid-template-columns: 1fr; }
-  .traits-row { grid-template-columns: repeat(3, 1fr); }
 }
 
 @media (max-width: 480px) {
   .trait-badge__subskills { display: none; }
+  /* Below the name, because "Knowledge" fills the whole width. */
+  .trait-badge__marked { top: auto; bottom: 5px; }
 }

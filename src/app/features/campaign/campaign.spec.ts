@@ -1,4 +1,5 @@
-import { describe, it, expect, afterEach } from 'vitest';
+import { describe, it, expect, afterEach, vi } from 'vitest';
+import { of } from 'rxjs';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, ActivatedRoute } from '@angular/router';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
@@ -6,6 +7,8 @@ import { provideHttpClient } from '@angular/common/http';
 import { Campaign } from './campaign';
 import { CampaignResponse } from '../../shared/models/campaign-api.model';
 import { AuthService } from '../../core/services/auth.service';
+import { EncounterRunService } from '../../shared/services/encounter-run.service';
+import { EncounterService } from '../../shared/services/encounter.service';
 
 function buildCampaign(overrides: Partial<CampaignResponse> = {}): CampaignResponse {
   return {
@@ -50,6 +53,10 @@ describe('Campaign', () => {
         },
       ],
     });
+
+    // The Encounters section loads for itself, and is covered by its own spec.
+    vi.spyOn(TestBed.inject(EncounterService), 'getOwnEncounters').mockReturnValue(of([]));
+    vi.spyOn(TestBed.inject(EncounterRunService), 'getRuns').mockReturnValue(of([]));
 
     fixture = TestBed.createComponent(Campaign);
     component = fixture.componentInstance;
@@ -358,5 +365,21 @@ describe('Campaign', () => {
     fixture.detectChanges();
 
     expect(el.querySelector('a.campaign-action-btn')).toBeFalsy();
+  });
+
+  it('makes a new encounter for the campaign, until it has ended', () => {
+    setup();
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    (TestBed.inject(AuthService) as any)['currentUser'].set({ id: 1 });
+    fixture.detectChanges();
+    httpTesting.expectOne(r => r.url.includes('/campaigns/1')).flush(buildCampaign());
+    fixture.detectChanges();
+    const link = () => el.querySelector('a[href="/encounters/new?campaign=1"]');
+    expect(link()).not.toBeNull();
+
+    component.campaign.set(buildCampaign({ isEnded: true }));
+    fixture.detectChanges();
+
+    expect(link()).toBeNull();
   });
 });

@@ -1,9 +1,0 @@
-/* Drag affordances. Split from gm-panel-grid.css so neither file approaches the 4kB
-   per-component style budget. The search bar lives in the GmBoardControls component. */
-
-/* CDK's translate animation reads as broken against 4px row spans. */
-.cdk-drag-animating,
-.cdk-drag-placeholder { transition: none; }
-
-.cdk-drag-placeholder { opacity: .25; }
-.cdk-drag-preview { box-shadow: 0 8px 24px rgba(0, 0, 0, .5); }

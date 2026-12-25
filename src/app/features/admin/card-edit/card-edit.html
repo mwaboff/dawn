@@ -4,7 +4,7 @@
     [saving]="saving()"
     [deleting]="deleting()"
     [error]="error()"
-    [saveSuccess]="saveSuccess()"
+    [saveSuccess]="saveSuccess() && !hasPendingChanges()"
     (save)="onSave()"
     (deleteCard)="onDelete()"
     (back)="onBack()"
@@ -58,6 +58,7 @@
         [groupByType]="cardType() === 'class'"
         [cardType]="cardType()"
         [expansionId]="rawCard()?.expansionId ?? null"
+        [extraContent]="cardType() === 'domainCard' ? actions : null"
         (featureDirtyChanged)="bumpFormVersion()"
         (deleteFeature)="onDeleteFeature($event)"
         #featuresRef
@@ -65,6 +66,43 @@
 
       <app-card-edit-preview [card]="previewCard()" />
     </div>
+  }
+
+  <ng-template #actions let-feature>
+    @if (feature.isNew) {
+      <p class="form-hint">Save the card, then open this feature again to add its actions.</p>
+    } @else if (feature.pristine.featureType !== 'DOMAIN') {
+      <p class="form-hint">Only domain features can have actions. Change the feature type to Domain and save first.</p>
+    } @else {
+      <app-action-editor
+        [featureId]="feature.id"
+        [featureType]="feature.form.getRawValue().featureType"
+        [saving]="saving()"
+      />
+    }
+  </ng-template>
+
+  @if (confirmingDeletions()) {
+    <app-confirm-dialog
+      title="Remove actions"
+      [message]="deletionWarning()"
+      confirmLabel="Remove and save"
+      surface="sheet"
+      (confirmed)="saveAll()"
+      (cancelled)="confirmingDeletions.set(false)"
+    />
+  }
+
+  @if (answerLeaving()) {
+    <app-confirm-dialog
+      title="Leave without saving?"
+      message="Your changes to this card will be lost."
+      confirmLabel="Leave"
+      cancelLabel="Stay"
+      surface="sheet"
+      (confirmed)="onLeavingAnswered(true)"
+      (cancelled)="onLeavingAnswered(false)"
+    />
   }
 
   @if (addExpansionOpen()) {

@@ -1,207 +1,70 @@
-:host { display: block; }
+:host { display: block; font-variant-numeric: lining-nums; }
 
-.meter {
-  padding: 1.25rem 1.5rem;
-  border-radius: 10px;
-  background: linear-gradient(160deg, rgba(58, 40, 23, .35), rgba(26, 20, 18, .55));
-  border: 1px solid rgba(212, 160, 86, .25);
-  transition: border-color .3s ease, box-shadow .3s ease;
-}
+.meter__total { display: flex; align-items: baseline; gap: var(--space-3); margin: 0 0 var(--space-3); }
+.meter__spent { font-family: var(--font-display); font-size: var(--text-2xl); font-weight: 700; line-height: 1; color: var(--color-accent-bright); }
+.meter__left { margin-left: auto; font-size: var(--text-md); font-weight: 600; }
+.meter__over { color: var(--color-error-text-on-dark); }
 
-.meter--over {
-  border-color: rgba(196, 68, 68, .5);
-  box-shadow: 0 0 0 1px rgba(196, 68, 68, .15), 0 0 24px rgba(196, 68, 68, .12);
-}
-
-.meter__top {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 1rem;
-  margin-bottom: .9rem;
-}
-
-.meter__party { display: flex; align-items: center; gap: .5rem; }
-
-.meter__party-label {
-  font-family: var(--font-display);
-  font-size: .72rem;
-  font-weight: 600;
-  letter-spacing: .1em;
-  text-transform: uppercase;
-  color: var(--color-accent);
-  opacity: .85;
-}
-
-/* Color/border/chrome come from the shared .form-input class -- this just sets local sizing and
-   the display-font weight this readout wants. */
-.meter__party-input {
-  width: 3.5rem;
-  min-height: 0;
-  padding: .3rem .5rem;
-  color: var(--color-text-light);
-  font-family: var(--font-display);
-  font-weight: 700;
-  text-align: center;
-}
-
-.meter__readout {
-  display: flex;
-  align-items: baseline;
-  gap: .35rem;
-  flex-wrap: wrap;
-}
-
-.meter__spent {
-  font-family: var(--font-display);
-  font-size: 1.6rem;
-  font-weight: 900;
-  color: var(--color-accent-bright);
-}
-
-.meter--over .meter__spent { color: #d47a7a; }
-
-.meter__sep { color: rgba(245, 230, 211, .4); font-size: 1.1rem; }
-.meter__suggested { font-family: var(--font-display); font-size: 1.1rem; font-weight: 700; color: var(--color-parchment); opacity: .8; }
-.meter__unit { font-size: .72rem; text-transform: uppercase; letter-spacing: .1em; color: var(--color-parchment-a55); margin-left: .25rem; }
-
-.meter__status {
-  font-family: var(--font-display);
-  font-size: .78rem;
-  font-weight: 600;
-  letter-spacing: .04em;
-  color: rgba(120, 200, 150, .85);
-  margin-left: .5rem;
-}
-
-.meter__status--over { color: #e08a8a; }
-
-/* The track is drawn like a war-ledger tally: a single engraved bar whose fill is built from
-   one segment per adversary instance rather than a plain percentage, so the composition of the
-   spend (not just its total) is legible at a glance. */
-.meter__track {
+/* One faint line per point that is still free. */
+.meter__bar {
   position: relative;
   display: flex;
-  height: 1.5rem;
-  border-radius: 3px;
-  background: rgba(10, 8, 7, .6);
-  border: 1px solid rgba(212, 160, 86, .2);
-  overflow: visible;
-  margin-bottom: .5rem;
+  height: 2rem;
+  overflow: hidden;
+  border: 1px solid var(--color-parchment-a25);
+  border-radius: 4px;
+  background:
+    repeating-linear-gradient(90deg, transparent 0 calc(var(--unit) - 1px), var(--color-parchment-a25) calc(var(--unit) - 1px) var(--unit)),
+    var(--color-bg-darker);
 }
 
 .meter__segment {
-  height: 100%;
-  background: linear-gradient(180deg, var(--color-accent-bright), var(--color-accent));
-  border-right: 1px solid rgba(10, 8, 7, .5);
-  transition: width .25s ease;
-}
-
-.meter__segment:first-child { border-radius: 2px 0 0 2px; }
-.meter__segment:last-child { border-radius: 0 2px 2px 0; border-right: none; }
-
-.meter__segment--elite {
-  background: linear-gradient(180deg, #e08a4a, #b85a28);
-}
-
-.meter__segment--minion {
-  background-color: rgba(180, 140, 80, .35);
-  background-image: repeating-linear-gradient(
-    45deg,
-    rgba(212, 160, 86, .55) 0,
-    rgba(212, 160, 86, .55) 4px,
-    transparent 4px,
-    transparent 9px
-  );
-}
-
-.meter--over .meter__segment { background: linear-gradient(180deg, #d47a7a, #a33030); }
-.meter--over .meter__segment--minion {
-  background-color: rgba(163, 48, 48, .35);
-  background-image: repeating-linear-gradient(
-    45deg,
-    rgba(212, 100, 86, .6) 0,
-    rgba(212, 100, 86, .6) 4px,
-    transparent 4px,
-    transparent 9px
-  );
-}
-
-.meter__marker {
-  position: absolute;
-  top: -.4rem;
-  bottom: -.4rem;
-  width: 2px;
-  background: var(--color-parchment);
-  opacity: .8;
-}
-
-.meter__marker-flag {
-  position: absolute;
-  top: -1.35rem;
-  left: 50%;
-  transform: translateX(-50%);
-  white-space: nowrap;
-  font-size: .62rem;
-  text-transform: uppercase;
-  letter-spacing: .08em;
-  color: rgba(245, 230, 211, .6);
-}
-
-.meter__minion-note {
-  margin: 0 0 1rem;
-  font-size: .8rem;
-  font-style: italic;
-  color: rgba(245, 230, 211, .55);
-}
-
-.meter__adjustments {
+  flex: none;
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-  gap: .5rem .75rem;
-  border: none;
-  padding: .75rem 0 0;
-  margin: 0;
-  border-top: 1px solid rgba(212, 160, 86, .15);
+  place-items: center;
+  overflow: hidden;
+  border-right: 2px solid var(--color-bg-darker);
+  background: var(--color-accent);
+  color: var(--color-bg-darker);
+  font-size: var(--text-sm);
+}
+/* On top of the stripes over what is past the budget. */
+.meter__points { position: relative; z-index: 1; font-weight: 700; }
+.meter__segment--elite { background: var(--color-elite); }
+.meter__segment--minion {
+  background: repeating-linear-gradient(135deg, var(--color-accent) 0 4px, color-mix(in srgb, var(--color-accent) 75%, var(--color-bg-darker)) 4px 8px);
+}
+.meter__segment--hidden { background: var(--color-parchment-a50); }
+.meter__segment--pointed { box-shadow: inset 0 0 0 2px var(--color-text-lighter); }
+
+.meter__segment--ghost {
+  border: 2px dashed var(--color-accent-bright);
+  background: color-mix(in srgb, var(--color-accent-bright) 18%, var(--color-bg-darker));
+  color: var(--color-parchment);
+}
+.meter__segment--ghost .meter__points { padding-inline: var(--space-1); border-radius: 2px; background: var(--color-bg-darker); }
+.meter__segment--ghost-over { border-color: var(--color-error-text-on-dark); }
+
+/* The points past the budget. The adversaries keep their colours, so that it stays clear what to cut. */
+.meter__beyond {
+  position: absolute;
+  inset-block: 0;
+  right: 0;
+  border-left: 2px solid var(--color-text-lighter);
+  background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--color-error-text-on-dark) 60%, var(--color-bg-darker)) 0 4px, transparent 4px 9px);
+  pointer-events: none;
 }
 
-.meter__adjustments-legend {
-  grid-column: 1 / -1;
-  padding: 0;
-  font-family: var(--font-display);
-  font-size: .72rem;
-  font-weight: 600;
-  letter-spacing: .1em;
-  text-transform: uppercase;
-  color: var(--color-accent);
-  opacity: .85;
-  margin-bottom: .15rem;
+:host(.meter--compact) .meter__bar { height: .625rem; }
+:host(.meter--compact) .meter__points { display: none; }
+
+.meter__preview { min-height: 1.5rem; margin: var(--space-2) 0 0; font-size: var(--text-sm); line-height: 1.5rem; color: var(--color-parchment-a70); }
+.meter__hint--touch { display: none; }
+@media (pointer: coarse) {
+  .meter__hint--mouse { display: none; }
+  .meter__hint--touch { display: inline; }
 }
-
-/* min-height keeps the whole label -- the checkbox's actual click/tap target, since the input is
-   wrapped in it -- at least 24px tall per WCAG 2.5.8, even though the row's own text sits smaller
-   than that. */
-.meter__adjustment {
-  display: flex;
-  align-items: center;
-  gap: .5rem;
-  min-height: 1.5rem;
-  cursor: pointer;
-  font-size: .82rem;
-  color: rgba(245, 230, 211, .82);
-}
-
-.meter__adjustment-label { flex: 1; }
-
-.meter__adjustment-delta {
-  flex-shrink: 0;
-  font-family: var(--font-display);
-  font-weight: 700;
-  font-size: .75rem;
-  color: var(--color-accent);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .meter, .meter__segment { transition: none; }
+/* The list to open one in is not on screen next to this. The same width is in encounter-builder.css. */
+@media (max-width: 767px) {
+  .meter__preview:has(.meter__hint) { display: none; }
 }

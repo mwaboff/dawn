@@ -106,7 +106,7 @@ export const LANDING_FEATURES: LandingFeature[] = [
   },
   {
     title: 'GM Screen',
-    description: 'Quick rules for rolls, conditions, ranges and GM moves. Put the panels in any order you like.',
+    description: 'Look up rolls, conditions, rests and GM moves in the middle of a session, and pin what you need most.',
   },
   {
     title: 'Homebrew',

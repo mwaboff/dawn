@@ -1,0 +1,14 @@
+@if (!isEmpty() && fight().state === 'inProgress') {
+  <p class="start__note">This fight has already started. Changes here reach it only after you restart it.</p>
+} @else if (!isEmpty() && fight().state === 'ended') {
+  <p class="start__note">Starts a new fight with your changes. The last one stays as it ended.</p>
+}
+@if (problem()) {
+  <app-save-problem class="start__problem" [message]="problem()" />
+}
+<button type="button" class="btn btn--primary start__button" [disabled]="isEmpty()" [attr.aria-disabled]="starting()" (click)="press()">
+  @if (starting()) {
+    <app-saving-spinner />
+  }
+  {{ label() }}
+</button>

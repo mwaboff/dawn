@@ -8,7 +8,9 @@ import { CardEdit } from './card-edit';
 import { AdminCardService } from '../../../shared/services/admin-card.service';
 import { FeatureEditService } from '../../../shared/services/feature-edit.service';
 import { AdminLookupService } from './services/admin-lookup.service';
+import { AdminFeatureAction } from '../../../shared/models/feature-action-api.model';
 import { RawFeatureResponse } from '../../../shared/models/feature-api.model';
+import { UnsavedChanges } from '../../../shared/services/unsaved-changes.service';
 import { CARD_EDIT_SCHEMAS } from './schema/card-edit-schema';
 import { By } from '@angular/platform-browser';
 
@@ -631,6 +633,221 @@ describe('CardEdit — schema-driven orchestrator', () => {
 
       const link = fixture.debugElement.query(By.css('.form-hint a'));
       expect(link.nativeElement.getAttribute('href')).toBe('/admin/cards/subclassPath/7');
+    });
+  });
+
+  describe('actions', () => {
+    const FEATURE = {
+      id: 70, name: 'Lantern', description: 'It glows.', featureType: 'DOMAIN', expansionId: 1,
+      costTagIds: [], modifierIds: [], costTags: [], modifiers: [],
+    };
+    const action = (id: number) => ({
+      id, actionType: 'ACTIVE', requiresGm: false, vaultOnUse: false,
+      steps: [{ stepType: 'NARRATIVE', rendersChip: false, text: 'It glows.' }],
+    });
+    let service: FeatureEditService;
+
+    async function setupActions(cardType = 'domainCard', feature: object = FEATURE) {
+      await setup(cardType, { ...DOMAIN_CARD_RAW, features: [feature] });
+      service = TestBed.inject(FeatureEditService);
+      vi.spyOn(adminLookupService, 'list').mockReturnValue(of([]));
+      vi.spyOn(service, 'getActions').mockReturnValue(of([action(1), action(2)] as AdminFeatureAction[]));
+      vi.spyOn(service, 'replaceActions').mockImplementation((_id, actions) => of(actions));
+      click('Lantern');
+    }
+
+    function click(name: string): void {
+      const buttons = [...fixture.nativeElement.querySelectorAll('button')] as HTMLButtonElement[];
+      buttons.find(b => (b.getAttribute('aria-label') ?? b.textContent!).includes(name))!.click();
+      fixture.detectChanges();
+    }
+    const dialog = () => fixture.nativeElement.querySelector('app-confirm-dialog')?.textContent as string | undefined;
+
+    it('are edited on domain cards only', async () => {
+      await setupActions();
+      expect(fixture.nativeElement.querySelectorAll('app-action-form').length).toBe(2);
+    });
+
+    it('are not offered on other cards', async () => {
+      await setupActions('ancestry');
+      expect(fixture.nativeElement.querySelector('.feature-body')).toBeTruthy();
+      expect(fixture.nativeElement.querySelector('app-action-editor')).toBeNull();
+    });
+
+    it('wait until the feature is saved as a domain feature', async () => {
+      await setupActions('domainCard', { ...FEATURE, featureType: 'OTHER' });
+      expect(fixture.nativeElement.querySelector('app-action-editor')).toBeNull();
+      expect(fixture.nativeElement.textContent).toContain('Only domain features can have actions.');
+
+      click('+ New Feature');
+      expect(fixture.nativeElement.textContent).toContain('Save the card, then open this feature again');
+    });
+
+    it('are saved with the card\'s Save button, without reloading the card', async () => {
+      await setupActions();
+      expect(component.hasPendingChanges()).toBe(false);
+      click('Move action 1 down');
+      expect(component.hasPendingChanges()).toBe(true);
+
+      vi.mocked(adminCardService.getCard).mockClear();
+      click('Save Changes');
+
+      expect(vi.mocked(service.replaceActions).mock.calls[0][1].map(a => a.id)).toEqual([2, 1]);
+      expect(component.saveSuccess()).toBe(true);
+      expect(component.hasPendingChanges()).toBe(false);
+      expect(adminCardService.getCard).not.toHaveBeenCalled();
+    });
+
+    it('hold back the rest of the save when they fail, and open their feature', async () => {
+      await setupActions();
+      const updateCard = vi.spyOn(adminCardService, 'updateCard').mockReturnValue(of({}));
+      vi.mocked(service.replaceActions).mockReturnValue(throwError(() => new Error('offline')));
+      component.cardForm.get('name')!.setValue('Changed');
+      component.cardForm.get('name')!.markAsDirty();
+      click('Move action 1 down');
+      click('Lantern');
+      expect(fixture.nativeElement.querySelector('app-action-editor')).toBeNull();
+
+      click('Save Changes');
+
+      expect(updateCard).not.toHaveBeenCalled();
+      expect(component.error()).toBe('Not saved. See the actions below.');
+      expect(fixture.nativeElement.querySelector('app-action-editor .notice')).toBeTruthy();
+      expect(component.hasPendingChanges()).toBe(true);
+    });
+
+    it('ask before a save that deletes what players saved', async () => {
+      await setupActions();
+      click('Remove action 1');
+      click('Save Changes');
+      expect(dialog()).toContain('This removes 1 action for every player who has the card');
+      expect(service.replaceActions).not.toHaveBeenCalled();
+
+      click('Cancel');
+      expect(dialog()).toBeUndefined();
+
+      click('Save Changes');
+      click('Remove and save');
+      expect(vi.mocked(service.replaceActions).mock.calls[0][1].map(a => a.id)).toEqual([2]);
+    });
+
+    it('stop saying "Saved" once something changes again', async () => {
+      await setupActions();
+      click('Move action 1 down');
+      click('Save Changes');
+      expect(fixture.nativeElement.querySelector('.save-success')).toBeTruthy();
+      click('Move action 1 down');
+      expect(fixture.nativeElement.querySelector('.save-success')).toBeNull();
+    });
+  });
+
+  describe('when the server refuses a feature', () => {
+    const REFUSED = 'featureType must stay DOMAIN while the feature has actions; remove its actions first';
+    const FEATURE = {
+      id: 70, name: 'Lantern', description: 'It glows.', featureType: 'DOMAIN', expansionId: 1,
+      costTagIds: [], modifierIds: [], costTags: [], modifiers: [],
+    };
+    const el = () => fixture.nativeElement as HTMLElement;
+
+    /** Changes the type, closes the feature and saves. */
+    async function saveRefused(fieldErrors: Record<string, string>) {
+      await setup('domainCard', { ...DOMAIN_CARD_RAW, features: [FEATURE] });
+      const service = TestBed.inject(FeatureEditService);
+      vi.spyOn(service, 'getActions').mockReturnValue(of([]));
+      vi.spyOn(service, 'updateFeature').mockReturnValue(throwError(() => ({ status: 400, error: { fieldErrors } })));
+      const header = el().querySelector<HTMLButtonElement>('.feature-header')!;
+      header.click();
+      fixture.detectChanges();
+      const type = el().querySelector<HTMLSelectElement>('#ft-70')!;
+      type.value = 'CLASS';
+      type.dispatchEvent(new Event('change'));
+      header.click();
+      fixture.detectChanges();
+      component.onSave();
+      fixture.detectChanges();
+    }
+
+    it('opens the feature and shows the reason beside its type', async () => {
+      await saveRefused({ featureType: REFUSED });
+      const type = el().querySelector<HTMLSelectElement>('#ft-70')!;
+      expect(type.closest('.form-group')!.querySelector('.field-error')!.textContent).toBe(REFUSED);
+      expect(type.getAttribute('aria-invalid')).toBe('true');
+      expect(type.getAttribute('aria-describedby')).toBe('ft-error-70');
+      expect(type.value).toBe('CLASS');
+      expect(component.error()).toBe('Not saved. See the marked feature below.');
+      expect(component.hasPendingChanges()).toBe(true);
+    });
+
+    it('drops the reason once the type changes again', async () => {
+      await saveRefused({ featureType: REFUSED });
+      const type = el().querySelector<HTMLSelectElement>('#ft-70')!;
+      type.value = 'DOMAIN';
+      type.dispatchEvent(new Event('change'));
+      fixture.detectChanges();
+      expect(el().querySelector('.feature-body .field-error')).toBeNull();
+    });
+
+    it('does not blame the card for a field of the feature', async () => {
+      await saveRefused({ name: 'name is too long' });
+      expect(component.cardForm.get('name')!.errors).toBeNull();
+      expect(el().querySelector('#fn-70')!.closest('.form-group')!.textContent).toContain('name is too long');
+    });
+
+    it('still says in the toolbar what no field can show', async () => {
+      await saveRefused({ expansionId: 'unknown' });
+      expect(component.error()).toBe('expansionId: unknown');
+    });
+  });
+
+  describe('leaving with unsaved changes', () => {
+    async function setupChanged() {
+      await setup();
+      component.cardForm.get('name')!.setValue('Changed');
+      component.cardForm.get('name')!.markAsDirty();
+    }
+
+    it('is free when nothing changed', async () => {
+      await setup();
+      expect(component.canLeave()).toBe(true);
+    });
+
+    it.each([[true], [false]])('asks first, and passes the answer on: %s', async answer => {
+      await setupChanged();
+      const leaving = component.canLeave();
+      fixture.detectChanges();
+      expect(fixture.nativeElement.querySelector('app-confirm-dialog').textContent).toContain('Leave without saving?');
+
+      component.onLeavingAnswered(answer);
+      fixture.detectChanges();
+      await expect(leaving).resolves.toBe(answer);
+      expect(fixture.nativeElement.querySelector('app-confirm-dialog')).toBeNull();
+    });
+
+    it('names the changes for an admin who signs out, until the page is left', async () => {
+      await setupChanged();
+      const changes = TestBed.inject(UnsavedChanges);
+      expect(changes.text()).toBe('Changes to this card');
+
+      fixture.destroy();
+      expect(changes.text()).toBe('');
+    });
+
+    it('does not ask once the card is deleted', async () => {
+      await setupChanged();
+      vi.spyOn(adminCardService, 'deleteCard').mockReturnValue(of(undefined));
+      vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+      component.onDelete();
+      expect(component.canLeave()).toBe(true);
+    });
+
+    it('makes the browser ask before the page closes', async () => {
+      await setup();
+      const closing = () => window.dispatchEvent(new Event('beforeunload', { cancelable: true }));
+      expect(closing()).toBe(true);
+
+      component.cardForm.get('name')!.markAsDirty();
+      component.bumpFormVersion();
+      expect(closing()).toBe(false);
     });
   });
 });

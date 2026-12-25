@@ -1,0 +1,82 @@
+:host { display: block; }
+
+.row__line {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0 var(--space-5);
+  align-items: center;
+  padding: var(--space-3);
+}
+
+.row__line:hover,
+.row__line:focus-within { background: color-mix(in srgb, var(--color-accent) 7%, transparent); }
+
+/* Stays in view, with its Add button, while a long stat block scrolls by. */
+.row__line--open { position: sticky; top: var(--bestiary-head); z-index: 2; background: var(--color-bg-dark); }
+.row__line--open:hover,
+.row__line--open:focus-within { background: color-mix(in srgb, var(--color-accent) 7%, var(--color-bg-dark)); }
+
+.row__who { min-width: 0; }
+
+.row__name {
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-parchment);
+  font-family: var(--font-display);
+  font-size: var(--text-base);
+  font-weight: 600;
+  line-height: 1.25;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+/* The whole line opens the stat block, except where the Add button lies on top. */
+.row__name::after { content: ''; position: absolute; inset: 0; }
+.row__name:focus-visible { outline: none; }
+.row__name:focus-visible::after { outline: 2px solid var(--color-focus-ring); outline-offset: -2px; }
+
+.row__kind,
+.row__facts { font-size: var(--text-sm); line-height: 1.5; color: var(--color-parchment-a70); font-variant-numeric: lining-nums; }
+
+.row__kind { margin: 0; }
+.row__cost { white-space: nowrap; font-weight: 600; color: var(--color-parchment); }
+.row__cost--over { color: var(--color-error-text-on-dark); }
+.row__found-in { display: block; font-style: italic; }
+.row__in-fight { white-space: nowrap; margin-left: var(--space-3); color: var(--color-accent-bright); }
+
+.row__facts { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 0 var(--space-5); }
+.row__facts > span { white-space: nowrap; }
+.row__facts > .row__attack { flex-basis: 100%; }
+
+.row__add {
+  position: relative;
+  grid-area: 1 / 2;
+  min-width: 4.5rem;
+  min-height: 2.5rem;
+  padding-inline: var(--space-3);
+}
+@media (pointer: coarse) { .row__add { min-height: 2.75rem; } }
+.row__add--added { background: var(--color-accent); color: var(--color-bg-dark); }
+.row__on-the-way,
+.row__problem { white-space: nowrap; margin-left: var(--space-3); font-weight: 600; }
+.row__problem { color: var(--color-error-text-on-dark); }
+
+.row__block { max-width: var(--card-wide-max); padding: var(--space-1) 0 var(--space-6); }
+
+@container bestiary (min-width: 46rem) {
+  .row__line { grid-template-columns: minmax(0, 1fr) var(--bestiary-fact-columns); gap: var(--bestiary-column-gap); }
+  .row__facts { display: contents; }
+  .row__facts > span { font-size: var(--text-sm); color: var(--color-parchment); font-variant-numeric: lining-nums; }
+  .row__facts > .row__number,
+  .row__facts > .row__thresholds { font-size: var(--text-base); font-weight: 600; }
+  .row__number { text-align: right; }
+  .row__facts > .row__attack { white-space: normal; }
+  .row__add { grid-area: auto; }
+
+  /* The header names the columns; a screen reader still reads the label with each value. */
+  .row__label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}

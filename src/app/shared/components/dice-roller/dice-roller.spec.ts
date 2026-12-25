@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import { ComponentFixture } from '@angular/core/testing';
+import { EscapeStack } from '../../services/escape-stack.service';
 import { DiceRoller } from './dice-roller';
 import { DiceRollerService } from '../../../core/services/dice-roller.service';
 import { RollResult } from '../../models/dice-roller.model';
@@ -63,6 +64,44 @@ describe('DiceRoller', () => {
     fixture.detectChanges();
     const menu = fixture.nativeElement.querySelector('.ts-menu');
     expect(menu).toBeNull();
+  });
+
+  it('takes Escape for itself only while it is open', () => {
+    const press = () => {
+      const event = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+      document.body.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+
+    expect(press()).toBe(false);
+    service.toggle();
+    fixture.detectChanges();
+    expect(press()).toBe(true);
+    expect(service.isOpen()).toBe(false);
+  });
+
+  it('leaves an Escape that something in front of it has used', () => {
+    const event = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+    event.preventDefault();
+    service.toggle();
+    fixture.detectChanges();
+
+    document.body.dispatchEvent(event);
+
+    expect(service.isOpen()).toBe(true);
+  });
+
+  it('leaves Escape to what was opened after the tray', () => {
+    service.toggle();
+    fixture.detectChanges();
+    const later = vi.fn();
+    const remove = TestBed.inject(EscapeStack).add(later);
+
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    remove();
+
+    expect(later).toHaveBeenCalledOnce();
+    expect(service.isOpen()).toBe(true);
   });
 
   it('menu renders when isOpen is true', () => {
@@ -522,6 +561,32 @@ describe('DiceRoller', () => {
     });
   });
 
+  describe('with a button of the page', () => {
+    let opener: HTMLButtonElement;
+
+    beforeEach(() => {
+      opener = document.createElement('button');
+      document.body.append(opener);
+      fixture.componentRef.setInput('opener', opener);
+      service.isOpen.set(true);
+      fixture.detectChanges();
+    });
+
+    afterEach(() => opener.remove());
+
+    it('has no floating button', () => {
+      expect(fixture.nativeElement.querySelector('.ts-fab')).toBeNull();
+    });
+
+    it('returns focus to that button', () => {
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+      fixture.detectChanges();
+
+      expect(service.isOpen()).toBe(false);
+      expect(document.activeElement).toBe(opener);
+    });
+  });
+
   describe('external trigger (production sequence: mount, then trigger)', () => {
     it('pre-fills dice counts and duality when externalTrigger fires after mount', () => {
       // `fixture` is already mounted via beforeEach's detectChanges(), matching how
@@ -532,6 +597,16 @@ describe('DiceRoller', () => {
       expect(fixture.componentInstance.getCount('d8')).toBe(3);
       expect(fixture.componentInstance.isDualityChecked()).toBe(true);
       expect(service.pendingRequest()).toBeNull();
+    });
+
+    it('adds pools of the same die size together', () => {
+      service.externalTrigger({
+        dice: [{ type: 'd6', count: 2 }, { type: 'd8', count: 1 }, { type: 'd6', count: 3 }],
+        includeDuality: false,
+      });
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.getCount('d6')).toBe(5);
     });
 
     it('does not auto-roll when autoRoll is not set', () => {
@@ -590,6 +665,117 @@ describe('DiceRoller', () => {
       fixture.detectChanges();
 
       expect(fixture.componentInstance.getCount('d12')).toBe(2);
+    });
+  });
+
+  describe('reading options', () => {
+    const FIVE_D20 = {
+      dice: [{ type: 'd20' as const, count: 5 }],
+      includeDuality: false,
+      takeHighest: true,
+    };
+    const text = (selector: string) =>
+      fixture.nativeElement.querySelector(selector)?.textContent.replace(/\s+/g, ' ').trim();
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it('carries them from the pending request into service.roll()', () => {
+      const spy = vi.spyOn(service, 'roll');
+      const options = { takeHighest: true, showDice: true, damageType: 'MAGIC' as const, reaction: true };
+
+      service.externalTrigger({ dice: [], includeDuality: true, autoRoll: true, ...options });
+      fixture.detectChanges();
+
+      expect(spy.mock.calls[0][0]).toMatchObject(options);
+    });
+
+    it('drops them once the player changes the dice', () => {
+      service.externalTrigger(FIVE_D20);
+      fixture.detectChanges();
+      fixture.nativeElement.querySelector('[aria-label="Increase d6"]').click();
+      fixture.detectChanges();
+
+      const spy = vi.spyOn(service, 'roll');
+      fixture.nativeElement.querySelector('.ts-roll-btn').click();
+
+      expect(spy.mock.calls[0][0].takeHighest).toBeUndefined();
+    });
+
+    it('spins within one die when only the highest counts', () => {
+      vi.useFakeTimers();
+      vi.spyOn(Math, 'random').mockReturnValue(0.999);
+
+      service.externalTrigger({ ...FIVE_D20, autoRoll: true });
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.displayTotal()).toBe(20);
+    });
+
+    it('explains the result under the headline', () => {
+      service.history.set([
+        makeResult({ total: 17, takeHighest: true, diceResults: [{ type: 'd20', value: 17 }] }),
+      ]);
+      service.isOpen.set(true);
+      fixture.detectChanges();
+
+      expect(text('.ts-result-total')).toBe('17');
+      expect(text('app-roll-details')).toContain('highest of 1d20');
+    });
+
+    it('records the highest die in the history without an equals sign', () => {
+      service.history.set([
+        makeResult({
+          total: 17,
+          takeHighest: true,
+          diceResults: [{ type: 'd20', value: 4 }, { type: 'd20', value: 17 }],
+        }),
+      ]);
+      service.isOpen.set(true);
+      fixture.detectChanges();
+
+      expect(text('.ts-history-dice')).toBe('d20:4, d20:17, highest 17');
+    });
+
+    it('records the lowest die the same way', () => {
+      service.history.set([
+        makeResult({ total: 4, takeLowest: true, diceResults: [{ type: 'd20', value: 4 }, { type: 'd20', value: 17 }] }),
+      ]);
+      service.isOpen.set(true);
+      fixture.detectChanges();
+
+      expect(text('.ts-history-dice')).toBe('d20:4, d20:17, lowest 4');
+    });
+
+    it('records the damage type and reaction as badges', () => {
+      service.history.set([makeResult({ total: 9, damageType: 'PHYSICAL', reaction: true })]);
+      service.isOpen.set(true);
+      fixture.detectChanges();
+
+      const badges = Array.from<HTMLElement>(fixture.nativeElement.querySelectorAll('.ts-badge--note'));
+      expect(badges.map(badge => badge.textContent)).toEqual(['physical damage', 'reaction']);
+    });
+
+    it('shows no Hope or Fear result for a reaction', () => {
+      service.history.set([
+        makeResult({ total: 14, reaction: true, duality: { hope: 9, fear: 5, outcome: null } }),
+      ]);
+      service.isOpen.set(true);
+      fixture.detectChanges();
+
+      expect(text('.ts-result-outcome')).toBeUndefined();
+      expect(text('.ts-history-outcome')).toBeUndefined();
+    });
+
+    it('still shows a critical success on a reaction', () => {
+      service.history.set([
+        makeResult({ total: 12, reaction: true, duality: { hope: 6, fear: 6, outcome: 'crit' } }),
+      ]);
+      service.isOpen.set(true);
+      fixture.detectChanges();
+
+      expect(text('.ts-result-outcome')).toBe('Critical Success!');
     });
   });
 

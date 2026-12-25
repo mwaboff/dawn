@@ -1,0 +1,14 @@
+<button type="button" class="bar" [attr.aria-expanded]="open()" aria-controls="encounter-fight" (click)="toggled.emit()">
+  <span class="bar__total">
+    <b [class.bar__over]="budget().left < 0">{{ budget().spent }} of {{ budget().suggested }}</b>&ngsp;
+    <span [class.bar__over]="budget().left < 0"><span class="sr-only">points, </span>{{ left() }}</span>
+  </span>
+  <app-battle-point-meter class="bar__tally" aria-hidden="true" [compact]="true" [rows]="rows()" [budget]="budget()" />
+  <span class="bar__action">
+    @if (open()) {
+      Close
+    } @else {
+      This fight ({{ count() }})
+    }
+  </span>
+</button>

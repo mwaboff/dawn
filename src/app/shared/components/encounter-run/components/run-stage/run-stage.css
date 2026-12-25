@@ -1,0 +1,52 @@
+:host {
+  /* The bar on top of it, on a small screen. */
+  --stage-top: 57px;
+  display: block;
+  min-width: 0;
+  min-height: 0;
+  border: 1px solid var(--run-rule);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--color-bg-darker) 60%, transparent);
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-accent-a30) transparent;
+}
+
+/* Only for a screen that shows either the roster or the stat block. */
+.stage__steps {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  gap: 6px;
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--run-rule);
+  background: var(--color-bg-darker);
+}
+/* One line each, so that the bar keeps the height that `--stage-top` says. */
+.stage__step { min-height: 44px; white-space: nowrap; }
+@container run-view (max-width: 360px) { .stage__step { padding-inline: var(--space-3); } }
+.stage__steps > :first-child { margin-right: auto; }
+.stage__steps > [aria-disabled='true'] { opacity: .45; cursor: not-allowed; }
+@media (min-width: 1100px) {
+  :host { --stage-top: 0px; }
+  .stage__steps { display: none; }
+}
+@container run-view (min-width: 720px) {
+  :host { --stage-top: 0px; overflow-y: auto; }
+  .stage__steps { display: none; }
+}
+
+/* Room for two. In less, the kept one waits until there is room again. */
+.stage__block { position: relative; min-width: 0; }
+.stage__block.is-second,
+.stage__keep { display: none; }
+@container run-view (min-width: 1200px) {
+  :host { overflow: hidden; }
+  .stage__blocks { --stage-head-end: 96px; display: grid; grid: minmax(0, 1fr) / auto-flow minmax(0, 1fr); height: 100%; }
+  .stage__block { overflow-y: auto; scrollbar-width: thin; }
+  .stage__block + .stage__block { border-left: 1px solid var(--run-rule); }
+  .stage__block.is-second { display: block; }
+  .stage__keep { --control-min-h: 28px; position: absolute; top: 8px; right: 14px; z-index: 1; display: inline-flex; align-items: center; padding: 0 8px; }
+  .stage__keep.is-on { border-color: var(--color-accent); color: var(--color-accent-bright); }
+}

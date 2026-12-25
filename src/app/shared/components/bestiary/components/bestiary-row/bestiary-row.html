@@ -1,0 +1,67 @@
+<div class="row__line" [class.row__line--open]="open()">
+  <div class="row__who">
+    <button
+      #name
+      type="button"
+      class="row__name"
+      data-row-control="name"
+      [tabindex]="tabbable() ? 0 : -1"
+      [attr.aria-expanded]="open()"
+      [attr.aria-controls]="open() ? id() + '-block' : null"
+      [attr.aria-describedby]="id() + '-kind ' + id() + '-facts'"
+      (click)="toggled.emit(name)"
+    >{{ adversary().name }}</button>
+    <p class="row__kind" [id]="id() + '-kind'">
+      {{ kind() }},
+      <b class="row__cost" [class.row__cost--over]="cost().over">{{ cost().label }}@if (cost().over) {, {{ cost().over }} over}</b>
+      @if (inFight()) {
+        <span class="row__in-fight">{{ inFight() }} in fight</span>
+      }
+      @if (progress(); as progress) {
+        @if (progress.onTheWay) {
+          <span class="row__on-the-way">{{ progress.onTheWay }} on the way</span>
+        }
+        @if (progress.failed) {
+          <span class="row__problem">{{ progress.failed }} not added</span>
+        }
+        @if (progress.unknown) {
+          <span class="row__problem">{{ progress.unknown }} not confirmed</span>
+        }
+      }
+      @if (entry().foundIn; as foundIn) {
+        <span class="row__found-in"><span class="sr-only">Found in </span>{{ foundIn }}</span>
+      }
+    </p>
+  </div>
+
+  <div class="row__facts" [id]="id() + '-facts'">
+    <span class="row__number"><span class="row__label">Difficulty</span> {{ adversary().difficulty ?? '–' }}</span>&ngsp;
+    <span class="row__number"><span class="row__label">HP</span> {{ adversary().hitPointMax ?? '–' }}</span>&ngsp;
+    <span class="row__number"><span class="row__label">Stress</span> {{ adversary().stressMax ?? '–' }}</span>&ngsp;
+    <span class="row__thresholds"><span class="row__label">Thresholds</span> {{ thresholds() }}</span>&ngsp;
+    <span class="row__attack"><span class="sr-only">Attack</span> {{ attack() }}</span>
+  </div>
+
+  <button
+    type="button"
+    class="btn btn--secondary btn--sm row__add"
+    data-row-control="add"
+    [class.row__add--added]="justAdded()"
+    [tabindex]="tabbable() ? 0 : -1"
+    [attr.aria-label]="addLabel() + ' ' + adversary().name + ', ' + cost().label"
+    (keydown)="onKeydown($event)"
+    (click)="added.emit()"
+  >
+    @if (justAdded()) {
+      <span aria-hidden="true">&#10003;</span>
+    } @else {
+      {{ addLabel() }}
+    }
+  </button>
+</div>
+
+@if (open()) {
+  <div class="row__block" [id]="id() + '-block'">
+    <app-adversary-card [adversary]="adversary()" [detailsOnly]="true" />
+  </div>
+}

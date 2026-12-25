@@ -1,0 +1,10 @@
+:host { display: block; }
+
+.remove__trigger { min-height: 36px; padding: 0; border: none; background: none; font: inherit; font-size: .875rem; color: var(--color-error-text-on-dark); cursor: pointer; }
+.remove__trigger:hover { text-decoration: underline; text-underline-offset: 3px; }
+.remove__trigger:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 2px; }
+
+.remove { display: flex; flex-wrap: wrap; gap: 8px; }
+.remove__question { flex-basis: 100%; margin: 0; font-size: .875rem; }
+
+@media (max-width: 1099px), (pointer: coarse) { .remove__trigger, .remove__button { min-height: 44px; } }

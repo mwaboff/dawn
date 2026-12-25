@@ -1,207 +1,269 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { EMPTY, catchError, tap } from 'rxjs';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, Injector, afterNextRender, computed, effect, inject, input, output, signal, untracked, viewChild } from '@angular/core';
 
-import { EncounterRunService } from '../../services/encounter-run.service';
-import { EncounterRunAdversaryResponse, EncounterRunResponse, UpdateEncounterRunAdversaryRequest } from '../../models/encounter-run-api.model';
+import { HoldsChanges } from '../../../core/guards/unsaved-changes.guard';
+import { AuthService } from '../../../core/services/auth.service';
+import { DiceRollerService } from '../../../core/services/dice-roller.service';
+import { SignOut } from '../../../core/services/sign-out.service';
+import { EncounterRunResponse } from '../../models/encounter-run-api.model';
 import { CardSkeleton } from '../card-skeleton/card-skeleton';
 import { CardError } from '../card-error/card-error';
-import { RunAdversaryRow } from './components/run-adversary-row/run-adversary-row';
-import { RunEnvironmentPanel } from './components/run-environment-panel/run-environment-panel';
-import { RunLifecycleActions } from './components/run-lifecycle-actions/run-lifecycle-actions';
+import { ConfirmDialog } from '../confirm-dialog/confirm-dialog';
+import { SaveProblem } from '../save-problem/save-problem';
+import { RunAdd } from './components/run-add/run-add';
+import { RunFoot } from './components/run-foot/run-foot';
+import { RunRoster } from './components/run-roster/run-roster';
+import { RunRosterProblems } from './components/run-roster-problems/run-roster-problems';
+import { RunStage } from './components/run-stage/run-stage';
+import { RunTurn } from './components/run-turn/run-turn';
+import { ignoreHeldEnter } from '../../utils/double-click.utils';
+import { focusAfterRender } from '../../utils/focus.utils';
+import { fightName } from '../../utils/fight-name.utils';
+import { onPageReturn } from '../../utils/page-return.utils';
+import { EscapeStack } from '../../services/escape-stack.service';
+import { ScreenLayout } from '../../services/screen-layout.service';
+import { losingChangesText } from '../../services/unsaved-changes.service';
+import { RESTART_CONSEQUENCES } from './fight-refusals';
+import { FIGHT_FEAR } from './fight-fear';
+import { Fights } from './fights';
+import { OpenId, ShownFight } from './shown-fight';
+
+/** Asked before something that loses what the GM entered. */
+interface Question {
+  readonly title: string;
+  /** Read while it shows, because another change can still fail then. */
+  readonly message: () => string;
+  readonly confirmLabel: string;
+  readonly cancelLabel: string;
+  readonly answer: (yes: boolean) => void;
+}
 
 /**
- * The screen a GM actually fights an encounter on: live HP/Stress/Tokens per adversary, the
- * scene's environment stat block, and Complete/Reset/Delete Encounter for the run as a whole.
+ * The screen a GM actually fights an encounter on: the roster with everyone's marks, and beside it the stat
+ * block the GM is reading. What the host puts inside the tag, such as the fight's name, comes first in the
+ * header. It shows from the start, also while the fight loads and when that fails.
  *
- * Owns exactly one concern directly -- loading the run and the adversaries' optimistic
- * update/PATCH/rollback, all of it operating on the same owned `runState.adversaries` array
- * through a single `applyUpdate` helper. Two things that would otherwise add independent
- * loading/error/data triples to this file are split out instead: the environment stat block
- * (its own `environmentId`, its own load/error/retry -- {@link RunEnvironmentPanel}) and ending
- * the run (Complete/Reset/Delete touch `runId`/`encounterId` only, never `runState.adversaries`
- * -- {@link RunLifecycleActions}). Reset is the one exception that reaches back in: it replaces
- * `runState` wholesale with the fresh run {@link RunLifecycleActions} emits, rather than doing a
- * second `getRun` round trip for data the child already has in hand.
+ * {@link Fights} holds the fight: `FightState` loads it and saves every change. {@link ShownFight} is what
+ * the roster and the stat block see of it.
  *
- * Campaign-free by construction -- no `GmScreenContext`, no `ActivatedRoute` reads read here.
- * `campaignId` is read *off the loaded run* (never injected) purely to hand back to
- * `RunLifecycleActions` so a Reset preserves it -- Phase 6 hosts this same component inside the
- * campaign GM screen; a standalone `/encounters/:id/run` page hosts it first. Either host decides
- * what happens after the run ends -- this component only emits `completed`/`encounterDeleted`.
+ * It fills the height its host gives it, and then scrolls inside. Without one it grows, and the stat block
+ * stays beside the roster while the page scrolls.
+ *
+ * Campaign-free by construction -- no `GmScreenContext`, no `ActivatedRoute` reads here.
+ * `EncounterSwitcher` hosts it, for the GM screen and the `/encounters/:id/run` page. A fight that has ended stays on screen,
+ * where it can be read and reopened, until the GM leaves it.
  */
 @Component({
   selector: 'app-encounter-run-view',
   templateUrl: './encounter-run-view.html',
   styleUrl: './encounter-run-view.css',
-  imports: [CardSkeleton, CardError, RunAdversaryRow, RunEnvironmentPanel, RunLifecycleActions],
+  imports: [CardSkeleton, CardError, ConfirmDialog, SaveProblem, RunAdd, RunFoot, RunRoster, RunRosterProblems, RunStage, RunTurn],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class EncounterRunView {
-  private readonly runService = inject(EncounterRunService);
-  private readonly destroyRef = inject(DestroyRef);
+export class EncounterRunView implements HoldsChanges {
+  private readonly fights = inject(Fights);
+  private readonly authService = inject(AuthService);
+  private readonly signOut = inject(SignOut);
+  private readonly injector = inject(Injector);
+  private isDestroyed = false;
 
+  /**
+   * One view shows one fight. A host that can switch has to build it anew for each fight, with
+   * `@for (id of [runId]; track id)`, so that no question or message carries over to the next one.
+   */
   readonly runId = input.required<number>();
-  readonly density = input<'comfortable' | 'compact'>('comfortable');
-  /** Gates the title and standing count only -- `RunLifecycleActions` (Complete/Discard) always
-   * renders, since it's the only way to end a run and no host may lose it. */
-  readonly showHeader = input<boolean>(true);
-  /** Heading text for `showHeader`'s `<h2>`. The GM panel host supplies its own chrome (and
-   * hides this title/standing block), so only the standalone run page -- the one place that
-   * knows which encounter this is -- has a reason to override the generic default. */
-  readonly title = input<string>('Running Encounter');
-  /** The encounter editor's URL, opened in a new tab from `RunLifecycleActions`'s Edit control.
-   * Optional and passed straight through with no fallback: this component can't import
-   * `encounterEditPath()` itself (`shared/` must never import from `features/`), so a host that
-   * doesn't supply one simply doesn't get an Edit control, rather than this component inventing a
-   * hand-typed URL that could drift from the real route. */
-  readonly editHref = input<string>();
-  readonly completed = output<void>();
-  /** The encounter itself was deleted (not just this run) -- distinct from `completed` since a
-   * host may reasonably want to react differently (e.g. a toast confirming what's actually gone). */
-  readonly encounterDeleted = output<void>();
+  /** The GM wants another fight of the same encounter instead of this one. */
+  readonly otherFightOpened = output<EncounterRunResponse>();
 
-  private readonly runState = signal<EncounterRunResponse | null>(null);
-  readonly run = this.runState.asReadonly();
-  readonly loading = signal(true);
-  readonly loadFailed = signal(false);
+  readonly fight = computed(() => this.fights.get(this.runId()));
+  readonly run = computed(() => this.fight().run());
+  private readonly fear = inject(FIGHT_FEAR, { optional: true });
+  readonly shown = new ShownFight(this.fight, this.fear);
+  /** On a small screen the stat block takes the place of the roster while the GM reads it. */
+  readonly isReading = signal(false);
 
-  /** Most recent failed adversary-row PATCH, cleared on the next successful mutation. */
-  readonly actionError = signal<string | null>(null);
-  /** Polite live region text -- lets a screen-reader GM hear the result of a click. */
-  readonly announcement = signal('');
-
-  readonly adversaries = computed(() =>
-    [...(this.run()?.adversaries ?? [])].sort((a, b) => a.displayOrder - b.displayOrder),
-  );
-
-  /** "4 of 7 standing" -- the single number a GM checks most often mid-fight. Absent when the
-   * encounter has no adversaries at all; there's no fight left to summarize. */
-  readonly standingCount = computed(() => {
-    const rows = this.adversaries();
-    if (rows.length === 0) return null;
-    const standing = rows.filter(row => !row.isDefeated).length;
-    return `${standing} of ${rows.length} standing`;
-  });
+  readonly question = signal<Question | null>(null);
+  /** The button of the window for reinforcements, while that is open. */
+  readonly addOrigin = signal<HTMLElement | null>(null);
+  private readonly host: HTMLElement = inject(ElementRef).nativeElement;
+  private readonly header = viewChild<ElementRef<HTMLElement>>('header');
+  /** One "Try again" for everything, as soon as the one beside a single value is not enough. */
+  readonly canRetryAll = computed(() => !this.shown.isReadonly() && this.shown.notSavedCount() > 1);
+  /** That button makes a long name shorter, but not the header, or the roster would get higher and move. */
+  readonly keptHeight = computed(() => (this.canRetryAll() ? untracked(this.header)?.nativeElement.getBoundingClientRect().height ?? null : null));
+  private readonly messages = viewChild<ElementRef<HTMLElement>>('messages');
+  private readonly foot = viewChild(RunFoot);
+  private readonly roster = viewChild(RunRoster);
+  private readonly stage = viewChild(RunStage);
+  private readonly stageElement = viewChild(RunStage, { read: ElementRef });
+  private readonly escapeStack = inject(EscapeStack);
+  private readonly dice = inject(DiceRollerService);
+  protected readonly screen = inject(ScreenLayout);
+  protected readonly ignoreHeldEnter = ignoreHeldEnter;
+  private leaveStack?: () => void;
 
   constructor() {
     effect(() => {
-      const id = this.runId();
-      untracked(() => this.loadRun(id));
+      const fight = this.fight();
+      fight.payments.counter = this.fear;
+      untracked(() => fight.load());
+    });
+    onPageReturn(() => {
+      if (this.run()) this.fight().load();
+    });
+    effect(() => {
+      const fight = this.fight();
+      // Any of these can take the message away that has the keyboard focus, by a button in it or by itself.
+      [fight.notice, fight.earlierText, fight.endCalledOff, fight.signedOut, fight.outOfDate, fight.unconfirmed].forEach(changed => changed());
+      if (this.messages()?.nativeElement.contains(document.activeElement)) untracked(() => this.keepFocus());
+    });
+    // A fight that has ended takes nobody any more.
+    effect(() => {
+      if (this.shown.isReadonly()) this.addOrigin.set(null);
+    });
+    // The button that removed an adversary goes with its stat block.
+    let count = 0;
+    effect(() => {
+      const now = this.run()?.adversaries.length ?? 0;
+      if (now < count) untracked(() => this.keepFocus());
+      count = now;
+    });
+    // Nobody is left to answer, so whatever was asked doesn't happen.
+    inject(DestroyRef).onDestroy(() => {
+      this.isDestroyed = true;
+      this.leaveStack?.();
+      this.question()?.answer(false);
+      untracked(this.fight).earlierText.set('');
     });
   }
 
-  retryLoad(): void {
-    this.loadRun(this.runId());
+  canLeave(): boolean | Promise<boolean> {
+    const answer = this.mayLeave();
+    if (typeof answer === 'boolean') return answer;
+    return answer.then(yes => {
+      if (yes) this.fight().giveUpFailedChanges();
+      return yes;
+    });
   }
 
   /**
-   * `RunLifecycleActions` already deleted the old run and started this new one -- refetching by
-   * `runId` would just be a slower way to arrive at data already in hand, and `runId` itself is
-   * an input this component doesn't own, so there's nothing to redirect it to anyway. The next
-   * full load of this page (a refresh, or a fresh mount) resolves the new run normally since it's
-   * the only ACTIVE run left for this encounter.
-   */
-  onReset(newRun: EncounterRunResponse): void {
-    this.runState.set(newRun);
-    this.actionError.set(null);
-    this.announcement.set('Encounter reset to its starting state.');
-  }
-
-  onHpChange(row: EncounterRunAdversaryResponse, value: number): void {
-    const request: UpdateEncounterRunAdversaryRequest = { hitPointsMarked: value };
-    if (value >= row.hitPointMax) request.isDefeated = true;
-
-    const announcement = request.isDefeated
-      ? `${this.rowLabel(row)} marked ${value} of ${row.hitPointMax} HP. Defeated.`
-      : `${this.rowLabel(row)} marked ${value} of ${row.hitPointMax} HP.`;
-    this.applyUpdate(row, request, announcement);
-  }
-
-  onStressChange(row: EncounterRunAdversaryResponse, value: number): void {
-    this.applyUpdate(row, { stressMarked: value }, `${this.rowLabel(row)} marked ${value} of ${row.stressMax} Stress.`);
-  }
-
-  onTokensChange(row: EncounterRunAdversaryResponse, value: number): void {
-    this.applyUpdate(row, { tokens: value }, `${this.rowLabel(row)} has ${value} token${value === 1 ? '' : 's'}.`);
-  }
-
-  onDefeatToggle(row: EncounterRunAdversaryResponse): void {
-    const isDefeated = !row.isDefeated;
-    this.applyUpdate(row, { isDefeated }, `${this.rowLabel(row)} ${isDefeated ? 'defeated' : 'revived'}.`);
-  }
-
-  onNoteChange(row: EncounterRunAdversaryResponse, note: string): void {
-    this.applyUpdate(row, { note }, `Note updated for ${this.rowLabel(row)}.`);
-  }
-
-  private loadRun(runId: number): void {
-    this.loading.set(true);
-    this.loadFailed.set(false);
-
-    this.runService
-      .getRun(runId)
-      .pipe(
-        tap(run => {
-          this.runState.set(run);
-          this.loading.set(false);
-        }),
-        catchError(() => {
-          this.loadFailed.set(true);
-          this.loading.set(false);
-          return EMPTY;
-        }),
-        takeUntilDestroyed(this.destroyRef),
-      )
-      .subscribe();
-  }
-
-  /**
-   * `request`'s fields are always a same-named, same-typed subset of `EncounterRunAdversaryResponse`
-   * (hitPointsMarked, stressMarked, tokens, isDefeated, note), so it doubles as both the optimistic
-   * local patch and the PATCH body -- one object instead of two near-duplicates per call site.
+   * Asks the same as {@link canLeave}, but gives nothing up yet, for a host that may not get to leave.
    *
-   * Applies it locally first, then sends it. Replaces the row from the server response on success
-   * (the response is authoritative -- e.g. a looped/derived value); rolls back to the pre-click
-   * snapshot on failure. Never sends deltas.
+   * Changes that are only waiting are still saved after the GM has left. After signing out, failed
+   * ones are kept for when the GM signs in again, and there is nothing here to stay for.
    */
-  private applyUpdate(
-    row: EncounterRunAdversaryResponse,
-    request: UpdateEncounterRunAdversaryRequest,
-    announcementText: string,
-  ): void {
-    const run = this.run();
-    if (!run) return;
-
-    const snapshot = row;
-    this.replaceAdversary({ ...row, ...request });
-    this.actionError.set(null);
-
-    this.runService
-      .updateAdversary(run.id, row.id, request)
-      .pipe(
-        tap(updated => {
-          const fresh = updated.adversaries.find(a => a.id === row.id);
-          if (fresh) this.replaceAdversary(fresh);
-          this.announcement.set(announcementText);
-        }),
-        catchError(() => {
-          this.replaceAdversary(snapshot);
-          this.actionError.set(`Couldn't update ${this.rowLabel(row)} — try again.`);
-          return EMPTY;
-        }),
-        takeUntilDestroyed(this.destroyRef),
-      )
-      .subscribe();
+  mayLeave(): boolean | Promise<boolean> {
+    return !this.authService.user() || this.canLoseFailedChanges('Leave without saving?', 'Leave');
   }
 
-  private replaceAdversary(updated: EncounterRunAdversaryResponse): void {
-    const run = this.runState();
-    if (!run) return;
-    this.runState.set({ ...run, adversaries: run.adversaries.map(a => (a.id === updated.id ? updated : a)) });
+  readonly mayEnd = () => {
+    const answer = this.canLoseFailedChanges('End this fight without saving?', 'End fight');
+    if (typeof answer === 'boolean') return answer;
+    return answer.then(yes => {
+      if (!yes && (this.isDestroyed || this.signOut.isUnderway())) this.fight().endCalledOff.set(true);
+      return yes;
+    });
+  };
+
+  onLoadAgain(): void {
+    this.fight().load();
+    focusAfterRender(() => this.header(), this.injector);
   }
 
-  private rowLabel(row: EncounterRunAdversaryResponse): string {
-    return row.label ?? row.adversary?.name ?? 'Adversary';
+  async onRestart(): Promise<void> {
+    const yes = await this.ask({
+      title: `Restart ${fightName(this.run() ?? {})}?`,
+      message: () => RESTART_CONSEQUENCES,
+      confirmLabel: 'Restart',
+      cancelLabel: 'Cancel',
+    });
+    if (!yes) return;
+    // The button goes with its message.
+    this.header()?.nativeElement.focus();
+    this.foot()?.restart();
+  }
+
+  onRetryAll(): void {
+    this.shown.retryAll();
+    // The button goes while it saves.
+    this.header()?.nativeElement.focus();
+  }
+
+  onAnswered(yes: boolean): void {
+    const question = this.question();
+    this.question.set(null);
+    question?.answer(yes);
+  }
+
+  onAddPressed(button: HTMLElement): void {
+    if (this.addOrigin()) {
+      this.closeAdd();
+      return;
+    }
+    this.fight().newestId = null;
+    // The button is under the roster, which a phone goes on showing.
+    this.isReading.set(false);
+    this.addOrigin.set(button);
+  }
+
+  /**
+   * Opens the newest of those that have joined by now. One that arrives later only shows in the roster: the
+   * GM may be marking the open stat block by then.
+   *
+   * @param clicked what was clicked beside the window, if that closed it. A click in the fight leaves
+   *   everything where it is, because the next one is likely to follow in the same place.
+   */
+  closeAdd(clicked?: EventTarget | void): void {
+    this.addOrigin.set(null);
+    const id = this.fight().newestId;
+    if (id === null || (clicked instanceof Node && this.host.contains(clicked))) return;
+    this.shown.open(id);
+    afterNextRender(() => this.roster()?.revealOpen(), { injector: this.injector });
+  }
+
+  onOpened(id: OpenId): void {
+    this.shown.open(id);
+    this.isReading.set(true);
+    // The tray of a phone would lie over the stat block.
+    if (this.screen.isPhone()) this.dice.close();
+    this.leaveStack?.();
+    this.leaveStack = this.escapeStack.add(() => this.backToRoster(), () => this.isCoveringRoster());
+    afterNextRender(() => {
+      if (!this.roster()?.isInSight()) this.stage()?.focusBack();
+    }, { injector: this.injector });
+  }
+
+  backToRoster(): void {
+    this.isReading.set(false);
+    afterNextRender(() => this.roster()?.focusOpen(), { injector: this.injector });
+  }
+
+  /** Only then is there a stat block to close: where the roster stays beside it, or out of reach, there isn't. */
+  private isCoveringRoster(): boolean {
+    const stage: HTMLElement | undefined = this.stageElement()?.nativeElement;
+    return this.isReading() && !!stage && !stage.closest('[inert]') && !this.roster()?.isInSight();
+  }
+
+  /** Goes on where the GM is reading, unless the focused message is still there. */
+  private keepFocus(): void {
+    afterNextRender(() => {
+      if (document.activeElement !== document.body) return;
+      if (this.roster()?.isInSight()) this.roster()?.focusOpen();
+      else this.stage()?.focusBack();
+      // A fight without anyone in it.
+      if (document.activeElement === document.body) this.foot()?.focusAdd();
+      if (document.activeElement === document.body) this.header()?.nativeElement.focus();
+    }, { injector: this.injector });
+  }
+
+  private canLoseFailedChanges(title: string, confirmLabel: string): boolean | Promise<boolean> {
+    if (!this.fight().hasFailedChanges()) return true;
+    return this.ask({ title, message: () => losingChangesText(this.fight().failedText()), confirmLabel, cancelLabel: 'Stay' });
+  }
+
+  private ask(question: Omit<Question, 'answer'>): Promise<boolean> {
+    this.question()?.answer(false);
+    // Signing out has a question of its own.
+    if (this.isDestroyed || this.signOut.isUnderway()) return Promise.resolve(false);
+    return new Promise(answer => this.question.set({ ...question, answer }));
   }
 }

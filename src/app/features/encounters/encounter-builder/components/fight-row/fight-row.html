@@ -1,0 +1,80 @@
+<div class="row" [class.row--gone]="isGone()">
+  <span class="row__points" [class.row__points--elite]="isElite()">
+    <span aria-hidden="true">{{ isGone() ? '–' : row().points ?? '?' }}</span>
+    <span class="sr-only">{{ isGone() ? '' : row().points === undefined ? 'Points not known' : row().points + (row().points === 1 ? ' point' : ' points') }}</span>
+  </span>
+
+  <div class="row__who">
+    @if (isGone() || adversary().restricted) {
+      <span class="row__name">{{ adversary().name }}</span>
+    } @else {
+      <button
+        #nameButton
+        type="button"
+        class="row__name row__name--button"
+        [attr.aria-expanded]="open()"
+        [attr.aria-controls]="open() ? id() : null"
+        [attr.aria-describedby]="id() + '-facts'"
+        (click)="open.set(!open())"
+      >{{ adversary().name }}<span class="row__arrow" [class.row__arrow--open]="open()" aria-hidden="true">&#9656;</span></button>
+    }
+    @if (!isGone()) {
+      <p class="row__facts" [id]="id() + '-facts'">{{ facts() }}</p>
+    }
+    @if (removal()) {
+      <p class="row__removal">
+        <span [id]="id() + '-removal'">{{ removal() }}</span>
+        @if (!isGone()) {
+          <button type="button" class="row__undo-link" [attr.aria-describedby]="id() + '-removal'" (click)="undo()">Undo</button>
+        }
+      </p>
+    }
+  </div>
+
+  @if (isGone()) {
+    <button
+      #undoButton
+      type="button"
+      class="btn btn--secondary btn--sm row__undo"
+      [attr.aria-describedby]="id() + '-removal'"
+      [attr.aria-label]="'Undo removing ' + adversary().name"
+      (click)="undo()"
+    >Undo</button>
+  } @else {
+    <app-quantity-stepper
+      [value]="count()"
+      [lessLabel]="'Remove ' + stepDown() + ' ' + adversary().name"
+      [moreLabel]="'Add ' + stepUp() + ' ' + adversary().name"
+      [canMore]="canAdd()"
+      (less)="stepLess()"
+      (more)="stepped.emit(1)"
+    />
+  }
+</div>
+
+@if (open() && !isGone()) {
+  <ul class="copies" role="list" [id]="id()" [attr.aria-label]="adversary().name + ', one by one'">
+    @for (copy of row().copies; track copy.localId; let index = $index) {
+      <li class="copies__item">
+        <input
+          type="text"
+          class="form-input copies__name"
+          autocomplete="off"
+          placeholder="Name"
+          [maxLength]="maxLabelLength"
+          [attr.aria-label]="'Name for ' + copyLabel(index)"
+          [value]="copy.label ?? ''"
+          (input)="onLabelInput(copy.localId, $event)"
+        />
+        <select class="form-select copies__tier" [attr.aria-label]="'Tier of ' + copyLabel(index)" (change)="onTierChange(copy.localId, $event)">
+          @for (tier of tiersFor(copy); track tier.label) {
+            <option [value]="tier.value" [selected]="tier.selected">{{ tier.label }}</option>
+          }
+        </select>
+        <button type="button" class="copies__remove" [attr.aria-label]="'Remove ' + copyLabel(index)" (click)="removeCopy(copy.localId)">
+          <span aria-hidden="true">&times;</span>
+        </button>
+      </li>
+    }
+  </ul>
+}

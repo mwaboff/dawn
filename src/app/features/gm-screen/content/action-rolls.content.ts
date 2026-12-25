@@ -5,11 +5,11 @@ export const ACTION_ROLL_PANELS: readonly GmPanelDef[] = [
     id: 'action-roll-results',
     title: 'Action Roll Results',
     category: 'Rolls & Resolution',
-    colSpan: 2,
     defaultOrder: 10,
     keywords: [
       'crit',
       'critical',
+      'critical hit',
       'duality dice',
       'hope die',
       'fear die',
@@ -18,7 +18,6 @@ export const ACTION_ROLL_PANELS: readonly GmPanelDef[] = [
       'gm turn',
     ],
     body: {
-      kind: 'static',
       blocks: [
         {
           kind: 'callout',
@@ -30,11 +29,11 @@ export const ACTION_ROLL_PANELS: readonly GmPanelDef[] = [
           dense: true,
           headers: ['Result', 'Outcome', 'Resource'],
           rows: [
-            ['Critical Success', 'They get what they want and a little extra.', 'PC gains a Hope and clears a Stress.'],
-            ['Success with Hope', 'They get what they want.', 'PC gains a Hope.'],
-            ['Success with Fear', 'They get what they want, but it comes with a cost or consequence.', 'GM gains a Fear.'],
-            ['Failure with Hope', 'They probably don’t get what they want, and there is a consequence.', 'PC gains a Hope.'],
-            ['Failure with Fear', 'They don’t get what they want, and things go very badly.', 'GM gains a Fear.'],
+            ['Critical Success', 'It works, plus a little extra.', 'PC gains 1 Hope and clears 1 Stress.'],
+            ['Success with Hope', 'It works.', 'PC gains 1 Hope.'],
+            ['Success with Fear', 'It works, but at a cost or with a consequence.', 'GM gains 1 Fear.'],
+            ['Failure with Hope', 'It probably doesn’t work, and there’s a consequence.', 'PC gains 1 Hope.'],
+            ['Failure with Fear', 'It doesn’t work, and things go very badly.', 'GM gains 1 Fear.'],
           ],
         },
       ],
@@ -44,12 +43,9 @@ export const ACTION_ROLL_PANELS: readonly GmPanelDef[] = [
     id: 'roll-result-examples',
     title: 'Roll Results in Play',
     category: 'Rolls & Resolution',
-    colSpan: 1,
     defaultOrder: 12,
-    defaultCollapsed: true,
     keywords: ['example', 'worked example', 'narrate', 'describe', 'inspiration', 'how it sounds'],
     body: {
-      kind: 'static',
       blocks: [
         {
           kind: 'keyValue',
@@ -64,7 +60,7 @@ export const ACTION_ROLL_PANELS: readonly GmPanelDef[] = [
             },
             {
               key: 'Success with Fear',
-              value: 'You stay hidden, but leave a footprint the next patrol will find.',
+              value: 'You slip by unseen, though your muddy prints will tell the next patrol someone did.',
             },
             {
               key: 'Failure with Hope',
@@ -83,11 +79,9 @@ export const ACTION_ROLL_PANELS: readonly GmPanelDef[] = [
     id: 'difficulty',
     title: 'Difficulty Ladder',
     category: 'Rolls & Resolution',
-    colSpan: 1,
     defaultOrder: 20,
-    keywords: ['dc', 'target number', 'trait roll', 'very easy', 'nearly impossible'],
+    keywords: ['dc', 'target number', 'trait roll', 'very easy', 'nearly impossible', 'how hard should it be'],
     body: {
-      kind: 'static',
       blocks: [
         {
           kind: 'table',
@@ -115,11 +109,9 @@ export const ACTION_ROLL_PANELS: readonly GmPanelDef[] = [
     id: 'range',
     title: 'Range',
     category: 'Rolls & Resolution',
-    colSpan: 1,
     defaultOrder: 30,
     keywords: ['melee', 'very close', 'close', 'far', 'very far', 'distance', 'movement', 'feet'],
     body: {
-      kind: 'static',
       blocks: [
         {
           kind: 'keyValue',
@@ -127,8 +119,8 @@ export const ACTION_ROLL_PANELS: readonly GmPanelDef[] = [
             { key: 'Melee', value: 'Touch, up to 5 feet.' },
             { key: 'Very Close', value: '5–10 feet. You can move this far with an action.' },
             { key: 'Close', value: '10–30 feet. You can move this far with an action.' },
-            { key: 'Far', value: '30–100 feet. Moving this far requires an Agility Roll.' },
-            { key: 'Very Far', value: '100–300 feet. Moving this far requires a hard Agility Roll.' },
+            { key: 'Far', value: '30–100 feet. Under pressure, a PC needs an Agility Roll to get this far; an adversary uses its whole action, no roll.' },
+            { key: 'Very Far', value: '100–300 feet. Under pressure, a PC needs an Agility Roll to get this far; an adversary uses its whole action, no roll.' },
           ],
         },
       ],
@@ -138,30 +130,27 @@ export const ACTION_ROLL_PANELS: readonly GmPanelDef[] = [
     id: 'advantage',
     title: 'Advantage & Disadvantage',
     category: 'Rolls & Resolution',
-    colSpan: 1,
     defaultOrder: 40,
-    defaultCollapsed: true,
     keywords: ['d6', 'advantage die', 'disadvantage die', 'stack', 'cancel', 'd20'],
     body: {
-      kind: 'static',
       blocks: [
         {
           kind: 'table',
           headers: ['', 'GM', 'Player'],
           rows: [
-            ['Advantage', 'Roll an additional d20 and take the higher result.', 'Add a d6 advantage die to the roll.'],
+            ['Advantage', 'Roll a second d20; keep the higher.', 'Roll a d6 advantage die and add it.'],
             [
               'Disadvantage',
-              'Roll an additional d20 and take the lower result.',
-              'Subtract a d6 disadvantage die from the roll.',
+              'Roll a second d20; keep the lower.',
+              'Roll a d6 disadvantage die and subtract it.',
             ],
           ],
         },
         {
           kind: 'list',
           items: [
-            'Advantage and disadvantage stack, and cancel each other out one for one — e.g. 2 advantage + 1 disadvantage = 1 advantage.',
-            'If more than one advantage die is being used on the roll, they only take the highest result.',
+            'Advantage and disadvantage cancel one for one: 2 advantage and 1 disadvantage leave 1 advantage. More of the same kind doesn’t add up.',
+            'When allies help, each rolls a d6; only the highest counts.',
           ],
         },
       ],

@@ -96,7 +96,7 @@ describe('entity-card.mapper', () => {
       };
       const mapped = classCardToEntity(withFeature).features?.[0];
       expect(mapped?.tags).toEqual(['Spell']);
-      expect(mapped?.modifiers).toEqual([{ label: '+2 Evasion', value: 2 }]);
+      expect(mapped?.modifiers).toEqual(['+2 Evasion']);
     });
   });
 

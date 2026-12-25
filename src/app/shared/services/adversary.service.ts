@@ -1,11 +1,13 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
-import { Observable, map } from 'rxjs';
+import { Observable, map, shareReplay } from 'rxjs';
 import { environment } from '../../../environments/environment';
+import { AuthService } from '../../core/services/auth.service';
 import { PaginatedResponse } from '../models/api.model';
 import { AdversaryApiResponse, AdversaryFilters } from '../models/adversary-api.model';
 import { AdversaryData } from '../components/adversary-card/adversary-card.model';
 import { mapAdversaryToAdversaryData } from '../mappers/adversary.mapper';
+import { MAX_PAGE_SIZE, loadAllPages } from '../utils/all-pages.utils';
 
 export interface PaginatedAdversaries {
   adversaries: AdversaryData[];
@@ -17,7 +19,28 @@ export interface PaginatedAdversaries {
 @Injectable({ providedIn: 'root' })
 export class AdversaryService {
   private readonly http = inject(HttpClient);
+  private readonly authService = inject(AuthService);
   private readonly baseUrl = `${environment.apiUrl}/dh/adversaries`;
+
+  private cache: { userId: number | undefined; adversaries$: Observable<AdversaryData[]> } | null = null;
+
+  /**
+   * Every adversary the signed-in user may use, with full stat blocks. Loaded once and then shared,
+   * until `clearCache` or until someone else signs in: the list holds the user's private homebrew.
+   * After a failure the next call loads it again.
+   */
+  getAllAdversaries(): Observable<AdversaryData[]> {
+    const userId = this.authService.user()?.id;
+    if (!this.cache || this.cache.userId !== userId) {
+      this.cache = { userId, adversaries$: this.loadAll().pipe(shareReplay(1)) };
+    }
+    return this.cache.adversaries$;
+  }
+
+  /** Call after anything that changes an adversary or the features on it. */
+  clearCache(): void {
+    this.cache = null;
+  }
 
   getAdversaries(filters: AdversaryFilters = {}): Observable<PaginatedAdversaries> {
     let params = new HttpParams()
@@ -29,6 +52,9 @@ export class AdversaryService {
       for (const tier of tiers) {
         params = params.append('tier', tier);
       }
+    }
+    if (filters.name !== undefined) {
+      params = params.set('name', filters.name);
     }
     if (filters.adversaryType !== undefined) {
       params = params.set('adversaryType', filters.adversaryType);
@@ -51,5 +77,11 @@ export class AdversaryService {
         totalPages: response.totalPages,
         totalElements: response.totalElements,
       })));
+  }
+
+  private loadAll(): Observable<AdversaryData[]> {
+    return loadAllPages(page => this.getAdversaries({ page, size: MAX_PAGE_SIZE })).pipe(
+      map(pages => pages.flatMap(({ adversaries }) => adversaries)),
+    );
   }
 }

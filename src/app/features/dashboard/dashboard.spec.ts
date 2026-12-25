@@ -81,6 +81,7 @@ function makeEncounter(overrides: {
 } = {}): EncounterResponse {
   return {
     id: overrides.id ?? 1,
+    partySize: 4,
     name: overrides.name ?? 'Goblin Ambush',
     tier: overrides.tier,
     isOfficial: false,

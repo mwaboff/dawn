@@ -1,90 +1,119 @@
+/* Fills the window below the menu, so that only the panes scroll. See `.page-fill` in page-shell.css. */
 :host {
-  display: block;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 110rem;
+  margin-inline: auto;
+  color-scheme: dark;
 }
 
-/* Width now comes from `.page-shell` (board measure) rather than a local 1200px cap. The cap's
-   original reason was to match the character builder so the three "build a thing" pages share one
-   width -- that still holds, because the character builder is on the board measure too.
-   What changed is the column count. The roster and adversary grids are `auto-fill minmax(280px)`:
-   at 1200 the grid resolved to 1124px and fit three 364px tracks, and the old note argued against
-   widening because a fourth track at 284px would break the compact EntityCard header onto two
-   lines. At the board measure the grid gets ~1308px and does take a fourth track -- but at 315px,
-   which clears the 19rem/304px card floor that `entity-card.css` documents as the point where a
-   compact header still fits one line. Four columns here is deliberate, not drift. */
+.builder__message { padding: var(--space-11) var(--space-9); text-align: center; color: var(--color-parchment-a70); }
 
-.builder__back {
-  display: inline-block;
-  margin-bottom: 1.5rem;
-  font-family: var(--font-display);
-  font-size: .8rem;
-  letter-spacing: .06em;
-  color: var(--color-accent);
-  text-decoration: none;
-  opacity: .8;
-}
-
-.builder__back:hover { opacity: 1; }
-.builder__back:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 4px; }
-
-.builder__loading,
-.builder__load-error {
-  padding: 3rem 1rem;
-  text-align: center;
-  font-style: italic;
-  color: rgba(245, 230, 211, .55);
-}
-
-.builder__header {
+.builder__bar {
+  flex: none;
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 1.5rem;
-  margin-bottom: 2rem;
+  align-items: center;
+  gap: var(--space-2) var(--space-6);
+  padding: var(--space-3) var(--space-9);
+  border-bottom: 1px solid var(--color-accent-a30);
 }
 
-.builder__identity { flex: 1; min-width: 260px; display: flex; flex-direction: column; gap: .6rem; }
+.builder__back { flex: none; display: flex; align-items: center; gap: var(--space-2); min-height: 2.5rem; color: var(--color-accent-bright); font-size: var(--text-sm); text-decoration: none; }
+.builder__back:hover .builder__back-text { text-decoration: underline; text-underline-offset: .2em; }
 
-/* Chrome (background/border/color/padding) comes from the shared .form-input class -- this just
-   sets the larger display-font treatment this title field wants. */
+/* Reads as the title of the page until it is pointed at. */
 .builder__name-input {
-  color: var(--color-text-light);
+  flex: 1;
+  min-width: 0;
+  max-width: 35rem;
+  height: 2.75rem;
+  padding: 0 var(--space-4);
+  border-color: transparent;
+  background: transparent;
   font-family: var(--font-display);
-  font-size: 1.5rem;
-  font-weight: 700;
-}
-
-/* Same shared chrome as the name input, at a lower alpha/border-opacity since this is a secondary
-   field, plus the textarea-only sizing/resize behavior. */
-.builder__description-input {
-  min-height: 3.5rem;
-  resize: vertical;
-  background-color: rgba(26, 20, 18, .6);
-  border-color: rgba(212, 160, 86, .2);
-}
-
-.builder__save { display: flex; flex-direction: column; align-items: flex-end; gap: .5rem; flex-shrink: 0; }
-
-.builder__saved-note {
-  font-family: var(--font-display);
-  font-size: .78rem;
+  font-size: var(--text-lg);
   font-weight: 600;
-  color: rgba(120, 200, 150, .9);
+  text-overflow: ellipsis;
+}
+.builder__name-input:placeholder-shown { border-color: var(--color-accent-a30); }
+
+.builder__state { margin-left: auto; font-size: var(--text-sm); color: var(--color-parchment-a70); }
+.builder__save { flex: none; min-height: 2.5rem; }
+.builder__save[aria-disabled='true'] { opacity: .5; cursor: not-allowed; }
+.builder__problem { flex-basis: 100%; }
+
+.builder__panes {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) 26.25rem;
+  grid-template-areas: 'switch fight' 'list fight';
+  gap: var(--space-5) var(--space-9);
+  padding: var(--space-5) var(--space-9);
+}
+.builder__budget { display: none; }
+.builder__switch { grid-area: switch; }
+.builder__list { grid-area: list; }
+.builder__fight { grid-area: fight; }
+
+/* `visibility` rather than `display`, which would lose how far the list was scrolled. */
+.builder__list--hidden { visibility: hidden; }
+
+@media (max-width: 1099px) {
+  .builder__panes { grid-template-columns: minmax(0, 1fr) 21.25rem; column-gap: var(--space-7); padding-inline: var(--space-7); }
 }
 
-.builder__save-error {
-  font-family: var(--font-display);
-  font-size: .78rem;
-  font-weight: 600;
-  color: #e08a8a;
+/* One pane at a time. The same width is in pane-switch.css. */
+@media (max-width: 767px) {
+  .builder__bar { gap: var(--space-2); padding: var(--space-2) var(--space-5); }
+  .builder__back { justify-content: center; min-width: 2.75rem; min-height: 2.75rem; font-size: var(--text-xl); }
+  .builder__back-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .builder__name-input { padding-inline: var(--space-2); font-size: var(--text-base); }
+  .builder__state { max-width: 4.5rem; font-size: var(--text-xs); line-height: 1.2; text-align: right; }
+  .builder__save { min-height: 2.75rem; padding-inline: var(--space-5); }
+
+  .builder__panes {
+    grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
+    grid-template-areas: 'switch' 'list';
+    gap: var(--space-4);
+    padding: 0 var(--space-5);
+    /* Not `hidden`, which focus can still scroll, to the fight sheet that is out of sight. */
+    overflow: clip;
+  }
+  .builder__budget { display: block; flex: none; }
+
+  /* A sheet from below, over the list and its switch. */
+  .builder__fight {
+    grid-area: 1 / 1 / -1 / -1;
+    z-index: 1;
+    margin: var(--space-2) calc(-1 * var(--space-5)) 0;
+    border-width: 1px 0 0;
+    border-radius: 12px 12px 0 0;
+    visibility: hidden;
+    transform: translateY(100%);
+    transition: transform .22s ease-out, visibility 0s .22s;
+  }
+  .builder__panes--fight .builder__switch,
+  .builder__panes--fight .builder__list { visibility: hidden; }
+  .builder__panes--fight .builder__fight { visibility: visible; transform: none; transition: transform .22s ease-out; }
 }
 
-/* Battle Points is the only section still using this directly -- it's the builder's centrepiece
-   and stays permanently visible. Roster / Environment / Add Adversaries get their spacing and
-   .expandable-card chrome from <app-collapsible-section> itself. */
-.builder__section { margin-bottom: 2.5rem; }
+/* A phone held sideways. What stands above the list would leave it no whole row, so the page scrolls
+   instead: two rows of the list fit the window once it has, over the budget bar. */
+@media (max-width: 1099px) and (max-height: 500px) {
+  :host(.page-fill) { min-height: 43rem; }
+  /* Above the column header of the list, which is sticky too. */
+  .builder__budget { position: sticky; bottom: 0; z-index: 4; }
+}
 
-@media (max-width: 640px) {
-  .builder__header { flex-direction: column; }
-  .builder__save { align-items: flex-start; width: 100%; }
+/* Under 768px the filters take less room. Lower, so that a strip stays above the list: the list scrolls
+   by itself, and the strip is where a finger still moves the page. */
+@media (max-width: 767px) and (max-height: 500px) {
+  :host(.page-fill) { min-height: 38.75rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .builder__fight { transition: none; }
 }

@@ -134,6 +134,17 @@ describe('CodexSearchBar', () => {
     expect(host.lastQuery).toBe('');
   });
 
+  it('uses up an Escape that clears text, and no other', () => {
+    const escape = () => {
+      const event = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+      searchInput().dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    typeInto('flame');
+
+    expect([escape(), escape()]).toEqual([true, false]);
+  });
+
   it('does not let the debounced value arrive after Escape and undo the clear', () => {
     typeInto('flame');
     searchInput().dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));

@@ -35,17 +35,13 @@ export interface EntityCardStat {
   value: string;
 }
 
-export interface EntityCardModifier {
-  label: string;
-  value: number;
-}
-
 export interface EntityCardFeature {
   /** Optional: some features are a bare paragraph with no rules name of their own. */
   name?: string;
   description: string;
   tags?: string[];
-  modifiers?: EntityCardModifier[];
+  /** Printed as given, so each needs its value and sign: "+2 Evasion", "×2 Proficiency", "Evasion 12". */
+  modifiers?: string[];
 }
 
 /**

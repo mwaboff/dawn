@@ -14,8 +14,10 @@ import { DiceRollerService } from '../../core/services/dice-roller.service';
 import { MartialStanceResponse } from '../../shared/models/martial-stance-api.model';
 import { TransformationCardResponse } from '../../shared/models/transformation-card-api.model';
 import { TransformationCardService } from '../../shared/services/transformation-card.service';
+import { UnsavedChanges } from '../../shared/services/unsaved-changes.service';
 import { CompanionService } from '../../shared/services/companion.service';
 import { CompanionApiResponse } from '../../shared/models/companion-api.model';
+import { ANSWER_TIMEOUT_MS } from '../../shared/utils/save-queue';
 import { ResourceTracker } from '../../shared/components/resource-tracker/resource-tracker';
 
 const mockResponse: CharacterSheetResponse = {
@@ -1321,7 +1323,53 @@ describe('CharacterSheet', () => {
       vi.advanceTimersByTime(800);
       expect(mockService.updateCharacterSheet).toHaveBeenCalledWith(1, {
         hitPointMarked: 3,
-        armorMarked: 0,
+      });
+    });
+
+    describe('for a player who signs out', () => {
+      let saveResponse$: Subject<CharacterSheetResponse>;
+
+      beforeEach(() => {
+        saveResponse$ = new Subject<CharacterSheetResponse>();
+        createComponent('1');
+        mockService.updateCharacterSheet.mockReturnValue(saveResponse$.asObservable());
+        fixture.detectChanges();
+        component.setResourceMarked('hp', 3);
+      });
+
+      it('names a change from the click on, and sends it without the pause', () => {
+        const changes = TestBed.inject(UnsavedChanges);
+        expect(changes.isSaving()).toBe(true);
+        expect(changes.text()).toBe(`${mockResponse.name} (HP)`);
+
+        component.saveTyped();
+        expect(mockService.updateCharacterSheet).toHaveBeenCalledWith(1, { hitPointMarked: 3 });
+
+        saveResponse$.next(mockResponse);
+        saveResponse$.complete();
+        vi.advanceTimersByTime(800);
+        expect(component.isSaving()).toBe(false);
+        expect(component.unsavedText()).toBe('');
+        expect(mockService.updateCharacterSheet).toHaveBeenCalledTimes(1);
+      });
+
+      it('still names a change that failed', () => {
+        component.saveTyped();
+        saveResponse$.error(new Error('no'));
+
+        component.setResourceMarked('stress', 1);
+        expect(TestBed.inject(UnsavedChanges).text()).toBe(`${mockResponse.name} (HP, Stress)`);
+      });
+
+      it('no longer names it once it has been saved after all', () => {
+        component.saveTyped();
+        saveResponse$.error(new Error('no'));
+
+        mockService.updateCharacterSheet.mockReturnValue(of(mockResponse));
+        component.setResourceMarked('hp', 3);
+        component.saveTyped();
+
+        expect(component.unsavedText()).toBe('');
       });
     });
 
@@ -1339,7 +1387,6 @@ describe('CharacterSheet', () => {
       expect(mockService.updateCharacterSheet).toHaveBeenCalledTimes(1);
       expect(mockService.updateCharacterSheet).toHaveBeenCalledWith(1, {
         hitPointMarked: 7,
-        armorMarked: 0,
       });
     });
 
@@ -1374,15 +1421,19 @@ describe('CharacterSheet', () => {
       });
     });
 
-    it('non-owner toggling resources does not call updateCharacterSheet', () => {
+    it('changes and saves nothing for somebody who only reads the sheet', () => {
       createComponent('1');
       mockAuthService.user.mockReturnValue({ id: 999, username: 'other', email: 'other@test.com', role: 'USER', createdAt: '', lastModifiedAt: '' });
       fixture.detectChanges();
+      const before = component.markedHp();
 
-      component.setResourceMarked('hp', 3);
+      component.setResourceMarked('hp', before + 1);
       vi.advanceTimersByTime(800);
 
       expect(mockService.updateCharacterSheet).not.toHaveBeenCalled();
+      expect(component.markedHp()).toBe(before);
+      expect(component.canLeave()).toBe(true);
+      expect(component.unsavedText()).toBe('');
     });
 
     it('setResourceMarked for hope triggers hopeStress save pipeline', () => {
@@ -1396,8 +1447,707 @@ describe('CharacterSheet', () => {
 
       expect(mockService.updateCharacterSheet).toHaveBeenCalledWith(1, {
         hopeMarked: 2,
-        stressMarked: 0,
       });
+    });
+  });
+
+  describe('saved values when the sheet is rebuilt', () => {
+    const loadedSheet: CharacterSheetResponse = {
+      ...mockResponse,
+      equippedDomainCardIds: [10, 11],
+      vaultDomainCardIds: [12],
+      domainCards: [
+        { id: 10, name: 'Fireball', features: [] },
+        { id: 11, name: 'Ice Shield', features: [] },
+        { id: 12, name: 'Wind Rush', features: [] },
+      ],
+      inventoryWeapons: [
+        { id: 100, weaponId: 100, equipped: false, weapon: { id: 100, name: 'Longsword', features: [] } },
+      ],
+    };
+
+    beforeEach(() => {
+      vi.useFakeTimers();
+      createComponent('1', of(loadedSheet));
+      fixture.detectChanges();
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    function equipWeapon(): void {
+      component.onEquipWeapon({ weaponId: 100, inventoryEntryId: 100, slot: 'primary' });
+    }
+
+    function saveResource(resource: 'hp' | 'stress' | 'hope' | 'armor', value: number): void {
+      component.setResourceMarked(resource, value);
+      vi.advanceTimersByTime(800);
+    }
+
+    /** Leaves the next sheet update unanswered until the test settles it. */
+    function holdNextUpdate(): Subject<CharacterSheetResponse> {
+      const response$ = new Subject<CharacterSheetResponse>();
+      mockService.updateCharacterSheet.mockReturnValueOnce(response$);
+      return response$;
+    }
+
+    it.each([
+      ['hp', () => component.markedHp()],
+      ['armor', () => component.markedArmor()],
+      ['hope', () => component.markedHope()],
+      ['stress', () => component.markedStress()],
+    ] as const)('keeps saved %s after equipping a weapon', (resource, marked) => {
+      saveResource(resource, 2);
+
+      equipWeapon();
+
+      expect(marked()).toBe(2);
+    });
+
+    describe('by a reload', () => {
+      /** Removes the weapon, and leaves the reload that follows unanswered until the test settles it. */
+      function startReload(): Subject<CharacterSheetResponse> {
+        const reload$ = new Subject<CharacterSheetResponse>();
+        mockService.getCharacterSheet.mockReturnValue(reload$);
+        component.onRemoveInventoryItem({ type: 'weapon', inventoryEntryId: 100 });
+        return reload$;
+      }
+
+      it('keeps a value that was saved during it', () => {
+        const reload$ = startReload();
+        saveResource('hope', 2);
+
+        reload$.next(loadedSheet);
+
+        expect(component.markedHope()).toBe(2);
+      });
+
+      it('keeps a value that was sent before it and accepted during it', () => {
+        const save$ = holdNextUpdate();
+        saveResource('hope', 2);
+        const reload$ = startReload();
+        save$.next(loadedSheet);
+
+        reload$.next(loadedSheet);
+
+        expect(component.markedHope()).toBe(2);
+      });
+
+      it('takes every other value from the server', () => {
+        saveResource('hope', 2);
+        const reload$ = startReload();
+        saveResource('stress', 1);
+
+        reload$.next({ ...loadedSheet, hopeMarked: 1 });
+
+        expect([component.markedHope(), component.markedStress()]).toEqual([1, 1]);
+      });
+    });
+
+    it('leaves hope out of the next stress save after equipping', () => {
+      saveResource('hope', 2);
+      equipWeapon();
+
+      saveResource('stress', 1);
+
+      expect(mockService.updateCharacterSheet).toHaveBeenLastCalledWith(1, { stressMarked: 1 });
+    });
+
+    it('keeps saved gold after equipping a weapon', () => {
+      component.adjustGold(10);
+      vi.advanceTimersByTime(800);
+
+      equipWeapon();
+
+      expect(component.currentGold()).toBe(60);
+    });
+
+    it('keeps a vaulted card in the vault after equipping a weapon', () => {
+      component.onVaultCard(10);
+
+      equipWeapon();
+
+      expect(component.characterSheet()!.vaultDomainCards.map(c => c.id)).toEqual([12, 10]);
+    });
+
+    it('keeps a hope change that is still waiting to save when a weapon is equipped', () => {
+      component.setResourceMarked('hope', 2);
+      equipWeapon();
+
+      vi.advanceTimersByTime(800);
+
+      expect(mockService.updateCharacterSheet).toHaveBeenLastCalledWith(1, { hopeMarked: 2 });
+    });
+
+    it('keeps a hope that failed to save through a weapon equip', () => {
+      saveResource('hope', 1);
+      mockService.updateCharacterSheet.mockReturnValueOnce(throwError(() => new Error('fail')));
+      saveResource('hope', 3);
+
+      equipWeapon();
+
+      expect(component.markedHope()).toBe(3);
+    });
+
+    it('keeps hope saved while an equip was in flight when that equip fails', () => {
+      const equip$ = holdNextUpdate();
+      equipWeapon();
+      saveResource('hope', 2);
+
+      equip$.error(new Error('fail'));
+
+      expect(component.markedHope()).toBe(2);
+    });
+
+    it('keeps hope saved while a card swap was in flight when that swap fails', () => {
+      const swap$ = holdNextUpdate();
+      component.onVaultCard(10);
+      saveResource('hope', 2);
+
+      swap$.error(new Error('fail'));
+
+      expect(component.markedHope()).toBe(2);
+    });
+
+    it('returns a card to where it was when its swap fails', () => {
+      mockService.updateCharacterSheet.mockReturnValueOnce(throwError(() => new Error('fail')));
+
+      component.onVaultCard(10);
+
+      expect(component.characterSheet()!.equippedDomainCards.map(c => c.id)).toEqual([10, 11]);
+      expect(TestBed.inject(UnsavedChanges).text()).toBe(`${loadedSheet.name} (Cards)`);
+    });
+
+    it('says that a card went back, until the player closes that or moves a card again', () => {
+      const notice = () => {
+        fixture.detectChanges();
+        return fixture.nativeElement.querySelector('app-unsaved-edits app-save-problem') as HTMLElement | null;
+      };
+      const failSwap = () => {
+        mockService.updateCharacterSheet.mockReturnValueOnce(throwError(() => new Error('fail')));
+        component.onVaultCard(10);
+      };
+      failSwap();
+      expect(notice()?.textContent).toContain('Not saved: Cards.');
+
+      notice()!.querySelector('button')!.click();
+      expect(notice()).toBeNull();
+
+      failSwap();
+      component.onVaultCard(10);
+      expect(notice()).toBeNull();
+      expect(component.characterSheet()!.equippedDomainCards.map(c => c.id)).toEqual([11]);
+    });
+
+    it('keeps hope saved while a wolf form toggle was in flight when that toggle fails', () => {
+      const toggle$ = holdNextUpdate();
+      component.onWolfFormToggle(true);
+      saveResource('hope', 2);
+
+      toggle$.error(new Error('fail'));
+      equipWeapon();
+
+      expect(component.markedHope()).toBe(2);
+    });
+
+    it('keeps focus saved while a stance change was in flight when that change fails', () => {
+      createFocusSheet();
+      const stance$ = holdNextUpdate();
+      component.onClearMartialStance();
+      component.setResourceMarked('focus', 1);
+      vi.advanceTimersByTime(800);
+
+      stance$.error(new Error('fail'));
+
+      expect(component.markedFocus()).toBe(1);
+    });
+
+    function createFocusSheet(): void {
+      TestBed.resetTestingModule();
+      createComponent('1', of({ ...loadedSheet, focusMax: 3, focusMarked: 3, activeMartialStanceId: 7 }));
+      fixture.detectChanges();
+    }
+  });
+
+  describe('changes made while a save is in flight', () => {
+    const untouchedSheet: CharacterSheetResponse = {
+      ...mockResponse,
+      gold: 0,
+      focusMax: 3,
+      focusMarked: 0,
+      favor: 0,
+      prayerDice: [{ value: 3, spent: false }, { value: 1, spent: false }],
+    };
+
+    beforeEach(() => {
+      vi.useFakeTimers();
+      createComponent('1', of(untouchedSheet));
+      fixture.detectChanges();
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    function typeNotes(value: string): void {
+      component.onNotesInput({ target: { value } } as unknown as Event);
+    }
+
+    /** Every debounced value as a number that loads as 0, with how to set it and read it back. */
+    const savedValues: [string, (value: number) => void, () => number][] = [
+      ['HP', v => component.setResourceMarked('hp', v), () => component.markedHp()],
+      ['Armor', v => component.setResourceMarked('armor', v), () => component.markedArmor()],
+      ['Hope', v => component.setResourceMarked('hope', v), () => component.markedHope()],
+      ['Stress', v => component.setResourceMarked('stress', v), () => component.markedStress()],
+      ['Focus', v => component.setResourceMarked('focus', v), () => component.markedFocus()],
+      ['Favor', v => component.adjustFavor(v - component.currentFavor()), () => component.currentFavor()],
+      ['gold', v => component.adjustGold(v - component.currentGold()), () => component.currentGold()],
+      ['Prayer Dice', v => component.onTogglePrayerDie(v - 1), () => component.prayerDice().filter(d => d.spent).length],
+      ['notes', v => typeNotes(`${v}`), () => Number(component.currentNotes())],
+    ];
+
+    /** Waits out the debounce and leaves the save it sends unanswered until the test settles it. */
+    function sendSave(): { succeed: () => void; fail: () => void } {
+      const response$ = new Subject<CharacterSheetResponse>();
+      const notes = component.currentNotes();
+      mockService.updateCharacterSheet.mockReturnValue(response$);
+      mockService.updateCharacterSheetNotes.mockReturnValue(response$);
+      vi.advanceTimersByTime(800);
+      return {
+        succeed: () => {
+          response$.next({ ...untouchedSheet, notes });
+          response$.complete();
+        },
+        fail: () => response$.error(new Error('fail')),
+      };
+    }
+
+    it.each(savedValues)('keeps a second %s change when the first save succeeds', (_name, change, shown) => {
+      change(1);
+      const first = sendSave();
+      change(2);
+
+      first.succeed();
+
+      expect(shown()).toBe(2);
+    });
+
+    it.each(savedValues)('keeps a second %s change when the first save fails', (_name, change, shown) => {
+      change(1);
+      const first = sendSave();
+      change(2);
+
+      first.fail();
+
+      expect(shown()).toBe(2);
+    });
+
+    it.each(savedValues)('keeps %s on screen when the first save succeeds and the second fails', (_name, change, shown) => {
+      change(1);
+      const first = sendSave();
+      change(2);
+      first.succeed();
+
+      sendSave().fail();
+
+      expect(shown()).toBe(2);
+    });
+
+    it.each(savedValues)('says that %s is not saved, and saves it on "Try again"', (name, change, shown) => {
+      const problem = () => {
+        fixture.detectChanges();
+        return fixture.nativeElement.querySelector('app-save-problem') as HTMLElement | null;
+      };
+      change(1);
+      const first = sendSave();
+      expect(problem()).toBeNull();
+      first.fail();
+
+      expect(problem()?.textContent?.toLowerCase()).toContain(`not saved: ${name.toLowerCase()}`);
+      const calls = saveCount();
+      problem()!.querySelector('button')!.click();
+      expect(saveCount()).toBe(calls + 1);
+      expect(shown()).toBe(1);
+    });
+
+    describe('that failed', () => {
+      const failed = () => component.failedText();
+
+      function failHp(value = 3): void {
+        component.setResourceMarked('hp', value);
+        sendSave().fail();
+      }
+
+      it('is sent together with the next change in its panel', () => {
+        failHp();
+        component.setResourceMarked('armor', 1);
+        expect(failed()).toBe('HP');
+
+        sendSave().succeed();
+
+        expect(mockService.updateCharacterSheet).toHaveBeenLastCalledWith(1, { hitPointMarked: 3, armorMarked: 1 });
+        expect(failed()).toBe('');
+        expect(component.markedHp()).toBe(3);
+      });
+
+      it('sends notes typed while the save before them got no answer', () => {
+        typeNotes('One.');
+        sendSave();
+        typeNotes('One. Two.');
+        vi.advanceTimersByTime(800);
+        expect(saveCount()).toBe(1);
+
+        mockService.updateCharacterSheetNotes.mockReturnValue(of({ ...untouchedSheet, notes: 'One. Two.' }));
+        vi.advanceTimersByTime(ANSWER_TIMEOUT_MS);
+
+        expect(mockService.updateCharacterSheetNotes).toHaveBeenLastCalledWith(1, { notes: 'One. Two.' });
+        expect(failed()).toBe('');
+        expect(component.isSaving()).toBe(false);
+      });
+
+      it('is still there when the sheet is loaded again', () => {
+        failHp();
+
+        component['reloadSaved']().subscribe();
+
+        expect(component.markedHp()).toBe(3);
+        expect(failed()).toBe('HP');
+      });
+
+      it('is still there when gear was changed and the sheet can\'t be loaded again', () => {
+        failHp();
+        mockService.updateCharacterSheet.mockReturnValue(of(untouchedSheet));
+        mockService.getCharacterSheet.mockReturnValue(throwError(() => new Error('503')));
+
+        component.onRemoveInventoryItem({ type: 'weapon', inventoryEntryId: 1 });
+
+        expect(component.error()).toBe(false);
+        expect(component.saveNotice()).toContain('could not be loaded again');
+        expect(component.markedHp()).toBe(3);
+        expect(failed()).toBe('HP');
+
+        mockService.getCharacterSheet.mockReturnValue(of(untouchedSheet));
+        component.onRemoveInventoryItem({ type: 'weapon', inventoryEntryId: 1 });
+
+        expect(component.saveNotice()).toBeNull();
+      });
+
+      it('is shown and sent again when an action that carried it fails', () => {
+        component.setResourceMarked('focus', 3);
+        sendSave().fail();
+        const stance$ = new Subject<CharacterSheetResponse>();
+        mockService.updateCharacterSheet.mockReturnValue(stance$);
+        component.onActivateMartialStance(7);
+
+        stance$.error(new Error('fail'));
+        expect(component.markedFocus()).toBe(3);
+        expect(component.saveNotice()).toContain('Not saved: Stance.');
+        sendSave().succeed();
+
+        expect(mockService.updateCharacterSheet).toHaveBeenLastCalledWith(1, { focusMarked: 3 });
+        expect(failed()).toBe('');
+      });
+
+      it('stays when the session has ended', () => {
+        failHp();
+        // A new sheet object makes `isOwner` look at the user again.
+        mockAuthService.user.mockReturnValue(null);
+        component['savedSheet'].update(sheet => ({ ...sheet! }));
+
+        component.retryFailedEdits();
+
+        expect(saveCount()).toBe(1);
+        expect(failed()).toBe('HP');
+        expect(component.markedHp()).toBe(3);
+      });
+
+      it('is asked about before the player leaves, and stays on "Stay"', async () => {
+        failHp();
+        const answer = component.canLeave();
+        fixture.detectChanges();
+        expect(fixture.nativeElement.querySelector('app-confirm-dialog').textContent).toContain('will be lost: HP.');
+
+        component.onLeavingAnswered(false);
+
+        expect(await answer).toBe(false);
+        expect(component.markedHp()).toBe(3);
+        expect(failed()).toBe('HP');
+      });
+
+      it('is given up on "Leave", but nothing else is', async () => {
+        failHp();
+        const answer = component.canLeave();
+        component.setResourceMarked('hope', 1);
+        component.onLeavingAnswered(true);
+        expect(await answer).toBe(true);
+
+        mockService.updateCharacterSheet.mockReturnValue(of(untouchedSheet));
+        fixture.destroy();
+
+        expect(mockService.updateCharacterSheet).toHaveBeenLastCalledWith(1, { hopeMarked: 1 });
+        expect(saveCount()).toBe(2);
+        expect(component.unsavedText()).toBe('');
+      });
+
+      it('lets the player go once it is saved while they are asked', async () => {
+        failHp();
+        component.setResourceMarked('armor', 1);
+        const answer = component.canLeave();
+        sendSave().succeed();
+        fixture.detectChanges();
+
+        expect(await answer).toBe(true);
+        expect(component.markedHp()).toBe(3);
+      });
+
+      it('answers "Stay" for a player who tries to leave again', async () => {
+        failHp();
+        const first = component.canLeave();
+        void component.canLeave();
+
+        expect(await first).toBe(false);
+      });
+
+      it('asks nothing once the player is signed out', () => {
+        failHp();
+        mockAuthService.user.mockReturnValue(null);
+
+        expect(component.canLeave()).toBe(true);
+        expect(window.dispatchEvent(new Event('beforeunload', { cancelable: true }))).toBe(true);
+      });
+
+      it('is not waited for when the player signs out', () => {
+        failHp();
+        expect(component.isSaving()).toBe(false);
+        expect(component.unsavedText()).toBe(`${mockResponse.name} (HP)`);
+      });
+    });
+
+    describe('when the page is about to close', () => {
+      const close = () => window.dispatchEvent(new Event('beforeunload', { cancelable: true }));
+
+      it('asks about a change that is not saved yet, and sends it meanwhile', () => {
+        component.setResourceMarked('hp', 2);
+        mockService.updateCharacterSheet.mockReturnValue(new Subject<CharacterSheetResponse>());
+
+        expect(close()).toBe(false);
+        expect(mockService.updateCharacterSheet).toHaveBeenCalledWith(1, { hitPointMarked: 2 });
+      });
+
+      it('asks about a change that failed', () => {
+        typeNotes('hello');
+        sendSave().fail();
+
+        expect(close()).toBe(false);
+      });
+
+      it('does not ask when everything is saved', () => {
+        component.setResourceMarked('hp', 2);
+        sendSave().succeed();
+
+        expect(close()).toBe(true);
+      });
+
+      it('sends a change as soon as the page is hidden', () => {
+        component.setResourceMarked('hp', 2);
+
+        document.dispatchEvent(new Event('visibilitychange'));
+
+        expect(mockService.updateCharacterSheet).toHaveBeenCalledWith(1, { hitPointMarked: 2 });
+      });
+    });
+
+    it('saves the newer notes, not the ones already sent', () => {
+      typeNotes('first');
+      const first = sendSave();
+      typeNotes('first and second');
+      first.succeed();
+
+      sendSave();
+
+      expect(mockService.updateCharacterSheetNotes).toHaveBeenLastCalledWith(1, { notes: 'first and second' });
+    });
+
+    it('does not report notes as saved while newer text is unsaved', () => {
+      typeNotes('first');
+      const first = sendSave();
+      typeNotes('first and second');
+
+      first.succeed();
+
+      expect(component.notesSavedAt()).toBeNull();
+    });
+
+    it('waits for a slow save to finish before sending the next one', () => {
+      component.setResourceMarked('hope', 1);
+      sendSave();
+      component.setResourceMarked('hope', 2);
+
+      vi.advanceTimersByTime(800);
+
+      expect(mockService.updateCharacterSheet).toHaveBeenCalledTimes(1);
+    });
+
+    it.each(['succeed', 'fail'] as const)('sends the waiting change once a slow save answers (%s)', answer => {
+      component.setResourceMarked('hope', 1);
+      const first = sendSave();
+      component.setResourceMarked('hope', 2);
+      vi.advanceTimersByTime(800);
+
+      first[answer]();
+
+      expect(mockService.updateCharacterSheet).toHaveBeenLastCalledWith(1, { hopeMarked: 2 });
+    });
+
+    function saveCount(): number {
+      return mockService.updateCharacterSheet.mock.calls.length + mockService.updateCharacterSheetNotes.mock.calls.length;
+    }
+
+    it.each(savedValues)('sends a waiting %s change when the player leaves the sheet', (_name, change) => {
+      change(1);
+
+      fixture.destroy();
+
+      expect(saveCount()).toBe(1);
+    });
+
+    it.each(savedValues)('sends a %s change queued behind a slow save after the player leaves', (_name, change) => {
+      change(1);
+      const first = sendSave();
+      change(2);
+      fixture.destroy();
+
+      first.succeed();
+
+      expect(saveCount()).toBe(2);
+    });
+
+    it('sends nothing on leaving when everything is saved', () => {
+      component.setResourceMarked('hope', 1);
+      sendSave().succeed();
+
+      fixture.destroy();
+
+      expect(saveCount()).toBe(1);
+    });
+
+    describe('when an action changes the same value', () => {
+      let stance$: Subject<CharacterSheetResponse>;
+
+      /** Marks 2 Focus, then changes stance (which spends 1) before that edit's save is due. */
+      function changeStanceWithFocusWaiting(): void {
+        component.setResourceMarked('focus', 2);
+        vi.advanceTimersByTime(400);
+        stance$ = new Subject<CharacterSheetResponse>();
+        mockService.updateCharacterSheet.mockReturnValueOnce(stance$);
+        component.onActivateMartialStance(7);
+      }
+
+      it('does not send the action\'s cost again in the delayed save', () => {
+        changeStanceWithFocusWaiting();
+
+        vi.advanceTimersByTime(800);
+
+        expect(mockService.updateCharacterSheet.mock.calls).toEqual([[1, { activeMartialStanceId: 7, focusMarked: 1 }]]);
+      });
+
+      it('shows the waiting edit again when the action fails', () => {
+        changeStanceWithFocusWaiting();
+
+        stance$.error(new Error('fail'));
+
+        expect(component.markedFocus()).toBe(2);
+      });
+
+      it('saves the waiting edit, without the cost, when the action fails', () => {
+        changeStanceWithFocusWaiting();
+        stance$.error(new Error('fail'));
+
+        vi.advanceTimersByTime(800);
+
+        expect(mockService.updateCharacterSheet).toHaveBeenLastCalledWith(1, { focusMarked: 2 });
+      });
+
+      it('keeps an edit made during the action when the action fails', () => {
+        changeStanceWithFocusWaiting();
+        component.setResourceMarked('focus', 3);
+
+        stance$.error(new Error('fail'));
+
+        expect(component.markedFocus()).toBe(3);
+      });
+
+      it('takes a stance back that gets no answer, says so, and lets the player try again', () => {
+        component.setResourceMarked('focus', 2);
+        sendSave().succeed();
+        mockService.updateCharacterSheet.mockReturnValue(new Subject<CharacterSheetResponse>());
+        component.onActivateMartialStance(7);
+        expect(component.hfActionInFlight()).toBe(true);
+
+        vi.advanceTimersByTime(ANSWER_TIMEOUT_MS);
+
+        expect(component.activeMartialStanceId()).toBeNull();
+        expect(component.markedFocus()).toBe(2);
+        expect(component.saveNotice()).toContain('Not saved: Stance, Focus.');
+        expect(component.hfActionInFlight()).toBe(false);
+      });
+
+      it('leaves an action\'s Hope cost out of a Stress save made during it', () => {
+        mockService.updateCharacterSheet.mockReturnValueOnce(new Subject<CharacterSheetResponse>());
+        component['save']({ hopeMarked: 1 }).subscribe();
+        component.setResourceMarked('stress', 1);
+
+        vi.advanceTimersByTime(800);
+
+        expect(mockService.updateCharacterSheet).toHaveBeenLastCalledWith(1, { stressMarked: 1 });
+      });
+    });
+
+    it('shows an equip that succeeds after a later inventory change failed', () => {
+      TestBed.resetTestingModule();
+      createComponent('1', of({
+        ...untouchedSheet,
+        inventoryWeapons: [
+          { id: 100, weaponId: 100, equipped: false, weapon: { id: 100, name: 'Longsword', features: [] } },
+          { id: 101, weaponId: 101, equipped: false, weapon: { id: 101, name: 'Shortbow', features: [] } },
+        ],
+      }));
+      fixture.detectChanges();
+      const equip$ = new Subject<CharacterSheetResponse>();
+      const remove$ = new Subject<CharacterSheetResponse>();
+      mockService.updateCharacterSheet.mockReturnValueOnce(equip$).mockReturnValueOnce(remove$);
+      component.onEquipWeapon({ weaponId: 100, inventoryEntryId: 100, slot: 'primary' });
+      component.onRemoveInventoryItem({ type: 'weapon', inventoryEntryId: 101 });
+      remove$.error(new Error('fail'));
+
+      equip$.next(untouchedSheet);
+
+      expect(component.isWeaponEquipped(100)).toBe('primary');
+    });
+
+    it('shows the saved Focus when a stance change made during that save fails', () => {
+      component.setResourceMarked('focus', 2);
+      const focus = sendSave();
+      const stance$ = new Subject<CharacterSheetResponse>();
+      mockService.updateCharacterSheet.mockReturnValue(stance$);
+      component.onActivateMartialStance(7);
+      focus.succeed();
+
+      stance$.error(new Error('fail'));
+
+      expect(component.markedFocus()).toBe(2);
+    });
+
+    it('ignores a Focus save that is answered after a later stance change', () => {
+      component.setResourceMarked('focus', 2);
+      const focus = sendSave();
+      mockService.updateCharacterSheet.mockReturnValue(of(untouchedSheet));
+      component.onActivateMartialStance(7);
+
+      focus.succeed();
+
+      expect(component.markedFocus()).toBe(1);
     });
   });
 
@@ -1938,7 +2688,7 @@ describe('CharacterSheet', () => {
         expect(component.characterSheet()?.notes).toBe('SANITIZED');
       });
 
-      it('network failure rolls back local edits and clears saving state', () => {
+      it('keeps the text after a network failure and clears the saving state', () => {
         createComponent('1');
         mockService.updateCharacterSheetNotes.mockReturnValue(throwError(() => new Error('fail')));
         fixture.detectChanges();
@@ -1948,31 +2698,7 @@ describe('CharacterSheet', () => {
 
         expect(component.isSavingNotes()).toBe(false);
         expect(component.notesSavedAt()).toBeNull();
-        expect(component.currentNotes()).toBe('');
-      });
-
-      // Regression guard: a save failure -- including a 403 if authorization changes mid-session
-      // (e.g. a GM's access is revoked between page load and typing) -- is an expected, silent
-      // outcome, not a failure to surface. This must stay silent on purpose; if someone "fixes"
-      // it into a toast or a console.error later without realizing that was deliberate, this test
-      // should catch it.
-      it('a save failure of any kind -- including a 403 -- never surfaces a console error or an error element', () => {
-        const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
-        createComponent('1');
-        const forbidden = { status: 403, message: 'Forbidden' };
-        mockService.updateCharacterSheetNotes.mockReturnValue(throwError(() => forbidden));
-        fixture.detectChanges();
-
-        component.onNotesInput({ target: { value: 'attempted text' } } as unknown as Event);
-        vi.advanceTimersByTime(800);
-        fixture.detectChanges();
-
-        expect(consoleErrorSpy).not.toHaveBeenCalled();
-        const compiled = fixture.nativeElement as HTMLElement;
-        expect(compiled.querySelector('[class*="error"]')).toBeNull();
-        expect(compiled.querySelector('[role="alert"]')).toBeNull();
-
-        consoleErrorSpy.mockRestore();
+        expect(component.currentNotes()).toBe('attempted text');
       });
     });
 
@@ -2625,7 +3351,7 @@ describe('CharacterSheet', () => {
           });
         });
 
-        it('rolls back to the last saved dice when the save fails', () => {
+        it('keeps the dice when the save fails', () => {
           createComponent('1', of(seraphSheet({
             prayerDice: [{ value: 3, spent: false }],
           })));
@@ -2635,10 +3361,10 @@ describe('CharacterSheet', () => {
           component.onTogglePrayerDie(0);
           vi.advanceTimersByTime(800);
 
-          expect(component.prayerDice()).toEqual([{ value: 3, spent: false }]);
+          expect(component.prayerDice()).toEqual([{ value: 3, spent: true }]);
         });
 
-        it('drops the roll caption when the save fails', () => {
+        it('keeps the caption of a roll that could not be saved, because the dice stay', () => {
           createComponent('1', of(seraphSheet()));
           fixture.detectChanges();
           rollFaces([3, 1]);
@@ -2647,7 +3373,22 @@ describe('CharacterSheet', () => {
           component.onRollPrayerDice();
           vi.advanceTimersByTime(800);
 
-          expect(component.lastPrayerDiceRoll()).toBeNull();
+          expect(component.lastPrayerDiceRoll()).not.toBeNull();
+        });
+
+        it('keeps the caption of a newer roll when an earlier save fails', () => {
+          createComponent('1', of(seraphSheet()));
+          fixture.detectChanges();
+          rollFaces([3, 1]);
+          const save$ = new Subject<CharacterSheetResponse>();
+          mockService.updateCharacterSheet.mockReturnValue(save$);
+          component.onRollPrayerDice();
+          vi.advanceTimersByTime(800);
+          component.onRollPrayerDice();
+
+          save$.error(new Error('fail'));
+
+          expect(component.lastPrayerDiceRoll()).not.toBeNull();
         });
 
         it('clears the saving indicator after a failed save', () => {

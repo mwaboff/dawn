@@ -1,0 +1,86 @@
+:host {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto 6.25rem;
+  align-items: center;
+  gap: 4px 10px;
+  min-height: 58px;
+  padding: 6px 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--color-accent) 20%, transparent);
+}
+
+:host(.is-on-screen) {
+  margin-inline: -10px;
+  padding-inline: 10px;
+  background: color-mix(in srgb, var(--color-accent) 10%, transparent);
+}
+
+.row__name {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: .9375rem;
+  font-weight: 600;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+  color: var(--color-parchment);
+}
+
+.row__status,
+.row__problem,
+.row__hint,
+.row__question {
+  margin: 0;
+  font-size: var(--text-sm);
+  line-height: 1.45;
+  color: var(--color-parchment);
+}
+
+.row__problem { color: var(--color-error-text-on-dark); }
+.row__hint { color: var(--color-parchment-a70); }
+
+.row__more { display: flex; }
+
+.row__quiet {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 0 8px;
+  border: none;
+  border-radius: 4px;
+  background: none;
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+  color: var(--color-accent);
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.row__quiet:hover:not(:disabled) { color: var(--color-accent-bright); text-decoration: underline; }
+.row__quiet:disabled { opacity: .5; cursor: not-allowed; }
+
+.row__main { padding-inline: 4px; white-space: nowrap; }
+.row__main:disabled { opacity: .5; cursor: not-allowed; }
+
+.row__here {
+  font-size: var(--text-sm);
+  text-align: center;
+  color: var(--color-accent-bright);
+}
+
+.row__question { grid-column: 1 / 2; }
+
+.row__answers {
+  display: flex;
+  grid-column: 2 / 4;
+  gap: 6px;
+}
+
+/* By the width of the list, which is a small window, a tab or a page. */
+@container encounter-list (max-width: 460px) {
+  :host { grid-template-columns: minmax(0, 1fr) 6.25rem; }
+  .row__more { grid-area: 2 / 1 / 3 / 3; margin-left: -8px; }
+  .row__quiet { min-height: 44px; }
+  .row__main { min-height: 44px; }
+  .row__question,
+  .row__answers { grid-column: 1 / 3; }
+}

@@ -1,0 +1,142 @@
+/* The rest dialog's width. Room for "Mark 12 Stress and roll 12d20" on one line. */
+:host {
+  --dialog-max-w: 30rem;
+}
+
+.amount-picker {
+  padding-bottom: var(--space-9);
+}
+
+.amount-picker__wording {
+  margin: 0 0 var(--space-9);
+  color: var(--color-parchment-a85);
+  font-style: italic;
+  line-height: 1.6;
+}
+
+.amount-picker__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-5);
+  margin-bottom: var(--space-3);
+}
+
+.amount-picker__available {
+  color: var(--color-parchment);
+  font-size: var(--text-sm);
+}
+
+.amount-picker__numbers {
+  display: grid;
+  grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+.amount-picker__number,
+.amount-picker__step {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  border: 1px solid color-mix(in srgb, var(--color-accent) 55%, transparent);
+  border-radius: 4px;
+  background: transparent;
+  color: var(--color-parchment);
+  font-family: var(--font-display);
+  font-size: var(--text-md);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.amount-picker__step {
+  font-size: var(--text-xl);
+}
+
+/* The hidden radio is positioned, so without this the browser scrolls to the wrong place for it. */
+.amount-picker__number {
+  position: relative;
+}
+
+.amount-picker__number:hover,
+.amount-picker__step:hover:not([aria-disabled='true']) {
+  background: var(--color-secondary-hover-wash);
+}
+
+/* The numbers up to the chosen one are tinted, so the row fills up like the Hope and Stress tracks. */
+.amount-picker__number--included {
+  background: color-mix(in srgb, var(--color-accent) 25%, transparent);
+}
+
+.amount-picker__number--chosen,
+.amount-picker__number--chosen:hover {
+  border-color: var(--color-accent);
+  background: var(--color-accent);
+  color: var(--color-text-darker);
+}
+
+/* Inside the button, because the scrolling dialog body would clip a ring drawn around it. */
+.amount-picker__number:has(:focus-visible) {
+  outline: 2px solid var(--color-text-darker);
+  outline-offset: -5px;
+}
+
+.amount-picker__slider {
+  display: block;
+  width: calc(100% - 8px);
+  height: 2.75rem;
+  /* Leaves room for the focus ring. */
+  margin: 0 4px var(--space-2);
+  accent-color: var(--color-accent);
+  color-scheme: dark;
+  cursor: pointer;
+}
+
+.amount-picker__stepper {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-5);
+}
+
+.amount-picker__step[aria-disabled='true'] {
+  opacity: .55;
+  cursor: not-allowed;
+}
+
+.amount-picker__value {
+  min-width: 3ch;
+  color: var(--color-parchment);
+  font-family: var(--font-display);
+  font-size: var(--text-2xl);
+  font-weight: 700;
+  line-height: 1;
+  text-align: center;
+}
+
+.amount-picker__shortfall {
+  margin: 0;
+  color: var(--color-parchment-a85);
+  font-size: var(--text-sm);
+}
+
+.amount-picker__actions {
+  display: flex;
+  flex: 1;
+  gap: var(--space-5);
+  justify-content: flex-end;
+}
+
+/* Fills the row, so the buttons hold still while the number in the label changes. */
+.amount-picker__confirm {
+  flex: 1;
+  text-wrap: balance;
+}
+
+@media (max-width: 480px) {
+  .amount-picker__numbers {
+    grid-template-columns: repeat(var(--columns-narrow), minmax(0, 1fr));
+  }
+}

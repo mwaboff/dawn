@@ -15,6 +15,11 @@ import { ResourceTracker, ResourceTrackerVariant } from './resource-tracker';
       [ariaLabel]="ariaLabel()"
       [bonusCount]="bonusCount()"
       [bonusLabel]="bonusLabel()"
+      [showExtraMarks]="showExtraMarks()"
+      [size]="size()"
+      [shape]="shape()"
+      [showCount]="showCount()"
+      [readonly]="isReadonly()"
       (markedChange)="onMarkedChange($event)"
     >
       @if (withProjectedContent()) {
@@ -32,6 +37,11 @@ class TestHost {
   ariaLabel = signal('');
   bonusCount = signal(0);
   bonusLabel = signal('bonus');
+  showExtraMarks = signal(false);
+  size = signal<'md' | 'sm'>('md');
+  shape = signal<'box' | 'round'>('box');
+  showCount = signal(true);
+  isReadonly = signal(false);
   withProjectedContent = signal(false);
   lastEmitted: number | null = null;
 
@@ -57,6 +67,33 @@ describe('ResourceTracker', () => {
 
   it('renders one box per max', () => {
     expect(boxes().length).toBe(5);
+  });
+
+  describe('with more marked than there are slots', () => {
+    beforeEach(() => host.marked.set(7));
+
+    it('draws only the slots unless asked', () => {
+      fixture.detectChanges();
+
+      expect(boxes()).toHaveLength(5);
+      expect(fixture.nativeElement.querySelector('.resource-tracker__note')).toBeNull();
+    });
+
+    it('draws the extra marks, says what they are and clears them one at a time', () => {
+      host.showExtraMarks.set(true);
+      fixture.detectChanges();
+      expect(boxes()).toHaveLength(7);
+      expect(boxes()[5].getAttribute('aria-label')).toBe('HP 6 (over your limit)');
+      expect(fixture.nativeElement.textContent).toContain('7/5');
+      expect(fixture.nativeElement.textContent).toContain('2 marks are over your limit.');
+
+      boxes()[6].click();
+      expect(host.lastEmitted).toBe(6);
+
+      host.marked.set(5);
+      fixture.detectChanges();
+      expect(boxes()).toHaveLength(5);
+    });
   });
 
   it('renders no boxes when max is 0', () => {
@@ -244,4 +281,95 @@ describe('ResourceTracker', () => {
     expect(labels).toEqual(['Hope 1', 'Hope 2', 'Hope 3 (from companion)']);
   });
 
+  it('adds no class for size, shape or Fear unless asked', () => {
+    expect(boxes()[0].className).toBe('resource-box resource-box--marked');
+  });
+
+  it('draws small round Fear tokens', () => {
+    host.variant.set('fear');
+    host.size.set('sm');
+    host.shape.set('round');
+    fixture.detectChanges();
+
+    expect([...boxes()[2].classList]).toEqual([
+      'resource-box', 'resource-box--fear', 'resource-box--sm', 'resource-box--round',
+    ]);
+  });
+
+  it('leaves out the count when the host shows the number itself', () => {
+    host.showCount.set(false);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('.resource-row__count')).toBeNull();
+  });
+
+  describe('by keyboard', () => {
+    function press(key: string): KeyboardEvent {
+      const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
+      document.activeElement?.dispatchEvent(event);
+      fixture.detectChanges();
+      return event;
+    }
+
+    const focusedLabel = () => document.activeElement?.getAttribute('aria-label');
+    const tabStops = () => boxes().filter(box => box.tabIndex === 0).map(box => box.getAttribute('aria-label'));
+
+    beforeEach(() => document.body.appendChild(fixture.nativeElement));
+    afterEach(() => fixture.nativeElement.remove());
+
+    it('is one tab stop, at the last marked box', () => {
+      expect(tabStops()).toEqual(['HP 2']);
+    });
+
+    it('is entered at the first box when nothing is marked', () => {
+      host.marked.set(0);
+      fixture.detectChanges();
+
+      expect(tabStops()).toEqual(['HP 1']);
+    });
+
+    it('is entered at the last box when more is marked than there are boxes', () => {
+      host.marked.set(9);
+      fixture.detectChanges();
+
+      expect(tabStops()).toEqual(['HP 5']);
+    });
+
+    it('moves with the arrow keys, Home and End, and marks nothing by that', () => {
+      boxes()[1].focus();
+
+      const visited = ['ArrowRight', 'ArrowLeft', 'End', 'Home'].map(key => {
+        press(key);
+        return focusedLabel();
+      });
+
+      expect(visited).toEqual(['HP 3', 'HP 2', 'HP 5', 'HP 1']);
+      expect(host.lastEmitted).toBeNull();
+    });
+
+    it('takes the tab stop along, and puts it back when the focus leaves', () => {
+      boxes()[1].focus();
+      press('End');
+      expect(tabStops()).toEqual(['HP 5']);
+
+      boxes()[4].blur();
+      fixture.detectChanges();
+      expect(tabStops()).toEqual(['HP 2']);
+    });
+
+    it('leaves other keys to the browser', () => {
+      boxes()[1].focus();
+
+      expect(press('Enter').defaultPrevented).toBe(false);
+    });
+
+    it('stays where it is after a box was pressed', () => {
+      boxes()[3].focus();
+      host.marked.set(4);
+      fixture.detectChanges();
+
+      expect(focusedLabel()).toBe('HP 4');
+      expect(tabStops()).toEqual(['HP 4']);
+    });
+  });
 });

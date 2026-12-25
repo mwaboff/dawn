@@ -1,20 +1,59 @@
-<label class="notes__label" for="gm-notes-textarea">Private to game masters</label>
+<div class="notes__head no-print" [class.notes__head--newer]="notes.newer()" [class.notes__head--problem]="notes.tooLongBy() || notes.status() === 'failed' || notes.status() === 'changed'">
+  <label class="notes__label" for="gm-notes-textarea">Session notes <span class="notes__private">Only game masters see them</span></label>
+
+  @if (notes.tooLongBy(); as extra) {
+    <p class="notes__alert" role="alert">Too long to save. Take out at least {{ extra }} characters.</p>
+  } @else if (notes.status() === 'failed') {
+    <app-save-problem [message]="failure()" retryLabel="Try again to save the notes" (retry)="onRetry()" />
+  } @else if (notes.status() === 'changed') {
+    <p class="notes__alert" role="alert">Not saved. Changed somewhere else, see below.{{ notes.keptOnDevice() ? '' : ' Keep this page open.' }}</p>
+  }
+  <span class="notes__state">
+    <span class="notes__status" role="status">
+      @if (notes.newer()) {
+        Changed somewhere else
+      } @else if (!notes.tooLongBy()) {
+        @switch (notes.status()) {
+          @case ('saving') { Saving }
+          @case ('saved') { {{ notes.cameFromElsewhere() ? 'Updated' : 'Saved' }} }
+        }
+      }
+    </span>
+    @if (notes.newer()) {
+      <button type="button" class="btn btn--secondary btn--sm" aria-label="Show the changed notes" (click)="onShowNewer()">Show</button>
+    }
+  </span>
+</div>
 
 <textarea
+  #input
   id="gm-notes-textarea"
-  class="notes__input"
-  [rows]="rows()"
-  [attr.maxlength]="maxLength"
-  [value]="notes()"
-  (input)="onInput($any($event.target).value)"
+  class="notes__input no-print"
+  [value]="notes.text()"
+  (input)="notes.type(input.value)"
+  (blur)="notes.save()"
   placeholder="Session prep, secrets, NPC threads&hellip;"
 ></textarea>
 
-<div class="notes__footer">
-  <span class="notes__count">{{ charCount() }} / {{ maxLength }}</span>
-  @if (saving()) {
-    <app-saving-spinner />
-  } @else if (savedAt()) {
-    <span class="notes__saved">Saved</span>
-  }
-</div>
+<!-- A text box prints only what it shows, so paper gets the text by itself. -->
+<div class="notes__paper" aria-hidden="true">{{ notes.text() }}</div>
+
+@if (showsCount()) {
+  <span class="notes__count no-print">{{ charCount() }} / {{ maxLength }}</span>
+}
+
+@if (notes.status() === 'changed') {
+  <section class="notes__changed no-print" aria-labelledby="gm-notes-changed">
+    <h2 id="gm-notes-changed" class="notes__changed-title">These notes were changed somewhere else.</h2>
+
+    @if (notes.theirs(); as theirs) {
+      <p class="notes__hint">Your text above is not saved yet. This is the other version:</p>
+      <div class="notes__theirs" tabindex="0" role="region" aria-label="The other version">{{ theirs.text || 'It is empty.' }}</div>
+      <p class="notes__hint">Keep both puts your text below theirs. Use theirs drops what you typed.</p>
+      <div class="notes__choices">
+        <button type="button" class="btn btn--primary btn--sm" (click)="onKeepBoth()">Keep both</button>
+        <button type="button" class="btn btn--secondary btn--sm" (click)="onUseTheirs()">Use theirs</button>
+      </div>
+    }
+  </section>
+}

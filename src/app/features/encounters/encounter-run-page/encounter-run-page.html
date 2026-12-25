@@ -1,28 +1,50 @@
-<div class="run-page page-shell page-shell--page">
-  <!-- The visible name of the encounter is rendered as an h2 inside the run view, which left this
-       document opening at h2 with no h1. Visually hidden rather than shown, because the run view's
-       own header is already the page's title and a second one would just be chrome above a fight. -->
+<div class="run-page page-fill" [class.page-bare]="isPhone()">
+  <!-- The visible name of the encounter is an h2, so the page gets its h1 here. -->
   <h1 class="sr-only">Running an encounter</h1>
+  <div class="run-page-top">
+    <a class="run-page-back" [routerLink]="[encountersListPath]">&larr; Back to Encounters</a>
+    <button
+      #diceButton
+      type="button"
+      class="btn btn--secondary btn--sm run-page-dice"
+      aria-controls="dice-roller-menu"
+      [attr.aria-expanded]="dice.isOpen()"
+      (click)="dice.toggle()"
+    >Dice</button>
+  </div>
+  <app-dice-roller [opener]="diceButton" />
 
-  @if (loading()) {
+  @if (loadFailed()) {
+    <div class="run-page-error">
+      <app-card-error />
+      @if (id()) {
+        <button type="button" class="btn btn--secondary" (click)="load()">Try Again</button>
+      }
+    </div>
+  } @else if (fight(); as shownId) {
+    <app-encounter-switcher class="run-page-fight print-this" [runId]="shownId" [editPath]="editPath" [newPath]="newPath" [listPath]="listPath" (opened)="openFight($event)" />
+  } @else if (encounter(); as encounter) {
+    <section class="run-page-start">
+      <h2 class="run-page-start-title">{{ encounter.name }}</h2>
+      <p class="run-page-start-text">
+        {{ encounter.adversaries.length }} {{ encounter.adversaries.length === 1 ? 'adversary' : 'adversaries' }}.
+        No fight is in progress.
+      </p>
+      <div class="run-page-start-actions">
+        <button type="button" class="btn btn--primary" [disabled]="starting()" (click)="onStart(encounter)">
+          {{ starting() ? 'Starting…' : 'Start fight' }}
+        </button>
+        @if (editHref(); as href) {
+          <a class="btn btn--secondary" [routerLink]="href">Edit</a>
+        }
+      </div>
+      @if (startFailed()) {
+        <app-save-problem message="Couldn't start the fight." />
+      }
+    </section>
+  } @else {
     <div class="run-page-loading" role="status" aria-live="polite">
       <p class="run-page-loading-text">Readying the field…</p>
     </div>
-  } @else if (error()) {
-    <div class="run-page-error">
-      <app-card-error />
-      <button type="button" class="btn btn--secondary" (click)="retryLoad()">Try Again</button>
-    </div>
-  } @else if (runId(); as id) {
-    <a class="run-page-back" [routerLink]="[encountersListPath]">&larr; Back to Encounters</a>
-    <app-encounter-run-view
-      [runId]="id"
-      [density]="'comfortable'"
-      [showHeader]="true"
-      [title]="encounterName() ?? 'Running Encounter'"
-      [editHref]="editHref() ?? undefined"
-      (completed)="onCompleted()"
-      (encounterDeleted)="onCompleted()"
-    />
   }
 </div>

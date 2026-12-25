@@ -1,0 +1,15 @@
+@if (isAsking()) {
+  <div class="remove no-print" role="group" [attr.aria-labelledby]="'remove-' + entry().id">
+    <p class="remove__question" [id]="'remove-' + entry().id">
+      Remove {{ isOneOfMany() ? 'one ' : '' }}{{ entry().name }}? {{ renamed() }} This can't be taken back.
+    </p>
+    <button #keep type="button" class="btn btn--secondary btn--sm remove__button" [disabled]="isRemoving()" (click)="onKeep()">Keep</button>
+    <button type="button" class="btn btn--danger btn--sm remove__button" [attr.aria-disabled]="isRemoving() || null" (keydown)="ignoreHeldEnter($event)" (click)="onRemove($event)">
+      {{ isRemoving() ? 'Removing…' : 'Remove' }}
+    </button>
+  </div>
+} @else {
+  <button #trigger type="button" class="remove__trigger no-print" [attr.aria-label]="(isOneOfMany() ? 'Remove one from fight: ' : 'Remove from fight: ') + entry().name" (click)="onAsk()">
+    {{ isOneOfMany() ? 'Remove one from fight' : 'Remove from fight' }}
+  </button>
+}

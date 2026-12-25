@@ -17,6 +17,7 @@ function makeLookup(): EntityFormLookup {
     [control]="control()"
     [submitted]="submitted()"
     [dependsOnControl]="dependsOnControl()"
+    [idPrefix]="idPrefix()"
     (createRequested)="onCreateRequested()"
   />`,
   imports: [EntityFormField, ReactiveFormsModule],
@@ -25,6 +26,7 @@ class HostComponent {
   readonly field = signal<FieldDef>({ name: 'x', label: 'X', kind: 'text' });
   readonly control = signal<AbstractControl>(new FormControl(''));
   readonly submitted = signal(false);
+  readonly idPrefix = signal('');
   readonly dependsOnControl = signal<FormControl<number | null> | undefined>(undefined);
   createRequestedCount = 0;
   onCreateRequested(): void {
@@ -357,5 +359,62 @@ describe('EntityFormField', () => {
 
     expect(ctrl.touched).toBe(true);
     expect(el.querySelector('.field-error')?.textContent).toContain('Name is required');
+  });
+
+  it('offers a way to leave a choice empty only when the field asks for one', async () => {
+    const field: FieldDef = { name: 'range', label: 'Range', kind: 'enum', options: [{ value: 'FAR', label: 'Far' }] };
+    const { fixture, host, el } = await setup(field, new FormControl('FAR'));
+    expect(el.querySelectorAll('option').length).toBe(1);
+
+    host.field.set({ ...field, emptyLabel: 'Not stated' } as FieldDef);
+    fixture.detectChanges();
+    expect(el.querySelector('option')?.textContent).toBe('Not stated');
+    expect(el.querySelector('option')?.value).toBe('');
+  });
+
+  it('says that a decimal is not a whole number', async () => {
+    const { el } = await setup(
+      { name: 'uses', label: 'Uses', kind: 'number', integer: true },
+      new FormControl(1.5, () => ({ integer: true })),
+      true,
+    );
+    expect(el.querySelector('.field-error')?.textContent).toContain('Uses must be a whole number.');
+  });
+
+  it('ties the label, help and error to the input, under ids of its own', async () => {
+    const { fixture, host, el } = await setup(
+      { name: 'uses', label: 'Uses', kind: 'text', required: true, helpText: 'Per rest.' },
+      new FormControl('', Validators.required),
+    );
+    host.idPrefix.set('second-');
+    fixture.detectChanges();
+    const input = el.querySelector('input')!;
+    expect(input.id).toBe('second-uses');
+    expect(el.querySelector('label')?.getAttribute('for')).toBe('second-uses');
+    expect(input.getAttribute('aria-describedby')).toBe('second-uses-help');
+    expect(input.getAttribute('aria-invalid')).toBeNull();
+
+    host.submitted.set(true);
+    fixture.detectChanges();
+    expect(input.getAttribute('aria-describedby')).toBe('second-uses-help second-uses-error');
+    expect(input.getAttribute('aria-invalid')).toBe('true');
+    expect(el.querySelector('#second-uses-error')?.textContent).toContain('Uses is required.');
+  });
+
+  it('shows a remark on the value without making the field invalid', async () => {
+    const control = new FormControl('half');
+    const { fixture, el } = await setup(
+      { name: 'amount', label: 'Amount', kind: 'text', warning: value => (value === 'half' ? 'Counts as all.' : null) },
+      control,
+      true,
+    );
+    expect(el.querySelector('.form-warning')?.textContent).toBe('Counts as all.');
+    expect(el.querySelector('input')?.getAttribute('aria-describedby')).toBe('amount-warning');
+    expect(control.valid).toBe(true);
+    expect(el.querySelector('.field-error')).toBeNull();
+
+    control.setValue('all');
+    fixture.detectChanges();
+    expect(el.querySelector('.form-warning')).toBeNull();
   });
 });

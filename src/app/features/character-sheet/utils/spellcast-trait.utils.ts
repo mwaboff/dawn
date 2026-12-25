@@ -35,3 +35,15 @@ export function resolveSpellcastTrait(
   if (!named) return NO_SPELLCAST_TRAIT;
   return { name: named, value: traitModifier(view, named) };
 }
+
+/**
+ * The highest Spellcast trait, or null when there is none. A character with two spellcasting
+ * subclasses may roll with either, and the order the cards arrive in says nothing about which.
+ */
+export function highestSpellcastTrait(raw: CharacterSheetResponse, view: CharacterSheetView): number | null {
+  const values = (raw.subclassCards ?? [])
+    .map(card => card.spellcastingTrait?.trait)
+    .map(name => (name ? traitModifier(view, name) : null))
+    .filter(value => value !== null);
+  return values.length > 0 ? Math.max(...values) : null;
+}

@@ -1,116 +1,73 @@
-import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, model } from '@angular/core';
 
-import { ELITE_ADVERSARY_TYPES } from '../../../../../shared/components/adversary-card/adversary-card';
-import { EncounterRosterInstance } from '../../models/encounter-roster-instance.model';
-import {
-  AdversaryTypeKey,
-  BattlePointAdjustments,
-  pointCostForType,
-  spentPoints,
-  suggestedBudget,
-} from '../../../../../shared/utils/battle-points.utils';
+import { BattleBudget, ELITE_ADVERSARY_TYPES } from '../../../../../shared/utils/battle-points.utils';
+import { FightRow } from '../../fight.model';
 
-interface MeterSegment {
+interface Segment {
   key: string;
-  costPoints: number;
-  kind: 'elite' | 'minion' | 'standard';
-  label: string;
+  adversaryId: number | null;
+  points: number;
+  kind: 'elite' | 'minion' | 'standard' | 'hidden';
 }
 
-const ADJUSTMENT_OPTIONS: readonly {
-  key: keyof BattlePointAdjustments;
+/** What the next add would make of the budget. */
+export interface BudgetPreview {
+  /** What would be added, such as "4 Cult Initiate". */
   label: string;
-  deltaLabel: string;
-}[] = [
-  { key: 'easier', label: 'Fight should be less difficult or shorter', deltaLabel: '−1' },
-  { key: 'twoPlusSolos', label: 'Using 2 or more Solo adversaries', deltaLabel: '−2' },
-  { key: 'bonusDamage', label: "Adding +1d4 (or +2) to all adversaries' damage", deltaLabel: '−2' },
-  { key: 'lowerTier', label: 'Choosing an adversary from a lower tier', deltaLabel: '+1' },
-  { key: 'noElites', label: 'No Bruisers, Hordes, Leaders, or Solos', deltaLabel: '+1' },
-  { key: 'harder', label: 'Fight should be more dangerous or last longer', deltaLabel: '+2' },
-];
+  budget: BattleBudget;
+}
 
-/**
- * The centrepiece of the builder: spent vs. suggested Battle Points, updated instantly from
- * `shared/utils/battle-points.utils.ts` as the roster, party size, or adjustments change. The
- * server value wins on save -- this is only ever a live preview.
- *
- * Minions are rendered as one merged, dashed segment sized by *groups*, not by headcount, so a
- * GM can see at a glance why the 5th minion at party size 4 jumps the cost and the 2nd-4th don't.
- */
+export function leftLabel(left: number): string {
+  if (left === 0) return 'On budget';
+  return left > 0 ? `${left} left` : `${-left} over`;
+}
+
+/** Points spent and left, as numbers and as a bar with a piece for each adversary or group of Minions. */
 @Component({
   selector: 'app-battle-point-meter',
   templateUrl: './battle-point-meter.html',
   styleUrl: './battle-point-meter.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { '[class.meter--compact]': 'compact()' },
 })
 export class BattlePointMeter {
-  readonly instances = input.required<EncounterRosterInstance[]>();
-  readonly partySize = input.required<number>();
-  readonly adjustments = input.required<BattlePointAdjustments>();
+  readonly rows = input.required<readonly FightRow[]>();
+  readonly budget = input.required<BattleBudget>();
+  readonly preview = input<BudgetPreview | null>(null);
+  /** Only the bar, without points in its pieces. */
+  readonly compact = input(false);
+  /** The adversary pointed at, here or in its row. */
+  readonly pointedId = model<number | null>(null);
 
-  readonly partySizeChange = output<number>();
-  readonly adjustmentsChange = output<BattlePointAdjustments>();
+  readonly leftLabel = leftLabel;
 
-  readonly adjustmentOptions = ADJUSTMENT_OPTIONS;
-
-  readonly minionCount = computed(() => this.instances().filter(i => i.adversary.adversaryType === 'MINION').length);
-  readonly minionGroups = computed(() => Math.ceil(this.minionCount() / Math.max(this.partySize(), 1)));
-
-  readonly spent = computed(() =>
-    spentPoints(
-      this.instances().map(i => ({ adversaryType: i.adversary.adversaryType as AdversaryTypeKey })),
-      this.partySize(),
-    ),
-  );
-  readonly suggested = computed(() => suggestedBudget(this.partySize(), this.adjustments()));
-  readonly remaining = computed(() => this.suggested() - this.spent());
-  readonly isOverBudget = computed(() => this.spent() > this.suggested());
-
-  readonly trackMax = computed(() => Math.max(this.suggested(), this.spent(), 1));
-  readonly suggestedMarkerPercent = computed(() => (this.suggested() / this.trackMax()) * 100);
-
-  readonly segments = computed<MeterSegment[]>(() => {
-    const segments: MeterSegment[] = [];
-    for (const instance of this.instances()) {
-      const type = instance.adversary.adversaryType as AdversaryTypeKey;
-      if (type === 'MINION') continue;
-      segments.push({
-        key: instance.localId,
-        costPoints: pointCostForType(type as Exclude<AdversaryTypeKey, 'MINION'>),
-        kind: ELITE_ADVERSARY_TYPES.has(type) ? 'elite' : 'standard',
-        label: instance.adversary.name,
-      });
-    }
-    const minionGroups = this.minionGroups();
-    if (minionGroups > 0) {
-      const count = this.minionCount();
-      segments.push({
-        key: 'minions',
-        costPoints: minionGroups,
-        kind: 'minion',
-        label: `${count} Minion${count === 1 ? '' : 's'} (${minionGroups} group${minionGroups === 1 ? '' : 's'})`,
-      });
-    }
-    return segments;
+  readonly segments = computed<Segment[]>(() => {
+    const segments = this.rows().flatMap(row => segmentsOf(row));
+    const known = segments.reduce((sum, segment) => sum + segment.points, 0);
+    const hidden = this.budget().spent - known;
+    return hidden > 0 ? [...segments, { key: 'hidden', adversaryId: null, points: hidden, kind: 'hidden' }] : segments;
   });
 
-  segmentWidthPercent(segment: MeterSegment): number {
-    return (segment.costPoints / this.trackMax()) * 100;
-  }
+  readonly ghostPoints = computed(() => Math.max(0, (this.preview()?.budget.spent ?? 0) - this.budget().spent));
+  /** Where the budget ends. The preview can move it. */
+  readonly limit = computed(() => Math.max(0, this.preview()?.budget.suggested ?? this.budget().suggested));
+  private readonly filled = computed(() => this.budget().spent + this.ghostPoints());
+  private readonly length = computed(() => Math.max(this.limit(), this.filled(), 1));
+  readonly isOver = computed(() => this.filled() > this.limit());
 
-  onPartySizeInput(event: Event): void {
-    const value = Number((event.target as HTMLInputElement).value);
-    if (Number.isFinite(value) && value > 0) {
-      this.partySizeChange.emit(value);
-    }
+  percent(points: number): number {
+    return (points / this.length()) * 100;
   }
+}
 
-  isAdjustmentActive(key: keyof BattlePointAdjustments): boolean {
-    return !!this.adjustments()[key];
-  }
-
-  onAdjustmentToggle(key: keyof BattlePointAdjustments): void {
-    this.adjustmentsChange.emit({ ...this.adjustments(), [key]: !this.adjustments()[key] });
-  }
+function segmentsOf({ adversary, type, copies, points }: FightRow): Segment[] {
+  if (!points || !type) return [];
+  const minions = type === 'MINION';
+  const count = minions ? points : copies.length;
+  return Array.from({ length: count }, (_, index) => ({
+    key: `${adversary.id}-${index}`,
+    adversaryId: adversary.id,
+    points: points / count,
+    kind: minions ? 'minion' : ELITE_ADVERSARY_TYPES.has(type) ? 'elite' : 'standard',
+  }));
 }

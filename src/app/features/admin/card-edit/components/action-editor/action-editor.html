@@ -1,0 +1,61 @@
+<h4 class="actions__title" tabindex="-1">Actions</h4>
+<p class="actions__hint">
+  What players can press or switch on. The outlined labels are the buttons they get.
+  Cost tags and modifiers above are only labels. Change them too if the number changes.
+</p>
+
+@if (draft(); as draft) {
+  @switch (draft.status()) {
+    @case ('loading') {
+      <p role="status">Loading actions...</p>
+    }
+    @case ('failed') {
+      <div class="notice" role="alert">
+        <p>The actions couldn't be loaded.</p>
+        <button type="button" class="btn btn--secondary btn--sm" (click)="onRetry()">Try again</button>
+      </div>
+    }
+    @case ('ready') {
+      @if (draft.theirs()) {
+        <div class="notice" role="alert" tabindex="-1">
+          <p>
+            Someone else changed these actions while you were editing, so nothing here was saved.
+            If you keep yours, your next save replaces their changes.
+          </p>
+          <div class="notice__choices">
+            <button type="button" class="btn btn--secondary btn--sm" (click)="onKeepMine(draft)">Keep mine</button>
+            <button type="button" class="btn btn--secondary btn--sm" (click)="onTakeTheirs(draft)">Discard mine and load theirs</button>
+          </div>
+        </div>
+      }
+      @if (draft.problems().length > 0) {
+        <div class="notice" role="alert" tabindex="-1">
+          @for (problem of draft.problems(); track $index) {
+            <p>{{ problem }}</p>
+          }
+        </div>
+      }
+      @if (typeWarning()) {
+        <p class="notice">Only domain features can have actions. Remove them all before you change the feature type.</p>
+      }
+
+      <fieldset class="actions__fields" [disabled]="saving()">
+        <ol class="actions">
+          @for (action of draft.actions(); track action.key) {
+            <li class="actions__item">
+              <app-action-form
+                [action]="action"
+                [position]="draft.keptActions().indexOf(action) + 1"
+                [count]="draft.keptActions().length"
+                (moved)="draft.moveAction(action, $event)"
+              />
+            </li>
+          } @empty {
+            <li class="actions__empty">No actions yet. Players only read the feature's text.</li>
+          }
+        </ol>
+        <button type="button" class="btn btn--secondary btn--sm" (click)="onAddAction(draft)">Add an action</button>
+      </fieldset>
+    }
+  }
+}

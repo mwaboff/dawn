@@ -80,6 +80,8 @@ export class CodexSearchBar implements OnDestroy {
 
   onKeydown(event: KeyboardEvent): void {
     if (event.key === 'Escape') {
+      // Used up on the text, so that nothing else closes with it.
+      if (this.internalQuery()) event.preventDefault();
       this.internalQuery.set('');
       this.inputSubject.next('');
       this.queryChange.emit('');

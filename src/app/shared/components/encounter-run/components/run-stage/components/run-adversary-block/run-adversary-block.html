@@ -1,0 +1,46 @@
+<article [class.is-defeated]="entry().isDefeated">
+  <div class="block__head">
+    <h3 #title class="block__name" tabindex="-1">{{ entry().name }}</h3>
+    <p class="block__kind">{{ kind() }}</p>
+    <p class="block__short-numbers">{{ shortNumbers() }}</p>
+    @if (fight().run()?.status !== 'COMPLETED') {
+      <app-run-spotlight [fight]="fight()" [entry]="entry()" (buttonsGone)="title.focus()" />
+    }
+  </div>
+
+  <app-run-marks [fight]="fight()" [entry]="entry()" />
+
+  @if (restrictedMessage(); as message) {
+    <p class="block__text">{{ message }}</p>
+  }
+  @if (entry().numbers) {
+    <app-run-attack [fight]="fight()" [entry]="entry()" />
+  }
+  <app-run-conditions [fight]="fight()" [entry]="entry()" />
+  @if (entry().statBlock?.features; as features) {
+    <app-stat-block-features [features]="features" [beside]="costs" />
+    <ng-template #costs let-feature><app-run-costs [fight]="fight()" [entry]="entry()" [feature]="feature" /></ng-template>
+  }
+  @if (experiences(); as experiences) {
+    <p class="block__text">Experiences: {{ experiences }}</p>
+  }
+  @if (entry().statBlock?.motivesAndTactics; as motives) {
+    <p class="block__text">Motives: {{ motives }}</p>
+  }
+  @if (entry().statBlock?.description; as description) {
+    <p class="block__text block__text--printed">{{ description }}</p>
+  }
+
+  <app-run-note [fight]="fight()" [entry]="entry()" />
+
+  @if (!fight().isReadonly()) {
+    <div class="block__leaving no-print">
+      @if (!entry().isMinions) {
+        <button type="button" class="block__in-or-out" [attr.aria-label]="(entry().isDefeated ? 'Bring back ' : 'Mark as defeated or fled: ') + entry().name" (click)="onInOrOut()">
+          {{ entry().isDefeated ? 'Bring back' : 'Mark as defeated or fled' }}
+        </button>
+      }
+      <app-run-remove [fight]="fight()" [entry]="entry()" />
+    </div>
+  }
+</article>

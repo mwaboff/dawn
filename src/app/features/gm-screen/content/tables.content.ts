@@ -6,17 +6,14 @@ export const TABLES_PANELS: readonly GmPanelDef[] = [
     id: 'gold',
     title: 'Gold & Average Costs',
     category: 'Tables',
-    colSpan: 1,
     defaultOrder: 230,
-    defaultCollapsed: true,
-    keywords: ['coins', 'handful', 'bag', 'chest', 'currency', 'price', 'shopping', 'inn', 'mount'],
+    keywords: ['coins', 'handful', 'bag', 'chest', 'currency', 'price', 'shopping', 'inn', 'mount', 'food'],
     body: {
-      kind: 'static',
       blocks: [
         {
           kind: 'keyValue',
           entries: [
-            { key: '1 Handful', value: '10 coins' },
+            { key: '1 Handful', value: '10 coins (coins are an optional rule)' },
             { key: '1 Bag', value: '10 Handfuls' },
             { key: '1 Chest', value: '10 Bags' },
           ],
@@ -26,7 +23,7 @@ export const TABLES_PANELS: readonly GmPanelDef[] = [
           headers: ['Purchase', 'Gold'],
           dense: true,
           rows: [
-            ['Meals per night', '1 Handful'],
+            ['Meals for the party, per night', '1 Handful'],
             ['Standard inn room per night', '1 Handful'],
             ['Luxury inn room per night', '1 Bag'],
             ['Carriage ride', '2 Handfuls'],
@@ -47,12 +44,14 @@ export const TABLES_PANELS: readonly GmPanelDef[] = [
     id: 'random-tables',
     title: 'Random Tables (d12)',
     category: 'Tables',
-    colSpan: 3,
     defaultOrder: 240,
-    defaultCollapsed: true,
     keywords: ['improvise', 'generator', 'npc', 'name', 'description', 'location', 'item', 'roll'],
+    parts: [
+      { label: 'Locations and items', block: 0 },
+      { label: 'Characters', block: 2 },
+      { label: 'Names', block: 4 },
+    ],
     body: {
-      kind: 'static',
       blocks: [
         { kind: 'text', paragraphs: ['Locations & items — roll d12 for each column you need.'] },
         {

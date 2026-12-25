@@ -1,7 +1,8 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { DecimalPipe, LowerCasePipe } from '@angular/common';
+import { ChangeDetectionStrategy, Component, computed, inject, linkedSignal, signal } from '@angular/core';
+import { DecimalPipe, LowerCasePipe, NgTemplateOutlet } from '@angular/common';
 import { RouterLink } from '@angular/router';
-import { CharacterSheet } from '../character-sheet/character-sheet';
+import { EMPTY, Observable, catchError, map, of, tap, timeout } from 'rxjs';
+import { CharacterSheet, SendRequest } from '../character-sheet/character-sheet';
 import { SavingSpinner } from '../../shared/components/saving-spinner/saving-spinner';
 import { ResourceTracker } from '../../shared/components/resource-tracker/resource-tracker';
 import { FormatTextPipe } from '../../shared/pipes/format-text.pipe';
@@ -15,17 +16,21 @@ import { InventoryEditEvent } from '../character-sheet/components/inventory-sect
 import { ItemCreatedEvent, ItemFormModal } from '../character-sheet/components/item-form-modal/item-form-modal';
 import { InventorySectionBeta } from './components/inventory-section-beta/inventory-section-beta';
 import { ItemKind } from '../../shared/utils/item-routes.utils';
+import { ANSWER_TIMEOUT_MS, SaveQueue } from '../../shared/utils/save-queue';
+import { CharacterSheetResponse } from '../create-character/models/character-sheet-api.model';
 import { ModifierIndicator } from '../character-sheet/components/modifier-indicator/modifier-indicator';
 import { RestrictedCardPlaceholder } from '../character-sheet/components/restricted-card-placeholder/restricted-card-placeholder';
 import { PrayerDiceTracker } from '../character-sheet/components/prayer-dice-tracker/prayer-dice-tracker';
+import { UnsavedEdits } from '../character-sheet/components/unsaved-edits/unsaved-edits';
 import { LockIcon } from '../../shared/components/lock-icon/lock-icon';
 import { DiceRoller } from '../../shared/components/dice-roller/dice-roller';
 import { CollapsibleCardGroup } from './components/collapsible-card-group/collapsible-card-group';
 import { DiceRollerService } from '../../core/services/dice-roller.service';
+import { PreferencesService } from '../../core/services/preferences.service';
 import { RollOptionsDirective, RollOption } from '../../shared/components/roll-options/roll-options.directive';
-import { buildTraitRollRequest, buildWeaponDamageRollRequest } from '../character-sheet/utils/roll-request.utils';
-import { TraitDisplay } from '../character-sheet/models/character-sheet-view.model';
-import { RollRequest } from '../../shared/models/dice-roller.model';
+import { mapToCharacterSheetView } from '../character-sheet/utils/character-sheet-view.mapper';
+import { buildTraitRollRequest } from '../character-sheet/utils/roll-request.utils';
+import { CharacterSheetView, DomainCardSummary, TraitDisplay } from '../character-sheet/models/character-sheet-view.model';
 import {
   ancestryCardToEntity,
   classCardToEntity,
@@ -34,15 +39,28 @@ import {
   subclassCardToEntity,
 } from './utils/entity-card.mapper';
 import { orderClassGroupCards } from './utils/card-group-order.utils';
-import { CharacterSheetService } from '../../core/services/character-sheet.service';
+import { inFixedOrder } from './utils/fixed-order.utils';
+import { FeatureActions } from './components/feature-actions/feature-actions';
+import { ChangeNotice } from './components/change-notice/change-notice';
+import { PressQuestion } from './components/press-question/press-question';
+import { WeaponRolls } from './components/weapon-rolls/weapon-rolls';
+import { ActionPress, ActionSource, SheetUpdate, TrackChange } from './models/card-action.model';
+import { hasControls } from './utils/actions/action-buttons.utils';
+import { openQuestion, pressUpdate, rollRequest } from './utils/actions/action-press.utils';
+import { takeBreak, vaultUpdate } from './utils/actions/action-breaks.utils';
+import { shownValues, withEffectsPaused } from './utils/actions/action-state.utils';
+import { cardBonuses, experienceStats } from './utils/actions/card-bonuses.utils';
+import { hasOpenChoice, withOnlyChoices } from './utils/actions/one-time-choice.utils';
+import { LastAmounts, sourceKey, toActionSheet, toActionSources } from './utils/actions/action-sheet.mapper';
+import { trackChanges } from './utils/actions/action-text.utils';
 import { RestControl } from './components/rest/rest-control';
 import { RestApplyResult, RestMoveAccess, RestOutcome } from './components/rest/models/rest.model';
 import {
-  applyRestToRaw,
-  applyRestToView,
   restUpdateRequest,
   toRestCharacterState,
 } from './components/rest/utils/rest-state.mapper';
+import { SinglePress } from './directives/single-press.directive';
+import { NewSession, NewSessionChoice, NewSessionDialog } from './components/new-session-dialog/new-session-dialog';
 
 /** Pairs a mapped `EntityCardData` with the original numeric id `onVaultCard`/`onEquipCard`
  * (inherited from `CharacterSheet`) need -- `EntityCardData.id` is `string | number` and isn't
@@ -50,17 +68,23 @@ import {
 interface DomainCardEntry {
   readonly cardId: number;
   readonly card: EntityCardData;
+  /** The features that have something to press or count. */
+  readonly controls: readonly ActionSource[];
+  /** The card has several features, so its controls need their names. */
+  readonly showNames: boolean;
 }
 
 /**
  * Beta rendering of {@link CharacterSheet}: same inherited data loading, save pipelines, equip
- * constraints and every handler -- a new template and stylesheet only, nothing else. The six
- * hand-inlined `expandable-card` blocks become four collapsible `EntityCard` grids -- class and
- * subclass share a group, as do ancestry and community; the four Hope & Fear panels swap for their beta siblings;
- * the inventory manager and the Equipped Armor panel stay classic, deferred to a later rework.
- * Equipped Weapons keeps its classic card markup too, except the damage stat, which is now a
- * click-to-roll button (see `onRollTrait`/`onRollWeaponDamage` below) -- attack rolls and
- * inventory/catalogue weapon rows are still deferred.
+ * constraints and handlers, with a new template and stylesheet. Only this sheet has rests, buttons
+ * on domain cards, and the bonuses those cards give.
+ *
+ * The six hand-inlined `expandable-card` blocks become four collapsible `EntityCard` grids -- class
+ * and subclass share a group, as do ancestry and community; the four Hope & Fear panels and the
+ * inventory manager swap for their beta siblings; the Equipped Armor panel stays classic, deferred
+ * to a later rework.
+ * Equipped Weapons keeps its classic card markup too, except the damage and attack, which are
+ * buttons that roll (see `WeaponRolls`) -- inventory/catalogue weapon rows are still deferred.
  */
 @Component({
   selector: 'app-character-sheet-beta',
@@ -75,6 +99,7 @@ interface DomainCardEntry {
     './character-sheet-beta-notes.css',
     './character-sheet-beta-rest.css',
     './character-sheet-beta-restricted.css',
+    './character-sheet-beta-notice.css',
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
@@ -95,10 +120,18 @@ interface DomainCardEntry {
     EntityCard,
     CollapsibleCardGroup,
     RollOptionsDirective,
+    FeatureActions,
+    ChangeNotice,
+    PressQuestion,
     RestControl,
+    NewSessionDialog,
+    SinglePress,
     RestrictedCardPlaceholder,
     LockIcon,
     PrayerDiceTracker,
+    NgTemplateOutlet,
+    WeaponRolls,
+    UnsavedEdits,
   ],
 })
 export class CharacterSheetBeta extends CharacterSheet {
@@ -110,8 +143,11 @@ export class CharacterSheetBeta extends CharacterSheet {
    */
   private readonly diceRoller = inject(DiceRollerService);
 
-  /** Same story as `diceRoller`: the base class holds this singleton privately. */
-  private readonly sheets = inject(CharacterSheetService);
+  /**
+   * When off, cards show nothing to press or count. On the viewer's own sheet that also pauses the
+   * effects they switched on. Someone else's sheet keeps its real numbers.
+   */
+  readonly showCardActions = inject(PreferencesService).showCardActions;
 
   /** Class cards then their subclass cards, one combined "Class & Subclass" group -- ordering
    * rules and the class-to-subclass linkage live in `orderClassGroupCards`. */
@@ -130,29 +166,292 @@ export class CharacterSheetBeta extends CharacterSheet {
     ];
   });
   readonly equippedDomainCardEntries = computed<DomainCardEntry[]>(() =>
-    (this.characterSheet()?.equippedDomainCards ?? []).map(card => ({ cardId: card.id, card: domainCardToEntity(card) })),
+    (this.characterSheet()?.equippedDomainCards ?? []).map(card =>
+      this.toCardEntry(card, toActionSources(card, this.lastAmounts()))),
   );
+  /** A vaulted card does nothing, except that a one-time choice can still be made or corrected. */
   readonly vaultDomainCardEntries = computed<DomainCardEntry[]>(() =>
-    (this.characterSheet()?.vaultDomainCards ?? []).map(card => ({ cardId: card.id, card: domainCardToEntity(card) })),
+    (this.characterSheet()?.vaultDomainCards ?? []).map(card =>
+      this.toCardEntry(card, toActionSources(card).map(withOnlyChoices))),
+  );
+  /** The vault starts collapsed, so its heading says when a card in it is waiting for a choice. */
+  readonly choiceInVault = computed(() =>
+    this.vaultDomainCardEntries().some(({ controls }) => controls.some(hasOpenChoice)),
   );
 
+  private toCardEntry(card: DomainCardSummary, sources: readonly ActionSource[]): DomainCardEntry {
+    const sheet = this.actionSheet();
+    return {
+      cardId: card.id,
+      card: domainCardToEntity(card),
+      controls: sources.filter(source =>
+        this.showCardActions() && sheet && hasControls(source, sheet, this.isOwner())),
+      showNames: card.features.length > 1,
+    };
+  }
+
+  private readonly cardBonuses = computed(() => {
+    const raw = this.rawSheet();
+    if (!raw) return [];
+    const areEffectsPaused = !this.showCardActions() && this.isOwner();
+    return cardBonuses(areEffectsPaused ? withEffectsPaused(raw) : raw);
+  });
+  readonly experiences = computed(() => experienceStats(this.characterSheet()?.experiences ?? [], this.cardBonuses()));
+
+  protected override toView(raw: CharacterSheetResponse): CharacterSheetView {
+    return inFixedOrder(mapToCharacterSheetView(raw, this.cardBonuses()));
+  }
+
+  protected override expandFields(): string[] {
+    return [...super.expandFields(), 'actions', 'associatedDomain'];
+  }
+
   /**
-   * Null hides the damage-roll affordance instead of wiring up a roll that would do nothing --
-   * see `buildWeaponDamageRollRequest` for the cases that return null (no damage data, an
-   * unparseable `diceType`, or a resolved dice count of zero). Two dedicated `computed()`s rather
-   * than a per-weapon method, since only these two weapon slots ever feed a roll button here
-   * (inventory/catalogue weapon rows are out of scope this phase -- see the class doc comment).
+   * Rolls a trait: a plain click (the default `'normal'`) rolls with no advantage state, and the
+   * `appRollOptions` menu's `rollOptionSelected` output calls this again with the picked option.
+   * Anyone viewing the sheet can trigger a roll -- rolling is read-only, so this is deliberately
+   * not gated on `isOwner()`.
    */
-  readonly primaryWeaponDamageRequest = computed<RollRequest | null>(() => {
-    const sheet = this.characterSheet();
-    const weapon = sheet?.activePrimaryWeapon;
-    return weapon ? buildWeaponDamageRollRequest(weapon, sheet!.proficiency.modified) : null;
+  onRollTrait(trait: TraitDisplay, option: RollOption = 'normal'): void {
+    const advantage = option === 'normal' ? undefined : option;
+    this.diceRoller.externalTrigger(buildTraitRollRequest(trait, advantage));
+  }
+
+  /** What a rest and the card buttons start from. */
+  readonly actionSheet = computed(() => {
+    const raw = this.rawSheet();
+    const view = this.characterSheet();
+    return raw && view ? toActionSheet(raw, view, this.cardBonuses()) : null;
   });
-  readonly secondaryWeaponDamageRequest = computed<RollRequest | null>(() => {
+
+  /** A press that is waiting for an answer. Drives the dialog beside the cards. */
+  readonly askedPress = signal<ActionPress | null>(null);
+  private readonly lastAmounts = signal<LastAmounts>({});
+  /** What the last press changed on the tracks at the top of the sheet. */
+  readonly changes = signal<readonly TrackChange[]>([]);
+
+  private readonly saveQueue = new SaveQueue(() => this.recoverFromFailedSave(), () => this.isOwner());
+
+  /** Asks what the press still needs, then carries it out. */
+  onActionPress(press: ActionPress): void {
+    const isReady = openQuestion(press) === null;
+    this.askedPress.set(isReady ? null : press);
+    if (isReady) this.carryOut(press);
+  }
+
+  private carryOut({ button, source, choice }: ActionPress): void {
+    const sheet = this.actionSheet();
+    if (!sheet) return;
+
+    const request = rollRequest(button, source, sheet, choice);
+    let rollTotal: number | undefined;
+    if (request && button.needsRollTotal) rollTotal = this.diceRoller.rollInTray(request).total;
+    else if (request) this.diceRoller.externalTrigger(request);
+
+    const { amount } = choice;
+    if (amount !== undefined) this.lastAmounts.update(all => ({ ...all, [sourceKey(source)]: amount }));
+    this.onCardUpdate(pressUpdate(button, source, sheet, { ...choice, rollTotal }));
+  }
+
+  /** Shows and saves what a card changed. */
+  onCardUpdate(update: SheetUpdate): void {
+    const raw = this.rawSheet();
+    const sheet = this.actionSheet();
+    if (!raw || !sheet || !this.isOwner() || Object.keys(update).length === 0) return;
+
+    this.saveNotice.set(null);
+    const changes = trackChanges(sheet, update);
+    if (changes.length > 0) this.changes.set(changes);
+    this.save(shownValues(raw, update), update, request$ => this.saveQueue.addPress(request$))
+      .pipe(catchError(() => EMPTY))
+      .subscribe();
+  }
+
+  /** Moving a card to the vault also switches its effects off. */
+  override onVaultCard(cardId: number): void {
+    const card = this.characterSheet()?.equippedDomainCards.find(({ id }) => id === cardId);
+    if (!card) return;
+    this.onCardUpdate({ ...this.swappedCardIds(cardId, 'to-vault'), ...vaultUpdate(toActionSources(card)) });
+  }
+
+  override onEquipCard(cardId: number): void {
+    this.onCardUpdate({ ...this.swappedCardIds(cardId, 'to-equipped') });
+  }
+
+  /** Every change takes its turn, because a card press builds on the values before it. */
+  protected override readonly send: SendRequest = request$ => this.saveQueue.add(request$);
+
+  /** Says on the sheet that a change was lost. */
+  private recoverFromFailedSave(): Observable<unknown> {
+    return this.reloadAfterFailedSave().pipe(tap(notice => this.saveNotice.set(notice)));
+  }
+
+  /** Loads the saved sheet again. Returns what to say about it, for a caller that shows a message. */
+  private reloadAfterFailedSave(): Observable<string> {
+    this.askedPress.set(null);
+    this.changes.set([]);
+    return this.reloadSaved().pipe(
+      timeout({ first: ANSWER_TIMEOUT_MS }),
+      map(() => 'One of your changes may not have saved. Your sheet has been reloaded, so check it before you try again.'),
+      catchError(() => of('One of your changes may not have saved. Check your connection, then try again.')),
+    );
+  }
+
+  /** A rest and a new session change vaulted cards too, because uses and tokens stay on them. */
+  private readonly cardSources = computed(() => {
     const sheet = this.characterSheet();
-    const weapon = sheet?.activeSecondaryWeapon;
-    return weapon ? buildWeaponDamageRollRequest(weapon, sheet!.proficiency.modified) : null;
+    return [...(sheet?.equippedDomainCards ?? []), ...(sheet?.vaultDomainCards ?? [])]
+      .flatMap(card => toActionSources(card));
   });
+
+  /**
+   * For a rest and a new session. Their own dialog says when they fail, so a message on the sheet
+   * always means that something else was lost.
+   */
+  private readonly sendBreak: SendRequest = request$ =>
+    this.saveQueue.addPress(request$, () => this.reloadAfterFailedSave());
+
+  /** The two gated downtime moves, reusing the predicates the header shields already run on. */
+  readonly restAccess = computed<RestMoveAccess>(() => ({
+    warlockResources: this.showWarlockResources(),
+    martialStances: this.showMartialStances(),
+  }));
+
+  readonly restState = computed(() =>
+    toRestCharacterState({
+      view: this.characterSheet(),
+      raw: this.rawSheet(),
+      sheet: this.actionSheet(),
+      focusHeld: this.markedFocus(),
+      focusMax: this.focusMax(),
+      favor: this.currentFavor(),
+      companions: this.companions(),
+      cards: this.cardSources(),
+    }),
+  );
+
+  /** Null while the modal is closed or a rest is in flight; drives its summary-or-retry step. */
+  readonly restApply = signal<RestApplyResult | null>(null);
+
+  /**
+   * True when a companion write from the rest just taken failed. Scoped to this rest by
+   * `onRestSubmitted` clearing `companionError` before it saves anything.
+   */
+  readonly restCompanionSaveFailed = computed(() => this.companionError() !== null);
+
+  /**
+   * The rest's one write. `save` takes over any pip still waiting to be saved on a track the rest
+   * moved, so it isn't sent again.
+   */
+  onRestSubmitted(outcome: RestOutcome): void {
+    const raw = this.rawSheet();
+    if (!raw || !this.isOwner() || this.hfActionInFlight()) return;
+
+    // Cleared up front, not inside `saveRestCompanions`, so that whatever `restCompanionSaveFailed`
+    // reports on the summary belongs to THIS rest -- including the rest that writes no companion at
+    // all, which must not inherit the banner from an earlier companion edit that failed.
+    this.companionError.set(null);
+
+    // Nothing moved, so there is nothing to save -- go straight to an honest summary.
+    if (outcome.unchanged) {
+      this.restApply.set({ status: 'saved' });
+      return;
+    }
+
+    // A rest that only cleared companion Stress has nothing left to send for the sheet itself.
+    const request = { ...restUpdateRequest(outcome.changes, outcome.previous), ...outcome.cardUpdate };
+    if (Object.keys(request).length === 0) {
+      this.saveRestCompanions(outcome);
+      this.restApply.set({ status: 'saved' });
+      return;
+    }
+
+    this.hfActionInFlight.set(true);
+    this.restApply.set(null);
+
+    this.save(shownValues(raw, request), request, this.sendBreak).subscribe({
+      next: () => {
+        this.saveRestCompanions(outcome);
+        this.hfActionInFlight.set(false);
+        this.restApply.set({ status: 'saved' });
+      },
+      error: () => {
+        this.hfActionInFlight.set(false);
+        this.restApply.set({ status: 'error' });
+      },
+    });
+  }
+
+  /**
+   * The rest's companion writes: one PUT per companion whose Stress moved, routed through
+   * `onCompanionStressChanged` for its optimistic update, per-companion rollback and error banner.
+   *
+   * Fired only once the sheet write has been accepted, never before. A failed sheet write leaves
+   * the modal on the moves step with its selections and Creature Comfort elections intact, and a
+   * resubmit re-resolves the rest against the LIVE companion state -- so a companion cleared ahead
+   * of a failure would be cleared a second time by the retry, spending one once-per-rest Creature
+   * Comfort twice.
+   *
+   * A write that fails rolls its own companion back and raises `companionError`, which the rest's
+   * summary reports through `restCompanionSaveFailed` -- the sheet's banner sits behind the open
+   * modal, so on its own it would let the summary claim a clear that never persisted.
+   */
+  private saveRestCompanions(outcome: RestOutcome): void {
+    for (const change of outcome.companionChanges) {
+      this.onCompanionStressChanged({ companionId: change.id, stressMarked: change.stressMarked });
+    }
+  }
+
+  /** Null while the "New session" dialog is closed. */
+  readonly newSessionStatus = signal<NewSession['status'] | null>(null);
+
+  /** Read out when the dialog closes, for a player who can't see the cards change. */
+  readonly newSessionSaved = signal('');
+
+  /**
+   * What the dialog shows. It follows the sheet, so trying again after a failed save starts from the
+   * sheet as it is then. Only while saving does it stay as it was, because the sheet already shows
+   * the new values.
+   */
+  readonly newSession = linkedSignal<NewSession | null, NewSession | null>({
+    source: () => {
+      const status = this.newSessionStatus();
+      const rollsPrayerDice = this.showPrayerDice() && (this.prayerDiceSpellcastTrait()?.value ?? 0) > 0;
+      return status && {
+        status,
+        changes: takeBreak('session', this.cardSources()),
+        prayerDice: rollsPrayerDice ? this.prayerDice() : null,
+      };
+    },
+    computation: (now, before) =>
+      now?.status === 'saving' && before?.value ? { ...before.value, status: now.status } : now,
+  });
+
+  startNewSession({ rollPrayerDice }: NewSessionChoice): void {
+    const raw = this.rawSheet();
+    const session = this.newSession();
+    if (!raw || !session || !this.isOwner()) return;
+
+    const update = session.changes.update;
+    const dice = rollPrayerDice ? { prayerDice: this.rollNewPrayerDice() } : {};
+    this.newSessionSaved.set('');
+    this.newSessionStatus.set('saving');
+    this.save(
+      { ...shownValues(raw, update), ...dice },
+      { ...update, ...dice },
+      this.sendBreak,
+    ).subscribe({
+      next: () => {
+        this.newSessionStatus.set(null);
+        this.newSessionSaved.set('Sheet updated.');
+      },
+      error: () => {
+        // The Prayer Dice panel would go on describing a roll that is no longer on the sheet.
+        this.lastPrayerDiceRoll.set(null);
+        this.newSessionStatus.set('failed');
+      },
+    });
+  }
 
   /**
    * What the item dialog is doing: building a new item of `kind`, or editing the existing `itemId`.
@@ -180,26 +479,6 @@ export class CharacterSheetBeta extends CharacterSheet {
   }
 
   /**
-   * Rolls a trait: a plain click (the default `'normal'`) rolls with no advantage state, and the
-   * `appRollOptions` menu's `rollOptionSelected` output calls this again with the picked option.
-   * Anyone viewing the sheet can trigger a roll -- rolling is read-only, so this is deliberately
-   * not gated on `isOwner()`.
-   */
-  onRollTrait(trait: TraitDisplay, option: RollOption = 'normal'): void {
-    const advantage = option === 'normal' ? undefined : option;
-    this.diceRoller.externalTrigger(buildTraitRollRequest(trait, advantage));
-  }
-
-  /**
-   * The template only ever renders a damage-roll button once `primaryWeaponDamageRequest`/
-   * `secondaryWeaponDamageRequest` has already returned non-null (see `character-sheet-beta.html`),
-   * so the request is built once there and handed back here rather than rebuilt a second time.
-   */
-  onRollWeaponDamage(request: RollRequest): void {
-    this.diceRoller.externalTrigger(request);
-  }
-
-  /**
    * An edit changes the catalogue item, not the inventory entry pointing at it, so there is nothing
    * to send -- the sheet just has to re-read what it now says.
    */
@@ -207,120 +486,5 @@ export class CharacterSheetBeta extends CharacterSheet {
     this.itemModalRequest.set(null);
     const id = this.characterSheet()?.id;
     if (id !== undefined) this.loadCharacterSheet(id);
-  }
-
-  /** Null while the modal is closed or a rest is in flight; drives its summary-or-retry step. */
-  readonly restApply = signal<RestApplyResult | null>(null);
-
-  /**
-   * True when a companion write from the rest just taken failed. Scoped to this rest by
-   * `onRestSubmitted` clearing `companionError` before it saves anything.
-   */
-  readonly restCompanionSaveFailed = computed(() => this.companionError() !== null);
-
-  /** The two gated downtime moves, reusing the predicates the header shields already run on. */
-  readonly restAccess = computed<RestMoveAccess>(() => ({
-    warlockResources: this.showWarlockResources(),
-    martialStances: this.showMartialStances(),
-  }));
-
-  /**
-   * Read from the optimistic computeds rather than the raw response, so a pip toggled within the
-   * last 800ms is what the rest clears.
-   */
-  readonly restState = computed(() =>
-    toRestCharacterState({
-      view: this.characterSheet(),
-      raw: this.rawSheet(),
-      hitPointMarked: this.markedHp(),
-      stressMarked: this.markedStress(),
-      armorMarked: this.markedArmor(),
-      hopeHeld: this.markedHope(),
-      hopeCap: (this.characterSheet()?.hopeMax.modified ?? 0) + this.companionGrantedHopeSlots(),
-      focusHeld: this.markedFocus(),
-      focusMax: this.focusMax(),
-      favor: this.currentFavor(),
-      companions: this.companions(),
-    }),
-  );
-
-  /**
-   * The rest's one write. Follows `onActivateMartialStance`'s immediate-write shape: guard on
-   * owner and in-flight, set both state signals optimistically, PUT, roll both back on error.
-   *
-   * Nulling the six overrides is not optional. A pip toggled in the last 800ms leaves an override
-   * that `markedHp()` and friends still read and that the pending debounced pipeline will PUT when
-   * it fires -- silently reverting the whole rest. Cleared, any pipeline that fires afterwards
-   * re-sends the post-rest values instead, which is a no-op.
-   */
-  onRestSubmitted(outcome: RestOutcome): void {
-    const raw = this.rawSheet();
-    const view = this.characterSheet();
-    if (!raw || !view || !this.isOwner() || this.hfActionInFlight()) return;
-
-    // Cleared up front, not inside `saveRestCompanions`, so that whatever `restCompanionSaveFailed`
-    // reports on the summary belongs to THIS rest -- including the rest that writes no companion at
-    // all, which must not inherit the banner from an earlier companion edit that failed.
-    this.companionError.set(null);
-
-    // Nothing moved, so there is nothing to save -- go straight to an honest summary.
-    if (outcome.unchanged) {
-      this.restApply.set({ status: 'saved' });
-      return;
-    }
-
-    // A rest that only cleared companion Stress has nothing left to send for the sheet itself.
-    const request = restUpdateRequest(outcome.changes, outcome.previous);
-    if (Object.keys(request).length === 0) {
-      this.saveRestCompanions(outcome);
-      this.restApply.set({ status: 'saved' });
-      return;
-    }
-
-    this.rawSheet.set(applyRestToRaw(raw, outcome.changes));
-    this.characterSheet.set(applyRestToView(view, outcome.changes));
-    this.localHpMarked.set(null);
-    this.localStressMarked.set(null);
-    this.localHopeMarked.set(null);
-    this.localArmorMarked.set(null);
-    this.localFocusMarked.set(null);
-    this.localFavor.set(null);
-    this.hfActionInFlight.set(true);
-    this.restApply.set(null);
-
-    this.sheets.updateCharacterSheet(raw.id, request).subscribe({
-      next: () => {
-        this.saveRestCompanions(outcome);
-        this.hfActionInFlight.set(false);
-        this.restApply.set({ status: 'saved' });
-      },
-      error: () => {
-        this.rawSheet.set(raw);
-        this.characterSheet.set(view);
-        this.hfActionInFlight.set(false);
-        this.restApply.set({ status: 'error' });
-      },
-    });
-  }
-
-  /**
-   * The rest's companion writes: one PUT per companion whose Stress moved, routed through
-   * `onCompanionStressChanged` for its optimistic update, per-companion rollback and error banner.
-   *
-   * Fired only once the sheet write has been accepted, never before. A failed sheet write leaves
-   * the modal on the moves step with its selections and Creature Comfort elections intact, and a
-   * resubmit re-resolves the rest against the LIVE companion state -- so a companion cleared ahead
-   * of a failure would be cleared a second time by the retry, spending one once-per-rest Creature
-   * Comfort twice. Deferring them also makes the modal's "nothing on your sheet changed" message
-   * true, since on the failure path nothing has been written anywhere.
-   *
-   * A write that fails rolls its own companion back and raises `companionError`, which the rest's
-   * summary reports through `restCompanionSaveFailed` -- the sheet's banner sits behind the open
-   * modal, so on its own it would let the summary claim a clear that never persisted.
-   */
-  private saveRestCompanions(outcome: RestOutcome): void {
-    for (const change of outcome.companionChanges) {
-      this.onCompanionStressChanged({ companionId: change.id, stressMarked: change.stressMarked });
-    }
   }
 }

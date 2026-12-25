@@ -27,6 +27,7 @@ function makeEncounter(overrides: Partial<EncounterResponse> = {}): EncounterRes
     isOfficial: false,
     isPublic: false,
     creatorId: 10,
+    partySize: 4,
     adversaries: [],
     adjustmentEasier: false,
     adjustmentTwoPlusSolos: false,

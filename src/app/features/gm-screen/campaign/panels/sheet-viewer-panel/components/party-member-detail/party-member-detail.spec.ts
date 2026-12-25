@@ -66,12 +66,19 @@ describe('PartyMemberDetail', () => {
 
   it('renders trait modifiers with an explicit sign', () => {
     expect(host.textContent).toContain('+2');
-    expect(host.textContent).toContain('-1');
+    expect(host.textContent).toContain('−1');
   });
 
   it('says None rather than leaving armor blank when nothing is equipped', () => {
     expect(host.textContent).toContain('None');
-    expect(host.textContent).toContain('1/6 marked');
+  });
+
+  it('counts the marked Armor Slots against the Armor Score', () => {
+    fixture.componentRef.setInput('sheet', view({ armorScore: { ...stat(3), modified: 4 } }));
+    fixture.detectChanges();
+
+    expect(host.textContent).toContain('score 4');
+    expect(host.textContent).toContain('1/4 marked');
   });
 
   it('invites nothing and states plainly when a section is empty', () => {
@@ -114,6 +121,7 @@ describe('PartyMemberDetail', () => {
 
       expect(host.textContent).toContain('score unavailable');
       expect(host.textContent).not.toContain('score 0');
+      expect(host.textContent).toContain('1/6 marked');
     });
 
     it('still shows the placeholder armor name, not "None"', () => {

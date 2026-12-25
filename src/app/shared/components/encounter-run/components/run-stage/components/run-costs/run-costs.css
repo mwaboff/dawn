@@ -1,0 +1,5 @@
+:host { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; margin-left: auto; }
+
+.cost { --button: var(--color-stress); margin-bottom: 4px; color: color-mix(in srgb, var(--color-stress) 70%, var(--color-parchment)); }
+.cost--fear { --button: var(--color-fear); color: var(--color-fear-text); }
+.cost--text { font-size: .875rem; font-weight: 600; white-space: nowrap; }

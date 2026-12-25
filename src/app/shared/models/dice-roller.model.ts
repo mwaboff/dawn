@@ -1,3 +1,5 @@
+import { DamageType } from './weapon-api.model';
+
 export type DiceType = 'd4' | 'd6' | 'd8' | 'd10' | 'd12' | 'd20' | 'd100';
 
 export const DICE_TYPES: readonly DiceType[] =
@@ -19,7 +21,22 @@ export interface RollModifier {
 
 export type AdvantageState = 'advantage' | 'disadvantage';
 
-export interface RollRequest {
+/** How a roll is read once the dice land. Leave everything out for the plain total. */
+export interface RollReadingOptions {
+  /** The result is the highest die instead of the sum. Every die is still shown. */
+  takeHighest?: boolean;
+  /** The same with the lowest die. */
+  takeLowest?: boolean;
+  /** Show every die in `dice` under the total, and any modifier. */
+  showDice?: boolean;
+  /** Names the damage next to the total. An either/or weapon's type is chosen before rolling. */
+  damageType?: Exclude<DamageType, 'PHYSICAL_AND_MAGIC'>;
+  /** Marks a reaction roll. Its duality dice give no Hope or Fear, but can still be a critical. */
+  reaction?: boolean;
+}
+
+export interface RollRequest extends RollReadingOptions {
+  /** Pools of the same die size are added together. */
   dice: DiceSelection[];
   includeDuality: boolean;
   label?: string;
@@ -38,10 +55,11 @@ export interface DieResult {
 export interface DualityResult {
   hope: number;
   fear: number;
-  outcome: 'hope' | 'fear' | 'crit';
+  /** Null on a reaction roll whose dice don't match. */
+  outcome: 'hope' | 'fear' | 'crit' | null;
 }
 
-export interface RollResult {
+export interface RollResult extends RollReadingOptions {
   id: string;
   timestamp: number;
   diceResults: DieResult[];

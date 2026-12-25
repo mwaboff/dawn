@@ -6,13 +6,15 @@ import { RollOptionsDirective, RollOption } from './roll-options.directive';
 
 @Component({
   template: `
-    <button appRollOptions (rollOptionSelected)="record($event)">Roll Agility</button>
+    <button appRollOptions (click)="clicks = clicks + 1" (rollOptionSelected)="record($event)">Roll Agility</button>
+    <button id="plain" [appRollOptions]="false">Roll damage</button>
     <input id="outside-input" />
   `,
   imports: [RollOptionsDirective],
 })
 class TestHost {
   readonly selections: RollOption[] = [];
+  clicks = 0;
 
   record(option: RollOption): void {
     this.selections.push(option);
@@ -149,6 +151,79 @@ describe('RollOptionsDirective', () => {
     const notPrevented = button.dispatchEvent(click);
 
     expect(notPrevented).toBe(false); // dispatchEvent returns false when preventDefault() was called
+    expect(host.clicks).toBe(0);
+  });
+
+  describe('when a long-press is released', () => {
+    function longPress(): void {
+      vi.useFakeTimers();
+      button.dispatchEvent(pointerEvent('pointerdown'));
+      vi.advanceTimersByTime(500);
+    }
+
+    it('keeps the menu open', () => {
+      longPress();
+      button.dispatchEvent(pointerEvent('pointerup'));
+      button.click();
+
+      expect(menuItems().length).toBe(3);
+      expect(host.clicks).toBe(0);
+    });
+
+    it('keeps the menu open when the pointer has slipped off the button', () => {
+      longPress();
+      document.body.dispatchEvent(pointerEvent('pointerup'));
+      document.body.click();
+
+      expect(menuItems().length).toBe(3);
+    });
+
+    it('takes the next tap on the menu, even if the browser sent no click for the release', () => {
+      longPress();
+      button.dispatchEvent(pointerEvent('pointerup'));
+
+      menuItems()[0].dispatchEvent(pointerEvent('pointerdown'));
+      menuItems()[0].click();
+
+      expect(host.selections).toEqual(['advantage']);
+    });
+
+    it('closes the menu at the next tap outside it', () => {
+      longPress();
+      button.dispatchEvent(pointerEvent('pointerup'));
+      button.click();
+
+      document.body.dispatchEvent(pointerEvent('pointerdown'));
+      document.body.click();
+
+      expect(menuItems().length).toBe(0);
+    });
+  });
+
+  it('still opens after an earlier press was released off the button', () => {
+    vi.useFakeTimers();
+    button.dispatchEvent(pointerEvent('pointerdown'));
+    document.body.dispatchEvent(pointerEvent('pointerup'));
+    vi.advanceTimersByTime(500);
+    expect(menuItems().length).toBe(0);
+
+    button.dispatchEvent(pointerEvent('pointerdown'));
+    vi.advanceTimersByTime(500);
+
+    expect(menuItems().length).toBe(3);
+  });
+
+  it('lets the next tap through when the long-press ended without a click', () => {
+    vi.useFakeTimers();
+    button.dispatchEvent(pointerEvent('pointerdown'));
+    vi.advanceTimersByTime(500);
+    button.dispatchEvent(pointerEvent('pointerup'));
+
+    button.dispatchEvent(pointerEvent('pointerdown'));
+    button.dispatchEvent(pointerEvent('pointerup'));
+    button.click();
+
+    expect(host.clicks).toBe(1);
   });
 
   it('does not suppress an ordinary click that was not preceded by a long-press', () => {
@@ -156,6 +231,21 @@ describe('RollOptionsDirective', () => {
     const notPrevented = button.dispatchEvent(click);
 
     expect(notPrevented).toBe(true);
+    expect(host.clicks).toBe(1);
+  });
+
+  it('is a plain button when switched off', () => {
+    vi.useFakeTimers();
+    const plain: HTMLButtonElement = fixture.nativeElement.querySelector('#plain');
+
+    plain.dispatchEvent(contextMenuEvent());
+    plain.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }));
+    plain.dispatchEvent(pointerEvent('pointerdown'));
+    vi.advanceTimersByTime(500);
+
+    expect(menuItems().length).toBe(0);
+    expect(plain.hasAttribute('aria-haspopup')).toBe(false);
+    expect(plain.hasAttribute('aria-expanded')).toBe(false);
   });
 
   it('opens the menu via the keyboard Menu/Apps key', () => {
