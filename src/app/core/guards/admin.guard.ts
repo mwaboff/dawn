@@ -9,7 +9,8 @@ export const adminGuard: CanActivateFn = () => {
 
   return authService.checkSession().pipe(
     map(() => {
-      if (authService.isAdmin()) return true;
+      // A visitor is asked to sign in, in place of the page.
+      if (authService.isAdmin() || authService.isSignedOut()) return true;
       router.navigate(['/403']);
       return false;
     })

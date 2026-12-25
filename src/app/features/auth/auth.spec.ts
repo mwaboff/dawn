@@ -105,7 +105,7 @@ describe('Auth', () => {
     });
 
     expect(component.isLoading()).toBe(false);
-    expect(navigateSpy).toHaveBeenCalledWith('/', { replaceUrl: true });
+    expect(navigateSpy).toHaveBeenCalledWith('/', { replaceUrl: true, state: { isBackFromSignIn: true } });
   });
 
   it('should navigate to choose-username when dev login returns usernameChosen false', () => {
@@ -184,13 +184,13 @@ describe('Auth', () => {
       const { navigateByUrl } = open(returnTo);
       component.onDevLogin();
       httpMock.expectOne('http://localhost:8080/api/auth/dev-login').flush(user);
-      expect(navigateByUrl).toHaveBeenCalledWith(returnTo, { replaceUrl: true });
+      expect(navigateByUrl).toHaveBeenCalledWith(returnTo, { replaceUrl: true, state: { isBackFromSignIn: true } });
     });
 
     it('goes back there after signing in with Google', async () => {
       const { navigateByUrl } = open(returnTo);
       await signInWithGoogle(true);
-      expect(navigateByUrl).toHaveBeenCalledWith(returnTo, { replaceUrl: true });
+      expect(navigateByUrl).toHaveBeenCalledWith(returnTo, { replaceUrl: true, state: { isBackFromSignIn: true } });
     });
 
     it('takes the address along to the username page', async () => {
@@ -221,7 +221,7 @@ describe('Auth', () => {
       const { navigateByUrl } = open('//evil.example');
       component.onDevLogin();
       httpMock.expectOne('http://localhost:8080/api/auth/dev-login').flush(user);
-      expect(navigateByUrl).toHaveBeenCalledWith('/', { replaceUrl: true });
+      expect(navigateByUrl).toHaveBeenCalledWith('/', { replaceUrl: true, state: { isBackFromSignIn: true } });
     });
 
     it('goes on at once when the visitor is signed in already', () => {
@@ -230,7 +230,7 @@ describe('Auth', () => {
       });
       const leave = vi.spyOn(Router.prototype, 'navigateByUrl').mockResolvedValue(true);
       setup({ returnTo });
-      expect(leave).toHaveBeenCalledWith(returnTo, { replaceUrl: true });
+      expect(leave).toHaveBeenCalledWith(returnTo, { replaceUrl: true, state: { isBackFromSignIn: true } });
       leave.mockRestore();
     });
   });

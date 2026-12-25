@@ -94,7 +94,7 @@ describe('ChooseUsername', () => {
     });
 
     expect(component.isLoading()).toBe(false);
-    expect(navigateSpy).toHaveBeenCalledWith('/', { replaceUrl: true });
+    expect(navigateSpy).toHaveBeenCalledWith('/', { replaceUrl: true, state: { isBackFromSignIn: true } });
   });
 
   it('should display error on 409 conflict', () => {
@@ -154,6 +154,6 @@ describe('ChooseUsername', () => {
     component.onSubmit();
     httpMock.expectOne('http://localhost:8080/api/auth/choose-username').flush({ id: 1, usernameChosen: true });
 
-    expect(navigateByUrl).toHaveBeenCalledWith('/reference?q=axe', { replaceUrl: true });
+    expect(navigateByUrl).toHaveBeenCalledWith('/reference?q=axe', { replaceUrl: true, state: { isBackFromSignIn: true } });
   });
 });

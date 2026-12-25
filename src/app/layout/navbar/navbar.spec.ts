@@ -6,6 +6,7 @@ import { vi } from 'vitest';
 import { Navbar } from './navbar';
 import { EscapeStack } from '../../shared/services/escape-stack.service';
 import { AuthService } from '../../core/services/auth.service';
+import { SIGN_IN } from '../../core/models/sign-in-copy.model';
 import { SignInReturn } from '../../core/services/sign-in-return.service';
 import { SignOut } from '../../core/services/sign-out.service';
 import { CampaignResponse } from '../../shared/models/campaign-api.model';
@@ -252,7 +253,7 @@ describe('Navbar', () => {
 
   describe('Sign In link', () => {
     it.each([true, false])('takes the place of the page in the history only if that page asks for it: %s', isAsking => {
-      TestBed.inject(SignInReturn).isAsking.set(isAsking);
+      TestBed.inject(SignInReturn).prompt.set(isAsking ? SIGN_IN.reference : null);
       component.isMobileMenuOpen.set(true);
       fixture.detectChanges();
       const navigate = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);

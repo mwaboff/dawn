@@ -1,6 +1,10 @@
 <div class="campaign-join">
   <div class="join-card">
-    @if (joining()) {
+    @if (asksFirst()) {
+      <h1 class="join-title">Ready to join?</h1>
+      <p class="join-message">Your group is waiting.</p>
+      <button type="button" class="join-btn" (click)="join()">Join Campaign</button>
+    } @else if (joining()) {
       <div class="join-loading">
         <div class="join-spinner"></div>
         <h1 class="join-title">Joining campaign...</h1>
@@ -19,11 +23,6 @@
           @case ('expired') {
             <h1 class="join-title join-title-error">Invite Expired</h1>
             <p class="join-message">This invite link has expired or has already been used.</p>
-          }
-          @case ('unauthorized') {
-            <h1 class="join-title join-title-error">Sign In Required</h1>
-            <p class="join-message">You need to sign in before joining a campaign.</p>
-            <a routerLink="/auth" class="join-btn">Sign In</a>
           }
           @case ('not-found') {
             <h1 class="join-title join-title-error">Invalid Invite</h1>

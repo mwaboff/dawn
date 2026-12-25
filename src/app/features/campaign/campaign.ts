@@ -4,6 +4,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { catchError, of } from 'rxjs';
 import { CampaignService } from '../../shared/services/campaign.service';
 import { AuthService } from '../../core/services/auth.service';
+import { SignInReturn } from '../../core/services/sign-in-return.service';
 import {
   CampaignResponse,
   UpdateCharacterTransformationRequest,
@@ -44,6 +45,7 @@ export class Campaign implements OnInit {
   private readonly router = inject(Router);
   private readonly campaignService = inject(CampaignService);
   private readonly authService = inject(AuthService);
+  private readonly signInReturn = inject(SignInReturn);
   private readonly transformationCardService = inject(TransformationCardService);
 
   readonly newEncounterPath = ENCOUNTER_NEW_PATH;
@@ -277,6 +279,8 @@ export class Campaign implements OnInit {
       .getCampaign(id, 'creator,gameMasters,players,playerCharacters,nonPlayerCharacters,pendingCharacterSheets,characterSummaries')
       .pipe(
         catchError((err: HttpErrorResponse) => {
+          // This error takes the place of the page anyway, whatever is open on it.
+          if (err.status === 401) this.signInReturn.onSessionEnded();
           this.errorStatus.set(err.status);
           this.loading.set(false);
           return of(null);

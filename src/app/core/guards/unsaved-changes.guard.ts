@@ -8,8 +8,8 @@ export interface HoldsChanges {
   canLeave(): boolean | Promise<boolean>;
 }
 
-/** While the user is signing out, `SignOut` asks instead, and no page is left before it is done. */
-export const unsavedChangesGuard: CanDeactivateFn<HoldsChanges> = page => {
+/** While the user is signing out, `SignOut` asks instead, and no page is left before it is done. There is no page where the visitor is asked to sign in. */
+export const unsavedChangesGuard: CanDeactivateFn<HoldsChanges | null> = page => {
   const signOut = inject(SignOut);
-  return signOut.isUnderway() ? signOut.isSignedOut() : page.canLeave();
+  return signOut.isUnderway() ? signOut.isSignedOut() : (page?.canLeave() ?? true);
 };

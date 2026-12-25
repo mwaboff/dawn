@@ -77,7 +77,7 @@ describe('adminGuard', () => {
     expect(navigateSpy).toHaveBeenCalledWith(['/403']);
   });
 
-  it('should redirect unauthenticated users to the 403 page', async () => {
+  it('should let a visitor through, who is asked to sign in in place of the page', async () => {
     const navigateSpy = vi.spyOn(router, 'navigate');
 
     const resultPromise = TestBed.runInInjectionContext(() => {
@@ -89,7 +89,7 @@ describe('adminGuard', () => {
       .flush({}, { status: 401, statusText: 'Unauthorized' });
 
     const result = await resultPromise;
-    expect(result).toBe(false);
-    expect(navigateSpy).toHaveBeenCalledWith(['/403']);
+    expect(result).toBe(true);
+    expect(navigateSpy).not.toHaveBeenCalled();
   });
 });

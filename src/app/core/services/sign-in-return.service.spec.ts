@@ -1,6 +1,8 @@
+import { provideHttpClient } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { SIGN_IN } from '../models/sign-in-copy.model';
 import { SignInReturn } from './sign-in-return.service';
 
 describe('SignInReturn', () => {
@@ -8,7 +10,7 @@ describe('SignInReturn', () => {
   let router: Router;
 
   beforeEach(() => {
-    TestBed.configureTestingModule({ providers: [provideRouter([{ path: '**', children: [] }])] });
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideRouter([{ path: '**', children: [] }])] });
     service = TestBed.inject(SignInReturn);
     router = TestBed.inject(Router);
   });
@@ -21,7 +23,7 @@ describe('SignInReturn', () => {
   });
 
   it('gives links the address on screen, also after it changed', async () => {
-    service.isAsking.set(true);
+    service.prompt.set(SIGN_IN.reference);
     await router.navigateByUrl('/reference?q=axe');
     expect(service.queryParams()).toEqual({ returnTo: '/reference?q=axe' });
     await router.navigateByUrl('/reference?q=bow');
