@@ -52,6 +52,7 @@
   margin-top: var(--space-7);
   font-size: var(--text-sm);
   color: var(--color-parchment-a55);
+  text-wrap: balance;
 }
 
 .hero__shot {

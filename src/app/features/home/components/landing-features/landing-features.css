@@ -9,7 +9,7 @@
   padding: 0;
   margin-top: var(--space-11);
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--space-11) 2.5rem;
 }
 
@@ -24,4 +24,8 @@
   line-height: 1.7;
   color: var(--color-parchment-a80);
   text-wrap: pretty;
+}
+
+@media (max-width: 768px) {
+  .features__grid { grid-template-columns: minmax(0, 1fr); }
 }
