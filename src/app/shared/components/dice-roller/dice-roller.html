@@ -24,10 +24,9 @@
       aria-modal="false"
       aria-label="Dice roller"
     >
-      <div class="ts-dowel ts-dowel--top" aria-hidden="true"></div>
-
       <div class="ts-scroll-body">
         <div class="ts-menu-header">
+          <button type="button" class="ts-reset-btn" (click)="resetCounts()">Reset dice</button>
           <button
             type="button"
             class="ts-close-btn"
@@ -38,10 +37,9 @@
 
         <div class="ts-tray" role="group" aria-label="Dice selection">
           @for (type of diceTypes; track type) {
+            @let count = getCount(type);
             <div class="ts-tray-cell" role="group" [attr.aria-label]="type + ' count'">
-              <div class="ts-die-icon" aria-hidden="true">
-                <app-die-shape class="ts-tray-die" [type]="type" />
-              </div>
+              <app-die-shape class="ts-tray-die" [class.ts-tray-die--picked]="count !== 0" [type]="type" />
               <div class="ts-counter">
                 <button
                   type="button"
@@ -51,10 +49,10 @@
                 >−</button>
                 <span
                   class="ts-counter-val"
-                  [class.ts-counter-val--negative]="getCount(type) < 0"
-                  [class.ts-counter-val--nonzero]="getCount(type) !== 0"
+                  [class.ts-counter-val--negative]="count < 0"
+                  [class.ts-counter-val--nonzero]="count !== 0"
                   aria-live="polite"
-                >{{ getCount(type) }}</span>
+                >{{ count }}</span>
                 <button
                   type="button"
                   class="ts-counter-btn"
@@ -73,38 +71,30 @@
             aria-label="Toggle duality dice"
             (click)="toggleDuality(!isDualityChecked())"
           >
-            <div class="ts-die-icon" aria-hidden="true">
-              <svg viewBox="-28 -28 56 56" width="52" height="52" aria-hidden="true"
-                   fill="none" stroke="#2b1a0c" stroke-width="1.25">
-                <g transform="translate(-3,3)">
-                  <polygon points="0,-22 12.9,-17.8 20.9,-6.8 20.9,6.8 12.9,17.8 0,22 -12.9,17.8 -20.9,6.8 -20.9,-6.8 -12.9,-17.8" fill="#e8d4a8"/>
-                </g>
-                <g transform="translate(3,-3)">
-                  <polygon points="0,-22 12.9,-17.8 20.9,-6.8 20.9,6.8 12.9,17.8 0,22 -12.9,17.8 -20.9,6.8 -20.9,-6.8 -12.9,-17.8" fill="rgba(212,160,86,0.35)" stroke="#b8903a"/>
-                </g>
-              </svg>
-            </div>
-            <span class="ts-duality-btn-label" [class.ts-duality-btn-label--active]="isDualityChecked()">Duality</span>
+            <span class="ts-duality-dice">
+              <app-die-shape class="ts-duality-die" type="d12" tone="fear" [value]="null" />
+              <app-die-shape class="ts-duality-die" type="d12" tone="hope" [value]="null" />
+            </span>
+            <span class="ts-duality-btn-label">Duality</span>
           </button>
         </div>
 
-        <div class="ts-tray-actions">
-          <button type="button" class="ts-reset-btn" (click)="resetCounts()">reset dice</button>
-        </div>
+        <button type="button" class="btn btn--primary ts-roll-btn" (click)="onRoll()" [disabled]="!canRoll()">Roll</button>
 
-        <output class="ts-result-panel" [attr.aria-live]="isRolling() ? 'off' : 'polite'" aria-atomic="true">
-          @if (recent()) {
-            <div class="ts-result-total">{{ isRolling() ? displayTotal() : recent()!.total }}</div>
-            <app-roll-details [result]="recent()!" [rolling]="isRolling()" />
-            @if (!isRolling() && recent()!.duality?.outcome) {
-              <div class="ts-result-outcome"
-                [class.ts-outcome--hope]="recent()!.duality!.outcome === 'hope'"
-                [class.ts-outcome--fear]="recent()!.duality!.outcome === 'fear'"
-                [class.ts-outcome--crit]="recent()!.duality!.outcome === 'crit'"
-              >
-                {{ outcomeLabel(recent()!) }}
+        <output #result class="ts-result-panel" [attr.aria-live]="isRolling() ? 'off' : 'polite'" aria-atomic="true">
+          @if (recent(); as roll) {
+            <div class="ts-result-total">{{ isRolling() ? displayTotal() : roll.total }}</div>
+            <app-roll-details [result]="roll" [rolling]="isRolling()" />
+            @if (isRolling()) {
+              <!-- Keeps the line of the outcome free, so that nothing moves when it comes. -->
+              @if (roll.duality && !roll.reaction) {
+                <div class="ts-result-outcome">&nbsp;</div>
+              }
+            } @else if (roll.duality?.outcome; as outcome) {
+              <div class="ts-result-outcome">
+                <span class="ts-outcome--{{ outcome }}">{{ outcomeLabel(roll) }}</span>
               </div>
-              @if (recent()!.duality!.outcome === 'crit') {
+              @if (outcome === 'crit') {
                 <span class="sr-only">Critical Success!</span>
               }
             }
@@ -113,63 +103,12 @@
           }
         </output>
 
-        <button type="button" class="ts-roll-btn" (click)="onRoll()" [disabled]="!canRoll()">ROLL</button>
-
-        <div class="ts-chronicle">
-          <div class="ts-chronicle-header">
-            <span class="ts-chronicle-title">CHRONICLE</span>
-            <button type="button" class="ts-clear-btn" (click)="service.clearHistory()">clear</button>
-          </div>
-          <ul class="ts-history-list" aria-label="Roll history">
-            @if (service.history().length === 0) {
-              <li class="ts-history-empty">no rolls recorded</li>
-            } @else {
-              @for (entry of service.history(); track entry.id; let i = $index) {
-                @let masked = i === 0 && isRolling();
-                <li class="ts-history-row">
-                  @if (entry.label) {
-                    <span class="ts-history-label">{{ entry.label }}</span>
-                  }
-                  <div class="ts-history-main">
-                    <span class="ts-history-dice">
-                      {{ historyDiceStr(entry) }}{{ entry.takeHighest ? ', highest' : entry.takeLowest ? ', lowest' : ' =' }} <strong>{{ masked ? displayTotal() : entry.total }}</strong>
-                    </span>
-                    <span class="ts-history-badges">
-                      @for (mod of entry.modifiers; track mod.label) {
-                        @if (mod.value !== 0) {
-                          <span class="ts-badge ts-badge--mod">{{ mod.label }} {{ formatModifier(mod.value) }}</span>
-                        }
-                      }
-                      @if (entry.advantage) {
-                        <span
-                          class="ts-badge ts-badge--adv"
-                          [class.ts-badge--disadv]="entry.advantage === 'disadvantage'"
-                          [attr.aria-label]="entry.advantage === 'advantage' ? 'Advantage' : 'Disadvantage'"
-                        >{{ entry.advantage === 'advantage' ? 'A' : 'D' }}</span>
-                      }
-                      @if (entry.damageType) {
-                        <span class="ts-badge ts-badge--note">{{ entry.damageType.toLowerCase() }} damage</span>
-                      }
-                      @if (entry.reaction) {
-                        <span class="ts-badge ts-badge--note">reaction</span>
-                      }
-                      @if (!masked && entry.duality?.outcome; as outcome) {
-                        <span class="ts-history-outcome"
-                          [class.ts-outcome--hope]="outcome === 'hope'"
-                          [class.ts-outcome--fear]="outcome === 'fear'"
-                          [class.ts-outcome--crit]="outcome === 'crit'"
-                        >{{ outcome === 'crit' ? 'CRIT!' : outcome === 'hope' ? 'Hope' : 'Fear' }}</span>
-                      }
-                    </span>
-                  </div>
-                </li>
-              }
-            }
-          </ul>
-        </div>
+        <app-roll-history
+          [rolls]="service.history()"
+          [spinningTotal]="isRolling() ? displayTotal() : null"
+          (cleared)="service.clearHistory()"
+        />
       </div>
-
-      <div class="ts-dowel ts-dowel--bottom" aria-hidden="true"></div>
     </section>
   }
 </div>

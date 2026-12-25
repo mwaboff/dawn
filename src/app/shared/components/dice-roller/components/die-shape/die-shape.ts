@@ -1,6 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import { DiceType } from '../../../../models/dice-roller.model';
 
+export type DieTone = 'hope' | 'fear';
+
 interface Silhouette {
   path: string;
   textY: number;
@@ -29,18 +31,25 @@ const SILHOUETTES: Readonly<Record<DiceType, Silhouette>> = {
  * A die drawn as its silhouette, with its size ("d8") on its face, or the number it rolled.
  *
  * Decorative: callers say what the die means in text. They also size it, by giving
- * `<app-die-shape>` a width in their own stylesheet.
+ * `<app-die-shape>` a width in their own stylesheet, and can set `--die-face`, `--die-edge` and
+ * `--die-ink` there.
  */
 @Component({
   selector: 'app-die-shape',
   templateUrl: './die-shape.html',
   styleUrl: './die-shape.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: {
+    '[class.is-hope]': "tone() === 'hope'",
+    '[class.is-fear]': "tone() === 'fear'",
+  },
 })
 export class DieShape {
   readonly type = input.required<DiceType>();
   /** The rolled number. Null leaves the face blank, for a die still rolling. */
   readonly value = input<number | null>();
+  /** Colours it as one of the Duality Dice. */
+  readonly tone = input<DieTone>();
 
   protected readonly silhouette = computed(() => SILHOUETTES[this.type()]);
 }

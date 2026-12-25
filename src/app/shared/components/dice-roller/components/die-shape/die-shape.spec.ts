@@ -43,6 +43,18 @@ describe('DieShape', () => {
     expect(new Set(paths).size).toBe(DICE_TYPES.length);
   });
 
+  it.each([['hope', true, false], ['fear', false, true], [undefined, false, false]] as const)(
+    'is coloured as a Duality Die only when asked (%s)',
+    (tone, isHope, isFear) => {
+      fixture.componentRef.setInput('type', 'd12');
+      fixture.componentRef.setInput('tone', tone);
+      fixture.detectChanges();
+
+      const { classList } = fixture.nativeElement;
+      expect([classList.contains('is-hope'), classList.contains('is-fear')]).toEqual([isHope, isFear]);
+    },
+  );
+
   it('is hidden from screen readers', () => {
     fixture.componentRef.setInput('type', 'd8');
     fixture.detectChanges();

@@ -56,7 +56,6 @@ export function rollRequest(
     return {
       dice: [meaning.dice],
       includeDuality: false,
-      showDice: true,
       autoRoll: true,
       label: `${source.name} Roll`,
     };
@@ -114,7 +113,6 @@ function diceRollRequest(
       ...(isDamageRoll(step) ? sheet.damageBonuses : []),
     ],
     takeHighest: step.aggregation === 'MAX',
-    showDice: true,
     // An either/or type is the player's to name, so the tray names neither.
     damageType: damageType === 'PHYSICAL_AND_MAGIC' ? undefined : damageType,
     autoRoll: true,

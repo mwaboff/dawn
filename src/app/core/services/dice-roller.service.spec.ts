@@ -311,17 +311,16 @@ describe('DiceRollerService', () => {
       expect(service.roll({ dice: [], includeDuality: false, takeHighest: true }).total).toBe(0);
     });
 
-    it('damageType and showDice leave the total alone', () => {
+    it('damageType leaves the total alone', () => {
       rollsLandOn(3, 5);
 
       const result = service.roll({
         dice: [{ type: 'd8', count: 2 }],
         includeDuality: false,
         damageType: 'MAGIC',
-        showDice: true,
       });
 
-      expect(result).toMatchObject({ total: 8, damageType: 'MAGIC', showDice: true });
+      expect(result).toMatchObject({ total: 8, damageType: 'MAGIC' });
     });
 
     it.each([[10, 3], [3, 10]])('a reaction rolling %i and %i has no Hope or Fear result', (hope, fear) => {

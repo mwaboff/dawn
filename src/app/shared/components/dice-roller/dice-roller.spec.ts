@@ -235,51 +235,6 @@ describe('DiceRoller', () => {
     expect(spy.mock.calls[0][0].includeDuality).toBe(false);
   });
 
-  it('history renders entries from service.history()', () => {
-    service.history.set([
-      makeResult({ id: 'r1', total: 7, diceResults: [{ type: 'd6', value: 7 }] }),
-      makeResult({ id: 'r2', total: 4, diceResults: [{ type: 'd4', value: 4 }] }),
-    ]);
-    service.isOpen.set(true);
-    fixture.detectChanges();
-
-    const rows = fixture.nativeElement.querySelectorAll('.ts-history-row');
-    expect(rows.length).toBe(2);
-  });
-
-  it('shows hope label when duality outcome is hope', () => {
-    service.history.set([
-      makeResult({ id: 'h1', total: 15, duality: { hope: 9, fear: 5, outcome: 'hope' } }),
-    ]);
-    service.isOpen.set(true);
-    fixture.detectChanges();
-
-    const outcome = fixture.nativeElement.querySelector('.ts-history-outcome');
-    expect(outcome?.textContent?.trim()).toBe('Hope');
-  });
-
-  it('shows fear label when duality outcome is fear', () => {
-    service.history.set([
-      makeResult({ id: 'f1', total: 10, duality: { hope: 3, fear: 9, outcome: 'fear' } }),
-    ]);
-    service.isOpen.set(true);
-    fixture.detectChanges();
-
-    const outcome = fixture.nativeElement.querySelector('.ts-history-outcome');
-    expect(outcome?.textContent?.trim()).toBe('Fear');
-  });
-
-  it('shows crit label when duality outcome is crit', () => {
-    service.history.set([
-      makeResult({ id: 'c1', total: 24, duality: { hope: 12, fear: 12, outcome: 'crit' } }),
-    ]);
-    service.isOpen.set(true);
-    fixture.detectChanges();
-
-    const outcome = fixture.nativeElement.querySelector('.ts-history-outcome');
-    expect(outcome?.textContent?.trim()).toBe('CRIT!');
-  });
-
   it('shows "with Hope" microcopy in last roll panel on hope outcome', () => {
     service.history.set([
       makeResult({ id: 'hope-1', total: 15, duality: { hope: 9, fear: 5, outcome: 'hope' } }),
@@ -319,19 +274,36 @@ describe('DiceRoller', () => {
     fixture.detectChanges();
 
     const spy = vi.spyOn(service, 'clearHistory');
-    const clearBtn: HTMLButtonElement = fixture.nativeElement.querySelector('.ts-clear-btn');
+    const clearBtn: HTMLButtonElement = fixture.nativeElement.querySelector('app-roll-history button');
     clearBtn.click();
 
     expect(spy).toHaveBeenCalledOnce();
   });
 
-  it('shows empty state text when no history', () => {
-    service.history.set([]);
+  it('fills in the dice that are picked', () => {
     service.isOpen.set(true);
     fixture.detectChanges();
+    fixture.nativeElement.querySelector('[aria-label="Decrease d8"]').click();
+    fixture.detectChanges();
 
-    const empty = fixture.nativeElement.querySelector('.ts-history-empty');
-    expect(empty?.textContent).toContain('no rolls recorded');
+    const picked = Array.from<HTMLElement>(fixture.nativeElement.querySelectorAll('.ts-tray-die--picked'));
+    expect(picked.map(die => die.textContent?.trim())).toEqual(['d8']);
+  });
+
+  it('brings a new result into view, but not a change of the dice', () => {
+    const scrollIntoView = vi.fn();
+    Object.assign(Element.prototype, { scrollIntoView });
+    service.isOpen.set(true);
+    fixture.detectChanges();
+    fixture.nativeElement.querySelector('[aria-label="Increase d6"]').click();
+    fixture.detectChanges();
+    expect(scrollIntoView).not.toHaveBeenCalled();
+
+    fixture.nativeElement.querySelector('.ts-roll-btn').click();
+    fixture.detectChanges();
+
+    expect(scrollIntoView.mock.contexts).toEqual([fixture.nativeElement.querySelector('.ts-result-panel')]);
+    Reflect.deleteProperty(Element.prototype, 'scrollIntoView');
   });
 
   it('close button inside menu calls service.close()', () => {
@@ -461,6 +433,24 @@ describe('DiceRoller', () => {
       vi.advanceTimersByTime(250);
 
       expect(fixture.componentInstance.isRolling()).toBe(false);
+    });
+
+    it('keeps the outcome to itself until the dice have landed', () => {
+      vi.useFakeTimers();
+      service.externalTrigger({ dice: [], includeDuality: true, autoRoll: true });
+      fixture.detectChanges();
+      const outcome = () => fixture.nativeElement.querySelector('.ts-result-outcome')?.textContent.trim();
+      const chronicled = () => fixture.nativeElement.querySelectorAll('app-roll-history .outcome').length;
+
+      // The line is there from the start, so that nothing moves when the words come.
+      expect(outcome()).toBe('');
+      expect(chronicled()).toBe(0);
+
+      vi.advanceTimersByTime(250);
+      fixture.detectChanges();
+
+      expect(outcome()).not.toBe('');
+      expect(chronicled()).toBe(1);
     });
 
     it('displayTotal stays within min-max range during rolling with positive dice', () => {
@@ -724,39 +714,6 @@ describe('DiceRoller', () => {
       expect(text('app-roll-details')).toContain('highest of 1d20');
     });
 
-    it('records the highest die in the history without an equals sign', () => {
-      service.history.set([
-        makeResult({
-          total: 17,
-          takeHighest: true,
-          diceResults: [{ type: 'd20', value: 4 }, { type: 'd20', value: 17 }],
-        }),
-      ]);
-      service.isOpen.set(true);
-      fixture.detectChanges();
-
-      expect(text('.ts-history-dice')).toBe('d20:4, d20:17, highest 17');
-    });
-
-    it('records the lowest die the same way', () => {
-      service.history.set([
-        makeResult({ total: 4, takeLowest: true, diceResults: [{ type: 'd20', value: 4 }, { type: 'd20', value: 17 }] }),
-      ]);
-      service.isOpen.set(true);
-      fixture.detectChanges();
-
-      expect(text('.ts-history-dice')).toBe('d20:4, d20:17, lowest 4');
-    });
-
-    it('records the damage type and reaction as badges', () => {
-      service.history.set([makeResult({ total: 9, damageType: 'PHYSICAL', reaction: true })]);
-      service.isOpen.set(true);
-      fixture.detectChanges();
-
-      const badges = Array.from<HTMLElement>(fixture.nativeElement.querySelectorAll('.ts-badge--note'));
-      expect(badges.map(badge => badge.textContent)).toEqual(['physical damage', 'reaction']);
-    });
-
     it('shows no Hope or Fear result for a reaction', () => {
       service.history.set([
         makeResult({ total: 14, reaction: true, duality: { hope: 9, fear: 5, outcome: null } }),
@@ -765,7 +722,6 @@ describe('DiceRoller', () => {
       fixture.detectChanges();
 
       expect(text('.ts-result-outcome')).toBeUndefined();
-      expect(text('.ts-history-outcome')).toBeUndefined();
     });
 
     it('still shows a critical success on a reaction', () => {
@@ -843,80 +799,6 @@ describe('DiceRoller', () => {
       expect(request.modifiers).toEqual([]);
       expect(request.advantage).toBeUndefined();
       expect(request.label).toBeUndefined();
-    });
-  });
-
-  describe('history rendering: label, modifier badges, advantage badge', () => {
-    it('renders the roll label when present', () => {
-      service.history.set([makeResult({ id: 'r1', total: 9, label: 'Agility Roll' })]);
-      service.isOpen.set(true);
-      fixture.detectChanges();
-
-      const label = fixture.nativeElement.querySelector('.ts-history-label');
-      expect(label?.textContent?.trim()).toBe('Agility Roll');
-    });
-
-    it('does not render a label element when absent', () => {
-      service.history.set([makeResult({ id: 'r1', total: 9 })]);
-      service.isOpen.set(true);
-      fixture.detectChanges();
-
-      expect(fixture.nativeElement.querySelector('.ts-history-label')).toBeNull();
-    });
-
-    it('renders a badge for each non-zero modifier', () => {
-      service.history.set([
-        makeResult({
-          id: 'r1',
-          total: 9,
-          modifiers: [{ label: 'Agility', value: 2 }, { label: 'Bonus', value: -1 }],
-        }),
-      ]);
-      service.isOpen.set(true);
-      fixture.detectChanges();
-
-      const badges: NodeListOf<HTMLElement> = fixture.nativeElement.querySelectorAll('.ts-badge--mod');
-      expect(badges.length).toBe(2);
-      expect(badges[0].textContent?.trim()).toBe('Agility +2');
-      expect(badges[1].textContent?.trim()).toBe('Bonus -1');
-    });
-
-    it('suppresses a zero-value modifier badge', () => {
-      service.history.set([
-        makeResult({ id: 'r1', total: 9, modifiers: [{ label: 'Agility', value: 0 }] }),
-      ]);
-      service.isOpen.set(true);
-      fixture.detectChanges();
-
-      expect(fixture.nativeElement.querySelector('.ts-badge--mod')).toBeNull();
-    });
-
-    it('renders an advantage badge with an accessible name of "Advantage"', () => {
-      service.history.set([makeResult({ id: 'r1', total: 9, advantage: 'advantage' })]);
-      service.isOpen.set(true);
-      fixture.detectChanges();
-
-      const badge: HTMLElement = fixture.nativeElement.querySelector('.ts-badge--adv');
-      expect(badge.textContent?.trim()).toBe('A');
-      expect(badge.getAttribute('aria-label')).toBe('Advantage');
-    });
-
-    it('renders a disadvantage badge with an accessible name of "Disadvantage"', () => {
-      service.history.set([makeResult({ id: 'r1', total: 9, advantage: 'disadvantage' })]);
-      service.isOpen.set(true);
-      fixture.detectChanges();
-
-      const badge: HTMLElement = fixture.nativeElement.querySelector('.ts-badge--adv');
-      expect(badge.textContent?.trim()).toBe('D');
-      expect(badge.getAttribute('aria-label')).toBe('Disadvantage');
-    });
-
-    it('does not render an advantage badge when advantage is null', () => {
-      service.history.set([makeResult({ id: 'r1', total: 9, advantage: null })]);
-      service.isOpen.set(true);
-      fixture.detectChanges();
-
-      expect(fixture.nativeElement.querySelector('.ts-badge--adv')).toBeNull();
     });
   });
 

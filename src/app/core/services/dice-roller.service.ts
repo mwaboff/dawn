@@ -70,7 +70,6 @@ export class DiceRollerService {
       label: request.label,
       takeHighest: request.takeHighest,
       takeLowest: request.takeLowest,
-      showDice: request.showDice,
       damageType: request.damageType,
       reaction: request.reaction,
     };

@@ -1,0 +1,49 @@
+<div class="header">
+  <span class="panel__title title">Chronicle</span>
+  <button type="button" class="clear" (click)="cleared.emit()">Clear</button>
+</div>
+<ul class="list" aria-label="Roll history">
+  @for (roll of rolls(); track roll.id) {
+    @let spinning = $first ? spinningTotal() : null;
+    <li class="roll">
+      @if (roll.label) {
+        <div class="roll__label">{{ roll.label }}</div>
+      }
+      <div class="roll__main">
+        <span class="roll__dice">
+          {{ diceText(roll) }}@if (roll.duality; as duality) {
+            <span class="mark mark--hope"></span><span class="sr-only">Hope </span>{{ duality.hope }} /
+            <span class="mark mark--fear"></span><span class="sr-only">Fear </span>{{ duality.fear }}
+          }{{ roll.takeHighest ? ', highest' : roll.takeLowest ? ', lowest' : ' =' }}
+          <strong>{{ spinning ?? roll.total }}</strong>
+        </span>
+        <span class="roll__facts">
+          @for (mod of roll.modifiers; track $index) {
+            @if (mod.value !== 0) {
+              <span class="fact">{{ mod.label }} {{ formatModifier(mod.value) }}</span>
+            }
+          }
+          @if (roll.advantage; as advantage) {
+            <span
+              class="advantage"
+              [class.advantage--dis]="advantage === 'disadvantage'"
+              role="img"
+              [attr.aria-label]="advantage === 'advantage' ? 'Advantage' : 'Disadvantage'"
+            >{{ advantage === 'advantage' ? 'A' : 'D' }}</span>
+          }
+          @if (roll.damageType; as damageType) {
+            <span class="fact">{{ damageType.toLowerCase() }} damage</span>
+          }
+          @if (roll.reaction) {
+            <span class="fact">reaction</span>
+          }
+          @if (spinning === null && roll.duality?.outcome; as outcome) {
+            <span class="outcome outcome--{{ outcome }}">{{ outcomes[outcome] }}</span>
+          }
+        </span>
+      </div>
+    </li>
+  } @empty {
+    <li class="empty">No rolls recorded</li>
+  }
+</ul>
