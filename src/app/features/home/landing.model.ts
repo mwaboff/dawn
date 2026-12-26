@@ -100,7 +100,7 @@ export const LANDING_CHAPTERS: LandingChapter[] = [
 
 export const LANDING_FEATURES: LandingFeature[] = [
   {
-    title: 'The Codex',
+    title: 'Reference',
     description: 'Search classes, domain cards, adversaries and gear.',
   },
   {

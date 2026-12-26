@@ -788,12 +788,12 @@ describe('Profile', () => {
   });
 
   describe('no user + no ID', () => {
-    it('should redirect to auth if no user', () => {
+    it('should say that something went wrong when the server could not tell who is signed in', () => {
       setup(null, null);
-      const navigateSpy = vi.spyOn(router, 'navigate');
       fixture.detectChanges();
 
-      expect(navigateSpy).toHaveBeenCalledWith(['/auth']);
+      expect(component.profileError()).toBe('unknown');
+      expect(component.profileLoading()).toBe(false);
     });
   });
 });

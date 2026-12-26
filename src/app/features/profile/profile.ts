@@ -151,12 +151,7 @@ export class Profile implements OnInit {
     if (idParam) {
       const id = Number(idParam);
       if (isNaN(id)) {
-        this.profileError.set('not-found');
-        this.profileLoading.set(false);
-        this.charactersLoading.set(false);
-        this.campaignsLoading.set(false);
-        this.encountersLoading.set(false);
-        this.itemsLoading.set(false);
+        this.showError('not-found');
         return;
       }
 
@@ -175,7 +170,8 @@ export class Profile implements OnInit {
     } else {
       const currentUser = this.authService.user();
       if (!currentUser) {
-        this.router.navigate(['/auth']);
+        // The server could not say who is signed in. A visitor without a user never gets here.
+        this.showError('unknown');
         return;
       }
       this.profileUser.set(currentUser);
@@ -294,6 +290,15 @@ export class Profile implements OnInit {
       case 'loot':
         return this.lootService.deleteLoot(id);
     }
+  }
+
+  private showError(error: 'not-found' | 'unknown'): void {
+    this.profileError.set(error);
+    this.profileLoading.set(false);
+    this.charactersLoading.set(false);
+    this.campaignsLoading.set(false);
+    this.encountersLoading.set(false);
+    this.itemsLoading.set(false);
   }
 
   private loadProfileUser(id: number): void {

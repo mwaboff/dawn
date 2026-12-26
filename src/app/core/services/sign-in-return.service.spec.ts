@@ -1,6 +1,9 @@
+import { provideHttpClient } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { signIn } from '../models/sign-in-copy.model';
+import { AuthService } from './auth.service';
 import { SignInReturn } from './sign-in-return.service';
 
 describe('SignInReturn', () => {
@@ -8,7 +11,7 @@ describe('SignInReturn', () => {
   let router: Router;
 
   beforeEach(() => {
-    TestBed.configureTestingModule({ providers: [provideRouter([{ path: '**', children: [] }])] });
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideRouter([{ path: '**', children: [], data: signIn('reference') }])] });
     service = TestBed.inject(SignInReturn);
     router = TestBed.inject(Router);
   });
@@ -21,10 +24,12 @@ describe('SignInReturn', () => {
   });
 
   it('gives links the address on screen, also after it changed', async () => {
-    service.isAsking.set(true);
+    TestBed.inject(AuthService).clearUser();
     await router.navigateByUrl('/reference?q=axe');
+    service.askFor(router.routerState.snapshot);
     expect(service.queryParams()).toEqual({ returnTo: '/reference?q=axe' });
     await router.navigateByUrl('/reference?q=bow');
+    service.askFor(router.routerState.snapshot);
     expect(service.queryParams()).toEqual({ returnTo: '/reference?q=bow' });
   });
 

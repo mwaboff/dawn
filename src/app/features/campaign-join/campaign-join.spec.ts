@@ -1,8 +1,10 @@
-import { describe, it, expect, afterEach } from 'vitest';
+import { Location } from '@angular/common';
+import { describe, it, expect, afterEach, vi } from 'vitest';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, ActivatedRoute, convertToParamMap } from '@angular/router';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting, HttpTestingController } from '@angular/common/http/testing';
+import { SignInReturn } from '../../core/services/sign-in-return.service';
 import { CampaignJoin } from './campaign-join';
 
 describe('CampaignJoin', () => {
@@ -10,7 +12,7 @@ describe('CampaignJoin', () => {
   let fixture: ComponentFixture<CampaignJoin>;
   let httpMock: HttpTestingController;
 
-  function setup(token = 'test-token'): void {
+  function setup(token = 'test-token', state: object = {}): void {
     TestBed.configureTestingModule({
       imports: [CampaignJoin],
       providers: [
@@ -28,6 +30,7 @@ describe('CampaignJoin', () => {
       ],
     });
 
+    TestBed.inject(Location).replaceState('/campaigns/join/' + token, '', state);
     fixture = TestBed.createComponent(CampaignJoin);
     component = fixture.componentInstance;
     httpMock = TestBed.inject(HttpTestingController);
@@ -98,17 +101,36 @@ describe('CampaignJoin', () => {
     expect(component.error()).toBe('expired');
   });
 
-  it('should show unauthorized error for 401 responses', () => {
+  it('joins once, also when the page is loaded again or Back leads to it', () => {
+    const joined = { campaignId: 1, campaignName: 'Dragon Slayers', message: '' };
     setup();
+    fixture.detectChanges();
+    httpMock.expectOne(r => r.url.includes('/dh/campaigns/join/test-token')).flush(joined);
+
+    const again = TestBed.createComponent(CampaignJoin);
+    again.detectChanges();
+    httpMock.expectNone(() => true);
+    expect((again.nativeElement as HTMLElement).textContent).toContain('You have joined Dragon Slayers');
+  });
+
+  it('does not tell another user that they have joined', () => {
+    setup('test-token', { joined: { userId: 7, campaign: { campaignId: 1, campaignName: 'Dragon Slayers', message: '' } } });
+    fixture.detectChanges();
+    expect((fixture.nativeElement as HTMLElement).textContent).not.toContain('Dragon Slayers');
+    httpMock.expectOne(r => r.url.includes('/dh/campaigns/join/test-token')).flush({});
+  });
+
+  it('hands a visitor without a session over to the sign-in prompt', () => {
+    setup();
+    const onSessionEnded = vi.spyOn(TestBed.inject(SignInReturn), 'onSessionEnded');
     fixture.detectChanges();
 
     const req = httpMock.expectOne(r => r.url.includes('/dh/campaigns/join/test-token'));
     req.flush({ message: 'Unauthorized' }, { status: 401, statusText: 'Unauthorized' });
     fixture.detectChanges();
 
-    const compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.textContent).toContain('Sign In Required');
-    expect(component.error()).toBe('unauthorized');
+    expect(onSessionEnded).toHaveBeenCalled();
+    expect(component.error()).toBeNull();
   });
 
   it('should show invalid error for 404 responses', () => {

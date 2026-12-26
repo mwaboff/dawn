@@ -1,14 +1,13 @@
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting, HttpTestingController } from '@angular/common/http/testing';
-import { provideRouter, Router } from '@angular/router';
+import { provideRouter } from '@angular/router';
 import { ActivatedRouteSnapshot, RouterStateSnapshot } from '@angular/router';
 import { Observable, firstValueFrom } from 'rxjs';
 import { adminGuard } from './admin.guard';
 
 describe('adminGuard', () => {
   let httpMock: HttpTestingController;
-  let router: Router;
   const mockRoute = {} as ActivatedRouteSnapshot;
   const mockState = {} as RouterStateSnapshot;
 
@@ -22,7 +21,6 @@ describe('adminGuard', () => {
     });
 
     httpMock = TestBed.inject(HttpTestingController);
-    router = TestBed.inject(Router);
   });
 
   afterEach(() => {
@@ -60,8 +58,6 @@ describe('adminGuard', () => {
   });
 
   it('should redirect non-admin users to the 403 page', async () => {
-    const navigateSpy = vi.spyOn(router, 'navigate');
-
     const resultPromise = TestBed.runInInjectionContext(() => {
       const result = adminGuard(mockRoute, mockState);
       return firstValueFrom(result as Observable<boolean>);
@@ -73,13 +69,10 @@ describe('adminGuard', () => {
     });
 
     const result = await resultPromise;
-    expect(result).toBe(false);
-    expect(navigateSpy).toHaveBeenCalledWith(['/403']);
+    expect(String(result)).toBe('/403');
   });
 
-  it('should redirect unauthenticated users to the 403 page', async () => {
-    const navigateSpy = vi.spyOn(router, 'navigate');
-
+  it('should let a visitor through, who is asked to sign in in place of the page', async () => {
     const resultPromise = TestBed.runInInjectionContext(() => {
       const result = adminGuard(mockRoute, mockState);
       return firstValueFrom(result as Observable<boolean>);
@@ -89,7 +82,6 @@ describe('adminGuard', () => {
       .flush({}, { status: 401, statusText: 'Unauthorized' });
 
     const result = await resultPromise;
-    expect(result).toBe(false);
-    expect(navigateSpy).toHaveBeenCalledWith(['/403']);
+    expect(result).toBe(true);
   });
 });

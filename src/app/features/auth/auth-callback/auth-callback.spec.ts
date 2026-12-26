@@ -1,3 +1,4 @@
+import { provideHttpClient } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { SignInReturn } from '../../../core/services/sign-in-return.service';
@@ -7,7 +8,7 @@ describe('AuthCallback', () => {
   it('should create', () => {
     TestBed.configureTestingModule({
       imports: [AuthCallback],
-      providers: [provideRouter([])]
+      providers: [provideHttpClient(), provideRouter([])]
     });
 
     const fixture = TestBed.createComponent(AuthCallback);
@@ -17,7 +18,7 @@ describe('AuthCallback', () => {
   it('should display completing message', () => {
     TestBed.configureTestingModule({
       imports: [AuthCallback],
-      providers: [provideRouter([])]
+      providers: [provideHttpClient(), provideRouter([])]
     });
 
     const fixture = TestBed.createComponent(AuthCallback);
@@ -33,7 +34,7 @@ describe('AuthCallback', () => {
 
     async function open(search: string) {
       history.replaceState(null, '', '/auth/callback' + search);
-      TestBed.configureTestingModule({ imports: [AuthCallback], providers: [provideRouter([])] });
+      TestBed.configureTestingModule({ imports: [AuthCallback], providers: [provideHttpClient(), provideRouter([])] });
       const router = TestBed.inject(Router);
       const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
       const navigateByUrl = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);

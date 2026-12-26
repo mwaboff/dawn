@@ -16,19 +16,12 @@
   gap: .1rem 1.25rem;
 }
 
-.page__eyebrow {
-  margin: 0;
-  font-size: var(--text-sm);
-  color: var(--color-accent-bright);
-}
-
 .page__title {
+  flex: 1;
   margin: 0;
   font-size: 1.5rem;
   color: var(--color-parchment);
 }
-
-.page__head > div { flex: 1; }
 
 .page__dice,
 .page__print { flex: none; }

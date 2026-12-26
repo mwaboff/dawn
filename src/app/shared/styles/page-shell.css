@@ -162,6 +162,9 @@ html:has(.card-edit-toolbar) {
 }
 body:has(.page-fill) app-footer { display: none; }
 
+/* The sign-in prompt sits in the middle of what the menu and the footer leave free, so both stay in view. */
+.page-content:has(app-sign-in-prompt) { display: grid; }
+
 /* A page that takes the whole window on a phone, without the menu, such as the GM screen. Only the bar goes:
    what else the menu shows, the question and the line about signing out, stays. */
 body:has(.page-bare) app-navbar { --nav-height: 0px; }

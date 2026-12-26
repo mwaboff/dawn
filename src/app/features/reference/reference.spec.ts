@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
+import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideRouter, ActivatedRoute, Router } from '@angular/router';
 import { of, throwError, Subject } from 'rxjs';
@@ -85,6 +85,10 @@ describe('Reference', () => {
 
   it('should create', () => {
     expect(component).toBeTruthy();
+  });
+
+  it('is headed like its link in the menu', () => {
+    expect((fixture.nativeElement as HTMLElement).querySelector('h1')?.textContent).toBe('Reference');
   });
 
   it('defaults filters to { isOfficial: true } so Official content is the initial filter', () => {
@@ -1021,83 +1025,5 @@ describe('Reference — refine sheet integration', () => {
     btn?.click();
     fixture.detectChanges();
     expect(component.refineSheetOpen()).toBe(true);
-  });
-});
-
-describe('Reference — signed out', () => {
-  type Spies = ReturnType<typeof buildTestBed>;
-  const unauthorized = () => throwError(() => new HttpErrorResponse({ status: 401 }));
-
-  function open(queryParams: Record<string, string>, prepare?: (spies: Spies) => void) {
-    const spies = buildTestBed(queryParams);
-    const authService = TestBed.inject(AuthService);
-    prepare?.(spies);
-    const fixture = TestBed.createComponent(Reference);
-    const element = fixture.nativeElement as HTMLElement;
-    const showsPrompt = () => element.querySelector('app-sign-in-prompt') !== null;
-    return { ...spies, authService, fixture, element, showsPrompt };
-  }
-
-  function expectNoRequests({ searchSpy, browseSpy, domainSpy, expansionSpy, classSpy }: Spies): void {
-    for (const spy of [searchSpy.search, browseSpy.browse, domainSpy.getDomainsPaginated, expansionSpy.getExpansions, classSpy.getClassOptions]) {
-      expect(spy).not.toHaveBeenCalled();
-    }
-  }
-
-  afterEach(() => vi.useRealTimers());
-
-  it.each<Record<string, string>>([{}, { type: 'WEAPON' }, { q: 'sword', filters: '{"tier":2}' }])(
-    'shows only the prompt, and asks the server nothing, for %j',
-    params => {
-      vi.useFakeTimers();
-      const page = open(params, () => TestBed.inject(AuthService).clearUser());
-      page.fixture.detectChanges();
-      vi.advanceTimersByTime(500);
-
-      expect(page.showsPrompt()).toBe(true);
-      expect(page.element.querySelector('app-codex-search-bar')).toBeNull();
-      expect(page.element.querySelector('[role="alert"]')).toBeNull();
-      expectNoRequests(page);
-    },
-  );
-
-  it('shows the prompt when the session has ended while browsing', async () => {
-    const page = open({ type: 'WEAPON' }, ({ browseSpy }) => browseSpy.browse.mockImplementation(unauthorized));
-    document.body.append(page.element);
-    page.fixture.detectChanges();
-    await page.fixture.whenStable();
-
-    expect(page.showsPrompt()).toBe(true);
-    expect(page.fixture.componentInstance.error()).toBe(false);
-    expect(page.fixture.componentInstance.loading()).toBe(false);
-    expect(document.activeElement).toBe(page.element.querySelector('h1'));
-    page.element.remove();
-  });
-
-  it('shows the prompt when the session has ended while searching', () => {
-    vi.useFakeTimers();
-    const page = open({ q: 'sword' }, ({ searchSpy }) => searchSpy.search.mockImplementation(unauthorized));
-    page.fixture.detectChanges();
-    vi.advanceTimersByTime(250);
-    page.fixture.detectChanges();
-    expect(page.showsPrompt()).toBe(true);
-  });
-
-  it.each([500, 0, 403])('keeps the error for status %i', status => {
-    const page = open({ type: 'WEAPON' }, ({ browseSpy }) =>
-      browseSpy.browse.mockReturnValue(throwError(() => new HttpErrorResponse({ status }))));
-    page.fixture.detectChanges();
-    expect(page.showsPrompt()).toBe(false);
-    expect(page.element.querySelector('.codex-error-surface')).toBeTruthy();
-  });
-
-  it('drops a search that was still waiting when the session ended', () => {
-    vi.useFakeTimers();
-    const page = open({ q: 'sword' });
-    page.fixture.detectChanges();
-    page.authService.clearUser();
-    page.fixture.detectChanges();
-    vi.advanceTimersByTime(500);
-    expect(page.searchSpy.search).not.toHaveBeenCalled();
   });
 });

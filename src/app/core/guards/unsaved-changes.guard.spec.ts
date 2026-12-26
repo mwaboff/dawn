@@ -26,6 +26,12 @@ describe('unsavedChangesGuard', () => {
     expect(leave(false)).toBe(true);
   });
 
+  it('has nobody to ask where the visitor is asked to sign in instead of seeing the page', () => {
+    const route = {} as ActivatedRouteSnapshot;
+    const state = {} as RouterStateSnapshot;
+    expect(TestBed.runInInjectionContext(() => unsavedChangesGuard(null, route, state, state))).toBe(true);
+  });
+
   it('waits for an answer that takes time', async () => {
     await expect(leave(Promise.resolve(false))).resolves.toBe(false);
   });

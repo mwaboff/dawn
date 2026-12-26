@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { ActivatedRouteSnapshot } from '@angular/router';
+import { ActivatedRouteSnapshot, RouterStateSnapshot, UrlTree } from '@angular/router';
 import { provideRouter } from '@angular/router';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting, HttpTestingController } from '@angular/common/http/testing';
@@ -64,6 +64,14 @@ describe('authSessionGuard', () => {
     const result = await resultPromise;
     expect(result).not.toBe(true);
     expect(result.toString()).toContain('choose-username');
+  });
+
+  it('should bring the user back after choosing a username', async () => {
+    const route = { routeConfig: { path: 'reference' } } as unknown as ActivatedRouteSnapshot;
+    const state = { url: '/reference?q=axe' } as RouterStateSnapshot;
+    const result = firstValueFrom(TestBed.runInInjectionContext(() => authSessionGuard(route, state)) as Observable<UrlTree>);
+    httpMock.expectOne('http://localhost:8080/api/auth/me').flush({ ...mockUser, usernameChosen: false });
+    expect((await result).queryParams).toEqual({ returnTo: '/reference?q=axe' });
   });
 
   it('should not redirect when already on choose-username page', async () => {

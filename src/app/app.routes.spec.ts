@@ -70,6 +70,11 @@ describe('App Routes', () => {
     expect(runRoute?.canDeactivate).toEqual([unsavedChangesGuard]);
   });
 
+  it.each([['reference', 'Reference'], ['gm-screen', 'GM Screen']])('should give /%s the title its link in the menu has', (path, title) => {
+    const guardedRoute = routes.find(r => r.path === '' && r.canActivateChild);
+    expect(guardedRoute?.children?.find(r => r.path === path)?.title).toBe(title);
+  });
+
   it('should have preferences route as child', () => {
     const guardedRoute = routes.find(r => r.path === '' && r.canActivateChild);
     const preferencesRoute = guardedRoute?.children?.find(r => r.path === 'preferences');

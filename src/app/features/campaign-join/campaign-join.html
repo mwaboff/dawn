@@ -20,11 +20,6 @@
             <h1 class="join-title join-title-error">Invite Expired</h1>
             <p class="join-message">This invite link has expired or has already been used.</p>
           }
-          @case ('unauthorized') {
-            <h1 class="join-title join-title-error">Sign In Required</h1>
-            <p class="join-message">You need to sign in before joining a campaign.</p>
-            <a routerLink="/auth" class="join-btn">Sign In</a>
-          }
           @case ('not-found') {
             <h1 class="join-title join-title-error">Invalid Invite</h1>
             <p class="join-message">This invite link is not valid. Please check the link and try again.</p>
