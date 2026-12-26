@@ -1,20 +1,17 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import { DiceRollerService } from './dice-roller.service';
-import { DICE_ROLLER_THEMES } from '../../shared/models/dice-roller.model';
 
 describe('DiceRollerService', () => {
   let service: DiceRollerService;
 
   beforeEach(() => {
-    localStorage.clear();
     TestBed.configureTestingModule({});
     service = TestBed.inject(DiceRollerService);
   });
 
   afterEach(() => {
     vi.restoreAllMocks();
-    localStorage.clear();
   });
 
   describe('roll()', () => {
@@ -314,17 +311,16 @@ describe('DiceRollerService', () => {
       expect(service.roll({ dice: [], includeDuality: false, takeHighest: true }).total).toBe(0);
     });
 
-    it('damageType and showDice leave the total alone', () => {
+    it('damageType leaves the total alone', () => {
       rollsLandOn(3, 5);
 
       const result = service.roll({
         dice: [{ type: 'd8', count: 2 }],
         includeDuality: false,
         damageType: 'MAGIC',
-        showDice: true,
       });
 
-      expect(result).toMatchObject({ total: 8, damageType: 'MAGIC', showDice: true });
+      expect(result).toMatchObject({ total: 8, damageType: 'MAGIC' });
     });
 
     it.each([[10, 3], [3, 10]])('a reaction rolling %i and %i has no Hope or Fear result', (hope, fear) => {
@@ -442,60 +438,6 @@ describe('DiceRollerService', () => {
 
     it('consumePendingRequest returns null when no pending request', () => {
       expect(service.consumePendingRequest()).toBeNull();
-    });
-  });
-
-  describe('theme', () => {
-    it('defaults to tavern-scroll when no localStorage value', () => {
-      expect(service.theme()).toBe('tavern-scroll');
-    });
-
-    it('setTheme updates the theme signal', () => {
-      service.setTheme('tavern-scroll');
-
-      expect(service.theme()).toBe('tavern-scroll');
-    });
-
-    it('setTheme persists to localStorage', () => {
-      service.setTheme('tavern-scroll');
-
-      expect(localStorage.getItem('oh-sheet:dice-roller-theme')).toBe('tavern-scroll');
-    });
-
-    it('loads saved theme from localStorage on construction', () => {
-      localStorage.setItem('oh-sheet:dice-roller-theme', 'tavern-scroll');
-
-      TestBed.resetTestingModule();
-      TestBed.configureTestingModule({});
-      const freshService = TestBed.inject(DiceRollerService);
-
-      expect(freshService.theme()).toBe('tavern-scroll');
-    });
-
-    it('falls back to tavern-scroll if the browser blocks storage', () => {
-      vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
-        throw new DOMException('Access is denied', 'SecurityError');
-      });
-      TestBed.resetTestingModule();
-
-      expect(TestBed.inject(DiceRollerService).theme()).toBe('tavern-scroll');
-    });
-
-    it('falls back to tavern-scroll for an unknown localStorage value', () => {
-      localStorage.setItem('oh-sheet:dice-roller-theme', 'not-a-real-theme');
-
-      TestBed.resetTestingModule();
-      TestBed.configureTestingModule({});
-      const freshService = TestBed.inject(DiceRollerService);
-
-      expect(freshService.theme()).toBe('tavern-scroll');
-    });
-
-    it('all theme values in DICE_ROLLER_THEMES are valid', () => {
-      for (const theme of DICE_ROLLER_THEMES) {
-        service.setTheme(theme);
-        expect(service.theme()).toBe(theme);
-      }
     });
   });
 });

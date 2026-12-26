@@ -1,9 +1,21 @@
 :host { display: block; }
 
+/* The light die and the dark one, so that they are told apart by more than their colour. */
+:host(.is-hope) {
+  --die-face: var(--color-hope);
+  --die-edge: var(--color-hope);
+  --die-ink: var(--color-bg-dark);
+}
+
+:host(.is-fear) {
+  --die-face: color-mix(in srgb, var(--color-fear) 30%, var(--color-bg-dark));
+  --die-edge: var(--color-fear-text);
+}
+
 svg { display: block; width: 100%; }
 
-path { fill: var(--die-face, #f7eccd); stroke: #2b1a0c; stroke-width: 1.25; }
+path { fill: var(--die-face, transparent); stroke: var(--die-edge, var(--color-accent-a75)); stroke-width: 1.25; }
 
-text { fill: var(--die-ink, #2b1a0c); font-family: Cinzel, serif; text-anchor: middle; }
+text { fill: var(--die-ink, var(--color-parchment)); font-family: var(--font-display); text-anchor: middle; }
 
-.value { font-family: Lora, Georgia, serif; font-size: 19px; font-weight: 700; }
+.value { font-family: var(--font-body); font-size: 19px; font-weight: 700; }

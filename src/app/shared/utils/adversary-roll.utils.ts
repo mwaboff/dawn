@@ -18,7 +18,6 @@ export function attackRoll(name: string, modifier: number, advantage?: Advantage
     modifiers: modifier === 0 ? [] : [{ label: 'Attack', value: modifier }],
     takeHighest: advantage === 'advantage' || undefined,
     takeLowest: advantage === 'disadvantage' || undefined,
-    showDice: true,
   };
 }
 
@@ -41,7 +40,6 @@ export function damageRolls(name: string, damage: string | undefined, isCritical
       includeDuality: false,
       label: `${name}: ${isCritical ? 'critical ' : ''}damage`,
       modifiers,
-      showDice: true,
     };
     return [{ notation, request, isHalved }];
   });

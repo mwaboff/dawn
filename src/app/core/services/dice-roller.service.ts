@@ -1,8 +1,6 @@
 import { Injectable, signal, inject, PLATFORM_ID } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
 import {
-  DiceRollerTheme,
-  DICE_ROLLER_THEMES,
   DICE_SIDES,
   DieResult,
   DualityResult,
@@ -14,23 +12,14 @@ import { countedDie } from '../../shared/utils/dice-roll.utils';
 @Injectable({ providedIn: 'root' })
 export class DiceRollerService {
   private readonly platformId = inject(PLATFORM_ID);
-  private readonly storageKey = 'oh-sheet:dice-roller-theme';
 
   readonly history = signal<RollResult[]>([]);
   readonly isOpen = signal(false);
-  readonly theme = signal<DiceRollerTheme>(this.loadTheme());
   readonly pendingRequest = signal<RollRequest | null>(null);
 
   open(): void { this.isOpen.set(true); }
   close(): void { this.isOpen.set(false); }
   toggle(): void { this.isOpen.update(v => !v); }
-
-  setTheme(theme: DiceRollerTheme): void {
-    this.theme.set(theme);
-    if (isPlatformBrowser(this.platformId)) {
-      localStorage.setItem(this.storageKey, theme);
-    }
-  }
 
   roll(request: RollRequest): RollResult {
     const diceResults: DieResult[] = [];
@@ -81,7 +70,6 @@ export class DiceRollerService {
       label: request.label,
       takeHighest: request.takeHighest,
       takeLowest: request.takeLowest,
-      showDice: request.showDice,
       damageType: request.damageType,
       reaction: request.reaction,
     };
@@ -129,22 +117,5 @@ export class DiceRollerService {
       return (buf[0] % sides) + 1;
     }
     return Math.floor(Math.random() * sides) + 1;
-  }
-
-  private loadTheme(): DiceRollerTheme {
-    if (!isPlatformBrowser(this.platformId)) return 'tavern-scroll';
-    const raw = this.savedTheme();
-    return (DICE_ROLLER_THEMES as readonly string[]).includes(raw as string)
-      ? (raw as DiceRollerTheme)
-      : 'tavern-scroll';
-  }
-
-  /** A browser that blocks storage throws here, which must not blank every page that has dice. */
-  private savedTheme(): string | null {
-    try {
-      return localStorage.getItem(this.storageKey);
-    } catch {
-      return null;
-    }
   }
 }

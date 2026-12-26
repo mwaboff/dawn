@@ -185,7 +185,6 @@ describe('rollRequest', () => {
       includeDuality: false,
       modifiers: [{ label: 'Lantern Wall', value: 3 }],
       takeHighest: false,
-      showDice: true,
       damageType: 'MAGIC',
       autoRoll: true,
       label: 'Lantern Wall Damage',

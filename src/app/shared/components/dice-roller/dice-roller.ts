@@ -3,6 +3,7 @@ import {
   ChangeDetectionStrategy,
   ElementRef,
   PLATFORM_ID,
+  afterRenderEffect,
   inject,
   signal,
   computed,
@@ -25,10 +26,11 @@ import {
 import { rollRange } from '../../utils/dice-roll.utils';
 import { DieShape } from './components/die-shape/die-shape';
 import { RollDetails } from './components/roll-details/roll-details';
+import { RollHistory } from './components/roll-history/roll-history';
 
 @Component({
   selector: 'app-dice-roller',
-  imports: [DieShape, RollDetails],
+  imports: [DieShape, RollDetails, RollHistory],
   templateUrl: './dice-roller.html',
   styleUrl: './dice-roller.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -42,6 +44,7 @@ export class DiceRoller implements OnDestroy {
   readonly opener = input<HTMLElement>();
 
   private readonly fabRef = viewChild<ElementRef<HTMLButtonElement>>('fab');
+  private readonly resultRef = viewChild<ElementRef<HTMLElement>>('result');
 
   readonly diceTypes: readonly DiceType[] = DICE_TYPES;
 
@@ -80,6 +83,13 @@ export class DiceRoller implements OnDestroy {
     const escapeStack = inject(EscapeStack);
     effect(onCleanup => {
       if (this.service.isOpen()) onCleanup(escapeStack.add(() => this.onEscape()));
+    });
+
+    // In a short window a new result would otherwise land below the edge of the tray. Once more when the
+    // dice have landed, because the outcome of a reaction only takes its line then.
+    afterRenderEffect(() => {
+      this.isRolling();
+      if (this.recent()) this.resultRef()?.nativeElement.scrollIntoView?.({ block: 'nearest' });
     });
 
     // pendingRequest is read/write coupled: applyPendingRequest doesn't touch it, but
@@ -206,20 +216,5 @@ export class DiceRoller implements OnDestroy {
     if (result.duality.outcome === 'crit') return 'Critical Success!';
     if (result.duality.outcome === 'hope') return 'with Hope';
     return 'with Fear';
-  }
-
-  formatModifier(value: number): string {
-    return value >= 0 ? `+${value}` : `${value}`;
-  }
-
-  historyDiceStr(result: RollResult): string {
-    const parts: string[] = [];
-    if (result.diceResults.length > 0) {
-      parts.push(result.diceResults.map(d => `${d.type}:${d.value}`).join(', '));
-    }
-    if (result.duality) {
-      parts.push(`\u2726${result.duality.hope}/\u2726${result.duality.fear}`);
-    }
-    return parts.join(' + ');
   }
 }

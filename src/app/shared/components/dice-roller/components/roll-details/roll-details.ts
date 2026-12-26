@@ -1,11 +1,12 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import { DICE_TYPES, RollResult } from '../../../../models/dice-roller.model';
 import { countedDie } from '../../../../utils/dice-roll.utils';
+import { signed } from '../../../../utils/signed.utils';
 import { DieShape } from '../die-shape/die-shape';
 
 /**
- * What a roll asked to have explained under its headline number: which die counts, the damage
- * type, that it is a reaction roll, and the dice themselves. Shows nothing for a plain roll.
+ * What stands under the headline number of a roll: which die counts, the damage type, that it is a
+ * reaction roll, and always the dice themselves.
  */
 @Component({
   selector: 'app-roll-details',
@@ -19,10 +20,20 @@ export class RollDetails {
   /** Keeps the dice faces blank, so nothing moves when the numbers land. */
   readonly rolling = input(false);
 
+  protected readonly signed = signed;
+
   /** The one die that counts. */
   protected readonly counted = computed(() => countedDie(this.result().diceResults, this.result()));
 
-  protected readonly showsDice = computed(() => this.result().showDice || this.counted());
+  protected readonly dualityDice = computed(() => {
+    const duality = this.result().duality;
+    return duality
+      ? [
+          { tone: 'hope' as const, label: 'Hope', value: duality.hope },
+          { tone: 'fear' as const, label: 'Fear', value: duality.fear },
+        ]
+      : [];
+  });
 
   private readonly pools = computed(() =>
     DICE_TYPES.map(type => ({
@@ -36,8 +47,11 @@ export class RollDetails {
     this.pools().map(pool => `${pool.values.length}${pool.type}`).join(' + ')
   );
 
-  /** Every die in words, such as "d6: 4, 2; d8: 7". */
+  /** Every die in words, such as "Hope: 9; Fear: 4; d6: 2". */
   protected readonly spokenDice = computed(() =>
-    this.pools().map(pool => `${pool.type}: ${pool.values.join(', ')}`).join('; ')
+    [
+      ...this.dualityDice().map(({ label, value }) => `${label}: ${value}`),
+      ...this.pools().map(pool => `${pool.type}: ${pool.values.join(', ')}`),
+    ].join('; ')
   );
 }

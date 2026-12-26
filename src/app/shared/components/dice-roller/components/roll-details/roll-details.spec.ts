@@ -33,35 +33,43 @@ describe('RollDetails', () => {
   const note = () => element.querySelector('.note')?.textContent?.trim();
   const faces = () => Array.from(element.querySelectorAll('.die'), die => die.textContent?.trim());
 
-  it('shows nothing for a plain roll', () => {
-    show({ diceResults: FIVE_D20, total: 42 });
-
-    expect(element.childElementCount).toBe(0);
-  });
-
-  it('shows every die when asked', () => {
-    show({ showDice: true, diceResults: [{ type: 'd6', value: 3 }, { type: 'd8', value: 7 }] });
+  it('shows every die', () => {
+    show({ diceResults: [{ type: 'd6', value: 3 }, { type: 'd8', value: 7 }] });
 
     expect(faces()).toEqual(['3', '7']);
   });
 
   it('reads the dice out by size', () => {
     show({
-      showDice: true,
       diceResults: [{ type: 'd6', value: 4 }, { type: 'd6', value: 2 }, { type: 'd8', value: 7 }],
     });
 
     expect(element.querySelector('.sr-only')?.textContent).toBe('d6: 4, 2; d8: 7');
   });
 
-  it.each([[3, '+3'], [-2, '-2']])('shows a modifier of %i next to the dice', (modifierTotal, text) => {
-    show({ showDice: true, diceResults: [{ type: 'd6', value: 4 }], modifierTotal });
+  it('shows the Hope and the Fear die by name, before the others', () => {
+    show({ duality: { hope: 9, fear: 4, outcome: 'hope' }, diceResults: [{ type: 'd6', value: 2 }], total: 15 });
+
+    expect(faces()).toEqual(['9', '4', '2']);
+    expect(Array.from(element.querySelectorAll('.named'), named => named.textContent?.trim())).toEqual(['9Hope', '4Fear']);
+    expect(element.querySelector('.is-hope text')?.textContent).toBe('9');
+    expect(element.querySelector('.is-fear text')?.textContent).toBe('4');
+  });
+
+  it('reads the Hope and the Fear die out by name', () => {
+    show({ duality: { hope: 9, fear: 4, outcome: 'hope' }, diceResults: [{ type: 'd6', value: 2 }], total: 15 });
+
+    expect(element.querySelector('.sr-only')?.textContent).toBe('Hope: 9; Fear: 4; d6: 2');
+  });
+
+  it.each([[3, '+3'], [-2, '−2']])('shows a modifier of %i next to the dice', (modifierTotal, text) => {
+    show({ diceResults: [{ type: 'd6', value: 4 }], modifierTotal });
 
     expect(element.querySelector('.modifier')?.textContent).toBe(text);
   });
 
   it('shows no modifier when there is none', () => {
-    show({ showDice: true, diceResults: [{ type: 'd6', value: 4 }] });
+    show({ diceResults: [{ type: 'd6', value: 4 }] });
 
     expect(element.querySelector('.modifier')).toBeNull();
   });
@@ -88,15 +96,15 @@ describe('RollDetails', () => {
   });
 
   it('marks no die when the dice are added up', () => {
-    show({ showDice: true, diceResults: FIVE_D20, total: 42 });
+    show({ diceResults: FIVE_D20, total: 42 });
 
     expect(element.querySelector('.die--counted')).toBeNull();
   });
 
   it('keeps the dice blank and unmarked while they roll', () => {
-    show({ takeHighest: true, diceResults: FIVE_D20, total: 18 }, true);
+    show({ takeHighest: true, diceResults: FIVE_D20, duality: { hope: 9, fear: 4, outcome: 'hope' }, total: 18 }, true);
 
-    expect(faces()).toEqual(['', '', '', '', '']);
+    expect(faces()).toEqual(['', '', '', '', '', '', '']);
     expect(element.querySelector('.die--counted')).toBeNull();
     expect(element.querySelector('.sr-only')).toBeNull();
   });

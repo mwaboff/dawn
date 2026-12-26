@@ -1,26 +1,31 @@
-.note {
-  margin-top: 2px;
-  color: var(--i2);
-  font-family: var(--fb);
-  font-style: italic;
-  font-size: var(--text-base);
-}
+.note { color: var(--color-parchment-a70); font-size: var(--text-sm); }
 
 .dice {
+  --die-size: 38px;
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
+  align-items: flex-start;
   justify-content: center;
-  gap: 6px;
-  margin-top: 8px;
+  gap: 6px 8px;
+  margin-top: 6px;
 }
 
-.die { width: 36px; }
+.die { width: var(--die-size); }
 
-.modifier { color: var(--ink); font-family: var(--fb); font-weight: 700; }
+.named__label { display: block; margin-top: 2px; font-size: var(--text-xs); line-height: 1.2; }
+.named--hope { color: var(--color-hope); }
+.named--fear { color: var(--color-fear-text); }
+
+.modifier { font-size: var(--text-base); font-weight: 700; line-height: var(--die-size); }
 
 .die--counted {
-  --die-face: var(--ink);
-  --die-ink: var(--crit-color);
-  transform: scale(1.2);
+  --die-face: var(--color-accent);
+  --die-edge: var(--color-accent);
+  --die-ink: var(--color-bg-dark);
+  margin-inline: 3px;
+  transform: scale(1.15);
 }
+
+/* As long as the numbers spin in `DiceRoller`. */
+.dice--rolling .die { animation: tumble .25s ease-out; }
+@keyframes tumble { from { transform: rotate(-120deg) scale(.8); } }

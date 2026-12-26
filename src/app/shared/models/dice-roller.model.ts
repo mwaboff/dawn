@@ -27,8 +27,6 @@ export interface RollReadingOptions {
   takeHighest?: boolean;
   /** The same with the lowest die. */
   takeLowest?: boolean;
-  /** Show every die in `dice` under the total, and any modifier. */
-  showDice?: boolean;
   /** Names the damage next to the total. An either/or weapon's type is chosen before rolling. */
   damageType?: Exclude<DamageType, 'PHYSICAL_AND_MAGIC'>;
   /** Marks a reaction roll. Its duality dice give no Hope or Fear, but can still be a critical. */
@@ -70,6 +68,3 @@ export interface RollResult extends RollReadingOptions {
   total: number;
   label?: string;
 }
-
-export const DICE_ROLLER_THEMES = ['tavern-scroll'] as const;
-export type DiceRollerTheme = 'tavern-scroll';

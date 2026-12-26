@@ -27,6 +27,7 @@
 
 .action-chip__die {
   --die-face: var(--color-accent-text);
+  --die-edge: var(--color-text-dark);
   flex-shrink: 0;
   width: 1.05rem;
 }
