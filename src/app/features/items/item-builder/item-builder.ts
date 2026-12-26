@@ -9,19 +9,10 @@ import { CampaignService } from '../../../shared/services/campaign.service';
 import { ItemForm } from '../components/item-form/item-form';
 import { ITEM_KIND_LABELS, ItemFormValue } from '../models/item-form-value.model';
 import { ItemKind, isItemKind, itemEditPath } from '../../../shared/utils/item-routes.utils';
+import { safeReturnPath } from '../../../shared/utils/return-path.utils';
 import { ItemSubmit } from '../item-submit';
 import { readSaveErrorMessage, shareableCampaignOptions } from '../utils/item-form-host.utils';
 import { formValueToRequest, responseToFormValue, savedResponseToFormValue } from './item-builder.mapper';
-
-/**
- * Narrows a `returnTo` to a same-origin path before anything navigates to it. The value comes off
- * the query string, so it is whatever was in the address bar: a protocol-relative `//evil.test` or
- * an absolute URL would otherwise send the user off the site from a link that looks like ours.
- */
-function readReturnTo(raw: string | null): string | null {
-  if (raw === null || !raw.startsWith('/') || raw.startsWith('//')) return null;
-  return raw;
-}
 
 /**
  * Routed create/edit shell for homebrew gear. Owns the route, the fetch, the save, and the
@@ -92,7 +83,7 @@ export class ItemBuilder implements OnInit {
 
   ngOnInit(): void {
     this.loadCampaigns();
-    this.returnTo.set(readReturnTo(this.route.snapshot.queryParamMap.get('returnTo')));
+    this.returnTo.set(safeReturnPath(this.route.snapshot.queryParamMap.get('returnTo')));
 
     const params = this.route.snapshot.paramMap;
     const idParam = params.get('id');
