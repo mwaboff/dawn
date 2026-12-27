@@ -1,4 +1,5 @@
 :host {
+  position: relative;
   --journal-pad: 16px;
   --journal-title-size: 2rem;
   --journal-line: color-mix(in srgb, var(--color-accent) 18%, transparent);
@@ -12,6 +13,8 @@
   line-height: 1.5;
   color: var(--color-parchment);
 }
+
+.as-player { flex: 1; height: auto; }
 
 .journal { flex: 1; display: grid; grid-template: minmax(0, 1fr) / 236px minmax(0, 1fr); gap: 0 12px; min-height: 0; }
 

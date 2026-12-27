@@ -222,6 +222,7 @@ describe('Journal search', () => {
   });
 
   it('leads back from a hit to the hits, with the words still there', async () => {
+    index = gmIndex();
     await render(PHONE, asGm);
     journal.searchAsGm.mockReturnValue(of([{ ...innHit, audience: { kind: 'ALL' } }]));
     await type('barrel');

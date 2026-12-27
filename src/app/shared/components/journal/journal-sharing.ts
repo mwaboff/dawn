@@ -1,0 +1,445 @@
+import { HttpErrorResponse } from '@angular/common/http';
+import { Signal, computed, effect, inject, linkedSignal, signal, untracked } from '@angular/core';
+import { EMPTY, Observable, concat, defer, finalize, tap } from 'rxjs';
+
+import { AuthService } from '../../../core/services/auth.service';
+import { GmJournalIndex, GmJournalPage, JournalAudience, JournalAudienceChange, JournalAudienceState } from '../../models/journal-api.model';
+import { JournalService } from '../../services/journal.service';
+import { SaveQueue } from '../../utils/save-queue';
+import { GM_ONLY, compareReaders, isFor, isSameAudience, onlyFor } from './audience/audience-changes';
+import { SharingContext, describeSharing, nameOnPage, readersOf, statesOn, withAudiences, withChange } from './audience/describe-sharing';
+import { Unsure } from './audience/part-readers';
+import { JournalLive } from './journal-live.service';
+import { JournalPlace } from './journal-place';
+import { JournalStore } from './journal-store.service';
+import { isReadersChanged } from './readers-changed';
+
+/** A line about who sees what now. */
+export interface SharingMessage {
+  readonly text: string;
+  /** What links give away. An open window says that itself. */
+  readonly warnings?: readonly string[];
+  readonly undo?: Sharing;
+  /** Goes only when more is known: something is on its way, or it is not known whether it arrived. */
+  readonly stays?: 'waiting' | 'notKnown';
+}
+
+/** Something that was shared or hidden: the things it was about, and all that the server changed for it. */
+interface Sharing {
+  /** With the audiences of any time: those that count are in the changes. */
+  readonly page: GmJournalPage;
+  readonly ids: readonly string[];
+  readonly changes: readonly JournalAudienceChange[];
+}
+
+export interface ChosenAudience {
+  readonly id: string;
+  readonly audience: JournalAudience;
+  /** Who couldn't read it when they were ticked. Only they get its page too. */
+  readonly givenTo: readonly number[];
+}
+
+/** What a save did to who sees what. */
+export interface SavedAudiences {
+  /** The parts whose audience the GM chose in the editor, as they were sent. */
+  readonly chosen: readonly ChosenAudience[];
+  readonly changes: readonly JournalAudienceChange[];
+  /** An earlier save had no answer, so the changes may not be all there is. */
+  readonly isRepeat: boolean;
+}
+
+/** One thing the GM did, from the tap until all of it is answered. Only it takes itself out of the list. */
+class Underway {
+  readonly changes: JournalAudienceChange[] = [];
+  /** For boxes that are ticked one after the other: who they add up to. Only this is sent next. */
+  readonly ticks = signal<JournalAudience | null>(null);
+
+  /** @param ids what gets another audience. Null if it can be anything on the page */
+  constructor(readonly pageId: string, readonly ids: readonly string[] | null, readonly moment: object) {}
+
+  /** Who sees a page depends on all that is on it, and who sees a part on its page. */
+  touches(pageId: string, id: string): boolean {
+    return this.pageId === pageId && (id === pageId || !this.ids || this.ids.includes(id) || this.ids.includes(pageId));
+  }
+}
+
+/** A change without a good answer. The server may have made it. */
+interface Doubt {
+  readonly pageId: string;
+  readonly name: string;
+  /** What there is to say, or to do, once the server has sent the page. */
+  readonly settle: (now: GmJournalPage) => SharingMessage | null;
+}
+
+/**
+ * Gives pages and parts to players and takes them back, for one Journal view. Nothing on screen changes before
+ * the server has answered: until then `unsure` says that who sees something is being saved, and after a failure
+ * that it is not known, until the page has been loaded again. Make it in a field of the view.
+ */
+export class JournalSharing {
+  private readonly store = inject(JournalStore);
+  private readonly journal = inject(JournalService);
+  private readonly live = inject(JournalLive);
+  private readonly authService = inject(AuthService);
+  private readonly userId = this.authService.user()?.id;
+  /** All changes of this Journal, in the order they were made. */
+  readonly saves = new SaveQueue(() => EMPTY, () => this.authService.user()?.id === this.userId);
+
+  private readonly underway = signal<readonly Underway[]>([]);
+  private readonly doubts = signal<readonly Doubt[]>([]);
+  private readonly checking = new Set<string>();
+  /** The pages of which the last answer about who sees them may not be true any more. */
+  readonly unsurePages = computed<ReadonlyMap<string, Unsure>>(() => new Map([
+    ...this.doubts().map(({ pageId }) => [pageId, 'notKnown'] as const),
+    ...this.underway().map(({ pageId }) => [pageId, 'saving'] as const),
+  ]));
+  /** Goes as soon as the GM goes elsewhere, and with it "Undo": who knows what they write or open there. */
+  readonly message = linkedSignal<unknown, SharingMessage | null>({ source: () => this.place.at(), computation: () => null });
+  /** Another one after each step to another place or into the editor. What began before can't be undone from there. */
+  private readonly moment = linkedSignal<unknown, object>({ source: () => this.place.at(), computation: () => ({}) });
+  /** The window that shows the message itself, because it lies in front of the view. */
+  readonly hasWindow = signal(false);
+  private readonly context = computed<SharingContext>(() => ({ players: this.index()?.players ?? [], pages: this.index()?.pages ?? [] }));
+
+  constructor(private readonly campaignId: Signal<number>, private readonly index: Signal<GmJournalIndex | null>, private readonly place: JournalPlace) {
+    effect(() => {
+      // Each answer is a new object: the server can be reached again.
+      if (this.live.status()) untracked(() => this.check());
+    });
+  }
+
+  /** Why the last answer about who sees the page, or something on it, is not to be trusted now. */
+  unsure(pageId: string, id = pageId): Unsure | null {
+    if (this.underway().some(change => change.touches(pageId, id))) return 'saving';
+    return this.isInDoubt(pageId) ? 'notKnown' : null;
+  }
+
+  /** Whether a choice can be made: nothing about the page is on its way or in doubt. */
+  isFree(pageId: string): boolean {
+    return !this.unsurePages().has(pageId);
+  }
+
+  /** Who the boxes ticked last add up to, while that is on its way. */
+  ticks(id: string): JournalAudience | null {
+    return this.ticking(id)?.ticks() ?? null;
+  }
+
+  /** Whether a box can be ticked: as with `isFree`, or right after another box of the same thing. */
+  canTick(pageId: string, id: string): boolean {
+    if (this.isFree(pageId)) return true;
+    const ticking = this.ticking(id);
+    return !this.isInDoubt(pageId) && ticking !== undefined && this.underway().every(change => change === ticking || change.pageId !== pageId);
+  }
+
+  /** @param opensPage whoever a part is for gets its page too, with nothing else on it */
+  choose(page: GmJournalPage, id: string, audience: JournalAudience, opensPage = false): void {
+    if (this.isFree(page.id)) this.send(this.begin(page.id, [id]), page, id, audience, opensPage);
+  }
+
+  /**
+   * For a box beside a player. While another one is on its way it only counts as a wish: the last wish goes out
+   * with the answer, so that nobody gets something who was ticked and taken off again meanwhile.
+   *
+   * @param audience all who are ticked now
+   */
+  tick(page: GmJournalPage, id: string, audience: JournalAudience): void {
+    if (!this.canTick(page.id, id)) return;
+    const ticking = this.ticking(id);
+    if (ticking) {
+      ticking.ticks.set(audience);
+      return;
+    }
+    const change = this.begin(page.id, [id]);
+    change.ticks.set(audience);
+    this.sendTicks(change, page, id);
+  }
+
+  /** Runs a save from the editor that also says who sees parts of the page. Without an answer they are in doubt. */
+  whileSaving<T>(pageId: string, save$: Observable<T>): Observable<T> {
+    return defer(() => {
+      const change = this.begin(pageId, null);
+      return save$.pipe(
+        tap({ error: (error: unknown) => {
+          if (!isRefused(error)) this.doubt({ pageId, name: 'this page', settle: () => null });
+        } }),
+        finalize(() => this.end(change)),
+      );
+    });
+  }
+
+  /**
+   * Says who got something to see with a save. A save never opens the page, so players who were given a part and
+   * don't have its page get that now. Whoever could read the part before and has lost the page since does not.
+   *
+   * @param isDone the GM has left the editor with it, so that "Undo" can't take away what they write next
+   */
+  afterSave(page: GmJournalPage, { chosen, changes, isRepeat }: SavedAudiences, isDone: boolean): void {
+    // The page as the server has it now, so nothing from before is in doubt any more.
+    this.doubts.update(doubts => doubts.filter(({ pageId }) => pageId !== page.id));
+    const ids = chosen.map(({ id }) => id);
+    const moment = isDone ? this.moment() : {};
+    const lacksPage = (userId: number) => !isFor(page.audience, userId);
+    const closed = chosen.filter(({ givenTo }) => givenTo.some(lacksPage));
+    if (closed.length === 0) {
+      if (ids.length > 0) this.onChanged({ page, ids, changes }, moment, { isRepeat, isSave: true });
+      return;
+    }
+    const closedIds = closed.map(({ id }) => id);
+    const change = this.begin(page.id, closedIds);
+    const opening = closed.flatMap(({ id, audience, givenTo }) => {
+      const open = (to: JournalAudience, openPage: boolean) => defer(() => this.setAudience(change, page, id, to, openPage));
+      const named = audience.kind === 'SOME' ? audience.userIds : [];
+      const withPage = named.filter(userId => !lacksPage(userId) || givenTo.includes(userId));
+      // The page opens for all who are named with it, so the others are named afterwards.
+      return withPage.length === named.length ? [open(audience, true)] : [open(onlyFor(withPage), true), open(audience, false)];
+    });
+    this.inTurn(change, opening, {
+      done: opened => this.onChanged({ page, ids, changes: [...changes, ...opened] }, moment, { isRepeat, isSave: true }),
+      failed: error => this.onFailed(error, {
+        page, ids: closedIds,
+        failedText: `The page is saved, but not who sees ${closed.length > 1 ? 'its parts' : nameOnPage(page, closedIds[0])}.`,
+        hasArrived: now => closed.every(({ id, audience, givenTo }) => (
+          isSameAudience(audienceOf(now, id), audience) && givenTo.every(userId => isFor(now.audience, userId)))),
+      }),
+    });
+  }
+
+  undo(): void {
+    const undo = this.message()?.undo;
+    if (!undo || !this.isFree(undo.page.id)) return;
+    const { page, ids, changes } = undo;
+    this.message.set({ text: 'Undoing', stays: 'waiting' });
+    const change = this.begin(page.id, null);
+    this.inTurn(change, [...changes].reverse().map(done => this.journal.undoAudience(this.campaignId(), done)), {
+      done: undone => this.onChanged({ page, ids, changes: undone }, change.moment, { isUndo: true }),
+      failed: (error, undone) => {
+        if (error instanceof HttpErrorResponse && error.status === 409) {
+          undone.forEach(done => this.store.showAudiences(done));
+          this.store.reload();
+          const what = undone.length > 0 ? 'Only a part of this was undone' : 'Not undone';
+          this.message.set({ text: `${what}: this page was changed in the meantime.` });
+          return;
+        }
+        const wanted = withAudiences(page, [...changes].reverse().flatMap(({ before }) => before));
+        this.onFailed(error, {
+          page, ids, failedText: 'Not undone.', hasArrived: now => changes.flatMap(({ before }) => before).every(({ id }) => (
+            isSameAudience(audienceOf(now, id), audienceOf(wanted, id)))),
+        });
+      },
+    });
+  }
+
+  /** The GM is about to write: "Undo" could show players a part that gets a secret now. */
+  forgetUndo(): void {
+    this.moment.set({});
+    if (!this.message()?.stays) this.message.set(null);
+  }
+
+  /** The server has said that a page has other readers than the screen shows. */
+  lookAgain(pageId: string): void {
+    this.doubt({ pageId, name: 'this page', settle: () => null });
+  }
+
+  /** Asks the server who sees the pages that are in doubt. */
+  check(): void {
+    new Set(this.doubts().map(({ pageId }) => pageId)).forEach(pageId => {
+      if (this.checking.has(pageId)) return;
+      this.checking.add(pageId);
+      this.saves.add(this.journal.getGmPage(this.campaignId(), pageId)).subscribe({
+        next: now => {
+          this.checking.delete(pageId);
+          this.onChecked(now);
+        },
+        error: (error: unknown) => {
+          this.checking.delete(pageId);
+          if (!(error instanceof HttpErrorResponse) || error.status !== 404) {
+            this.message.set({ text: `No answer. It isn’t known who sees ${this.nameInDoubt(pageId)} now.`, stays: 'notKnown' });
+            this.live.checkSoon();
+            return;
+          }
+          // The page is gone, and the view says so once the lists are here.
+          this.doubts.update(doubts => doubts.filter(doubt => doubt.pageId !== pageId));
+          this.message.set(null);
+          this.store.reload();
+        },
+      });
+    });
+  }
+
+  private isInDoubt(pageId: string): boolean {
+    return this.doubts().some(doubt => doubt.pageId === pageId);
+  }
+
+  private ticking(id: string): Underway | undefined {
+    return this.underway().find(change => change.ticks() !== null && change.ids?.includes(id));
+  }
+
+  private begin(pageId: string, ids: readonly string[] | null): Underway {
+    if (!this.message()?.stays) this.message.set(null);
+    const change = new Underway(pageId, ids, this.moment());
+    this.underway.update(changes => [...changes, change]);
+    return change;
+  }
+
+  private end(change: Underway): void {
+    this.underway.update(changes => changes.filter(other => other !== change));
+  }
+
+  /** Sends who is ticked now. The page opens with it if that gives a part to somebody, by the last answer. */
+  private sendTicks(change: Underway, page: GmJournalPage, id: string): void {
+    const audience = change.ticks() ?? GM_ONLY;
+    const known = withAudiences(page, change.changes.flatMap(({ now }) => now));
+    const isGiven = compareReaders(readersOf(known, id), audience, this.context().players).gained.kind !== 'GM';
+    this.send(change, page, id, audience, isGiven && id !== page.id);
+  }
+
+  private send(change: Underway, page: GmJournalPage, id: string, audience: JournalAudience, openPage: boolean): void {
+    this.saves.add(this.setAudience(change, page, id, audience, openPage)).subscribe({
+      next: answer => {
+        change.changes.push(answer);
+        this.store.showAudiences(answer);
+      },
+      error: (error: unknown) => {
+        this.end(change);
+        const wish = change.ticks();
+        const wasBefore = audienceOf(withAudiences(page, change.changes.flatMap(({ now }) => now)), id);
+        this.onFailed(error, {
+          page, ids: [id], failedText: `Couldn’t save who sees ${nameOnPage(page, id)}.`, hasArrived: now => hasAll(now, id, audience),
+          goOn: now => wish !== null && [audience, wasBefore].some(known => isSameAudience(known, audienceOf(now, id))) && this.takeAway(now, id, wish),
+        });
+      },
+      complete: () => {
+        const wish = change.ticks();
+        if (wish && !isSameAudience(wish, audience)) {
+          this.sendTicks(change, page, id);
+          return;
+        }
+        this.end(change);
+        this.onChanged({ page, ids: [id], changes: change.changes }, change.moment);
+      },
+    });
+  }
+
+  /** With the readers that the page on screen has, or those after what this change has done already. */
+  private setAudience(change: Underway, page: GmJournalPage, id: string, audience: JournalAudience, openPage: boolean): Observable<JournalAudienceChange> {
+    const { readers } = change.changes.reduce(withChange, page);
+    return this.journal.setAudience(this.campaignId(), { type: id === page.id ? 'PAGE' : 'PART', id, audience, openPage, readers });
+  }
+
+  /**
+   * After a tick without an answer the GM may have taken off somebody who has it by now.
+   *
+   * @returns whether there was anybody to take it from
+   */
+  private takeAway(now: GmJournalPage, id: string, wish: JournalAudience): boolean {
+    const audience = audienceOf(now, id);
+    if (audience.kind !== 'SOME') return false;
+    const kept = onlyFor(audience.userIds.filter(userId => isFor(wish, userId)));
+    if (isSameAudience(kept, audience)) return false;
+    this.send(this.begin(now.id, [id]), now, id, kept, false);
+    return true;
+  }
+
+  private onChanged(sharing: Sharing, moment: object, { isUndo = false, isRepeat = false, isSave = false } = {}): void {
+    const { page, ids, changes } = sharing;
+    const known = this.latest(page);
+    const now = withAudiences(known, changes.flatMap(change => change.now));
+    // What an earlier save without an answer did is not among the changes.
+    const before = isRepeat
+      ? withAudiences(known, ids.map((id): JournalAudienceState => ({ type: 'PART', id, audience: { kind: 'GM' } })))
+      : withAudiences(known, [...changes].reverse().flatMap(change => change.before));
+    changes.forEach(change => this.store.showAudiences(change));
+
+    const told = describeSharing(before, now, ids, this.context());
+    // A save says by itself what it hid. And "Undo" twice in a row must not give back what was just taken.
+    const isToldAnyway = isSave && !told?.isWider;
+    const canUndo = moment === this.moment() && !isRepeat && (!isUndo || told?.isWider);
+    this.message.set(told && !isToldAnyway ? { text: told.text, warnings: told.warnings, undo: canUndo ? sharing : undefined } : null);
+  }
+
+  private onFailed(
+    error: unknown,
+    { page, ids, failedText, hasArrived, goOn }: {
+      page: GmJournalPage; ids: readonly string[]; failedText: string; hasArrived: (now: GmJournalPage) => boolean;
+      /** What is left to do. If it does something, that is told instead. */
+      goOn?: (now: GmJournalPage) => boolean;
+    },
+  ): void {
+    this.doubt({
+      pageId: page.id,
+      name: ids.length === 1 ? nameOnPage(page, ids[0]) : 'this page',
+      settle: now => {
+        if (isReadersChanged(error)) return { text: `${failedText} Who can see the page has changed in the meantime.` };
+        if (!isRefused(error) && goOn?.(now)) return null;
+        if (hasArrived(now)) {
+          const told = describeSharing(page, now, ids, this.context());
+          return told && { text: told.text, warnings: told.warnings };
+        }
+        const isAsBefore = ids.every(id => isSameAudience(audienceOf(now, id), audienceOf(page, id)));
+        return { text: isRefused(error) && isAsBefore ? `${failedText} Nothing has changed.` : failedText };
+      },
+    });
+  }
+
+  private doubt(doubt: Doubt): void {
+    this.doubts.update(doubts => [...doubts, doubt]);
+    this.check();
+  }
+
+  private onChecked(now: GmJournalPage): void {
+    const doubts = this.doubts().filter(({ pageId }) => pageId === now.id);
+    if (doubts.length === 0) return;
+    this.doubts.update(all => all.filter(doubt => !doubts.includes(doubt)));
+    this.store.showAudiences({ now: statesOn(now), readers: now.readers });
+    this.store.showSaved(now, false);
+    this.message.set(null);
+    const message = doubts.map(({ settle }) => settle(now)).at(-1);
+    if (message) this.message.set(message);
+  }
+
+  private nameInDoubt(pageId: string): string {
+    const names = new Set(this.doubts().filter(doubt => doubt.pageId === pageId).map(({ name }) => name));
+    return names.size === 1 ? [...names][0] : 'this page';
+  }
+
+  /** One after the other. After a failure the rest is not sent. */
+  private inTurn(
+    change: Underway,
+    requests: readonly Observable<JournalAudienceChange>[],
+    { done, failed }: { done: (changes: JournalAudienceChange[]) => void; failed: (error: unknown, before: JournalAudienceChange[]) => void },
+  ): void {
+    concat(...requests.map(request$ => this.saves.add(request$))).subscribe({
+      next: answer => change.changes.push(answer),
+      complete: () => {
+        this.end(change);
+        done(change.changes);
+      },
+      error: (error: unknown) => {
+        this.end(change);
+        failed(error, change.changes);
+      },
+    });
+  }
+
+  /** The page as it is on screen, if it is still open. */
+  private latest(page: GmJournalPage): GmJournalPage {
+    const open = this.store.page();
+    return open?.id === page.id && 'version' in open ? open : page;
+  }
+}
+
+/** The server has said no, so it has not made the change. Without a login it wasn't even asked. */
+function isRefused(error: unknown): boolean {
+  return error instanceof HttpErrorResponse && error.status >= 400 && error.status < 500;
+}
+
+function audienceOf(page: GmJournalPage, id: string): JournalAudience {
+  if (id === page.id) return page.audience;
+  return [...page.parts, ...page.lines].find(thing => thing.id === id)?.audience ?? { kind: 'GM' };
+}
+
+/** Whether a thing is for exactly these, and players who are named have its page too. */
+function hasAll(page: GmJournalPage, id: string, audience: JournalAudience): boolean {
+  const hasPage = audience.kind !== 'SOME' || audience.userIds.every(userId => isFor(page.audience, userId));
+  return hasPage && isSameAudience(audienceOf(page, id), audience);
+}

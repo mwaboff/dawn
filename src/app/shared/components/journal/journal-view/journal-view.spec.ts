@@ -48,7 +48,7 @@ describe('JournalView', () => {
   const getPage = (_: number, id: string) => (pages[id] ? of(journalPage(id, pages[id] as Partial<JournalPage>)) : notFound());
   const journal = {
     getIndex: vi.fn(() => of(index)),
-    getGmIndex: vi.fn(() => of(index)),
+    getGmIndex: vi.fn(() => of({ isEnded: true, npcs: [], players: [], nextSessionNumber: 1, ...index })),
     getPage: vi.fn(getPage),
     getGmPage: vi.fn(getPage),
     markSeen: vi.fn(() => of(undefined)),
@@ -295,7 +295,7 @@ describe('JournalView', () => {
       pages['silas'] = { parts: [{ id: 'a', text: 'All', forYou: false }, { id: 'b', text: 'Secret', forYou: true }] };
       await render(PHONE, openSilas);
 
-      expect(words('.part--for-you .for-you')).toEqual(['For you']);
+      expect(words('.part--for-some .for-you')).toEqual(['For you']);
       expect(words('.about')).toEqual([]);
     });
 
@@ -304,7 +304,7 @@ describe('JournalView', () => {
       await render(PHONE, openSilas);
 
       expect(words('.about')).toEqual(['For you']);
-      expect(all('.part--for-you')).toHaveLength(0);
+      expect(all('.part--for-some')).toHaveLength(0);
     });
 
     it('follows links in the text and under "Mentioned in"', async () => {
@@ -402,9 +402,12 @@ describe('JournalView', () => {
       await render(PHONE);
       expect(one('app-save-problem')!.textContent).toContain('No connection. Trying again.');
 
+      fixture.componentInstance.source.set({ role: 'gm' });
       fixture.componentInstance.outside.set(null);
       await fixture.whenStable();
       expect(one('app-save-problem')).toBeNull();
+      await press('People');
+      expect(one('app-save-problem')).not.toBeNull();
     });
   });
 

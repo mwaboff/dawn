@@ -2,24 +2,39 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { WritableSignal, computed, signal } from '@angular/core';
 import { Observable, defer, forkJoin, map, of, switchMap } from 'rxjs';
 
-import { GmJournalPage } from '../../../models/journal-api.model';
+import { GmJournalPage, GmJournalSavedPage, JournalAudience } from '../../../models/journal-api.model';
 import { JournalService } from '../../../services/journal.service';
 import { SaveQueue } from '../../../utils/save-queue';
 import { JournalDraft, JournalDrafts } from '../journal-drafts.service';
 import { toOrdinaryPage } from '../frame-builder/frame-answers';
+import type { SavedAudiences } from '../journal-sharing';
+import { READERS_OF_HIDDEN_PAGE, isReadersChanged } from '../readers-changed';
 import { LineRange } from '../markdown/journal-textarea/markdown-edits';
 import { hideLines } from './hide-lines';
 import {
-  PageForm, PartForm, afterSaving, asNewPage, contentsOf, formOf, hasTextsOf, isBlank, isSameForm, mergeInto, newForm, newPart, toNewPage,
+  PageForm, PartForm, afterSaving, asNewPage, chosenAudiences, contentsOf, formOf, hasTextsOf, isBlank, isSameForm, isSavedAs, mergeInto, newForm, newPartOn,
+  saysWhoSees, toNewPage, withHidden,
 } from './page-form';
 
 /**
  * Why the last save didn't work. `changed`: the page was saved somewhere else in the meantime. `deleted`: it is
- * gone. `noSheet`: its NPC or character can't be linked. `notDeleted`: it was to be deleted, and that failed.
+ * gone. `readers`: other players can see it than the screen showed. `noSheet`: its NPC or character can't be linked. `notDeleted`: it was to be deleted, and that failed.
  */
 export type WritingProblem =
-  | { readonly kind: 'noTitle' | 'changed' | 'deleted' | 'noSheet' }
+  | { readonly kind: 'noTitle' | 'changed' | 'deleted' | 'readers' | 'noSheet' }
   | { readonly kind: 'failed' | 'notDeleted'; readonly because: string | null };
+
+interface SavedPage {
+  readonly page: GmJournalPage;
+  readonly audiences: SavedAudiences;
+}
+
+/** What the GM saw when they tapped "Save". */
+interface SeenPage {
+  /** Null if it wasn't loaded, or is new. */
+  readonly page: GmJournalPage | null;
+  readonly readers: string;
+}
 
 /** What the writing needs from outside. */
 export interface WritingTools {
@@ -27,7 +42,13 @@ export interface WritingTools {
   readonly journal: JournalService;
   readonly drafts: JournalDrafts;
   readonly saves: SaveQueue;
-  readonly onSaved: (written: WrittenPage, saved: GmJournalPage) => void;
+  /** Around a save that says who sees parts of a page, so that nobody takes the old answer for true meanwhile. */
+  readonly whileSharing: <T>(pageId: string, save$: Observable<T>) => Observable<T>;
+  /** The page as the signs in the editor have it. Null if it isn't loaded. */
+  readonly shownPage: (pageId: string) => GmJournalPage | null;
+  /** Other players can see the page than was shown. It is to be loaded again. */
+  readonly onReadersChanged: (written: WrittenPage, pageId: string) => void;
+  readonly onSaved: (written: WrittenPage, saved: GmJournalPage, audiences: SavedAudiences) => void;
   /** The version from somewhere else, for a GM who wants to go on with that one. */
   readonly onOther: (written: WrittenPage, theirs: GmJournalPage) => void;
   readonly onDeleted: (written: WrittenPage) => void;
@@ -39,9 +60,8 @@ export interface WritingTools {
  * Every change goes to a draft on the device at once, and only a save, "Discard" or the GM's own choice removes
  * it. It outlives the editor: a save that is on its way when the GM goes elsewhere still ends here.
  *
- * A save without an answer may have worked. So the same contents go out again before anything newer: the server
- * accepts what it already has, whatever the version, and a refusal then means that somebody else was there. A
- * new page is looked for in the Journal first, or it would be made twice.
+ * A save without an answer may have worked. So the next one looks first whether its page is there. The old
+ * contents never go out again: by now the GM may have hidden something in them.
  */
 export class WrittenPage {
   private readonly current: WritableSignal<PageForm>;
@@ -70,8 +90,15 @@ export class WrittenPage {
   });
 
   readonly draftKey: string;
+  /** What was sent and not answered. */
+  private readonly unanswered: WritableSignal<PageForm | null>;
+  /** A save without an answer yet would change who sees the parts. */
+  readonly isSharingOpen = computed(() => {
+    const sent = this.unanswered();
+    return sent !== null && saysWhoSees(sent);
+  });
   private version: number;
-  private unanswered: PageForm | null;
+  private readers: string;
   private wasKept = false;
 
   private constructor(private readonly tools: WritingTools, draft: JournalDraft) {
@@ -80,16 +107,17 @@ export class WrittenPage {
     this.start = signal(draft.start);
     this.id.set(draft.pageId);
     this.version = draft.version;
-    this.unanswered = draft.unanswered;
+    this.readers = draft.readers;
+    this.unanswered = signal(draft.unanswered);
   }
 
   static ofNew(tools: WritingTools, form: PageForm): WrittenPage {
-    return new WrittenPage(tools, { pageId: null, version: 0, start: form, form, unanswered: null });
+    return new WrittenPage(tools, { pageId: null, version: 0, readers: READERS_OF_HIDDEN_PAGE, start: form, form, unanswered: null });
   }
 
   static of(tools: WritingTools, page: GmJournalPage): WrittenPage {
     const form = formOf(page);
-    return new WrittenPage(tools, { pageId: page.id, version: page.version, start: form, form, unanswered: null });
+    return new WrittenPage(tools, { pageId: page.id, version: page.version, readers: page.readers, start: form, form, unanswered: null });
   }
 
   /** Goes on with what was written before. */
@@ -101,7 +129,7 @@ export class WrittenPage {
   }
 
   hasUnsaved(): boolean {
-    return this.isChanged() || this.unanswered !== null;
+    return this.isChanged() || this.unanswered() !== null;
   }
 
   change(values: Partial<PageForm>): void {
@@ -112,9 +140,24 @@ export class WrittenPage {
     this.writeParts(parts => parts.map(part => (part.key === key ? { ...part, ...values } : part)));
   }
 
-  /** @returns the key of the new part */
-  addPart(): string {
-    const part = newPart();
+  /**
+   * What was chosen once is sent with every save until the server has it. Another choice can only replace it.
+   *
+   * @param givenTo a player who was ticked with it and couldn't read the part
+   */
+  chooseReaders(key: string, audience: JournalAudience, givenTo?: number): void {
+    const named = audience.kind === 'SOME' ? audience.userIds : [];
+    this.writeParts(parts => parts.map(part => (part.key === key ? {
+      ...part, audience, givenTo: named.filter(id => id === givenTo || part.givenTo?.includes(id)), likePart: undefined, cutFrom: part.likePart ?? part.cutFrom,
+    } : part)));
+  }
+
+  /**
+   * @param page who the page is for
+   * @returns the key of the new part
+   */
+  addPart(page: JournalAudience | null): string {
+    const part = newPartOn(page);
     this.writeParts(parts => [...parts, part]);
     return part.key;
   }
@@ -171,10 +214,16 @@ export class WrittenPage {
     }
     this.lastProblem.set(null);
     this.saving.set(true);
-    this.tools.saves.add(defer(() => this.send())).subscribe({
-      next: saved => {
+    const pageId = this.id();
+    // As the GM sees it with this tap.
+    const seen = { page: pageId === null ? null : this.tools.shownPage(pageId), readers: this.readersSeen() };
+    const save$ = this.tools.saves.add(defer(() => this.send(seen)));
+    const isSharing = this.isSharingOpen() || saysWhoSees(this.current());
+    (pageId !== null && isSharing ? this.tools.whileSharing(pageId, save$) : save$).subscribe({
+      next: ({ page, audiences }) => {
         this.saving.set(false);
-        this.tools.onSaved(this, saved);
+        this.readers = page.readers;
+        this.tools.onSaved(this, page, audiences);
       },
       error: (error: unknown) => {
         this.saving.set(false);
@@ -205,7 +254,8 @@ export class WrittenPage {
   saveAsNew(): void {
     this.id.set(null);
     this.version = 0;
-    this.unanswered = null;
+    this.readers = READERS_OF_HIDDEN_PAGE;
+    this.unanswered.set(null);
     this.start.set(newForm(this.current().kind));
     this.write(asNewPage(this.current()));
     this.save();
@@ -256,29 +306,44 @@ export class WrittenPage {
     this.write({ ...this.current(), parts: change(this.current().parts) });
   }
 
-  private send(): Observable<GmJournalPage> {
-    const isRepeat = this.unanswered !== null;
-    const sent = this.unanswered ?? toOrdinaryPage(this.current());
-    this.unanswered = sent;
-    this.lastHiding.set(null);
-    this.keep();
-    return this.request(sent, isRepeat).pipe(switchMap(saved => {
-      this.accept(sent, saved);
-      return isRepeat && this.isChanged() ? this.send() : of(saved);
+  private send(seen: SeenPage): Observable<SavedPage> {
+    const before = this.unanswered();
+    if (!before) return this.sendNow(false, seen);
+    return this.findArrived(before).pipe(switchMap(page => {
+      if (!page) return this.sendNow(true, seen);
+      const arrived = this.savedAs(before, page, true);
+      return this.isChanged()
+        ? this.sendNow(true, seen).pipe(map(({ page: latest, audiences }) => ({ page: latest, audiences: joinAudiences(arrived.audiences, audiences) })))
+        : of(arrived);
     }));
   }
 
-  private request(form: PageForm, isRepeat: boolean): Observable<GmJournalPage> {
+  /** @param isRepeat an earlier save wasn't answered */
+  private sendNow(isRepeat: boolean, { page, readers }: SeenPage): Observable<SavedPage> {
     const { campaignId, journal } = this.tools;
+    const sent = toOrdinaryPage(this.current());
+    this.unanswered.set(sent);
+    this.lastHiding.set(null);
+    this.keep();
     const pageId = this.id();
-    if (pageId !== null) return journal.updatePage(campaignId, pageId, { version: this.version, ...contentsOf(form) });
-    const create$ = defer(() => journal.createPage(campaignId, toNewPage(form)));
-    return isRepeat ? this.findArrived(form).pipe(switchMap(page => (page ? of(page) : create$))) : create$;
+    const answer$: Observable<GmJournalPage | GmJournalSavedPage> = pageId === null
+      ? journal.createPage(campaignId, toNewPage(sent))
+      : journal.updatePage(campaignId, pageId, { version: this.version, readers, ...contentsOf(withHidden(sent, page)) });
+    return answer$.pipe(map(saved => this.savedAs(sent, saved, isRepeat)));
   }
 
-  /** The new page, if the save that was not answered did reach the server. */
+  private savedAs(sent: PageForm, saved: GmJournalPage | GmJournalSavedPage, isRepeat: boolean): SavedPage {
+    this.accept(sent, saved);
+    return { page: saved, audiences: { chosen: chosenAudiences(sent, saved), changes: 'change' in saved ? [saved.change] : [], isRepeat } };
+  }
+
+  /** The page with the contents of a save that was not answered, if that did reach the server. */
   private findArrived(form: PageForm): Observable<GmJournalPage | undefined> {
     const { campaignId, journal } = this.tools;
+    const pageId = this.id();
+    if (pageId !== null) {
+      return journal.getGmPage(campaignId, pageId).pipe(map(page => (page.version !== this.version && isSavedAs(form, page) ? page : undefined)));
+    }
     return journal.getGmIndex(campaignId).pipe(
       map(index => index.pages.filter(({ kind, title }) => kind === form.kind && title === form.title.trim())),
       switchMap(pages => (pages.length > 0 ? forkJoin(pages.map(({ id }) => journal.getGmPage(campaignId, id))) : of([]))),
@@ -287,7 +352,7 @@ export class WrittenPage {
   }
 
   private accept(sent: PageForm, saved: GmJournalPage): void {
-    this.unanswered = null;
+    this.unanswered.set(null);
     this.id.set(saved.id);
     this.version = saved.version;
     this.start.set(afterSaving(sent, sent, saved));
@@ -298,10 +363,14 @@ export class WrittenPage {
   private onFailed(error: unknown): void {
     const status = error instanceof HttpErrorResponse ? error.status : 0;
     // Refused, so the server has not taken it. Without a login it wasn't even asked.
-    if (status >= 400 && status < 500 && status !== 401) this.unanswered = null;
+    if (status >= 400 && status < 500 && status !== 401) this.unanswered.set(null);
     this.keep();
-    if (status === 409) this.lastProblem.set({ kind: 'changed' });
-    else if (status === 404 && this.id() !== null) this.lastProblem.set({ kind: 'deleted' });
+    const pageId = this.id();
+    if (pageId !== null && isReadersChanged(error)) {
+      this.lastProblem.set({ kind: 'readers' });
+      this.tools.onReadersChanged(this, pageId);
+    } else if (status === 409) this.lastProblem.set({ kind: 'changed' });
+    else if (status === 404 && pageId !== null) this.lastProblem.set({ kind: 'deleted' });
     else if (this.current().sheetId !== undefined && fieldErrorsOf(error)?.['sheetId']) this.lastProblem.set({ kind: 'noSheet' });
     else this.lastProblem.set({ kind: 'failed', because: reasonOf(error) });
   }
@@ -328,8 +397,15 @@ export class WrittenPage {
     this.start.set(formOf(page));
   }
 
+  /** Who reads the page, by what the signs say now, or said when they were last there. */
+  private readersSeen(): string {
+    const pageId = this.id();
+    if (pageId !== null) this.readers = this.tools.shownPage(pageId)?.readers ?? this.readers;
+    return this.readers;
+  }
+
   private toDraft(): JournalDraft {
-    return { pageId: this.id(), version: this.version, start: this.start(), form: this.current(), unanswered: this.unanswered };
+    return { pageId: this.id(), version: this.version, readers: this.readersSeen(), start: this.start(), form: this.current(), unanswered: this.unanswered() };
   }
 
   /** Brings the draft in step, unless somebody else goes on with it by now. Typing makes a new one. */
@@ -343,6 +419,15 @@ export class WrittenPage {
       drafts.remove(this.draftKey);
     }
   }
+}
+
+function joinAudiences(first: SavedAudiences, then: SavedAudiences): SavedAudiences {
+  const chosenAgain = new Set(then.chosen.map(({ id }) => id));
+  return {
+    chosen: [...first.chosen.filter(({ id }) => !chosenAgain.has(id)), ...then.chosen],
+    changes: [...first.changes, ...then.changes],
+    isRepeat: true,
+  };
 }
 
 function fieldErrorsOf(error: unknown): Record<string, string> | undefined {

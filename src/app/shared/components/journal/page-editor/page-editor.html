@@ -5,7 +5,7 @@
   @if (isWide()) {
     <button type="button" class="btn btn--secondary preview" (click)="togglePreview()">{{ isPreview() ? 'Back to the text' : 'Preview' }}</button>
   }
-  <button type="button" class="btn btn--primary save" [attr.aria-disabled]="page.isSaving()" (click)="saved.emit()">
+  <button type="button" class="btn btn--primary save" [attr.aria-disabled]="page.isSaving()" (keydown)="ignoreHeldEnter($event)" (click)="hasToRead($event) || saved.emit()">
     {{ page.isSaving() ? 'Saving' : 'Save' }}
   </button>
 </header>
@@ -14,17 +14,17 @@
   <app-save-problem [message]="problem">
     @switch (page.problem()?.kind) {
       @case ('failed') {
-        <button type="button" class="btn btn--secondary" (click)="saved.emit()">Try again</button>
+        <button type="button" class="btn btn--secondary" (keydown)="ignoreHeldEnter($event)" (click)="hasToRead($event) || saved.emit()">Try again</button>
       }
       @case ('changed') {
         <button type="button" class="btn btn--secondary" (click)="asking.set('loadOther')">Load the other version</button>
-        <button type="button" class="btn btn--secondary" (click)="page.keepMine()">Keep mine</button>
+        <button type="button" class="btn btn--secondary" (keydown)="ignoreHeldEnter($event)" (click)="hasToRead($event) || page.keepMine()">Keep mine</button>
       }
       @case ('notDeleted') {
         <button type="button" class="btn btn--secondary" (click)="page.deletePage()">Try again</button>
       }
       @case ('noSheet') {
-        <button type="button" class="btn btn--secondary" (click)="page.saveWithoutSheet()">Save without it</button>
+        <button type="button" class="btn btn--secondary" (keydown)="ignoreHeldEnter($event)" (click)="hasToRead($event) || page.saveWithoutSheet()">Save without it</button>
       }
       @case ('deleted') {
         <button type="button" class="btn btn--secondary" (click)="page.saveAsNew()">Save as a new page</button>
@@ -67,14 +67,16 @@
     @for (part of form().parts; track part.key; let i = $index) {
       <app-journal-part-editor
         [part]="part"
+        [sign]="signOf(part)"
         [pageAudience]="pageAudience()"
-        [audience]="audienceOf(part)"
+        [storedAudience]="storedAudienceOf(part)"
         [players]="index().players"
         [pages]="linkablePages()"
         [canMoveUp]="hasPartBeside(i, -1)"
         [canMoveDown]="hasPartBeside(i, 1)"
         [canUndoHiding]="page.justHidden() === part.key"
         (changed)="page.changePart(part.key, $event)"
+        (audienceChosen)="page.chooseReaders(part.key, $event.audience, $event.givenTo)"
         (moved)="movePart(part.key, $event)"
         (deleted)="deletePart(part.key)"
         (restored)="restorePart(part.key)"

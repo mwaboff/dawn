@@ -2,14 +2,16 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { NEVER, Observable, defer, of, switchMap, throwError, timer } from 'rxjs';
 import { vi } from 'vitest';
 
+import { isFor, isSameAudience } from '../components/journal/audience/audience-changes';
+import { readersOf } from './journal-samples';
 import {
-  CreateJournalPageRequest, GmJournalIndex, GmJournalPage, GmJournalPart, GmJournalSearchHit, JournalCharacterEntry, JournalNpc, JournalPlayer,
-  UpdateJournalPageRequest,
+  CreateJournalPageRequest, GmJournalIndex, GmJournalPage, GmJournalPart, GmJournalSavedPage, GmJournalSearchHit, JournalAudience, JournalAudienceChange,
+  JournalAudienceState, JournalCharacterEntry, JournalIndex, JournalNpc, JournalPage, JournalPlayer, SetJournalAudienceRequest, UpdateJournalPageRequest,
 } from '../models/journal-api.model';
 
 /**
- * The GM's addresses of the Journal, in memory: versions, repeated saves and the audience of new parts work as
- * on the server. Provide it as `JournalService`.
+ * The Journal of a campaign, in memory: versions, repeated saves, and who sees what work as on the server.
+ * Provide it as `JournalService`.
  */
 export class FakeJournalServer {
   readonly pages = new Map<string, GmJournalPage>();
@@ -37,6 +39,25 @@ export class FakeJournalServer {
 
   readonly getGmPage = vi.fn((_: number, id: string) => defer(() => this.read(id)));
 
+  /** What a player is sent: nothing of what they may not see. */
+  readonly getIndex = vi.fn((_: number, userId: number): Observable<JournalIndex> => defer(() => (
+    this.players.some(player => player.userId === userId)
+      ? of({
+        campaignName: 'The Long Road', revision: `p${this.ids}`, characters: [], news: [],
+        pages: [...this.pages.values()].filter(({ audience }) => isFor(audience, userId)).map(({ id, kind, title, summary, session }) => ({ id, kind, title, summary, session })),
+      })
+      : refuse(400))));
+
+  readonly getPage = vi.fn((_: number, id: string, userId: number): Observable<JournalPage> => defer(() => {
+    const page = this.pages.get(id);
+    if (!page || !isFor(page.audience, userId)) return refuse(404);
+    const { kind, title, summary, audience, parts } = page;
+    return of({
+      id, kind, title, summary, forYou: audience.kind === 'SOME', lines: [], pins: [], mentionedIn: [],
+      parts: parts.filter(part => isFor(part.audience, userId)).map(part => ({ id: part.id, heading: part.heading, text: part.text, forYou: part.audience.kind === 'SOME' })),
+    });
+  }));
+
   readonly searchAsGm = vi.fn((_: number, words: string): Observable<GmJournalSearchHit[]> => defer(() => of(
     [...this.pages.values()]
       .filter(({ title }) => title.toLowerCase().includes(words.toLowerCase()))
@@ -48,15 +69,15 @@ export class FakeJournalServer {
     const { kind, title = '', summary, sheetId, parts = [] } = request;
     const page: GmJournalPage = {
       id, kind, title, summary: summary ?? undefined, npc: this.npcs.find(npc => npc.sheetId === sheetId),
-      character: this.characters.find(character => character.sheetId === sheetId), version: 0, audience: { kind: 'GM' }, lines: [], pins: [], mentionedIn: [],
+      character: this.characters.find(character => character.sheetId === sheetId), version: 0, audience: { kind: 'GM' }, readers: 'GM', lines: [], pins: [], mentionedIn: [],
       parts: parts.map(({ heading, text, audience }) => (
         { id: `part${++this.ids}`, heading: heading ?? undefined, text, audience: audience ?? { kind: 'ALL' } })),
     };
     this.pages.set(id, page);
-    return of(page);
+    return this.read(id);
   }));
 
-  readonly updatePage = vi.fn((_: number, id: string, request: UpdateJournalPageRequest) => this.save(() => {
+  readonly updatePage = vi.fn((_: number, id: string, request: UpdateJournalPageRequest) => this.save((): Observable<GmJournalSavedPage> => {
     const page = this.pages.get(id);
     if (!page) return refuse(404);
     const contents = (of: Pick<UpdateJournalPageRequest, 'title' | 'summary' | 'kind'>, parts: { heading?: string | null; text: string }[]) =>
@@ -65,8 +86,9 @@ export class FakeJournalServer {
     // Who a part is for has no part in the version.
     const isStored = isSame && (request.version !== page.version
       || request.parts.every(({ audience }, i) => !audience || JSON.stringify(audience) === JSON.stringify(page.parts[i].audience)));
-    if (isStored) return of(page);
+    if (isStored) return of({ ...page, readers: readersOf(page), change: this.changeFrom(page) });
     if (request.version !== page.version || request.parts.some(part => part.id && !page.parts.some(({ id }) => id === part.id))) return refuse(409);
+    if (request.readers !== readersOf(page)) return refuse(409, 'Readers Changed');
     const saved: GmJournalPage = {
       ...page, kind: request.kind, title: request.title, summary: request.summary ?? undefined, version: page.version + (isSame ? 0 : 1),
       // A save without a picture takes it away.
@@ -78,7 +100,34 @@ export class FakeJournalServer {
       }),
     };
     this.pages.set(id, saved);
-    return of(saved);
+    return of({ ...saved, readers: readersOf(saved), change: this.changeFrom(page) });
+  }));
+
+  readonly setAudience = vi.fn((_: number, { type, id, audience, openPage, readers }: SetJournalAudienceRequest) => this.save(() => {
+    const before = [...this.pages.values()].find(page => (type === 'PAGE' ? page.id === id : page.parts.some(part => part.id === id)));
+    if (!before) return refuse(404);
+    const wanted: JournalAudience = audience.kind === 'SOME' && audience.userIds.length === 0 ? { kind: 'GM' } : audience;
+    const opened = openPage ? joined(before.audience, wanted) : before.audience;
+    const after = {
+      ...before,
+      audience: type === 'PAGE' ? wanted : opened,
+      parts: before.parts.map(part => ({ ...part, audience: part.id === id ? wanted : closedToNewcomers(part.audience, before.audience, opened) })),
+    };
+    if (stateOf(after) !== stateOf(before) && readers !== readersOf(before)) return refuse(409, 'Readers Changed');
+    this.pages.set(before.id, after);
+    return of(this.changeFrom(before));
+  }));
+
+  readonly undoAudience = vi.fn((_: number, { now, before, state }: JournalAudienceChange) => this.save(() => {
+    const page = [...this.pages.values()].find(({ id, parts }) => now.every(item => item.id === id || parts.some(part => part.id === item.id)));
+    const isAsItWas = page && now.every(item => isSameAudience(item.audience, audiencesOf(page).get(item.id)!))
+      && (state === stateOf(page) || before.every(({ audience }) => audience.kind === 'GM'));
+    if (!isAsItWas) return refuse(409);
+    const restored = (id: string, audience: JournalAudience) => before.find(item => item.id === id)?.audience ?? audience;
+    this.pages.set(page.id, {
+      ...page, audience: restored(page.id, page.audience), parts: page.parts.map(part => ({ ...part, audience: restored(part.id, part.audience) })),
+    });
+    return of(this.changeFrom(page));
   }));
 
   readonly deletePage = vi.fn((_: number, id: string) => this.save(() => (this.pages.delete(id) ? of(undefined) : refuse(404))));
@@ -86,12 +135,23 @@ export class FakeJournalServer {
   /** Somebody else saves the page. */
   changeElsewhere(id: string, change: Partial<GmJournalPage>): void {
     const page = this.pages.get(id)!;
-    this.pages.set(id, { ...page, ...change, version: page.version + 1 });
+    const changed = { ...page, ...change, version: page.version + 1 };
+    this.pages.set(id, { ...changed, readers: readersOf(changed) });
+  }
+
+  /** What has changed since `before` about who sees the page. */
+  private changeFrom(before: GmJournalPage): JournalAudienceChange {
+    const page = this.pages.get(before.id)!;
+    const was = audiencesOf(before);
+    const changed = [...audiencesOf(page)].filter(([id, audience]) => !isSameAudience(audience, was.get(id) ?? { kind: 'GM' }));
+    const states = (audienceOf: (id: string, now: JournalAudience) => JournalAudience): JournalAudienceState[] =>
+      changed.map(([id, now]) => ({ type: id === page.id ? 'PAGE' : 'PART', id, audience: audienceOf(id, now) }));
+    return { now: states((_, now) => now), before: states(id => was.get(id) ?? { kind: 'GM' }), state: stateOf(page), readers: readersOf(page) };
   }
 
   private read(id: string): Observable<GmJournalPage> {
     const page = this.pages.get(id);
-    return page ? of(page) : refuse(404);
+    return page ? of({ ...page, readers: readersOf(page) }) : refuse(404);
   }
 
   private save<T>(apply: () => Observable<T>): Observable<T> {
@@ -107,6 +167,31 @@ export class FakeJournalServer {
   }
 }
 
-function refuse(status: number): Observable<never> {
-  return throwError(() => new HttpErrorResponse({ status }));
+function audiencesOf(page: GmJournalPage): Map<string, JournalAudience> {
+  return new Map([[page.id, page.audience], ...page.parts.map(({ id, audience }) => [id, audience] as const)]);
+}
+
+function stateOf({ title, audience, parts }: GmJournalPage): string {
+  return JSON.stringify([title, audience, parts]);
+}
+
+function joined(one: JournalAudience, other: JournalAudience): JournalAudience {
+  if (one.kind === 'ALL' || other.kind === 'ALL') return { kind: 'ALL' };
+  return some([...new Set([one, other].flatMap(audience => (audience.kind === 'SOME' ? audience.userIds : [])))].sort());
+}
+
+/** Whoever only gets the page now sees nothing else on it. */
+function closedToNewcomers(part: JournalAudience, before: JournalAudience, after: JournalAudience): JournalAudience {
+  if (isSameAudience(before, after) || part.kind === 'GM') return part;
+  if (part.kind !== 'SOME') return before;
+  const had = (id: number) => before.kind === 'SOME' && before.userIds.includes(id);
+  return some(part.userIds.filter(id => had(id) || (after.kind === 'SOME' && !after.userIds.includes(id))));
+}
+
+function some(userIds: number[]): JournalAudience {
+  return userIds.length > 0 ? { kind: 'SOME', userIds } : { kind: 'GM' };
+}
+
+function refuse(status: number, error?: string): Observable<never> {
+  return throwError(() => new HttpErrorResponse({ status, error: error && { error } }));
 }

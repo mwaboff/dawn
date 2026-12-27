@@ -1,0 +1,71 @@
+import { describe, expect, it } from 'vitest';
+
+import { GmJournalPage, JournalAudience } from '../../../models/journal-api.model';
+import { gmJournalPage, journalEntry } from '../../../testing/journal-samples';
+import { describeSharing, withAudiences, withChange } from './describe-sharing';
+
+const GM: JournalAudience = { kind: 'GM' };
+const ALL: JournalAudience = { kind: 'ALL' };
+const some = (...userIds: number[]): JournalAudience => ({ kind: 'SOME', userIds });
+const players = [
+  { userId: 7, name: 'sam', characterNames: ['Tam Reed'] },
+  { userId: 8, name: 'ada', characterNames: ['Nim Ashe'] },
+  { userId: 9, name: 'kim', characterNames: [] },
+];
+const pages = [{ ...journalEntry('hidden'), audience: GM }];
+
+function page(audience: JournalAudience, cellar: JournalAudience, roof: JournalAudience = ALL): GmJournalPage {
+  return gmJournalPage('inn', {
+    title: 'The inn', audience,
+    parts: [{ id: 'cellar', heading: 'In the cellar', text: 'Barrels', audience: cellar }, { id: 'roof', text: 'See [Silas](page:hidden)', audience: roof }],
+  });
+}
+
+describe('withChange', () => {
+  it('takes over who reads the page only from a change that was about it', () => {
+    const before = page(GM, ALL, GM);
+    const now = [{ type: 'PART' as const, id: before.parts[1].id, audience: ALL }];
+
+    expect(withChange(before, { now, readers: 'new' })).toMatchObject({ readers: 'new', parts: [{}, { audience: ALL }] });
+    expect(withChange(before, { now: [], readers: 'new' })).toBe(before);
+    expect(withChange(before, { now: [{ ...now[0], id: 'elsewhere' }], readers: 'new' })).toBe(before);
+  });
+});
+
+describe('describeSharing', () => {
+  const say = (before: GmJournalPage, now: GmJournalPage, ...ids: string[]) => describeSharing(before, now, ids, { players, pages })?.text ?? null;
+
+  it.each<[string, string | null, GmJournalPage, GmJournalPage, string]>([
+    ['a part for one', 'Tam Reed can see “In the cellar” now.', page(ALL, GM), page(ALL, some(7)), 'cellar'],
+    ['a part that brings its page', 'Tam Reed can see “In the cellar” now, and the name of its page.', page(GM, ALL), page(some(7), some(7), GM), 'cellar'],
+    ['a part for everyone', 'Everyone can see “In the cellar” now.', page(ALL, some(7)), page(ALL, ALL), 'cellar'],
+    ['a player without a character', 'kim can see “In the cellar” now.', page(ALL, some(7)), page(ALL, some(7, 9)), 'cellar'],
+    ['a part taken from one', '“In the cellar” is hidden from Nim Ashe.', page(ALL, some(7, 8)), page(ALL, some(7)), 'cellar'],
+    ['a part taken from all', '“In the cellar” is hidden from everyone.', page(ALL, some(7, 8)), page(ALL, GM), 'cellar'],
+    ['a part that went from one to another', 'Nim Ashe can see “In the cellar” now. It is hidden from Tam Reed.', page(ALL, some(7)), page(ALL, some(8)), 'cellar'],
+    ['the page itself', '“The inn” is hidden from everyone.', page(ALL, ALL), page(GM, ALL), 'inn'],
+    ['a part that nobody got to see', null, page(GM, ALL), page(GM, GM), 'cellar'],
+  ])('tells of %s', (_, expected, before, now, id) => {
+    expect(say(before, now, id)).toBe(expected);
+  });
+
+  it('adds what a link in it gives away', () => {
+    expect(describeSharing(page(ALL, GM, GM), page(ALL, GM, some(7)), ['roof'], { players, pages })).toMatchObject({
+      text: 'Tam Reed can see this part now.', warnings: ['Tam Reed can read “Silas” in it, but can’t open that page.'],
+    });
+  });
+
+  it('counts several parts', () => {
+    expect(say(page(ALL, GM, GM), page(ALL, ALL, some(7)), 'cellar', 'roof')).toBe('2 parts can be seen by more players now.');
+    expect(say(page(ALL, ALL, ALL), page(ALL, GM, GM), 'cellar', 'roof')).toBe('2 parts can be seen by fewer players now.');
+  });
+});
+
+describe('withAudiences', () => {
+  it('takes the last of several states of one thing', () => {
+    const now = withAudiences(page(GM, GM), [{ type: 'PART', id: 'cellar', audience: some(7) }, { type: 'PART', id: 'cellar', audience: ALL }]);
+
+    expect(now.parts.map(({ audience }) => audience)).toEqual([ALL, ALL]);
+    expect(now.audience).toEqual(GM);
+  });
+});

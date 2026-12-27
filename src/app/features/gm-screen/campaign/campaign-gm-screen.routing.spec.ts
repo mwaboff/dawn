@@ -9,7 +9,7 @@ import { of } from 'rxjs';
 import { appConfig } from '../../../app.config';
 import { AuthService } from '../../../core/services/auth.service';
 import { CampaignResponse } from '../../../shared/models/campaign-api.model';
-import { journalEntry, journalIndex, journalPage } from '../../../shared/testing/journal-samples';
+import { gmJournalPage, journalEntry, journalIndex } from '../../../shared/testing/journal-samples';
 
 const NOTES = /campaigns\/(\d+)\/gm-notes$/;
 const FEAR = /campaigns\/(\d+)\/fear$/;
@@ -70,8 +70,11 @@ describe('CampaignGmScreen, going from one campaign to another', () => {
     const answer = (url: RegExp, body: object) =>
       httpMock.match(r => url.test(r.url)).filter(r => !r.cancelled).forEach(r => r.flush(body));
     answer(/journal\/status$/, { role: 'GM', revision: 'r1', hasNews: false });
-    answer(/journal\/gm$/, journalIndex([journalEntry('silas', { title: 'Silas' })]));
-    answer(/journal\/gm\/pages\/silas$/, journalPage('silas', { title: 'Silas' }));
+    answer(/journal\/gm$/, {
+      ...journalIndex([]), pages: [{ ...journalEntry('silas', { title: 'Silas' }), audience: { kind: 'GM' } }],
+      isEnded: false, npcs: [], players: [], nextSessionNumber: 1,
+    });
+    answer(/journal\/gm\/pages\/silas$/, gmJournalPage('silas', { title: 'Silas' }));
   }
 
   function answerCampaigns(): void {

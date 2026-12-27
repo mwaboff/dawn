@@ -5,7 +5,7 @@ import {
 } from '@angular/core';
 import { Router } from '@angular/router';
 
-import { GmJournalIndex } from '../../../models/journal-api.model';
+import { GmJournalIndex, JournalPlayer } from '../../../models/journal-api.model';
 import { characterSheetPath } from '../../../utils/character-routes.utils';
 import { hostWidth } from '../../../utils/host-width.utils';
 import { SaveProblem } from '../../save-problem/save-problem';
@@ -17,12 +17,17 @@ import { JournalLive } from '../journal-live.service';
 import { JOURNAL_START, JournalNotice, JournalPlace, JournalSpot, JournalStep, JournalWay, isList, isSamePlace } from '../journal-place';
 import { JournalSearch } from '../journal-search/journal-search';
 import { JournalSearchState } from '../journal-search/journal-search-state';
+import { JournalSharing } from '../journal-sharing';
 import { JournalSource, JournalStore } from '../journal-store.service';
 import { JournalWriting } from '../journal-writing';
 import { NewPage, PageStart, WRITABLE_KINDS } from '../new-page/new-page';
 import { PageEditor } from '../page-editor/page-editor';
 import { PageView, ReadablePage } from '../page-view/page-view';
+import { JournalSeeAs } from '../see-as/journal-see-as';
+import { SeeAsBar } from '../see-as/see-as-bar';
+import { SeeAsMenu } from '../see-as/see-as-menu';
 import { SectionView } from '../section-view/section-view';
+import { SharingMessageLine } from '../sharing-message/sharing-message';
 import { StartView } from '../start-view/start-view';
 import { UnsavedDrafts } from '../unsaved-drafts/unsaved-drafts';
 
@@ -58,7 +63,8 @@ export interface JournalNotes {
 @Component({
   selector: 'app-journal-view',
   imports: [
-    FrameBuilder, GmPage, JournalList, JournalSearch, NewPage, NgTemplateOutlet, PageEditor, PageView, SaveProblem, SectionView, StartView, UnsavedDrafts,
+    FrameBuilder, GmPage, JournalList, JournalSearch, NewPage, NgTemplateOutlet, PageEditor, PageView, SaveProblem, SectionView, SeeAsBar, SeeAsMenu,
+    SharingMessageLine, StartView, UnsavedDrafts,
   ],
   templateUrl: './journal-view.html',
   styleUrls: ['./journal-view.css', '../journal-shared.css'],
@@ -79,6 +85,8 @@ export class JournalView {
   readonly way = model<JournalWay>(JOURNAL_START);
   /** The name of what lies before the Journal, if it is a page of its own. */
   readonly outside = input<string | null>(null);
+  /** What is said about a page that this reader doesn't have, for a GM who looks at a player's Journal. */
+  readonly notInJournal = input<string>();
   /** Without them the list has no row for them. */
   readonly notes = input<JournalNotes>();
   /** The user goes back to what lies before the Journal. */
@@ -91,6 +99,11 @@ export class JournalView {
   private readonly width = hostWidth();
   readonly isWide = computed(() => this.width() >= ROOM_FOR_LIST);
   readonly isGm = computed(() => this.source().role === 'gm');
+  /** The sheet would be the GM's own view of it, away from what the player sees. */
+  readonly canOpenSheets = computed(() => {
+    const source = this.source();
+    return source.role === 'gm' || source.as === undefined;
+  });
   readonly isEmpty = computed(() => this.store.index()?.pages.length === 0);
   /** What a GM was sent last. It outlives a Journal that closes, because the editor does. */
   readonly gmIndex = linkedSignal<GmJournalIndex | null, GmJournalIndex | null>({
@@ -110,7 +123,9 @@ export class JournalView {
     leave: () => this.left.emit(),
     scrolled: () => this.main()?.nativeElement.scrollTop ?? 0,
   });
-  readonly writing = new JournalWriting(this.campaignId, this.mayWrite, this.isWide, this.place);
+  readonly sharing = new JournalSharing(this.campaignId, this.gmIndex, this.place);
+  readonly writing = new JournalWriting(this.campaignId, this.mayWrite, this.isWide, this.place, this.sharing);
+  readonly seeAs = new JournalSeeAs(this.gmIndex, this.place, this.sharing);
   /** The one that is open without a page. */
   readonly character = computed(() => {
     const at = this.place.at();
@@ -179,10 +194,15 @@ export class JournalView {
 
   readonly notice = computed(() => {
     const notice = this.place.notice();
-    return notice && NOTICES[notice];
+    return (notice === 'notInJournal' && this.notInJournal()) || (notice && NOTICES[notice]);
   });
-  /** On the GM screen its own line says that there is no connection. */
-  readonly hasNoConnection = computed(() => this.outside() !== null && this.live.connection() === 'failing');
+  /** On the GM screen its own line says so, unless the Journal covers that. */
+  readonly hasNoConnection = computed(() => {
+    // The line about who sees the page says as much.
+    if (this.sharing.message()?.stays === 'notKnown') return false;
+    const isSaidAbove = this.isGm() && this.outside() === null && (this.isWide() || this.isListOpen());
+    return !isSaidAbove && this.live.connection() === 'failing';
+  });
 
   /** What the GM has beside the list without having gone there. */
   private openedFirst: JournalSpot | null = null;
@@ -225,6 +245,7 @@ export class JournalView {
     });
     effect(() => {
       if (this.isWide()) this.covers.emit('none');
+      else if (this.seeAs.player()) this.covers.emit('top');
       else if (this.writing.page()) this.covers.emit('all');
       else this.covers.emit(this.isListOpen() ? 'none' : 'top');
     });
@@ -257,6 +278,12 @@ export class JournalView {
   writeNew({ kind, title }: PageStart): void {
     this.search.close();
     this.writing.writeNew(kind, title);
+  }
+
+  /** What is being written stays open meanwhile. */
+  lookAs(player: JournalPlayer): void {
+    if (!this.writing.page()) this.place.markScroll();
+    this.seeAs.start(player, this.open());
   }
 
   toggleSearch(): void {
