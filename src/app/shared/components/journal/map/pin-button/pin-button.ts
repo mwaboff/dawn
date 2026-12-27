@@ -12,7 +12,7 @@ import { PinWriting } from '../pin-writing';
   styles: `
     :host { display: block; }
     /* The same size with both words, so that what stands beside it doesn't move. */
-    .btn { --control-min-h: 44px; width: 100%; min-width: 6.25rem; padding-inline: 12px; font-size: .9375rem; background: var(--color-bg-dark); }
+    .btn { --control-min-h: 44px; width: 100%; min-width: 5.5rem; padding-inline: 10px; font-size: .9375rem; background: var(--color-bg-dark); }
     .btn:hover { background: var(--color-wood); }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
