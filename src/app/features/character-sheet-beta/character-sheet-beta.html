@@ -96,7 +96,10 @@
         @if (isOwner()) {
           <div class="sheet-header__breaks">
             @if (showCardActions()) {
-              <button type="button" class="new-session-btn" appSinglePress (click)="newSessionStatus.set('asking')">New session</button>
+              <button type="button" class="new-session-btn btn-quiet" appSinglePress (click)="newSessionStatus.set('asking')">New session</button>
+            }
+            @if (journalCampaignId(); as campaignId) {
+              <app-journal-link [campaignId]="campaignId" />
             }
             <app-rest-control
               [state]="restState()"

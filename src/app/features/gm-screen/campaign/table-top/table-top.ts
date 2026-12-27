@@ -65,6 +65,8 @@ export class TableTop {
 
   /** The open tab of the stage, which on a phone can be the countdowns. */
   readonly openTab = input.required<StageTabId>();
+  /** What is open below covers a phone's name and Fear. */
+  readonly isCovered = input(false);
   /** False while the tabs are being reordered. */
   readonly canReorder = input(true);
 
@@ -83,8 +85,6 @@ export class TableTop {
     return (this.isPhone() ? STOPPED_ON_PHONE : STOPPED)[this.live.connection()];
   });
   protected readonly isListClosed = computed(() => this.isPhone() && this.openTab() !== 'countdowns');
-  /** The rules of a phone cover what is above them. */
-  protected readonly isCovered = computed(() => this.isPhone() && this.openTab() === 'rules');
 
   focusReorder(): void {
     focusAfterRender(() => this.reorderButton(), this.injector);

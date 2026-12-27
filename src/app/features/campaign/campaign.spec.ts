@@ -354,6 +354,23 @@ describe('Campaign', () => {
     expect(component.savingCompanionId()).toBeNull();
   });
 
+  it.each([
+    ['a GM, as a tab of the GM screen', { id: 1 }, {}, '/campaign/1/gm-screen?tab=journal'],
+    ['a GM of a campaign that has ended', { id: 1 }, { isEnded: true }, '/campaign/1/journal'],
+    ['a player', { id: 2 }, {}, '/campaign/1/journal'],
+    ['nobody else', { id: 9, role: 'ADMIN' }, {}, undefined],
+  ])('has the Journal for %s', (_, user, campaign, address) => {
+    setup();
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    (TestBed.inject(AuthService) as any)['currentUser'].set(user);
+    fixture.detectChanges();
+    httpTesting.expectOne(r => r.url.includes('/campaigns/1')).flush(buildCampaign(campaign));
+    fixture.detectChanges();
+
+    const link = Array.from(el.querySelectorAll('a.campaign-action-btn')).find(each => each.textContent!.trim() === 'Journal');
+    expect(link?.getAttribute('href') ?? undefined).toBe(address);
+  });
+
   it('should hide the GM Screen button once the campaign has ended, even for game masters', () => {
     setup();
     const authService = TestBed.inject(AuthService);
@@ -364,7 +381,7 @@ describe('Campaign', () => {
     httpTesting.expectOne(r => r.url.includes('/campaigns/1')).flush(buildCampaign({ isEnded: true }));
     fixture.detectChanges();
 
-    expect(el.querySelector('a.campaign-action-btn')).toBeFalsy();
+    expect(el.querySelector('a[href^="/campaign/1/gm-screen"]')).toBeFalsy();
   });
 
   it('makes a new encounter for the campaign, until it has ended', () => {

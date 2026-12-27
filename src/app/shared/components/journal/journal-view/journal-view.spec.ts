@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { GmJournalPage, JournalIndex, JournalPage, JournalPageSummary, JournalStatus } from '../../../models/journal-api.model';
 import { JournalService } from '../../../services/journal.service';
 import { journalEntry, journalIndex, journalPage } from '../../../testing/journal-samples';
+import { installResizeObserverStub } from '../../../testing/resize-observer.stub';
 import { JournalConnection, JournalLive } from '../journal-live.service';
 import { JOURNAL_START, JournalWay } from '../journal-place';
 import { JournalSource } from '../journal-store.service';
@@ -19,15 +20,16 @@ const LAPTOP = 1000;
 @Component({
   imports: [JournalView],
   template: `
-    <app-journal-view [campaignId]="7" [source]="source()" [outside]="outside()" [notes]="hasNotes() ? notes : undefined"
+    <app-journal-view [campaignId]="7" [source]="source()" [outside]="outside()" [notes]="hasNotes() ? { content: notes, isEmpty: areNotesEmpty(), mark: 'Not saved' } : undefined"
       [(way)]="way" (left)="left()" (covers)="covers = $event" />
-    <ng-template #notes>The GM's own notes</ng-template>
+    <ng-template #notes>The GM's own notes <textarea></textarea></ng-template>
   `,
 })
 class Host {
   readonly source = signal<JournalSource>({ role: 'player' });
   readonly outside = signal<string | null>('Sheet');
   readonly hasNotes = signal(false);
+  readonly areNotesEmpty = signal(false);
   readonly way = signal<JournalWay>(JOURNAL_START);
   readonly left = vi.fn();
   covers?: JournalCovers;
@@ -419,20 +421,100 @@ describe('JournalView', () => {
 
       expect(one('header')).toBeNull();
       expect(words('app-journal-row .label')).toEqual(['Tonight', 'Session notes', 'People']);
+      expect(words('app-journal-row .note')).toEqual(['Session 6', 'Not saved']);
       await press('Session notes');
       expect(main().textContent).toContain('The GM\'s own notes');
     });
 
-    it('opens the running session beside the list, else the notes, else says that all is empty', async () => {
-      index = journalIndex([tonight, silas]);
-      await render(LAPTOP, asGm);
-      expect(one('.main h1')!.textContent).toBe('Session 6');
+    it.each([
+      ['the running session', () => [tonight, silas], false, 'Session 6'],
+      ['else the notes', () => [silas], true, 'The GM\'s own notes'],
+      ['the notes also in an empty Journal', () => [], false, 'The GM\'s own notes'],
+      ['that all is empty', () => [], true, 'The Journal is empty.'],
+    ])('shows beside the list %s', async (_, pages, areNotesEmpty, shown) => {
+      index = journalIndex(pages());
+      await render(LAPTOP, host => {
+        asGm(host);
+        host.areNotesEmpty.set(areNotesEmpty);
+      });
 
-      await change(() => (index = journalIndex([silas])));
+      expect(main().textContent).toContain(shown);
+    });
+
+    it('shows the notes beside the list also where a search is the place', async () => {
+      index = journalIndex([silas]);
+      await render(LAPTOP, host => {
+        asGm(host);
+        host.way.set({ at: { kind: 'search' }, trail: [] });
+      });
+
       expect(main().textContent).toContain('The GM\'s own notes');
+    });
 
-      await change(() => (index = journalIndex([])));
-      expect(main().textContent).toContain('The Journal is empty.');
+    describe('typing in the notes', () => {
+      let widthNow = LAPTOP;
+      let observers: ReturnType<typeof installResizeObserverStub>;
+      const box = () => one('textarea')!;
+
+      beforeEach(async () => {
+        widthNow = LAPTOP;
+        observers = installResizeObserverStub();
+        index = journalIndex([silas]);
+        await render(LAPTOP, asGm);
+        vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(() => widthNow);
+        box().focus();
+      });
+
+      afterEach(() => observers.restore());
+
+      async function resize(width: number): Promise<void> {
+        widthNow = width;
+        observers.triggerAll();
+        await fixture.whenStable();
+      }
+
+      it('goes on in the same box when a session starts and when the last word is taken out', async () => {
+        const before = box();
+        await change(() => (index = journalIndex([tonight])));
+        await change(() => (index = journalIndex([])));
+        fixture.componentInstance.areNotesEmpty.set(true);
+        await fixture.whenStable();
+
+        expect(document.activeElement).toBe(before);
+      });
+
+      it('goes on in the same box when the list has to make way, with the list one step back', async () => {
+        const before = box();
+        await resize(PHONE);
+
+        expect(document.activeElement).toBe(before);
+        expect(one('nav')).toBeNull();
+        expect(one('.back__label')!.textContent).toBe('Journal');
+
+        await resize(LAPTOP);
+        expect(document.activeElement).toBe(before);
+      });
+
+      it('leaves the focus alone if it is elsewhere on the page', async () => {
+        const search = document.createElement('input');
+        document.body.append(search);
+        search.focus();
+        await resize(PHONE);
+
+        expect(document.activeElement).toBe(search);
+        search.remove();
+      });
+    });
+
+    it.each([[500, 'Couldn’t load the Journal.'], [404, '']])('has the notes also when the Journal answers %i', async (code, says) => {
+      journal.getGmIndex.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: code })));
+      await render(PHONE, asGm);
+      expect(words('app-journal-row .label')).toEqual(['Session notes']);
+      expect(one('app-save-problem')?.textContent ?? '').toContain(says);
+
+      await press('Session notes');
+      expect(main().textContent).toContain('The GM\'s own notes');
+      expect(one('app-journal-list')).toBeNull();
     });
 
     it('links the sheet of an NPC', async () => {

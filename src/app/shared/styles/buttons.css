@@ -92,3 +92,26 @@
   opacity: 0.5;
   cursor: not-allowed;
 }
+
+/* Quiet beside a sheet's gold buttons, so that they are not taken for each other. */
+.btn-quiet {
+  min-height: 40px;
+  padding: var(--space-2) var(--space-4);
+  border: 1px solid var(--color-parchment-a25);
+  border-radius: 4px;
+  background: transparent;
+  color: var(--color-parchment-a85);
+  font-family: var(--font-body);
+  font-size: var(--text-base);
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.btn-quiet:hover {
+  border-color: var(--color-parchment-a55);
+  color: var(--color-parchment);
+}
+
+@media (pointer: coarse) {
+  .btn-quiet { min-height: 2.75rem; }
+}

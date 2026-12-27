@@ -23,6 +23,7 @@ function notesStub() {
     keepBoth: vi.fn(),
     useTheirs: vi.fn(),
     showNewer: vi.fn(),
+    scrollTop: 0,
   };
 }
 
@@ -53,6 +54,18 @@ describe('GmNotesPanel', () => {
     expect(element.querySelector('.notes__paper')!.textContent).toBe(notes.text());
     expect(input().classList).toContain('no-print');
     expect(element.querySelector('.notes__head')!.classList).toContain('no-print');
+  });
+
+  it('is at the same place when the notes are opened again', async () => {
+    input().scrollTop = 300;
+    input().dispatchEvent(new Event('scroll'));
+    fixture.destroy();
+    const again = TestBed.createComponent(GmNotesPanel);
+    document.body.append(again.nativeElement);
+    await again.whenStable();
+
+    expect(again.nativeElement.querySelector('.notes__input').scrollTop).toBe(300);
+    again.nativeElement.remove();
   });
 
   it('keeps the place of the GM when the box changes its width', () => {

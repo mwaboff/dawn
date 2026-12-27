@@ -161,6 +161,12 @@ export const routes: Routes = [
         title: 'Campaign GM Screen'
       },
       {
+        path: 'campaign/:id/journal',
+        data: signIn('journal'),
+        loadComponent: () => import('./features/journal/journal-page/journal-page').then(m => m.JournalPage),
+        title: 'Journal'
+      },
+      {
         path: 'campaign/:id',
         data: signIn('campaign'),
         loadComponent: () => import('./features/campaign/campaign').then(m => m.Campaign),

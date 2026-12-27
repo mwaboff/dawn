@@ -68,11 +68,15 @@
 
 .campaign-action-row {
   display: flex;
+  flex-wrap: wrap;
   justify-content: center;
+  gap: .75rem;
   margin: var(--space-9) 0;
   opacity: 0;
   animation: fadeInUp 0.6s ease-out 0.4s forwards;
 }
+
+.campaign-action-row:empty { display: none; }
 
 .campaign-action-btn {
   font-family: var(--font-display);

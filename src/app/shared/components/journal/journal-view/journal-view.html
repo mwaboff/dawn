@@ -27,19 +27,21 @@
       @if (outside(); as outside) {
         <button type="button" class="journal-link" (click)="left.emit()"><span aria-hidden="true">‹&nbsp;</span>{{ outside }}</button>
       }
-      @if (index) {
-        <ng-container [ngTemplateOutlet]="lists" />
-      }
+      <ng-container [ngTemplateOutlet]="lists" />
     </nav>
   }
 
-  <div #main class="main" tabindex="-1" [class.is-list]="!isWide() && isListOpen()">
+  <div #main class="main" tabindex="-1" [class.is-list]="!isWide() && isListOpen()" [class.is-notes]="opened.kind === 'notes'">
     @if (notice(); as notice) {
       <p class="notice" role="status">{{ notice }}</p>
     }
 
-    @if (store.isClosed()) {
-      <p class="text">This Journal isn’t open to you any more.</p>
+    @if (opened.kind === 'notes') {
+      <ng-container [ngTemplateOutlet]="notes()?.content ?? null" />
+    } @else if (store.isClosed()) {
+      @if (!notes()) {
+        <p class="text">This Journal isn’t open to you any more.</p>
+      }
     } @else if (index) {
       @switch (opened.kind) {
         @case ('section') {
@@ -56,21 +58,21 @@
             }
           }
         }
-        @case ('notes') {
-          <ng-container [ngTemplateOutlet]="notes() ?? null" />
-        }
         @default {
           @if (isGm() && isEmpty()) {
             <p class="text">The Journal is empty. What you add is for you alone until you share it.</p>
           } @else if (!isGm() && isWide()) {
             <app-journal-start-view class="text" [campaignId]="campaignId()" [index]="index" [isBesideList]="true" (go)="place.go($event)" />
           }
-          @if (!isWide()) {
-            <ng-container [ngTemplateOutlet]="lists" />
-          }
         }
       }
-    } @else if (!store.failed()) {
+    }
+
+    @if (!isWide() && isListOpen()) {
+      <ng-container [ngTemplateOutlet]="lists" />
+    }
+
+    @if (!index && !store.failed() && !store.isClosed() && opened.kind !== 'notes') {
       <p class="text journal-loading" role="status">Loading</p>
     }
 
@@ -89,7 +91,6 @@
 <!-- The search and what it stands above: beside the open page, or on a phone the screen itself. -->
 <ng-template #lists>
   @if (index) {
-    @let isAlone = !isWide();
     <app-journal-search
       [campaignId]="campaignId()"
       [index]="index"
@@ -97,17 +98,24 @@
       [openPageId]="opened.kind === 'page' ? opened.pageId : null"
       (go)="place.go($event)"
     >
-      @if (isAlone && !isGm() && !search.isOpen()) {
+      @if (!isWide() && !isGm() && !search.isOpen()) {
         <app-journal-start-view [campaignId]="campaignId()" [index]="index" (go)="place.go($event)" />
       }
-      <app-journal-list
-        [index]="index"
-        [beside]="isAlone ? null : opened"
-        [hasNotes]="!!notes()"
-        [hasTonight]="!isAlone || isGm()"
-        (go)="place.go($event)"
-        (openSheet)="openSheet($event)"
-      />
+      <ng-container [ngTemplateOutlet]="rows" />
     </app-journal-search>
+  } @else if (notes()) {
+    <ng-container [ngTemplateOutlet]="rows" />
   }
+</ng-template>
+
+<!-- Also without an index: the notes don't depend on the Journal. -->
+<ng-template #rows>
+  <app-journal-list
+    [index]="index"
+    [beside]="isWide() ? opened : null"
+    [notes]="notes()"
+    [hasTonight]="isWide() || isGm()"
+    (go)="place.go($event)"
+    (openSheet)="openSheet($event)"
+  />
 </ng-template>

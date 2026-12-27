@@ -9,7 +9,7 @@ import { CharacterSheetService } from '../../core/services/character-sheet.servi
 import { AuthService } from '../../core/services/auth.service';
 import { CharacterSheetResponse, ClassCardResponse, SubclassCardResponse } from '../create-character/models/character-sheet-api.model';
 import { provideHttpClient } from '@angular/common/http';
-import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { DiceRollerService } from '../../core/services/dice-roller.service';
 import { MartialStanceResponse } from '../../shared/models/martial-stance-api.model';
 import { TransformationCardResponse } from '../../shared/models/transformation-card-api.model';
@@ -167,6 +167,28 @@ describe('CharacterSheet', () => {
 
     const el: HTMLElement = fixture.nativeElement;
     expect(el.querySelector('.sheet-name')?.textContent?.trim()).toBe('Aragorn');
+  });
+
+  describe('the way to the Journal', () => {
+    const link = () => (fixture.nativeElement as HTMLElement).querySelector('.sheet-header a[href="/campaign/7/journal"]');
+    const statuses = () => TestBed.inject(HttpTestingController).match(request => request.url.endsWith('/campaigns/7/journal/status'));
+
+    it('is there for the owner of a character in a campaign', () => {
+      createComponent('1', of({ ...mockResponse, campaignId: 7 }));
+      fixture.detectChanges();
+      statuses().forEach(request => request.flush({ role: 'PLAYER', revision: 'r1', hasNews: true }));
+      fixture.detectChanges();
+
+      expect(link()!.textContent).toContain('Journal');
+    });
+
+    it.each([[2, 7], [1, undefined]])('is not there for owner %i in campaign %s', (ownerId, campaignId) => {
+      createComponent('1', of({ ...mockResponse, ownerId, campaignId }));
+      fixture.detectChanges();
+
+      expect(statuses()).toHaveLength(0);
+      expect(link()).toBeNull();
+    });
   });
 
   it('shows owner name link when ownerName is present', () => {

@@ -1,0 +1,9 @@
+@if (source(); as source) {
+  <app-journal-view [campaignId]="id()" [source]="source" [outside]="outside" [(way)]="history.way" (left)="leave()" />
+} @else {
+  <!-- A phone has no menu here, so this is the only way off the page. -->
+  <button type="button" class="back" (click)="leave()"><span aria-hidden="true">‹&nbsp;</span>{{ outside }}</button>
+  @if (live.connection() === 'failing') {
+    <app-save-problem message="No connection. Trying again." />
+  }
+}
