@@ -23,7 +23,7 @@ describe('frame answers', () => {
 
   it('hide how it begins and what is kept from the players, and let the rest follow the page', () => {
     const texts = Object.fromEntries(FRAME_PARTS.map(({ id }) => [id, 'Words']));
-    const hidden = partsOf({ texts }).filter(({ audience }) => audience);
+    const hidden = partsOf({ texts }).filter(({ audience }) => audience?.kind !== 'ALL');
 
     expect(hidden.map(({ key, audience }) => [key, audience])).toEqual([['scene', { kind: 'GM' }], ['untold', { kind: 'GM' }]]);
   });
@@ -33,8 +33,8 @@ describe('frame answers', () => {
     const begun = { ...NOTHING, texts: { about: 'Salt', scene: 'A knock' } };
     const switched = switchReaders(switchReaders(begun, 'about'), 'scene');
 
-    expect(hiddenIn(switched)).toEqual(['GM', undefined]);
-    expect(hiddenIn(switchReaders(switchReaders(switched, 'about'), 'scene'))).toEqual([undefined, 'GM']);
+    expect(hiddenIn(switched)).toEqual(['GM', 'ALL']);
+    expect(hiddenIn(switchReaders(switchReaders(switched, 'about'), 'scene'))).toEqual(['ALL', 'GM']);
   });
 
   it('put the chosen words before the own ones, in the order they are offered', () => {

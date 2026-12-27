@@ -119,7 +119,7 @@ describe('JournalText', () => {
       draw('![one](picture:aa)\n\n![two](picture:bb)\n\nSee ![three](picture:aa) here');
 
       const shapes = all('app-journal-picture').map(place => (place as HTMLElement).style.getPropertyValue('--shape'));
-      expect(shapes).toEqual(['0.5', '1.5', '0.5']);
+      expect(shapes).toEqual(['0.5', '', '0.5']);
     });
 
     it('gives two pictures on two lines a figure each', () => {

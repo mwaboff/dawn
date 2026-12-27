@@ -1,8 +1,6 @@
-import { JournalAudience } from '../../../models/journal-api.model';
+import { GM_ONLY } from '../audience/audience-changes';
 import { LineRange } from '../markdown/journal-textarea/markdown-edits';
 import { PageForm, PartForm, newPart } from './page-form';
-
-const GM_ONLY: JournalAudience = { kind: 'GM' };
 
 /**
  * Cuts lines out of a part into one for the GM only. What stood after them becomes a part of its own, for
@@ -15,17 +13,22 @@ export function hideLines(form: PageForm, key: string, { start, end }: LineRange
   const part = form.parts[at];
   const before = withoutBlankEnds(part.text.slice(0, start));
   const after = withoutBlankEnds(part.text.slice(end));
-  if (!before && !after) return { form: withParts(form, at, [{ ...part, likePart: undefined, audience: GM_ONLY }]), hiddenKey: key };
+  if (!before && !after) return { form: withParts(form, at, [{ ...part, likePart: undefined, cutFrom: part.likePart ?? part.cutFrom, audience: GM_ONLY, givenTo: undefined }]), hiddenKey: key };
 
-  const hidden: PartForm = { ...newPart(), text: withoutBlankEnds(part.text.slice(start, end)), audience: GM_ONLY };
+  const hidden: PartForm = { ...newPart(), text: withoutBlankEnds(part.text.slice(start, end)), audience: GM_ONLY, cutFrom: sourceOf(part) };
   const parts = !before ? [hidden, { ...part, text: after }]
     : !after ? [{ ...part, text: before }, hidden]
     : [{ ...part, text: before }, hidden, { ...newPart(), text: after, ...sameReadersAs(part) }];
   return { form: withParts(form, at, parts), hiddenKey: hidden.key };
 }
 
-function sameReadersAs({ id, likePart, audience }: PartForm): Partial<PartForm> {
-  return audience ? { audience } : { likePart: id ?? likePart };
+function sameReadersAs(part: PartForm): Partial<PartForm> {
+  return part.audience ? { audience: part.audience, givenTo: part.givenTo, cutFrom: sourceOf(part) } : { likePart: part.id ?? part.likePart };
+}
+
+/** The part on the server that still has the lines of this one. */
+function sourceOf({ id, likePart, cutFrom }: PartForm): string | undefined {
+  return id ?? likePart ?? cutFrom;
 }
 
 function withParts(form: PageForm, at: number, parts: readonly PartForm[]): PageForm {

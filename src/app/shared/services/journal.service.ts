@@ -85,10 +85,6 @@ export class JournalService {
     return size ? `${url}?size=${size}` : url;
   }
 
-  streamUrl(campaignId: number): string {
-    return this.url(campaignId, 'stream');
-  }
-
   getGmIndex(campaignId: number): Observable<GmJournalIndex> {
     return this.get(this.url(campaignId, 'gm'));
   }

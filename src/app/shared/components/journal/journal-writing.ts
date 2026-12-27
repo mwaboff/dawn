@@ -1,15 +1,13 @@
 import { Signal, computed, effect, inject, linkedSignal, untracked } from '@angular/core';
-import { EMPTY } from 'rxjs';
 
-import { AuthService } from '../../../core/services/auth.service';
 import { GmJournalPage, JournalCharacter, JournalPageKind } from '../../models/journal-api.model';
 import { JournalService } from '../../services/journal.service';
 import { ChangeKeeper, UnsavedChanges } from '../../services/unsaved-changes.service';
-import { SaveQueue } from '../../utils/save-queue';
 import { newFrame } from './frame-builder/frame-answers';
 import { findPage, sectionOfKind } from './journal-contents';
 import { JournalDrafts, StoredDraft } from './journal-drafts.service';
 import { JournalPlace, JournalStep, isList } from './journal-place';
+import { JournalSharing, SavedAudiences } from './journal-sharing';
 import { JournalStore } from './journal-store.service';
 import { PageStart } from './new-page/new-page';
 import { newForm } from './page-editor/page-form';
@@ -24,10 +22,6 @@ export class JournalWriting implements ChangeKeeper {
   private readonly store = inject(JournalStore);
   private readonly journal = inject(JournalService);
   private readonly drafts = inject(JournalDrafts);
-  private readonly authService = inject(AuthService);
-  private readonly userId = this.authService.user()?.id;
-  /** All changes of this Journal, in the order they were made. */
-  private readonly saves = new SaveQueue(() => EMPTY, () => this.authService.user()?.id === this.userId);
 
   /** The page in the editor, or null while the GM reads. */
   readonly page = linkedSignal<JournalStep, WrittenPage | null>({ source: () => this.place.at(), computation: () => null });
@@ -52,18 +46,19 @@ export class JournalWriting implements ChangeKeeper {
     private readonly mayWrite: Signal<boolean>,
     private readonly isWide: Signal<boolean>,
     private readonly place: JournalPlace,
+    private readonly sharing: JournalSharing,
   ) {
     inject(UnsavedChanges).watch(this);
     effect(() => {
       const page = this.adding();
       // Only then is there something to do in the editor.
-      if (page?.problem()) untracked(() => this.page.set(page));
+      if (page?.problem()) untracked(() => this.open(page));
     });
   }
 
   writeNew(kind: JournalPageKind, title = ''): void {
     this.markScroll();
-    this.page.set(WrittenPage.ofNew(this.tools(), kind === 'FRAME' ? newFrame(title) : { ...newForm(kind), title }));
+    this.open(WrittenPage.ofNew(this.tools(), kind === 'FRAME' ? newFrame(title) : { ...newForm(kind), title }));
   }
 
   choosePicture(start: PageStart): void {
@@ -100,7 +95,7 @@ export class JournalWriting implements ChangeKeeper {
       && !(at.kind === 'page' && at.pageId === pageId);
     if (isElsewhere) this.place.go({ kind: 'page', pageId });
     else this.markScroll();
-    this.page.set(WrittenPage.from(this.tools(), draft, draft.key));
+    this.open(WrittenPage.from(this.tools(), draft, draft.key));
   }
 
   discard(draft: StoredDraft): void {
@@ -119,7 +114,7 @@ export class JournalWriting implements ChangeKeeper {
   }
 
   isSaving(): boolean {
-    return this.saves.isBusy();
+    return this.sharing.saves.isBusy();
   }
 
   /** Normally empty: drafts are there when the GM signs in again. */
@@ -134,7 +129,13 @@ export class JournalWriting implements ChangeKeeper {
       return;
     }
     this.markScroll();
-    this.page.set(begin());
+    this.open(begin());
+  }
+
+  /** "Undo" goes first: it could show players a part that the GM is about to write a secret into. */
+  private open(written: WrittenPage): void {
+    this.sharing.forgetUndo();
+    this.page.set(written);
   }
 
   /** Only when leaving what is read: from an editor there is nothing to come back to. */
@@ -147,8 +148,18 @@ export class JournalWriting implements ChangeKeeper {
       campaignId: untracked(this.campaignId),
       journal: this.journal,
       drafts: this.drafts,
-      saves: this.saves,
-      onSaved: (written, saved) => this.onSaved(written, saved),
+      saves: this.sharing.saves,
+      whileSharing: (pageId, save$) => this.sharing.whileSaving(pageId, save$),
+      shownPage: pageId => {
+        const page = this.store.page();
+        return page?.id === pageId && 'version' in page ? page : null;
+      },
+      onReadersChanged: (written, pageId) => {
+        // A new page that had arrived after all is not open yet.
+        if (this.page() === written) this.showPageOf(written, pageId);
+        this.sharing.lookAgain(pageId);
+      },
+      onSaved: (written, saved, audiences) => this.onSaved(written, saved, audiences),
       onDeleted: written => this.onDeleted(written),
       onOther: (written, theirs) => {
         // The GM may have gone elsewhere while it was loaded.
@@ -157,14 +168,23 @@ export class JournalWriting implements ChangeKeeper {
     };
   }
 
-  private onSaved(written: WrittenPage, saved: GmJournalPage): void {
+  private onSaved(written: WrittenPage, saved: GmJournalPage, audiences: SavedAudiences): void {
     const isOpen = this.page() === written || this.adding() === written;
     this.store.showSaved(saved, isOpen);
-    if (!isOpen) return;
+    if (isOpen) {
+      this.showPageOf(written, saved.id);
+      // Typed while the save was on its way: the GM goes on writing.
+      this.page.set(written.isChanged() ? written : null);
+    }
+    this.sharing.afterSave(saved, audiences, this.page() === null);
+  }
+
+  /** The place of a page that was new a moment ago. The editor stays open. */
+  private showPageOf(written: WrittenPage, pageId: string): void {
     const at = this.place.at();
-    if (at.kind !== 'page' || at.pageId !== saved.id) this.place.goToNew(saved.id, sectionOfKind(saved.kind).id);
-    // Typed while the save was on its way: the GM goes on writing.
-    this.page.set(written.isChanged() ? written : null);
+    if (at.kind === 'page' && at.pageId === pageId) return;
+    this.place.goToNew(pageId, sectionOfKind(written.form().kind).id);
+    this.page.set(written);
   }
 
   private onDeleted(written: WrittenPage): void {

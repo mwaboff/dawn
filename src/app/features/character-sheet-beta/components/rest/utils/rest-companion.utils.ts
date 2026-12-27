@@ -5,6 +5,7 @@ import {
   RestCompanionState,
   RestSummaryLine,
 } from '../models/rest.model';
+import { joinNames } from '../../../../../shared/utils/text.utils';
 import { clearMarked, gainCapped } from './rest-track.utils';
 
 /**
@@ -223,10 +224,4 @@ export function toCompanionChanges(
         : null;
     })
     .filter((change): change is RestCompanionChange => change !== null);
-}
-
-/** "Rex", "Rex and Mote", "Rex, Mote and Pip". */
-function joinNames(names: readonly string[]): string {
-  if (names.length <= 1) return names[0] ?? '';
-  return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
 }

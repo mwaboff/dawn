@@ -1,6 +1,6 @@
 import {
   GmJournalIndex, GmJournalPage, JournalAudience, JournalCharacter, JournalCharacterEntry, JournalIndex, JournalNewsItem, JournalNpc, JournalPage,
-  JournalPageKind, JournalPageSummary, JournalSearchHit, JournalSession,
+  JournalPageKind, JournalPageSummary, JournalPlayer, JournalSearchHit, JournalSession,
 } from '../../models/journal-api.model';
 
 /** What a reader and a GM are sent, as far as the reading views care. */
@@ -34,11 +34,14 @@ export const JOURNAL_SECTIONS: readonly JournalSection[] = [
   { id: 'other', title: 'Other', kind: 'OTHER' },
 ];
 
+/** `audience` only for a GM. */
+type ListedPage = JournalPageSummary & { readonly audience?: JournalAudience };
+
 /** One thing in a section: a page, or a character that has none yet. */
 export interface JournalEntry {
   readonly title: string;
   readonly line?: string;
-  readonly page?: JournalPageSummary;
+  readonly page?: ListedPage;
   readonly character?: JournalCharacterEntry;
 }
 
@@ -69,9 +72,14 @@ export function runningSession(index: AnyJournalIndex): JournalPageSummary | und
   return index.pages.find(page => page.session?.running);
 }
 
+/** For the names of those who see something. Only a GM is sent them. */
+export function playersOf(index: AnyJournalIndex | null): readonly JournalPlayer[] {
+  return index && 'players' in index ? index.players : [];
+}
+
 /** What a section holds, in the server's order. The running session isn't in one: it stands alone as "Tonight". */
 export function entriesOf(index: AnyJournalIndex, section: JournalSection): JournalEntry[] {
-  const pages = index.pages.filter(page => page.kind === section.kind && !page.session?.running);
+  const pages: ListedPage[] = index.pages.filter(page => page.kind === section.kind && !page.session?.running);
   if (section.id !== 'characters') return pages.map(page => ({ title: page.title, line: page.summary, page }));
 
   const characters = index.characters.map(character => {

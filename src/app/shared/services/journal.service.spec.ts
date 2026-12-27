@@ -51,8 +51,8 @@ describe('JournalService', () => {
     [
       'PUT',
       '/gm/audience',
-      { type: 'PART', id: 'x1', audience: { kind: 'ALL' }, openPage: true },
-      s => s.setAudience(7, { type: 'PART', id: 'x1', audience: { kind: 'ALL' }, openPage: true }),
+      { type: 'PART', id: 'x1', audience: { kind: 'ALL' }, openPage: true, readers: 'r1' },
+      s => s.setAudience(7, { type: 'PART', id: 'x1', audience: { kind: 'ALL' }, openPage: true, readers: 'r1' }),
     ],
     [
       'PUT',
@@ -61,12 +61,14 @@ describe('JournalService', () => {
         now: [{ type: 'PAGE', id: 'k3', audience: { kind: 'ALL' } }],
         before: [{ type: 'PAGE', id: 'k3', audience: { kind: 'GM' } }],
         state: 's1',
+        readers: 'r1',
       },
       s =>
         s.undoAudience(7, {
           now: [{ type: 'PAGE', id: 'k3', audience: { kind: 'ALL' } }],
           before: [{ type: 'PAGE', id: 'k3', audience: { kind: 'GM' } }],
           state: 's1',
+        readers: 'r1',
         }),
     ],
     ['POST', '/gm/sessions', {}, s => s.startSession(7)],
@@ -105,6 +107,7 @@ describe('JournalService', () => {
   it('sends the whole page', () => {
     const page = {
       version: 3,
+      readers: 'r1',
       kind: 'PERSON' as const,
       title: 'Silas',
       summary: null,
@@ -147,6 +150,5 @@ describe('JournalService', () => {
   it('gives the addresses the browser loads itself', () => {
     expect(service.pictureUrl(7, 'p4')).toBe(`${BASE}/pictures/p4`);
     expect(service.pictureUrl(7, 'p4', 'small')).toBe(`${BASE}/pictures/p4?size=small`);
-    expect(service.streamUrl(7)).toBe(`${BASE}/stream`);
   });
 });

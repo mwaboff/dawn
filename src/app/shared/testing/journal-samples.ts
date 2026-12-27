@@ -1,3 +1,4 @@
+import { partReaders } from '../components/journal/audience/part-readers';
 import { GmJournalPage, JournalIndex, JournalPage, JournalPageSummary } from '../models/journal-api.model';
 
 export function journalEntry(id: string, overrides: Partial<JournalPageSummary> = {}): JournalPageSummary {
@@ -20,8 +21,15 @@ export function journalPage(id: string, overrides: Partial<JournalPage> = {}): J
   };
 }
 
+/** As the server says it: who really reads a page and its parts. */
+export function readersOf({ audience, parts }: Pick<GmJournalPage, 'audience' | 'parts'>): string {
+  if (audience.kind === 'GM') return 'GM';
+  const readers = parts.map(part => ({ id: part.id, audience: partReaders(audience, part.audience) })).filter(part => part.audience.kind !== 'GM');
+  return JSON.stringify([audience, readers]);
+}
+
 export function gmJournalPage(id: string, overrides: Partial<GmJournalPage> = {}): GmJournalPage {
-  return {
+  const page: GmJournalPage = {
     ...journalEntry(id),
     version: 1,
     audience: { kind: 'GM' },
@@ -29,6 +37,8 @@ export function gmJournalPage(id: string, overrides: Partial<GmJournalPage> = {}
     lines: [],
     pins: [],
     mentionedIn: [],
+    readers: '',
     ...overrides,
   };
+  return { ...page, readers: readersOf(page) };
 }

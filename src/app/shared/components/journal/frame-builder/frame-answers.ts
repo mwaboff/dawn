@@ -1,3 +1,4 @@
+import { EVERYONE, GM_ONLY } from '../audience/audience-changes';
 import { PageForm, PartForm, newForm } from '../page-editor/page-form';
 import { FRAME_PARTS, FRAME_STEPS, FramePart, FramePartId } from './frame-steps';
 
@@ -34,10 +35,10 @@ export function switchReaders(answers: FrameAnswers, id: FramePartId): FrameAnsw
   return { ...answers, isForGm: { ...answers.isForGm, [id]: !isForGm(part, answers) } };
 }
 
-/** Without an audience a part follows its page. */
+/** Always with an audience, so that a save that wasn't answered can't leave the one from before. */
 function toPart(part: FramePart, answers: FrameAnswers): PartForm {
   const { id, heading } = part;
-  return { key: id, heading, text: textOf(id, answers), audience: isForGm(part, answers) ? { kind: 'GM' } : undefined };
+  return { key: id, heading, text: textOf(id, answers), audience: isForGm(part, answers) ? GM_ONLY : EVERYONE };
 }
 
 function isForGm({ id, isForGm }: FramePart, answers: FrameAnswers): boolean {

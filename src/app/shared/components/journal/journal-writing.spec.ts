@@ -666,6 +666,23 @@ describe('Writing in the Journal', () => {
       expect(button('Add a part')).toBeUndefined();
     });
 
+    it('is saved with who the GM saw reading the page, and not when that is no longer true', async () => {
+      stubDrawing();
+      await render(PHONE, 'silas');
+      const { readers } = server.pages.get('silas')!;
+      await press('Edit');
+      await press('Add a picture');
+      await choose();
+      server.next.push(new HttpErrorResponse({ status: 409, error: { error: 'Readers Changed' } }));
+      await press('Save');
+
+      const [, , request] = server.updatePage.mock.lastCall!;
+      expect(request).toMatchObject({ pictureId: server.pictures[0].id, readers });
+      expect(server.pages.get('silas')!.picture).toBeUndefined();
+      expect(isWriting()).toBe(true);
+      expect(server.updatePage).toHaveBeenCalledOnce();
+    });
+
     it('goes into the text where the caret was', async () => {
       stubDrawing();
       await render(PHONE, 'silas');
