@@ -121,6 +121,7 @@ export class JournalView {
   private readonly main = viewChild<ElementRef<HTMLElement>>('main');
   private readonly newButton = viewChild(NewPage);
   private readonly finder = viewChild(JournalSearch);
+  private readonly finderBox = viewChild<JournalSearch, ElementRef<HTMLElement>>(JournalSearch, { read: ElementRef });
   private readonly width = hostWidth();
   readonly isWide = computed(() => this.width() >= ROOM_FOR_LIST);
   readonly isGm = computed(() => this.source().role === 'gm');
@@ -177,11 +178,15 @@ export class JournalView {
     const isKnown = index !== null || this.store.isClosed() || this.store.failed() !== null;
     return notes && isKnown && !(this.isEmpty() && notes.isEmpty) ? NOTES : null;
   });
-  /** What is open. Notes that opened by themselves stay, whatever changes: the GM may be typing in them. */
+  /**
+   * What is open. Notes that opened by themselves stay, whatever changes: the GM may be typing in them. What stood beside the
+   * list stays as well when the list has to make way, as when a tablet is turned. Then `keepOpen` makes it the place.
+   */
   readonly open = linkedSignal<{ at: JournalSpot; first: JournalSpot | null; isWide: boolean }, JournalSpot>({
     source: () => ({ at: this.asked(), first: this.besideList(), isWide: this.isWide() }),
     computation: ({ at, first, isWide }, previous) => {
       if (isWide && previous?.value === NOTES && isSamePlace(previous.source.at, at)) return NOTES;
+      if (!isWide && previous?.source.at === at) return previous.value;
       return isList(at) && first ? first : at;
     },
   });
@@ -256,9 +261,6 @@ export class JournalView {
     return !isSaidAbove && this.live.connection() === 'failing';
   });
 
-  /** What stands beside the list without the GM having gone there. Null while the list has no room beside it. */
-  private stoodBeside: JournalSpot | null = null;
-
   constructor() {
     leaveForgottenEntry();
     effect(() => {
@@ -290,8 +292,8 @@ export class JournalView {
       if (isNothingHere && !this.writing.page() && !isList(this.place.at())) untracked(() => this.place.startOver());
     });
     effect(() => {
-      // Going somewhere would close the editor.
-      if (!this.writing.page()) this.keepOpen(this.isWide(), this.open());
+      // Going somewhere would close what lies over the place: the editor, the window of a new picture, the view as a player.
+      if (!this.writing.page() && !this.writing.newPicture() && !this.seeAs.player()) this.keepOpen(this.isWide(), this.open());
     });
     effect(() => {
       if (this.isWide()) this.covers.emit('none');
@@ -362,11 +364,20 @@ export class JournalView {
     void this.router.navigateByUrl(characterSheetPath(sheetId));
   }
 
-  /** When the list has to make way, as when a tablet is turned, what stood beside it stays. */
+  /** What stood beside the list is the place once the list has made way. Unless the GM is searching, then it is the list. */
   private keepOpen(isWide: boolean, open: JournalSpot): void {
-    const isAtList = isList(untracked(this.place.at));
-    const kept = isWide ? null : this.stoodBeside;
-    this.stoodBeside = isWide && isAtList && !isList(open) ? open : null;
-    if (kept && isAtList) untracked(() => this.place.go(kept));
+    untracked(() => {
+      const at = this.place.at();
+      if (isWide || !isList(at) || isList(open)) return;
+      if (this.isInSearch()) this.open.set(at);
+      else this.place.go(open);
+    });
+  }
+
+  /** There are words in the search, and the focus is there or nowhere. A line that everyone reads along would end with its page. */
+  private isInSearch(): boolean {
+    const focused = document.activeElement;
+    const isElsewhere = focused !== null && focused !== document.body && !this.finderBox()?.nativeElement.contains(focused);
+    return this.search.words() !== '' && !isElsewhere && !this.session.lines.isLive();
   }
 }

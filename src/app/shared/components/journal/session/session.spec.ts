@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthService } from '../../../../core/services/auth.service';
 import { GmJournalLine } from '../../../models/journal-api.model';
 import { JournalService } from '../../../services/journal.service';
+import { ScreenLayout } from '../../../services/screen-layout.service';
 import { FakeJournalLive, fakeJournalLive } from '../../../testing/fake-journal-live';
 import { clickAgain, clickNow, clickOnce, clickTime, clickTwice, passTime } from '../../../testing/clicks';
 import { FakeJournalServer } from '../../../testing/fake-journal-server';
@@ -1427,6 +1428,23 @@ describe('A session in the Journal of a GM', () => {
       expect(server.stopSession).not.toHaveBeenCalled();
       expect(hasButton('Edit')).toBe(true);
     });
+  });
+
+  it.each([['tonight’s begins at its end, where the last line stands', TODAY, 900], ['one that somebody forgot to end begins at its top', '2026-01-08', 0]])('%s', async (_, date, scrollTop) => {
+    vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(900);
+    tonight([line('a', 'Four notes')], date);
+    await render(PHONE);
+
+    expect(host.querySelector('.main')!.scrollTop).toBe(scrollTop);
+  });
+
+  it('has what is on the table above it on a phone', async () => {
+    TestBed.overrideProvider(ScreenLayout, { useValue: { isPhone: signal(true) } });
+    await render(PHONE);
+    live.hear({ table: { pageId: 'silas', kind: 'PERSON', title: 'Silas', since: '1' } });
+    await settle();
+
+    expect(host.querySelector('.main app-journal-table-strip')!.textContent).toContain('Silas');
   });
 
   it('that somebody forgot to end does not stand in the way of the next', async () => {
