@@ -1,5 +1,6 @@
 import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -132,6 +133,22 @@ describe('A campaign frame, step by step', () => {
     await press('Create the frame');
 
     expect(madePages()).toMatchObject([{ title: 'Campaign frame', parts: [] }]);
+  });
+
+  it('goes with the browser\'s Back to the question before, and closes at the first', async () => {
+    await begin();
+    await next(2);
+    const goBack = async () => {
+      fixture.debugElement.query(By.directive(JournalView)).componentInstance.closeFront();
+      await fixture.whenStable();
+    };
+
+    await goBack();
+    expect(one('.count')!.textContent).toBe('2 of 7');
+    await goBack();
+    expect(one('.count')!.textContent).toBe('1 of 7');
+    await goBack();
+    expect(one('app-journal-frame-builder')).toBeNull();
   });
 
   it('takes the focus to the question on a phone, and into the box where there is a keyboard', async () => {

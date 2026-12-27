@@ -1,11 +1,22 @@
-<h2 id="pinned-rules-title" class="pins__title">Pinned rules</h2>
-<!-- A click leaves the focus where it is, so that a GM who is typing can go on. -->
-<ul class="pins__list" aria-labelledby="pinned-rules-title">
-  @for (topic of topics(); track topic.id) {
-    <li>
-      <button type="button" class="pins__pin" (mousedown)="$event.preventDefault()" (click)="opened.emit(topic.id)">{{ topic.title }}</button>
-    </li>
-  } @empty {
-    <li class="pins__none">Pin a topic in the rules to keep it here.</li>
+<h2 id="pinned-rules-title" class="pins__title">
+  @if (canFold()) {
+    <button type="button" class="pins__fold" [attr.aria-expanded]="!isFolded()" (click)="pinned.toggleFold()">
+      Pinned rules
+      <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M9.5 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" /></svg>
+    </button>
+  } @else {
+    Pinned rules
   }
-</ul>
+</h2>
+@if (!isFolded()) {
+  <!-- A click leaves the focus where it is, so that a GM who is typing can go on. -->
+  <ul class="pins__list" aria-labelledby="pinned-rules-title">
+    @for (topic of pinned.topics(); track topic.id) {
+      <li>
+        <button type="button" class="pins__pin" (mousedown)="$event.preventDefault()" (click)="opened.emit(topic.id)">{{ topic.title }}</button>
+      </li>
+    } @empty {
+      <li class="pins__none">Pin a topic in the rules to keep it here.</li>
+    }
+  </ul>
+}

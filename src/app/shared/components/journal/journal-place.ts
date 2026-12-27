@@ -37,6 +37,8 @@ export interface ViewForPlace {
   /** There are words in the search field. */
   readonly isSearching: Signal<boolean>;
   readonly leave: () => void;
+  /** What is on the screen. Beside the list something can be open without the user having gone there. */
+  readonly open: () => JournalSpot;
   readonly scrolled: () => number;
 }
 
@@ -71,7 +73,8 @@ export class JournalPlace {
     const { at, trail } = this.way();
     // What is left of the list is the search if there is one, so that Back leads to the hits and says so.
     const left: JournalStep = isList(at) ? { kind: this.view.isSearching() ? 'search' : 'start' } : at;
-    this.way.set({ at: spot, trail: isSamePlace(spot, left) ? trail : [...trail, leftAt(left, this.view.scrolled())] });
+    const isThere = isSamePlace(spot, left) || isSamePlace(spot, this.view.open());
+    this.way.set({ at: spot, trail: isThere ? trail : [...trail, leftAt(left, this.view.scrolled())] });
   }
 
   back(): void {
@@ -138,18 +141,31 @@ export function isSamePlace(a: JournalSpot, b: JournalSpot): boolean {
   return a.kind === b.kind;
 }
 
-export type JournalMove = { readonly kind: 'further' } | { readonly kind: 'back'; readonly steps: number } | { readonly kind: 'replaced' };
-
 /**
- * What happened between two ways, for a page that keeps the browser's history in step. `back` counts the
- * places, skipped ones included. It is also `back` when the user is sent to the start they came from, as
- * after "taken back". Another part of the same page is `replaced`, and so is any other jump.
+ * What happened between two ways, for a page that keeps the browser's history in step.
+ * - `back`: so many steps back, skipped places included. Also when the user is sent to the start they came from, as after "taken back".
+ * - `further`: so many places more, or none if it is still the same place, such as another part of the page.
+ * - `instead`: another place where the last one was, and so many more after it.
+ * - `elsewhere`: any other jump.
  */
+export type JournalMove = { readonly kind: 'back' | 'further' | 'instead'; readonly steps: number } | { readonly kind: 'elsewhere' };
+
 export function compareWays(before: JournalWay, now: JournalWay): JournalMove {
-  const was = [...before.trail, before.at];
-  const is = [...now.trail, now.at];
-  const isSameWay = is.slice(0, was.length).every((step, i) => isSamePlace(step, was[i]));
-  if (isSameWay && is.length === was.length + 1) return { kind: 'further' };
-  if (isSameWay && is.length < was.length) return { kind: 'back', steps: was.length - is.length };
-  return { kind: 'replaced' };
+  const [was, is] = [stepsOf(before), stepsOf(now)];
+  const parting = was.findIndex((step, i) => i >= is.length || !isSamePlace(step, is[i]));
+  if (parting === -1) return { kind: 'further', steps: is.length - was.length };
+  if (parting === is.length) return { kind: 'back', steps: was.length - is.length };
+  if (parting === was.length - 1) return { kind: 'instead', steps: is.length - was.length };
+  return { kind: 'elsewhere' };
+}
+
+/** The way as it was so many places ago. */
+export function wayBefore(way: JournalWay, places: number): JournalWay {
+  const steps = stepsOf(way);
+  const last = steps.length - 1 - places;
+  return { at: steps[last], trail: steps.slice(0, last) };
+}
+
+function stepsOf({ at, trail }: JournalWay): readonly JournalStep[] {
+  return [...trail, at];
 }

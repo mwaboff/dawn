@@ -11,6 +11,7 @@ describe('PinnedRulesPanel', () => {
 
   beforeEach(() => {
     localStorage.clear();
+    sessionStorage.clear();
     fixture = TestBed.createComponent(PinnedRulesPanel);
     element = fixture.nativeElement;
     fixture.detectChanges();
@@ -25,6 +26,22 @@ describe('PinnedRulesPanel', () => {
 
     expect(opened).toHaveBeenCalledWith('rests');
     expect(mouseDown.defaultPrevented).toBe(true);
+  });
+
+  it('folds the topics away where the room is needed, until the GM unfolds them', () => {
+    const topics = buttons().length;
+    fixture.componentRef.setInput('canFold', true);
+    fixture.detectChanges();
+    expect(buttons().map(button => [button.textContent!.trim(), button.ariaExpanded])).toEqual([['Pinned rules', 'false']]);
+
+    buttons()[0].click();
+    fixture.detectChanges();
+    expect(buttons()).toHaveLength(topics + 1);
+    fixture.componentRef.setInput('canFold', false);
+    fixture.detectChanges();
+    fixture.componentRef.setInput('canFold', true);
+    fixture.detectChanges();
+    expect(buttons()[0].ariaExpanded).toBe('true');
   });
 
   it('follows the pins, down to none', () => {

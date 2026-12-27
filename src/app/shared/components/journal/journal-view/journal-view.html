@@ -5,7 +5,7 @@
 @if (seeAs.player(); as player) {
   <app-journal-see-as-bar [name]="player.name" (done)="seeAs.stop()" />
   <!-- Another Journal with a store of its own, so nothing of the GM's is in it. -->
-  <app-journal-view class="as-player" [campaignId]="campaignId()" [source]="player.source" [notInJournal]="player.notInJournal" [(way)]="seeAs.way" />
+  <app-journal-view #asPlayer class="as-player" [campaignId]="campaignId()" [source]="player.source" [notInJournal]="player.notInJournal" [(way)]="seeAs.way" />
 } @else {
   @if ((!isWide() || isMap()) && !written && place.backLabel(); as back) {
     <header class="journal-settles" [class.is-over-map]="isMap()">

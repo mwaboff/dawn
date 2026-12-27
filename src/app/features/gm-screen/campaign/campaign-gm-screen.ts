@@ -1,4 +1,4 @@
-import { Component, ChangeDetectionStrategy, DestroyRef, OnInit, inject, input, signal, computed, effect, numberAttribute } from '@angular/core';
+import { Component, ChangeDetectionStrategy, DestroyRef, OnInit, inject, input, signal, computed, effect, numberAttribute, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -78,6 +78,7 @@ export class CampaignGmScreen implements OnInit, HoldsChanges {
   readonly errorStatus = signal<number | null>(null);
   /** Set while the GM is asked whether to leave without saving. */
   readonly answerLeaving = signal<((leave: boolean) => void) | null>(null);
+  private readonly stage = viewChild(TableStage);
   /** The character open over the stage. */
   readonly openCharacter = signal<PressedCharacter | null>(null);
 
@@ -136,6 +137,8 @@ export class CampaignGmScreen implements OnInit, HoldsChanges {
    * nothing here to stay for.
    */
   canLeave(): boolean | Promise<boolean> {
+    // The browser's Back. The router then goes forward again to this page.
+    if (this.router.currentNavigation()?.trigger === 'popstate' && this.stage()?.closeFront()) return false;
     this.onLeavingAnswered(false);
     if (!this.authService.user() || !this.leavingWarning()) return true;
     return new Promise(resolve => this.answerLeaving.set(resolve));

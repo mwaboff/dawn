@@ -4,7 +4,7 @@ import {
   viewChild, viewChildren,
 } from '@angular/core';
 
-import type { JournalWay } from '../../../../shared/components/journal/journal-place';
+import { JournalHistory } from '../../../../shared/components/journal/journal-history';
 import { JournalSource } from '../../../../shared/components/journal/journal-store.service';
 import { GameTable } from '../../../../shared/components/journal/table/game-table.service';
 import { TableStrip } from '../../../../shared/components/journal/table/table-strip/table-strip';
@@ -12,6 +12,7 @@ import { TableStrip } from '../../../../shared/components/journal/table/table-st
 import { JournalView } from '../../../../shared/components/journal/journal-view/journal-view';
 import type { JournalCovers } from '../../../../shared/components/journal/journal-view/journal-view';
 import { SETTLE_MS } from '../../../../shared/services/deliberate-taps.service';
+import { EscapeStack } from '../../../../shared/services/escape-stack.service';
 import { LastFight } from '../../../../shared/services/last-fight.service';
 import { ScreenLayout } from '../../../../shared/services/screen-layout.service';
 import { isLookUpKey } from '../../components/rules-reference/is-look-up-key';
@@ -49,7 +50,7 @@ const COVERED: readonly JournalCovers[] = ['none', 'top', 'all'];
     '[class.is-phone]': 'isPhone()',
     '[class.is-covering]': "covers() !== 'none'",
     '[class.is-without-tabs]': "covers() === 'all'",
-    '[class.is-uncovering]': 'isUncovering()',
+    '[class.is-settling]': 'isSettling()',
     '(document:keydown)': 'onKeydown($event)',
   },
 })
@@ -59,8 +60,10 @@ export class TableStage implements OnInit {
   private readonly fights = inject(CampaignFights);
   protected readonly notes = inject(GmNotes);
   private readonly countdowns = inject(CampaignCountdowns);
+  private readonly escapeStack = inject(EscapeStack);
   protected readonly table = inject(GameTable);
-  protected readonly isPhone = inject(ScreenLayout).isPhone;
+  private readonly screen = inject(ScreenLayout);
+  protected readonly isPhone = this.screen.isPhone;
 
   /** The tab that the address asks for. Read once. */
   readonly startTab = input<string>();
@@ -74,6 +77,13 @@ export class TableStage implements OnInit {
   private readonly phoneOrder = createTabOrder({ tabs: PHONE_TABS, name: 'gm-tabs-phone', isBrowser: this.isBrowser });
   protected readonly order = computed(() => (this.isPhone() ? this.phoneOrder : this.wideOrder));
 
+  /** Where the GM is in the Journal, and on which tab, so that the browser's Back leads through the Journal before it leaves the GM screen. */
+  private readonly history = new JournalHistory({
+    tabs: { open: () => this.active(), show: tab => this.active.set(this.tabFor(this.isPhone(), tab as StageTabId)) },
+    closeFront: () => this.closeFront(),
+  });
+  protected readonly journalWay = this.history.way;
+
   /** The last tab that larger screens have too. They show it in the place of a phone's own. */
   private lastWideTab = this.wideOrder.opensOn();
   /** A phone's own tab while a larger screen shows another in its place. */
@@ -84,16 +94,15 @@ export class TableStage implements OnInit {
    */
   readonly active = linkedSignal<boolean, StageTabId>({
     source: this.isPhone,
-    computation: (isPhone, previous) => untracked(() => (previous ? this.tabFor(isPhone, previous.value) : this.order().opensOn())),
+    computation: (isPhone, previous) => untracked(() => (previous ? this.tabFor(isPhone, previous.value) : this.firstTab())),
   });
   protected readonly campaignId = this.context.campaignId;
   protected readonly journalSource: JournalSource = { role: 'gm' };
-  /** Where the GM is in the Journal. This is `JOURNAL_START`, whose import would load code of the Journal with the GM screen. */
-  protected readonly journalWay = signal<JournalWay>({ at: { kind: 'start' }, trail: [] });
   protected readonly journalCovers = signal<JournalCovers>('none');
-  /** The Journal has just given back rows or tabs, which came under the finger that closed something. */
-  protected readonly isUncovering = signal(false);
-  private uncovering: ReturnType<typeof setTimeout> | undefined;
+  /** Something else has just come under the finger, such as rows or tabs that the Journal gave back. */
+  protected readonly isSettling = signal(false);
+  private settling: ReturnType<typeof setTimeout> | undefined;
+  private wasJournal: boolean | undefined;
   /** What the open tab needs of a phone's screen besides its own place. */
   readonly covers = computed<JournalCovers>(() => {
     if (!this.isPhone()) return 'none';
@@ -133,13 +142,17 @@ export class TableStage implements OnInit {
   });
 
   constructor() {
-    inject(DestroyRef).onDestroy(() => clearTimeout(this.uncovering));
+    inject(DestroyRef).onDestroy(() => clearTimeout(this.settling));
     // The page opens again on the tab the GM was on last.
     effect(() => {
       const tab = this.active();
       untracked(() => {
         this.order().use(tab);
         if (isWideTab(tab)) this.lastWideTab = tab;
+        const isJournal = tab === 'journal';
+        // The party above the tabs is shorter while the Journal is open.
+        if (this.wasJournal === !isJournal && this.screen.kind() === 'upright') this.settle();
+        this.wasJournal = isJournal;
       });
     });
   }
@@ -156,6 +169,11 @@ export class TableStage implements OnInit {
     // The fight buttons of the builder and of the lists of encounters lead here.
     const campaignId = this.context.campaignId();
     if (campaignId !== null && this.lastFight.requested(campaignId) !== null) this.active.set('fight');
+  }
+
+  /** What the browser's Back does before it goes anywhere: closes the window in front, or what lies over the open place of the Journal. */
+  closeFront(): boolean {
+    return this.escapeStack.closeWindow() || (this.active() === 'journal' && this.journal()?.closeFront() === true);
   }
 
   lookUp(): void {
@@ -180,16 +198,25 @@ export class TableStage implements OnInit {
   protected onJournalCovers(covers: JournalCovers): void {
     const isLess = COVERED.indexOf(covers) < COVERED.indexOf(this.journalCovers());
     this.journalCovers.set(covers);
-    if (!isLess) return;
-    clearTimeout(this.uncovering);
-    this.isUncovering.set(true);
-    this.uncovering = setTimeout(() => this.isUncovering.set(false), SETTLE_MS);
+    if (isLess) this.settle();
   }
 
   protected onKeydown(event: KeyboardEvent): void {
     if (!isLookUpKey(event)) return;
     event.preventDefault();
     this.lookUp();
+  }
+
+  private settle(): void {
+    clearTimeout(this.settling);
+    this.isSettling.set(true);
+    this.settling = setTimeout(() => this.isSettling.set(false), SETTLE_MS);
+  }
+
+  /** The one that was open here before a reload, or else the last one of this device. */
+  private firstTab(): StageTabId {
+    const { tabBefore } = this.history;
+    return this.order().tabs().find(({ id }) => id === tabBefore)?.id ?? this.order().opensOn();
   }
 
   /** The tab to show now that the window is, or is no longer, a phone's. */

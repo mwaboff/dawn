@@ -28,6 +28,7 @@ export interface PressedCharacter {
   styleUrl: './sheet-viewer-panel.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [PartyCard],
+  host: { '[class.is-short]': 'isShort()' },
 })
 export class SheetViewerPanel {
   private readonly context = inject(GmScreenContext);
@@ -37,6 +38,8 @@ export class SheetViewerPanel {
 
   /** Whose character is open over the stage. */
   readonly openId = input<number | null>(null);
+  /** Each character on one line, for a page that needs the room. */
+  readonly isShort = input(false);
   readonly pressed = output<PressedCharacter>();
 
   readonly groups = computed<readonly PartyGroup[]>(() => {

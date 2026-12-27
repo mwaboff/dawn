@@ -17,7 +17,11 @@ export class PinnedRules {
   private readonly isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
   private readonly stored = createStoredIds({ storageKey: 'pinned-rules', isBrowser: this.isBrowser });
 
+  private readonly unfolded = createStoredIds({ storageKey: 'pinned-rules-unfolded', isBrowser: this.isBrowser, forThisTab: true });
+
   readonly topics = computed(() => pinnedBy(this.stored.ids()));
+  /** The GM wants to see them also where they are folded away. */
+  readonly isUnfolded = computed(() => this.unfolded.ids() !== null);
 
   constructor() {
     for (const storageKey of OLD_KEYS) createStoredIds({ storageKey, isBrowser: this.isBrowser }).clear();
@@ -25,6 +29,11 @@ export class PinnedRules {
 
   isPinned(topic: GmPanelDef): boolean {
     return this.topics().includes(topic);
+  }
+
+  toggleFold(): void {
+    if (this.isUnfolded()) this.unfolded.clear();
+    else this.unfolded.update(() => []);
   }
 
   toggle(topic: GmPanelDef): void {

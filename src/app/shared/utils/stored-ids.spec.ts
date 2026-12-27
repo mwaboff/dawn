@@ -16,6 +16,15 @@ describe('createStoredIds', () => {
     expect(localStorage.getItem(KEY)).toBe('["b","a"]');
   });
 
+  it('keeps them for this browser tab only, if that is asked for', () => {
+    const forThisTab = () => createStoredIds({ storageKey: 'pins', isBrowser: true, forThisTab: true });
+    forThisTab().update(() => ['a']);
+
+    expect(forThisTab().ids()).toEqual(['a']);
+    expect(create().ids()).toBeNull();
+    sessionStorage.clear();
+  });
+
   it('tells an empty list from nothing saved', () => {
     expect(create().ids()).toBeNull();
     create().update(() => []);

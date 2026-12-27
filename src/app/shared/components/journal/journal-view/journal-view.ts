@@ -121,6 +121,9 @@ export class JournalView {
   private readonly main = viewChild<ElementRef<HTMLElement>>('main');
   private readonly newButton = viewChild(NewPage);
   private readonly finder = viewChild(JournalSearch);
+  private readonly editor = viewChild(PageEditor);
+  private readonly frameBuilder = viewChild(FrameBuilder);
+  private readonly asPlayer = viewChild<JournalView>('asPlayer');
   private readonly width = hostWidth();
   readonly isWide = computed(() => this.width() >= ROOM_FOR_LIST);
   readonly isGm = computed(() => this.source().role === 'gm');
@@ -148,6 +151,7 @@ export class JournalView {
     outside: this.outside,
     isSearching: this.search.isSearching,
     leave: () => this.left.emit(),
+    open: () => this.open(),
     // Something else can have the place, such as the editor. Then it is as it was before that.
     scrolled: () => this.main()?.nativeElement.scrollTop ?? this.place.at().scroll ?? 0,
   });
@@ -310,6 +314,27 @@ export class JournalView {
   openPage(pageId: string): void {
     const page: JournalSpot = { kind: 'page', pageId };
     if (!isSamePlace(this.place.at(), page)) this.place.go(page);
+  }
+
+  /**
+   * For a host whose Back is about to leave the place: takes one step back in what lies over it, or says that nothing does.
+   * An editor with something typed in it only asks.
+   */
+  closeFront(): boolean {
+    if (this.seeAs.player()) {
+      const player = this.asPlayer();
+      if (player && player.way().trail.length > 0) player.place.back();
+      else this.seeAs.stop();
+      return true;
+    }
+    const editor = this.editor() ?? this.frameBuilder();
+    if (editor) {
+      editor.goBack();
+      return true;
+    }
+    if (this.isWide() || !this.isListOpen() || !this.search.words()) return false;
+    this.search.close();
+    return true;
   }
 
   /** Its sheet, or for a GM who may write the page that it doesn't have yet. */

@@ -145,14 +145,16 @@ app-dice-roller {
 :host(.is-phone) .has-stopped :is(.top__name, .top__reorder) { display: none; }
 
 .top__reorder {
+  display: grid;
   flex: none;
-  min-height: 44px;
-  padding: 0;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  /* The sign itself ends where the rows below end. */
+  margin-right: -12px;
   border: none;
   background: none;
-  color: var(--color-accent-bright);
-  font-family: var(--font-body);
-  font-size: var(--text-sm);
+  color: var(--color-parchment-a80);
   cursor: pointer;
 }
 

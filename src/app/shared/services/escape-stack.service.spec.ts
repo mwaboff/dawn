@@ -77,6 +77,22 @@ describe('EscapeStack', () => {
     expect(closed).toEqual([]);
   });
 
+  it('closes the window in front without the key, and nothing that is no window', () => {
+    stack.add(close('stat block'));
+    expect(stack.closeWindow()).toBe(false);
+
+    const removeWindow = stack.addWindow(close('window'));
+    const removeDialog = stack.addDialog(close('dialog'));
+    stack.add(close('another'));
+    expect(stack.closeWindow()).toBe(true);
+    removeDialog();
+    stack.closeWindow();
+    removeWindow();
+
+    expect(closed).toEqual(['dialog', 'window']);
+    expect(stack.closeWindow()).toBe(false);
+  });
+
   it('keeps a dialog in front of what is opened behind it', () => {
     const dialog = close('dialog');
     const dice = close('dice');

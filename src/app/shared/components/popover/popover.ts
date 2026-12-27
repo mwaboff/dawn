@@ -89,7 +89,7 @@ export class Popover {
     this.focusContent();
     this.keepScrollPlace();
     const destroyRef = inject(DestroyRef);
-    destroyRef.onDestroy(inject(EscapeStack).add(() => this.closed.emit()));
+    destroyRef.onDestroy(inject(EscapeStack).addWindow(() => this.closed.emit()));
     destroyRef.onDestroy(() => {
       const focused = document.activeElement;
       const isUnclaimed = !focused || focused === document.body || this.panel()?.nativeElement.contains(focused);
@@ -129,6 +129,8 @@ export class Popover {
   /** The button itself is left to the host, which would otherwise open again what was just closed. */
   protected onOutsideClick(event: MouseEvent): void {
     const isOnOrigin = event.target instanceof Node && this.origin().contains(event.target);
+    // The buttons at the side of a mouse, which are the browser's Back and Forward.
+    if (event.button > 2) return;
     if (this.closeOnOutsideClick() && !isOnOrigin) this.closed.emit(event.target ?? undefined);
   }
 }

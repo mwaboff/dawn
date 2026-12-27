@@ -143,9 +143,22 @@ app-resource-tracker {
   .card__cell:nth-child(6) { order: 2; }
 }
 
+/* Without the marks, what takes the most room, and what stays the same all evening. */
+:host(.is-short) { display: flex; align-items: center; gap: .75rem; min-height: 2rem; padding-block: 0; }
+:host(.is-short) .card__head { flex: 1; min-width: 0; height: auto; margin: 0; }
+:host(.is-short) .card__grid { display: grid; grid-template: auto / 4.5rem 5.5rem 3.25rem; }
+:host(.is-short) .card__cell { order: 0; }
+:host(.is-short) .card__cell:nth-child(-n + 3),
+:host(.is-short) app-resource-tracker { display: none; }
+:host(.is-short) .card__waiting { height: auto; }
+
+/* What just changed lights up, and the dashes say that the numbers are old. */
+:host(.is-short) .card__note { position: absolute; clip-path: inset(50%); }
+
 /* A finger gets the whole card, not only the name. */
 @media (pointer: coarse) {
   :host { position: relative; }
+  :host(.is-short) { min-height: 2.75rem; }
 
   .card__name::after {
     content: '';

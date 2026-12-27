@@ -8,6 +8,7 @@ import { focusAfterRender } from '../../../../../shared/utils/focus.utils';
 import { isRovingTabKey, nextRovingTabIndex } from '../../../../../shared/utils/roving-tabindex.utils';
 import { StageTab, StageTabId, StageTabMarks } from '../stage-tab.model';
 import { TabMove } from '../tab-order';
+import { ReorderIcon } from './reorder-icon';
 
 /**
  * The row of tabs. The arrow keys, Home and End move along it, Enter and Space open a tab.
@@ -20,7 +21,7 @@ import { TabMove } from '../tab-order';
   templateUrl: './stage-tabs.html',
   styleUrl: './stage-tabs.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CdkDrag, CdkDragHandle, CdkDropList],
+  imports: [CdkDrag, CdkDragHandle, CdkDropList, ReorderIcon],
   host: { '[class.is-bar]': 'isBar()', '(pointerdown)': 'onPress()', '(keydown)': 'onKeyPress()' },
 })
 export class StageTabs {
@@ -81,7 +82,7 @@ export class StageTabs {
     });
 
     effect(onCleanup => {
-      if (this.isReordering()) onCleanup(this.escapeStack.add(() => this.finishReordering()));
+      if (this.isReordering()) onCleanup(this.escapeStack.addWindow(() => this.finishReordering()));
     });
     inject(DestroyRef).onDestroy(() => this.endDrag?.());
   }

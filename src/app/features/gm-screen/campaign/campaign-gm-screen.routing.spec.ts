@@ -211,6 +211,93 @@ describe('CampaignGmScreen, going from one campaign to another', () => {
     await vi.waitFor(() => expect(sent(NOTES).request.body.gmNotes).toBe('typed in 1'), { timeout: 2000 });
   });
 
+  describe('with the browser\'s Back', () => {
+    const selected = () => find('[role="tab"][aria-selected="true"]').textContent;
+    const title = () => find('.main h1')?.textContent;
+
+    async function browser(steps: number): Promise<void> {
+      TestBed.inject(Location).historyGo(steps);
+      await settle();
+    }
+
+    beforeEach(async () => {
+      await router.navigateByUrl('/campaign/1');
+      await settle();
+      await go(1);
+    });
+
+    it('goes through the Journal before it leaves the GM screen, and Forward leads there again', async () => {
+      await click('People');
+      await click('Silas');
+      expect(title()).toBe('Silas');
+      expect(address()).toBe('/campaign/1/gm-screen');
+
+      await browser(-1);
+      expect(title()).toBe('People');
+      await browser(-1);
+      expect(notes()).not.toBeNull();
+      await browser(-1);
+      expect(address()).toBe('/campaign/1');
+      await browser(3);
+      expect(title()).toBe('Silas');
+    });
+
+    it('finds the place and the tab again on the way back from another page', async () => {
+      await click('People');
+      await click('Fight');
+      await router.navigateByUrl('/campaign/2');
+      await settle();
+
+      await browser(-1);
+      expect(selected()).toBe('Fight');
+      await click('Journal');
+      expect(title()).toBe('People');
+    });
+
+    it('leaves the GM screen from another tab at once if the Journal was not used', async () => {
+      await click('Rules');
+      await click('Fight');
+
+      await browser(-1);
+      expect(address()).toBe('/campaign/1');
+    });
+
+    it('closes a window first, also where only the way out is left', async () => {
+      await click('Dice');
+      expect(find('#dice-roller-menu.is-open, #dice-roller-menu')).not.toBeNull();
+      await browser(-1);
+      expect(address()).toBe('/campaign/1/gm-screen');
+      expect(find('[aria-controls="dice-roller-menu"]').ariaExpanded).toBe('false');
+
+      await click('People');
+      await click('Dice');
+      await browser(-1);
+      expect(title()).toBe('People');
+      await browser(-1);
+      expect(title()).toBeUndefined();
+      await browser(-1);
+      expect(address()).toBe('/campaign/1');
+    });
+
+    it('asks before it drops what was written, and goes on writing with a second Back', async () => {
+      await click('People');
+      await click('Silas');
+      await click('Edit');
+      const text = () => find<HTMLInputElement>('app-journal-page-editor input[type="text"]');
+      text().value = 'Silas Vane';
+      text().dispatchEvent(new Event('input'));
+
+      await browser(-1);
+      expect(find('app-confirm-dialog')).not.toBeNull();
+      await browser(-1);
+      expect(find('app-confirm-dialog')).toBeNull();
+      expect(text().value).toBe('Silas Vane');
+      await browser(-1);
+      await click('Discard');
+      expect(title()).toBe('Silas');
+    });
+  });
+
   describe('with notes that would be lost', () => {
     let moving: Promise<boolean>;
 

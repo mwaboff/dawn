@@ -1,13 +1,15 @@
-<h2 class="fear__label">Fear</h2>
+<div class="fear__head">
+  <h2 class="fear__label">Fear</h2>
 
-<p class="fear__readout" aria-live="polite">
-  <span class="fear__value">{{ fear() }}</span>
-  <span class="sr-only">of {{ max }}</span>
-  @if (sharing.isShared() || sharing.isNotKnown()) {
-    <app-journal-audience-mark class="fear__seen" aria-hidden="true" [audience]="everyone" [unsure]="sharing.isNotKnown() ? 'notKnown' : null" />
-    <span class="sr-only">{{ sharing.isNotKnown() ? 'It isn’t known whether players see Fear' : 'Players see Fear' }}</span>
-  }
-</p>
+  <p class="fear__readout" aria-live="polite">
+    <span class="fear__value">{{ fear() }}</span>
+    <span class="sr-only">of {{ max }}</span>
+    @if (sharing.isShared() || sharing.isNotKnown()) {
+      <app-journal-audience-mark class="fear__seen" aria-hidden="true" [audience]="everyone" [unsure]="sharing.isNotKnown() ? 'notKnown' : null" />
+      <span class="sr-only">{{ sharing.isNotKnown() ? 'It isn’t known whether players see Fear' : 'Players see Fear' }}</span>
+    }
+  </p>
+</div>
 
 <!-- Not `disabled` at either end, which would throw the keyboard focus off the button just pressed. -->
 <button type="button" class="fear__step" [attr.aria-disabled]="fear() === 0" (click)="adjust(-1)" aria-label="Spend a Fear">&minus;</button>
