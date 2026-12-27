@@ -44,6 +44,7 @@ describe('Journal search', () => {
   const status = signal<JournalStatus | null>(null);
   const revision = computed(() => status()?.revision ?? null);
   const connection = signal<JournalConnection>('live');
+  const checkSoon = vi.fn();
   const pages = [journalEntry('silas', { title: 'Silas' }), journalEntry('inn', { title: 'The inn', kind: 'PLACE' })];
   const silasHit: JournalSearchHit = { pageId: 'silas', kind: 'PERSON', title: 'Silas', snippet: 'Runs the inn' };
   const innHit: JournalSearchHit = { pageId: 'inn', partId: 'cellar', kind: 'PLACE', title: 'The inn', snippet: 'Cellar: Barrels.' };
@@ -152,6 +153,7 @@ describe('Journal search', () => {
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] });
     status.set(null);
     connection.set('live');
+    checkSoon.mockReset();
     index = journalIndex(pages);
     journal.search.mockReset().mockReturnValue(of([silasHit, innHit]));
     journal.searchAsGm.mockReset();
@@ -160,7 +162,7 @@ describe('Journal search', () => {
       providers: [
         provideRouter([]),
         { provide: JournalService, useValue: journal },
-        { provide: JournalLive, useValue: { status, revision, connection } },
+        { provide: JournalLive, useValue: { status, revision, connection, checkSoon } },
       ],
     });
   });
@@ -368,6 +370,7 @@ describe('Journal search', () => {
     await type('inn');
     await wait();
     expect(one('app-save-problem')!.textContent).toContain('Couldn’t search.');
+    expect(checkSoon).toHaveBeenCalledTimes(1);
 
     await press(one('app-save-problem button'));
     await wait();
