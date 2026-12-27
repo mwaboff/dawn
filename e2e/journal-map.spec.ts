@@ -27,11 +27,15 @@ test('a map with pins: a hidden one, one for a single player, and the GM points 
     await evening.tapPage(player, 'The coast');
     const picture = player.page.getByRole('img', { name: 'The coast' });
     await expect.poll(() => picture.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBe(MAP.width);
+    // Connected, so that they would hear of the pins that come now.
+    await expect.poll(() => player.heardLive.join()).toContain('changed');
   }
 
   const [{ id }] = (await evening.gmIndex()).pages;
   expect((await evening.gmPage(id)).pins).toMatchObject([{ label: `${SECRET} cave`, audience: GM_ONLY }]);
-  await answerOf(gm.api.post(`${evening.api}/journal/gm/pages/${id}/pins`, { data: { x: 0.7, y: 0.7, label: 'The well' } }));
+  for (const pin of [{ x: 0.3, y: 0.7, label: `${SECRET} tunnel` }, { x: 0.7, y: 0.7, label: 'The well' }]) {
+    await answerOf(gm.api.post(`${evening.api}/journal/gm/pages/${id}/pins`, { data: pin }));
+  }
   await gm.tap('The well, GM only');
   await gm.tap('Who sees “The well”: GM only');
   await gm.tap(gm.page.getByRole('checkbox', { name: nora.name }));
