@@ -1,0 +1,6 @@
+:host { display: block; margin-top: 6px; }
+
+.journal-field { margin-top: 10px; }
+.form-input, .form-select { --control-min-h: 48px; display: block; width: 100%; margin-top: 4px; font-size: 1.0625rem; }
+.journal-link.delete { margin-top: 10px; color: var(--color-error-text-on-dark); }
+.delete:disabled { opacity: .5; cursor: default; }

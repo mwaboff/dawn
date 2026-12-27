@@ -2,7 +2,7 @@ import { Signal, computed, inject, linkedSignal, untracked } from '@angular/core
 import { EMPTY } from 'rxjs';
 
 import { AuthService } from '../../../core/services/auth.service';
-import { GmJournalPage, JournalPageKind } from '../../models/journal-api.model';
+import { GmJournalPage, JournalCharacter, JournalPageKind } from '../../models/journal-api.model';
 import { JournalService } from '../../services/journal.service';
 import { ChangeKeeper, UnsavedChanges } from '../../services/unsaved-changes.service';
 import { SaveQueue } from '../../utils/save-queue';
@@ -37,7 +37,7 @@ export class JournalWriting implements ChangeKeeper {
     if (!this.mayWrite()) return [];
     return this.drafts.of(this.campaignId())
       .filter(({ key }) => key !== this.page()?.draftKey)
-      .filter(({ pageId }) => this.isWide() || isList(at) || (at.kind === 'page' && at.pageId === pageId));
+      .filter(draft => this.isWide() || isList(at) || isAbout(at, draft));
   });
 
   constructor(
@@ -59,13 +59,12 @@ export class JournalWriting implements ChangeKeeper {
    * version would bring that back, so it only opens when the GM asks for it with "Continue".
    */
   edit(page: GmJournalPage): void {
-    const draft = this.drafts.of(this.campaignId()).filter(({ pageId, version }) => pageId === page.id && version === page.version).at(-1);
-    if (draft) {
-      this.goOn(draft);
-      return;
-    }
-    this.markScroll();
-    this.page.set(WrittenPage.of(this.tools(), page));
+    this.goOnOrBegin(({ pageId, version }) => pageId === page.id && version === page.version, () => WrittenPage.of(this.tools(), page));
+  }
+
+  /** The first page of a character. */
+  writeAbout({ sheetId, name }: JournalCharacter): void {
+    this.goOnOrBegin(draft => isPageOf(sheetId, draft), () => WrittenPage.ofNew(this.tools(), newForm('CHARACTER', { title: name, sheetId })));
   }
 
   goOn(draft: StoredDraft): void {
@@ -103,6 +102,16 @@ export class JournalWriting implements ChangeKeeper {
     return this.drafts.unkeptTitles().map(title => `the Journal page “${title}”`).join(', ');
   }
 
+  private goOnOrBegin(isIts: (draft: StoredDraft) => boolean, begin: () => WrittenPage): void {
+    const draft = this.drafts.of(this.campaignId()).filter(isIts).at(-1);
+    if (draft) {
+      this.goOn(draft);
+      return;
+    }
+    this.markScroll();
+    this.page.set(begin());
+  }
+
   /** Only when leaving what is read: from an editor there is nothing to come back to. */
   private markScroll(): void {
     if (!this.page()) this.place.markScroll();
@@ -115,6 +124,7 @@ export class JournalWriting implements ChangeKeeper {
       drafts: this.drafts,
       saves: this.saves,
       onSaved: (written, saved) => this.onSaved(written, saved),
+      onDeleted: written => this.onDeleted(written),
       onOther: (written, theirs) => {
         // The GM may have gone elsewhere while it was loaded.
         if (this.page() === written) this.page.set(WrittenPage.of(this.tools(), theirs));
@@ -131,4 +141,20 @@ export class JournalWriting implements ChangeKeeper {
     // Typed while the save was on its way: the GM goes on writing.
     this.page.set(written.isChanged() ? written : null);
   }
+
+  private onDeleted(written: WrittenPage): void {
+    if (this.page() === written) this.place.back();
+    this.store.reload();
+  }
+}
+
+/** Whether it belongs to the page or the character that is open. */
+function isAbout(at: JournalStep, draft: StoredDraft): boolean {
+  if (at.kind === 'page') return draft.pageId === at.pageId;
+  return at.kind === 'character' && isPageOf(at.sheetId, draft);
+}
+
+/** A character has at most one page, so another draft without a page is not about them. */
+function isPageOf(sheetId: number, { pageId, form }: StoredDraft): boolean {
+  return pageId === null && form.kind === 'CHARACTER' && form.sheetId === sheetId;
 }

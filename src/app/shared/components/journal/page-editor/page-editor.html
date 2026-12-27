@@ -2,6 +2,9 @@
 <header class="journal-settles">
   <button type="button" class="journal-link cancel" [disabled]="page.isSaving()" (click)="cancel()">Cancel</button>
   <h1 #heading tabindex="-1">{{ isNew() ? 'New' : 'Edit' }}</h1>
+  @if (isWide()) {
+    <button type="button" class="btn btn--secondary preview" (click)="togglePreview()">{{ isPreview() ? 'Back to the text' : 'Preview' }}</button>
+  }
   <button type="button" class="btn btn--primary save" [attr.aria-disabled]="page.isSaving()" (click)="saved.emit()">
     {{ page.isSaving() ? 'Saving' : 'Save' }}
   </button>
@@ -17,6 +20,12 @@
         <button type="button" class="btn btn--secondary" (click)="asking.set('loadOther')">Load the other version</button>
         <button type="button" class="btn btn--secondary" (click)="page.keepMine()">Keep mine</button>
       }
+      @case ('notDeleted') {
+        <button type="button" class="btn btn--secondary" (click)="page.deletePage()">Try again</button>
+      }
+      @case ('noSheet') {
+        <button type="button" class="btn btn--secondary" (click)="page.saveWithoutSheet()">Save without it</button>
+      }
       @case ('deleted') {
         <button type="button" class="btn btn--secondary" (click)="page.saveAsNew()">Save as a new page</button>
       }
@@ -27,40 +36,58 @@
   <app-save-problem message="This device can’t keep a copy. Save before you close this page." />
 }
 
-<div class="scroll">
-  @if (isWide()) {
-    <app-journal-textarea-bar />
-  }
-  <label>
-    <span>{{ isCharacter() ? 'Character' : 'Title' }}</span>
-    <input #title type="text" autocomplete="off" [value]="form().title" [readOnly]="isCharacter()"
-      [attr.aria-invalid]="lacksTitle() || null" [attr.aria-describedby]="lacksTitle() ? 'journal-title-problem' : null"
-      (input)="page.change({ title: title.value })" />
-  </label>
-  @if (lacksTitle()) {
-    <p id="journal-title-problem" class="title-problem" role="alert">The page needs a title.</p>
-  }
+@if (preview(); as shown) {
+  <div #scroller class="scroll">
+    <app-journal-page-view [campaignId]="campaignId()" [page]="shown" [pages]="index().pages" />
+  </div>
+} @else {
+  <div #scroller class="scroll">
+    @if (isWide()) {
+      <app-journal-textarea-bar hides />
+    }
+    @if (isCharacter()) {
+      <p class="character">{{ form().title }}</p>
+    } @else {
+      <label class="journal-field title">
+        <span>Title</span>
+        <input #title type="text" autocomplete="off" maxlength="200" [value]="form().title"
+          [attr.aria-invalid]="lacksTitle() || null" [attr.aria-describedby]="lacksTitle() ? 'journal-title-problem' : null"
+          (input)="page.change({ title: title.value })" />
+      </label>
+    }
+    @if (lacksTitle()) {
+      <p id="journal-title-problem" class="title-problem" role="alert">The page needs a title.</p>
+    }
+    @if (npcChoices(); as npcs) {
+      <app-journal-npc-choice [npcs]="npcs" (chosen)="chooseNpc($event)" />
+    }
+    <app-journal-page-details [form]="form()" [index]="index()" [pageId]="page.pageId()" [isSaving]="page.isSaving()"
+      (changed)="page.change($event)" (deleted)="page.deletePage()" />
 
-  @for (part of form().parts; track part.key; let i = $index) {
-    <app-journal-part-editor
-      [part]="part"
-      [pageAudience]="pageAudience()"
-      [audience]="audienceOf(part)"
-      [players]="index().players"
-      [pages]="linkablePages()"
-      [canMoveUp]="hasPartBeside(i, -1)"
-      [canMoveDown]="hasPartBeside(i, 1)"
-      (changed)="page.changePart(part.key, $event)"
-      (moved)="movePart(part.key, $event)"
-      (deleted)="deletePart(part.key)"
-      (restored)="restorePart(part.key)"
-    />
-  }
-  <button type="button" class="journal-link add" (click)="addPart()"><span aria-hidden="true">+&nbsp;</span>Add a part</button>
-</div>
+    @for (part of form().parts; track part.key; let i = $index) {
+      <app-journal-part-editor
+        [part]="part"
+        [pageAudience]="pageAudience()"
+        [audience]="audienceOf(part)"
+        [players]="index().players"
+        [pages]="linkablePages()"
+        [canMoveUp]="hasPartBeside(i, -1)"
+        [canMoveDown]="hasPartBeside(i, 1)"
+        [canUndoHiding]="page.justHidden() === part.key"
+        (changed)="page.changePart(part.key, $event)"
+        (moved)="movePart(part.key, $event)"
+        (deleted)="deletePart(part.key)"
+        (restored)="restorePart(part.key)"
+        (linesHidden)="hideLines(part, $event)"
+        (hidingUndone)="undoHiding()"
+      />
+    }
+    <button type="button" class="journal-link add" (click)="addPart()"><span aria-hidden="true">+&nbsp;</span>Add a part</button>
+  </div>
+}
 
 @if (!isWide()) {
-  <app-journal-textarea-bar docked />
+  <app-journal-textarea-bar docked hides />
 }
 
 @if (asking()) {

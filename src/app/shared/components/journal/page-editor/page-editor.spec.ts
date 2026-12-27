@@ -1,5 +1,6 @@
 import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { EMPTY, firstValueFrom } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -16,7 +17,7 @@ import { WritingTools, WrittenPage } from './written-page';
 
 @Component({
   imports: [PageEditor],
-  template: `<app-journal-page-editor [written]="written()" [index]="index()" [stored]="stored()" [isWide]="isWide()" (saved)="written().save()" (closed)="closed()" />`,
+  template: `<app-journal-page-editor [campaignId]="7" [written]="written()" [index]="index()" [stored]="stored()" [isWide]="isWide()" (saved)="written().save()" (closed)="closed()" />`,
 })
 class Host {
   readonly written = signal<WrittenPage>(null!);
@@ -75,10 +76,10 @@ describe('PageEditor', () => {
     localStorage.clear();
     server = new FakeJournalServer();
     server.players = [{ userId: 7, name: 'sam', characterNames: ['Tam Reed'] }, { userId: 8, name: 'kim', characterNames: ['Nim Ashe'] }];
-    TestBed.configureTestingModule({ imports: [Host], providers: [{ provide: AuthService, useValue: { user: signal({ id: 3 }) } }] });
+    TestBed.configureTestingModule({ imports: [Host], providers: [provideRouter([]), { provide: AuthService, useValue: { user: signal({ id: 3 }) } }] });
     tools = {
       campaignId: 7, journal: server as unknown as JournalService, drafts: TestBed.inject(JournalDrafts), saves: new SaveQueue(() => EMPTY),
-      onSaved: vi.fn(), onOther: vi.fn(),
+      onSaved: vi.fn(), onOther: vi.fn(), onDeleted: vi.fn(),
     };
   });
 
@@ -205,5 +206,81 @@ describe('PageEditor', () => {
     fixture.componentInstance.isWide.set(true);
     await fixture.whenStable();
     expect(host.querySelector('.scroll')!.firstElementChild!.tagName).toBe('APP-JOURNAL-TEXTAREA-BAR');
+  });
+
+  it('begins a person with the name and the sheet of an NPC', async () => {
+    server.npcs = [{ sheetId: 44, name: 'Orrin' }];
+    await render(tools => WrittenPage.ofNew(tools, newForm('PERSON')));
+    await press('Orrin');
+    expect(all('label input')[0]).toHaveProperty('value', 'Orrin');
+    expect(document.activeElement).toBe(all('textarea')[0]);
+    expect(host.querySelector('app-journal-npc-choice')).toBeNull();
+
+    await press('Save');
+    expect([...server.pages.values()]).toMatchObject([{ npc: { sheetId: 44 } }]);
+  });
+
+  it('hides selected lines, says so, and takes it back', async () => {
+    await edit(pageWith({ kind: 'ALL' }, { kind: 'SOME', userIds: [7] }));
+    await type('textarea', 'One\nTwo\nThree');
+    const box = all('textarea')[0] as HTMLTextAreaElement;
+    box.focus();
+    box.setSelectionRange(4, 6);
+    await fixture.whenStable();
+    await press('Hide the selected lines');
+    button('Hide the selected lines')!.click();
+    await fixture.whenStable();
+    expect(signs()).toEqual(['Tam Reed', 'GM only', 'Tam Reed']);
+    expect(host.querySelector('[role=status]')!.textContent).toContain('Hidden from players once you save.');
+
+    await press('Undo');
+    expect((all('textarea')[0] as HTMLTextAreaElement).value).toBe('One\nTwo\nThree');
+    expect(signs()).toEqual(['Tam Reed']);
+    expect(document.activeElement).toBe(all('textarea')[0]);
+  });
+
+  it('says that players still see hidden lines until the server has hidden them', async () => {
+    await edit(pageWith({ kind: 'ALL' }, { kind: 'ALL' }));
+    all('textarea')[0].focus();
+    await fixture.whenStable();
+    await press('Hide the selected lines');
+    server.next.push(0);
+    await press('Save');
+    expect(host.querySelector('[role=status]')!.textContent).toContain('Hidden from players once you save.');
+    expect(button('Undo')).toBeUndefined();
+
+    await press('Try again');
+    expect(server.pages.get('silas')!.parts[0].audience).toEqual({ kind: 'GM' });
+    expect(host.textContent).not.toContain('Hidden from players once you save.');
+  });
+
+  it('cuts nothing out of a part that is for the GM only', async () => {
+    await edit(pageWith({ kind: 'ALL' }, { kind: 'GM' }));
+    all('textarea')[0].focus();
+    await fixture.whenStable();
+    await press('Hide the selected lines');
+
+    expect(host.textContent).not.toContain('Hidden from players once you save.');
+    expect(fixture.componentInstance.written().isChanged()).toBe(false);
+  });
+
+  it('shows how the page reads, and goes back to the text', async () => {
+    await edit(pageWith({ kind: 'GM' }, { kind: 'ALL' }));
+    expect(button('Preview')).toBeUndefined();
+    fixture.componentInstance.isWide.set(true);
+    await fixture.whenStable();
+    await type('textarea', '**Changed**');
+    await press('Preview');
+    expect(host.querySelector('app-journal-page-view strong')!.textContent).toBe('Changed');
+
+    await press('Back to the text');
+    expect((all('textarea')[0] as HTMLTextAreaElement).value).toBe('**Changed**');
+  });
+
+  it('has the name of a character as the sheet has it', async () => {
+    await render(tools => WrittenPage.ofNew(tools, newForm('CHARACTER', { title: 'Tam Reed', sheetId: 12 })));
+
+    expect(host.querySelector('.character')!.textContent).toBe('Tam Reed');
+    expect(all('label input')).toHaveLength(1);
   });
 });

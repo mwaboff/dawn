@@ -1,6 +1,7 @@
 import {
   CreateJournalPageRequest, GmJournalPage, JournalAudience, JournalPageKind, JournalSessionRequest, UpdateJournalPageRequest,
 } from '../../../models/journal-api.model';
+import type { ReadablePage } from '../page-view/page-view';
 
 /** A part while it is written. */
 export interface PartForm {
@@ -12,6 +13,8 @@ export interface PartForm {
   readonly text: string;
   /** Only if it was chosen here. Without it the server keeps what it has. */
   readonly audience?: JournalAudience;
+  /** For a part cut from another one: the server's id of that one, whose readers it gets. */
+  readonly likePart?: string;
   /** It goes with the next save. Until then it can be taken back. */
   readonly isDeleted?: boolean;
 }
@@ -31,8 +34,8 @@ export function newPart(): PartForm {
   return { key: `new-${Math.random().toString(36).slice(2)}`, heading: '', text: '' };
 }
 
-export function newForm(kind: JournalPageKind): PageForm {
-  return { kind, title: '', summary: '', parts: [newPart()] };
+export function newForm(kind: JournalPageKind, values: Partial<Pick<PageForm, 'title' | 'sheetId'>> = {}): PageForm {
+  return { kind, title: '', summary: '', parts: [newPart()], ...values };
 }
 
 export function formOf(page: GmJournalPage): PageForm {
@@ -64,10 +67,17 @@ export function contentsOf(form: PageForm): Omit<UpdateJournalPageRequest, 'vers
     title: form.title.trim(),
     summary: form.summary.trim() || null,
     pictureId: form.pictureId ?? null,
-    sheetId: form.sheetId ?? null,
+    sheetId: canHaveSheet(form.kind) ? form.sheetId ?? null : null,
     session: form.session ?? null,
-    parts: sentParts(form).map(({ id, heading, text, audience }) => ({ id, heading: heading.trim() || null, text, audience })),
+    parts: sentParts(form).map(({ id, heading, text, audience, likePart }) => {
+      const written = { heading: heading.trim() || null, text };
+      return likePart ? { ...written, likePart } : { ...written, id, audience };
+    }),
   };
+}
+
+function canHaveSheet(kind: JournalPageKind): boolean {
+  return kind === 'PERSON' || kind === 'CHARACTER';
 }
 
 export function toNewPage(form: PageForm): CreateJournalPageRequest {
@@ -75,6 +85,13 @@ export function toNewPage(form: PageForm): CreateJournalPageRequest {
   const withoutIds = parts.map(({ heading, text, audience }) => ({ heading: heading ?? undefined, text, audience }));
   // The kinds differ in which fields they need, which the form knows and the type can't.
   return { ...page, parts: withoutIds } as unknown as CreateJournalPageRequest;
+}
+
+/** The page as it would read if it were saved now. */
+export function previewOf(form: PageForm, stored: GmJournalPage | null): ReadablePage {
+  const { kind, title, summary } = form;
+  const parts = sentParts(form).map(({ key, heading, text }) => ({ id: key, heading: heading.trim() || undefined, text }));
+  return { ...stored, id: stored?.id ?? '', kind, title: title.trim(), summary: summary.trim() || undefined, mentionedIn: [], parts };
 }
 
 export function isSameForm(one: PageForm, other: PageForm): boolean {
@@ -107,7 +124,7 @@ function hidden({ key, heading, text, isDeleted }: PartForm): PartForm {
 
 /** For a page that was deleted: all of it as a new one. */
 export function asNewPage(form: PageForm): PageForm {
-  return { ...form, parts: form.parts.map(part => (part.id ? hidden(part) : part)) };
+  return { ...form, parts: form.parts.map(part => (part.id || part.likePart ? hidden(part) : part)) };
 }
 
 /** `form` once the server has saved `sent`, an earlier state of it, as `saved`. */
@@ -117,10 +134,15 @@ export function afterSaving(form: PageForm, sent: PageForm, saved: GmJournalPage
     ...form,
     parts: form.parts.map(part => {
       const own = stored.get(part.key);
-      if (!own) return part.id ? hidden(part) : part;
-      return { ...part, id: own.id, audience: part.audience === own.audience ? undefined : part.audience };
+      if (!own) return part.id || isCutFromLost(part, saved) ? hidden(part) : part;
+      return { ...part, id: own.id, likePart: undefined, audience: part.audience === own.audience ? undefined : part.audience };
     }),
   };
+}
+
+/** Who saw the part that this one was cut from is not known any more. */
+function isCutFromLost({ likePart }: PartForm, { parts }: { readonly parts: readonly { readonly id?: string }[] }): boolean {
+  return likePart !== undefined && !parts.some(({ id }) => id === likePart);
 }
 
 /**
@@ -137,7 +159,8 @@ export function mergeInto(theirs: PageForm, start: PageForm, mine: PageForm): Pa
     if (!part.id) {
       // Saved from here already, by a save whose answer never came.
       const at = added.findIndex(other => hasSameText(other, part));
-      return at < 0 ? part : { ...part, id: added.splice(at, 1)[0].id };
+      if (at >= 0) return { ...part, id: added.splice(at, 1)[0].id, likePart: undefined };
+      return isCutFromLost(part, theirs) ? hidden(part) : part;
     }
     const there = theirs.parts.find(other => other.id === part.id);
     if (!there) return hidden(part);

@@ -117,4 +117,27 @@ describe('page form', () => {
   it('starts a new page with one empty part', () => {
     expect(contentsOf(newForm('PLACE'))).toMatchObject({ kind: 'PLACE', title: '', parts: [] });
   });
+
+  it('sends a sheet only with a page that can have one', () => {
+    expect(contentsOf(form([], { sheetId: 44 })).sheetId).toBe(44);
+    expect(contentsOf(form([], { sheetId: 44, kind: 'PLACE' })).sheetId).toBeNull();
+  });
+
+  describe('with a part cut from another one', () => {
+    const cut = written('n1', 'Cut', { likePart: 'x1' });
+
+    it('is a part like any other after saving', () => {
+      const saved = gmJournalPage('silas', { parts: [{ id: 'x5', text: 'Cut', audience: { kind: 'ALL' } }] });
+
+      expect(afterSaving(form([cut]), form([cut]), saved).parts[0]).toMatchObject({ id: 'x5', likePart: undefined });
+    });
+
+    it('is hidden once nobody can say who saw that one', () => {
+      const without = gmJournalPage('silas', { parts: [] });
+
+      expect(afterSaving(form([cut]), form([]), without).parts[0].audience).toEqual(HIDDEN);
+      expect(mergeInto(form([]), form([part('x1', 'One')]), form([cut])).parts[0].audience).toEqual(HIDDEN);
+      expect(asNewPage(form([cut])).parts[0]).toEqual({ key: 'n1', heading: '', text: 'Cut', audience: HIDDEN });
+    });
+  });
 });

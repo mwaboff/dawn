@@ -46,6 +46,10 @@
 .journal-option:hover { background: color-mix(in srgb, var(--color-accent) 12%, transparent); }
 .journal-option--danger { color: var(--color-error-text-on-dark); }
 
+/* A box with its name above it. */
+.journal-field { display: block; }
+.journal-field > span { font-size: .9375rem; color: var(--color-parchment-a70); }
+
 /* A line that opens. Its small angle points down then. */
 .journal-fold summary { display: flex; align-items: center; gap: 8px; min-height: 44px; width: fit-content; color: var(--color-parchment-a85); cursor: pointer; }
 .journal-fold summary::-webkit-details-marker { display: none; }

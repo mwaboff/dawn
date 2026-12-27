@@ -5,7 +5,7 @@ import { JournalDot } from '../journal-dot/journal-dot';
 import { LoadablePictures } from '../journal-pictures';
 import { JournalSpot } from '../journal-place';
 
-/** Everything in one section: cards as soon as one of its things has a picture, otherwise rows. */
+/** Everything in one section: cards as soon as one of its things has a picture, otherwise rows. Content inside the tag stands beside the title. */
 @Component({
   selector: 'app-journal-section-view',
   imports: [JournalDot],

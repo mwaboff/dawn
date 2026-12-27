@@ -4,6 +4,7 @@ import {
   afterRenderEffect, booleanAttribute, computed, effect, inject, input, signal, untracked, viewChild,
 } from '@angular/core';
 
+import { ignoreHeldEnter, isSecondClick } from '../../../../utils/double-click.utils';
 import { JournalTextEditing } from './journal-text-editing';
 import { hangList, revealLine, showChoice } from './keep-in-sight';
 
@@ -31,6 +32,7 @@ export class JournalTextareaBar {
   /** Shows "Hide the selected lines from players", which makes the box in use emit `hideLines`. */
   readonly hides = input(false, { transform: booleanAttribute });
 
+  protected readonly ignoreHeldEnter = ignoreHeldEnter;
   protected readonly editing = inject(JournalTextEditing);
   private readonly host: ElementRef<HTMLElement> = inject(ElementRef);
   private readonly changes = inject(ChangeDetectorRef);
@@ -76,6 +78,11 @@ export class JournalTextareaBar {
     // Now, not after the next round: a phone only keeps its keyboard up for a focus made during the tap.
     this.changes.detectChanges();
     this.find()?.nativeElement.focus();
+  }
+
+  /** Once for a double tap: by then the caret stands in another line, which nobody chose. */
+  protected hideSelected(event: MouseEvent): void {
+    if (!isSecondClick(event)) this.editing.box()?.hideSelected();
   }
 
   // Not called from the template directly: a listener that yields `false` cancels the key.

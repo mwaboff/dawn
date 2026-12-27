@@ -6,17 +6,19 @@ import { GmJournalPage } from '../../../models/journal-api.model';
 import { JournalService } from '../../../services/journal.service';
 import { SaveQueue } from '../../../utils/save-queue';
 import { JournalDraft, JournalDrafts } from '../journal-drafts.service';
+import { LineRange } from '../markdown/journal-textarea/markdown-edits';
+import { hideLines } from './hide-lines';
 import {
   PageForm, PartForm, afterSaving, asNewPage, contentsOf, formOf, hasTextsOf, isBlank, isSameForm, mergeInto, newForm, newPart, toNewPage,
 } from './page-form';
 
 /**
  * Why the last save didn't work. `changed`: the page was saved somewhere else in the meantime. `deleted`: it is
- * gone.
+ * gone. `noSheet`: its NPC or character can't be linked. `notDeleted`: it was to be deleted, and that failed.
  */
 export type WritingProblem =
-  | { readonly kind: 'noTitle' | 'changed' | 'deleted' }
-  | { readonly kind: 'failed'; readonly because: string | null };
+  | { readonly kind: 'noTitle' | 'changed' | 'deleted' | 'noSheet' }
+  | { readonly kind: 'failed' | 'notDeleted'; readonly because: string | null };
 
 /** What the writing needs from outside. */
 export interface WritingTools {
@@ -27,6 +29,7 @@ export interface WritingTools {
   readonly onSaved: (written: WrittenPage, saved: GmJournalPage) => void;
   /** The version from somewhere else, for a GM who wants to go on with that one. */
   readonly onOther: (written: WrittenPage, theirs: GmJournalPage) => void;
+  readonly onDeleted: (written: WrittenPage) => void;
 }
 
 /**
@@ -46,6 +49,7 @@ export class WrittenPage {
   private readonly lastProblem = signal<WritingProblem | null>(null);
   private readonly saving = signal(false);
   private readonly kept = signal(true);
+  private readonly lastHiding = signal<{ readonly before: PageForm; readonly after: PageForm; readonly from: string; readonly to: string } | null>(null);
 
   /** Null for a page that the server doesn't have. */
   readonly pageId = this.id.asReadonly();
@@ -55,6 +59,14 @@ export class WrittenPage {
   readonly isKeptOnDevice = this.kept.asReadonly();
   readonly form = computed(() => this.current());
   readonly isChanged = computed(() => !isSameForm(this.current(), this.start()));
+  /**
+   * The part with the lines that were hidden last, until anything else changes or a save is sent. After that
+   * the server may have hidden them, so that putting the old text back would not be enough.
+   */
+  readonly justHidden = computed(() => {
+    const hiding = this.lastHiding();
+    return hiding && hiding.after === this.current() ? hiding.to : null;
+  });
 
   readonly draftKey: string;
   private version: number;
@@ -71,7 +83,7 @@ export class WrittenPage {
   }
 
   static ofNew(tools: WritingTools, form: PageForm): WrittenPage {
-    return new WrittenPage(tools, { pageId: null, version: 0, start: newForm(form.kind), form, unanswered: null });
+    return new WrittenPage(tools, { pageId: null, version: 0, start: form, form, unanswered: null });
   }
 
   static of(tools: WritingTools, page: GmJournalPage): WrittenPage {
@@ -129,6 +141,27 @@ export class WrittenPage {
     this.writeParts(parts => parts.map(part => (part.key === key ? { ...part, isDeleted: undefined } : part)));
   }
 
+  /**
+   * Cuts lines out of a part into one for the GM only.
+   *
+   * @returns the key of the part that has them now
+   */
+  hideLines(key: string, range: LineRange): string {
+    const before = this.current();
+    const { form, hiddenKey } = hideLines(before, key, range);
+    this.write(form);
+    this.lastHiding.set({ before, after: form, from: key, to: hiddenKey });
+    return hiddenKey;
+  }
+
+  /** @returns the key of the part that has the lines back */
+  undoHiding(): string | null {
+    const hiding = this.lastHiding();
+    if (!hiding || !this.justHidden()) return null;
+    this.write(hiding.before);
+    return hiding.from;
+  }
+
   save(): void {
     if (this.saving()) return;
     if (!this.current().title.trim()) {
@@ -177,6 +210,37 @@ export class WrittenPage {
     this.save();
   }
 
+  /** For a sheet that has left the campaign or has a page already. The page of a character becomes one of a person. */
+  saveWithoutSheet(): void {
+    const { kind } = this.current();
+    this.change({ sheetId: undefined, kind: kind === 'CHARACTER' && this.id() === null ? 'PERSON' : kind });
+    this.save();
+  }
+
+  /** Deletes the page itself, and with it what was not saved. */
+  deletePage(): void {
+    const pageId = this.id();
+    if (pageId === null || this.saving()) return;
+    this.lastProblem.set(null);
+    this.saving.set(true);
+    const isGone = () => {
+      this.saving.set(false);
+      this.discard();
+      this.tools.onDeleted(this);
+    };
+    this.tools.saves.add(this.tools.journal.deletePage(this.tools.campaignId, pageId)).subscribe({
+      next: isGone,
+      error: (error: unknown) => {
+        if (error instanceof HttpErrorResponse && error.status === 404) {
+          isGone();
+          return;
+        }
+        this.saving.set(false);
+        this.lastProblem.set({ kind: 'notDeleted', because: reasonOf(error) });
+      },
+    });
+  }
+
   discard(): void {
     this.tools.drafts.remove(this.draftKey);
   }
@@ -195,6 +259,7 @@ export class WrittenPage {
     const isRepeat = this.unanswered !== null;
     const sent = this.unanswered ?? this.current();
     this.unanswered = sent;
+    this.lastHiding.set(null);
     this.keep();
     return this.request(sent, isRepeat).pipe(switchMap(saved => {
       this.accept(sent, saved);
@@ -236,6 +301,7 @@ export class WrittenPage {
     this.keep();
     if (status === 409) this.lastProblem.set({ kind: 'changed' });
     else if (status === 404 && this.id() !== null) this.lastProblem.set({ kind: 'deleted' });
+    else if (this.current().sheetId !== undefined && fieldErrorsOf(error)?.['sheetId']) this.lastProblem.set({ kind: 'noSheet' });
     else this.lastProblem.set({ kind: 'failed', because: reasonOf(error) });
   }
 
@@ -278,13 +344,18 @@ export class WrittenPage {
   }
 }
 
+function fieldErrorsOf(error: unknown): Record<string, string> | undefined {
+  if (!(error instanceof HttpErrorResponse) || error.status !== 400) return undefined;
+  return (error.error as { fieldErrors?: Record<string, string> } | null)?.fieldErrors;
+}
+
 /** In words that follow "Couldn’t save this page: ". */
 function reasonOf(error: unknown): string | null {
   if (!(error instanceof HttpErrorResponse)) return null;
   if (error.status === 401) return 'you are signed out';
   if (error.status === 404) return 'this Journal isn’t open to you any more';
   if (error.status !== 400) return null;
-  const fields = (error.error as { fieldErrors?: Record<string, string> } | null)?.fieldErrors;
+  const fields = fieldErrorsOf(error);
   return fields ? Object.entries(fields).map(([field, message]) => message + partNamed(field)).join('. ') : 'the campaign has ended';
 }
 

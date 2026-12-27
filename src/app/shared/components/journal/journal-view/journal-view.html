@@ -11,8 +11,8 @@
     @if (isListOpen()) {
       <h1>Journal</h1>
     }
-    @if (mayWrite() && opened.kind === 'page' && gmPage(); as page) {
-      <button type="button" class="journal-link edit" (click)="writing.edit(page)">Edit</button>
+    @if (canEdit()) {
+      <button type="button" class="journal-link edit" (click)="edit()">Edit</button>
     }
     @if (hasSearchButton()) {
       @let isSearchOpen = search.isOpen() || search.words() !== '';
@@ -39,7 +39,7 @@
   @if (written) {
     @if (gmIndex(); as gmIndex) {
       @for (page of [written]; track page) {
-        <app-journal-page-editor [written]="page" [index]="gmIndex" [stored]="gmPage()?.id === page.pageId() ? gmPage() : null" [isWide]="isWide()"
+        <app-journal-page-editor [campaignId]="campaignId()" [written]="page" [index]="gmIndex" [stored]="gmPage()?.id === page.pageId() ? gmPage() : null" [isWide]="isWide()"
           (saved)="writing.save()" (closed)="writing.close()" />
       }
     }
@@ -62,7 +62,17 @@
       } @else if (index) {
         @switch (opened.kind) {
           @case ('section') {
-            <app-journal-section-view class="text text--full" [campaignId]="campaignId()" [index]="index" [sectionId]="opened.section" (go)="place.go($event)" (openSheet)="openSheet($event)" />
+            <app-journal-section-view class="text text--full" [campaignId]="campaignId()" [index]="index" [sectionId]="opened.section" (go)="place.go($event)" (openSheet)="openCharacter($event)">
+              @if (kindToAdd(); as kind) {
+                <button type="button" class="journal-link" (click)="writing.writeNew(kind)"><span aria-hidden="true">+&nbsp;</span>New</button>
+              }
+            </app-journal-section-view>
+          }
+          @case ('character') {
+            @if (character(); as character) {
+              <app-journal-gm-page class="text" [campaignId]="campaignId()" [page]="{ id: '', kind: 'CHARACTER', title: character.name, character, parts: [] }"
+                [pages]="index.pages" [hasEditButton]="isWide() && canEdit()" (go)="place.go($event)" (edit)="edit()" />
+            }
           }
           @case ('page') {
             @if (page(); as page) {
@@ -70,7 +80,7 @@
               @let isFailed = store.failed() !== null;
               @if (isGm()) {
                 <app-journal-gm-page class="text" [campaignId]="campaignId()" [page]="page" [pages]="index.pages" [partId]="partId" [isFailed]="isFailed"
-                  [hasEditButton]="isWide() && mayWrite() && gmPage() !== null" (go)="place.go($event)" (edit)="writing.edit(gmPage()!)" />
+                  [hasEditButton]="isWide() && canEdit()" (go)="place.go($event)" (edit)="edit()" />
               } @else {
                 <app-journal-page-view class="text" [campaignId]="campaignId()" [page]="page" [pages]="index.pages" [partId]="partId" [isFailed]="isFailed" (go)="place.go($event)" />
               }
@@ -145,6 +155,6 @@
     [notes]="notes()"
     [hasTonight]="isWide() || isGm()"
     (go)="place.go($event)"
-    (openSheet)="openSheet($event)"
+    (openSheet)="openCharacter($event)"
   />
 </ng-template>

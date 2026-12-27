@@ -3,7 +3,7 @@ import { Params } from '@angular/router';
 import { JOURNAL_SECTIONS } from '../../../shared/components/journal/journal-contents';
 import { JournalSpot } from '../../../shared/components/journal/journal-place';
 
-/** What the address says of a place. */
+/** What the address says of a place. Those that only the GM screen has need none. */
 export function addressOf(spot: JournalSpot): Params {
   switch (spot.kind) {
     case 'page': return { page: spot.pageId };
@@ -11,6 +11,7 @@ export function addressOf(spot: JournalSpot): Params {
     case 'search':
     case 'table': return { view: spot.kind };
     case 'start':
+    case 'character':
     case 'notes': return {};
   }
 }

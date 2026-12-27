@@ -20,6 +20,7 @@ describe('WrittenPage', () => {
   let tools: WritingTools;
   const onSaved = vi.fn<WritingTools['onSaved']>();
   const onOther = vi.fn<WritingTools['onOther']>();
+  const onDeleted = vi.fn<WritingTools['onDeleted']>();
 
   const stored = (id = 'silas') => server.pages.get(id)!;
   const textsOf = (page: GmJournalPage) => page.parts.map(({ text }) => text);
@@ -40,7 +41,7 @@ describe('WrittenPage', () => {
     server.pages.set('silas', gmJournalPage('silas', { title: 'Silas' }));
     TestBed.configureTestingModule({ providers: [{ provide: AuthService, useValue: { user: signal({ id: 3 }) } }] });
     drafts = TestBed.inject(JournalDrafts);
-    tools = { campaignId: 7, journal: server as unknown as JournalService, drafts, saves: new SaveQueue(() => EMPTY), onSaved, onOther };
+    tools = { campaignId: 7, journal: server as unknown as JournalService, drafts, saves: new SaveQueue(() => EMPTY), onSaved, onOther, onDeleted };
   });
 
   afterEach(() => vi.useRealTimers());
@@ -336,6 +337,97 @@ describe('WrittenPage', () => {
       page.deletePart(page.addPart());
 
       expect(page.form().parts).toHaveLength(3);
+    });
+  });
+
+  describe('hiding lines', () => {
+    it('cuts them out, for the same readers as before around them', () => {
+      server.changeElsewhere('silas', { audience: { kind: 'ALL' }, parts: [{ id: 'x1', text: 'One\nTwo\nThree', audience: { kind: 'SOME', userIds: [7] } }] });
+      const page = edit();
+      page.hideLines('x1', { start: 4, end: 7 });
+      expect(page.justHidden()).toBe(page.form().parts[1].key);
+      page.save();
+
+      expect(stored().parts.map(({ text, audience }) => [text, audience.kind])).toEqual([['One', 'SOME'], ['Two', 'GM'], ['Three', 'SOME']]);
+    });
+
+    it.each(['slow', 'lost'] as const)('can not be undone once a save was sent, whose answer is %s', fate => {
+      vi.useFakeTimers();
+      server.changeElsewhere('silas', { audience: { kind: 'ALL' } });
+      const page = edit();
+      page.hideLines(page.form().parts[0].key, { start: 0, end: 13 });
+      expect(page.justHidden()).not.toBeNull();
+      server.next.push(fate);
+      page.save();
+      expect(page.justHidden()).toBeNull();
+      expect(page.undoHiding()).toBeNull();
+
+      vi.advanceTimersByTime(1000);
+      if (fate === 'lost') page.save();
+      expect(stored().parts[0].audience).toEqual({ kind: 'GM' });
+      expect(page.isChanged()).toBe(false);
+    });
+
+    it('can be undone until something else is changed', () => {
+      server.changeElsewhere('silas', { parts: [{ id: 'x1', text: 'One\nTwo', audience: { kind: 'ALL' } }] });
+      const page = edit();
+      page.hideLines('x1', { start: 4, end: 7 });
+      page.undoHiding();
+      expect(page.isChanged()).toBe(false);
+
+      page.hideLines('x1', { start: 4, end: 7 });
+      page.change({ title: 'Old Silas' });
+      expect(page.justHidden()).toBeNull();
+      page.undoHiding();
+      expect(page.form().title).toBe('Old Silas');
+      expect(page.form().parts).toHaveLength(2);
+    });
+  });
+
+  describe('with a sheet that can not be linked any more', () => {
+    const refusal = new HttpErrorResponse({ status: 400, error: { fieldErrors: { sheetId: 'must be an NPC of this campaign' } } });
+
+    it.each([['PERSON', 'PERSON'], ['CHARACTER', 'PERSON']] as const)('saves a new page without it: %s', (kind, savedAs) => {
+      server.pages.clear();
+      const page = WrittenPage.ofNew(tools, newForm(kind, { title: 'Bo', sheetId: 12 }));
+      server.next.push(refusal);
+      page.save();
+      expect(page.problem()).toEqual({ kind: 'noSheet' });
+
+      page.saveWithoutSheet();
+      expect([...server.pages.values()]).toMatchObject([{ kind: savedAs, title: 'Bo' }]);
+      expect(server.createPage.mock.lastCall![1].sheetId).toBeNull();
+    });
+  });
+
+  describe('deleting the page', () => {
+    it('takes its draft along', () => {
+      const page = edit();
+      type(page, 'Changed');
+      page.deletePage();
+
+      expect(server.pages.size).toBe(0);
+      expect(kept()).toEqual([]);
+      expect(onDeleted).toHaveBeenCalledWith(page);
+    });
+
+    it('is done if somebody else was quicker', () => {
+      const page = edit();
+      server.pages.clear();
+      page.deletePage();
+
+      expect(onDeleted).toHaveBeenCalledOnce();
+    });
+
+    it('keeps all if it fails', () => {
+      const page = edit();
+      type(page, 'Changed');
+      server.next.push(0);
+      page.deletePage();
+
+      expect(page.problem()).toEqual({ kind: 'notDeleted', because: null });
+      expect(kept()).toHaveLength(1);
+      expect(onDeleted).not.toHaveBeenCalled();
     });
   });
 });
