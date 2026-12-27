@@ -39,7 +39,6 @@ export class JournalStore {
   readonly index = this.lists.asReadonly();
   /** Null while it loads. */
   readonly page = this.openPage.asReadonly();
-  /** The last page that was asked for in vain. */
   readonly missing = this.missingPage.asReadonly();
   readonly failed = this.failedLoad.asReadonly();
   /** This user has no Journal here, or none any more. */
@@ -52,6 +51,8 @@ export class JournalStore {
   private loadingPage?: Subscription;
 
   private isLoadingLists = false;
+  /** The page is to be loaded after the lists. Not if only "New" has changed. */
+  private isPageOld = false;
   /** The revision of the lists on screen. */
   private shownRevision: string | null = null;
   /** A check was answered and is still to be compared with it. */
@@ -86,12 +87,18 @@ export class JournalStore {
     this.pageId = pageId;
     this.loadingPage?.unsubscribe();
     this.openPage.set(null);
+    this.missingPage.set(null);
     this.clearFailed('page');
     if (this.lists() !== null) this.loadPage();
   }
 
   /** Loads the lists and then the open page. What is on screen stays until the answers are here. */
   reload(): void {
+    this.isPageOld = true;
+    this.loadLists();
+  }
+
+  private loadLists(): void {
     // As another player, the answer has that player's revision, which never equals the GM's own.
     const revisionNow = this.live.revision();
     const isOwn = this.source.role === 'gm' || this.source.as === undefined;
@@ -128,12 +135,13 @@ export class JournalStore {
     if (this.pageId === null) return;
     const wasThere = before !== null && findPage(before, this.pageId) !== undefined;
     if (wasThere && !findPage(index, this.pageId)) this.lose({ wasThere });
-    else this.loadPage();
+    else if (this.isPageOld) this.loadPage();
   }
 
   private loadPage(): void {
     const id = this.pageId;
     if (id === null) return;
+    this.isPageOld = false;
     this.loadingPage?.unsubscribe();
     this.loadingPage = this.load(this.getPage(id), page => {
       this.openPage.set(page);
@@ -146,19 +154,21 @@ export class JournalStore {
       }
       const index = this.lists();
       this.lose({ wasThere: this.openPage() !== null || (index !== null && findPage(index, id) !== undefined) });
-      this.reload();
+      this.loadLists();
     });
   }
 
   private lose(page: MissingPage): void {
-    this.open(null);
+    this.loadingPage?.unsubscribe();
+    this.openPage.set(null);
     this.missingPage.set(page);
   }
 
   private close(): void {
     this.loadingLists?.unsubscribe();
-    this.open(null);
+    this.loadingPage?.unsubscribe();
     this.lists.set(null);
+    this.openPage.set(null);
     this.failedLoad.set(null);
     this.closed.set(true);
   }
@@ -171,7 +181,7 @@ export class JournalStore {
   private markSeen(pageId: string): void {
     if (this.source.role === 'gm' || this.source.as !== undefined) return;
     this.load(this.journal.markSeen(this.campaignId, pageId), () => {
-      if (this.isNew(pageId)) this.reload();
+      if (this.isNew(pageId)) this.loadLists();
     }, () => undefined);
   }
 

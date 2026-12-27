@@ -144,13 +144,23 @@ describe('JournalStore', () => {
       expect(store.missing()).toEqual({ wasThere: false });
     });
 
-    it('is asked for again when it is opened again', () => {
+    it('is forgotten when another one opens', () => {
       show();
       store.open('secret');
       refuse(pages[0], 404);
-      store.open('secret');
+      store.open(null);
 
-      expect(pages).toHaveLength(2);
+      expect(store.missing()).toBeNull();
+    });
+
+    it('is not asked for over and over if the lists go on having it', () => {
+      show('silas');
+      check('r2');
+      lists[1].next(journalIndex([silas], { revision: 'r2' }));
+      refuse(pages[1], 404);
+      lists[2].next(journalIndex([silas], { revision: 'r2' }));
+
+      expect([lists.length, pages.length]).toEqual([3, 2]);
     });
   });
 
@@ -231,6 +241,32 @@ describe('JournalStore', () => {
       lists[2].next(journalIndex([silas], { revision: 'r2' }));
 
       expect(newsOf(store.index()!)).toEqual([]);
+      expect(pages).toHaveLength(1);
+    });
+
+    it('is asked for once, also if the page then still counts as new', () => {
+      show();
+      check('r2');
+      lists[1].next(journalIndex([silas], { revision: 'r2', news: [news] }));
+      store.open('silas');
+      pages[0].next(journalPage('silas'));
+      seen[0].next(null);
+      lists[2].next(journalIndex([silas], { revision: 'r2', news: [news] }));
+
+      expect([lists.length, pages.length, seen.length]).toEqual([3, 1, 1]);
+    });
+
+    it('does not keep the page from being loaded again after a change', () => {
+      show();
+      check('r2');
+      lists[1].next(journalIndex([silas], { revision: 'r2', news: [news] }));
+      store.open('silas');
+      pages[0].next(journalPage('silas'));
+      check('r3');
+      seen[0].next(null);
+      lists[3].next(journalIndex([silas], { revision: 'r3' }));
+
+      expect(pages).toHaveLength(2);
     });
 
     it('needs no new lists for a page that was not new', () => {
