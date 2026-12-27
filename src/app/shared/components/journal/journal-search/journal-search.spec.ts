@@ -1,15 +1,16 @@
-import { Component, computed, signal } from '@angular/core';
+import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 import { Observable, Subject, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { GmJournalIndex, GmJournalSearchHit, JournalIndex, JournalSearchHit, JournalStatus } from '../../../models/journal-api.model';
+import { GmJournalIndex, GmJournalSearchHit, JournalIndex, JournalSearchHit } from '../../../models/journal-api.model';
 import { JournalService } from '../../../services/journal.service';
+import { FakeJournalLive, fakeJournalLive } from '../../../testing/fake-journal-live';
 import { journalEntry, journalIndex, journalPage } from '../../../testing/journal-samples';
 import { ANSWER_TIMEOUT_MS } from '../../../utils/save-queue';
-import { JournalConnection, JournalLive } from '../journal-live.service';
+import { JournalLive } from '../journal-live.service';
 import { JOURNAL_START, JournalWay } from '../journal-place';
 import { JournalSource } from '../journal-store.service';
 import { JournalView } from '../journal-view/journal-view';
@@ -42,10 +43,7 @@ class Host {
 }
 
 describe('Journal search', () => {
-  const status = signal<JournalStatus | null>(null);
-  const revision = computed(() => status()?.revision ?? null);
-  const connection = signal<JournalConnection>('live');
-  const checkSoon = vi.fn();
+  let live: FakeJournalLive;
   const pages = [journalEntry('silas', { title: 'Silas' }), journalEntry('inn', { title: 'The inn', kind: 'PLACE' })];
   const silasHit: JournalSearchHit = { pageId: 'silas', kind: 'PERSON', title: 'Silas', snippet: 'Runs the inn' };
   const innHit: JournalSearchHit = { pageId: 'inn', partId: 'cellar', kind: 'PLACE', title: 'The inn', snippet: 'Cellar: Barrels.' };
@@ -105,7 +103,7 @@ describe('Journal search', () => {
   }
 
   async function check(nextRevision: string): Promise<void> {
-    status.set({ role: 'PLAYER', revision: nextRevision, hasNews: false });
+    live.hear({ role: 'PLAYER', revision: nextRevision });
     await fixture.whenStable();
   }
 
@@ -153,9 +151,7 @@ describe('Journal search', () => {
   beforeEach(() => {
     // Only what the pause and the timeouts run on, so that Angular goes on by itself.
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] });
-    status.set(null);
-    connection.set('live');
-    checkSoon.mockReset();
+    live = fakeJournalLive();
     index = journalIndex(pages);
     journal.search.mockReset().mockReturnValue(of([silasHit, innHit]));
     journal.searchAsGm.mockReset();
@@ -165,7 +161,7 @@ describe('Journal search', () => {
         provideRouter([]),
         { provide: JournalService, useValue: journal },
         GameTable,
-        { provide: JournalLive, useValue: { typedLine: signal(null), status, revision, connection, checkSoon } },
+        { provide: JournalLive, useValue: live },
       ],
     });
   });
@@ -374,7 +370,7 @@ describe('Journal search', () => {
     await type('inn');
     await wait();
     expect(one('app-save-problem')!.textContent).toContain('Couldn’t search.');
-    expect(checkSoon).toHaveBeenCalledTimes(1);
+    expect(live.checkSoon).toHaveBeenCalledTimes(1);
 
     await press(one('app-save-problem button'));
     await wait();

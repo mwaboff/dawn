@@ -1,18 +1,19 @@
 import { InteractivityChecker } from '@angular/cdk/a11y';
-import { Component, computed, signal } from '@angular/core';
+import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
-import { NEVER, of } from 'rxjs';
+import { of } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AuthService } from '../../../../core/services/auth.service';
-import { GmJournalPage, GmJournalPin, JournalAudience, JournalStatus } from '../../../models/journal-api.model';
+import { GmJournalPage, GmJournalPin, JournalAudience } from '../../../models/journal-api.model';
 import { JournalService } from '../../../services/journal.service';
 import { UnsavedChanges } from '../../../services/unsaved-changes.service';
+import { FakeJournalLive, fakeJournalLive } from '../../../testing/fake-journal-live';
 import { FakeJournalServer } from '../../../testing/fake-journal-server';
 import { gmJournalPage } from '../../../testing/journal-samples';
-import { JournalConnection, JournalLive } from '../journal-live.service';
+import { JournalLive } from '../journal-live.service';
 import { JOURNAL_START, JournalWay } from '../journal-place';
 import { JournalView } from '../journal-view/journal-view';
 import { ZoomArea } from '../picture/zoom-area/zoom-area';
@@ -36,7 +37,7 @@ class Host {
 }
 
 describe('The pins of a GM', () => {
-  const status = signal<JournalStatus | null>(null);
+  let live: FakeJournalLive;
   const sendPing = vi.fn(() => of(undefined));
   let server: FakeJournalServer;
   let fixture: ComponentFixture<Host>;
@@ -115,7 +116,7 @@ describe('The pins of a GM', () => {
   const isTicked = (text: string) => button(text, front()).getAttribute('aria-pressed') === 'true';
   async function changeElsewhere(change: Partial<GmJournalPage>, isKnown = true): Promise<void> {
     server.pages.set('harbor', { ...map(), ...change });
-    if (isKnown) status.set({ role: 'GM', revision: `${status()?.revision}+`, hasNews: false });
+    if (isKnown) live.hear();
     await settle();
   }
 
@@ -139,7 +140,7 @@ describe('The pins of a GM', () => {
     // A tap on the map would point for everyone.
     localStorage.setItem('oh-sheet:journal-pointed:3', '["map"]');
     sendPing.mockClear();
-    status.set(null);
+    live = fakeJournalLive();
     vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(400);
     vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(400);
     server = new FakeJournalServer();
@@ -152,10 +153,7 @@ describe('The pins of a GM', () => {
         GameTable, FearSharing,
         { provide: AuthService, useValue: { user: signal({ id: 3 }) } },
         { provide: JournalService, useValue: Object.assign(server, { sendPing }) },
-        {
-          provide: JournalLive,
-          useValue: { typedLine: signal(null), status, revision: computed(() => status()?.revision ?? null), connection: signal<JournalConnection>('live'), checkSoon: vi.fn(), pings: NEVER },
-        },
+        { provide: JournalLive, useValue: live },
       ],
     });
   });
@@ -441,7 +439,7 @@ describe('The pins of a GM', () => {
       server.next.push('lost');
       await press('Delete', front());
       expect(problem()).toBe('Couldn’t delete this pin.');
-      expect(TestBed.inject(JournalLive).checkSoon).toHaveBeenCalled();
+      expect(live.checkSoon).toHaveBeenCalled();
       await changeElsewhere({});
       expect(windowTitle()).toBeUndefined();
       expect(server.addPin).not.toHaveBeenCalled();
@@ -587,7 +585,7 @@ describe('The pins of a GM', () => {
       expect(notice()).toBe('Couldn’t save where “The inn” is now. Try again');
       expect(map().pins[0].x).toBe(.25);
 
-      status.set({ role: 'GM', revision: 'r9', hasNews: false });
+      live.hear();
       await settle();
       expect(map().pins[0]).toMatchObject({ x: .5, y: .25 });
       expect(notice()).toBe('Moved “The inn”. Undo');
@@ -600,7 +598,7 @@ describe('The pins of a GM', () => {
       mouse('pointerup', 200, 100);
       await settle();
       expect(notice()).toBe('Not saved: who can see “The inn” has changed. Undo Try again');
-      status.set({ role: 'GM', revision: 'r9', hasNews: false });
+      live.hear();
       await settle(700);
       click(button('Try again'));
       await settle(3000);

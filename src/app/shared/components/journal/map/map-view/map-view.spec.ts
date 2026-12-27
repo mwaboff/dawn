@@ -1,11 +1,12 @@
 import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { Observable, Subject, of } from 'rxjs';
+import { Observable, of } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AuthService } from '../../../../../core/services/auth.service';
-import { JournalAudience, JournalPing, JournalPoint } from '../../../../models/journal-api.model';
+import { JournalAudience, JournalPoint } from '../../../../models/journal-api.model';
 import { JournalService } from '../../../../services/journal.service';
+import { FakeJournalLive, fakeJournalLive } from '../../../../testing/fake-journal-live';
 import { JournalLive } from '../../journal-live.service';
 import { ReadablePin } from '../map-pin';
 import { MapView } from './map-view';
@@ -29,7 +30,7 @@ class Host {
 
 describe('MapView', () => {
   const sendPing = vi.fn<(campaignId: number, mapId: string, point: JournalPoint) => Observable<void>>();
-  let arriving: Subject<JournalPing>;
+  let live: FakeJournalLive;
   let fixture: ComponentFixture<Host>;
   let host: HTMLElement;
 
@@ -88,14 +89,14 @@ describe('MapView', () => {
     vi.useFakeTimers();
     localStorage.clear();
     sendPing.mockReset().mockReturnValue(of(undefined));
-    arriving = new Subject();
+    live = fakeJournalLive();
     vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(400);
     vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(400);
     TestBed.configureTestingModule({
       providers: [
         { provide: AuthService, useValue: { user: signal({ id: 3 }) } },
         { provide: JournalService, useValue: { sendPing, pictureUrl: (_: number, id: string, size = '') => `/pictures/${id}${size}` } },
-        { provide: JournalLive, useValue: { pings: arriving } },
+        { provide: JournalLive, useValue: live },
       ],
     });
   });
@@ -433,7 +434,7 @@ describe('MapView', () => {
   it('shows the way to somebody who points elsewhere on the map', async () => {
     await render();
     for (let i = 0; i < 3; i++) await press('Closer');
-    arriving.next({ pageId: 'harbor', x: .02, y: .02, name: 'Maren' });
+    live.pings.next({ pageId: 'harbor', x: .02, y: .02, name: 'Maren' });
     await settle();
     expect(texts('.hint')).toEqual(['Maren']);
     expect(one('.name')).toBeNull();
@@ -453,8 +454,8 @@ describe('MapView', () => {
   it('keeps the way to a ping clear of the zoom buttons', async () => {
     await render();
     for (let i = 0; i < 3; i++) await press('Closer');
-    arriving.next({ pageId: 'harbor', x: .98, y: .98, name: 'Maren' });
-    arriving.next({ pageId: 'harbor', x: .98, y: .02, name: 'Bo' });
+    live.pings.next({ pageId: 'harbor', x: .98, y: .98, name: 'Maren' });
+    live.pings.next({ pageId: 'harbor', x: .98, y: .02, name: 'Bo' });
     await settle();
 
     expect(Array.from(document.querySelectorAll<HTMLElement>('.hint'), ({ style }) => style.left)).toEqual(['320px', '374px']);
@@ -472,7 +473,7 @@ describe('MapView', () => {
 
   it.each([[.36, 'Maren points near “The inn”.'], [.4, 'Maren points at the map.']])('says of a ping at %d: %s', async (x, words) => {
     await render(({ pins }) => pins.set([inn]));
-    arriving.next({ pageId: 'harbor', x, y: .5, name: 'Maren' });
+    live.pings.next({ pageId: 'harbor', x, y: .5, name: 'Maren' });
     await settle();
 
     expect(texts('app-journal-ping-layer [role=status]')).toEqual([words]);
@@ -482,8 +483,8 @@ describe('MapView', () => {
     vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(60);
     vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(24);
     await render();
-    arriving.next({ pageId: 'harbor', x: .5, y: .5, name: 'Maren' });
-    arriving.next({ pageId: 'harbor', x: .52, y: .5, name: 'GM' });
+    live.pings.next({ pageId: 'harbor', x: .5, y: .5, name: 'Maren' });
+    live.pings.next({ pageId: 'harbor', x: .52, y: .5, name: 'GM' });
     await settle();
 
     expect(Array.from(document.querySelectorAll<HTMLElement>('.name'), ({ style }) => style.top)).toEqual(['156px', '220px']);

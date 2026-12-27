@@ -3,8 +3,8 @@ import { TestBed } from '@angular/core/testing';
 import { of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { JournalStatus } from '../../../models/journal-api.model';
 import { JournalService } from '../../../services/journal.service';
+import { FakeJournalLive, fakeJournalLive } from '../../../testing/fake-journal-live';
 import { AnyJournalIndex } from '../journal-contents';
 import { JournalLive } from '../journal-live.service';
 import type { JournalStore } from '../journal-store.service';
@@ -14,25 +14,24 @@ import { GameTable } from './game-table.service';
 const indexWith = (shared: boolean) => ({ npcs: [], fear: { value: 3, max: 12, shared } }) as unknown as AnyJournalIndex;
 
 describe('FearSharing', () => {
-  const status = signal<JournalStatus | null>(null);
-  const checkSoon = vi.fn();
+  let live: FakeJournalLive;
   const getGmIndex = vi.fn();
   let sharing: FearSharing;
 
   function says(revision: string): void {
-    status.set({ role: 'GM', revision, hasNews: false });
+    live.hear({ revision });
     TestBed.tick();
   }
 
   beforeEach(() => {
     vi.resetAllMocks();
-    status.set(null);
+    live = fakeJournalLive();
     getGmIndex.mockReturnValue(of(indexWith(true)));
     TestBed.configureTestingModule({
       providers: [
         FearSharing, GameTable,
         { provide: JournalService, useValue: { getGmIndex } },
-        { provide: JournalLive, useValue: { typedLine: signal(null), status, revision: () => status()?.revision ?? null, checkSoon } },
+        { provide: JournalLive, useValue: live },
       ],
     });
     sharing = TestBed.inject(FearSharing);
@@ -54,7 +53,7 @@ describe('FearSharing', () => {
   it('is loaded again with the next answer if that failed', () => {
     getGmIndex.mockReturnValueOnce(throwError(() => new Error()));
     says('r1');
-    expect(checkSoon).toHaveBeenCalled();
+    expect(live.checkSoon).toHaveBeenCalled();
 
     says('r1');
     expect(sharing.isShared()).toBe(true);

@@ -6,33 +6,33 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthService } from '../../../../core/services/auth.service';
 import { GmJournalShown, JournalStatus, JournalTableNote } from '../../../models/journal-api.model';
 import { JournalService } from '../../../services/journal.service';
+import { FakeJournalLive, fakeJournalLive } from '../../../testing/fake-journal-live';
 import { JournalLive } from '../journal-live.service';
 import { GameTable } from './game-table.service';
 
 const note = (pageId: string, since = '1'): JournalTableNote => ({ pageId, kind: 'PERSON', title: `Title of ${pageId}`, since });
 
 describe('GameTable', () => {
-  const status = signal<JournalStatus | null>(null);
+  let live: FakeJournalLive;
   const user = signal<{ id: number } | null>({ id: 3 });
-  const checkSoon = vi.fn();
   const journal = { showOnTable: vi.fn(), clearTable: vi.fn(), getStatus: vi.fn() };
   let table: GameTable;
 
   function says(revision: string, shown?: JournalTableNote): void {
-    status.set({ role: 'GM', revision, hasNews: false, table: shown });
+    live.hear({ revision, table: shown });
     TestBed.tick();
   }
 
   beforeEach(() => {
     vi.resetAllMocks();
-    status.set(null);
+    live = fakeJournalLive();
     user.set({ id: 3 });
     TestBed.configureTestingModule({
       providers: [
         GameTable,
         { provide: AuthService, useValue: { user } },
         { provide: JournalService, useValue: journal },
-        { provide: JournalLive, useValue: { typedLine: signal(null), status, revision: () => status()?.revision ?? null, checkSoon } },
+        { provide: JournalLive, useValue: live },
       ],
     });
     table = TestBed.inject(GameTable);
@@ -124,7 +124,7 @@ describe('GameTable', () => {
     table.check(7).subscribe({ error: () => undefined });
 
     expect(table.shown()).toEqual(note('silas'));
-    expect(checkSoon).toHaveBeenCalled();
+    expect(live.checkSoon).toHaveBeenCalled();
   });
 
   it('is empty once not everyone has the page any more', () => {

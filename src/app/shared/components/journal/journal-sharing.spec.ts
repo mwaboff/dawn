@@ -1,17 +1,18 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, signal } from '@angular/core';
+import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { NEVER, map, switchMap, throwError, timer } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AuthService } from '../../../core/services/auth.service';
-import { GmJournalPage, JournalAudience, JournalStatus, JournalIndex } from '../../models/journal-api.model';
+import { GmJournalPage, JournalAudience, JournalIndex } from '../../models/journal-api.model';
 import { JournalService } from '../../services/journal.service';
+import { FakeJournalLive, fakeJournalLive } from '../../testing/fake-journal-live';
 import { clickAgain, clickOnce, clickTwice } from '../../testing/clicks';
 import { FakeJournalServer } from '../../testing/fake-journal-server';
 import { gmJournalPage } from '../../testing/journal-samples';
-import { JournalConnection, JournalLive } from './journal-live.service';
+import { JournalLive } from './journal-live.service';
 import { JOURNAL_START, JournalWay } from './journal-place';
 import { JournalCovers, JournalView } from './journal-view/journal-view';
 import { FearSharing } from './table/fear-sharing';
@@ -34,9 +35,7 @@ class Host {
 }
 
 describe('Who sees what in the Journal', () => {
-  const status = signal<JournalStatus | null>(null);
-  const connection = signal<JournalConnection>('live');
-  const checkSoon = vi.fn();
+  let live: FakeJournalLive;
   let server: FakeJournalServer;
   let fixture: ComponentFixture<Host>;
   let host: HTMLElement;
@@ -95,7 +94,7 @@ describe('Who sees what in the Journal', () => {
 
   async function changeElsewhere(change: () => void): Promise<void> {
     change();
-    status.set({ role: 'GM', revision: `${status()?.revision}+`, hasNews: false });
+    live.hear();
     await settle();
   }
 
@@ -103,9 +102,7 @@ describe('Who sees what in the Journal', () => {
     localStorage.clear();
     now = -1e9;
     vi.spyOn(performance, 'now').mockImplementation(() => now);
-    status.set(null);
-    connection.set('live');
-    checkSoon.mockReset();
+    live = fakeJournalLive();
     server = new FakeJournalServer();
     server.players = [
       { userId: 7, name: 'sam', characterNames: ['Tam Reed'] },
@@ -120,7 +117,7 @@ describe('Who sees what in the Journal', () => {
         { provide: AuthService, useValue: { user: signal({ id: 3 }) } },
         { provide: JournalService, useValue: server },
         GameTable, FearSharing,
-        { provide: JournalLive, useValue: { typedLine: signal(null), status, revision: computed(() => status()?.revision ?? null), connection, checkSoon } },
+        { provide: JournalLive, useValue: live },
       ],
     });
   });
@@ -1058,7 +1055,7 @@ describe('Who sees what in the Journal', () => {
       expect(host.querySelector('.thing[aria-current] app-journal-audience-mark')!.textContent!.trim()).toBe('Not known');
       expect(host.querySelector('.part--hidden')).toBeNull();
       expect(message()).toBe('No answer. It isn’t known who sees “In the cellar” now.');
-      expect(checkSoon).toHaveBeenCalled();
+      expect(live.checkSoon).toHaveBeenCalled();
       await ask('“In the cellar”');
       expect([isTicked('Tam Reed'), button('Everyone').getAttribute('aria-pressed')]).toEqual([false, 'false']);
       await tap(box('Tam Reed'));

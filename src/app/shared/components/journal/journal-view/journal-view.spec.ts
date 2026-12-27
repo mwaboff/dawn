@@ -1,16 +1,17 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, signal } from '@angular/core';
+import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { NEVER, Observable, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AuthService } from '../../../../core/services/auth.service';
-import { GmJournalPage, JournalIndex, JournalPage, JournalPageKind, JournalPageSummary, JournalStatus, JournalTable, JournalTableNote } from '../../../models/journal-api.model';
+import { GmJournalPage, JournalIndex, JournalPage, JournalPageKind, JournalPageSummary, JournalTable, JournalTableNote } from '../../../models/journal-api.model';
 import { JournalService } from '../../../services/journal.service';
+import { FakeJournalLive, fakeJournalLive } from '../../../testing/fake-journal-live';
 import { journalEntry, journalIndex, journalPage } from '../../../testing/journal-samples';
 import { installResizeObserverStub } from '../../../testing/resize-observer.stub';
-import { JournalConnection, JournalLive } from '../journal-live.service';
+import { JournalLive } from '../journal-live.service';
 import { JOURNAL_START, JournalWay } from '../journal-place';
 import { JournalSource } from '../journal-store.service';
 import { JournalCovers, JournalView } from './journal-view';
@@ -38,9 +39,7 @@ class Host {
 }
 
 describe('JournalView', () => {
-  const status = signal<JournalStatus | null>(null);
-  const revision = computed(() => status()?.revision ?? null);
-  const connection = signal<JournalConnection>('live');
+  let live: FakeJournalLive;
   let index: JournalIndex;
   let pages: Record<string, Partial<JournalPage | GmJournalPage>>;
   let fixture: ComponentFixture<Host>;
@@ -87,13 +86,12 @@ describe('JournalView', () => {
 
   async function change(change: () => void): Promise<void> {
     change();
-    status.set({ role: 'PLAYER', revision: `${revision()}+`, hasNews: false });
+    live.hear({ role: 'PLAYER' });
     await fixture.whenStable();
   }
 
   beforeEach(() => {
-    status.set(null);
-    connection.set('live');
+    live = fakeJournalLive();
     index = journalIndex([flood, silas, inn]);
     pages = { silas: { title: 'Silas' }, inn: { title: 'The inn', kind: 'PLACE' }, flood: { ...flood }, s6: { ...tonight } };
     TestBed.configureTestingModule({
@@ -103,7 +101,7 @@ describe('JournalView', () => {
         { provide: AuthService, useValue: { user: signal({ id: 3 }) } },
         { provide: JournalService, useValue: journal },
         GameTable,
-        { provide: JournalLive, useValue: { typedLine: signal(null), status, revision, connection, checkSoon: vi.fn(), pings: NEVER } },
+        { provide: JournalLive, useValue: live },
       ],
     });
   });
@@ -120,7 +118,7 @@ describe('JournalView', () => {
     let contents: JournalTable;
     const says = async (table?: JournalTableNote, loads: JournalTable = contents) => {
       contents = loads;
-      status.set({ role: 'PLAYER', revision: `${revision()}+`, hasNews: false, table });
+      live.hear({ role: 'PLAYER', table });
       await fixture.whenStable();
     };
     const shows = (pageId: string): JournalTable => ({ ...contents, page: journalPage(pageId) });
@@ -290,11 +288,11 @@ describe('JournalView', () => {
       await says(onTable('silas'), shows('silas'));
       expect(main().textContent).toContain('Couldn’t load the table.');
 
-      status.set({ ...status()! });
+      live.status.set({ ...live.status()! });
       await fixture.whenStable();
       expect(main().textContent).toContain('Text of silas');
       expect(main().textContent).not.toContain('Couldn’t load the table.');
-      status.set({ ...status()! });
+      live.status.set({ ...live.status()! });
       await fixture.whenStable();
       expect(journal.getTable).toHaveBeenCalledTimes(2);
     });
@@ -638,7 +636,7 @@ describe('JournalView', () => {
 
     it('shows nothing any more to somebody who left the campaign', async () => {
       await render(LAPTOP, openAt('silas'));
-      connection.set('gone');
+      live.connection.set('gone');
       await fixture.whenStable();
 
       expect(main().textContent!.trim()).toBe('This Journal isn’t open to you any more.');
@@ -656,7 +654,7 @@ describe('JournalView', () => {
     });
 
     it('says that there is no connection only where nothing else on the page does', async () => {
-      connection.set('failing');
+      live.connection.set('failing');
       await render(PHONE);
       expect(one('app-save-problem')!.textContent).toContain('No connection. Trying again.');
 

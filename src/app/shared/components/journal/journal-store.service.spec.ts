@@ -1,21 +1,19 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { computed, signal } from '@angular/core';
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Subject } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { JournalNewsItem, JournalStatus } from '../../models/journal-api.model';
+import { JournalNewsItem } from '../../models/journal-api.model';
 import { JournalService } from '../../services/journal.service';
+import { FakeJournalLive, fakeJournalLive } from '../../testing/fake-journal-live';
 import { gmJournalPage, journalEntry, journalIndex, journalPage } from '../../testing/journal-samples';
 import { newsOf } from './journal-contents';
-import { JournalConnection, JournalLive } from './journal-live.service';
+import { JournalLive } from './journal-live.service';
 import { JournalStore } from './journal-store.service';
 
 describe('JournalStore', () => {
-  const status = signal<JournalStatus | null>(null);
-  const revision = computed(() => status()?.revision ?? null);
-  const connection = signal<JournalConnection>('live');
-  const checkSoon = vi.fn();
+  let live: FakeJournalLive;
   /** Requests on their way, the newest last. */
   let lists: Subject<unknown>[];
   let pages: Subject<unknown>[];
@@ -41,7 +39,7 @@ describe('JournalStore', () => {
 
   /** A check is answered, whether or not anything has changed. */
   function check(next: string): void {
-    status.set({ role: 'PLAYER', revision: next, hasNews: false });
+    live.hear({ role: 'PLAYER', revision: next });
     TestBed.tick();
   }
 
@@ -55,15 +53,14 @@ describe('JournalStore', () => {
   }
 
   beforeEach(() => {
-    status.set(null);
-    connection.set('live');
+    live = fakeJournalLive();
     [lists, pages, seen] = [[], [], []];
     vi.clearAllMocks();
     TestBed.configureTestingModule({
       providers: [
         JournalStore,
         { provide: JournalService, useValue: journal },
-        { provide: JournalLive, useValue: { typedLine: signal(null), status, revision, connection, checkSoon } },
+        { provide: JournalLive, useValue: live },
       ],
     });
     store = TestBed.inject(JournalStore);
@@ -219,7 +216,7 @@ describe('JournalStore', () => {
         check('r2');
         refuse(lists[1], 404);
       } else {
-        connection.set('gone');
+        live.connection.set('gone');
         TestBed.tick();
       }
 
@@ -290,16 +287,15 @@ describe('JournalStore', () => {
   });
 
   it('does not wait for the slow check after an answer was lost', () => {
-    checkSoon.mockReset();
     show('silas');
     check('r2');
     lists[1].error(new HttpErrorResponse({ status: 502 }));
-    expect(checkSoon).toHaveBeenCalledTimes(1);
+    expect(live.checkSoon).toHaveBeenCalledTimes(1);
 
     check('r2');
     lists[2].next(journalIndex([silas], { revision: 'r2' }));
     pages[1].error(new HttpErrorResponse({ status: 502 }));
-    expect(checkSoon).toHaveBeenCalledTimes(2);
+    expect(live.checkSoon).toHaveBeenCalledTimes(2);
   });
 
   it('goes by its own last check as another player, whose revision is never the GM\'s', () => {
