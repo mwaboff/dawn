@@ -11,10 +11,14 @@ import { staysWith, textsOn } from '../../audience/describe-sharing';
 @Component({
   selector: 'app-journal-show-window',
   template: `
+    @let shown = page();
+    @if (hasChanged()) {
+      <p role="status">Who can see this page has changed in the meantime.</p>
+    }
     @for (note of notes(); track note) {
       <p>{{ note }}</p>
     }
-    <button type="button" class="btn btn--primary" [attr.aria-disabled]="isWaiting() || null" (click)="confirm($event)" (keydown)="ignoreHeldEnter($event)">Share with everyone and show</button>
+    <button type="button" class="btn btn--primary" [attr.aria-disabled]="isWaiting() || null" (click)="confirm($event, shown)" (keydown)="ignoreHeldEnter($event)">Share with everyone and show</button>
   `,
   styles: `
     p { margin-bottom: 8px; font-size: 1rem; color: var(--color-parchment-a85); overflow-wrap: anywhere; }
@@ -29,7 +33,10 @@ export class ShowWindow {
   readonly page = input.required<GmJournalPage>();
   readonly index = input.required<GmJournalIndex>();
   readonly isWaiting = input(false);
-  readonly confirmed = output<void>();
+  /** The GM was asked before, and something else was true. */
+  readonly hasChanged = input(false);
+  /** With the page as it was on the screen. */
+  readonly confirmed = output<GmJournalPage>();
 
   protected readonly ignoreHeldEnter = ignoreHeldEnter;
   protected readonly notes = computed(() => {
@@ -38,7 +45,10 @@ export class ShowWindow {
     return [...staysWith(shared, players), ...closedLinkWarnings(textsOn(shared, shared.id), pages, players, 'in it')];
   });
 
-  protected confirm(event: MouseEvent): void {
-    if (!isSecondClick(event) && !this.isWaiting() && !this.taps.isHasty(event)) this.confirmed.emit();
+  /** The window can open by itself, and the button moves when a line above it comes or goes. */
+  private readonly hasJustMoved = this.taps.watch(() => this.notes().join(), performance.now());
+
+  protected confirm(event: MouseEvent, shown: GmJournalPage): void {
+    if (!isSecondClick(event) && !this.isWaiting() && !this.taps.isHasty(event) && !this.hasJustMoved(event)) this.confirmed.emit(shown);
   }
 }

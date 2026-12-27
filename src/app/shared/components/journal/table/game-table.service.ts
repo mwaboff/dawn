@@ -1,5 +1,5 @@
 import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
-import { EMPTY, Observable, defer, tap } from 'rxjs';
+import { EMPTY, Observable, defer, finalize, map, tap } from 'rxjs';
 
 import { AuthService } from '../../../../core/services/auth.service';
 import { GmJournalShown, JournalAudienceState, JournalStatus, JournalTableNote, ShowOnTableRequest } from '../../../models/journal-api.model';
@@ -26,10 +26,14 @@ export class GameTable {
   /** The page that is on its way to the table. */
   readonly showing = signal<string | null>(null);
   readonly isStopping = signal(false);
-  /** `since` of what lay on the table when the last "Stop" failed. */
-  private readonly notStopped = signal<string | null>(null);
+  /** What the last "Stop" did not take off the table, by its `since`, or nobody knows. */
+  private readonly notStopped = signal<{ readonly since: string; readonly isKnown: boolean } | null>(null);
   /** What is on the table should have been taken off it. */
-  readonly hasStopFailed = computed(() => this.note() !== null && this.note()?.since === this.notStopped());
+  readonly stopProblem = computed<'failed' | 'notKnown' | null>(() => {
+    const problem = this.notStopped();
+    if (!problem || this.note()?.since !== problem.since) return null;
+    return problem.isKnown ? 'failed' : 'notKnown';
+  });
   /** The revision before the GM's own last change. */
   private revisionBefore: string | null = null;
 
@@ -50,18 +54,17 @@ export class GameTable {
     });
   }
 
-  /** Takes the page off the table. Everyone who has it keeps it. */
-  stop(campaignId: number, answered?: (isStopped: boolean) => void): void {
+  /**
+   * Takes the page off the table. Everyone who has it keeps it.
+   *
+   * @param answered with null if nobody knows whether it is still there
+   */
+  stop(campaignId: number, answered?: (isStopped: boolean | null) => void): void {
     if (this.isStopping()) return;
     this.isStopping.set(true);
     this.notStopped.set(null);
     this.saves.add(this.journal.clearTable(campaignId)).subscribe({
-      error: () => {
-        this.isStopping.set(false);
-        this.notStopped.set(this.note()?.since ?? null);
-        this.check(campaignId);
-        answered?.(false);
-      },
+      error: () => this.findOutIfStopped(campaignId, answered),
       complete: () => {
         this.isStopping.set(false);
         this.onChanged(null);
@@ -71,17 +74,29 @@ export class GameTable {
   }
 
   /** Asks what is on the table after a change without an answer. If that fails too, the next status says it. */
-  check(campaignId: number): void {
-    this.saves.add(this.journal.getStatus(campaignId)).subscribe({
-      next: ({ table }) => this.onChanged(table ?? null),
-      error: () => this.live.checkSoon(),
-    });
+  check(campaignId: number): Observable<JournalTableNote | null> {
+    return this.saves.add(this.journal.getStatus(campaignId)).pipe(
+      map(({ table }) => table ?? null),
+      tap({ next: table => this.onChanged(table), error: () => this.live.checkSoon() }),
+    );
   }
 
   /** The server's answer about who sees what: a page that not everyone has any more has left the table. */
   onAudiences(states: readonly JournalAudienceState[]): void {
     const pageId = this.note()?.pageId;
     if (states.some(({ id, audience }) => id === pageId && audience.kind !== 'ALL')) this.onChanged(null);
+  }
+
+  private findOutIfStopped(campaignId: number, answered?: (isStopped: boolean | null) => void): void {
+    const since = this.note()?.since;
+    const settle = (isStopped: boolean | null) => {
+      if (since && !isStopped) this.notStopped.set({ since, isKnown: isStopped !== null });
+      answered?.(isStopped);
+    };
+    this.check(campaignId).pipe(finalize(() => this.isStopping.set(false))).subscribe({
+      next: table => settle(table === null || table.since !== since),
+      error: () => settle(null),
+    });
   }
 
   private onChanged(table: JournalTableNote | null): void {
@@ -99,5 +114,6 @@ export class GameTable {
       return;
     }
     this.note.set(status?.table ?? null);
+    if (status) this.notStopped.update(problem => problem && { ...problem, isKnown: true });
   }
 }

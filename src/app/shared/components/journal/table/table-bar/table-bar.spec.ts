@@ -1,10 +1,11 @@
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AuthService } from '../../../../../core/services/auth.service';
 import { JournalTableNote } from '../../../../models/journal-api.model';
+import { clickAgain, clickOnce } from '../../../../testing/clicks';
 import { TableBar } from './table-bar';
 
 const silas = (since: string): JournalTableNote => ({ pageId: 'silas', kind: 'PERSON', title: 'Silas', since });
@@ -35,7 +36,7 @@ describe('TableBar', () => {
   beforeEach(() => {
     localStorage.clear();
     user.set({ id: 3 });
-    TestBed.configureTestingModule({ providers: [provideRouter([]), { provide: AuthService, useValue: { user } }] });
+    TestBed.configureTestingModule({ providers: [provideRouter([]), { provide: AuthService, useValue: { user, isAdmin: signal(false) } }] });
   });
 
   afterEach(() => host.remove());
@@ -70,6 +71,27 @@ describe('TableBar', () => {
     expect(isSmall()).toBe(true);
     expect(host.querySelector('[aria-label="Put away"]')).toBeNull();
     expect(document.activeElement).toBe(link());
+  });
+
+  it('does not put away what has only just taken the place of something else', () => {
+    const event = new MouseEvent('click', { bubbles: true, detail: 1 });
+    render(silas('1'));
+    vi.spyOn(performance, 'now').mockReturnValue(event.timeStamp - 200);
+    show(silas('2'));
+    vi.restoreAllMocks();
+    host.querySelector('[aria-label="Put away"]')!.dispatchEvent(event);
+    fixture.detectChanges();
+
+    expect(isSmall()).toBe(false);
+  });
+
+  it('is not put away by the tap after one that closed the menu', () => {
+    render(silas('1'));
+    clickOnce(document.body);
+    clickAgain(host.querySelector('[aria-label="Put away"]')!, 'finger');
+    fixture.detectChanges();
+
+    expect(isSmall()).toBe(false);
   });
 
   it('stays the picture for this user on this device, in this campaign', () => {

@@ -40,13 +40,25 @@ export class TableContents {
     effect(() => {
       // Each answer is a new object, so after a failure this is tried again with each.
       const revision = this.live.status()?.revision;
-      if (revision === undefined || !this.isNeeded()) return;
+      if (!this.isNeeded()) {
+        untracked(() => this.forget());
+        return;
+      }
+      if (revision === undefined) return;
       untracked(() => {
         if (revision === this.loadedFor && !this.hasFailed()) return;
         this.loadedFor = revision;
         this.load();
       });
     });
+  }
+
+  /** Something of it can be taken back while nobody looks, and must not be there again when somebody does. */
+  private forget(): void {
+    this.loading?.unsubscribe();
+    this.loadedFor = null;
+    this.loaded.set(null);
+    this.hasFailed.set(false);
   }
 
   load(): void {

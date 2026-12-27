@@ -178,7 +178,7 @@
         <app-journal-new-page tools (chosen)="writeNew($event)" />
       }
       @if (isGm() && !search.words() && (mayWrite() || gmIndex()?.players?.length)) {
-        <app-journal-more-menu tools [fear]="mayWrite() ? fearSharing : undefined" [players]="gmIndex()?.players ?? []" (chosen)="lookAs($event)" />
+        <app-journal-more-menu tools [fear]="mayWrite() ? fearSharing : null" [players]="gmIndex()?.players ?? []" (chosen)="lookAs($event)" />
       }
       @if (!isWide() && !isGm() && !search.isOpen()) {
         <app-journal-start-view [campaignId]="campaignId()" [index]="index" (go)="place.go($event)" />

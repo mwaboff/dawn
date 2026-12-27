@@ -8,12 +8,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthService } from '../../../core/services/auth.service';
 import { GmJournalPage, JournalAudience, JournalStatus, JournalIndex } from '../../models/journal-api.model';
 import { JournalService } from '../../services/journal.service';
-import { clickOnce, clickTwice } from '../../testing/clicks';
+import { clickAgain, clickOnce, clickTwice } from '../../testing/clicks';
 import { FakeJournalServer } from '../../testing/fake-journal-server';
 import { gmJournalPage } from '../../testing/journal-samples';
 import { JournalConnection, JournalLive } from './journal-live.service';
 import { JOURNAL_START, JournalWay } from './journal-place';
 import { JournalCovers, JournalView } from './journal-view/journal-view';
+import { FearSharing } from './table/fear-sharing';
 import { GameTable } from './table/game-table.service';
 
 const PHONE = 390;
@@ -83,6 +84,7 @@ describe('Who sees what in the Journal', () => {
       ...page,
     }));
     vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(width);
+    TestBed.inject(FearSharing).start(7);
     fixture = TestBed.createComponent(Host);
     view = fixture.componentInstance;
     view.way.set({ at: { kind: 'page', pageId: 'inn' }, trail: [] });
@@ -117,7 +119,7 @@ describe('Who sees what in the Journal', () => {
         provideRouter([]),
         { provide: AuthService, useValue: { user: signal({ id: 3 }) } },
         { provide: JournalService, useValue: server },
-        GameTable,
+        GameTable, FearSharing,
         { provide: JournalLive, useValue: { status, revision: computed(() => status()?.revision ?? null), connection, checkSoon } },
       ],
     });
@@ -185,6 +187,73 @@ describe('Who sees what in the Journal', () => {
       expect(stored().audience).toEqual(some(7));
       expect(onTable()).toBeNull();
       expect(hasButton('Show “The inn”')).toBe(true);
+    });
+
+    it('does not share with a tap right after the one that opened the window', async () => {
+      await render();
+      await press('Show “The inn”');
+      clickAgain(button('Share with everyone and show'), 'finger');
+      await settle();
+
+      expect(server.showOnTable).not.toHaveBeenCalled();
+      expect(isAsking()).toBe(true);
+    });
+
+    it('does not share right after a line above the button has come or gone', async () => {
+      await render({ parts: [{ id: 'a', heading: 'Secret', text: '', audience: GM }] });
+      await press('Show “The inn”');
+      const event = new MouseEvent('click', { bubbles: true, detail: 1 });
+      now = event.timeStamp - 200;
+      await changeElsewhere(() => server.changeElsewhere('inn', { parts: [{ id: 'a', heading: 'Secret', text: '', audience: ALL }] }));
+      expect(inPopover()!.textContent).not.toContain('Stays GM only');
+      button('Share with everyone and show').dispatchEvent(event);
+      await settle();
+
+      expect(server.showOnTable).not.toHaveBeenCalled();
+    });
+
+    it('does not show with a tap right after one on something else', async () => {
+      await render({ audience: ALL });
+      clickOnce(document.body);
+      clickAgain(button('Show “The inn”'), 'finger');
+      await settle();
+
+      expect(server.showOnTable).not.toHaveBeenCalled();
+    });
+
+    it('does not stop with the second half of a slow double click', async () => {
+      await render({ audience: ALL });
+      const show = button('Show “The inn”');
+      await tap(show);
+      clickAgain(show);
+      await settle();
+
+      expect(onTable()).toBe('inn');
+    });
+
+    it('asks again when somebody else sees a part by now, with what is true', async () => {
+      await render({ parts: [{ id: 'a', heading: 'Secret', text: '', audience: GM }] });
+      await press('Show “The inn”');
+      server.pages.set('inn', { ...stored(), parts: [{ id: 'a', heading: 'Secret', text: '', audience: some(8) }] });
+      server.next.push(new HttpErrorResponse({ status: 409, error: { error: 'Readers Changed' } }));
+      await press('Share with everyone and show');
+
+      expect(stored().audience).toEqual(GM);
+      expect(inPopover()!.textContent).toContain('Who can see this page has changed in the meantime.');
+      expect(inPopover()!.textContent).toContain('Stays with Nim Ashe: “Secret”.');
+      await press('Share with everyone and show');
+      expect(onTable()).toBe('inn');
+    });
+
+    it('asks nothing again when everyone has the page by now', async () => {
+      await render();
+      await press('Show “The inn”');
+      server.pages.set('inn', { ...stored(), audience: ALL });
+      server.next.push(new HttpErrorResponse({ status: 409, error: { error: 'Readers Changed' } }));
+      await press('Share with everyone and show');
+
+      expect(isAsking()).toBe(false);
+      expect(message()).toBe('Couldn’t show “The inn”. Who can see the page has changed in the meantime.');
     });
 
     it('leaves the "Undo" of what was shared when it is stopped', async () => {
@@ -279,6 +348,42 @@ describe('Who sees what in the Journal', () => {
       expect(hasButton('Stop showing')).toBe(true);
     });
 
+    it('believes the server if only the answer to "Stop" was lost', async () => {
+      await render({ audience: ALL });
+      await press('Show “The inn”');
+      server.next.push('lost');
+      await press('Stop showing');
+
+      expect(message()).toBe('“The inn” is off the table. Everyone still has it.');
+      expect(hasButton('Show “The inn”')).toBe(true);
+    });
+
+    it('says that it is not known whether "Stop" worked', async () => {
+      await render({ audience: ALL });
+      await press('Show “The inn”');
+      server.next.push('lost', 0);
+      await press('Stop showing');
+
+      expect(message()).toBe('No answer. It isn’t known whether “The inn” is still on the table.');
+    });
+
+    it('doubts only the table, not who sees it, when a page that everyone has could not be shown', async () => {
+      await render({ audience: ALL });
+      server.next.push(0, 0);
+      await press('Show “The inn”');
+      expect(pageSign()).toBe('Everyone');
+      expect(message()).toBe('No answer. It isn’t known whether “The inn” is on the table.');
+
+      server.next.push(0);
+      await press('Show “The inn”');
+      expect(pageSign()).toBe('Everyone');
+      expect(message()).toBe('Couldn’t show “The inn”.');
+      server.next.push('lost');
+      await press('Show “The inn”');
+      expect(message()).toBe('');
+      expect(hasButton('Stop showing')).toBe(true);
+    });
+
     it('is not offered in an ended campaign', async () => {
       server.isEnded = true;
       await render({ audience: ALL });
@@ -308,6 +413,18 @@ describe('Who sees what in the Journal', () => {
       expect(fear().getAttribute('aria-checked')).toBe('false');
     });
 
+    it('is not switched by a tap right after the one that opened the window, or by a second click', async () => {
+      await openMenu();
+      clickAgain(fear(), 'finger');
+      await settle();
+      expect(server.shareFear).not.toHaveBeenCalled();
+
+      await tap(fear());
+      clickAgain(fear());
+      await settle();
+      expect(server.fear.shared).toBe(true);
+    });
+
     it('says that nothing has changed if that failed', async () => {
       await openMenu();
       server.next.push(400);
@@ -315,6 +432,9 @@ describe('Who sees what in the Journal', () => {
 
       expect(fear().getAttribute('aria-checked')).toBe('false');
       expect(note()).toBe('Couldn’t save this. Nothing has changed.');
+      await press('Close');
+      await press('More');
+      expect(note()).toBe('');
     });
 
     it('asks the server when the answer was lost', async () => {

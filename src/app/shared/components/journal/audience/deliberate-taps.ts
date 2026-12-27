@@ -43,17 +43,18 @@ export class DeliberateTaps {
   /**
    * For a button that means something else once a value has changed. Call it where `inject` works.
    *
+   * @param changedAt now, for a button that can appear under the finger by itself
    * @returns whether a tap came right after such a change, and so was meant for what was there before
    */
-  watch(value: () => unknown): (event: MouseEvent) => boolean {
+  watch(value: () => unknown, changedAt = -Infinity): (event: MouseEvent) => boolean {
     let known: { readonly value: unknown } | null = null;
-    let changedAt = -Infinity;
     effect(() => {
       const now = value();
       if (known && known.value !== now) changedAt = performance.now();
       known = { value: now };
     });
-    return ({ timeStamp }) => isSoonAfter(timeStamp, changedAt);
+    // Also a tap from before the change, which a busy phone hands over late.
+    return ({ timeStamp }) => timeStamp - changedAt < SETTLE_MS;
   }
 }
 

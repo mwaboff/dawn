@@ -87,7 +87,7 @@ describe('TableStage', () => {
         { provide: CampaignCountdowns, useValue: { failures } },
         { provide: ScreenLayout, useValue: { isPhone: computed(() => screen() === 'phone') } },
         { provide: GmNotes, useValue: { status: notesStatus, tooLongBy, text } },
-        { provide: GameTable, useValue: { shown, stop: stopTable, isStopping: signal(false), hasStopFailed: signal(false) } },
+        { provide: GameTable, useValue: { shown, stop: stopTable, isStopping: signal(false), stopProblem: signal(null) } },
         { provide: GmScreenContext, useValue: { campaignId: signal(7) } },
         // The campaign that a fight was asked for on, if any.
         { provide: LastFight, useValue: { requested: (campaignId: number) => campaignId === askedFor() ? 42 : null } },
