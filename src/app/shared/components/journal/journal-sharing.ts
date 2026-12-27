@@ -75,6 +75,15 @@ interface Doubt {
  * Gives pages, parts and pins to players and takes them back, for one Journal view. Nothing on screen changes before
  * the server has answered: until then `unsure` says that who sees something is being saved, and after a failure
  * that it is not known, until the page has been loaded again. Make it in a field of the view.
+ *
+ * The way of one change:
+ * 1. It is sent, and is `underway`. Nothing else about its page can be changed meanwhile. Only boxes can be ticked further:
+ *    `ticks` is who they add up to, and if that is not what was sent, it goes out with the answer.
+ * 2. The server answers. What it says is shown, and `message` tells the GM, with "Undo".
+ * 3. Or it refuses, or doesn't answer. Then the change is one of the `doubts`, and `check` loads its page, again and again until
+ *    the server can be reached. What became of the change is told by the page as it is then.
+ *
+ * "Undo" is offered only if the GM has stayed where they were from the tap to the answer: while `moment` is the same object.
  */
 export class JournalSharing {
   private readonly store = inject(JournalStore);
@@ -94,7 +103,7 @@ export class JournalSharing {
   ]));
   /** Goes as soon as the GM goes elsewhere, and with it "Undo": who knows what they write or open there. */
   readonly message = linkedSignal<unknown, SharingMessage | null>({ source: () => this.place.at(), computation: () => null });
-  /** Another one after each step to another place or into the editor. What began before can't be undone from there. */
+  /** Empty, and only compared: another one after each step to another place or into the editor. What began before can't be undone from there. */
   private readonly moment = linkedSignal<unknown, object>({ source: () => this.place.at(), computation: () => ({}) });
   /** The windows that show the message themselves, because they lie in front of the view, and an open map. Only the last one does. */
   readonly windows = signal<readonly object[]>([]);

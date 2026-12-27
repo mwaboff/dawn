@@ -1,12 +1,11 @@
 import { NgTemplateOutlet } from '@angular/common';
 import {
-  ChangeDetectionStrategy, ChangeDetectorRef, Component, ElementRef, TemplateRef, afterRenderEffect, computed, effect, inject, input,
+  ChangeDetectionStrategy, ChangeDetectorRef, Component, ElementRef, TemplateRef, computed, effect, inject, input,
   linkedSignal, model, output, untracked, viewChild,
 } from '@angular/core';
 import { Router } from '@angular/router';
 
 import { GmJournalIndex, JournalPlayer } from '../../../models/journal-api.model';
-import { ScreenLayout } from '../../../services/screen-layout.service';
 import { characterSheetPath } from '../../../utils/character-routes.utils';
 import { leaveForgottenEntry } from '../../../utils/close-on-back.utils';
 import { hostWidth } from '../../../utils/host-width.utils';
@@ -16,7 +15,7 @@ import { GmPage } from '../gm-page/gm-page';
 import { WRITABLE_KINDS, entriesOf, findPage, isGmIndex, isGmPage, isOnlyPicture, runningSession, sectionById } from '../journal-contents';
 import { JournalList } from '../journal-list/journal-list';
 import { JournalLive } from '../journal-live.service';
-import { JOURNAL_START, JournalNotice, JournalPlace, JournalSpot, JournalStep, JournalWay, isList, isSamePlace } from '../journal-place';
+import { JOURNAL_START, JournalNotice, JournalPlace, JournalSpot, JournalWay, isList, isSamePlace } from '../journal-place';
 import { JournalSearch } from '../journal-search/journal-search';
 import { JournalSearchState } from '../journal-search/journal-search-state';
 import { JournalSharing } from '../journal-sharing';
@@ -39,19 +38,17 @@ import { SharingMessageLine } from '../sharing-message/sharing-message';
 import { StartView } from '../start-view/start-view';
 import { FearSharing } from '../table/fear-sharing';
 import { GameTable } from '../table/game-table.service';
-import { KnownTable } from '../table/known-table';
 import { PlayerFear } from '../table/player-fear/player-fear';
-import { TableContents } from '../table/table-contents';
 import { TableLabel } from '../table/table-label/table-label';
+import { TableLayout } from '../table/table-layout';
 import { TableRail } from '../table/table-rail/table-rail';
 import { TableStrip } from '../table/table-strip/table-strip';
 import { TableView } from '../table/table-view/table-view';
 import { UnsavedDrafts } from '../unsaved-drafts/unsaved-drafts';
+import { JournalArrival } from './arrival';
 
 /** From this width, in px, the list stands beside what is open. The style sheets ask for it as `journal`. */
 const ROOM_FOR_LIST = 640;
-/** From this width there is room for the table on the other side as well. */
-const ROOM_FOR_TABLE = 860;
 
 const NOTES: JournalSpot = { kind: 'notes' };
 
@@ -78,6 +75,15 @@ export interface JournalNotes {
  *
  * The host provides a {@link JournalLive}, which it starts, and a {@link GameTable}. The view has a {@link JournalStore} and a search of its
  * own, so a second one can show the same Journal as somebody else sees it.
+ *
+ * Words that this folder uses for one thing each:
+ * - The audience of a page, or of a thing on it, is whom the GM chose. Its readers are who really sees it: a part needs its page too.
+ *   Only in what the server sends `readers` is something else, a mark that goes back with a change so that the server can compare.
+ *   A sign is what a GM reads about it on the screen.
+ * - It is unsure who sees something while a change is being saved, and also when that failed: then it is not known.
+ *   A doubt is such a change without a good answer, until the page has been loaded again.
+ * - A spot is somewhere in the Journal, a step is a spot and how far down the user was, and the way is all steps up to where they are.
+ *   The place is what moves along it.
  */
 @Component({
   selector: 'app-journal-view',
@@ -96,9 +102,7 @@ export class JournalView {
   private readonly changes = inject(ChangeDetectorRef);
   private readonly live = inject(JournalLive);
   readonly table = inject(GameTable);
-  private readonly isPhone = inject(ScreenLayout).isPhone;
   private readonly router = inject(Router);
-  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
 
   readonly campaignId = input.required<number>();
   readonly source = input.required<JournalSource>();
@@ -152,26 +156,18 @@ export class JournalView {
   readonly seeAs = new JournalSeeAs(this.gmIndex, this.place, this.sharing);
   /** Not where a GM only reads. */
   readonly fearSharing = inject(FearSharing, { optional: true });
-  /** The player themselves, not a GM who looks as they do and has the table in view elsewhere. */
-  readonly isPlayer = computed(() => {
-    const source = this.source();
-    return source.role === 'player' && source.as === undefined;
-  });
-  private readonly hasRoomForTable = computed(() => this.isPlayer() && this.width() >= ROOM_FOR_TABLE);
-  readonly tableContents = new TableContents(this.campaignId, this.source, computed(() => !this.isGm() && (this.hasRoomForTable() || this.place.at().kind === 'table')));
-  private readonly knownTable = new KnownTable(this.campaignId);
   /** The one that is open without a page. */
   readonly character = computed(() => {
     const at = this.place.at();
     return at.kind === 'character' ? this.store.index()?.characters.find(({ sheetId }) => sheetId === at.sheetId) ?? null : null;
   });
-  /** Where the user is. A character may have a page by now. */
-  private readonly spot = computed<JournalSpot>(() => {
+  /** Where the user went. A character may have a page by now. */
+  private readonly asked = computed<JournalSpot>(() => {
     const pageId = this.character()?.pageId;
     return pageId ? { kind: 'page', pageId } : this.place.at();
   });
-  /** Beside the list the GM's start is not a screen: it is what they most likely need. */
-  private readonly opensFirst = computed<JournalSpot | null>(() => {
+  /** What stands beside the list as long as the GM went nowhere: what they most likely need. */
+  private readonly besideList = computed<JournalSpot | null>(() => {
     if (!this.isGm() || !this.isWide()) return null;
     const index = this.store.index();
     const tonight = index && runningSession(index);
@@ -182,7 +178,7 @@ export class JournalView {
   });
   /** What is open. Notes that opened by themselves stay, whatever changes: the GM may be typing in them. */
   readonly open = linkedSignal<{ at: JournalSpot; first: JournalSpot | null; isWide: boolean }, JournalSpot>({
-    source: () => ({ at: this.spot(), first: this.opensFirst(), isWide: this.isWide() }),
+    source: () => ({ at: this.asked(), first: this.besideList(), isWide: this.isWide() }),
     computation: ({ at, first, isWide }, previous) => {
       if (isWide && previous?.value === NOTES && isSamePlace(previous.source.at, at)) return NOTES;
       return isList(at) && first ? first : at;
@@ -199,7 +195,7 @@ export class JournalView {
   });
 
   /** A map is open, or on the table that is. It takes all the room there is, also that of the list. */
-  readonly isMap = computed(() => (this.isTableOpen() ? this.tableContents.page() : this.page())?.kind === 'MAP');
+  readonly isMap = computed(() => (this.isTableOpen() ? this.tableLayout.contents.page() : this.page())?.kind === 'MAP');
 
   readonly gmPage = this.store.gmPage;
 
@@ -235,20 +231,9 @@ export class JournalView {
   /** The list, with or without a search in it. */
   readonly isListOpen = computed(() => isList(this.open()));
   readonly isTableOpen = computed(() => this.open().kind === 'table');
-  /** On larger screens the GM has it beside the tabs. */
-  readonly hasTableStrip = computed(() => this.mayWrite() && this.isPhone() && (this.isListOpen() || this.session.tonight() !== null));
-  /** The column with what goes on at the table. */
-  readonly hasTableRail = computed(() => {
-    const { lines, fear } = this.tableContents;
-    const hasAny = (this.table.shown() !== null && !this.isTableOpen()) || lines().length > 0 || fear() !== undefined;
-    return this.hasRoomForTable() && this.store.index() !== null && hasAny;
-  });
-  /** The same as one line at the foot, where the table is not open anyway. */
-  readonly hasTableFoot = computed(() => this.isPlayer() && !this.hasRoomForTable() && !this.isTableOpen() && this.store.index() !== null);
-  /** Without anything on the table there would be no way to the Fear. */
-  readonly footFear = computed(() => {
-    const index = this.store.index();
-    return index && this.table.shown() === null ? index.fear : undefined;
+  readonly tableLayout = new TableLayout({
+    campaignId: this.campaignId, source: this.source, place: this.place, width: this.width, mayWrite: this.mayWrite,
+    isListOpen: this.isListOpen, isTableOpen: this.isTableOpen, hasTonight: () => this.session.tonight() !== null, main: this.main,
   });
   /** A player's own screen on a phone has the field behind a button in its header. */
   readonly hasSearchButton = computed(() =>
@@ -266,11 +251,8 @@ export class JournalView {
     return !isSaidAbove && this.live.connection() === 'failing';
   });
 
-  /** What the GM has beside the list without having gone there. */
-  private openedFirst: JournalSpot | null = null;
-  private arrivedIn: HTMLElement | undefined;
-  private arrivedAt: JournalStep | undefined;
-  private isSettled = false;
+  /** What stands beside the list without the GM having gone there. Null while the list has no room beside it. */
+  private stoodBeside: JournalSpot | null = null;
 
   constructor() {
     leaveForgottenEntry();
@@ -315,23 +297,12 @@ export class JournalView {
     effect(() => {
       if (this.isGm()) untracked(() => this.fearSharing?.follow(this.store));
     });
-    effect(() => {
-      const shown = this.table.shown();
-      if (!shown || !this.isTableOpen() || !this.isPlayer()) return;
-      untracked(() => this.knownTable.add(shown));
-    });
-    let shownBefore = this.table.shown()?.since;
-    effect(() => {
-      // Something else is on the table, so whoever is looking begins at its top.
-      const since = this.table.shown()?.since;
-      if (since !== shownBefore && untracked(this.isTableOpen)) this.main()?.nativeElement.scrollTo?.({ top: 0 });
-      shownBefore = since;
-    });
-    afterRenderEffect(() => {
-      const at = this.place.at();
-      const main = this.main()?.nativeElement;
-      const isThere = this.store.index() !== null && (this.open().kind !== 'page' || this.page()?.parts !== undefined);
-      if (main) untracked(() => this.arrive(main, at, isThere));
+    new JournalArrival({
+      main: this.main,
+      at: this.place.at,
+      isThere: () => this.store.index() !== null && (this.open().kind !== 'page' || this.page()?.parts !== undefined),
+      // What was written last stands there.
+      beginsAtEnd: () => this.page()?.session?.running === true && this.session.forgotten() === null,
     });
   }
 
@@ -389,33 +360,8 @@ export class JournalView {
   /** When the list has to make way, as when a tablet is turned, what stood beside it stays. */
   private keepOpen(isWide: boolean, open: JournalSpot): void {
     const isAtList = isList(untracked(this.place.at));
-    const kept = isWide ? null : this.openedFirst;
-    this.openedFirst = isWide && isAtList && !isList(open) ? open : null;
+    const kept = isWide ? null : this.stoodBeside;
+    this.stoodBeside = isWide && isAtList && !isList(open) ? open : null;
     if (kept && isAtList) untracked(() => this.place.go(kept));
-  }
-
-  /** Not from a text box, and not from another part of the page, such as the search of the rules. */
-  private canTakeFocus(main: HTMLElement): boolean {
-    const focused = document.activeElement;
-    return !focused || focused === document.body || (this.host.contains(focused) && !main.contains(focused) && !focused.matches('textarea'));
-  }
-
-  /** Takes the focus along at once, and finds the part or the old scroll place when the text is there. */
-  private arrive(main: HTMLElement, at: JournalStep, isThere: boolean): void {
-    // It is another element after the editor has closed.
-    if (at !== this.arrivedAt || main !== this.arrivedIn) {
-      if (this.arrivedAt && this.canTakeFocus(main)) main.focus({ preventScroll: true });
-      this.arrivedIn = main;
-      this.arrivedAt = at;
-      this.isSettled = false;
-      main.scrollTop = 0;
-    }
-    if (!isThere || this.isSettled) return;
-    this.isSettled = true;
-    const part = at.kind === 'page' && at.partId
-      && Array.from(main.querySelectorAll<HTMLElement>('[data-part]')).find(element => element.dataset['part'] === at.partId);
-    if (part) part.scrollIntoView({ block: 'nearest' });
-    // What was written last stands at the end.
-    else main.scrollTop = this.page()?.session?.running && !this.session.forgotten() ? main.scrollHeight : at.scroll ?? 0;
   }
 }
