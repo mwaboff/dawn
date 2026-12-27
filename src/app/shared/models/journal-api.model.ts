@@ -187,6 +187,15 @@ export interface JournalStatus {
   table?: JournalTableNote;
 }
 
+/** A line as it is typed, sent over the stream: all of its text, but only the words of links. */
+export interface JournalTypedLine {
+  pageId: string;
+  lineId: string;
+  text: string;
+  /** False with the last one. */
+  live: boolean;
+}
+
 export interface JournalTable {
   page?: Omit<JournalPage, 'mentionedIn'>;
   lines: JournalLine[];

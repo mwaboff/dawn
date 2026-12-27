@@ -15,6 +15,7 @@ describe('JournalStore', () => {
   const status = signal<JournalStatus | null>(null);
   const revision = computed(() => status()?.revision ?? null);
   const connection = signal<JournalConnection>('live');
+  const checkSoon = vi.fn();
   /** Requests on their way, the newest last. */
   let lists: Subject<unknown>[];
   let pages: Subject<unknown>[];
@@ -62,7 +63,7 @@ describe('JournalStore', () => {
       providers: [
         JournalStore,
         { provide: JournalService, useValue: journal },
-        { provide: JournalLive, useValue: { status, revision, connection } },
+        { provide: JournalLive, useValue: { status, revision, connection, checkSoon } },
       ],
     });
     store = TestBed.inject(JournalStore);
@@ -286,6 +287,19 @@ describe('JournalStore', () => {
       expect(journal.getPage).toHaveBeenCalledWith(7, 'silas', 3);
       expect(journal.markSeen).not.toHaveBeenCalled();
     });
+  });
+
+  it('does not wait for the slow check after an answer was lost', () => {
+    checkSoon.mockReset();
+    show('silas');
+    check('r2');
+    lists[1].error(new HttpErrorResponse({ status: 502 }));
+    expect(checkSoon).toHaveBeenCalledTimes(1);
+
+    check('r2');
+    lists[2].next(journalIndex([silas], { revision: 'r2' }));
+    pages[1].error(new HttpErrorResponse({ status: 502 }));
+    expect(checkSoon).toHaveBeenCalledTimes(2);
   });
 
   it('goes by its own last check as another player, whose revision is never the GM\'s', () => {
