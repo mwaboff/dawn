@@ -18,9 +18,12 @@
   letter-spacing: 0.06em;
   text-transform: uppercase;
   text-shadow: 0 0 20px rgba(212, 160, 86, 0.3);
+  /* A user's name is one word, which can be longer than a phone is wide. */
+  overflow-wrap: anywhere;
 }
 
-.dashboard__columns { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+/* No wider than the page, however long a name is. */
+.dashboard__columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
 
 .dashboard__wide { margin-top: 1rem; }
 
@@ -30,7 +33,7 @@
    ~660px as the rows inside the two panels beside it, so every row on the dashboard is the same
    width whichever panel it sits in, and the panel keeps its full-width frame.
    Note the scroll list's `max-height` counts ROWS, so two-up also halves how far it scrolls. */
-.dashboard__wide .roster-list { display: grid; grid-template-columns: repeat(2, 1fr); gap: 2px; }
+.dashboard__wide .roster-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px; }
 .dashboard__wide .roster-entry--add { max-width: calc(50% - 1px); }
 
 .dashboard__list { margin-bottom: 0.5rem; }
@@ -120,7 +123,6 @@
 .dashboard-empty__text { font-family: var(--font-body); font-size: 0.95rem; font-style: italic; color: var(--color-parchment-a55); margin: 0; }
 
 @media (max-width: 860px) {
-  /* No wider than the screen, however long a name is. */
   .dashboard__columns,
   .dashboard__wide .roster-list { grid-template-columns: minmax(0, 1fr); }
   .dashboard__wide .roster-entry--add { max-width: none; }
