@@ -7,8 +7,8 @@
   <!-- Another Journal with a store of its own, so nothing of the GM's is in it. -->
   <app-journal-view class="as-player" [campaignId]="campaignId()" [source]="player.source" [notInJournal]="player.notInJournal" [(way)]="seeAs.way" />
 } @else {
-  @if (!isWide() && !written && place.backLabel(); as back) {
-    <header class="journal-settles">
+  @if ((!isWide() || isMap()) && !written && place.backLabel(); as back) {
+    <header class="journal-settles" [class.is-over-map]="isMap()">
       <button type="button" class="back" (click)="place.back()">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 5.5L8 12l6.5 6.5" /></svg>
         <span class="sr-only">Back to </span><span class="back__label">{{ back }}</span>
@@ -16,7 +16,7 @@
       @if (isListOpen()) {
         <h1>Journal</h1>
       }
-      @if (canEdit()) {
+      @if (canEdit() && !isWide()) {
         <button type="button" class="journal-link edit" (click)="edit()">{{ session.editLabel() }}</button>
       }
       @if (hasSearchButton()) {
@@ -30,7 +30,7 @@
     </header>
   }
 
-  <div class="journal" [class.has-rail]="hasTableRail()" [style.padding-bottom.px]="session.keyboardLift() || null">
+  <div class="journal" [class.has-map]="isMap() && !written" [class.has-rail]="hasTableRail()" [style.padding-bottom.px]="session.keyboardLift() || null">
     @if (isWide()) {
       <nav aria-label="Journal">
         @if (outside(); as outside) {
@@ -54,7 +54,7 @@
         }
       }
     } @else {
-      <div #main class="main" tabindex="-1" [class.is-list]="!isWide() && isListOpen()" [class.is-notes]="opened.kind === 'notes'">
+      <div #main class="main" tabindex="-1" [class.is-list]="!isWide() && isListOpen()" [class.is-notes]="opened.kind === 'notes'" [class.is-map]="isMap()">
         @if (hasTableStrip()) {
           <app-journal-table-strip [campaignId]="campaignId()" (opened)="place.go({ kind: 'page', pageId: $event })" (stopped)="sharing.stop()" />
         }
@@ -93,10 +93,10 @@
                 @let partId = opened.partId;
                 @let isFailed = store.failed() !== null;
                 @if (isGm()) {
-                  <app-journal-gm-page class="text" [campaignId]="campaignId()" [page]="page" [loaded]="gmPage()?.id === page.id ? gmPage() : null" [index]="gmIndex()!"
+                  <app-journal-gm-page class="text" [class.text--map]="isMap()" [campaignId]="campaignId()" [page]="page" [loaded]="gmPage()?.id === page.id ? gmPage() : null" [index]="gmIndex()!"
                     [sharing]="sharing" [session]="session" [canShare]="mayWrite()" [partId]="partId" [isFailed]="isFailed" [hasEditButton]="isWide() && canEdit()" (go)="place.go($event)" (edit)="edit()" />
                 } @else {
-                  <app-journal-page-view class="text" [campaignId]="campaignId()" [page]="page" [pages]="index.pages" [partId]="partId" [isFailed]="isFailed" [canOpenSheets]="canOpenSheets()" (go)="place.go($event)">
+                  <app-journal-page-view class="text" [class.text--map]="isMap()" [canPoint]="!isAsPlayer()" [campaignId]="campaignId()" [page]="page" [pages]="index.pages" [partId]="partId" [isFailed]="isFailed" [canOpenSheets]="canOpenSheets()" (go)="place.go($event)">
                     @if (readSession(); as page) {
                       <app-journal-read-lines [campaignId]="campaignId()" [page]="page" [pages]="index.pages" (go)="place.go($event)" />
                     }
@@ -105,7 +105,7 @@
               }
             }
             @case ('table') {
-              <app-journal-table-view class="text" [campaignId]="campaignId()" [contents]="tableContents" [known]="index.pages" [canOpenSheets]="canOpenSheets()" [hasTonight]="!hasTableRail()" (go)="place.go($event)" />
+              <app-journal-table-view class="text" [class.text--map]="isMap()" [canPoint]="!isAsPlayer()" [campaignId]="campaignId()" [contents]="tableContents" [known]="index.pages" [canOpenSheets]="canOpenSheets()" [hasTonight]="!hasTableRail()" (go)="place.go($event)" />
             }
             @default {
               @if (isGm() && isEmpty()) {
@@ -170,7 +170,7 @@
 }
 
 @if (writing.newPicture(); as start) {
-  <app-journal-picture-window title="New picture" nameLabel="Title" needsName [isAdding]="writing.adding() !== null" [name]="start.title" [campaignId]="campaignId()" [origin]="start.origin"
+  <app-journal-picture-window [title]="start.kind === 'MAP' ? 'New map' : 'New picture'" nameLabel="Title" needsName [isAdding]="writing.adding() !== null" [name]="start.title" [campaignId]="campaignId()" [origin]="start.origin"
     (chosen)="writing.addPicture($event)" (closed)="writing.newPicture.set(null)" />
 }
 

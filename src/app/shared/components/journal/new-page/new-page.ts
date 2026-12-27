@@ -7,6 +7,7 @@ import { Popover } from '../../popover/popover';
 export const WRITABLE_KINDS: readonly { readonly kind: JournalPageKind; readonly label: string }[] = [
   { kind: 'PERSON', label: 'Person' },
   { kind: 'PLACE', label: 'Place' },
+  { kind: 'MAP', label: 'Map' },
   { kind: 'QUEST', label: 'Quest' },
   { kind: 'HISTORY', label: 'History' },
   { kind: 'PICTURE', label: 'Picture' },

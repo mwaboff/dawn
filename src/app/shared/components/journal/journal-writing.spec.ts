@@ -2,7 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { Subject, switchMap } from 'rxjs';
+import { NEVER, Subject, switchMap } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AuthService } from '../../../core/services/auth.service';
@@ -112,7 +112,7 @@ describe('Writing in the Journal', () => {
         { provide: AuthService, useValue: { user } },
         { provide: JournalService, useValue: server },
         GameTable,
-        { provide: JournalLive, useValue: { typedLine: signal(null), status, revision: computed(() => status()?.revision ?? null), connection } },
+        { provide: JournalLive, useValue: { typedLine: signal(null), status, revision: computed(() => status()?.revision ?? null), connection, pings: NEVER } },
       ],
     });
   });
@@ -624,12 +624,20 @@ describe('Writing in the Journal', () => {
       expect([...server.pages.values()].at(-1)).toMatchObject({ kind: 'PICTURE', picture: { id: server.pictures[0].id }, parts: [] });
     });
 
+    it('becomes a map just as quickly', async () => {
+      await choosePage('The harbor', 'Map');
+      expect(document.querySelector('.popover__title')!.textContent).toBe('New map');
+      await press('Add');
+
+      expect([...server.pages.values()].at(-1)).toMatchObject({ kind: 'MAP', title: 'The harbor', picture: { id: server.pictures[0].id }, parts: [] });
+    });
+
     /** To where only "Add" is missing. */
-    async function choosePage(title: string): Promise<void> {
+    async function choosePage(title: string, kind = 'Picture'): Promise<void> {
       stubDrawing();
       await render(PHONE);
       await press('New page');
-      await press('Picture');
+      await press(kind);
       await choose();
       const field = document.querySelector<HTMLInputElement>('.popover .form-input')!;
       field.value = title;

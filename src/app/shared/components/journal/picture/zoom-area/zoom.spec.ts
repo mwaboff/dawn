@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { moved, wholePicture, zoomedAt } from './zoom';
+import { filledWith, moved, resized, wholePicture, zoomedAt } from './zoom';
 
 const area = { width: 400, height: 800 };
 const map = { width: 3000, height: 2000 };
@@ -21,6 +21,29 @@ describe('zoom', () => {
 
     expect((at.x - closer.x) / closer.scale).toBeCloseTo(before.x);
     expect((at.y - closer.y) / closer.scale).toBeCloseTo(before.y);
+  });
+
+  it('fills the area with the middle of the picture', () => {
+    const filled = filledWith(map, area);
+
+    expect(filled.scale * map.height).toBeCloseTo(800);
+    expect(filled.x).toBeCloseTo((400 - filled.scale * map.width) / 2);
+    expect(filled.y).toBe(0);
+  });
+
+  it('shows enough of a very long picture, even if it doesn’t fill the area', () => {
+    const long = { width: 4000, height: 400 };
+    expect(filledWith(long, area).scale).toBeCloseTo(wholePicture(long, area).scale * 3);
+  });
+
+  it('keeps the same spot in the middle when the area has another size', () => {
+    const closer = zoomedAt(whole, 6, { x: 200, y: 400 }, map, area);
+    const turned = { width: 800, height: 400 };
+    const after = resized(closer, area, map, turned);
+
+    expect(after.scale).toBe(closer.scale);
+    expect(400 - after.x).toBeCloseTo(200 - closer.x);
+    expect(200 - after.y).toBeCloseTo(400 - closer.y);
   });
 
   it('goes no farther than all of it, and close enough for small writing', () => {

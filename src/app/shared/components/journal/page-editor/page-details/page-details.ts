@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, ElementRef, computed, input, output
 
 import { GmJournalIndex, JournalPageKind } from '../../../../models/journal-api.model';
 import { ConfirmDialog } from '../../../confirm-dialog/confirm-dialog';
-import { npcsWithoutPage } from '../../journal-contents';
+import { isOnlyPicture, npcsWithoutPage } from '../../journal-contents';
 import { LoadablePictures } from '../../journal-pictures';
 import { WRITABLE_KINDS } from '../../new-page/new-page';
 import { ChosenPicture, PictureWindow } from '../../picture/picture-window/picture-window';
@@ -31,9 +31,9 @@ export class PageDetails {
   private readonly opener = viewChild.required<ElementRef<HTMLElement>>('opener');
   readonly pictures = new LoadablePictures(this.campaignId);
   /** The page is its picture, so it can't be without one. */
-  readonly isPicture = computed(() => this.form().kind === 'PICTURE');
-  /** Nothing becomes a campaign frame or a picture, and these stay what they are. */
-  readonly kinds = WRITABLE_KINDS.filter(({ kind }) => kind !== 'FRAME' && kind !== 'PICTURE');
+  readonly isPicture = computed(() => isOnlyPicture(this.form().kind));
+  /** Nothing becomes a campaign frame, a picture or a map, and these stay what they are. */
+  readonly kinds = WRITABLE_KINDS.filter(({ kind }) => kind !== 'FRAME' && !isOnlyPicture(kind));
   /** A session, for one, stays what it is. */
   readonly canChangeKind = computed(() => this.kinds.some(({ kind }) => kind === this.form().kind));
 

@@ -431,6 +431,18 @@ describe('JournalLive', () => {
       expect(checks).toHaveLength(1);
     });
 
+    it('hands on every ping, also when several arrive at once', () => {
+      connect();
+      const pings: unknown[] = [];
+      live.pings.subscribe(ping => pings.push(ping));
+      const [first, second] = [{ pageId: 'm1', x: .1, y: .2, name: 'Maren' }, { pageId: 'm1', x: .3, y: .4, name: 'GM' }];
+      send('ping', first);
+      send('ping', second);
+
+      expect(pings).toEqual([first, second]);
+      expect(checks).toHaveLength(1);
+    });
+
     it.each([
       ['the stream breaks', () => streams[0].interrupt()],
       ['the stream is closed', () => setHidden(true)],

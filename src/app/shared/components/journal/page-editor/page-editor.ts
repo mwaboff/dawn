@@ -11,7 +11,7 @@ import { GM_ONLY } from '../audience/audience-changes';
 import { audienceWords } from '../audience/audience-words';
 import { readFirst } from '../audience/read-first';
 import { PartSign, Unsure, partReaders, partSign, signOnceSaved, signUnless } from '../audience/part-readers';
-import { npcsWithoutPage } from '../journal-contents';
+import { isOnlyPicture, npcsWithoutPage } from '../journal-contents';
 import { JournalTextEditing } from '../markdown/journal-textarea/journal-text-editing';
 import { JournalTextareaBar } from '../markdown/journal-textarea/journal-textarea-bar';
 import { bringIntoSight } from '../markdown/journal-textarea/keep-in-sight';
@@ -65,7 +65,7 @@ export class PageEditor {
   readonly form = computed(() => this.written().form());
   readonly isNew = computed(() => this.written().pageId() === null);
   /** It has no text, only its title and the picture. */
-  readonly isPicture = computed(() => this.form().kind === 'PICTURE');
+  readonly isPicture = computed(() => isOnlyPicture(this.form().kind));
   readonly parts = computed(() => (this.isPicture() ? [] : this.form().parts));
   readonly isCharacter = computed(() => this.form().kind === 'CHARACTER' && this.form().sheetId !== undefined);
   readonly lacksTitle = computed(() => this.written().problem()?.kind === 'noTitle' && !this.form().title.trim());

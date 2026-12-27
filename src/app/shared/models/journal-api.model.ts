@@ -199,6 +199,16 @@ export interface JournalTypedLine {
   live: boolean;
 }
 
+/** Somebody points at a spot on a map. Sent over the live connection to everyone who sees it, themselves included. */
+export interface JournalPing {
+  /** The map. */
+  pageId: string;
+  x: number;
+  y: number;
+  /** Who points, as the others know them. */
+  name: string;
+}
+
 export interface JournalTable {
   page?: Omit<JournalPage, 'mentionedIn'>;
   lines: JournalLine[];
