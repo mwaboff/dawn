@@ -5,40 +5,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { JournalStatus } from '../../models/journal-api.model';
 import { JournalService } from '../../services/journal.service';
+import { FakeEventSource } from '../../testing/fake-event-source';
 import { ANSWER_TIMEOUT_MS } from '../../utils/save-queue';
 import { JournalLive } from './journal-live.service';
-import { OPEN_JOURNAL_STREAM } from './journal-stream';
-
-/** Does what a browser's `EventSource` does, as far as the Journal depends on it. */
-class FakeStream extends EventTarget {
-  readyState = 1;
-
-  close(): void {
-    this.readyState = 2;
-  }
-
-  send(name: string, data: unknown = {}): void {
-    this.dispatchEvent(new MessageEvent(name, { data: JSON.stringify(data) }));
-  }
-
-  /** The connection broke. The browser connects again by itself. */
-  interrupt(): void {
-    this.readyState = 0;
-    this.dispatchEvent(new Event('error'));
-  }
-
-  /** Any answer but a stream: 204, 401, 404, 502. The browser gives up. */
-  refuse(): void {
-    this.readyState = 2;
-    this.dispatchEvent(new Event('error'));
-  }
-}
 
 describe('JournalLive', () => {
   let checks: Subject<JournalStatus>[];
   let live: JournalLive;
-  let streams: FakeStream[];
-  const openStream = vi.fn();
+  let streams: FakeEventSource[];
   const getStatus = vi.fn();
 
   const answer = (revision: string) => {
@@ -46,10 +20,14 @@ describe('JournalLive', () => {
     check.next({ role: 'PLAYER', revision, hasNews: false });
     check.complete();
   };
-  const changed = (revision: string) => streams.at(-1)!.send('changed', { revision });
+  const send = (type: string, data: object) => streams.at(-1)!.send({ topic: 'journal:7', type, data });
+  const changed = (revision: string) => send('changed', { revision });
+  /** The stream opens a moment later, for whoever else wants to join. */
+  const open = () => vi.advanceTimersByTime(200);
   /** The Journal is on screen and the stream works. */
   const connect = () => {
     answer('r1');
+    open();
     changed('r1');
   };
   const fail = (status: number) => checks.at(-1)!.error(new HttpErrorResponse({ status }));
@@ -66,16 +44,12 @@ describe('JournalLive', () => {
       checks.push(new Subject());
       return checks.at(-1);
     });
-    streams = [];
-    openStream.mockReset().mockImplementation(() => {
-      streams.push(new FakeStream());
-      return streams.at(-1);
-    });
+    streams = FakeEventSource.opened = [];
+    vi.stubGlobal('EventSource', FakeEventSource);
     TestBed.configureTestingModule({
       providers: [
         JournalLive,
         { provide: JournalService, useValue: { getStatus } },
-        { provide: OPEN_JOURNAL_STREAM, useValue: openStream },
       ],
     });
     live = TestBed.inject(JournalLive);
@@ -203,7 +177,8 @@ describe('JournalLive', () => {
     expect([live.status(), streams[0].readyState, checks[1].observed]).toEqual([null, 2, false]);
     expect(getStatus).toHaveBeenLastCalledWith(8);
     answer('r1');
-    expect(openStream).toHaveBeenLastCalledWith(8);
+    open();
+    expect(streams.at(-1)!.url).toContain('on=journal:8');
   });
 
   it('leaves nothing behind', () => {
@@ -219,8 +194,9 @@ describe('JournalLive', () => {
     it('opens it once the server has said that there is a Journal', () => {
       expect(streams).toHaveLength(0);
       answer('r1');
+      open();
 
-      expect(openStream).toHaveBeenCalledExactlyOnceWith(7);
+      expect(streams.map(stream => stream.url)).toEqual([expect.stringMatching(/\/live\?on=journal:7$/)]);
     });
 
     it('asks once more after connecting, and then only once a minute', () => {
@@ -230,9 +206,9 @@ describe('JournalLive', () => {
       answer('r1');
 
       vi.advanceTimersByTime(25_000);
-      streams[0].send('beat');
+      streams[0].send({ type: 'beat' });
       vi.advanceTimersByTime(25_000);
-      streams[0].send('beat');
+      streams[0].send({ type: 'beat' });
       vi.advanceTimersByTime(9_999);
       expect(checks).toHaveLength(2);
 
@@ -296,6 +272,7 @@ describe('JournalLive', () => {
     it('does not put that off when the stream has nothing new to say', () => {
       answer('r2');
       live.checkSoon();
+      open();
       changed('r2');
       vi.advanceTimersByTime(10_000);
 
@@ -306,8 +283,9 @@ describe('JournalLive', () => {
       connect();
       for (let i = 0; i < 3; i++) {
         streams[0].interrupt();
-        vi.advanceTimersByTime(3_333);
+        vi.advanceTimersByTime(3_000);
       }
+      vi.advanceTimersByTime(799);
       expect(checks).toHaveLength(1);
       vi.advanceTimersByTime(1);
       expect(checks).toHaveLength(2);
@@ -325,6 +303,7 @@ describe('JournalLive', () => {
 
     it('asks why it was refused, and tries again after 30 seconds', () => {
       answer('r1');
+      open();
       streams[0].refuse();
       expect(checks).toHaveLength(2);
       answer('r1');
@@ -352,6 +331,7 @@ describe('JournalLive', () => {
       fail(502);
       vi.advanceTimersByTime(10_000);
       answer('r1');
+      open();
 
       expect(streams).toHaveLength(2);
     });
@@ -445,7 +425,7 @@ describe('JournalLive', () => {
     it('passes on the line that is being typed, without asking anything', () => {
       connect();
       const line = { pageId: 's6', lineId: 'l1', text: 'The river runs ba', live: true };
-      streams[0].send('line', line);
+      send('line', line);
 
       expect(live.typedLine()).toEqual(line);
       expect(checks).toHaveLength(1);
@@ -457,7 +437,7 @@ describe('JournalLive', () => {
       ['something has changed, which may have hidden it', () => changed('r2')],
     ])('forgets the typed line when %s', (_, end) => {
       connect();
-      streams[0].send('line', { pageId: 's6', lineId: 'l1', text: 'The ri', live: true });
+      send('line', { pageId: 's6', lineId: 'l1', text: 'The ri', live: true });
       end();
 
       expect(live.typedLine()).toBeNull();
