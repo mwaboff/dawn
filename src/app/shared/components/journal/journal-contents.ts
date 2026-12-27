@@ -1,11 +1,13 @@
 import {
-  GmJournalIndex, GmJournalPage, JournalCharacter, JournalCharacterEntry, JournalIndex, JournalNewsItem, JournalNpc, JournalPage, JournalPageKind,
-  JournalPageSummary, JournalSession,
+  GmJournalIndex, GmJournalPage, JournalAudience, JournalCharacter, JournalCharacterEntry, JournalIndex, JournalNewsItem, JournalNpc, JournalPage,
+  JournalPageKind, JournalPageSummary, JournalSearchHit, JournalSession,
 } from '../../models/journal-api.model';
 
 /** What a reader and a GM are sent, as far as the reading views care. */
 export type AnyJournalIndex = JournalIndex | GmJournalIndex;
 export type AnyJournalPage = JournalPage | GmJournalPage;
+/** `audience` only for a GM: who sees the part where the words stand, or else the page. */
+export type AnyJournalSearchHit = JournalSearchHit & { readonly audience?: JournalAudience };
 
 export type JournalSectionId =
   | 'sessions' | 'people' | 'places' | 'maps' | 'quests' | 'history' | 'characters' | 'pictures' | 'frame' | 'other';

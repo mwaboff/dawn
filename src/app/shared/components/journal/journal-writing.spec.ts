@@ -129,6 +129,21 @@ describe('Writing in the Journal', () => {
     expect(one('h1')!.textContent).toBe('Quests');
   });
 
+  it.each([PHONE, LAPTOP])('makes a page of what was searched for, at %i px', async width => {
+    await render(width);
+    await type('input[type=search]', 'The bell');
+    await vi.waitFor(() => expect(button('New page “The bell”')).toBeDefined());
+    await press('New page “The bell”');
+    await press('Quest');
+    expect(one<HTMLInputElement>('label input')!.value).toBe('The bell');
+
+    await press('Save');
+    expect([...server.pages.values()].at(-1)).toMatchObject({ kind: 'QUEST', title: 'The bell' });
+    if (width === PHONE) await press('Back to');
+    else expect(one<HTMLInputElement>('input[type=search]')!.value).toBe('');
+    expect(host.textContent).not.toContain('Nothing with');
+  });
+
   it('edits a page, and shows what was saved before anything is loaded again', async () => {
     await render(LAPTOP, 'silas');
     await press('Edit');

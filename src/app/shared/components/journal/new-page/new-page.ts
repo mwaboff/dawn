@@ -12,13 +12,18 @@ export const WRITABLE_KINDS: readonly { readonly kind: JournalPageKind; readonly
   { kind: 'OTHER', label: 'Other' },
 ];
 
+export interface PageStart {
+  readonly kind: JournalPageKind;
+  readonly title: string;
+}
+
 /** The button for a new page, and the window that asks what it is about. */
 @Component({
   selector: 'app-journal-new-page',
   imports: [Popover],
   template: `
     <button #opener type="button" aria-haspopup="dialog" [class]="hasWords() ? 'btn btn--secondary' : 'journal-icon'"
-      [attr.aria-label]="hasWords() ? null : 'New page'" [attr.aria-expanded]="isOpen()" (click)="isOpen.set(!isOpen())">
+      [attr.aria-label]="hasWords() ? null : 'New page'" [attr.aria-expanded]="isOpen()" (click)="isOpen() ? isOpen.set(false) : open()">
       @if (hasWords()) {
         New page
       } @else {
@@ -40,12 +45,19 @@ export const WRITABLE_KINDS: readonly { readonly kind: JournalPageKind; readonly
 export class NewPage {
   /** "New page" instead of the sign alone. */
   readonly hasWords = input(false, { transform: booleanAttribute });
-  readonly chosen = output<JournalPageKind>();
+  readonly chosen = output<PageStart>();
   readonly isOpen = signal(false);
   readonly kinds = WRITABLE_KINDS;
+  private title = '';
+
+  /** Asks what the page is about, which may have a title already. */
+  open(title = ''): void {
+    this.title = title;
+    this.isOpen.set(true);
+  }
 
   choose(kind: JournalPageKind): void {
     this.isOpen.set(false);
-    this.chosen.emit(kind);
+    this.chosen.emit({ kind, title: this.title });
   }
 }
