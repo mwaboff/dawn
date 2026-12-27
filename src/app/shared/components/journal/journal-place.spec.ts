@@ -155,6 +155,24 @@ describe('JournalPlace', () => {
 
     expect(JSON.stringify(way())).not.toMatch(/Silas|The inn/);
   });
+
+  it('leads back from a new page to its section, wherever it was begun', () => {
+    way.set({ at: { kind: 'notes' }, trail: [] });
+    place.goToNew('silas', 'people');
+
+    expect(place.at()).toEqual(page('silas'));
+    expect(place.backLabel()).toBe('People');
+    place.back();
+    expect(place.backLabel()).toBe('Journal');
+  });
+
+  it('remembers how far down the user was, not the part they were led to', () => {
+    way.set({ at: page('silas', 'x1'), trail: [people] });
+    scrolled = 340;
+    place.markScroll();
+
+    expect(way()).toEqual({ at: { kind: 'page', pageId: 'silas', scroll: 340 }, trail: [people] });
+  });
 });
 
 describe('compareWays', () => {

@@ -1,0 +1,209 @@
+import { Component, signal } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { EMPTY, firstValueFrom } from 'rxjs';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { AuthService } from '../../../../core/services/auth.service';
+import { GmJournalIndex, GmJournalPage, JournalAudience } from '../../../models/journal-api.model';
+import { JournalService } from '../../../services/journal.service';
+import { FakeJournalServer } from '../../../testing/fake-journal-server';
+import { gmJournalPage } from '../../../testing/journal-samples';
+import { SaveQueue } from '../../../utils/save-queue';
+import { JournalDrafts } from '../journal-drafts.service';
+import { PageEditor } from './page-editor';
+import { newForm } from './page-form';
+import { WritingTools, WrittenPage } from './written-page';
+
+@Component({
+  imports: [PageEditor],
+  template: `<app-journal-page-editor [written]="written()" [index]="index()" [stored]="stored()" [isWide]="isWide()" (saved)="written().save()" (closed)="closed()" />`,
+})
+class Host {
+  readonly written = signal<WrittenPage>(null!);
+  readonly index = signal<GmJournalIndex>(null!);
+  readonly stored = signal<GmJournalPage | null>(null);
+  readonly isWide = signal(false);
+  readonly closed = vi.fn();
+}
+
+describe('PageEditor', () => {
+  let server: FakeJournalServer;
+  let tools: WritingTools;
+  let fixture: ComponentFixture<Host>;
+  let host: HTMLElement;
+
+  const all = (selector: string) => Array.from(host.querySelectorAll<HTMLElement>(selector));
+  const signs = () => all('.who__words').map(element => element.textContent);
+  const button = (text: string) => Array.from(document.querySelectorAll<HTMLElement>('button'))
+    .find(element => (element.getAttribute('aria-label') ?? element.textContent!).trim().startsWith(text));
+
+  async function press(text: string): Promise<void> {
+    const found = button(text);
+    if (!found) throw new Error(`Nothing to press: ${text}`);
+    found.click();
+    await fixture.whenStable();
+  }
+
+  async function type(selector: string, text: string, at = 0): Promise<void> {
+    const box = host.querySelectorAll<HTMLInputElement>(selector)[at];
+    box.value = text;
+    box.dispatchEvent(new Event('input'));
+    await fixture.whenStable();
+  }
+
+  async function render(written: (tools: WritingTools) => WrittenPage, stored: GmJournalPage | null = null): Promise<void> {
+    fixture = TestBed.createComponent(Host);
+    fixture.componentInstance.written.set(written(tools));
+    fixture.componentInstance.index.set(await firstValueFrom(server.getGmIndex()));
+    fixture.componentInstance.stored.set(stored);
+    host = fixture.nativeElement;
+    document.body.append(host);
+    await fixture.whenStable();
+  }
+
+  /** A page with one part for each audience. */
+  function pageWith(page: JournalAudience, ...parts: JournalAudience[]): GmJournalPage {
+    const stored = gmJournalPage('silas', {
+      title: 'Silas', audience: page, parts: parts.map((audience, i) => ({ id: `x${i}`, heading: `Part ${i}`, text: `Text ${i}`, audience })),
+    });
+    server.pages.set('silas', stored);
+    return stored;
+  }
+  const edit = (page: GmJournalPage) => render(tools => WrittenPage.of(tools, page), page);
+
+  beforeEach(() => {
+    localStorage.clear();
+    server = new FakeJournalServer();
+    server.players = [{ userId: 7, name: 'sam', characterNames: ['Tam Reed'] }, { userId: 8, name: 'kim', characterNames: ['Nim Ashe'] }];
+    TestBed.configureTestingModule({ imports: [Host], providers: [{ provide: AuthService, useValue: { user: signal({ id: 3 }) } }] });
+    tools = {
+      campaignId: 7, journal: server as unknown as JournalService, drafts: TestBed.inject(JournalDrafts), saves: new SaveQueue(() => EMPTY),
+      onSaved: vi.fn(), onOther: vi.fn(),
+    };
+  });
+
+  afterEach(() => host.remove());
+
+  describe('who sees a part', () => {
+    it('is said as things are, on a page that everyone has', async () => {
+      await edit(pageWith({ kind: 'ALL' }, { kind: 'ALL' }, { kind: 'GM' }, { kind: 'SOME', userIds: [7] }));
+
+      expect(signs()).toEqual(['Everyone', 'GM only', 'Tam Reed']);
+    });
+
+    it('tells what would stay hidden from what follows a hidden page', async () => {
+      await edit(pageWith({ kind: 'GM' }, { kind: 'ALL' }, { kind: 'GM' }));
+
+      expect(signs()).toEqual(['GM only', 'Always GM only']);
+    });
+
+    it('follows a change from another device while the GM writes', async () => {
+      const page = pageWith({ kind: 'GM' }, { kind: 'ALL' });
+      await edit(page);
+      fixture.componentInstance.stored.set({ ...page, audience: { kind: 'SOME', userIds: [8] } });
+      await fixture.whenStable();
+
+      expect(signs()).toEqual(['Nim Ashe']);
+    });
+
+    it.each<[string, JournalAudience]>([['hidden', { kind: 'GM' }], ['shared', { kind: 'ALL' }]])('is nobody for a new part on a %s page', async (_, audience) => {
+      await edit(pageWith(audience, { kind: 'ALL' }));
+      await press('+');
+
+      expect(signs().at(-1)).toBe('GM only');
+      expect(document.activeElement).toBe(all('textarea').at(-1));
+    });
+
+    it('is not said while it is not known', async () => {
+      const page = pageWith({ kind: 'ALL' }, { kind: 'ALL' });
+      await render(tools => WrittenPage.of(tools, page));
+
+      expect(signs()).toEqual([]);
+    });
+  });
+
+  it('puts the cursor into the title of a new page, and asks for one on saving', async () => {
+    await render(tools => WrittenPage.ofNew(tools, newForm('PERSON')));
+    expect(document.activeElement).toBe(all('label input')[0]);
+
+    await press('Save');
+    expect(host.querySelector('[role=alert]')!.textContent).toBe('The page needs a title.');
+    await type('label input', 'Silas');
+    expect(host.querySelector('[role=alert]')).toBeNull();
+    await press('Save');
+    expect([...server.pages.values()]).toMatchObject([{ kind: 'PERSON', title: 'Silas' }]);
+  });
+
+  it('deletes a part, and gives it back', async () => {
+    await edit(pageWith({ kind: 'GM' }, { kind: 'ALL' }, { kind: 'ALL' }));
+    await press('More for Part 0');
+    await press('Delete this part');
+    expect(host.textContent).toContain('“Part 0” is deleted.');
+    expect(document.activeElement).toBe(button('Undo'));
+
+    await press('Undo');
+    expect(all('textarea')).toHaveLength(2);
+    expect(document.activeElement).toBe(button('More for Part 0'));
+  });
+
+  it('moves a part, and keeps the focus on it', async () => {
+    await edit(pageWith({ kind: 'GM' }, { kind: 'ALL' }, { kind: 'ALL' }));
+    await press('More for Part 0');
+    expect(button('Move up')).toBeUndefined();
+    await press('Move down');
+
+    expect(all('.heading').map(element => (element as HTMLInputElement).value)).toEqual(['Part 1', 'Part 0']);
+    expect(document.activeElement).toBe(button('More for Part 0'));
+  });
+
+  it('closes at once without changes, and asks before it drops any', async () => {
+    await edit(pageWith({ kind: 'GM' }, { kind: 'ALL' }));
+    const { closed } = fixture.componentInstance;
+    await press('Cancel');
+    expect(closed).toHaveBeenCalledOnce();
+
+    await type('textarea', 'Changed');
+    await press('Cancel');
+    await press('Keep writing');
+    expect(closed).toHaveBeenCalledOnce();
+    await press('Cancel');
+    await press('Discard');
+    expect(closed).toHaveBeenCalledTimes(2);
+    expect(TestBed.inject(JournalDrafts).of(7)).toEqual([]);
+  });
+
+  it('asks before the GM\'s own gives way to the version from another device', async () => {
+    await edit(pageWith({ kind: 'GM' }, { kind: 'ALL' }));
+    await type('textarea', 'Mine');
+    server.changeElsewhere('silas', { title: 'Old Silas' });
+    await press('Save');
+    await press('Load the other version');
+    await press('Keep writing');
+    expect(tools.onOther).not.toHaveBeenCalled();
+
+    await press('Load the other version');
+    await press('Discard');
+    expect(tools.onOther).toHaveBeenCalledWith(fixture.componentInstance.written(), server.pages.get('silas'));
+    expect(fixture.componentInstance.closed).not.toHaveBeenCalled();
+  });
+
+  it('says that a save failed, and tries again', async () => {
+    await edit(pageWith({ kind: 'GM' }, { kind: 'ALL' }));
+    await type('textarea', 'Changed');
+    server.next.push(0);
+    await press('Save');
+    expect(host.querySelector('app-save-problem')!.textContent).toContain('Couldn’t save this page. Your text is still here.');
+
+    await press('Try again');
+    expect(server.pages.get('silas')!.parts[0].text).toBe('Changed');
+  });
+
+  it('has its row of buttons at the foot of a phone, and at the top beside the list', async () => {
+    await edit(pageWith({ kind: 'GM' }, { kind: 'ALL' }));
+    expect(host.querySelector('app-journal-page-editor')!.lastElementChild!.tagName).toBe('APP-JOURNAL-TEXTAREA-BAR');
+
+    fixture.componentInstance.isWide.set(true);
+    await fixture.whenStable();
+    expect(host.querySelector('.scroll')!.firstElementChild!.tagName).toBe('APP-JOURNAL-TEXTAREA-BAR');
+  });
+});

@@ -354,11 +354,11 @@ describe('Journal search', () => {
       await wait();
       await press(all('.hit')[0]);
       await change('r2', [pages[1]]);
-      expect(one('.notice')).not.toBeNull();
+      expect(one('p.journal-notice')).not.toBeNull();
 
       await type('in');
 
-      expect(one('.notice')).toBeNull();
+      expect(one('p.journal-notice')).toBeNull();
     });
   });
 

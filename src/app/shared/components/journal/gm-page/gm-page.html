@@ -1,4 +1,9 @@
 <app-journal-page-view [campaignId]="campaignId()" [page]="page()" [pages]="pages()" [partId]="partId()" [isFailed]="isFailed()" (go)="go.emit($event)">
+  @if (hasEditButton()) {
+    <div page-actions class="actions">
+      <button type="button" class="btn btn--secondary" (click)="edit.emit()">Edit</button>
+    </div>
+  }
   @if (npcPath(); as path) {
     <a class="journal-link" [routerLink]="path">Open the NPC sheet</a>
   }

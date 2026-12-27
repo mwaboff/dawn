@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { JournalNewsItem, JournalStatus } from '../../models/journal-api.model';
 import { JournalService } from '../../services/journal.service';
-import { journalEntry, journalIndex, journalPage } from '../../testing/journal-samples';
+import { gmJournalPage, journalEntry, journalIndex, journalPage } from '../../testing/journal-samples';
 import { newsOf } from './journal-contents';
 import { JournalConnection, JournalLive } from './journal-live.service';
 import { JournalStore } from './journal-store.service';
@@ -305,5 +305,37 @@ describe('JournalStore', () => {
 
     expect(journal.getGmIndex).toHaveBeenCalledWith(7);
     expect(journal.getGmPage).toHaveBeenCalledWith(7, 'silas');
+  });
+
+  describe('when a page was saved', () => {
+    const saved = gmJournalPage('silas', { parts: [{ id: 'x1', text: 'Saved', audience: { kind: 'GM' } }] });
+
+    it('shows it at once, then loads all again, and drops an older answer', () => {
+      show('silas');
+      check('r2');
+      lists[1].next(journalIndex([silas, inn], { revision: 'r2' }));
+      store.showSaved(saved, true);
+      pages[1].next(journalPage('silas'));
+
+      expect(store.page()).toBe(saved);
+      expect(lists).toHaveLength(3);
+    });
+
+    it('opens a new one before the lists have it', () => {
+      show();
+      store.showSaved(saved, true);
+      store.open('silas');
+
+      expect(store.page()).toBe(saved);
+      expect(store.missing()).toBeNull();
+    });
+
+    it('leaves the open page alone if the user has gone elsewhere', () => {
+      show('inn');
+      store.showSaved(saved, false);
+
+      expect(store.page()?.id).toBe('inn');
+      expect(lists).toHaveLength(2);
+    });
   });
 });

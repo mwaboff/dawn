@@ -1,0 +1,134 @@
+import { Signal, computed, inject, linkedSignal, untracked } from '@angular/core';
+import { EMPTY } from 'rxjs';
+
+import { AuthService } from '../../../core/services/auth.service';
+import { GmJournalPage, JournalPageKind } from '../../models/journal-api.model';
+import { JournalService } from '../../services/journal.service';
+import { ChangeKeeper, UnsavedChanges } from '../../services/unsaved-changes.service';
+import { SaveQueue } from '../../utils/save-queue';
+import { findPage, sectionOfKind } from './journal-contents';
+import { JournalDrafts, StoredDraft } from './journal-drafts.service';
+import { JournalPlace, JournalStep, isList } from './journal-place';
+import { JournalStore } from './journal-store.service';
+import { newForm } from './page-editor/page-form';
+import { WritingTools, WrittenPage } from './page-editor/written-page';
+
+/**
+ * What the GM writes in one Journal view: opens the editor, and leads on when it closes. Going anywhere else
+ * closes it too; what is not saved then stays as a draft. Make it in a field of the view.
+ */
+export class JournalWriting implements ChangeKeeper {
+  private readonly store = inject(JournalStore);
+  private readonly journal = inject(JournalService);
+  private readonly drafts = inject(JournalDrafts);
+  private readonly authService = inject(AuthService);
+  private readonly userId = this.authService.user()?.id;
+  /** All changes of this Journal, in the order they were made. */
+  private readonly saves = new SaveQueue(() => EMPTY, () => this.authService.user()?.id === this.userId);
+
+  /** The page in the editor, or null while the GM reads. */
+  readonly page = linkedSignal<JournalStep, WrittenPage | null>({ source: () => this.place.at(), computation: () => null });
+  /**
+   * Written and not saved, without what is in the editor. Beside the list everything, because a click there
+   * leaves the editor. On a phone everything on the start, and on a page what belongs to it.
+   */
+  readonly unsaved = computed<readonly StoredDraft[]>(() => {
+    const at = this.place.at();
+    if (!this.mayWrite()) return [];
+    return this.drafts.of(this.campaignId())
+      .filter(({ key }) => key !== this.page()?.draftKey)
+      .filter(({ pageId }) => this.isWide() || isList(at) || (at.kind === 'page' && at.pageId === pageId));
+  });
+
+  constructor(
+    private readonly campaignId: Signal<number>,
+    private readonly mayWrite: Signal<boolean>,
+    private readonly isWide: Signal<boolean>,
+    private readonly place: JournalPlace,
+  ) {
+    inject(UnsavedChanges).watch(this);
+  }
+
+  writeNew(kind: JournalPageKind, title = ''): void {
+    this.markScroll();
+    this.page.set(WrittenPage.ofNew(this.tools(), { ...newForm(kind), title }));
+  }
+
+  /**
+   * Goes on with what was written on the page before, if it was not saved. A draft that began from an older
+   * version would bring that back, so it only opens when the GM asks for it with "Continue".
+   */
+  edit(page: GmJournalPage): void {
+    const draft = this.drafts.of(this.campaignId()).filter(({ pageId, version }) => pageId === page.id && version === page.version).at(-1);
+    if (draft) {
+      this.goOn(draft);
+      return;
+    }
+    this.markScroll();
+    this.page.set(WrittenPage.of(this.tools(), page));
+  }
+
+  goOn(draft: StoredDraft): void {
+    const at = this.place.at();
+    const index = this.store.index();
+    const { pageId } = draft;
+    const isElsewhere = pageId !== null && index !== null && findPage(index, pageId) !== undefined
+      && !(at.kind === 'page' && at.pageId === pageId);
+    if (isElsewhere) this.place.go({ kind: 'page', pageId });
+    else this.markScroll();
+    this.page.set(WrittenPage.from(this.tools(), draft, draft.key));
+  }
+
+  discard(draft: StoredDraft): void {
+    this.drafts.remove(draft.key);
+  }
+
+  save(): void {
+    const page = this.page();
+    if (page?.pageId() && !page.hasUnsaved()) this.close();
+    else page?.save();
+  }
+
+  /** Without what is not saved, which stays as a draft. */
+  close(): void {
+    this.page.set(null);
+  }
+
+  isSaving(): boolean {
+    return this.saves.isBusy();
+  }
+
+  /** Normally empty: drafts are there when the GM signs in again. */
+  unsavedText(): string {
+    return this.drafts.unkeptTitles().map(title => `the Journal page “${title}”`).join(', ');
+  }
+
+  /** Only when leaving what is read: from an editor there is nothing to come back to. */
+  private markScroll(): void {
+    if (!this.page()) this.place.markScroll();
+  }
+
+  private tools(): WritingTools {
+    return {
+      campaignId: untracked(this.campaignId),
+      journal: this.journal,
+      drafts: this.drafts,
+      saves: this.saves,
+      onSaved: (written, saved) => this.onSaved(written, saved),
+      onOther: (written, theirs) => {
+        // The GM may have gone elsewhere while it was loaded.
+        if (this.page() === written) this.page.set(WrittenPage.of(this.tools(), theirs));
+      },
+    };
+  }
+
+  private onSaved(written: WrittenPage, saved: GmJournalPage): void {
+    const isOpen = this.page() === written;
+    this.store.showSaved(saved, isOpen);
+    if (!isOpen) return;
+    const at = this.place.at();
+    if (at.kind !== 'page' || at.pageId !== saved.id) this.place.goToNew(saved.id, sectionOfKind(saved.kind).id);
+    // Typed while the save was on its way: the GM goes on writing.
+    this.page.set(written.isChanged() ? written : null);
+  }
+}

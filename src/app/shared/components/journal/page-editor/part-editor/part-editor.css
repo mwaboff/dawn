@@ -1,0 +1,29 @@
+:host { display: block; margin-top: 20px; padding-top: 8px; border-top: 1px solid var(--journal-line); scroll-margin-block: 60px; }
+
+.top { display: flex; align-items: center; justify-content: flex-end; min-height: 44px; }
+.who { flex: 1; min-width: 0; display: inline-flex; align-items: center; gap: 7px; font-size: .9375rem; line-height: 1.25; color: var(--color-parchment-a85); }
+.who.is-shared { color: var(--color-accent-bright); }
+.who__words { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.heading {
+  display: block;
+  width: 100%;
+  height: 46px;
+  padding: 0 .8125rem;
+  border: 1px solid var(--color-accent-a30);
+  border-bottom: 0;
+  border-radius: 4px 4px 0 0;
+  background: var(--text-box-background);
+  font-family: var(--font-display);
+  font-size: 1.0625rem;
+  font-weight: 600;
+  color: var(--color-parchment);
+}
+.heading:focus { outline: 1px solid var(--color-accent); outline-offset: -1px; }
+.heading::placeholder { color: var(--color-parchment-a70); }
+
+app-journal-textarea { --text-box-radius: 0 0 4px 4px; }
+:host { --text-box-background: color-mix(in srgb, var(--color-text-darker) 45%, var(--color-bg-dark)); }
+:host(.is-hidden) { --text-box-background: color-mix(in srgb, var(--color-text-darker) 78%, var(--color-bg-dark)); }
+
+.deleted { display: flex; align-items: center; justify-content: space-between; gap: 12px; color: var(--color-parchment-a70); overflow-wrap: anywhere; }

@@ -21,6 +21,7 @@
     @if (shown.summary) {
       <p class="summary">{{ shown.summary }}</p>
     }
+    <ng-content select="[page-actions]" />
   </div>
 </header>
 
