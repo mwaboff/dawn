@@ -1,5 +1,5 @@
 import {
-  TextEdit, continueLine, insertPicture, linkAround, openLink, pageLink, toggleLines, toggleWrap,
+  TextEdit, continueLine, insertPicture, openLink, pageLink, pageLinksIn, toggleLines, toggleWrap,
 } from './markdown-edits';
 
 /** `|` marks the caret or both ends of the selection. */
@@ -192,6 +192,15 @@ describe('markdown edits', () => {
       expect(openLink('see [[]]', 6)).toEqual({ from: 4, to: 8, query: '' });
     });
 
+    it('takes the rest of a link that is changed', () => {
+      expect(openLink('see [[Silas]] now', 8)).toEqual({ from: 4, to: 13, query: 'Si' });
+      expect(openLink('see [[si and [[Bell]]', 8)).toEqual({ from: 4, to: 8, query: 'si' });
+    });
+
+    it('takes a backslash with it that would make the new link plain text', () => {
+      expect(openLink('see \\[[Bell]]', 9)).toEqual({ from: 4, to: 13, query: 'Be' });
+    });
+
     it.each(['see [bel', 'see [[bel]] and', '[[one\ntwo'])('finds none in %s', value => {
       expect(openLink(value, value.length)).toBeNull();
     });
@@ -206,12 +215,10 @@ describe('markdown edits', () => {
       );
     });
 
-    it('finds the link that the caret or the selection stands in', () => {
-      expect(linkAround('by [Silas](page:p1) now', 6, 6)).toEqual({
-        from: 3, to: 19, words: 'Silas', pageId: 'p1',
-      });
-      expect(linkAround('by [Silas](page:p1) now', 3, 3)).toBeNull();
-      expect(linkAround('by [Silas](page:p1) now', 0, 8)).toBeNull();
+    it('finds the links to pages, with their words as written and plain', () => {
+      expect(pageLinksIn('by [[Silas \\[dead\\]](page:p1), ![him](page:p2)')).toEqual([
+        { from: 4, to: 29, pageId: 'p1', words: 'Silas \\[dead\\]', plainWords: 'Silas [dead]' },
+      ]);
     });
 
     it('keeps the selected words, on one line and without the link they had', () => {

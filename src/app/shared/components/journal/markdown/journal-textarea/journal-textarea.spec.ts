@@ -20,12 +20,12 @@ const PAGES = [
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <app-journal-textarea-bar hides />
-    <app-journal-textarea label="First" [pages]="pages" [(value)]="first" (hideLines)="hidden.set($event)" />
+    <app-journal-textarea label="First" [pages]="pages()" [(value)]="first" (hideLines)="hidden.set($event)" />
     <app-journal-textarea label="Second" [(value)]="second" />
   `,
 })
 class Editor {
-  readonly pages = PAGES;
+  readonly pages = signal(PAGES);
   readonly first = signal('the inn\nburns');
   readonly second = signal('');
   readonly hidden = signal<LineRange | null>(null);
@@ -141,7 +141,8 @@ describe('the Journal text box and its buttons', () => {
     await keydown(box('First'), 'ArrowDown');
     await keydown(box('First'), 'Enter');
 
-    expect(box('First').value).toBe('see [The Bell House](page:c)');
+    expect(box('First').value).toBe('see [[The Bell House]]');
+    expect(fixture.componentInstance.first()).toBe('see [The Bell House](page:c)');
     expect(choices()).toEqual([]);
   });
 
@@ -190,7 +191,7 @@ describe('the Journal text box and its buttons', () => {
     await press('Link to a page');
     await keydown(element.querySelector('input')!, 'Enter');
 
-    expect(box('First').value).toBe('see [Silas](page:a)');
+    expect(box('First').value).toBe('see [[Silas]]');
   });
 
   it('leaves an Enter of an input method in the search alone', async () => {
@@ -221,7 +222,167 @@ describe('the Journal text box and its buttons', () => {
     await fixture.whenStable();
     await keydown(find, 'Enter');
 
-    expect(box('First').value).toBe('by [Zoë Marr](page:b) now');
+    expect(box('First').value).toBe('by [[Zoë Marr]] now');
+  });
+
+  describe('links', () => {
+    const show = async (value: string) => {
+      fixture.componentInstance.first.set(value);
+      await fixture.whenStable();
+    };
+    const value = () => fixture.componentInstance.first();
+
+    it('are short in the box, and stored in full', async () => {
+      await show('by [Silas](page:a), [him](page:a)');
+      expect(box('First').value).toBe('by [[Silas]], [him](page:a)');
+
+      await type('First', `${box('First').value} now`);
+      expect(value()).toBe('by [Silas](page:a), [him](page:a) now');
+    });
+
+    it('leave the text and the caret alone when the page around the box passes the value back', async () => {
+      await type('First', 'by [[silas]] now');
+      box('First').setSelectionRange(4, 4);
+      await fixture.whenStable();
+
+      expect(value()).toBe('by [Silas](page:a) now');
+      expect(box('First').value).toBe('by [[silas]] now');
+      expect(box('First').selectionStart).toBe(4);
+    });
+
+    it('go on meaning the same page when it is renamed elsewhere, also when copied to another box', async () => {
+      await show('by [Silas](page:a)');
+      fixture.componentInstance.pages.set([{ id: 'a', title: 'The traitor' }, { id: 'z', title: 'Silas' }]);
+      await fixture.whenStable();
+      await type('First', 'by [[Silas]] now');
+      await type('Second', '[[Silas]]');
+
+      expect(value()).toBe('by [Silas](page:a) now');
+      expect(fixture.componentInstance.second()).toBe('[Silas](page:a)');
+    });
+
+    it('do not open the list when the caret only passes through', async () => {
+      await show('by [Silas](page:a)');
+      await select('First', 6);
+      box('First').click();
+      await fixture.whenStable();
+
+      expect(choices()).toEqual([]);
+    });
+
+    it('open the list again when the name is changed, and are replaced as a whole', async () => {
+      await show('by [Bellamy](page:d) now');
+      const text = box('First');
+      text.focus();
+      text.value = 'by [[Silmy]] now';
+      text.setSelectionRange(8, 8);
+      text.dispatchEvent(new Event('input'));
+      text.dispatchEvent(new KeyboardEvent('keyup', { key: 's' }));
+      await fixture.whenStable();
+      expect(choices()[0]).toBe('Silas');
+
+      await keydown(text, 'Enter');
+      expect(text.value).toBe('by [[Silas]] now');
+    });
+
+    it('go on meaning the same page also when they were written just now', async () => {
+      await type('First', 'by [[Silas]]');
+      fixture.componentInstance.pages.set([{ id: 'a', title: 'The traitor' }]);
+      await fixture.whenStable();
+      await type('First', 'by [[Silas]] now');
+
+      expect(value()).toBe('by [Silas](page:a) now');
+    });
+
+    it('keep only their words when they are among the words for another link', async () => {
+      await show('by [Silas](page:a) now');
+      await select('First', 0, 12);
+      await press('Link to a page');
+      element.querySelector('input')!.value = 'zoe';
+      element.querySelector('input')!.dispatchEvent(new Event('input'));
+      await fixture.whenStable();
+      await keydown(element.querySelector('input')!, 'Enter');
+
+      expect(value()).toBe('[by Silas](page:b) now');
+    });
+
+    it.each([
+      ['Run![[sil', 'Run! [Silas](page:a)'],
+      ['\\\\[[sil', '\\ [Silas](page:a)'],
+    ])('get a space where they would be a picture or plain text: %s', async (typed, stored) => {
+      await type('First', typed);
+      await keydown(box('First'), 'Enter');
+
+      expect(value()).toBe(stored);
+    });
+
+    it('do not shift the lines that are hidden', async () => {
+      await show('by [Silas](page:a)\nto [him](page:a)\nend');
+      await select('First', box('First').value.indexOf('to'));
+      await press('Hide the selected lines from players');
+
+      const { start, end } = fixture.componentInstance.hidden()!;
+      expect(value().slice(start, end)).toBe('to [him](page:a)');
+    });
+
+    it('do not shift the lines that are hidden when a page got a name that was only text', async () => {
+      await show('by [[New]]\nend');
+      fixture.componentInstance.pages.set([{ id: 'n', title: 'New' }]);
+      await fixture.whenStable();
+      await select('First', 12);
+      await press('Hide the selected lines from players');
+
+      const { start, end } = fixture.componentInstance.hidden()!;
+      expect(value().slice(start, end)).toBe('end');
+    });
+
+    /** jsdom has no clipboard. */
+    async function clipboard(label: string, type: 'copy' | 'cut' | 'paste', text = ''): Promise<string | null> {
+      let kept: string | null = null;
+      const event = Object.assign(new Event(type, { bubbles: true, cancelable: true }), {
+        clipboardData: { getData: () => text, setData: (_: string, copied: string) => (kept = copied) },
+      });
+      box(label).dispatchEvent(event);
+      await fixture.whenStable();
+      return event.defaultPrevented ? kept ?? '' : null;
+    }
+
+    it('are copied as they are stored, so that a line of the session gets a link', async () => {
+      await show('by [Silas](page:a) now');
+      await select('First', 0, 12);
+
+      expect(await clipboard('First', 'copy')).toBe('by [Silas](page:a)');
+      expect(box('First').value).toBe('by [[Silas]] now');
+    });
+
+    it('are cut and pasted within the box, whole and short again', async () => {
+      await show('by [Silas](page:a) now');
+      await select('First', 6, 13);
+      const cut = await clipboard('First', 'cut');
+      expect(box('First').value).toBe('by now');
+
+      await select('First', 6);
+      await clipboard('First', 'paste', cut!);
+      expect(box('First').value).toBe('by now[[Silas]] ');
+      expect(value()).toBe('by now[Silas](page:a) ');
+      expect(box('First').selectionStart).toBe(16);
+    });
+
+    it('lead to the same page when they are pasted after it was renamed', async () => {
+      fixture.componentInstance.pages.set([{ id: 'a', title: 'The traitor' }, { id: 'z', title: 'Silas' }]);
+      await select('First', 0);
+      await clipboard('First', 'paste', '[Silas](page:a), ');
+
+      expect(value()).toBe('[Silas](page:a), the inn\nburns');
+      expect(box('First').value).toBe(value());
+    });
+
+    it('leave any other text to the browser', async () => {
+      await select('First', 0, 3);
+
+      expect(await clipboard('First', 'copy')).toBeNull();
+      expect(await clipboard('First', 'paste', 'a [[Silas]]')).toBeNull();
+    });
   });
 
   it('says when there are more pages than the list shows', async () => {

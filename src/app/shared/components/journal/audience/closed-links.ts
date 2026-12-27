@@ -22,7 +22,7 @@ export interface ReadText {
 export function closedLinkWarnings(
   texts: readonly ReadText[], pages: readonly GmJournalPageSummary[], players: readonly JournalPlayer[], where: string,
 ): string[] {
-  const links = texts.flatMap(({ text, readers }) => pageLinksIn(text).map(({ words, pageId }) => ({ pageId, words: words.replace(/\\(.)/g, '$1').trim(), readers })));
+  const links = texts.flatMap(({ text, readers }) => pageLinksIn(text).map(({ plainWords, pageId }) => ({ pageId, words: plainWords.trim(), readers })));
   return closedLinksByReaders(links, pages, players)
     .map(({ who, names, count }) => `${who} can read ${names} ${where}, but can’t open ${count > 1 ? 'those pages' : 'that page'}.`);
 }

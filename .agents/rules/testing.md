@@ -8,6 +8,8 @@ trigger: glob
 
 # Testing Standards (Vitest + Angular)
 
+The tests that run the app with the real server have rules of their own: `.agents/rules/e2e.md`.
+
 ## Setup
 - Use Vitest with `TestBed.configureTestingModule()`
 - Import standalone components directly in test configuration

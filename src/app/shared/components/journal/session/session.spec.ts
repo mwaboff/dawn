@@ -970,6 +970,18 @@ describe('A session in the Journal of a GM', () => {
       expect(says('Lines from the evening')).toBe(true);
     });
 
+    it('names what was on the table in words, and saves the links', async () => {
+      server.pages.set('odile', gmJournalPage('odile', { title: 'Odile Marrow', audience: { kind: 'ALL' } }));
+      server.pages.set('s6', { ...page(), shown: [{ id: 'odile', kind: 'PERSON', title: 'Odile Marrow' }] });
+      await render(PHONE);
+      await press('Write the recap');
+      expect(recap().value).toBe('Four notes\n\nYou saw [[Odile Marrow]].');
+
+      await type(`${recap().value} She lied.`, recap());
+      await press('Save and end session');
+      expect(page().parts[0].text).toBe('Four notes\n\nYou saw [Odile Marrow](page:odile). She lied.');
+    });
+
     it('takes the lines along that still wait, before the session ends', async () => {
       await render(PHONE);
       await press('Write the recap');
