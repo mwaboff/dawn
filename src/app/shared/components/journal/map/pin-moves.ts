@@ -32,6 +32,8 @@ export interface PinNotice {
   readonly canUndo?: boolean;
   /** Something is still to be done, so it doesn't go by itself. */
   readonly stays?: boolean;
+  /** The last one. Another move of the same pin has the same text. */
+  readonly move?: Move;
 }
 
 /** Moves the pins of the open map. One that was let go stays there on screen, whatever the server says. */
@@ -55,8 +57,9 @@ export class PinMoves {
       return { text: `Couldn’t save where ${nameOf(pin)} is now.`, canRetry: true, stays: true };
     }
     const last = this.last();
-    return last && this.stored(last.pin.id) ? { text: `Moved ${nameOf(last.pin)}.`, canUndo: true } : null;
-  });
+    return last && this.stored(last.pin.id) ? { text: `Moved ${nameOf(last.pin)}.`, canUndo: true, move: last } : null;
+    // Or it would stand there anew with every change of the map.
+  }, { equal: (a, b) => a?.text === b?.text && a?.move === b?.move });
 
   constructor(
     private readonly campaignId: Signal<number>,
