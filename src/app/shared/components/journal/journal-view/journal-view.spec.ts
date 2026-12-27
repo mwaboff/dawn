@@ -2,7 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
-import { Observable, of, throwError } from 'rxjs';
+import { NEVER, Observable, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AuthService } from '../../../../core/services/auth.service';
@@ -202,6 +202,19 @@ describe('JournalView', () => {
       status.set({ ...status()! });
       await fixture.whenStable();
       expect(journal.getTable).toHaveBeenCalledTimes(2);
+    });
+
+    it('has nothing left of what was there when somebody comes back, until the answer is here', async () => {
+      await render(PHONE);
+      await says(onTable('silas'), shows('silas'));
+      await press('On the table');
+      expect(main().textContent).toContain('Text of silas');
+      await press('Journal');
+      journal.getTable.mockReturnValue(NEVER);
+      await press('On the table');
+
+      expect(main().textContent).not.toContain('Text of silas');
+      expect(main().textContent).toContain('Loading');
     });
 
     it('is known once it was looked at, so that the sheets don\'t say it again', async () => {

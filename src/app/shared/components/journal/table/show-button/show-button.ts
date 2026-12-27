@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, input, signal } from '@angular/core';
 
 import { GmJournalIndex, GmJournalPage } from '../../../../models/journal-api.model';
 import { ignoreHeldEnter, isSecondClick } from '../../../../utils/double-click.utils';
@@ -17,7 +17,7 @@ import { ShowWindow } from '../show-window/show-window';
       [attr.aria-disabled]="isWaiting() || null" (click)="press($event)" (keydown)="ignoreHeldEnter($event)">{{ isShown() ? 'Stop' : 'Show' }}</button>
     @if (isAsking()) {
       <app-popover [title]="'Show ' + name() + '?'" [origin]="opener" [startAtTitle]="true" (closed)="isAsking.set(false)">
-        <app-journal-show-window [page]="page()" [index]="index()" [isWaiting]="isWaiting()" (confirmed)="share()" />
+        <app-journal-show-window [page]="page()" [index]="index()" [isWaiting]="isWaiting()" [hasChanged]="hasChanged()" (confirmed)="share($event)" />
       </app-popover>
     }
   `,
@@ -31,6 +31,7 @@ import { ShowWindow } from '../show-window/show-window';
 })
 export class ShowButton {
   private readonly taps = inject(DeliberateTaps);
+  private readonly destroyRef = inject(DestroyRef);
 
   readonly sharing = input.required<JournalSharing>();
   readonly index = input.required<GmJournalIndex>();
@@ -46,6 +47,7 @@ export class ShowButton {
     return table.showing() === this.page().id || !this.sharing().isFree(this.page().id);
   });
   protected readonly isAsking = signal(false);
+  protected readonly hasChanged = signal(false);
   /** "Stop" stands where "Show" was, for whoever taps again because the answer took a while. */
   private readonly hasJustChanged = this.taps.watch(() => this.isShown());
 
@@ -53,11 +55,22 @@ export class ShowButton {
     if (isSecondClick(event) || this.isWaiting() || this.taps.isHasty(event) || this.hasJustChanged(event)) return;
     if (this.isShown()) this.sharing().stop();
     else if (this.page().audience.kind === 'ALL') this.sharing().show(this.page(), false);
-    else this.isAsking.update(isAsking => !isAsking);
+    else {
+      this.hasChanged.set(false);
+      this.isAsking.update(isAsking => !isAsking);
+    }
   }
 
-  protected share(): void {
+  protected share(page: GmJournalPage): void {
     this.isAsking.set(false);
-    this.sharing().show(this.page(), true);
+    this.sharing().show(page, true, now => this.askAgain(now));
+  }
+
+  private askAgain({ id, audience }: GmJournalPage): boolean {
+    // There is nothing to ask once everyone has it, and nobody to ask once the GM is elsewhere.
+    if (audience.kind === 'ALL' || this.destroyRef.destroyed || this.page().id !== id) return false;
+    this.hasChanged.set(true);
+    this.isAsking.set(true);
+    return true;
   }
 }

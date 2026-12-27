@@ -144,7 +144,8 @@ export class JournalView {
   readonly sharing = new JournalSharing(this.campaignId, this.gmIndex, this.place);
   readonly writing = new JournalWriting(this.campaignId, this.mayWrite, this.isWide, this.place, this.sharing);
   readonly seeAs = new JournalSeeAs(this.gmIndex, this.place, this.sharing);
-  readonly fearSharing = new FearSharing(this.campaignId, this.gmIndex);
+  /** Not where a GM only reads. */
+  readonly fearSharing = inject(FearSharing, { optional: true });
   /** The player themselves, not a GM who looks as they do and has the table in view elsewhere. */
   readonly isPlayer = computed(() => {
     const source = this.source();
@@ -303,6 +304,9 @@ export class JournalView {
       else if (this.seeAs.player()) this.covers.emit('top');
       else if (this.writing.page()) this.covers.emit('all');
       else this.covers.emit(this.isListOpen() ? 'none' : 'top');
+    });
+    effect(() => {
+      if (this.isGm()) untracked(() => this.fearSharing?.follow(this.store));
     });
     effect(() => {
       const shown = this.table.shown();

@@ -82,26 +82,46 @@ describe('GameTable', () => {
     const answered = vi.fn();
     table.stop(7, answered);
     expect(answered).toHaveBeenCalledWith(false);
-    expect(table.hasStopFailed()).toBe(true);
+    expect(table.stopProblem()).toBe('failed');
 
     says('r2', note('inn', '2'));
-    expect(table.hasStopFailed()).toBe(false);
+    expect(table.stopProblem()).toBeNull();
   });
 
   it('believes the server if only the answer to "Stop" was lost', () => {
     says('r1', note('silas'));
     journal.clearTable.mockReturnValue(throwError(() => new Error()));
     journal.getStatus.mockReturnValue(of({}));
-    table.stop(7);
+    const answered = vi.fn();
+    table.stop(7, answered);
 
+    expect(answered.mock.calls).toEqual([[true]]);
     expect(table.shown()).toBeNull();
-    expect(table.hasStopFailed()).toBe(false);
+    expect(table.stopProblem()).toBeNull();
+  });
+
+  it('says that it is not known without any answer, until there is one', () => {
+    says('r1', note('silas'));
+    journal.clearTable.mockReturnValue(throwError(() => new Error()));
+    const status$ = new Subject<JournalStatus>();
+    journal.getStatus.mockReturnValue(status$);
+    const answered = vi.fn();
+    table.stop(7, answered);
+    expect(answered).not.toHaveBeenCalled();
+    expect(table.isStopping()).toBe(true);
+
+    status$.error(new Error());
+    expect(answered.mock.calls).toEqual([[null]]);
+    expect(table.isStopping()).toBe(false);
+    expect(table.stopProblem()).toBe('notKnown');
+    says('r2', note('silas'));
+    expect(table.stopProblem()).toBe('failed');
   });
 
   it('leaves it to the next status if the server can not be asked either', () => {
     says('r1', note('silas'));
     journal.getStatus.mockReturnValue(throwError(() => new Error()));
-    table.check(7);
+    table.check(7).subscribe({ error: () => undefined });
 
     expect(table.shown()).toEqual(note('silas'));
     expect(checkSoon).toHaveBeenCalled();

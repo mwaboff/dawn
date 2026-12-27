@@ -10,7 +10,7 @@ import { TableStrip } from './table-strip';
 describe('TableStrip', () => {
   const shown = signal<JournalTableNote | null>(null);
   const isStopping = signal(false);
-  const hasStopFailed = signal(false);
+  const stopProblem = signal<'failed' | 'notKnown' | null>(null);
   let now: number;
   let fixture: ComponentFixture<TableStrip>;
   let host: HTMLElement;
@@ -28,8 +28,8 @@ describe('TableStrip', () => {
     vi.clearAllMocks();
     shown.set(silas);
     isStopping.set(false);
-    hasStopFailed.set(false);
-    TestBed.configureTestingModule({ providers: [{ provide: GameTable, useValue: { shown, isStopping, hasStopFailed } }] });
+    stopProblem.set(null);
+    TestBed.configureTestingModule({ providers: [{ provide: GameTable, useValue: { shown, isStopping, stopProblem } }] });
     fixture = TestBed.createComponent(TableStrip);
     fixture.componentRef.setInput('campaignId', 7);
     fixture.componentInstance.opened.subscribe(opened);
@@ -62,6 +62,30 @@ describe('TableStrip', () => {
     expect(host.classList).toContain('is-empty');
   });
 
+  it('says beside the tabs that everyone still has the page, after "Stop" there', () => {
+    fixture.componentRef.setInput('isLine', true);
+    fixture.detectChanges();
+    clickOnce(stop());
+    shown.set(null);
+    fixture.detectChanges();
+    expect(strip()!.textContent).toContain('Everyone still has it.');
+    expect(strip()!.classList).not.toContain('is-leaving');
+    expect(strip()!.querySelector('button')).toBeNull();
+
+    vi.advanceTimersByTime(5000);
+    fixture.detectChanges();
+    expect(strip()).toBeNull();
+  });
+
+  it('says nothing there when the page went without "Stop", as when it was hidden', () => {
+    fixture.componentRef.setInput('isLine', true);
+    shown.set(null);
+    fixture.detectChanges();
+
+    expect(strip()!.classList).toContain('is-leaving');
+    expect(strip()!.textContent).not.toContain('Everyone still has it.');
+  });
+
   it('does not stop what has only just taken the place of something else', () => {
     const event = new MouseEvent('click', { bubbles: true, detail: 1 });
     now = event.timeStamp - 200;
@@ -72,8 +96,16 @@ describe('TableStrip', () => {
     expect(stopped).not.toHaveBeenCalled();
   });
 
+  it('says that it is not known whether it could stop', () => {
+    stopProblem.set('notKnown');
+    fixture.detectChanges();
+
+    expect(strip()!.textContent).toContain('No answer');
+    expect(host.querySelector('[role=status]')!.textContent).toBe('No answer. It isn’t known whether it is still on the table.');
+  });
+
   it('says that it could not stop', () => {
-    hasStopFailed.set(true);
+    stopProblem.set('failed');
     fixture.detectChanges();
 
     expect(strip()!.textContent).toContain('Couldn’t stop');

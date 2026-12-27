@@ -12,7 +12,7 @@ import { FearSharing } from '../table/fear-sharing';
   selector: 'app-journal-more-menu',
   imports: [PlayerName, Popover],
   template: `
-    <button #opener type="button" class="journal-icon" aria-label="More" aria-haspopup="dialog" [attr.aria-expanded]="isOpen()" (click)="isOpen.set(!isOpen())">
+    <button #opener type="button" class="journal-icon" aria-label="More" aria-haspopup="dialog" [attr.aria-expanded]="isOpen()" (click)="toggle()">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M5 10.4a1.6 1.6 0 1 0 .01 0zM12 10.4a1.6 1.6 0 1 0 .01 0zM19 10.4a1.6 1.6 0 1 0 .01 0z" /></svg>
     </button>
     @if (isOpen()) {
@@ -49,11 +49,17 @@ export class MoreMenu {
   private readonly taps = inject(DeliberateTaps);
 
   /** Left out where it can't be changed. */
-  readonly fear = input<FearSharing>();
+  readonly fear = input<FearSharing | null>(null);
   readonly players = input.required<readonly JournalPlayer[]>();
   readonly chosen = output<JournalPlayer>();
   readonly isOpen = signal(false);
   protected readonly ignoreHeldEnter = ignoreHeldEnter;
+
+  protected toggle(): void {
+    // What went wrong the last time is old news.
+    if (!this.isOpen()) this.fear()?.hasFailed.set(false);
+    this.isOpen.update(isOpen => !isOpen);
+  }
 
   choose(player: JournalPlayer): void {
     this.isOpen.set(false);

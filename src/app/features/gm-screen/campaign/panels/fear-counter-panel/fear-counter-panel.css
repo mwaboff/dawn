@@ -25,10 +25,14 @@
 }
 
 .fear__readout {
+  position: relative;
   min-width: 2.6rem;
   margin: 0;
   text-align: center;
 }
+
+/* Below the number, where it takes no place, so that nothing moves when it comes. */
+.fear__seen { position: absolute; top: calc(50% + 9px); left: calc(50% - 9px); }
 
 .fear__value {
   font-family: var(--font-display);

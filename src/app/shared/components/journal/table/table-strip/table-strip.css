@@ -22,4 +22,9 @@
 .is-line .open { --picture-width: 52px; --picture-height: 34px; flex: 0 1 auto; align-self: stretch; min-height: 0; padding-inline: 4px; }
 .is-line .stop { min-width: 60px; min-height: 36px; font-size: .8125rem; }
 @media (pointer: coarse) { .is-line .stop { min-height: 42px; } }
-@container strip (max-width: 299px) { .is-line .open { --picture-width: 0; --picture-height: 0; } }
+/* As nothing can be pressed there, a tap that was meant for "Stop" does nothing. */
+.stopped { overflow: hidden; font-size: .9375rem; color: var(--color-parchment-a85); text-overflow: ellipsis; white-space: nowrap; }
+@container strip (max-width: 299px) {
+  .is-line .open { --picture-width: 0; --picture-height: 0; }
+  .stopped__first { display: none; }
+}

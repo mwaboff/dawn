@@ -14,6 +14,7 @@ import { CampaignFights } from './campaign-fights.service';
 import { CampaignLive, GM_SCREEN_EXPAND } from './campaign-live.service';
 import { PartySheets } from './party-sheets.service';
 import { JournalLive } from '../../../shared/components/journal/journal-live.service';
+import { FearSharing } from '../../../shared/components/journal/table/fear-sharing';
 import { GameTable } from '../../../shared/components/journal/table/game-table.service';
 import { ConfirmDialog } from '../../../shared/components/confirm-dialog/confirm-dialog';
 import { FIGHT_FEAR } from '../../../shared/components/encounter-run/fight-fear';
@@ -45,7 +46,7 @@ const NOTES_WARNING = 'Your last notes are not saved yet, and this device could 
   host: { '(window:beforeunload)': 'onBeforeUnload($event)' },
   // Component-scoped so each campaign page gets its own context; the public
   // /gm-screen page never provides these tokens at all.
-  providers: [GmScreenContext, { provide: FIGHT_FEAR, useExisting: GmScreenContext }, GmNotes, CampaignCountdowns, CampaignFights, PartySheets, CampaignLive, JournalLive, GameTable],
+  providers: [GmScreenContext, { provide: FIGHT_FEAR, useExisting: GmScreenContext }, GmNotes, CampaignCountdowns, CampaignFights, PartySheets, CampaignLive, JournalLive, GameTable, FearSharing],
 })
 export class CampaignGmScreen implements OnInit, HoldsChanges {
   private readonly campaignService = inject(CampaignService);
@@ -56,6 +57,7 @@ export class CampaignGmScreen implements OnInit, HoldsChanges {
   private readonly fights = inject(Fights);
   private readonly live = inject(CampaignLive);
   private readonly journalLive = inject(JournalLive);
+  private readonly fearSharing = inject(FearSharing);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
@@ -179,6 +181,7 @@ export class CampaignGmScreen implements OnInit, HoldsChanges {
             this.gmScreenContext.setCampaign(campaign);
             this.gmNotes.open(campaign);
             this.live.start();
+            this.fearSharing.start(id);
             this.journalLive.start(id);
             if (this.startTab) this.forgetStartTab();
           }
