@@ -9,7 +9,9 @@ import { of } from 'rxjs';
 import { appConfig } from '../../../app.config';
 import { AuthService } from '../../../core/services/auth.service';
 import { CampaignResponse } from '../../../shared/models/campaign-api.model';
-import { gmJournalPage, journalEntry, journalIndex } from '../../../shared/testing/journal-samples';
+import { clickOnce } from '../../../shared/testing/clicks';
+import { GM, gmJournalPage, journalEntry, journalIndex } from '../../../shared/testing/journal-samples';
+import { button } from '../../../shared/testing/journal-screen';
 
 const NOTES = /campaigns\/(\d+)\/gm-notes$/;
 const FEAR = /campaigns\/(\d+)\/fear$/;
@@ -18,7 +20,8 @@ const FEAR = /campaigns\/(\d+)\/fear$/;
 function campaign(id: number, overrides: Partial<CampaignResponse> = {}): CampaignResponse {
   return {
     id, name: `Campaign ${id}`, creatorId: 1, gameMasterIds: [1], playerIds: [], pendingCharacterSheetIds: [],
-    playerCharacterIds: [], playerCharacters: [], nonPlayerCharacterIds: [], nonPlayerCharacters: [],
+    playerCharacterIds: [42], playerCharacters: [{ id: 42, name: 'Brenna', level: 1, ownerId: 2, createdAt: '', lastModifiedAt: '' }],
+    nonPlayerCharacterIds: [], nonPlayerCharacters: [],
     fear: id, gmNotes: `notes ${id}`, gmNotesVersion: 1, isEnded: false, createdAt: '', lastModifiedAt: '',
     ...overrides,
   };
@@ -71,10 +74,11 @@ describe('CampaignGmScreen, going from one campaign to another', () => {
       httpMock.match(r => url.test(r.url)).filter(r => !r.cancelled).forEach(r => r.flush(body));
     answer(/journal\/status$/, { role: 'GM', revision: 'r1', hasNews: false });
     answer(/journal\/gm$/, {
-      ...journalIndex([]), pages: [{ ...journalEntry('silas', { title: 'Silas' }), audience: { kind: 'GM' } }],
-      isEnded: false, npcs: [], players: [], nextSessionNumber: 1,
+      ...journalIndex([]), isEnded: false, npcs: [], nextSessionNumber: 1, players: [{ userId: 2, name: 'nora', characterNames: ['Brenna'] }],
+      pages: [journalEntry('silas', { title: 'Silas' }), journalEntry('harbor', { title: 'The harbor', kind: 'MAP' })].map(page => ({ ...page, audience: GM })),
     });
     answer(/journal\/gm\/pages\/silas$/, gmJournalPage('silas', { title: 'Silas' }));
+    answer(/journal\/gm\/pages\/harbor$/, gmJournalPage('harbor', { title: 'The harbor', kind: 'MAP', parts: [], picture: { id: 'pic', title: '', width: 400, height: 400 } }));
   }
 
   function answerCampaigns(): void {
@@ -112,7 +116,7 @@ describe('CampaignGmScreen, going from one campaign to another', () => {
 
   async function click(label: string): Promise<void> {
     const buttons = [...harness.fixture.nativeElement.querySelectorAll('button')] as HTMLButtonElement[];
-    buttons.find(button => button.textContent!.trim().startsWith(label))!.click();
+    clickOnce(buttons.find(button => (button.ariaLabel ?? button.textContent!.trim()).startsWith(label))!);
     await settle();
   }
 
@@ -245,6 +249,8 @@ describe('CampaignGmScreen, going from one campaign to another', () => {
       await click('Fight');
       await router.navigateByUrl('/campaign/2');
       await settle();
+      // By now another browser tab was on this one.
+      localStorage.setItem('oh-sheet:gm-tabs-last', '["rules"]');
 
       await browser(-1);
       expect(selected()).toBe('Fight');
@@ -273,6 +279,48 @@ describe('CampaignGmScreen, going from one campaign to another', () => {
       expect(title()).toBe('People');
       await browser(-1);
       expect(title()).toBeUndefined();
+      await browser(-1);
+      expect(address()).toBe('/campaign/1');
+    });
+
+    it.each([
+      ['a popover', [], 'More', '.popover'],
+      ['a character over the tabs', [], 'Brenna', 'app-party-character'],
+      ['a new order of the tabs', [], 'Reorder tabs', '.tabs__finish'],
+      ['the choice of a place for a pin', ['Maps', 'The harbor'], 'Add a pin', '[aria-label="Set the pin here"]'],
+    ])('closes %s, and nothing else', async (_, way, opener, open) => {
+      for (const label of way) await click(label);
+      const before = title();
+      await click(opener);
+      expect(document.querySelector(open)).not.toBeNull();
+
+      await browser(-1);
+      expect(document.querySelector(open)).toBeNull();
+      expect(address()).toBe('/campaign/1/gm-screen');
+      expect(title()).toBe(before);
+    });
+
+    it('leaves the editor alone behind another tab, whatever was typed', async () => {
+      await click('People');
+      await click('Silas');
+      await click('Edit');
+      const text = find<HTMLInputElement>('app-journal-page-editor input[type="text"]');
+      text.value = 'Silas Vane';
+      text.dispatchEvent(new Event('input'));
+      await click('Rules');
+
+      await browser(-1);
+      expect(find('app-confirm-dialog')).toBeNull();
+      expect(title()).toBe('People');
+    });
+
+    it('does not stop at “See as” behind another tab', async () => {
+      await click('More');
+      clickOnce(button('Brenna', document.querySelector('.popover')!));
+      await settle();
+      expect(find('app-journal-see-as-bar')).not.toBeNull();
+      await click('Rules');
+
       await browser(-1);
       expect(address()).toBe('/campaign/1');
     });

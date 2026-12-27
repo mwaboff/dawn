@@ -132,6 +132,7 @@ describe('App Routes', () => {
     await navigateAndFlushSession(router, '/campaign/5/journal?page=k3');
     const activated = router.routerState.snapshot.root.firstChild?.firstChild;
     expect(activated?.routeConfig?.path).toBe('campaign/:id/journal');
+    expect(activated?.routeConfig?.canDeactivate).toEqual([unsavedChangesGuard]);
     expect(activated?.title).toBe('Journal');
   });
 

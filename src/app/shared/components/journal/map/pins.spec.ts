@@ -408,6 +408,66 @@ describe('The pins of a GM', () => {
     });
   });
 
+  describe('with something written', () => {
+    const escape = async () => {
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+      await settle();
+    };
+    const question = () => one('#journal-pin-question')?.textContent;
+
+    it('asks before a new one goes, with the focus on “Keep writing”, and a second Escape takes the question away', async () => {
+      await render();
+      await placeNew();
+      labelField().focus();
+      await write('Old well');
+
+      await escape();
+      expect(question()).toBe('Discard your changes?');
+      expect(document.activeElement!.textContent).toBe('Keep writing');
+      await escape();
+      expect(question()).toBeUndefined();
+      expect(labelField().value).toBe('Old well');
+      expect(document.activeElement).toBe(labelField());
+
+      await press('Close', front());
+      await press('Discard');
+      expect(windowTitle()).toBeUndefined();
+      expect(one('[data-pin="new"]')).toBeNull();
+      expect(server.addPin).not.toHaveBeenCalled();
+    });
+
+    it('asks the same for one that is there, but not before anything is changed', async () => {
+      await render();
+      await edit('The inn');
+      await escape();
+      expect(windowTitle()).toBeUndefined();
+
+      await edit('The inn');
+      labelField().focus();
+      await write('The old inn');
+      await escape();
+      await press('Keep writing');
+      expect(labelField().value).toBe('The old inn');
+      expect(document.activeElement).toBe(labelField());
+      await escape();
+      await press('Discard');
+      expect(windowTitle()).toBeUndefined();
+      expect(stored('The inn')).toHaveLength(1);
+    });
+
+    it('loses nothing with Escape at the question whether to delete it', async () => {
+      await render();
+      await edit('The inn');
+      await write('The old inn');
+      await press('Delete', front());
+      await escape();
+
+      expect(question()).toBeUndefined();
+      expect(labelField().value).toBe('The old inn');
+      expect(document.activeElement!.textContent).toBe('Delete');
+    });
+  });
+
   describe('deleting', () => {
     it('asks with the focus on the answer, and gives it back', async () => {
       await render();

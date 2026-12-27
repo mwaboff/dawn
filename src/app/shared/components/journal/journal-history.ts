@@ -83,16 +83,20 @@ export class JournalHistory {
     const move = compareWays(entry.way, way);
 
     if (move.kind === 'back' && move.steps <= entry.placesBehind) {
+      // The user went back in the Journal, to a place that has an entry.
       this.entry = { ...entry, way };
       this.isGoingBack = true;
       // A picture on the whole screen goes with the page that was taken back.
       this.location.historyGo(-move.steps - entriesOnTop(this.location));
     } else if (move.kind === 'back' || move.kind === 'elsewhere') {
+      // They were sent to a place that has none. The entries behind are no longer those of the trail.
       this.write({ ...entry, way, tab, placesBehind: 0 }, false);
     } else if (move.kind === 'further' && move.steps === 0) {
+      // The same place, perhaps another part of its page, or another tab.
       this.entry = { ...entry, way };
       if (tab !== entry.tab) this.write({ ...entry, way, tab }, false);
     } else {
+      // They went on, sometimes by more than one place. The first can stand where the last one was.
       if (move.kind === 'instead') this.write({ ...entry, way: wayBefore(way, move.steps), tab }, false);
       for (let more = move.steps - 1; more >= 0; more--) {
         const { entriesBehind, placesBehind } = this.entry;

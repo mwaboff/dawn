@@ -6,8 +6,6 @@ export interface StoredIdsOptions {
   /** The key without its prefix, e.g. `pinned-rules`. */
   readonly storageKey: string;
   readonly isBrowser: boolean;
-  /** Only until the browser tab is closed. */
-  readonly forThisTab?: boolean;
 }
 
 export interface StoredIds {
@@ -28,14 +26,13 @@ export interface StoredIds {
  * Every read and write is guarded: the server has no `localStorage`, a browser can refuse to write, and a
  * damaged value must not blank the page.
  */
-export function createStoredIds({ storageKey, isBrowser, forThisTab = false }: StoredIdsOptions): StoredIds {
+export function createStoredIds({ storageKey, isBrowser }: StoredIdsOptions): StoredIds {
   const key = KEY_PREFIX + storageKey;
-  const storage = () => (forThisTab ? sessionStorage : localStorage);
 
   function read(): string | null {
     if (!isBrowser) return null;
     try {
-      return storage().getItem(key);
+      return localStorage.getItem(key);
     } catch {
       return null;
     }
@@ -44,8 +41,8 @@ export function createStoredIds({ storageKey, isBrowser, forThisTab = false }: S
   function write(value: string | null): void {
     if (!isBrowser) return;
     try {
-      if (value === null) storage().removeItem(key);
-      else storage().setItem(key, value);
+      if (value === null) localStorage.removeItem(key);
+      else localStorage.setItem(key, value);
     } catch {
       /* Storage is full or blocked. The list still works until the page is closed. */
     }

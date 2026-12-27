@@ -423,16 +423,14 @@ describe('CampaignGmScreen', () => {
       expect(el.querySelector('aside')!.getAttribute('role')).toBeNull();
     });
 
-    it('gives the Journal on such a tablet room from the party and the pinned rules', async () => {
+    it('gives the Journal on such a tablet room from the party', async () => {
       show(false);
       load();
       const isShort = () => [...el.querySelectorAll('.is-short')].map(({ localName }) => localName);
       expect(isShort()).toContain('app-sheet-viewer-panel');
-      expect(button('Pinned rules').ariaExpanded).toBe('false');
 
       await press('Rules');
       expect(isShort()).toEqual([]);
-      expect(button('Pinned rules')).toBeUndefined();
     });
 
     it('gives a phone its own class, and the party as the panel of its tab', () => {

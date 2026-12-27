@@ -91,6 +91,17 @@ describe('JournalHistory', () => {
     await isAt(start);
   });
 
+  it('is where the Journal’s own Back leads also after a jump, whatever the entry before is', async () => {
+    goTo(start, people);
+    goTo(start, people, page('silas'));
+    goTo(start, { kind: 'section', section: 'maps' }, page('harbor'));
+    goTo(start, { kind: 'section', section: 'maps' });
+    await isAt(start, { kind: 'section', section: 'maps' });
+
+    location.back();
+    await isAt(start, people);
+  });
+
   it('is at the same place after a reload, with the same ways back', async () => {
     goTo(start, people);
     goTo(start, people, page('silas'));

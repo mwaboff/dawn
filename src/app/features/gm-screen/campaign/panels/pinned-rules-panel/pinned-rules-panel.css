@@ -17,25 +17,6 @@
   color: var(--color-parchment);
 }
 
-/* The same open and folded, so that the button stays under the finger. */
-:host(.can-fold) { margin-top: .25rem; padding-top: .25rem; }
-
-.pins__fold {
-  display: inline-flex;
-  align-items: center;
-  gap: .25rem;
-  min-height: 36px;
-  padding: 0;
-  border: none;
-  background: none;
-  color: inherit;
-  font: inherit;
-  cursor: pointer;
-}
-
-.pins__fold svg { color: var(--color-accent-bright); }
-.pins__fold[aria-expanded='true'] svg { rotate: 90deg; }
-
 .pins__list {
   display: flex;
   flex-wrap: wrap;
@@ -62,6 +43,5 @@
 .pins__none { font-size: var(--text-sm); color: var(--color-parchment-a70); }
 
 @media (pointer: coarse) {
-  .pins__pin,
-  .pins__fold { min-height: 44px; }
+  .pins__pin { min-height: 44px; }
 }

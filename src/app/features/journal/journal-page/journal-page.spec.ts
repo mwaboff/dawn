@@ -2,11 +2,12 @@ import { Location } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { Router, RouterLink, provideRouter, withComponentInputBinding } from '@angular/router';
+import { Router, RouterLink, provideRouter, withComponentInputBinding, withRouterConfig } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { unsavedChangesGuard } from '../../../core/guards/unsaved-changes.guard';
 import { comingFrom } from '../../../shared/components/journal/journal-link/journal-origin';
 import { JournalIndex, JournalStatus } from '../../../shared/models/journal-api.model';
 import { JournalService } from '../../../shared/services/journal.service';
@@ -77,9 +78,9 @@ describe('JournalPage', () => {
       providers: [
         provideRouter([
           { path: 'character/12', component: SheetStub },
-          { path: 'campaign/:id/journal', component: JournalPage },
+          { path: 'campaign/:id/journal', component: JournalPage, canDeactivate: [unsavedChangesGuard] },
           { path: 'campaign/:id', component: CampaignStub },
-        ], withComponentInputBinding()),
+        ], withComponentInputBinding(), withRouterConfig({ canceledNavigationResolution: 'computed' })),
         { provide: JournalService, useValue: journal },
       ],
     });
@@ -116,6 +117,37 @@ describe('JournalPage', () => {
     await browser(-1);
 
     expect(main().scrollTop).toBe(120);
+  });
+
+  it('closes the sheet of a pin with the browser\'s Back before it leaves the map, also where that is the first place', async () => {
+    index = journalIndex([{ ...journalEntry('Harbor', { kind: 'MAP' }), title: 'Harbor' }]);
+    journal.getPage.mockImplementation((_, id) => of(journalPage(id, {
+      title: id, kind: 'MAP', picture: { id: 'pic', title: '', width: 400, height: 400 }, pins: [{ id: 'well', x: .5, y: .5, label: 'Old well', sign: 'STAR', forYou: false }],
+    })));
+    const card = () => document.querySelector('app-journal-pin-card');
+    const openPin = async () => {
+      page().querySelector<HTMLElement>('[data-pin="well"]')!.click();
+      await settle();
+      expect(card()).not.toBeNull();
+    };
+    await open('/campaign/7');
+    await open('/campaign/7/journal?page=Harbor');
+    await openPin();
+    await browser(-1);
+    expect(card()).toBeNull();
+    expect(location.path()).toBe('/campaign/7/journal?page=Harbor');
+    await browser(-1);
+    expect(location.path()).toBe('/campaign/7');
+
+    await open('/campaign/7/journal');
+    await press('Maps');
+    await press('Harbor');
+    await openPin();
+    await browser(-1);
+    expect(card()).toBeNull();
+    expect(location.path()).toBe('/campaign/7/journal?page=Harbor');
+    await browser(-1);
+    expect(title()).toBe('Maps');
   });
 
   it('goes back in the history with its own Back, so that the way is not in there twice', async () => {
