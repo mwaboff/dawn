@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { some } from '../../../testing/journal-samples';
 import { audienceWords } from './audience-words';
 
 const players = [
@@ -7,7 +8,6 @@ const players = [
   { userId: 2, name: 'ada', characterNames: ['Nim Ashe'] },
   { userId: 3, name: 'kim', characterNames: [] },
 ];
-const some = (...userIds: number[]) => ({ kind: 'SOME' as const, userIds });
 
 describe('audienceWords', () => {
   it('has one word each for the GM alone and for everyone', () => {

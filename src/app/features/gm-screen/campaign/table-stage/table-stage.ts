@@ -88,7 +88,7 @@ export class TableStage implements OnInit {
   });
   protected readonly campaignId = this.context.campaignId;
   protected readonly journalSource: JournalSource = { role: 'gm' };
-  /** Where the GM is in the Journal. Starts as `JOURNAL_START`, written out because that would load code of the Journal with the GM screen. */
+  /** Where the GM is in the Journal. This is `JOURNAL_START`, whose import would load code of the Journal with the GM screen. */
   protected readonly journalWay = signal<JournalWay>({ at: { kind: 'start' }, trail: [] });
   protected readonly journalCovers = signal<JournalCovers>('none');
   /** The Journal has just given back rows or tabs, which came under the finger that closed something. */
@@ -119,7 +119,7 @@ export class TableStage implements OnInit {
   });
 
   private readonly tabRow = viewChild(StageTabs);
-  /** By its name on the page: the class itself would load the Journal with the GM screen. */
+  /** By its name in the template: as a class it would load the Journal with the GM screen. */
   private readonly journal = viewChild<JournalView>('journal');
   private readonly rulesTab = viewChild<RulesReference>('rulesTab');
   private readonly rulesBeside = viewChildren<RulesReference>('rulesBeside');

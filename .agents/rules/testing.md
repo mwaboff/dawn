@@ -20,6 +20,9 @@ The tests that run the app with the real server have rules of their own: `.agent
 - All tests must pass before completion
 - Target high coverage on logic paths; skip trivial getters/configs
 
+## Shared helpers
+Look in `shared/testing/` before writing a stand-in or a finder. For the Journal: `FakeJournalServer` (provide it as `JournalService`), `fakeJournalLive()` (as `JournalLive`), `button(name)` and `hasButton(name)` in `journal-screen.ts`, clicks with a time in `clicks.ts`. `button` fails if several have the name: say which one you mean with its second argument.
+
 ## Structure
 - **Arrange-Act-Assert** pattern in every test
 - One logical assertion per test

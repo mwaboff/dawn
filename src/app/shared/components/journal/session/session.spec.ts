@@ -11,6 +11,7 @@ import { FakeJournalLive, fakeJournalLive } from '../../../testing/fake-journal-
 import { clickAgain, clickNow, clickOnce, clickTime, clickTwice, passTime } from '../../../testing/clicks';
 import { FakeJournalServer } from '../../../testing/fake-journal-server';
 import { gmJournalPage } from '../../../testing/journal-samples';
+import { LAPTOP, PHONE, button, hasButton } from '../../../testing/journal-screen';
 import { installResizeObserverStub } from '../../../testing/resize-observer.stub';
 import { JournalLive } from '../journal-live.service';
 import { JOURNAL_START, JournalWay } from '../journal-place';
@@ -19,8 +20,6 @@ import { GameTable } from '../table/game-table.service';
 import { LineDrafts } from './line-drafts.service';
 import { toDay } from './session-days';
 
-const PHONE = 390;
-const LAPTOP = 1000;
 const TODAY = toDay(new Date());
 
 @Component({
@@ -39,15 +38,6 @@ describe('A session in the Journal of a GM', () => {
   let host: HTMLElement;
 
   const all = (selector: string) => Array.from(document.querySelectorAll<HTMLElement>(selector));
-  const nameOf = (element: HTMLElement) => {
-    const copy = element.cloneNode(true) as HTMLElement;
-    copy.querySelectorAll('[aria-hidden]').forEach(hidden => hidden.remove());
-    return (element.getAttribute('aria-label') ?? copy.textContent!).trim();
-  };
-  const button = (text: string) => {
-    const buttons = all('button');
-    return buttons.find(element => nameOf(element) === text) ?? buttons.find(element => nameOf(element).includes(text));
-  };
   const field = () => host.querySelector<HTMLTextAreaElement>('app-journal-line-field textarea')!;
   const rows = () => all('app-journal-gm-lines li').map(row => row.querySelector('app-journal-line-text')?.textContent!.trim());
   const says = (text: string) => host.textContent!.includes(text);
@@ -61,10 +51,8 @@ describe('A session in the Journal of a GM', () => {
     await fixture.whenStable();
   }
 
-  async function press(text: string): Promise<void> {
-    const found = button(text);
-    if (!found) throw new Error(`Nothing to press: ${text}`);
-    clickOnce(found);
+  async function press(text: string, within?: ParentNode): Promise<void> {
+    clickOnce(button(text, within));
     await settle();
   }
 
@@ -170,7 +158,7 @@ describe('A session in the Journal of a GM', () => {
       await hear();
       expect(says('Couldn’t start the session.')).toBe(false);
       expect([...server.pages.values()].filter(({ kind }) => kind === 'SESSION')).toHaveLength(1);
-      expect(button('Start session')).toBeUndefined();
+      expect(hasButton('Start session')).toBe(false);
     });
 
     it('says that it failed, and tries again', async () => {
@@ -261,7 +249,7 @@ describe('A session in the Journal of a GM', () => {
       const everyoneAt = async (timeStamp: number) => {
         const event = new MouseEvent('click', { bubbles: true, cancelable: true });
         Object.defineProperty(event, 'timeStamp', { value: timeStamp });
-        button('Everyone')!.dispatchEvent(event);
+        button('Everyone').dispatchEvent(event);
         await settle();
       };
       await type('S');
@@ -270,7 +258,7 @@ describe('A session in the Journal of a GM', () => {
       expect(texts()).toEqual([]);
       await type('Silas');
       clickOnce(host.querySelector('h1')!);
-      clickAgain(button('Everyone')!, 'finger');
+      clickAgain(button('Everyone'), 'finger');
       await settle();
       expect(texts()).toEqual([]);
 
@@ -405,18 +393,18 @@ describe('A session in the Journal of a GM', () => {
         await tap('Silas lies.');
         shareElsewhere();
         await type(secret, editor());
-        clickTwice(button('Save')!, 'finger');
+        clickTwice(button('Save'), 'finger');
         await settle();
         await hear();
         await press('Check it');
         expect(says('Not saved: who can see it has changed.')).toBe(true);
         await settle(800);
-        clickNow(button('Save')!);
+        clickNow(button('Save'));
         await settle();
         expect(texts()).toEqual(['Four notes', 'Silas lies.']);
 
         await settle(300);
-        clickNow(button('Save')!);
+        clickNow(button('Save'));
         await settle();
         expect(texts()).toEqual(['Four notes', secret]);
       });
@@ -432,14 +420,14 @@ describe('A session in the Journal of a GM', () => {
           server.next.splice(0);
         }
         expect(says('Couldn’t save 3 lines. They are kept on this device.')).toBe(true);
-        expect(button('Check it') ?? button('Check them')).toBeUndefined();
+        expect(hasButton('Check')).toBe(false);
         server.setLine('a', { audience: { kind: 'ALL' } });
         shareElsewhere();
         await hear();
         await hear();
         expect(texts()).toEqual(['Four notes', 'Silas lies.', 'The bitter end']);
         expect(says('Couldn’t save 2 lines: who can see them has changed. They are kept on this device.')).toBe(true);
-        expect(button('Try again to save what you wrote')).toBeUndefined();
+        expect(hasButton('Try again to save what you wrote')).toBe(false);
 
         server.next.push(0);
         await type('Rain');
@@ -557,9 +545,9 @@ describe('A session in the Journal of a GM', () => {
         await press('Save');
         await settle(2000);
         // The browser clicks a button only if nobody prevents that.
-        expect(pressKey(button('Check it')!, { repeat: true }).defaultPrevented).toBe(true);
+        expect(pressKey(button('Check it'), { repeat: true }).defaultPrevented).toBe(true);
         await tap(secret);
-        expect(pressKey(button('Save')!, { repeat: true }).defaultPrevented).toBe(true);
+        expect(pressKey(button('Save'), { repeat: true }).defaultPrevented).toBe(true);
       });
 
       it('does not count that a line which had not been answered was only then given to everyone', async () => {
@@ -570,7 +558,7 @@ describe('A session in the Journal of a GM', () => {
         await press('Not saved');
         const load = server.getGmPage.getMockImplementation()!;
         server.getGmPage.mockImplementation(() => NEVER);
-        clickOnce(all('app-journal-line-editor button').find(element => nameOf(element) === 'Everyone')!);
+        clickOnce(button('Everyone', all('app-journal-line-editor')[0]));
         await settle();
         expect(server.lines().at(-1)).toMatchObject({ text: 'Nim is here', audience: { kind: 'ALL' } });
         await tap('Nim is here');
@@ -669,9 +657,9 @@ describe('A session in the Journal of a GM', () => {
       server.next.push(0);
       await type('The traitor is Silas');
       await press('GM only');
-      clickOnce(button('Not saved')!);
+      clickOnce(button('Not saved'));
       await settle();
-      const everyone = all('app-journal-line-editor button').find(element => nameOf(element) === 'Everyone')!;
+      const everyone = button('Everyone', all('app-journal-line-editor')[0]);
       clickAgain(everyone, 'finger');
       await settle();
       expect(editor()).not.toBeNull();
@@ -695,17 +683,17 @@ describe('A session in the Journal of a GM', () => {
       await render(PHONE);
       field().focus();
       await settle();
-      expect(button('Write live for everyone')).toBeDefined();
+      expect(hasButton('Write live for everyone')).toBe(true);
       await type('The traitor');
-      expect(button('Write live for everyone')).toBeUndefined();
+      expect(hasButton('Write live for everyone')).toBe(false);
     });
 
     it.each(['finger', 'mouse'] as const)('does not begin with the second tap on "Everyone" by a %s', async by => {
       await render(PHONE);
       await type('One');
-      clickOnce(button('Everyone')!);
+      clickOnce(button('Everyone'));
       await settle(500);
-      clickAgain(button('Write live for everyone')!, by);
+      clickAgain(button('Write live for everyone'), by);
       await settle();
       await type('Two');
       expect(host.querySelector('app-journal-line-field')!.classList).not.toContain('is-live');
@@ -716,8 +704,8 @@ describe('A session in the Journal of a GM', () => {
       await render(PHONE);
       field().focus();
       await settle(1000);
-      clickOnce(button('Write the recap')!.parentElement!);
-      clickAgain(button('Write live for everyone')!, 'finger');
+      clickOnce(button('Write the recap').parentElement!);
+      clickAgain(button('Write live for everyone'), 'finger');
       await settle();
       expect(host.querySelector('app-journal-line-field')!.classList).not.toContain('is-live');
     });
@@ -775,7 +763,7 @@ describe('A session in the Journal of a GM', () => {
       await type('Silas');
       await settle(400);
       expect(says('No longer live: the line is hidden.')).toBe(true);
-      clickNow(button('Done')!);
+      clickNow(button('Done'));
       await settle();
       expect(texts()).toEqual(['S']);
       await press('Done');
@@ -1044,7 +1032,7 @@ describe('A session in the Journal of a GM', () => {
       expect(recap().value).toBe('Four notes');
       await press('Save');
       expect(server.stopSession).not.toHaveBeenCalled();
-      expect(button('Edit')).toBeDefined();
+      expect(hasButton('Edit')).toBe(true);
     });
   });
 
@@ -1054,7 +1042,7 @@ describe('A session in the Journal of a GM', () => {
     expect(says('Session 6 has been running since January 8.')).toBe(true);
     expect(all('app-journal-list app-journal-row').map(row => row.textContent!.trim())).toContain('Session 6January 8');
 
-    await press('Start session 7');
+    await press('Start session 7', host.querySelector('app-journal-list')!);
     expect(server.pages.get('s6')!.session!.running).toBe(false);
     expect(host.querySelector('.main h1')!.textContent).toBe('Session 7');
   });

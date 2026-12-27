@@ -83,6 +83,11 @@ export class TableStrip {
       }
       before = shown;
     });
+    effect(() => {
+      // “Everyone still has it” may not be true any more.
+      this.table.lastAudiences();
+      this.hasStopped.set(false);
+    });
     inject(DestroyRef).onDestroy(() => clearTimeout(timer));
   }
 

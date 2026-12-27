@@ -144,7 +144,7 @@ export class JournalView {
     outside: this.outside,
     isSearching: this.search.isSearching,
     leave: () => this.left.emit(),
-    // While something is written, what it was when that began.
+    // Something else can have the place, such as the editor. Then it is as it was before that.
     scrolled: () => this.main()?.nativeElement.scrollTop ?? this.place.at().scroll ?? 0,
   });
   readonly sharing = new JournalSharing(this.campaignId, this.gmIndex, this.place);

@@ -6,7 +6,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthService } from '../../../../../core/services/auth.service';
 import { JournalAudience, JournalPoint } from '../../../../models/journal-api.model';
 import { JournalService } from '../../../../services/journal.service';
+import { atSpecTime } from '../../../../testing/clicks';
 import { FakeJournalLive, fakeJournalLive } from '../../../../testing/fake-journal-live';
+import { button } from '../../../../testing/journal-screen';
 import { JournalLive } from '../../journal-live.service';
 import { ReadablePin } from '../map-pin';
 import { MapView } from './map-view';
@@ -38,12 +40,8 @@ describe('MapView', () => {
   const texts = (selector: string) => Array.from(document.querySelectorAll(selector), element => element.textContent!.trim());
   const area = () => one('app-journal-zoom-area')!;
 
-  /** Events of jsdom have the real time, and not that of the test. */
-  function now<T extends Event>(event: T): T {
-    return Object.defineProperty(event, 'timeStamp', { value: performance.now() });
-  }
   function finger(type: string, x: number, y: number, on: Element = area()): void {
-    on.dispatchEvent(now(Object.assign(new MouseEvent(type, { clientX: x, clientY: y, bubbles: true, buttons: 1 }), { pointerId: 1 })));
+    on.dispatchEvent(atSpecTime(Object.assign(new MouseEvent(type, { clientX: x, clientY: y, bubbles: true, buttons: 1 }), { pointerId: 1 })));
   }
   /** What a browser makes of a quick touch. */
   function touch(x: number, y: number, on: Element = area()): void {
@@ -59,15 +57,12 @@ describe('MapView', () => {
     await vi.advanceTimersByTimeAsync(20);
     fixture.detectChanges();
   }
-  async function press(text: string): Promise<void> {
-    buttonOf(text).dispatchEvent(now(new MouseEvent('click', { bubbles: true, cancelable: true })));
+  async function press(target: string | Element): Promise<void> {
+    (typeof target === 'string' ? button(target) : target).dispatchEvent(atSpecTime(new MouseEvent('click', { bubbles: true, cancelable: true })));
     await settle();
   }
-  function buttonOf(text: string): HTMLElement {
-    const button = Array.from(document.querySelectorAll<HTMLElement>('button')).find(element => (element.getAttribute('aria-label') ?? element.textContent!).trim().startsWith(text));
-    if (!button) throw new Error(`Nothing to press: ${text}`);
-    return button;
-  }
+  /** With the button of a larger screen. A small one has another of this name. */
+  const closer = () => press(one('.step')!);
   async function key(name: string, shiftKey = false): Promise<void> {
     one('app-journal-map-aim button')!.dispatchEvent(new KeyboardEvent('keydown', { key: name, shiftKey, bubbles: true, cancelable: true }));
     await settle();
@@ -156,7 +151,7 @@ describe('MapView', () => {
 
       await goodTap();
       expect(one('.question')).not.toBeNull();
-      await press('Closer');
+      await closer();
       expect(one('.question')).toBeNull();
       expect(sendPing).not.toHaveBeenCalled();
     });
@@ -341,7 +336,7 @@ describe('MapView', () => {
       havePointed();
       await render();
       await press('The inn');
-      one('.popover__close')!.dispatchEvent(now(new MouseEvent('click', { bubbles: true })));
+      one('.popover__close')!.dispatchEvent(atSpecTime(new MouseEvent('click', { bubbles: true })));
       await settle();
       expect(one('.popover')).toBeNull();
       await secondTap(after);
@@ -433,7 +428,7 @@ describe('MapView', () => {
 
   it('shows the way to somebody who points elsewhere on the map', async () => {
     await render();
-    for (let i = 0; i < 3; i++) await press('Closer');
+    for (let i = 0; i < 3; i++) await closer();
     live.pings.next({ pageId: 'harbor', x: .02, y: .02, name: 'Maren' });
     await settle();
     expect(texts('.hint')).toEqual(['Maren']);
@@ -453,7 +448,7 @@ describe('MapView', () => {
 
   it('keeps the way to a ping clear of the zoom buttons', async () => {
     await render();
-    for (let i = 0; i < 3; i++) await press('Closer');
+    for (let i = 0; i < 3; i++) await closer();
     live.pings.next({ pageId: 'harbor', x: .98, y: .98, name: 'Maren' });
     live.pings.next({ pageId: 'harbor', x: .98, y: .02, name: 'Bo' });
     await settle();
@@ -465,7 +460,7 @@ describe('MapView', () => {
     havePointed();
     await render();
     await tap(200, 100);
-    for (let i = 0; i < 3; i++) await press('Closer');
+    for (let i = 0; i < 3; i++) await closer();
 
     expect(one('.name')).toBeNull();
     expect(one('.hint')).toBeNull();

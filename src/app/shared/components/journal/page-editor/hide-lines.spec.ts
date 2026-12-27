@@ -1,9 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
+import { GM } from '../../../testing/journal-samples';
 import { hideLines } from './hide-lines';
 import { PageForm, PartForm, contentsOf } from './page-form';
-
-const GM = { kind: 'GM' };
 
 /** Hides the marked lines of the middle one of three parts. */
 function hide(marked: string, more: Partial<PartForm> = { id: 'x2' }) {

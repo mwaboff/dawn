@@ -1,6 +1,11 @@
 /** On the clock of the events made here, so that a spec doesn't have to wait between two clicks. */
 let now = 0;
 
+/** Events of jsdom have the real time. This gives them that of a spec which mocks `performance.now` or uses fake timers. */
+export function atSpecTime<T extends Event>(event: T): T {
+  return Object.defineProperty(event, 'timeStamp', { value: performance.now() });
+}
+
 function click(target: Element, detail: number): void {
   const event = new MouseEvent('click', { detail, bubbles: true, cancelable: true });
   Object.defineProperty(event, 'timeStamp', { value: now });

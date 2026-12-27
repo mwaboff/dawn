@@ -1,11 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
 import { JournalAudience } from '../../../models/journal-api.model';
+import { ALL, GM, some } from '../../../testing/journal-samples';
 import { partReaders, partSign, readersOnceSaved, signUnless } from './part-readers';
-
-const GM: JournalAudience = { kind: 'GM' };
-const ALL: JournalAudience = { kind: 'ALL' };
-const some = (...userIds: number[]): JournalAudience => ({ kind: 'SOME', userIds });
 
 describe('partReaders', () => {
   it.each<[string, JournalAudience, JournalAudience, JournalAudience]>([

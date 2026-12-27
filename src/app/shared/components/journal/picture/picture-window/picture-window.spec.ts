@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { JournalService } from '../../../../services/journal.service';
 import { FakeJournalServer } from '../../../../testing/fake-journal-server';
+import { button, hasButton } from '../../../../testing/journal-screen';
 import { drawn, stubDrawing } from '../../../../testing/picture-drawing';
 import { PictureWindow } from './picture-window';
 
@@ -25,7 +26,6 @@ describe('PictureWindow', () => {
   let fixture: ComponentFixture<Host>;
   const photo = new File(['a photo'], 'photo.jpg', { type: 'image/jpeg' });
   const window = () => document.querySelector<HTMLElement>('.popover')!;
-  const button = (text: string) => Array.from(window().querySelectorAll('button')).find(element => element.textContent!.trim() === text);
 
   async function drop(file: File): Promise<Event> {
     const event = Object.assign(new Event('drop', { cancelable: true, bubbles: true }), { dataTransfer: { files: [file] } });
@@ -55,7 +55,7 @@ describe('PictureWindow', () => {
     const field = window().querySelector<HTMLInputElement>('.form-input')!;
     field.value = ' The harbor ';
     field.dispatchEvent(new Event('input'));
-    button('Add')!.click();
+    button('Add').click();
 
     expect(fixture.componentInstance.chosen).toHaveBeenCalledWith({ picture: server.pictures[0], name: 'The harbor' });
   });
@@ -63,7 +63,7 @@ describe('PictureWindow', () => {
   it('gives nothing before the server has the picture', async () => {
     server.next.push('silent');
     await drop(photo);
-    button('Add')!.click();
+    button('Add').click();
 
     expect(window().textContent).toContain('Uploading');
     expect(fixture.componentInstance.chosen).not.toHaveBeenCalled();
@@ -84,19 +84,19 @@ describe('PictureWindow', () => {
     server.next.push(0);
     await drop(photo);
     expect(window().querySelector('[role="alert"]')!.textContent).toContain('Couldn’t upload this picture.');
-    button('Try again')!.click();
+    button('Try again').click();
     await fixture.whenStable();
 
-    expect(button('Add')!.getAttribute('aria-disabled')).toBe('false');
+    expect(button('Add').getAttribute('aria-disabled')).toBe('false');
   });
 
   it('asks for another file if this one can\'t be used', async () => {
     server.next.push(413);
     await drop(photo);
-    button('Choose another')!.click();
+    button('Choose another').click();
     await fixture.whenStable();
 
-    expect(button('Choose a picture')).toBeDefined();
+    expect(hasButton('Choose a picture')).toBe(true);
   });
 
   it('closes with a click beside it, until it has something in it', async () => {
@@ -123,7 +123,7 @@ describe('PictureWindow', () => {
   it('asks for a name that is needed', async () => {
     fixture.componentInstance.needsName.set(true);
     await drop(photo);
-    button('Add')!.click();
+    button('Add').click();
     await fixture.whenStable();
 
     const field = window().querySelector<HTMLInputElement>('.form-input')!;
@@ -141,7 +141,7 @@ describe('PictureWindow', () => {
     await drop(photo);
     fixture.componentInstance.isAdding.set(true);
     await fixture.whenStable();
-    button('Adding')!.click();
+    button('Adding').click();
 
     expect(fixture.componentInstance.chosen).not.toHaveBeenCalled();
   });

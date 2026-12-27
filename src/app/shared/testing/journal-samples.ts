@@ -1,6 +1,10 @@
 import { partReaders } from '../components/journal/audience/part-readers';
 import { GmJournalPage, JournalAudience, JournalIndex, JournalPage, JournalPageSummary } from '../models/journal-api.model';
 
+export const GM: JournalAudience = { kind: 'GM' };
+export const ALL: JournalAudience = { kind: 'ALL' };
+export const some = (...userIds: number[]): JournalAudience => ({ kind: 'SOME', userIds });
+
 export function journalEntry(id: string, overrides: Partial<JournalPageSummary> = {}): JournalPageSummary {
   return { id, kind: 'PERSON', title: `Title of ${id}`, ...overrides };
 }

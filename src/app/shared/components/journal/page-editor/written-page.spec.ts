@@ -5,10 +5,10 @@ import { EMPTY, Subject, tap, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AuthService } from '../../../../core/services/auth.service';
-import { GmJournalPage, JournalAudience } from '../../../models/journal-api.model';
+import { GmJournalPage } from '../../../models/journal-api.model';
 import { JournalService } from '../../../services/journal.service';
 import { FakeJournalServer } from '../../../testing/fake-journal-server';
-import { gmJournalPage } from '../../../testing/journal-samples';
+import { ALL, GM, gmJournalPage, some } from '../../../testing/journal-samples';
 import { ANSWER_TIMEOUT_MS, SaveQueue } from '../../../utils/save-queue';
 import { JournalDrafts } from '../journal-drafts.service';
 import { newForm } from './page-form';
@@ -310,9 +310,7 @@ describe('WrittenPage', () => {
   });
 
   describe('who sees a part, after a save without an answer', () => {
-    const GM: JournalAudience = { kind: 'GM' };
-    const ALL: JournalAudience = { kind: 'ALL' };
-    const SAM: JournalAudience = { kind: 'SOME', userIds: [7] };
+    const SAM = some(7);
     /** Everything that was ever on the server for a part with this text or its beginning. */
     const sentFor = () => server.updatePage.mock.calls.map(([, , { parts }]) => parts.at(-1)!);
 

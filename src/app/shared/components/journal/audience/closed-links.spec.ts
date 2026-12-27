@@ -1,13 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
 import { JournalAudience } from '../../../models/journal-api.model';
-import { journalEntry } from '../../../testing/journal-samples';
+import { ALL, GM, journalEntry, some } from '../../../testing/journal-samples';
 import { pageLink } from '../markdown/journal-textarea/markdown-edits';
 import { closedLinkWarnings, closedPinWarnings } from './closed-links';
 
-const GM: JournalAudience = { kind: 'GM' };
-const ALL: JournalAudience = { kind: 'ALL' };
-const some = (...userIds: number[]): JournalAudience => ({ kind: 'SOME', userIds });
 const players = [
   { userId: 7, name: 'sam', characterNames: ['Tam Reed'] },
   { userId: 8, name: 'ada', characterNames: ['Nim Ashe'] },

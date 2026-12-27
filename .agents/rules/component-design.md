@@ -47,6 +47,10 @@ Extract a child component when ANY of these apply:
 
 The subclass section in CreateCharacter had its own `pathLevelTabs` signal, `subclassPaths` computed, and 3 helper methods — completely independent from the rest of the component. This is a child component waiting to be extracted.
 
+## Buttons that a second tap must not press
+
+Give a button that shows players something, or can't be taken back, `DeliberateTaps` (`shared/services/deliberate-taps.service.ts`): `isMeant(event)` leaves out the second tap of two and one right after a tap elsewhere. The class says what else there is to ask.
+
 ## Data Loading Pattern
 
 When a component loads async data, it typically needs three signals:

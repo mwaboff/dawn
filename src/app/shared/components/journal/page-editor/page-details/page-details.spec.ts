@@ -5,6 +5,7 @@ import { GmJournalIndex } from '../../../../models/journal-api.model';
 import { JournalService } from '../../../../services/journal.service';
 import { FakeJournalServer } from '../../../../testing/fake-journal-server';
 import { gmJournalPage } from '../../../../testing/journal-samples';
+import { button, hasButton } from '../../../../testing/journal-screen';
 import { PageForm, newForm } from '../page-form';
 import { PageDetails } from './page-details';
 
@@ -92,21 +93,20 @@ describe('PageDetails', () => {
 
   describe('the picture', () => {
     const picture = { id: 'p4', title: '', width: 4, height: 3 };
-    const button = (text: string) => Array.from(host().querySelectorAll('button')).find(element => element.textContent!.trim() === text);
 
     it('is shown small, and can be changed or removed', async () => {
       await render({ picture });
       expect(host().querySelector('img')!.src).toContain('/pictures/p4-small');
-      expect(button('Change picture')).toBeDefined();
-      button('Remove')!.click();
+      expect(hasButton('Change picture')).toBe(true);
+      button('Remove').click();
 
       expect(changed).toHaveBeenCalledWith({ picture: undefined });
     });
 
     it('is asked for where there is none', async () => {
       await render({});
-      expect(button('Remove')).toBeUndefined();
-      button('Add a picture')!.click();
+      expect(hasButton('Remove')).toBe(false);
+      button('Add a picture').click();
       await fixture.whenStable();
 
       expect(document.querySelector('.popover__title')!.textContent).toBe('Picture');
@@ -116,7 +116,7 @@ describe('PageDetails', () => {
       await render({ kind: 'PICTURE', picture }, 'harbor');
 
       expect(host().querySelector('details')!.open).toBe(true);
-      expect(button('Remove')).toBeUndefined();
+      expect(hasButton('Remove')).toBe(false);
       expect(labels()).toEqual(['In one line']);
     });
   });

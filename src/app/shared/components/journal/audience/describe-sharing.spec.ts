@@ -1,12 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
 import { GmJournalPage, JournalAudience } from '../../../models/journal-api.model';
-import { gmJournalPage, journalEntry } from '../../../testing/journal-samples';
+import { ALL, GM, gmJournalPage, journalEntry, some } from '../../../testing/journal-samples';
 import { describeSharing, statesOn, staysWith, withAudiences, withChange } from './describe-sharing';
 
-const GM: JournalAudience = { kind: 'GM' };
-const ALL: JournalAudience = { kind: 'ALL' };
-const some = (...userIds: number[]): JournalAudience => ({ kind: 'SOME', userIds });
 const players = [
   { userId: 7, name: 'sam', characterNames: ['Tam Reed'] },
   { userId: 8, name: 'ada', characterNames: ['Nim Ashe'] },
