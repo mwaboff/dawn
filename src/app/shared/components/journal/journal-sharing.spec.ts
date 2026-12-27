@@ -34,6 +34,7 @@ class Host {
 describe('Who sees what in the Journal', () => {
   const status = signal<JournalStatus | null>(null);
   const connection = signal<JournalConnection>('live');
+  const checkSoon = vi.fn();
   let server: FakeJournalServer;
   let fixture: ComponentFixture<Host>;
   let host: HTMLElement;
@@ -100,6 +101,7 @@ describe('Who sees what in the Journal', () => {
     vi.spyOn(performance, 'now').mockImplementation(() => now);
     status.set(null);
     connection.set('live');
+    checkSoon.mockReset();
     server = new FakeJournalServer();
     server.players = [
       { userId: 7, name: 'sam', characterNames: ['Tam Reed'] },
@@ -113,7 +115,7 @@ describe('Who sees what in the Journal', () => {
         provideRouter([]),
         { provide: AuthService, useValue: { user: signal({ id: 3 }) } },
         { provide: JournalService, useValue: server },
-        { provide: JournalLive, useValue: { status, revision: computed(() => status()?.revision ?? null), connection } },
+        { provide: JournalLive, useValue: { status, revision: computed(() => status()?.revision ?? null), connection, checkSoon } },
       ],
     });
   });
@@ -432,6 +434,7 @@ describe('Who sees what in the Journal', () => {
       expect(host.querySelector('.thing[aria-current] app-journal-audience-mark')!.textContent!.trim()).toBe('Not known');
       expect(host.querySelector('.part--hidden')).toBeNull();
       expect(message()).toBe('No answer. It isn’t known who sees “In the cellar” now.');
+      expect(checkSoon).toHaveBeenCalled();
       await ask('“In the cellar”');
       expect(inPopover()!.querySelector('[role=checkbox]')).toBeNull();
 

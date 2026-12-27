@@ -195,6 +195,7 @@ export class JournalSharing {
           this.checking.delete(pageId);
           if (!(error instanceof HttpErrorResponse) || error.status !== 404) {
             this.message.set({ text: `No answer. It isn’t known who sees ${this.namesInDoubt(pageId)} now.`, stays: 'notKnown' });
+            this.live.checkSoon();
             return;
           }
           // The page is gone, and the view says so once the lists are here.
