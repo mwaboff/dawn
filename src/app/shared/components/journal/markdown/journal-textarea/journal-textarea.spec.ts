@@ -165,8 +165,7 @@ describe('the Journal text box and its buttons', () => {
     await fixture.whenStable();
     await keydown(find, 'Enter');
 
-    expect(box('First').value).toBe('the [[Zoë Marr|inn]]\nburns');
-    expect(fixture.componentInstance.first()).toBe('the [inn](page:b)\nburns');
+    expect(box('First').value).toBe('the [inn](page:b)\nburns');
     expect(document.activeElement).toBe(box('First'));
   });
 
@@ -235,7 +234,7 @@ describe('the Journal text box and its buttons', () => {
 
     it('are short in the box, and stored in full', async () => {
       await show('by [Silas](page:a), [him](page:a)');
-      expect(box('First').value).toBe('by [[Silas]], [[Silas|him]]');
+      expect(box('First').value).toBe('by [[Silas]], [him](page:a)');
 
       await type('First', `${box('First').value} now`);
       expect(value()).toBe('by [Silas](page:a), [him](page:a) now');
@@ -272,25 +271,49 @@ describe('the Journal text box and its buttons', () => {
     });
 
     it('open the list again when the name is changed, and are replaced as a whole', async () => {
-      await show('by [him](page:a) now');
+      await show('by [Bellamy](page:d) now');
       const text = box('First');
       text.focus();
-      text.value = 'by [[S|him]] now';
-      text.setSelectionRange(6, 6);
+      text.value = 'by [[Silmy]] now';
+      text.setSelectionRange(8, 8);
       text.dispatchEvent(new Event('input'));
       text.dispatchEvent(new KeyboardEvent('keyup', { key: 's' }));
       await fixture.whenStable();
       expect(choices()[0]).toBe('Silas');
 
       await keydown(text, 'Enter');
-      expect(text.value).toBe('by [[Silas|him]] now');
+      expect(text.value).toBe('by [[Silas]] now');
     });
 
-    it('get a space after an exclamation mark, or they would be a picture', async () => {
-      await type('First', 'Run![[sil');
+    it('go on meaning the same page also when they were written just now', async () => {
+      await type('First', 'by [[Silas]]');
+      fixture.componentInstance.pages.set([{ id: 'a', title: 'The traitor' }]);
+      await fixture.whenStable();
+      await type('First', 'by [[Silas]] now');
+
+      expect(value()).toBe('by [Silas](page:a) now');
+    });
+
+    it('keep only their words when they are among the words for another link', async () => {
+      await show('by [Silas](page:a) now');
+      await select('First', 0, 12);
+      await press('Link to a page');
+      element.querySelector('input')!.value = 'zoe';
+      element.querySelector('input')!.dispatchEvent(new Event('input'));
+      await fixture.whenStable();
+      await keydown(element.querySelector('input')!, 'Enter');
+
+      expect(value()).toBe('[by Silas](page:b) now');
+    });
+
+    it.each([
+      ['Run![[sil', 'Run! [Silas](page:a)'],
+      ['\\\\[[sil', '\\ [Silas](page:a)'],
+    ])('get a space where they would be a picture or plain text: %s', async (typed, stored) => {
+      await type('First', typed);
       await keydown(box('First'), 'Enter');
 
-      expect(value()).toBe('Run! [Silas](page:a)');
+      expect(value()).toBe(stored);
     });
 
     it('do not shift the lines that are hidden', async () => {
@@ -300,6 +323,65 @@ describe('the Journal text box and its buttons', () => {
 
       const { start, end } = fixture.componentInstance.hidden()!;
       expect(value().slice(start, end)).toBe('to [him](page:a)');
+    });
+
+    it('do not shift the lines that are hidden when a page got a name that was only text', async () => {
+      await show('by [[New]]\nend');
+      fixture.componentInstance.pages.set([{ id: 'n', title: 'New' }]);
+      await fixture.whenStable();
+      await select('First', 12);
+      await press('Hide the selected lines from players');
+
+      const { start, end } = fixture.componentInstance.hidden()!;
+      expect(value().slice(start, end)).toBe('end');
+    });
+
+    /** jsdom has no clipboard. */
+    async function clipboard(label: string, type: 'copy' | 'cut' | 'paste', text = ''): Promise<string | null> {
+      let kept: string | null = null;
+      const event = Object.assign(new Event(type, { bubbles: true, cancelable: true }), {
+        clipboardData: { getData: () => text, setData: (_: string, copied: string) => (kept = copied) },
+      });
+      box(label).dispatchEvent(event);
+      await fixture.whenStable();
+      return event.defaultPrevented ? kept ?? '' : null;
+    }
+
+    it('are copied as they are stored, so that a line of the session gets a link', async () => {
+      await show('by [Silas](page:a) now');
+      await select('First', 0, 12);
+
+      expect(await clipboard('First', 'copy')).toBe('by [Silas](page:a)');
+      expect(box('First').value).toBe('by [[Silas]] now');
+    });
+
+    it('are cut and pasted within the box, whole and short again', async () => {
+      await show('by [Silas](page:a) now');
+      await select('First', 6, 13);
+      const cut = await clipboard('First', 'cut');
+      expect(box('First').value).toBe('by now');
+
+      await select('First', 6);
+      await clipboard('First', 'paste', cut!);
+      expect(box('First').value).toBe('by now[[Silas]] ');
+      expect(value()).toBe('by now[Silas](page:a) ');
+      expect(box('First').selectionStart).toBe(16);
+    });
+
+    it('lead to the same page when they are pasted after it was renamed', async () => {
+      fixture.componentInstance.pages.set([{ id: 'a', title: 'The traitor' }, { id: 'z', title: 'Silas' }]);
+      await select('First', 0);
+      await clipboard('First', 'paste', '[Silas](page:a), ');
+
+      expect(value()).toBe('[Silas](page:a), the inn\nburns');
+      expect(box('First').value).toBe(value());
+    });
+
+    it('leave any other text to the browser', async () => {
+      await select('First', 0, 3);
+
+      expect(await clipboard('First', 'copy')).toBeNull();
+      expect(await clipboard('First', 'paste', 'a [[Silas]]')).toBeNull();
     });
   });
 

@@ -35,7 +35,7 @@
     (input)="changed.emit({ heading: $any($event.target).value })" />
   <app-journal-textarea [value]="shown.text" [label]="name() ? 'Text of ' + name() : 'Text'" [pages]="pages()" (valueChange)="changed.emit({ text: $event })"
     (hideLines)="linesHidden.emit($event)" />
-  @for (warning of linkWarnings(); track warning) {
+  @for (warning of warnings(); track warning) {
     <p class="warning">{{ warning }}</p>
   }
 

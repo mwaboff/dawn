@@ -185,23 +185,23 @@ describe('markdown edits', () => {
 
   describe('links', () => {
     it('finds the open [[ before the caret, with what was typed after it', () => {
-      expect(openLink('see [[bel', 9)).toEqual({ from: 4, to: 9, query: 'bel', words: '' });
+      expect(openLink('see [[bel', 9)).toEqual({ from: 4, to: 9, query: 'bel' });
     });
 
     it('takes a closing ]] with it', () => {
-      expect(openLink('see [[]]', 6)).toEqual({ from: 4, to: 8, query: '', words: '' });
+      expect(openLink('see [[]]', 6)).toEqual({ from: 4, to: 8, query: '' });
     });
 
-    it('takes the rest of a link that is changed, and keeps its words', () => {
-      expect(openLink('see [[Silas|him]] now', 8)).toEqual({ from: 4, to: 17, query: 'Si', words: 'him' });
-      expect(openLink('see [[si and [[Bell]]', 8)).toEqual({ from: 4, to: 8, query: 'si', words: '' });
+    it('takes the rest of a link that is changed', () => {
+      expect(openLink('see [[Silas]] now', 8)).toEqual({ from: 4, to: 13, query: 'Si' });
+      expect(openLink('see [[si and [[Bell]]', 8)).toEqual({ from: 4, to: 8, query: 'si' });
     });
 
     it('takes a backslash with it that would make the new link plain text', () => {
-      expect(openLink('see \\[[Bell]]', 9)).toEqual({ from: 4, to: 13, query: 'Be', words: '' });
+      expect(openLink('see \\[[Bell]]', 9)).toEqual({ from: 4, to: 13, query: 'Be' });
     });
 
-    it.each(['see [bel', 'see [[bel]] and', '[[one\ntwo', '[[Silas|the la'])('finds none in %s', value => {
+    it.each(['see [bel', 'see [[bel]] and', '[[one\ntwo'])('finds none in %s', value => {
       expect(openLink(value, value.length)).toBeNull();
     });
 

@@ -6,16 +6,22 @@ import {
 import { JournalTextEditing, PendingLink } from './journal-text-editing';
 import { Line } from './keep-in-sight';
 import {
-  LineFormat, LineRange, TextEdit, continueLine, insertPicture, lineRange, openLink, pageLink, toggleLines,
+  LineFormat, LineRange, TextEdit, continueLine, insertPicture, lineRange, openLink, pageLink, pageLinksIn, toggleLines,
 } from './markdown-edits';
-import { LinkablePage, PageNames, linkAround, shortened, toBoxText, toStored, toggleWrapAroundLinks } from './short-links';
+import { notLinkNotes } from './not-links';
+import { LinkablePage, PageNames, linkAround, shortenLinks, toBoxText, toClipboard, toStored, toggleWrapAroundLinks } from './short-links';
 
 type TextFormat = 'bold' | 'italic' | LineFormat;
 
+/** A tap elsewhere has to reach what it was meant for before a note moves that. */
+const NOTES_WAIT_MS = 300;
+
 /**
- * A box for Markdown that grows with its text. It shows links to pages in a short form, `[[Title]]`; its value,
- * and whatever else goes in or out, has them as they are stored (see `short-links.ts`). Its buttons are in `app-journal-textarea-bar`; see
- * `JournalTextEditing` for how the two meet. Every change the buttons make can be taken back with Ctrl+Z.
+ * A box for Markdown that grows with its text. It shows links to pages in a short form, `[[Title]]`. Its value,
+ * and whatever else goes in or out, has them as they are stored (see `short-links.ts`).
+ *
+ * Its buttons are in `app-journal-textarea-bar`; see `JournalTextEditing` for how the two meet. Every change
+ * the buttons make can be taken back with Ctrl+Z.
  *
  * A host can set `--text-box-radius` and `--text-box-background`.
  */
@@ -43,6 +49,11 @@ export class JournalTextarea {
   private readonly names = computed(() => new PageNames(this.pages(), this.editing.usedNames));
   /** The value that belongs to the text in the box. */
   private shown: string | null = null;
+  /** Null while nobody writes here. */
+  private readonly caret = signal<number | null>(null);
+  private leaving?: ReturnType<typeof setTimeout>;
+  /** Says of each `[[…]]` that isn't a link why. For the host to show below the box. */
+  readonly notLinks = computed(() => notLinkNotes(this.text(), this.caret(), this.names()));
 
   /** Whether the list of pages on screen belongs to this box. */
   protected readonly isListed = computed(
@@ -54,7 +65,10 @@ export class JournalTextarea {
       const value = this.value();
       untracked(() => this.show(value));
     });
-    inject(DestroyRef).onDestroy(() => this.editing.left(this));
+    inject(DestroyRef).onDestroy(() => {
+      clearTimeout(this.leaving);
+      this.editing.left(this);
+    });
   }
 
   focus(): void {
@@ -95,12 +109,7 @@ export class JournalTextarea {
   }
 
   writeLink({ from, to, words }: PendingLink, page: LinkablePage): void {
-    const names = this.names();
-    // Right after a "!" it would be a picture.
-    const space = this.area().nativeElement.value[from - 1] === '!' ? ' ' : '';
-    const text = space + shortened(pageLink(page, toStored(words, names)), names);
-    const caret = from + text.length;
-    this.apply({ from, to, text, selectionStart: caret, selectionEnd: caret });
+    this.write(from, to, pageLink(page, toStored(words, this.names())));
   }
 
   /** On a line of its own, below the one with the caret. */
@@ -114,6 +123,7 @@ export class JournalTextarea {
     const { start, end } = lineRange(value, selectionStart, selectionEnd);
     this.focus();
     if (!value.slice(start, end).trim()) return;
+    // By now a page can have a name that was only text before.
     this.report();
     const storedLength = (until: number) => toStored(value.slice(0, until), this.names()).length;
     this.hideLines.emit({ start: storedLength(start), end: storedLength(end) });
@@ -123,18 +133,48 @@ export class JournalTextarea {
     this.report();
     const { value, selectionStart, selectionEnd } = this.area().nativeElement;
     this.editing.typed(selectionStart === selectionEnd ? openLink(value, selectionStart) : null);
+    this.caret.set(selectionEnd);
   }
 
   protected onCaretMoved(): void {
-    const { value, selectionStart: at, selectionEnd } = this.area().nativeElement;
-    const open = at === selectionEnd ? openLink(value, at) : null;
-    // In a link that is complete, the list is only there while its name is being changed.
-    const isAtRest = open !== null && open.from !== this.editing.link()?.from && linkAround(value, at, at, this.names()) !== null;
-    this.editing.typed(isAtRest ? null : open);
+    const { value, selectionStart, selectionEnd } = this.area().nativeElement;
+    const open = selectionStart === selectionEnd ? openLink(value, selectionStart) : null;
+    this.editing.typed(open && this.isBeingWritten(open.from, selectionStart) ? open : null);
+    this.caret.set(selectionEnd);
+  }
+
+  /** The caret can also just pass through a link that is complete. */
+  private isBeingWritten(from: number, caret: number): boolean {
+    const isListOpen = this.editing.link()?.from === from;
+    return isListOpen || linkAround(this.area().nativeElement.value, caret, caret, this.names()) === null;
+  }
+
+  protected onFocus(): void {
+    clearTimeout(this.leaving);
+    this.editing.focused(this);
   }
 
   protected onBlur(): void {
     if (!this.editing.link()?.isSearch) this.editing.typed(null);
+    this.leaving = setTimeout(() => this.caret.set(null), NOTES_WAIT_MS);
+  }
+
+  /** Also for a cut, which takes the same away. */
+  protected onCopy(event: ClipboardEvent): void {
+    const { value, selectionStart, selectionEnd } = this.area().nativeElement;
+    const copied = toClipboard(value, selectionStart, selectionEnd, this.names());
+    if (!copied || !event.clipboardData) return;
+    event.preventDefault();
+    event.clipboardData.setData('text/plain', copied.stored);
+    if (event.type === 'cut') this.apply({ from: copied.from, to: copied.to, text: '', selectionStart: copied.from, selectionEnd: copied.from });
+  }
+
+  protected onPaste(event: ClipboardEvent): void {
+    const pasted = event.clipboardData?.getData('text/plain').replace(/\r\n?/g, '\n') ?? '';
+    if (pageLinksIn(pasted).length === 0) return;
+    event.preventDefault();
+    const { selectionStart, selectionEnd } = this.area().nativeElement;
+    this.write(selectionStart, selectionEnd, pasted);
   }
 
   protected onKeydown(event: KeyboardEvent): void {
@@ -177,6 +217,15 @@ export class JournalTextarea {
   private takeIn(text: string): void {
     this.text.set(text);
     this.names().remember(text);
+  }
+
+  /** Puts a text with stored links in, and the caret behind it. */
+  private write(from: number, to: number, stored: string): void {
+    // Right after these a link would be a picture, or plain text.
+    const space = ['\\', '!'].includes(this.area().nativeElement.value[from - 1]) && pageLinksIn(stored)[0]?.from === 0 ? ' ' : '';
+    const text = space + shortenLinks(stored, this.names());
+    const caret = from + text.length;
+    this.apply({ from, to, text, selectionStart: caret, selectionEnd: caret });
   }
 
   /** Through the browser's own editing, which is what keeps Ctrl+Z working. */

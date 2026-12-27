@@ -312,22 +312,13 @@ export function pageLinksIn(value: string): StoredLink[] {
     { from, to: from + link.length, pageId, words, plainWords: words.replace(/\\(.)/g, '$1') }));
 }
 
-/** What a page that is chosen now would replace, with the words it would keep. */
-export interface OpenLink {
-  readonly from: number;
-  readonly to: number;
-  readonly query: string;
-  /** Empty: the page's title. */
-  readonly words: string;
-}
-
 /** The `[[` before the caret with a name that is being typed. If it has its `]]` already, all of that belongs to it. */
-export function openLink(value: string, at: number): OpenLink | null {
+export function openLink(value: string, at: number): { from: number; to: number; query: string } | null {
   // A backslash would make the new link plain text.
-  const before = /\\?\[\[([^[\]|\n]{0,60})$/.exec(value.slice(0, at));
+  const before = /\\?\[\[([^[\]\n]{0,60})$/.exec(value.slice(0, at));
   if (!before) return null;
-  const after = /^[^[\]|\n]*(?:\|([^[\]|\n]*))?\]\]/.exec(value.slice(at));
-  return { from: before.index, to: at + (after?.[0].length ?? 0), query: before[1], words: after?.[1] ?? '' };
+  const after = /^[^[\]\n]*\]\]/.exec(value.slice(at));
+  return { from: before.index, to: at + (after?.[0].length ?? 0), query: before[1] };
 }
 
 /** `[words](page:ID)`, the words being the selected ones, or else the page's title. */

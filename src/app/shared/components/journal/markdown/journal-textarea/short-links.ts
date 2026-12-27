@@ -1,13 +1,11 @@
 import { TextEdit, pageLink, pageLinksIn, toggleWrap } from './markdown-edits';
 
 /*
- * A link to a page has two forms. The stored one is Markdown, `[the harbor master](page:4yy3)`, and is the
- * only one outside the text box. The box shows the short one:
+ * A link to a page is stored as Markdown, `[Odile Marrow](page:4yy3)`, and that is the only form outside the
+ * text box. The box shows it as `[[Odile Marrow]]`.
  *
- *   [[Odile Marrow]]                     the words are the page's title
- *   [[Odile Marrow|the harbor master]]   other words
- *
- * A link is only shown short if that reads back as exactly the stored one. Any other stays as it is stored.
+ * Only a link whose words are exactly the page's title is shown short. With any other words the title would
+ * come into a text that never had it, and one slip later the players could read the name of a hidden page.
  */
 
 export interface LinkablePage {
@@ -19,23 +17,22 @@ export interface LinkablePage {
 export interface BoxLink {
   readonly from: number;
   readonly to: number;
-  readonly pageId: string;
   /** As they are written in Markdown. Empty if they are the page's title. */
   readonly words: string;
-  /** The end of the page's name in a short link. `null` for one in the stored form. */
-  readonly nameEnd: number | null;
 }
 
-/** With the sign before it: a backslash says that the brackets are only text, and `![` begins a picture. */
-const SHORT_LINK = /([\\!]?)\[\[([^[\]|\\\n]+)(?:\|([^[\]|\\\n]*))?\]\]/g;
+/**
+ * With the sign before it: a backslash says that the brackets are only text, and `![` begins a picture.
+ * `openLink` finds one that is still being typed.
+ */
+const SHORT_LINK = /([\\!]?)\[\[([^[\]\\\n]+)\]\]/g;
 
 const keyOf = (name: string) => name.trim().toLowerCase();
 
 /** Which page a name in a short link means. */
 export class PageNames {
   private readonly byId: ReadonlyMap<string, LinkablePage>;
-  /** `null` for a title that several pages have. */
-  private readonly byName = new Map<string, LinkablePage | null>();
+  private readonly byName = new Map<string, LinkablePage[]>();
 
   /**
    * @param used what the names in the boxes have meant so far. They go on meaning that, whatever happens to
@@ -43,19 +40,20 @@ export class PageNames {
    */
   constructor(pages: readonly LinkablePage[], private readonly used: Map<string, LinkablePage>) {
     this.byId = new Map(pages.map(page => [page.id, page]));
-    for (const page of pages) {
-      const key = keyOf(page.title);
-      this.byName.set(key, this.byName.has(key) ? null : page);
-    }
+    for (const page of pages) this.byName.set(keyOf(page.title), [...this.named(page.title), page]);
   }
 
   withId(id: string): LinkablePage | undefined {
     return this.byId.get(id);
   }
 
+  named(name: string): readonly LinkablePage[] {
+    return this.byName.get(keyOf(name)) ?? [];
+  }
+
   meant(name: string): LinkablePage | null {
-    const key = keyOf(name);
-    return this.used.get(key) ?? this.byName.get(key) ?? null;
+    const pages = this.named(name);
+    return this.used.get(keyOf(name)) ?? (pages.length === 1 ? pages[0] : null);
   }
 
   /** To be called with every text that a box shows. */
@@ -67,78 +65,78 @@ export class PageNames {
   }
 }
 
-/** What a short link is stored as. `null` if it is none. */
-function storedLink(name: string, words: string | undefined, names: PageNames): string | null {
-  const page = names.meant(name);
-  if (!page || words?.trim() === '') return null;
-  return words === undefined ? pageLink(page) : `[${words}](page:${page.id})`;
-}
-
 export function toStored(boxText: string, names: PageNames): string {
-  return boxText.replace(SHORT_LINK, (written: string, before: string, name: string, words?: string) => {
-    const link = before === '!' ? null : storedLink(name, words, names);
-    if (link === null) return written;
-    return before ? written.slice(1) : link;
+  return boxText.replace(SHORT_LINK, (written: string, before: string, name: string) => {
+    const page = names.meant(name);
+    if (!page || before === '!') return written;
+    return before ? written.slice(1) : pageLink(page);
   });
 }
 
 export function toBoxText(stored: string, names: PageNames): string {
   // Brackets that are only text must not turn into a link on the way back.
-  const text = stored.replace(SHORT_LINK, (written: string, before: string, name: string, words?: string) =>
-    before !== '!' && storedLink(name, words, names) !== null ? `\\${written}` : written);
+  return shortenLinks(stored.replace(SHORT_LINK, (written: string, before: string, name: string) =>
+    before !== '!' && names.meant(name) ? `\\${written}` : written), names);
+}
 
+/** Leaves everything but stored links as it is, so `[[Name]]` in a text from elsewhere counts as typed. */
+export function shortenLinks(text: string, names: PageNames): string {
   let shown = '';
   let at = 0;
-  for (const { from, to } of pageLinksIn(text)) {
+  for (const { from, to, pageId } of pageLinksIn(text)) {
     const link = text.slice(from, to);
-    shown += text.slice(at, from) + (text[from - 1] === '\\' ? link : shortened(link, names));
+    const page = names.withId(pageId);
+    const short = page && text[from - 1] !== '\\' ? `[[${page.title}]]` : link;
+    shown += text.slice(at, from) + (toStored(short, names) === link ? short : link);
     at = to;
   }
   return shown + text.slice(at);
 }
 
-/** The short form of a stored link, or the link itself where that isn't possible. */
-export function shortened(link: string, names: PageNames): string {
-  const [read] = pageLinksIn(link);
-  const page = read && names.withId(read.pageId);
-  if (!page) return link;
-  return [`[[${page.title}]]`, `[[${page.title}|${read.words}]]`].find(short => toStored(short, names) === link) ?? link;
-}
-
 /** The link that the selection lies inside of. */
 export function linkAround(boxText: string, start: number, end: number, names: PageNames): BoxLink | null {
-  return linksIn(boxText, names).find(({ from, to }) => start > from && end < to) ?? null;
+  const short = bracketsIn(boxText, names).filter(({ isLink }) => isLink).map(({ from, to }) => ({ from, to, words: '' }));
+  const stored = pageLinksIn(boxText).map(({ from, to, pageId, words, plainWords }) => (
+    { from, to, words: plainWords === names.withId(pageId)?.title ? '' : words }));
+  return [...short, ...stored].find(({ from, to }) => start > from && end < to) ?? null;
 }
 
-function linksIn(boxText: string, names: PageNames): BoxLink[] {
-  const stored = pageLinksIn(boxText).map(({ from, to, pageId, words, plainWords }): BoxLink => (
-    { from, to, pageId, words: plainWords === names.withId(pageId)?.title ? '' : words, nameEnd: null }));
-  return [...shortLinksIn(boxText, names), ...stored];
+/** The short links, and what would be one without the sign before it. A backslash there belongs to it. */
+export function bracketsIn(boxText: string, names: PageNames): { from: number; nameFrom: number; to: number; isLink: boolean }[] {
+  return Array.from(boxText.matchAll(SHORT_LINK)).filter(([, , name]) => names.meant(name)).map(({ index, 0: written, 1: before }) => ({
+    from: before === '!' ? index + 1 : index,
+    nameFrom: index + before.length + 2,
+    to: index + written.length,
+    isLink: before === '',
+  }));
 }
 
-function shortLinksIn(boxText: string, names: PageNames): (BoxLink & { readonly nameEnd: number })[] {
-  return Array.from(boxText.matchAll(SHORT_LINK)).flatMap(({ index: from, 0: written, 1: before, 2: name, 3: words }) =>
-    before || storedLink(name, words, names) === null ? [] : [{
-      from, to: from + written.length, pageId: names.meant(name)!.id, words: words ?? '', nameEnd: from + 2 + name.length,
-    }]);
+/** A selection that reaches into a short link takes all of it, because a part of one is no link any more. */
+function withWholeLinks(boxText: string, start: number, end: number, names: PageNames): { from: number; to: number } {
+  const touched = bracketsIn(boxText, names).filter(({ from, to }) => start < to && end > from);
+  return { from: Math.min(start, ...touched.map(({ from }) => from)), to: Math.max(end, ...touched.map(({ to }) => to)) };
 }
 
 /**
- * Bold or italic as in `toggleWrap`. Marks inside a page's name would break its link, so a selection that
- * reaches into one takes the whole link. The other words of a link can be marked by themselves.
+ * What goes to the clipboard for a selection, with its links as they are stored: only the text box knows the
+ * short form. Letters from within a name are only letters. `null` if it is just what is selected.
  */
+export function toClipboard(boxText: string, start: number, end: number, names: PageNames): { from: number; to: number; stored: string } | null {
+  if (bracketsIn(boxText, names).some(({ nameFrom, to }) => start >= nameFrom && end <= to - 2)) return null;
+  const { from, to } = withWholeLinks(boxText, start, end, names);
+  const selected = boxText.slice(from, to);
+  // Brackets that are only text keep their backslash. It says the same everywhere.
+  const stored = selected.replace(SHORT_LINK, (written: string, before: string) => (before ? written : toStored(written, names)));
+  return stored === selected ? null : { from, to, stored };
+}
+
+/** Bold or italic as in `toggleWrap`, with the names in short links left alone: marks inside would break the link. */
 export function toggleWrapAroundLinks(boxText: string, start: number, end: number, mark: '**' | '*', names: PageNames): TextEdit {
   // Never in a text: the server takes no control characters.
   const star = '\u0000';
   let text = boxText;
-  let [from, to] = [start, end];
-  for (const link of shortLinksIn(boxText, names)) {
-    text = text.slice(0, link.from) + text.slice(link.from, link.nameEnd).replaceAll('*', star) + text.slice(link.nameEnd);
-    const isInWords = start > link.nameEnd && end <= link.to - 2;
-    if (isInWords || start >= link.to || end <= link.from) continue;
-    from = Math.min(from, link.from);
-    to = Math.max(to, link.to);
-  }
+  for (const { from, to } of bracketsIn(boxText, names)) text = text.slice(0, from) + text.slice(from, to).replaceAll('*', star) + text.slice(to);
+  const { from, to } = withWholeLinks(boxText, start, end, names);
   const edit = toggleWrap(text, from, to, mark);
   return { ...edit, text: edit.text.replaceAll(star, '*') };
 }

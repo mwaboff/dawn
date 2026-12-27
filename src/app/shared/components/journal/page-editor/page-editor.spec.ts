@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthService } from '../../../../core/services/auth.service';
 import { GmJournalIndex, GmJournalPage, JournalAudience } from '../../../models/journal-api.model';
 import { JournalService } from '../../../services/journal.service';
+import { clickAgain, clickOnce } from '../../../testing/clicks';
 import { FakeJournalServer } from '../../../testing/fake-journal-server';
 import { gmJournalPage } from '../../../testing/journal-samples';
 import { SaveQueue } from '../../../utils/save-queue';
@@ -245,8 +246,9 @@ describe('PageEditor', () => {
     box.focus();
     box.setSelectionRange(4, 6);
     await fixture.whenStable();
-    await press('Hide the selected lines');
-    button('Hide the selected lines')!.click();
+    clickOnce(button('Hide the selected lines')!);
+    await fixture.whenStable();
+    clickAgain(button('Hide the selected lines')!, 'finger');
     await fixture.whenStable();
     // The lines still stand in the part they were cut from.
     expect(signs()).toEqual(['Tam Reed', 'Tam Reed', 'Tam Reed']);
@@ -281,6 +283,21 @@ describe('PageEditor', () => {
 
     expect(host.textContent).not.toContain('Hidden from players once you save.');
     expect(fixture.componentInstance.written().isChanged()).toBe(false);
+  });
+
+  it('says that brackets are no link, once nobody is writing there any more', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    await edit(pageWith({ kind: 'GM' }, { kind: 'ALL' }));
+    const box = all('textarea')[0] as HTMLTextAreaElement;
+    box.focus();
+    await type('textarea', 'Ask [[Nobody]]');
+    expect(all('.warning')).toEqual([]);
+
+    box.blur();
+    await vi.advanceTimersByTimeAsync(300);
+    await fixture.whenStable();
+    expect(all('.warning').map(element => element.textContent)).toEqual(['“[[Nobody]]” isn’t a link: no page has that name.']);
+    vi.useRealTimers();
   });
 
   it('shows how the page reads, and goes back to the text', async () => {

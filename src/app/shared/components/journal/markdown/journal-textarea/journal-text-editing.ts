@@ -2,11 +2,16 @@ import { Injectable, computed, effect, inject, signal } from '@angular/core';
 
 import { EscapeStack } from '../../../../services/escape-stack.service';
 import type { JournalTextarea } from './journal-textarea';
-import { OpenLink } from './markdown-edits';
 import { LinkablePage } from './short-links';
 
 /** A link that is being written, while the pages to choose from are on screen. */
-export interface PendingLink extends OpenLink {
+export interface PendingLink {
+  /** What the link will replace. */
+  readonly from: number;
+  readonly to: number;
+  /** Selected words that stay the words of the link. Empty: the page's title. */
+  readonly words: string;
+  readonly query: string;
   /** Opened with the button, which brings a search field. Otherwise `[[` was typed. */
   readonly isSearch: boolean;
 }
@@ -81,14 +86,14 @@ export class JournalTextEditing {
   }
 
   /** What stands open before the caret after typing or moving it. */
-  typed(open: OpenLink | null): void {
+  typed(open: { from: number; to: number; query: string } | null): void {
     if (!open || open.from !== this.dismissed) this.dismissed = null;
     if (!open || this.dismissed !== null) {
       if (!this.link()?.isSearch) this.link.set(null);
       return;
     }
     if (this.link()?.query !== open.query) this.highlighted.set(0);
-    this.link.set({ ...open, isSearch: false });
+    this.link.set({ ...open, words: '', isSearch: false });
   }
 
   /** The link button: opens the search for the selection, or closes it again. */
