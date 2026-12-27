@@ -156,6 +156,7 @@ export class JournalSharing {
   /**
    * Puts a page on the table, where everyone sees it.
    *
+   * @param page as it was on the screen when the GM chose this
    * @param shares the GM was asked and gives it to everyone with that. Without it the server refuses a page
    *   that not everyone has
    * @param askAgain when what the GM was told is not true any more. Gets the page as it is now, and returns
@@ -167,7 +168,7 @@ export class JournalSharing {
     // Otherwise who sees the page is as sure as before.
     const change = shares ? this.begin(page.id, [page.id]) : null;
     if (!this.message()?.stays) this.message.set(null);
-    this.table.show(this.campaignId(), { pageId: page.id, share: shares }).subscribe({
+    this.table.show(this.campaignId(), { pageId: page.id, share: shares, readers: shares ? page.readers : undefined }).subscribe({
       next: ({ change: answer }) => {
         if (change) this.end(change);
         this.onChanged({ page, ids: [page.id], changes: [answer] }, moment);
@@ -424,18 +425,21 @@ export class JournalSharing {
 
   private onFailed(
     error: unknown,
-    { page, ids, failedText, hasArrived, askAgain, goOn }: {
+    { page, ids, failedText, hasArrived, goOn, askAgain }: {
       page: GmJournalPage; ids: readonly string[]; failedText: string; hasArrived: (now: GmJournalPage) => boolean;
-      askAgain?: (now: GmJournalPage) => boolean;
       /** What is left to do. If it does something, that is told instead. */
       goOn?: (now: GmJournalPage) => boolean;
+      /** For a change that the GM was asked about, after `Readers Changed`. If it asks, nothing else is told. */
+      askAgain?: (now: GmJournalPage) => boolean;
     },
   ): void {
     this.doubt({
       pageId: page.id,
       name: ids.length === 1 ? nameOnPage(page, ids[0]) : 'this page',
       settle: now => {
-        if (isReadersChanged(error)) return askAgain?.(now) ? null : { text: `${failedText} Who can see the page has changed in the meantime.` };
+        if (isReadersChanged(error)) {
+          return askAgain?.(now) ? null : { text: `${failedText} Who can see the page has changed in the meantime.` };
+        }
         if (!isRefused(error) && goOn?.(now)) return null;
         if (hasArrived(now)) {
           const told = describeSharing(page, now, ids, this.context());

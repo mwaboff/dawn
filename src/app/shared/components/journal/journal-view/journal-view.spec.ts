@@ -146,6 +146,20 @@ describe('JournalView', () => {
       expect(one('.foot')).not.toBeNull();
     });
 
+    it('draws a big picture over a page, but leaves a map to the page itself, with all that belongs there', async () => {
+      await render(PHONE, atTable);
+      await says(onTable('silas'), { ...contents, page: journalPage('silas', { picture: upright }) });
+      const view = () => one('app-journal-table-view')!;
+      expect(view().querySelectorAll('img')).toHaveLength(1);
+      expect(view().querySelector('app-journal-page-view img')).toBeNull();
+      expect(view().querySelector('app-journal-page-view app-journal-player-fear')).not.toBeNull();
+
+      await says(onTable('map', '2'), { ...contents, page: journalPage('map', { kind: 'MAP', picture: upright }) });
+      expect(view().querySelector('.picture')).toBeNull();
+      expect(view().querySelector('app-journal-page-view img')).not.toBeNull();
+      expect(view().querySelector('app-journal-page-view app-journal-player-fear')).not.toBeNull();
+    });
+
     it('is a column where there is room, with the last lines and the Fear', async () => {
       await render(LAPTOP);
       await says(onTable('silas'), { ...shows('silas'), lines: [{ id: 'l1', text: 'The bell rang', live: false }] as JournalTable['lines'] });

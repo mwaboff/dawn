@@ -16,14 +16,12 @@ import { JournalTextareaBar } from '../markdown/journal-textarea/journal-textare
 import { bringIntoSight } from '../markdown/journal-textarea/keep-in-sight';
 import { LineRange } from '../markdown/journal-textarea/markdown-edits';
 import { PageView } from '../page-view/page-view';
+import { READING_MS } from '../readers-changed';
 import { NpcChoice } from './npc-choice/npc-choice';
 import { PageDetails } from './page-details/page-details';
 import { PartForm, previewOf, storedAudience } from './page-form';
 import { PartEditor } from './part-editor/part-editor';
 import { WrittenPage } from './written-page';
-
-/** Long enough to notice that others can see the page than the GM thought. */
-const READING_MS = 1000;
 
 /** The whole of one page to write. It fills its box, and only the page itself scrolls. */
 @Component({

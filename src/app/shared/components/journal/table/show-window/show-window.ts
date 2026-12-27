@@ -6,9 +6,7 @@ import { EVERYONE } from '../../audience/audience-changes';
 import { closedLinkWarnings } from '../../audience/closed-links';
 import { DeliberateTaps, SETTLE_MS } from '../../audience/deliberate-taps';
 import { staysWith, textsOn } from '../../audience/describe-sharing';
-
-/** To read what is different now, before a tap can share it. */
-const CHANGED_SETTLE_MS = 1000;
+import { READING_MS } from '../../readers-changed';
 
 /** Before a page that not everyone has goes on the table: what everyone gets with it, and what not. */
 @Component({
@@ -62,7 +60,7 @@ export class ShowWindow {
 
   /** The window can come back by itself, under a finger that tapped twice. */
   private hasJustOpened({ timeStamp }: MouseEvent): boolean {
-    return timeStamp - this.shownAt < (this.hasChanged() ? CHANGED_SETTLE_MS : SETTLE_MS);
+    return timeStamp - this.shownAt < (this.hasChanged() ? READING_MS : SETTLE_MS);
   }
 
   protected confirm(event: MouseEvent, shown: GmJournalPage): void {
