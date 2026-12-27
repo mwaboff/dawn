@@ -1,18 +1,21 @@
 @let page = written();
 <header class="journal-settles">
   <button type="button" class="journal-link cancel" [disabled]="page.isSaving()" (click)="cancel()">Cancel</button>
-  <h1 #heading tabindex="-1">{{ isNew() ? 'New' : 'Edit' }}</h1>
+  <h1 #heading tabindex="-1" [class.sr-only]="endsSession() && !isWide()">{{ isNew() ? 'New' : form().kind === 'SESSION' ? 'Recap' : 'Edit' }}</h1>
   @if (isWide()) {
     <button type="button" class="btn btn--secondary preview" (click)="togglePreview()">{{ isPreview() ? 'Back to the text' : 'Preview' }}</button>
   }
   <button type="button" class="btn btn--primary save" [attr.aria-disabled]="page.isSaving()" (click)="saved.emit()">
-    {{ page.isSaving() ? 'Saving' : 'Save' }}
+    {{ page.isSaving() ? 'Saving' : endsSession() ? 'Save and end session' : 'Save' }}
   </button>
 </header>
 
 @if (problemText(); as problem) {
   <app-save-problem [message]="problem">
     @switch (page.problem()?.kind) {
+      @case ('notEnded') {
+        <button type="button" class="btn btn--secondary" (click)="saved.emit()">Try again</button>
+      }
       @case ('failed') {
         <button type="button" class="btn btn--secondary" (click)="saved.emit()">Try again</button>
       }

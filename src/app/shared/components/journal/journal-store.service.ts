@@ -3,7 +3,7 @@ import { DestroyRef, Injectable, effect, inject, signal, untracked } from '@angu
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Observable, Subscription, timeout } from 'rxjs';
 
-import { GmJournalPage, JournalAudienceState } from '../../models/journal-api.model';
+import { GmJournalLine, GmJournalPage, JournalAudienceState } from '../../models/journal-api.model';
 import { JournalService } from '../../services/journal.service';
 import { ANSWER_TIMEOUT_MS } from '../../utils/save-queue';
 import { audienceIn, withAudiences } from './audience/describe-sharing';
@@ -112,6 +112,13 @@ export class JournalStore {
     this.reload();
   }
 
+  /** The session with this page was ended. Shown at once, and then all is loaded again. */
+  showEnded(pageId: string): void {
+    this.loadingPage?.unsubscribe();
+    this.openPage.update(page => (page?.id === pageId && page.session ? { ...page, session: { ...page.session, running: false } } : page));
+    this.reload();
+  }
+
   /** The server's answer about who sees what. It is shown at once, and then all is loaded again. */
   showAudiences(states: readonly JournalAudienceState[]): void {
     // An answer that is on its way may be from before.
@@ -120,6 +127,13 @@ export class JournalStore {
     this.lists.update(index => (index && 'players' in index
       ? { ...index, pages: index.pages.map(page => ({ ...page, audience: audienceIn(states, page.id, page.audience) })) }
       : index));
+    this.reload();
+  }
+
+  /** The server's answer about one line of a session, or null for one that is deleted. Shown at once, like a saved page. */
+  showLine(pageId: string, lineId: string, line: GmJournalLine | null): void {
+    this.loadingPage?.unsubscribe();
+    this.openPage.update(page => (page?.id === pageId && 'version' in page ? { ...page, lines: withLine(page.lines, lineId, line) } : page));
     this.reload();
   }
 
@@ -242,6 +256,13 @@ export class JournalStore {
   private load<T>(request: Observable<T>, next: (answer: T) => void, error: (error: unknown) => void): Subscription {
     return request.pipe(timeout(ANSWER_TIMEOUT_MS), takeUntilDestroyed(this.destroyRef)).subscribe({ next, error });
   }
+}
+
+/** A new line is the last one. */
+function withLine(lines: readonly GmJournalLine[], lineId: string, line: GmJournalLine | null): GmJournalLine[] {
+  const isKnown = lines.some(({ id }) => id === lineId);
+  if (line && !isKnown) return [...lines, line];
+  return lines.flatMap(other => (other.id === lineId ? line ?? [] : other));
 }
 
 function isNotFound(error: unknown): boolean {

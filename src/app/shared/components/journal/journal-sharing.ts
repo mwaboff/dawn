@@ -242,6 +242,11 @@ export class JournalSharing {
     });
   }
 
+  /** Says that everyone can read a new line now, with "Undo". The page on screen has the line. */
+  onLineShared(page: GmJournalPage, lineId: string, changes: readonly JournalAudienceChange[]): void {
+    this.onChanged({ page, ids: [lineId], changes }, this.moment());
+  }
+
   undo(): void {
     const undo = this.message()?.undo;
     if (!undo || !this.isFree(undo.page.id)) return;

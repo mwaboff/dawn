@@ -42,6 +42,8 @@ export class PageEditor {
   /** Why the stored page may not be right about who sees it. */
   readonly unsure = input<Unsure | null>(null);
   readonly isWide = input.required<boolean>();
+  /** It is the page of the running session, which ends with the save. */
+  readonly endsSession = input(false);
   readonly saved = output<void>();
   /** The GM is done here, and what was not saved is discarded. */
   readonly closed = output<void>();
@@ -83,6 +85,7 @@ export class PageEditor {
       case 'notDeleted': return `Couldn’t delete this page${problem.because ? `: ${problem.because}` : ''}.`;
       case 'noSheet': return 'The sheet can’t be linked to this page any more. Your text is still here.';
       case 'changed': return 'This page was changed on another device.';
+      case 'notEnded': return 'Couldn’t end the session.';
       case 'deleted': return 'This page was deleted on another device. Your text is still here.';
       default: return null;
     }
@@ -188,7 +191,7 @@ export class PageEditor {
   }
 
   cancel(): void {
-    if (this.written().hasUnsaved()) this.asking.set('close');
+    if (this.written().hasTyped()) this.asking.set('close');
     else this.closed.emit();
   }
 

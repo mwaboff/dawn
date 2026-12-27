@@ -1,0 +1,304 @@
+import { DOCUMENT } from '@angular/common';
+import { DestroyRef, Signal, computed, effect, inject, signal, untracked } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { defer, fromEvent } from 'rxjs';
+
+import { GmJournalIndex, GmJournalLine, GmJournalPage, JournalAudience, JournalAudienceChange } from '../../../models/journal-api.model';
+import { JournalService } from '../../../services/journal.service';
+import { ChangeKeeper, UnsavedChanges } from '../../../services/unsaved-changes.service';
+import { EVERYONE, GM_ONLY } from '../audience/audience-changes';
+import { runningSession } from '../journal-contents';
+import { JournalSharing } from '../journal-sharing';
+import { JournalStore } from '../journal-store.service';
+import { LineDrafts, WaitingLine } from './line-drafts.service';
+import { LiveLine } from './live-line';
+import { SettledLine, WaitingLines, asNew } from './waiting-lines';
+
+/**
+ * How a line that is written live stands. `notSent`: the players don't have the last of it. `hidden`: they can't see it
+ * any more. `ended`: they have it, but don't read along any more.
+ */
+export type LiveState = 'live' | 'notSent' | 'hidden' | 'ended';
+
+/** A line as the GM sees it in the list: the server's, or what they have made of it since. */
+export interface GmLine {
+  readonly key: string;
+  readonly text: string;
+  /** Null for one that the server doesn't have. */
+  readonly stored: GmJournalLine | null;
+  readonly waiting: WaitingLine | null;
+  /** It is not saved, and nobody is trying at the moment. */
+  readonly isStuck: boolean;
+}
+
+/**
+ * What the GM writes while a session runs: the field for the next line, the one line that can be live, and changes to
+ * the lines that are there. Whatever is typed is on the device until the server has it. Make it in a field of the view.
+ */
+export class SessionWriting implements ChangeKeeper {
+  private readonly store = inject(JournalStore);
+  private readonly journal = inject(JournalService);
+  private readonly drafts = inject(LineDrafts);
+  private readonly page: Signal<GmJournalPage | null> = computed(() => {
+    const page = this.store.page();
+    return page && 'version' in page ? page : null;
+  });
+  /** Also while its page is not open. */
+  private readonly runningId = computed(() => {
+    const index = this.index();
+    return this.session()?.id ?? (index && runningSession(index)?.id) ?? null;
+  });
+  private readonly lines: WaitingLines;
+  /** What everyone was given with a line that was live, until the end of it is saved. */
+  private readonly given = new Map<string, JournalAudienceChange>();
+  private isGone = false;
+  private isFinishing = false;
+
+  private readonly liveLine = signal<LiveLine | null>(null);
+  readonly isLive = computed(() => this.liveLine() !== null);
+  readonly liveState = computed<LiveState>(() => {
+    const line = this.liveLine();
+    if (line?.hasEnded()) return line.answer()?.audience.kind === 'ALL' && this.session()?.audience.kind === 'ALL' ? 'ended' : 'hidden';
+    return line?.problem() === null ? 'live' : 'notSent';
+  });
+  readonly liveProblem = computed(() => this.liveLine()?.problem() ?? '');
+  /** What stands in the field. */
+  readonly text = computed(() => this.liveLine()?.text() ?? this.drafts.field(this.campaignId()));
+  /** The line that was live was deleted somewhere else, and its text is in the field. */
+  readonly wasDeleted = signal(false);
+  readonly edited = computed(() => this.drafts.edited(this.campaignId()));
+  /** New lines that no session takes, because none is running. */
+  readonly leftOver = computed(() => (this.mayWrite() && this.index() && !this.runningId() ? this.lines.all().filter(({ lineId }) => !lineId) : []));
+
+  /**
+   * @param session the page of the running session, while it is on screen for the GM to write on. When it goes, a line
+   *   that is live ends
+   */
+  constructor(
+    private readonly campaignId: Signal<number>,
+    private readonly mayWrite: Signal<boolean>,
+    private readonly index: Signal<GmJournalIndex | null>,
+    private readonly session: Signal<GmJournalPage | null>,
+    private readonly sharing: JournalSharing,
+  ) {
+    this.lines = new WaitingLines(campaignId, mayWrite, this.runningId, sharing.saves, (line, settled) => this.onSettled(line, settled));
+    inject(UnsavedChanges).watch(this);
+    inject(DestroyRef).onDestroy(() => {
+      this.isGone = true;
+      this.endLive();
+    });
+    effect(() => {
+      const [line, id] = [this.liveLine(), this.session()?.id];
+      if (line && line.pageId !== id) untracked(() => this.endLive());
+    });
+    effect(() => {
+      const [page, edited] = [this.page(), this.edited()];
+      if (page && edited?.pageId === page.id && mayWrite()) untracked(() => this.keepEdited(page));
+    });
+    this.watchLeaving();
+  }
+
+  type(text: string): void {
+    this.wasDeleted.set(false);
+    const line = this.liveLine();
+    if (line) line.type(text);
+    else this.drafts.setField(this.campaignId(), text);
+  }
+
+  /** Makes a line of what is in the field. */
+  add(to: 'GM' | 'ALL'): void {
+    const [session, text] = [this.session(), this.text()];
+    if (!session || this.isLive() || !text.trim()) return;
+    this.wasDeleted.set(false);
+    // It was about another line.
+    if (!this.sharing.message()?.stays) this.sharing.message.set(null);
+    const audience = to === 'ALL' ? EVERYONE : GM_ONLY;
+    // The field last: between the two the text stands twice on the device rather than nowhere.
+    this.lines.add({ key: this.drafts.newKey(), pageId: session.id, at: Date.now(), text, audience, step: 1 });
+    this.drafts.setField(this.campaignId(), '');
+  }
+
+  /** From now on everyone reads what is typed. Only from an empty field, so that nothing typed before goes out with it. */
+  startLive(): void {
+    const session = this.session();
+    if (!session || this.isLive() || this.text().trim()) return;
+    this.wasDeleted.set(false);
+    const [campaignId, key] = [this.campaignId(), this.drafts.newKey()];
+    this.drafts.setField(campaignId, '');
+    this.liveLine.set(new LiveLine(key, session.id, {
+      campaignId, journal: this.journal, saves: this.sharing.saves,
+      keep: line => (line ? this.drafts.put(campaignId, line) : this.drafts.remove(campaignId, key)),
+      onStarted: line => this.onLiveStarted(line),
+      onGone: line => this.onLiveGone(line),
+    }));
+  }
+
+  /** What was typed stays as an ordinary line. Without any text there is none. */
+  endLive(): void {
+    const line = this.liveLine();
+    if (!line) return;
+    this.liveLine.set(null);
+    const rest = line.finish();
+    if (rest) this.lines.add(rest);
+    else this.drafts.remove(this.campaignId(), line.key);
+  }
+
+  /** Lines that aren't saved, and nobody is trying at the moment. */
+  readonly stuck = computed(() => {
+    const [live, edited] = [this.liveLine()?.key, this.edited()?.key];
+    return this.lines.all().filter(line => line.key !== live && line.key !== edited && this.lines.isStuck(line));
+  });
+
+  /** The lines of a session in their order, with everything that the server doesn't have yet. Tracked like a signal. */
+  linesOf(page: GmJournalPage): GmLine[] {
+    const live = this.liveLine();
+    const waiting = this.lines.all().filter(line => line.key !== live?.key);
+    const row = (key: string, stored: GmJournalLine | null, line: WaitingLine | null): GmLine => (
+      { key: line?.key ?? key, text: line && !line.isDeleted ? line.text : stored?.text ?? line!.text, stored, waiting: line, isStuck: line !== null && this.lines.isStuck(line) });
+    // The one being written stands in the field.
+    const known = page.lines.filter(({ id }) => id !== live?.id());
+    const isNew = ({ lineId, pageId }: WaitingLine) => (lineId ? pageId === page.id && !page.lines.some(({ id }) => id === lineId) : page.session?.running);
+    return [
+      ...known.map(line => row(line.id, line, waiting.find(({ lineId }) => lineId === line.id) ?? null)),
+      ...waiting.filter(isNew).map(line => row(line.key, null, line)),
+    ];
+  }
+
+  retry(): void {
+    this.lines.retry();
+  }
+
+  /** What waits goes out before whatever is saved next. */
+  send(): void {
+    this.lines.send();
+  }
+
+  discard(key: string): void {
+    this.drafts.remove(this.campaignId(), key);
+  }
+
+  /** "Undo" goes first: it could show players a line that the GM is about to write a secret into. */
+  startEditing({ key, text }: GmLine, pageId: string): void {
+    this.sharing.forgetUndo();
+    this.drafts.setEdited(this.campaignId(), { key, pageId, text, before: text });
+  }
+
+  typeEdited(text: string): void {
+    const edited = this.edited();
+    if (edited) this.drafts.setEdited(this.campaignId(), { ...edited, text });
+  }
+
+  stopEditing(): void {
+    this.drafts.setEdited(this.campaignId(), null);
+    this.lines.send();
+  }
+
+  /** @param to only for a new line, whose readers can still be chosen */
+  saveEdited({ stored, waiting }: GmLine, to?: 'GM' | 'ALL'): void {
+    const edited = this.edited();
+    if (!edited?.text.trim()) return;
+    const isSame = edited.text === edited.before && !to;
+    const line = waiting ?? toWaiting(stored!, edited.pageId);
+    const audience: JournalAudience = to ? { kind: to } : line.audience;
+    if (!isSame) this.lines.add({ ...line, at: Date.now(), text: edited.text, audience, step: line.step + 1, problem: undefined, isDeleted: undefined });
+    this.stopEditing();
+  }
+
+  deleteEdited({ stored, waiting }: GmLine): void {
+    const edited = this.edited();
+    if (!edited) return;
+    const line = waiting ?? toWaiting(stored!, edited.pageId);
+    this.lines.add({ ...line, at: Date.now(), problem: undefined, isDeleted: true });
+    this.stopEditing();
+  }
+
+  /**
+   * Ends what is live and saves what stands in the field, for the GM only. Then loads the page with all of it.
+   *
+   * @param then is given the page, as it is on screen if it can't be loaded
+   */
+  finish(then: (page: GmJournalPage) => void): void {
+    const session = this.session();
+    if (!session || this.isFinishing) return;
+    this.isFinishing = true;
+    this.endLive();
+    this.add('GM');
+    const go = (page: GmJournalPage) => {
+      this.isFinishing = false;
+      if (this.session()?.id === page.id) then(page);
+    };
+    this.sharing.saves.add(defer(() => this.journal.getGmPage(this.campaignId(), session.id))).subscribe({ next: go, error: () => go(this.session() ?? session) });
+  }
+
+  /** Requests are counted by the Journal's own queue. */
+  isSaving(): boolean {
+    return false;
+  }
+
+  saveTyped(): void {
+    this.endLive();
+  }
+
+  unsavedText(): string {
+    return this.mayWrite() && this.drafts.hasUnkept() ? 'what you wrote in tonight’s session' : '';
+  }
+
+  private onLiveStarted(line: LiveLine): void {
+    if (line.change) {
+      this.given.set(line.key, line.change);
+      // The page is open for everyone with it.
+      if (!this.isGone) this.store.showAudiences(line.change.now);
+    }
+    if (this.liveLine() === line) return;
+    // It has ended meanwhile, and what is left to do needs to know which line it is.
+    this.drafts.learn(this.campaignId(), line.key, { lineId: line.id(), step: line.step + 1, sentTo: 'ALL' });
+  }
+
+  /** Whoever deleted it doesn't want everyone to have it. So it is ordinary text again. */
+  private onLiveGone(line: LiveLine): void {
+    if (this.liveLine() !== line) return;
+    this.drafts.setField(this.campaignId(), [this.drafts.field(this.campaignId()), line.text()].filter(Boolean).join('\n'));
+    this.drafts.remove(this.campaignId(), line.key);
+    this.liveLine.set(null);
+    this.wasDeleted.set(true);
+  }
+
+  private onSettled({ key, pageId, lineId }: WaitingLine, { line, changes }: SettledLine): void {
+    const given = this.given.get(key);
+    this.given.delete(key);
+    const edited = this.edited();
+    if (line && edited?.key === key) this.drafts.setEdited(this.campaignId(), { ...edited, key: line.id });
+    if (this.isGone) return;
+    if (line || lineId) this.store.showLine(pageId, line?.id ?? lineId!, line);
+    const page = this.page();
+    const all = [...(given ? [given] : []), ...changes];
+    // Everyone got it to see just now, and the GM looks at it.
+    if (line?.audience.kind === 'ALL' && all.length > 0 && page && page.id === this.session()?.id) this.sharing.onLineShared(page, line.id, all);
+    else if (changes.length > 0) this.store.showAudiences(changes.flatMap(({ now }) => now));
+  }
+
+  /** What was typed into a line that was deleted somewhere else meanwhile. */
+  private keepEdited(page: GmJournalPage): void {
+    const edited = this.edited()!;
+    if (page.lines.some(({ id }) => id === edited.key) || this.lines.all().some(({ key, lineId }) => key === edited.key || lineId === edited.key)) return;
+    this.drafts.setEdited(this.campaignId(), null);
+    if (edited.text !== edited.before && edited.text.trim()) this.lines.add(asNew(edited, this.drafts.newKey()));
+  }
+
+  /** The page can be gone for good without another word once it is out of sight. */
+  private watchLeaving(): void {
+    const document = inject(DOCUMENT);
+    fromEvent(document, 'visibilitychange').pipe(takeUntilDestroyed()).subscribe(() => {
+      if (document.hidden) this.liveLine()?.sendTyped();
+    });
+    fromEvent(document.defaultView!, 'pagehide').pipe(takeUntilDestroyed()).subscribe(() => {
+      const line = this.liveLine();
+      const rest = line && this.drafts.find(this.campaignId(), line.key);
+      if (rest) this.drafts.put(this.campaignId(), { ...rest, isLive: undefined });
+    });
+  }
+}
+
+function toWaiting({ id, text, audience, step }: GmJournalLine, pageId: string): WaitingLine {
+  return { key: id, lineId: id, pageId, at: Date.now(), text, audience, step };
+}

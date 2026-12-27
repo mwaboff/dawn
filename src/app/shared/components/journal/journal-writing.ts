@@ -4,13 +4,14 @@ import { GmJournalPage, JournalCharacter, JournalPageKind } from '../../models/j
 import { JournalService } from '../../services/journal.service';
 import { ChangeKeeper, UnsavedChanges } from '../../services/unsaved-changes.service';
 import { newFrame } from './frame-builder/frame-answers';
-import { findPage, sectionOfKind } from './journal-contents';
+import { findPage, runningSession, sectionOfKind } from './journal-contents';
 import { JournalDrafts, StoredDraft } from './journal-drafts.service';
 import { JournalPlace, JournalStep, isList } from './journal-place';
 import { JournalSharing, SavedAudiences } from './journal-sharing';
 import { JournalStore } from './journal-store.service';
 import { newForm, storedAudience } from './page-editor/page-form';
 import { WritingTools, WrittenPage } from './page-editor/written-page';
+import { recapForm, withNewLines } from './session/recap';
 
 /**
  * What the GM writes in one Journal view: opens the editor, and leads on when it closes. Going anywhere else
@@ -33,6 +34,12 @@ export class JournalWriting implements ChangeKeeper {
     return this.drafts.of(this.campaignId())
       .filter(({ key }) => key !== this.page()?.draftKey)
       .filter(draft => this.isWide() || isList(at) || isAbout(at, draft));
+  });
+
+  /** What is in the editor belongs to the session that runs, so that a save ends it. */
+  readonly endsSession = computed(() => {
+    const pageId = this.page()?.pageId();
+    return pageId != null && this.isRunning(pageId);
   });
 
   constructor(
@@ -78,10 +85,22 @@ export class JournalWriting implements ChangeKeeper {
     this.drafts.remove(draft.key);
   }
 
+  /** The page of a session that has no recap yet. Saving it ends the session, if that still runs. */
+  writeRecap(page: GmJournalPage): void {
+    const index = this.store.index();
+    if (!index || !('npcs' in index)) return;
+    this.goOnOrBegin(
+      ({ pageId, version }) => pageId === page.id && version === page.version,
+      () => WrittenPage.ofRecap(this.tools(), page, recapForm(page, index)),
+      draft => ({ ...draft, form: withNewLines(draft.form, page, index) }),
+    );
+  }
+
   save(): void {
     const page = this.page();
-    if (page?.pageId() && !page.hasUnsaved()) this.close();
-    else page?.save();
+    if (!page?.pageId() || page.hasUnsaved()) page?.save();
+    else if (this.endsSession()) this.endSession(page, () => this.page.set(page.problem() ? page : null));
+    else this.close();
   }
 
   /** Without what is not saved, which stays as a draft. */
@@ -98,10 +117,10 @@ export class JournalWriting implements ChangeKeeper {
     return this.drafts.unkeptTitles().map(title => `the Journal page “${title}”`).join(', ');
   }
 
-  private goOnOrBegin(isIts: (draft: StoredDraft) => boolean, begin: () => WrittenPage): void {
+  private goOnOrBegin(isIts: (draft: StoredDraft) => boolean, begin: () => WrittenPage, bringUpToDate = (draft: StoredDraft) => draft): void {
     const draft = this.drafts.of(this.campaignId()).filter(isIts).at(-1);
     if (draft) {
-      this.goOn(draft);
+      this.goOn(bringUpToDate(draft));
       return;
     }
     this.markScroll();
@@ -143,15 +162,33 @@ export class JournalWriting implements ChangeKeeper {
   }
 
   private onSaved(written: WrittenPage, saved: GmJournalPage, audiences: SavedAudiences): void {
-    const isOpen = this.page() === written;
-    this.store.showSaved(saved, isOpen);
-    if (isOpen) {
+    const isRunning = this.isRunning(saved.id);
+    this.store.showSaved(saved, this.page() === written);
+    if (isRunning) this.endSession(written, () => this.onDone(written, saved, audiences));
+    else this.onDone(written, saved, audiences);
+  }
+
+  private onDone(written: WrittenPage, saved: GmJournalPage, audiences: SavedAudiences): void {
+    if (this.page() === written) {
       const at = this.place.at();
       if (at.kind !== 'page' || at.pageId !== saved.id) this.place.goToNew(saved.id, sectionOfKind(saved.kind).id);
       // Typed while the save was on its way: the GM goes on writing.
-      this.page.set(written.isChanged() ? written : null);
+      this.page.set(written.isChanged() || written.problem() ? written : null);
     }
     this.sharing.afterSave(saved, audiences, this.page() === null);
+  }
+
+  private endSession(written: WrittenPage, answered: () => void): void {
+    written.endSession(() => {
+      if (!written.problem()) this.store.showEnded(written.pageId()!);
+      answered();
+    });
+  }
+
+  private isRunning(pageId: string): boolean {
+    const [index, open] = [this.store.index(), this.store.page()];
+    // Right after the start the lists don't know of it yet.
+    return open?.id === pageId ? open.session?.running === true : index !== null && runningSession(index)?.id === pageId;
   }
 
   private onDeleted(written: WrittenPage): void {

@@ -5,6 +5,7 @@ import { JournalDot } from '../journal-dot/journal-dot';
 import { LoadablePictures } from '../journal-pictures';
 import { JournalSpot } from '../journal-place';
 import { JournalRow } from '../journal-row/journal-row';
+import { rowOfRunning } from '../session/session-days';
 
 /** A player's first screen: what is new and what happened last time. The list stands below or beside it. */
 @Component({
@@ -22,7 +23,10 @@ export class StartView {
   readonly go = output<JournalSpot>();
 
   readonly pictures = new LoadablePictures(this.campaignId);
-  readonly tonight = computed(() => (this.isBesideList() ? undefined : runningSession(this.index())));
+  readonly tonight = computed(() => {
+    const page = this.isBesideList() ? undefined : runningSession(this.index());
+    return page && { id: page.id, ...rowOfRunning(page.session!) };
+  });
   readonly lastTime = computed(() => {
     const index = this.index();
     return 'lastTime' in index ? index.lastTime : undefined;

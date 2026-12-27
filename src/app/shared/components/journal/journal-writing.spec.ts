@@ -111,7 +111,7 @@ describe('Writing in the Journal', () => {
         { provide: AuthService, useValue: { user } },
         { provide: JournalService, useValue: server },
         GameTable,
-        { provide: JournalLive, useValue: { status, revision: computed(() => status()?.revision ?? null), connection } },
+        { provide: JournalLive, useValue: { typedLine: signal(null), status, revision: computed(() => status()?.revision ?? null), connection } },
       ],
     });
   });

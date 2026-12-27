@@ -98,7 +98,7 @@ describe('A campaign frame, step by step', () => {
         { provide: AuthService, useValue: { user } },
         { provide: JournalService, useValue: server },
         GameTable,
-        { provide: JournalLive, useValue: { status: signal(null), revision: computed(() => null), connection: signal('live') } },
+        { provide: JournalLive, useValue: { typedLine: signal(null), status: signal(null), revision: computed(() => null), connection: signal('live') } },
       ],
     });
   });

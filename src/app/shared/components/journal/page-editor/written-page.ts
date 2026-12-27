@@ -18,9 +18,10 @@ import {
 /**
  * Why the last save didn't work. `changed`: the page was saved somewhere else in the meantime. `deleted`: it is
  * gone. `noSheet`: its NPC or character can't be linked. `notDeleted`: it was to be deleted, and that failed.
+ * `notEnded`: it is saved, but its session still runs.
  */
 export type WritingProblem =
-  | { readonly kind: 'noTitle' | 'changed' | 'deleted' | 'noSheet' }
+  | { readonly kind: 'noTitle' | 'changed' | 'deleted' | 'noSheet' | 'notEnded' }
   | { readonly kind: 'failed' | 'notDeleted'; readonly because: string | null };
 
 interface SavedPage {
@@ -90,7 +91,8 @@ export class WrittenPage {
   private version: number;
   private wasKept = false;
 
-  private constructor(private readonly tools: WritingTools, draft: JournalDraft) {
+  /** @param offered what the editor opens with, if that is not what the page has. Nobody has typed it, so leaving it loses nothing */
+  private constructor(private readonly tools: WritingTools, draft: JournalDraft, private readonly offered: PageForm | null = null) {
     this.draftKey = tools.drafts.newKey(tools.campaignId);
     this.current = signal(draft.form);
     this.start = signal(draft.start);
@@ -108,6 +110,11 @@ export class WrittenPage {
     return new WrittenPage(tools, { pageId: page.id, version: page.version, start: form, form, unanswered: null });
   }
 
+  /** @param form the page with a recap to begin from */
+  static ofRecap(tools: WritingTools, page: GmJournalPage, form: PageForm): WrittenPage {
+    return new WrittenPage(tools, { pageId: page.id, version: page.version, start: formOf(page), form, unanswered: null }, form);
+  }
+
   /** Goes on with what was written before. */
   static from(tools: WritingTools, draft: JournalDraft, draftKey: string): WrittenPage {
     const written = new WrittenPage(tools, draft);
@@ -118,6 +125,11 @@ export class WrittenPage {
 
   hasUnsaved(): boolean {
     return this.isChanged() || this.unanswered() !== null;
+  }
+
+  /** Whether anything would be lost without a save. */
+  hasTyped(): boolean {
+    return this.hasUnsaved() && this.current() !== this.offered;
   }
 
   change(values: Partial<PageForm>): void {
@@ -276,6 +288,26 @@ export class WrittenPage {
         this.saving.set(false);
         this.lastProblem.set({ kind: 'notDeleted', because: reasonOf(error) });
       },
+    });
+  }
+
+  /**
+   * Ends the session whose page this is.
+   *
+   * @param answered also if it failed, which `problem` says then
+   */
+  endSession(answered: () => void): void {
+    if (this.saving()) return;
+    this.lastProblem.set(null);
+    this.saving.set(true);
+    const onAnswer = (problem: WritingProblem | null) => {
+      this.saving.set(false);
+      this.lastProblem.set(problem);
+      answered();
+    };
+    this.tools.saves.add(this.tools.journal.stopSession(this.tools.campaignId)).subscribe({
+      error: () => onAnswer({ kind: 'notEnded' }),
+      complete: () => onAnswer(null),
     });
   }
 

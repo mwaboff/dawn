@@ -8,6 +8,7 @@ import {
 import { JournalDot } from '../journal-dot/journal-dot';
 import { JournalSpot } from '../journal-place';
 import { JournalRow } from '../journal-row/journal-row';
+import { rowOfRunning } from '../session/session-days';
 
 /** Everything in the Journal by section. Beside an open page the section it belongs to shows its things. */
 @Component({
@@ -26,6 +27,8 @@ export class JournalList {
   readonly notes = input<{ readonly mark?: string }>();
   /** Off where "Tonight" stands above the list already. */
   readonly hasTonight = input(true);
+  /** The number of the session that the GM can start. */
+  readonly nextSession = input<number | null>(null);
   /** The pages of which it isn't sure who sees them. */
   readonly unsure = input<ReadonlyMap<string, Unsure>>(new Map());
 
@@ -34,11 +37,13 @@ export class JournalList {
 
   readonly go = output<JournalSpot>();
   readonly openSheet = output<number>();
+  readonly started = output<void>();
 
   readonly players = computed(() => playersOf(this.index()));
   readonly tonight = computed(() => {
     const index = this.index();
-    return index && this.hasTonight() ? runningSession(index) : undefined;
+    const page = index && this.hasTonight() ? runningSession(index) : undefined;
+    return page && { id: page.id, ...rowOfRunning(page.session!) };
   });
   readonly sections = computed(() => {
     const index = this.index();

@@ -28,6 +28,10 @@ import { PageView, ReadablePage } from '../page-view/page-view';
 import { JournalSeeAs } from '../see-as/journal-see-as';
 import { SeeAsBar } from '../see-as/see-as-bar';
 import { SectionView } from '../section-view/section-view';
+import { JournalSession } from '../session/journal-session';
+import { LineField } from '../session/line-field/line-field';
+import { ReadLines } from '../session/read-lines/read-lines';
+import { SessionNotices } from '../session/session-notices/session-notices';
 import { SharingMessageLine } from '../sharing-message/sharing-message';
 import { StartView } from '../start-view/start-view';
 import { FearSharing } from '../table/fear-sharing';
@@ -75,8 +79,8 @@ export interface JournalNotes {
 @Component({
   selector: 'app-journal-view',
   imports: [
-    FrameBuilder, GmPage, JournalList, JournalSearch, MoreMenu, NewPage, NgTemplateOutlet, PageEditor, PageView, PlayerFear, SaveProblem, SectionView, SeeAsBar,
-    SharingMessageLine, StartView, TableLabel, TableRail, TableStrip, TableView, UnsavedDrafts,
+    FrameBuilder, GmPage, JournalList, JournalSearch, LineField, MoreMenu, NewPage, NgTemplateOutlet, PageEditor, PageView, PlayerFear, ReadLines, SaveProblem, SectionView,
+    SeeAsBar, SessionNotices, SharingMessageLine, StartView, TableLabel, TableRail, TableStrip, TableView, UnsavedDrafts,
   ],
   templateUrl: './journal-view.html',
   styleUrls: ['./journal-view.css', '../journal-shared.css'],
@@ -193,6 +197,16 @@ export class JournalView {
     return page && 'version' in page ? page : null;
   });
 
+  /** The session that a player reads. */
+  readonly readSession = computed(() => {
+    const page = this.store.page();
+    return page?.session && !('version' in page) && page.id === this.page()?.id ? page : null;
+  });
+  readonly session = new JournalSession({
+    campaignId: this.campaignId, mayWrite: this.mayWrite, index: this.gmIndex, isWide: this.isWide, place: this.place, sharing: this.sharing, writing: this.writing,
+    page: computed(() => (this.writing.page() || this.seeAs.player() || this.page()?.id !== this.gmPage()?.id ? null : this.gmPage())),
+  });
+
   readonly canEdit = computed(() => this.mayWrite() && (this.open().kind === 'character' ? this.character() !== null : this.gmPage() !== null));
   /** What "New" in the open section makes. */
   readonly kindToAdd = computed(() => {
@@ -215,7 +229,7 @@ export class JournalView {
   readonly isListOpen = computed(() => isList(this.open()));
   readonly isTableOpen = computed(() => this.open().kind === 'table');
   /** On larger screens the GM has it beside the tabs. */
-  readonly hasTableStrip = computed(() => this.mayWrite() && this.isPhone() && this.isListOpen());
+  readonly hasTableStrip = computed(() => this.mayWrite() && this.isPhone() && (this.isListOpen() || this.session.tonight() !== null));
   /** The column with what goes on at the table. */
   readonly hasTableRail = computed(() => {
     const { lines, fear } = this.tableContents;
@@ -319,7 +333,7 @@ export class JournalView {
   edit(): void {
     const [character, page] = [this.character(), this.gmPage()];
     if (this.open().kind === 'character' && character) this.writing.writeAbout(character);
-    else if (page) this.writing.edit(page);
+    else if (page) this.session.edit(page);
   }
 
   /** With the window of the "+" beside the search. */
@@ -362,10 +376,10 @@ export class JournalView {
     if (kept && isAtList) untracked(() => this.place.go(kept));
   }
 
-  /** Not from a text box in here, and not from another part of the page, such as the search of the rules. */
+  /** Not from a text box, and not from another part of the page, such as the search of the rules. */
   private canTakeFocus(main: HTMLElement): boolean {
     const focused = document.activeElement;
-    return !focused || focused === document.body || (this.host.contains(focused) && !main.contains(focused));
+    return !focused || focused === document.body || (this.host.contains(focused) && !main.contains(focused) && !focused.matches('textarea'));
   }
 
   /** Takes the focus along at once, and finds the part or the old scroll place when the text is there. */
@@ -383,6 +397,7 @@ export class JournalView {
     const part = at.kind === 'page' && at.partId
       && Array.from(main.querySelectorAll<HTMLElement>('[data-part]')).find(element => element.dataset['part'] === at.partId);
     if (part) part.scrollIntoView({ block: 'nearest' });
-    else main.scrollTop = at.scroll ?? 0;
+    // What was written last stands at the end.
+    else main.scrollTop = this.page()?.session?.running ? main.scrollHeight : at.scroll ?? 0;
   }
 }

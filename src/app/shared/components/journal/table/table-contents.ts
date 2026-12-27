@@ -7,7 +7,11 @@ import { JournalService } from '../../../services/journal.service';
 import { ANSWER_TIMEOUT_MS } from '../../../utils/save-queue';
 import { JournalLive } from '../journal-live.service';
 import { JournalSource } from '../journal-store.service';
+import { readAlong } from '../session/read-along';
 import { GameTable } from './game-table.service';
+
+/** As many as the server sends. */
+const LAST_LINES = 3;
 
 /**
  * All of what players see on the table: the page, the last lines and the Fear. It is loaded while somebody looks,
@@ -26,7 +30,8 @@ export class TableContents {
     const page = this.loaded()?.page;
     return page && page.id === this.table.shown()?.pageId ? page : null;
   });
-  readonly lines = computed(() => this.loaded()?.lines ?? []);
+  private readonly read = readAlong(computed(() => this.loaded()?.lines ?? []), this.live.typedLine);
+  readonly lines = computed(() => this.read().slice(-LAST_LINES));
   readonly fear = computed(() => this.loaded()?.fear);
   /** Something is on the table, and it is not here yet. */
   readonly isLoading = computed(() => this.table.shown() !== null && this.page() === null && !this.hasFailed());

@@ -1,0 +1,175 @@
+import { computed, signal } from '@angular/core';
+import { EMPTY, Observable, defer, of, switchMap, tap } from 'rxjs';
+
+import { GmJournalAddedLine, GmJournalLine, JournalAudienceChange } from '../../../models/journal-api.model';
+import { JournalService } from '../../../services/journal.service';
+import { SaveQueue } from '../../../utils/save-queue';
+import { EVERYONE } from '../audience/audience-changes';
+import { asStored } from '../page-editor/page-form';
+import { WaitingLine } from './line-drafts.service';
+import { isGone, isRefused, refusalOf } from './line-errors';
+
+const PAUSE_MS = 400;
+/** Whoever types without a pause is read this often. */
+const LONGEST_MS = 1500;
+const TRY_AGAIN_MS = 2000;
+
+/** What a live line needs from outside. */
+export interface LiveLineTools {
+  readonly campaignId: number;
+  readonly journal: JournalService;
+  readonly saves: SaveQueue;
+  /** Keeps on the device what the server doesn't have. Null once it has all of it. */
+  readonly keep: (line: WaitingLine | null) => void;
+  /** The server has it now, and everyone sees it. This can come after the end. */
+  readonly onStarted: (line: LiveLine) => void;
+  /** It was deleted somewhere else. */
+  readonly onGone: (line: LiveLine) => void;
+}
+
+/**
+ * The one line that everyone reads while the GM types it, from its first letter to "Done".
+ *
+ * Only one request is on its way at a time, always with the whole text of that moment. After `finish` nothing more
+ * goes out from here, not even what was waiting its turn. The same goes for a line that the server says is not live
+ * any more: what is typed then waits for the end.
+ */
+export class LiveLine {
+  private readonly typed = signal('');
+  readonly text = this.typed.asReadonly();
+  private readonly stored = signal<GmJournalLine | null>(null);
+  /** The server's last word about it. Null until it has it. */
+  readonly answer = this.stored.asReadonly();
+  /** Why the last text didn't reach the server. Empty if there was no answer. */
+  readonly problem = signal<string | null>(null);
+  readonly id = computed(() => this.stored()?.id);
+  private readonly ended = signal(false);
+  /** It was hidden or ended somewhere else, or another line is live now. */
+  readonly hasEnded = this.ended.asReadonly();
+  /** What everyone was given with it, for "Undo". */
+  change: JournalAudienceChange | null = null;
+  /** The number of its last change. */
+  step = 0;
+
+  /** The last text that went out. It may have arrived even if there was no answer. */
+  private sent: string | null = null;
+  private isSending = false;
+  private isOver = false;
+  private unsentSince: number | null = null;
+  private timer: ReturnType<typeof setTimeout> | undefined;
+
+  constructor(readonly key: string, readonly pageId: string, private readonly tools: LiveLineTools) {}
+
+  type(text: string): void {
+    this.typed.set(text);
+    this.unsentSince ??= Date.now();
+    this.tools.keep({ ...this.toWaiting(), isLive: true });
+    this.sendSoon();
+  }
+
+  /** Without waiting for a pause, for when the page goes out of sight. */
+  sendTyped(): void {
+    if (this.unsentSince !== null) this.send();
+  }
+
+  /** @returns what is left to do to end it, or null if nobody has read anything of it */
+  finish(): WaitingLine | null {
+    this.isOver = true;
+    clearTimeout(this.timer);
+    if (this.typed().trim()) return this.toWaiting();
+    return this.sent === null ? null : { ...this.toWaiting(), text: this.sent, isDeleted: true };
+  }
+
+  private toWaiting(): WaitingLine {
+    const stored = this.stored();
+    return {
+      key: this.key, pageId: this.pageId, at: Date.now(), text: this.typed(), audience: stored?.audience ?? EVERYONE,
+      lineId: stored?.id, step: this.step + 1, sentTo: !stored && this.sent !== null ? 'ALL' : undefined,
+    };
+  }
+
+  private sendSoon(): void {
+    clearTimeout(this.timer);
+    if (!this.canSend() || this.unsentSince === null) return;
+    // The first letter goes at once: only with it do the players know.
+    const wait = this.sent === null ? 0 : Math.min(PAUSE_MS, this.unsentSince + LONGEST_MS - Date.now());
+    if (wait > 0) this.timer = setTimeout(() => this.send(), wait);
+    else this.send();
+  }
+
+  private canSend(): boolean {
+    return !this.isOver && !this.isSending && !this.ended();
+  }
+
+  private send(): void {
+    clearTimeout(this.timer);
+    if (!this.canSend()) return;
+    this.isSending = true;
+    this.tools.saves.add(defer(() => this.request())).subscribe({
+      error: (error: unknown) => {
+        this.isSending = false;
+        if (!this.isOver) this.onFailed(error);
+      },
+      complete: () => {
+        this.isSending = false;
+        this.problem.set(null);
+        if (this.isOver) return;
+        if (this.unsentSince === null) this.tools.keep(null);
+        else this.sendSoon();
+      },
+    });
+  }
+
+  /** What there is to send when its turn comes. */
+  private request(): Observable<unknown> {
+    const { journal, campaignId } = this.tools;
+    const [text, id] = [this.typed(), this.id()];
+    if (this.isOver) return EMPTY;
+    this.unsentSince = null;
+    if (!id && !text.trim()) return EMPTY;
+    this.sent = text;
+    if (id) return writeLine(journal, campaignId, id, { text, live: true, step: ++this.step }).pipe(tap(line => {
+      this.onAnswer(line);
+      this.ended.set(!line.live);
+    }));
+    return journal.addLine(campaignId, { text, audience: { kind: 'ALL' }, live: true, key: this.key }).pipe(tap(added => this.onAdded(added)));
+  }
+
+  private onAdded({ line, change }: GmJournalAddedLine): void {
+    this.change = change;
+    this.onAnswer(line);
+    this.ended.set(line.audience.kind !== 'ALL');
+    // A request that had arrived before is answered with the text of then.
+    if (!isSameText(line.text, this.sent ?? '')) this.unsentSince ??= Date.now();
+    this.tools.onStarted(this);
+  }
+
+  private onAnswer(line: GmJournalLine): void {
+    this.step = Math.max(this.step, line.step);
+    this.stored.set(line);
+  }
+
+  private onFailed(error: unknown): void {
+    this.unsentSince ??= Date.now();
+    if (this.id() && isGone(error)) {
+      this.isOver = true;
+      this.tools.onGone(this);
+      return;
+    }
+    this.problem.set(isRefused(error) ? refusalOf(error) : '');
+    // What was refused would be refused again, until something else is typed.
+    if (!isRefused(error)) this.timer = setTimeout(() => this.send(), TRY_AGAIN_MS);
+  }
+}
+
+/** Saves the whole text. If the line was changed somewhere else, its count has gone on, and the text goes out again after that. */
+export function writeLine(
+  journal: JournalService, campaignId: number, lineId: string, { text, live, step }: { text: string; live: boolean; step: number },
+): Observable<GmJournalLine> {
+  const send = (number: number) => journal.editLine(campaignId, lineId, { text, live, step: number });
+  return send(step).pipe(switchMap(line => (isSameText(line.text, text) ? of(line) : send(line.step + 1))));
+}
+
+export function isSameText(one: string, other: string): boolean {
+  return asStored(one) === asStored(other);
+}

@@ -63,7 +63,7 @@ describe('JournalStore', () => {
       providers: [
         JournalStore,
         { provide: JournalService, useValue: journal },
-        { provide: JournalLive, useValue: { status, revision, connection, checkSoon } },
+        { provide: JournalLive, useValue: { typedLine: signal(null), status, revision, connection, checkSoon } },
       ],
     });
     store = TestBed.inject(JournalStore);

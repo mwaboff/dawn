@@ -233,7 +233,8 @@ export interface GmJournalIndex {
 
 export type GmJournalPart = Omit<JournalPart, 'forYou'> & { audience: JournalAudience };
 
-export type GmJournalLine = Omit<JournalLine, 'forYou'> & { audience: JournalAudience };
+/** `step` is the number of its last change. */
+export type GmJournalLine = Omit<JournalLine, 'forYou'> & { audience: JournalAudience; step: number };
 
 export type GmJournalPin = Omit<JournalPin, 'forYou' | 'link'> & {
   audience: JournalAudience;
@@ -349,11 +350,16 @@ export interface AddJournalLineRequest {
   text: string;
   audience: { kind: 'GM' | 'ALL' };
   live: boolean;
+  /** A new one for each line. The answer to a repeat is the line as it is stored, and nothing is written. */
+  key: string;
 }
 
 export interface EditJournalLineRequest {
   text: string;
+  /** Keeps a live line live. It doesn't make one so. */
   live: boolean;
+  /** Counts up. If the line had a higher one or the same, nothing is written and the answer is the line as it is stored. */
+  step: number;
 }
 
 export interface ShowOnTableRequest {

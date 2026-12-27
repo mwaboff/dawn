@@ -118,7 +118,7 @@ describe('Who sees what in the Journal', () => {
         { provide: AuthService, useValue: { user: signal({ id: 3 }) } },
         { provide: JournalService, useValue: server },
         GameTable,
-        { provide: JournalLive, useValue: { status, revision: computed(() => status()?.revision ?? null), connection, checkSoon } },
+        { provide: JournalLive, useValue: { typedLine: signal(null), status, revision: computed(() => status()?.revision ?? null), connection, checkSoon } },
       ],
     });
   });

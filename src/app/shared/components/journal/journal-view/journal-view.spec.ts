@@ -103,7 +103,7 @@ describe('JournalView', () => {
         { provide: AuthService, useValue: { user: signal({ id: 3 }) } },
         { provide: JournalService, useValue: journal },
         GameTable,
-        { provide: JournalLive, useValue: { status, revision, connection, checkSoon: vi.fn() } },
+        { provide: JournalLive, useValue: { typedLine: signal(null), status, revision, connection, checkSoon: vi.fn() } },
       ],
     });
   });

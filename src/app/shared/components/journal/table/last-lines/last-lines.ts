@@ -1,24 +1,24 @@
-import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 
 import { JournalLine } from '../../../../models/journal-api.model';
 import { JournalSpot } from '../../journal-place';
-import { JournalText } from '../../markdown/journal-text/journal-text';
+import { LineText } from '../../session/line-text/line-text';
 
 /** What the GM wrote last for everyone, the newest at the end and brightest. */
 @Component({
   selector: 'app-journal-last-lines',
-  imports: [JournalText],
+  imports: [LineText],
   template: `
     @for (line of lines(); track line.id) {
-      <app-journal-text [text]="line.text" [campaignId]="campaignId()" [pages]="pages()" (openPage)="go.emit({ kind: 'page', pageId: $event })" />
+      <app-journal-line-text [line]="line" [campaignId]="campaignId()" [pages]="pages()" (openPage)="go.emit({ kind: 'page', pageId: $event })" />
     }
   `,
   styles: `
     :host { display: grid; gap: 6px; }
-    app-journal-text:not(:last-child) { color: var(--color-parchment-a70); }
+    app-journal-line-text:not(:last-child) { color: var(--color-parchment-a70); }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { role: 'log', 'aria-label': 'Tonight' },
+  host: { role: 'log', 'aria-label': 'Tonight', '[attr.aria-busy]': 'isLive()' },
 })
 export class LastLines {
   readonly campaignId = input.required<number>();
@@ -26,4 +26,7 @@ export class LastLines {
   /** The pages this reader has, for the links. */
   readonly pages = input.required<readonly { id: string }[]>();
   readonly go = output<JournalSpot>();
+
+  /** Read out once it is written, not with each letter. */
+  protected readonly isLive = computed(() => this.lines().some(({ live }) => live));
 }

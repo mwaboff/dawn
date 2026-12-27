@@ -1,0 +1,588 @@
+import { Component, computed, signal } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { AuthService } from '../../../../core/services/auth.service';
+import { GmJournalLine, JournalStatus } from '../../../models/journal-api.model';
+import { JournalService } from '../../../services/journal.service';
+import { clickOnce, clickTwice } from '../../../testing/clicks';
+import { FakeJournalServer } from '../../../testing/fake-journal-server';
+import { gmJournalPage } from '../../../testing/journal-samples';
+import { installResizeObserverStub } from '../../../testing/resize-observer.stub';
+import { JournalConnection, JournalLive } from '../journal-live.service';
+import { JOURNAL_START, JournalWay } from '../journal-place';
+import { JournalView } from '../journal-view/journal-view';
+import { GameTable } from '../table/game-table.service';
+import { toDay } from './session-days';
+
+const PHONE = 390;
+const LAPTOP = 1000;
+const TODAY = toDay(new Date());
+
+@Component({
+  imports: [JournalView],
+  template: `<app-journal-view [campaignId]="7" [source]="{ role: 'gm' }" [(way)]="way" />`,
+})
+class Host {
+  readonly way = signal<JournalWay>(JOURNAL_START);
+}
+
+describe('A session in the Journal of a GM', () => {
+  const status = signal<JournalStatus | null>(null);
+  let observers: ReturnType<typeof installResizeObserverStub>;
+  let server: FakeJournalServer;
+  let fixture: ComponentFixture<Host>;
+  let host: HTMLElement;
+  let checks = 0;
+
+  const all = (selector: string) => Array.from(document.querySelectorAll<HTMLElement>(selector));
+  const nameOf = (element: HTMLElement) => {
+    const copy = element.cloneNode(true) as HTMLElement;
+    copy.querySelectorAll('[aria-hidden]').forEach(hidden => hidden.remove());
+    return (element.getAttribute('aria-label') ?? copy.textContent!).trim();
+  };
+  const button = (text: string) => {
+    const buttons = all('button');
+    return buttons.find(element => nameOf(element) === text) ?? buttons.find(element => nameOf(element).includes(text));
+  };
+  const field = () => host.querySelector<HTMLTextAreaElement>('app-journal-line-field textarea')!;
+  const rows = () => all('app-journal-gm-lines li').map(row => row.querySelector('app-journal-line-text')?.textContent!.trim());
+  const says = (text: string) => host.textContent!.includes(text);
+  const message = () => host.querySelector('app-journal-sharing-message')!.textContent!;
+  const texts = () => server.lines().map(({ text }) => text);
+  const audiences = () => server.lines().map(({ audience }) => audience.kind);
+
+  async function settle(ms = 1): Promise<void> {
+    await vi.advanceTimersByTimeAsync(ms);
+    await fixture.whenStable();
+  }
+
+  async function press(text: string): Promise<void> {
+    const found = button(text);
+    if (!found) throw new Error(`Nothing to press: ${text}`);
+    clickOnce(found);
+    await settle();
+  }
+
+  async function type(text: string, box = field()): Promise<void> {
+    box.focus();
+    box.value = text;
+    box.dispatchEvent(new Event('input', { bubbles: true }));
+    await settle();
+  }
+
+  async function key(name: string, init: KeyboardEventInit = {}): Promise<void> {
+    field().dispatchEvent(new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true, ...init }));
+    await settle();
+  }
+
+  /** The server says that it is there, and maybe that something has changed. */
+  async function hear(change: () => void = () => undefined): Promise<void> {
+    change();
+    status.set({ role: 'GM', revision: `check${++checks}`, hasNews: false });
+    await settle();
+  }
+
+  async function render(width: number, pageId: string | null = 's6'): Promise<void> {
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(width);
+    fixture = TestBed.createComponent(Host);
+    if (pageId) fixture.componentInstance.way.set({ at: { kind: 'page', pageId }, trail: [] });
+    host = fixture.nativeElement;
+    document.body.append(host);
+    await settle();
+  }
+
+  /** As after a reload of the page. */
+  async function comeBack(width = PHONE): Promise<void> {
+    fixture.destroy();
+    host.remove();
+    await render(width);
+  }
+
+  function line(id: string, text: string, overrides: Partial<GmJournalLine> = {}): GmJournalLine {
+    return { id, text, audience: { kind: 'ALL' }, at: '', step: 0, ...overrides };
+  }
+
+  function tonight(lines: GmJournalLine[] = [], date = TODAY): void {
+    server.pages.set('s6', gmJournalPage('s6', {
+      kind: 'SESSION', title: 'Session 6', session: { number: 6, date, running: true }, audience: { kind: 'ALL' }, parts: [], lines, shown: [],
+    }));
+  }
+
+  beforeEach(() => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    localStorage.clear();
+    status.set(null);
+    observers = installResizeObserverStub();
+    server = new FakeJournalServer();
+    server.players = [{ userId: 11, name: 'Ana', characterNames: ['Tam Reed'] }, { userId: 12, name: 'Ben', characterNames: ['Nim Ashe'] }];
+    server.pages.set('silas', gmJournalPage('silas', { title: 'Silas' }));
+    tonight();
+    TestBed.configureTestingModule({
+      imports: [Host],
+      providers: [
+        provideRouter([]),
+        { provide: AuthService, useValue: { user: signal({ id: 3 }) } },
+        { provide: JournalService, useValue: server },
+        GameTable,
+        {
+          provide: JournalLive,
+          useValue: { typedLine: signal(null), status, revision: computed(() => status()?.revision ?? null), connection: signal<JournalConnection>('live'), checkSoon: vi.fn() },
+        },
+      ],
+    });
+  });
+
+  afterEach(() => {
+    fixture.destroy();
+    host.remove();
+    observers.restore();
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  describe('starting one', () => {
+    beforeEach(() => server.pages.delete('s6'));
+
+    it('is a row of the list, and leads to its page with the cursor in the field', async () => {
+      server.pages.set('s5', gmJournalPage('s5', { kind: 'SESSION', title: 'Session 5', session: { number: 5, running: false } }));
+      await render(PHONE, null);
+      await press('Start session 6');
+
+      expect(server.startSession).toHaveBeenCalledExactlyOnceWith(7, { number: 6, date: TODAY });
+      expect(host.querySelector('h1')!.textContent).toBe('Session 6');
+      expect(document.activeElement).toBe(field());
+    });
+
+    it('makes no second one if the answer was lost', async () => {
+      await render(PHONE, null);
+      server.next.push('lost');
+      await press('Start session 1');
+      await hear();
+      expect(says('Couldn’t start the session.')).toBe(false);
+      expect([...server.pages.values()].filter(({ kind }) => kind === 'SESSION')).toHaveLength(1);
+      expect(button('Start session')).toBeUndefined();
+    });
+
+    it('says that it failed, and tries again', async () => {
+      await render(PHONE, null);
+      server.next.push(503);
+      await press('Start session 1');
+      expect(says('Couldn’t start the session.')).toBe(true);
+      await press('Try again to start the session');
+      expect(field()).not.toBeNull();
+    });
+  });
+
+  describe('a line', () => {
+    it('is written for the GM, or for everyone with "Undo"', async () => {
+      await render(PHONE);
+      await type('Nib looks at the red tent.');
+      await press('GM only');
+      expect(field().value).toBe('');
+      expect(message()).toBe('');
+
+      await type('The bridge is gone.');
+      await press('Everyone');
+      expect(rows()).toEqual(['Nib looks at the red tent.', 'The bridge is gone.']);
+      expect(audiences()).toEqual(['GM', 'ALL']);
+      expect(message()).toContain('Everyone can see this line now.');
+
+      await press('Undo');
+      expect(audiences()).toEqual(['GM', 'GM']);
+      expect(message()).toContain('This line is hidden from everyone.');
+    });
+
+    it('says that the page is open now as well, with the first one for everyone', async () => {
+      server.pages.set('s6', { ...server.pages.get('s6')!, audience: { kind: 'GM' } });
+      await render(PHONE);
+      await type('Bells');
+      await press('Everyone');
+      expect(message()).toContain('Everyone can see this line now, and the name of its page.');
+      await press('Undo');
+      expect(server.pages.get('s6')!.audience.kind).toBe('GM');
+    });
+
+    it('is sent with Enter on a laptop, but not from a phone or while a word is composed', async () => {
+      await render(LAPTOP);
+      await type('One');
+      await key('Enter', { isComposing: true });
+      await key('Enter', { shiftKey: true });
+      expect(server.addLine).not.toHaveBeenCalled();
+      await key('Enter');
+      await type('Two');
+      await key('Enter', { ctrlKey: true });
+      expect(server.lines().map(({ text, audience }) => [text, audience.kind])).toEqual([['One', 'GM'], ['Two', 'ALL']]);
+
+      await comeBack(PHONE);
+      await type('Three');
+      await key('Enter');
+      expect(server.lines()).toHaveLength(2);
+    });
+
+    it('is written once if only the answer was lost', async () => {
+      await render(PHONE);
+      server.next.push('lost');
+      await type('The bridge is gone.');
+      await press('Everyone');
+      expect(says('No answer for a line. Everyone may have it already. It is kept on this device.')).toBe(true);
+
+      await hear();
+      expect(texts()).toEqual(['The bridge is gone.']);
+      expect(rows()).toEqual(['The bridge is gone.']);
+      expect(says('No answer')).toBe(false);
+    });
+
+    it('is still there after the server was away and the app was closed, in its order', async () => {
+      await render(PHONE);
+      server.next.push(0, 0);
+      await type('One');
+      await press('GM only');
+      await type('Two');
+      await press('GM only');
+      await type('Thr');
+      expect(rows()).toEqual(['One', 'Two']);
+      expect(says('Couldn’t save 2 lines. They are kept on this device.')).toBe(true);
+
+      server.next.length = 0;
+      await comeBack();
+      expect(field().value).toBe('Thr');
+      await hear();
+      expect(texts()).toEqual(['One', 'Two']);
+      expect(rows()).toEqual(['One', 'Two']);
+    });
+
+    it('does not go to everyone by itself after more than a minute', async () => {
+      await render(PHONE);
+      server.next.push(0);
+      await type('The bridge is gone.');
+      await press('Everyone');
+      await settle(61_000);
+      await hear();
+      expect(server.lines()).toHaveLength(0);
+
+      await press('Try again to save what you wrote');
+      expect(audiences()).toEqual(['ALL']);
+    });
+
+    it('keeps what stands in the field in all tabs', async () => {
+      await render(PHONE);
+      await type('Half a sen');
+      const [[name, text]] = Object.entries(localStorage).filter(([key]) => key.endsWith('field'));
+      expect(JSON.parse(text)).toBe('Half a sen');
+
+      localStorage.removeItem(name);
+      window.dispatchEvent(new StorageEvent('storage'));
+      await settle();
+      expect(field().value).toBe('');
+    });
+  });
+
+  describe('changing a line', () => {
+    beforeEach(() => tonight([line('a', 'Four notes'), line('b', 'Silas lies.', { audience: { kind: 'GM' } })]));
+    const editor = () => host.querySelector<HTMLTextAreaElement>('app-journal-line-editor textarea')!;
+    const tap = async (text: string) => {
+      clickOnce(all('app-journal-gm-lines app-journal-line-text').find(element => element.textContent!.includes(text))!);
+      await settle();
+    };
+
+    it('happens in its place, with the field for a new one gone meanwhile', async () => {
+      await render(PHONE);
+      await tap('Four notes');
+      expect(document.activeElement).toBe(editor());
+      expect(field()).toBeNull();
+
+      await type('Four notes, very low', editor());
+      await press('Save');
+      expect(texts()).toEqual(['Four notes, very low', 'Silas lies.']);
+      expect(field()).not.toBeNull();
+      expect(server.setAudience).not.toHaveBeenCalled();
+    });
+
+    it('hides a line first that the screen shows as hidden, before a new text goes into it', async () => {
+      await render(PHONE);
+      await tap('Silas lies.');
+      server.setLine('b', { audience: { kind: 'ALL' } });
+      const audienceThen: string[] = [];
+      server.editLine.mockImplementationOnce((campaignId, id, request) => {
+        audienceThen.push(server.lines()[1].audience.kind);
+        return server.editLine(campaignId, id, request);
+      });
+      await type('Silas is the traitor', editor());
+      await press('Save');
+      expect(audienceThen).toEqual(['GM']);
+      expect(server.lines()[1]).toMatchObject({ text: 'Silas is the traitor', audience: { kind: 'GM' } });
+    });
+
+    it('is kept over a reload, and dropped with "Cancel"', async () => {
+      await render(PHONE);
+      await tap('Four notes');
+      await type('Five notes', editor());
+      await comeBack();
+      expect(editor().value).toBe('Five notes');
+      await press('Cancel');
+      expect(rows()[0]).toBe('Four notes');
+      expect(server.editLine).not.toHaveBeenCalled();
+    });
+
+    it('asks before it deletes one', async () => {
+      await render(PHONE);
+      await tap('Four notes');
+      await press('Delete');
+      expect(server.deleteLine).not.toHaveBeenCalled();
+      await press('Delete');
+      expect(texts()).toEqual(['Silas lies.']);
+      expect(rows()).toEqual(['Silas lies.']);
+    });
+
+    it('keeps the text if the line was deleted somewhere else', async () => {
+      await render(PHONE);
+      await tap('Four notes');
+      await type('Five notes', editor());
+      await hear(() => server.setLine('a', null));
+      expect(rows()).toEqual(['Silas lies.', 'Five notes']);
+      expect(says('it was deleted on another device')).toBe(true);
+
+      await press('Try again to save what you wrote');
+      expect(server.lines()[1]).toMatchObject({ text: 'Five notes', audience: { kind: 'GM' } });
+    });
+
+    it('never shares a line that may not have arrived when it is deleted or hidden', async () => {
+      await render(PHONE);
+      server.next.push(0);
+      await type('The traitor is Silas');
+      await press('Everyone');
+      await press('Not known');
+      await press('Delete');
+      await press('Delete');
+      expect(server.addLine.mock.calls.slice(1).map(([, { audience }]) => audience.kind)).not.toContain('ALL');
+      expect(texts()).toEqual(['Four notes', 'Silas lies.']);
+
+      server.next.push('lost');
+      server.next.push('lost');
+      await type('Nim is his sister');
+      await press('Everyone');
+      expect(says('No answer for a line. Everyone may have it already.')).toBe(true);
+      await press('Not known');
+      await press('GM only');
+      await hear();
+      expect(server.lines().at(-1)).toMatchObject({ text: 'Nim is his sister', audience: { kind: 'GM' } });
+      expect(server.lines()).toHaveLength(3);
+    });
+
+    it('gives a line to one player, with only the choices that a line has', async () => {
+      await render(PHONE);
+      await press('Who sees this line: GM only');
+      expect(all('app-journal-audience-window button').map(element => element.textContent!.trim().replace(/\s+/g, ' ')).join('|')).not.toContain('Like the page');
+      const player = all('app-journal-audience-window [role=checkbox], app-journal-audience-window input[type=checkbox], app-journal-audience-window button')
+        .find(element => (element.closest('label') ?? element).textContent!.includes('Tam Reed'))!;
+      clickOnce(player);
+      await settle();
+      expect(server.lines()[1].audience).toEqual({ kind: 'SOME', userIds: [11] });
+    });
+  });
+
+  describe('writing live', () => {
+    it('is offered only while the field is empty', async () => {
+      await render(PHONE);
+      field().focus();
+      await settle();
+      expect(button('Write live for everyone')).toBeDefined();
+      await type('The traitor');
+      expect(button('Write live for everyone')).toBeUndefined();
+    });
+
+    it('does not begin with the second tap on "GM only" or "Everyone"', async () => {
+      await render(PHONE);
+      await type('One');
+      clickTwice(button('Everyone')!, 'finger');
+      await settle();
+      await type('Two');
+      expect(host.querySelector('app-journal-line-field')!.classList).not.toContain('is-live');
+      expect(texts()).toEqual(['One']);
+    });
+
+    it('sends what is typed, says so all the time, and ends with "Done"', async () => {
+      await render(PHONE);
+      field().focus();
+      await settle();
+      await press('Write live for everyone');
+      expect(says('Live: everyone sees what you type')).toBe(true);
+      expect(server.addLine).not.toHaveBeenCalled();
+
+      await type('Something');
+      await type('Something climbs the pier');
+      await settle(400);
+      expect(server.lines()[0]).toMatchObject({ text: 'Something climbs the pier', live: true, audience: { kind: 'ALL' } });
+      expect(rows()).toEqual([]);
+
+      await press('Done');
+      expect(server.lines()[0].live).toBe(false);
+      expect(rows()).toEqual(['Something climbs the pier']);
+      expect(message()).toContain('Everyone can see this line now.');
+      await press('Undo');
+      expect(audiences()).toEqual(['GM']);
+    });
+
+    async function goLive(text: string): Promise<void> {
+      field().focus();
+      await settle();
+      await press('Write live for everyone');
+      await type(text);
+    }
+
+    it('leaves no line behind without a text', async () => {
+      await render(PHONE);
+      await goLive('S');
+      await type('');
+      await press('Done');
+      expect(server.lines()).toEqual([]);
+      expect(rows()).toEqual([]);
+    });
+
+    it('ends when the GM goes elsewhere, and the line stays with all of its text', async () => {
+      await render(PHONE);
+      await goLive('S');
+      await type('Something climbs');
+      await press('Journal');
+      expect(server.lines()[0]).toMatchObject({ text: 'Something climbs', live: false });
+    });
+
+    it('sends nothing more after the line was hidden somewhere else', async () => {
+      await render(PHONE);
+      await goLive('S');
+      server.setLine(server.lines()[0].id, { audience: { kind: 'GM' }, live: false });
+      await type('Silas');
+      await settle(400);
+      expect(says('No longer live: the line is hidden.')).toBe(true);
+      await press('Done');
+      expect(server.lines()[0]).toMatchObject({ text: 'Silas', audience: { kind: 'GM' }, live: false });
+      expect(message()).toBe('');
+    });
+
+    it('gives the text back if the line was deleted somewhere else', async () => {
+      await render(PHONE);
+      await goLive('S');
+      server.setLine(server.lines()[0].id, null);
+      await type('Silas');
+      await settle(400);
+      expect(says('No longer live: the line was deleted.')).toBe(true);
+      expect(field().value).toBe('Silas');
+      expect(server.lines()).toEqual([]);
+    });
+
+    it('says what did not reach the players, and saves it after a reload', async () => {
+      await render(PHONE);
+      await goLive('S');
+      server.next.push(0);
+      await type('Something');
+      await settle(400);
+      expect(says('Not sent. Your text is still here.')).toBe(true);
+
+      window.dispatchEvent(new Event('pagehide'));
+      server.next.push(0, 0, 0);
+      await comeBack();
+      server.next.length = 0;
+      await hear();
+      expect(server.lines()).toHaveLength(1);
+      expect(server.lines()[0]).toMatchObject({ text: 'Something', live: false });
+    });
+  });
+
+  describe('the recap', () => {
+    beforeEach(() => tonight([line('a', 'Four notes'), line('b', 'Silas lies.', { audience: { kind: 'GM' } })]));
+    const recap = () => host.querySelector<HTMLTextAreaElement>('app-journal-part-editor textarea')!;
+    const page = () => server.pages.get('s6')!;
+
+    it('begins with the lines for everyone, is for the GM only, and ends the session with the save', async () => {
+      await render(PHONE);
+      await type('Half a sentence');
+      await press('Write the recap');
+      expect(recap().value).toBe('Four notes');
+      expect(server.lines().at(-1)).toMatchObject({ text: 'Half a sentence', audience: { kind: 'GM' } });
+
+      const order: string[] = [];
+      server.updatePage.mockImplementationOnce((campaignId, id, request) => {
+        order.push('save');
+        return server.updatePage(campaignId, id, request);
+      });
+      server.stopSession.mockImplementationOnce(() => {
+        order.push('end');
+        return server.stopSession();
+      });
+      await press('Save and end session');
+      expect(order).toEqual(['save', 'end']);
+      expect(page()).toMatchObject({ session: { running: false }, parts: [{ text: 'Four notes', audience: { kind: 'GM' } }] });
+      expect(field()).toBeNull();
+      expect(says('Lines from the evening')).toBe(true);
+    });
+
+    it('can stay empty, which only ends the session', async () => {
+      await render(PHONE);
+      await press('Write the recap');
+      await type('', recap());
+      await press('Save and end session');
+      expect(page()).toMatchObject({ session: { running: false }, parts: [] });
+      expect(says('Lines from the evening')).toBe(true);
+    });
+
+    it('lets the session go on with "Cancel", without a question or a draft', async () => {
+      await render(PHONE);
+      await press('Write the recap');
+      await press('Cancel');
+      expect(page().session!.running).toBe(true);
+      expect(field()).not.toBeNull();
+      expect(says('aren’t saved')).toBe(false);
+    });
+
+    it('goes on with one that was begun, with the lines since then', async () => {
+      await render(PHONE);
+      await press('Write the recap');
+      await type('Bells rang.', recap());
+      await comeBack();
+      await type('Nib is missing.');
+      await press('Everyone');
+      await press('Write the recap');
+      expect(recap().value).toBe('Bells rang.\n\nNib is missing.');
+    });
+
+    it('stays open if the session could not be ended', async () => {
+      await render(PHONE);
+      await press('Write the recap');
+      server.stopSession.mockImplementationOnce(() => {
+        server.next.push(503);
+        return server.stopSession();
+      });
+      await press('Save and end session');
+      expect(says('Couldn’t end the session.')).toBe(true);
+      expect(page().parts).toHaveLength(1);
+
+      await press('Try again');
+      expect(page().session!.running).toBe(false);
+      expect(page().parts).toHaveLength(1);
+      expect(recap()).toBeNull();
+    });
+
+    it('can be written later, too', async () => {
+      server.pages.set('s6', { ...page(), session: { number: 6, running: false } });
+      await render(LAPTOP);
+      await press('Write the recap');
+      expect(recap().value).toBe('Four notes');
+      await press('Save');
+      expect(server.stopSession).not.toHaveBeenCalled();
+      expect(button('Edit')).toBeDefined();
+    });
+  });
+
+  it('that somebody forgot to end does not stand in the way of the next', async () => {
+    tonight([line('a', 'Four notes')], '2026-01-08');
+    await render(LAPTOP);
+    expect(says('Session 6 has been running since January 8.')).toBe(true);
+    expect(all('app-journal-list app-journal-row').map(row => row.textContent!.trim())).toContain('Session 6January 8');
+
+    await press('Start session 7');
+    expect(server.pages.get('s6')!.session!.running).toBe(false);
+    expect(host.querySelector('.main h1')!.textContent).toBe('Session 7');
+  });
+});

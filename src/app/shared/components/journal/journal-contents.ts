@@ -99,7 +99,7 @@ export function describeCharacter({ ancestry, className, community, level }: Jou
 /** "Session 5, December 14", without what the title says already. */
 export function describeSession(title: string, { number, date }: JournalSession): string {
   const name = `Session ${number}`;
-  return sentence([title === name ? '' : name, date && readDay(date)]);
+  return sentence([title === name ? '' : name, date && describeDay(date)]);
 }
 
 function sentence(parts: (string | undefined)[]): string {
@@ -107,7 +107,7 @@ function sentence(parts: (string | undefined)[]): string {
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
-/** A day without a time belongs to no time zone. */
-function readDay(date: string): string {
+/** "December 14". A day without a time belongs to no time zone. */
+export function describeDay(date: string): string {
   return new Date(`${date}T12:00:00Z`).toLocaleDateString('en-US', { month: 'long', day: 'numeric', timeZone: 'UTC' });
 }
