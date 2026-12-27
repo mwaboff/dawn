@@ -11,6 +11,10 @@ import { PageView, ReadablePage } from '../page-view/page-view';
   selector: 'app-journal-gm-page',
   imports: [PageView, RouterLink],
   templateUrl: './gm-page.html',
+  styles: `
+    .actions { display: flex; gap: 8px; margin-top: 14px; }
+    .btn { --control-min-h: 44px; font-size: .9375rem; }
+  `,
   styleUrl: '../journal-shared.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -20,7 +24,10 @@ export class GmPage {
   readonly pages = input.required<readonly { id: string }[]>();
   readonly partId = input<string>();
   readonly isFailed = input(false);
+  /** Where there is a header, "Edit" stands in it instead. */
+  readonly hasEditButton = input(false);
   readonly go = output<JournalSpot>();
+  readonly edit = output<void>();
 
   readonly npcPath = computed(() => {
     const npc = this.page().npc;

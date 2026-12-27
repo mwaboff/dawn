@@ -1,0 +1,50 @@
+import { ChangeDetectionStrategy, Component, booleanAttribute, input, output, signal } from '@angular/core';
+
+import { JournalPageKind } from '../../../models/journal-api.model';
+import { Popover } from '../../popover/popover';
+
+const KINDS: readonly { readonly kind: JournalPageKind; readonly label: string }[] = [
+  { kind: 'PERSON', label: 'Person' },
+  { kind: 'PLACE', label: 'Place' },
+  { kind: 'QUEST', label: 'Quest' },
+  { kind: 'HISTORY', label: 'History' },
+  { kind: 'OTHER', label: 'Other' },
+];
+
+/** The button for a new page, and the window that asks what it is about. */
+@Component({
+  selector: 'app-journal-new-page',
+  imports: [Popover],
+  template: `
+    <button #opener type="button" aria-haspopup="dialog" [class]="hasWords() ? 'btn btn--secondary' : 'journal-icon'"
+      [attr.aria-label]="hasWords() ? null : 'New page'" [attr.aria-expanded]="isOpen()" (click)="isOpen.set(!isOpen())">
+      @if (hasWords()) {
+        New page
+      } @else {
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+      }
+    </button>
+    @if (isOpen()) {
+      <app-popover title="New" [origin]="opener" (closed)="isOpen.set(false)">
+        @for (choice of kinds; track choice.kind) {
+          <button type="button" class="journal-option" (click)="choose(choice.kind)">{{ choice.label }}</button>
+        }
+      </app-popover>
+    }
+  `,
+  styles: '.btn { --control-min-h: 44px; font-size: .9375rem; }',
+  styleUrl: '../journal-shared.css',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class NewPage {
+  /** "New page" instead of the sign alone. */
+  readonly hasWords = input(false, { transform: booleanAttribute });
+  readonly chosen = output<JournalPageKind>();
+  readonly isOpen = signal(false);
+  readonly kinds = KINDS;
+
+  choose(kind: JournalPageKind): void {
+    this.isOpen.set(false);
+    this.chosen.emit(kind);
+  }
+}

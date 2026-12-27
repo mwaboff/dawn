@@ -32,7 +32,10 @@ import {
   UpdateJournalPageRequest,
 } from '../models/journal-api.model';
 
-/** Losing one of these loses nothing that somebody typed, so it is never counted as not saved. */
+/**
+ * Losing one of these loses nothing that somebody typed, so it is never counted as not saved. A page stays on
+ * the device until the server has it.
+ */
 const NOTHING_TO_LOSE = new HttpContext().set(IS_KEPT_ON_DEVICE, true);
 
 /**
@@ -99,7 +102,10 @@ export class JournalService {
   }
 
   createPage(campaignId: number, request: CreateJournalPageRequest): Observable<GmJournalPage> {
-    return this.post(this.url(campaignId, 'gm', 'pages'), request);
+    return this.http.post<GmJournalPage>(this.url(campaignId, 'gm', 'pages'), request, {
+      context: NOTHING_TO_LOSE,
+      withCredentials: true,
+    });
   }
 
   updatePage(
@@ -107,7 +113,10 @@ export class JournalService {
     pageId: string,
     request: UpdateJournalPageRequest,
   ): Observable<GmJournalSavedPage> {
-    return this.put(this.url(campaignId, 'gm', 'pages', pageId), request);
+    return this.http.put<GmJournalSavedPage>(this.url(campaignId, 'gm', 'pages', pageId), request, {
+      context: NOTHING_TO_LOSE,
+      withCredentials: true,
+    });
   }
 
   deletePage(campaignId: number, pageId: string): Observable<void> {

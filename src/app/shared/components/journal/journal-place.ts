@@ -77,6 +77,16 @@ export class JournalPlace {
     this.way.set(to === 'start' ? JOURNAL_START : { at: trail[to], trail: trail.slice(0, to) });
   }
 
+  /** To a page that was made just now. Back leads to its section, wherever it was begun. */
+  goToNew(pageId: string, section: JournalSectionId): void {
+    this.way.set({ at: { kind: 'page', pageId }, trail: [{ kind: 'start' }, { kind: 'section', section }] });
+  }
+
+  /** For something that takes the place's room for a while: afterwards the user finds their own line again. */
+  markScroll(): void {
+    this.way.update(({ at, trail }) => ({ at: leftAt(at, this.view.scrolled()), trail }));
+  }
+
   /** For when the place the user is at is no longer there. */
   startOver(notice: JournalNotice | null = null): void {
     this.way.set({ ...JOURNAL_START });

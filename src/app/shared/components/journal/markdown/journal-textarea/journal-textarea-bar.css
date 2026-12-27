@@ -130,4 +130,6 @@ input:focus { outline: none; border-color: var(--color-accent); }
   -webkit-line-clamp: 2;
 }
 
+/* Or the last title and this look like one text. */
+.list + p { border-top: 1px solid var(--color-accent-a30); }
 p { margin: 0; padding: .625rem .75rem; color: var(--color-parchment-a80); font-size: .9375rem; }

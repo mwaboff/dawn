@@ -3,6 +3,7 @@ import { DestroyRef, Injectable, effect, inject, signal, untracked } from '@angu
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Observable, Subscription, timeout } from 'rxjs';
 
+import { GmJournalPage } from '../../models/journal-api.model';
 import { JournalService } from '../../services/journal.service';
 import { ANSWER_TIMEOUT_MS } from '../../utils/save-queue';
 import { AnyJournalIndex, AnyJournalPage, findPage, newsOf } from './journal-contents';
@@ -96,6 +97,18 @@ export class JournalStore {
   reload(): void {
     this.isPageOld = true;
     this.loadLists();
+  }
+
+  /** The server's answer to a save. If its page is open, it is shown at once, and then all is loaded again. */
+  showSaved(page: GmJournalPage, isOpen: boolean): void {
+    if (isOpen || this.pageId === page.id) {
+      this.pageId = page.id;
+      this.loadingPage?.unsubscribe();
+      this.missingPage.set(null);
+      this.clearFailed('page');
+      this.openPage.set(page);
+    }
+    this.reload();
   }
 
   private loadLists(): void {

@@ -1,10 +1,11 @@
 import { NgTemplateOutlet } from '@angular/common';
 import {
-  ChangeDetectionStrategy, Component, ElementRef, TemplateRef, afterRenderEffect, computed, effect, inject, input, model, output, untracked,
-  viewChild,
+  ChangeDetectionStrategy, Component, ElementRef, TemplateRef, afterRenderEffect, computed, effect, inject, input, linkedSignal, model, output,
+  untracked, viewChild,
 } from '@angular/core';
 import { Router } from '@angular/router';
 
+import { GmJournalIndex } from '../../../models/journal-api.model';
 import { characterSheetPath } from '../../../utils/character-routes.utils';
 import { hostWidth } from '../../../utils/host-width.utils';
 import { SaveProblem } from '../../save-problem/save-problem';
@@ -14,9 +15,13 @@ import { JournalList } from '../journal-list/journal-list';
 import { JournalLive } from '../journal-live.service';
 import { JOURNAL_START, JournalNotice, JournalPlace, JournalSpot, JournalStep, JournalWay } from '../journal-place';
 import { JournalSource, JournalStore } from '../journal-store.service';
+import { JournalWriting } from '../journal-writing';
+import { NewPage } from '../new-page/new-page';
+import { PageEditor } from '../page-editor/page-editor';
 import { PageView, ReadablePage } from '../page-view/page-view';
 import { SectionView } from '../section-view/section-view';
 import { StartView } from '../start-view/start-view';
+import { UnsavedDrafts } from '../unsaved-drafts/unsaved-drafts';
 
 /** From this width, in px, the list stands beside what is open. The style sheets ask for it as `journal`. */
 const ROOM_FOR_LIST = 640;
@@ -39,7 +44,7 @@ export type JournalCovers = 'none' | 'top' | 'all';
  */
 @Component({
   selector: 'app-journal-view',
-  imports: [GmPage, JournalList, NgTemplateOutlet, PageView, SaveProblem, SectionView, StartView],
+  imports: [GmPage, JournalList, NewPage, NgTemplateOutlet, PageEditor, PageView, SaveProblem, SectionView, StartView, UnsavedDrafts],
   templateUrl: './journal-view.html',
   styleUrls: ['./journal-view.css', '../journal-shared.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -67,6 +72,16 @@ export class JournalView {
   readonly isWide = computed(() => this.width() >= ROOM_FOR_LIST);
   readonly isGm = computed(() => this.source().role === 'gm');
   readonly isEmpty = computed(() => this.store.index()?.pages.length === 0);
+  /** What a GM was sent last. It outlives a Journal that closes, because the editor does. */
+  readonly gmIndex = linkedSignal<GmJournalIndex | null, GmJournalIndex | null>({
+    source: () => {
+      const index = this.store.index();
+      return index && 'npcs' in index ? index : null;
+    },
+    computation: (index, before) => index ?? before?.value ?? null,
+  });
+  /** As a page of its own the Journal is for reading, and so is that of an ended campaign. */
+  readonly mayWrite = computed(() => this.isGm() && this.outside() === null && this.gmIndex()?.isEnded === false);
 
   readonly place = new JournalPlace(this.way, {
     index: this.store.index,
@@ -74,6 +89,7 @@ export class JournalView {
     leave: () => this.left.emit(),
     scrolled: () => this.main()?.nativeElement.scrollTop ?? 0,
   });
+  readonly writing = new JournalWriting(this.campaignId, this.mayWrite, this.place);
   /** What is open. Beside the list the GM's start is not a screen: it is what they most likely need. */
   readonly open = computed<JournalSpot>(() => {
     const at = this.place.at();
@@ -93,6 +109,12 @@ export class JournalView {
     return loaded?.id === open.pageId ? loaded : findPage(index, open.pageId);
   });
 
+  /** The open page with all that only a GM is sent, as soon as it is loaded. */
+  readonly gmPage = computed(() => {
+    const page = this.store.page();
+    return page && 'version' in page ? page : null;
+  });
+
   private readonly isInEmptySection = computed(() => {
     const at = this.place.at();
     const index = this.store.index();
@@ -106,6 +128,7 @@ export class JournalView {
   /** On the GM screen its own line says that there is no connection. */
   readonly hasNoConnection = computed(() => this.outside() !== null && this.live.connection() === 'failing');
 
+  private arrivedIn: HTMLElement | undefined;
   private arrivedAt: JournalStep | undefined;
   private isSettled = false;
 
@@ -120,7 +143,8 @@ export class JournalView {
     });
     effect(() => {
       const missing = this.store.missing();
-      if (!missing) return;
+      // What is being written stays on screen, whatever happened to its page.
+      if (!missing || this.writing.page()) return;
       untracked(() => {
         if (this.isGm()) this.place.startOver('deleted');
         else this.place.startOver(missing.wasThere ? 'takenBack' : 'notInJournal');
@@ -128,13 +152,18 @@ export class JournalView {
     });
     effect(() => {
       const isNothingHere = this.store.isClosed() || this.isInEmptySection();
-      if (isNothingHere && this.place.at().kind !== 'start') untracked(() => this.place.startOver());
+      if (isNothingHere && !this.writing.page() && this.place.at().kind !== 'start') untracked(() => this.place.startOver());
     });
-    effect(() => this.covers.emit(this.isWide() || this.place.at().kind === 'start' ? 'none' : 'top'));
+    effect(() => {
+      if (this.isWide()) this.covers.emit('none');
+      else if (this.writing.page()) this.covers.emit('all');
+      else this.covers.emit(this.place.at().kind === 'start' ? 'none' : 'top');
+    });
     afterRenderEffect(() => {
       const at = this.place.at();
+      const main = this.main()?.nativeElement;
       const isThere = this.store.index() !== null && (this.open().kind !== 'page' || this.page()?.parts !== undefined);
-      untracked(() => this.arrive(at, isThere));
+      if (main) untracked(() => this.arrive(main, at, isThere));
     });
   }
 
@@ -143,11 +172,11 @@ export class JournalView {
   }
 
   /** Takes the focus along at once, and finds the part or the old scroll place when the text is there. */
-  private arrive(at: JournalStep, isThere: boolean): void {
-    const main = this.main()?.nativeElement;
-    if (!main) return;
-    if (at !== this.arrivedAt) {
+  private arrive(main: HTMLElement, at: JournalStep, isThere: boolean): void {
+    // It is another element after the editor has closed.
+    if (at !== this.arrivedAt || main !== this.arrivedIn) {
       if (this.arrivedAt) main.focus({ preventScroll: true });
+      this.arrivedIn = main;
       this.arrivedAt = at;
       this.isSettled = false;
       main.scrollTop = 0;

@@ -1,7 +1,8 @@
 @let index = store.index();
 @let opened = open();
+@let written = writing.page();
 
-@if (!isWide() && place.backLabel(); as back) {
+@if (!isWide() && !written && place.backLabel(); as back) {
   <header>
     <button type="button" class="back" (click)="place.back()">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 5.5L8 12l6.5 6.5" /></svg>
@@ -9,6 +10,9 @@
     </button>
     @if (opened.kind === 'start') {
       <h1>Journal</h1>
+    }
+    @if (mayWrite() && opened.kind === 'page' && gmPage(); as page) {
+      <button type="button" class="journal-link edit" (click)="writing.edit(page)">Edit</button>
     }
   </header>
 }
@@ -20,60 +24,85 @@
         <button type="button" class="journal-link" (click)="left.emit()"><span aria-hidden="true">‹&nbsp;</span>{{ outside }}</button>
       }
       @if (index) {
+        <ng-container [ngTemplateOutlet]="tools" />
         <app-journal-list [index]="index" [beside]="opened" [hasNotes]="!!notes()" (go)="place.go($event)" (openSheet)="openSheet($event)" />
       }
     </nav>
   }
 
-  <div #main class="main" tabindex="-1" [class.is-list]="!isWide() && opened.kind === 'start'">
-    @if (notice(); as notice) {
-      <p class="notice" role="status">{{ notice }}</p>
+  @if (written) {
+    @if (gmIndex(); as gmIndex) {
+      @for (page of [written]; track page) {
+        <app-journal-page-editor [written]="page" [index]="gmIndex" [stored]="gmPage()?.id === page.pageId() ? gmPage() : null" [isWide]="isWide()"
+          (saved)="writing.save()" (closed)="writing.close()" />
+      }
     }
+  } @else {
+    <div #main class="main" tabindex="-1" [class.is-list]="!isWide() && opened.kind === 'start'">
+      @if (notice(); as notice) {
+        <p class="notice" role="status">{{ notice }}</p>
+      }
+      <app-journal-unsaved-drafts [drafts]="writing.unsaved()" [pageId]="opened.kind === 'page' ? opened.pageId : null"
+        (goOn)="writing.goOn($event)" (discard)="writing.discard($event)" />
 
-    @if (store.isClosed()) {
-      <p class="text">This Journal isn’t open to you any more.</p>
-    } @else if (index) {
-      @switch (opened.kind) {
-        @case ('section') {
-          <app-journal-section-view class="text text--full" [campaignId]="campaignId()" [index]="index" [sectionId]="opened.section" (go)="place.go($event)" (openSheet)="openSheet($event)" />
-        }
-        @case ('page') {
-          @if (page(); as page) {
-            @let partId = opened.partId;
-            @let isFailed = store.failed() !== null;
-            @if (isGm()) {
-              <app-journal-gm-page class="text" [campaignId]="campaignId()" [page]="page" [pages]="index.pages" [partId]="partId" [isFailed]="isFailed" (go)="place.go($event)" />
-            } @else {
-              <app-journal-page-view class="text" [campaignId]="campaignId()" [page]="page" [pages]="index.pages" [partId]="partId" [isFailed]="isFailed" (go)="place.go($event)" />
+      @if (store.isClosed()) {
+        <p class="text">This Journal isn’t open to you any more.</p>
+      } @else if (index) {
+        @switch (opened.kind) {
+          @case ('section') {
+            <app-journal-section-view class="text text--full" [campaignId]="campaignId()" [index]="index" [sectionId]="opened.section" (go)="place.go($event)" (openSheet)="openSheet($event)" />
+          }
+          @case ('page') {
+            @if (page(); as page) {
+              @let partId = opened.partId;
+              @let isFailed = store.failed() !== null;
+              @if (isGm()) {
+                <app-journal-gm-page class="text" [campaignId]="campaignId()" [page]="page" [pages]="index.pages" [partId]="partId" [isFailed]="isFailed"
+                  [hasEditButton]="isWide() && mayWrite() && gmPage() !== null" (go)="place.go($event)" (edit)="writing.edit(gmPage()!)" />
+              } @else {
+                <app-journal-page-view class="text" [campaignId]="campaignId()" [page]="page" [pages]="index.pages" [partId]="partId" [isFailed]="isFailed" (go)="place.go($event)" />
+              }
+            }
+          }
+          @case ('notes') {
+            <ng-container [ngTemplateOutlet]="notes() ?? null" />
+          }
+          @default {
+            @if (isGm() && isEmpty()) {
+              <div class="text">
+                <p>The Journal is empty. What you add is for you alone until you share it.</p>
+                @if (mayWrite()) {
+                  <app-journal-new-page class="first" hasWords (chosen)="writing.writeNew($event)" />
+                }
+              </div>
+            } @else if (!isGm()) {
+              <app-journal-start-view [class.text]="isWide()" [campaignId]="campaignId()" [index]="index" [isBesideList]="isWide()" (go)="place.go($event)" />
+            }
+            @if (!isWide()) {
+              <ng-container [ngTemplateOutlet]="tools" />
+              <app-journal-list [index]="index" [hasNotes]="!!notes()" [hasTonight]="isGm()" (go)="place.go($event)" (openSheet)="openSheet($event)" />
             }
           }
         }
-        @case ('notes') {
-          <ng-container [ngTemplateOutlet]="notes() ?? null" />
-        }
-        @default {
-          @if (isGm() && isEmpty()) {
-            <p class="text">The Journal is empty. What you add is for you alone until you share it.</p>
-          } @else if (!isGm()) {
-            <app-journal-start-view [class.text]="isWide()" [campaignId]="campaignId()" [index]="index" [isBesideList]="isWide()" (go)="place.go($event)" />
-          }
-          @if (!isWide()) {
-            <app-journal-list [index]="index" [hasNotes]="!!notes()" [hasTonight]="isGm()" (go)="place.go($event)" (openSheet)="openSheet($event)" />
-          }
-        }
+      } @else if (!store.failed()) {
+        <p class="text journal-loading" role="status">Loading</p>
       }
-    } @else if (!store.failed()) {
-      <p class="text journal-loading" role="status">Loading</p>
-    }
 
-    @if (store.failed(); as failed) {
-      <app-save-problem
-        [message]="failed === 'page' ? 'Couldn’t load this page.' : 'Couldn’t load the Journal.'"
-        [retryLabel]="failed === 'page' ? 'Try again to load this page' : 'Try again to load the Journal'"
-        (retry)="store.reload()"
-      />
-    } @else if (hasNoConnection()) {
-      <app-save-problem message="No connection. Trying again." />
-    }
-  </div>
+      @if (store.failed(); as failed) {
+        <app-save-problem
+          [message]="failed === 'page' ? 'Couldn’t load this page.' : 'Couldn’t load the Journal.'"
+          [retryLabel]="failed === 'page' ? 'Try again to load this page' : 'Try again to load the Journal'"
+          (retry)="store.reload()"
+        />
+      } @else if (hasNoConnection()) {
+        <app-save-problem message="No connection. Trying again." />
+      }
+    </div>
+  }
 </div>
+
+<ng-template #tools>
+  @if (mayWrite() && !isEmpty()) {
+    <app-journal-new-page class="tools" (chosen)="writing.writeNew($event)" />
+  }
+</ng-template>

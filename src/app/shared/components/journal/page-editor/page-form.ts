@@ -1,0 +1,155 @@
+import {
+  CreateJournalPageRequest, GmJournalPage, JournalAudience, JournalPageKind, JournalSessionRequest, UpdateJournalPageRequest,
+} from '../../../models/journal-api.model';
+
+/** A part while it is written. */
+export interface PartForm {
+  /** Stays the same for as long as the page is written. */
+  readonly key: string;
+  /** Once the server has it. */
+  readonly id?: string;
+  readonly heading: string;
+  readonly text: string;
+  /** Only if it was chosen here. Without it the server keeps what it has. */
+  readonly audience?: JournalAudience;
+  /** It goes with the next save. Until then it can be taken back. */
+  readonly isDeleted?: boolean;
+}
+
+/** A page while it is written. */
+export interface PageForm {
+  readonly kind: JournalPageKind;
+  readonly title: string;
+  readonly summary: string;
+  readonly pictureId?: string;
+  readonly sheetId?: number;
+  readonly session?: JournalSessionRequest;
+  readonly parts: readonly PartForm[];
+}
+
+export function newPart(): PartForm {
+  return { key: `new-${Math.random().toString(36).slice(2)}`, heading: '', text: '' };
+}
+
+export function newForm(kind: JournalPageKind): PageForm {
+  return { kind, title: '', summary: '', parts: [newPart()] };
+}
+
+export function formOf(page: GmJournalPage): PageForm {
+  const parts = page.parts.map(({ id, heading, text }) => ({ key: id, id, heading: heading ?? '', text }));
+  return {
+    kind: page.kind,
+    title: page.title,
+    summary: page.summary ?? '',
+    pictureId: page.picture?.id,
+    sheetId: page.character?.sheetId ?? page.npc?.sheetId,
+    session: page.session && { number: page.session.number, date: page.session.date },
+    parts: parts.length > 0 ? parts : [newPart()],
+  };
+}
+
+export function isBlank(part: PartForm): boolean {
+  return !part.heading.trim() && !part.text.trim();
+}
+
+/** The parts that a save sends. */
+function sentParts(form: PageForm): PartForm[] {
+  return form.parts.filter(part => !part.isDeleted && !isBlank(part));
+}
+
+/** What a save sends, in the server's words. */
+export function contentsOf(form: PageForm): Omit<UpdateJournalPageRequest, 'version'> {
+  return {
+    kind: form.kind,
+    title: form.title.trim(),
+    summary: form.summary.trim() || null,
+    pictureId: form.pictureId ?? null,
+    sheetId: form.sheetId ?? null,
+    session: form.session ?? null,
+    parts: sentParts(form).map(({ id, heading, text, audience }) => ({ id, heading: heading.trim() || null, text, audience })),
+  };
+}
+
+export function toNewPage(form: PageForm): CreateJournalPageRequest {
+  const { parts, ...page } = contentsOf(form);
+  const withoutIds = parts.map(({ heading, text, audience }) => ({ heading: heading ?? undefined, text, audience }));
+  // The kinds differ in which fields they need, which the form knows and the type can't.
+  return { ...page, parts: withoutIds } as unknown as CreateJournalPageRequest;
+}
+
+export function isSameForm(one: PageForm, other: PageForm): boolean {
+  return JSON.stringify(contentsOf(one)) === JSON.stringify(contentsOf(other));
+}
+
+/** Whether a page has the title and the texts of a form, whoever may see them. */
+export function hasTextsOf(form: PageForm, page: GmJournalPage): boolean {
+  const texts = (of: PageForm) => {
+    const { kind, title, summary, parts } = contentsOf(of);
+    return JSON.stringify([kind, title, summary, parts.map(({ heading, text }) => [heading, text])]);
+  };
+  return texts(form) === texts(formOf(page));
+}
+
+/**
+ * A part whose page or whose own place on the server is gone. It would come back as a new one, which on some
+ * pages everyone can read, so it is hidden.
+ */
+function hidden({ key, heading, text, isDeleted }: PartForm): PartForm {
+  return { key, heading, text, isDeleted, audience: { kind: 'GM' } };
+}
+
+/** For a page that was deleted: all of it as a new one. */
+export function asNewPage(form: PageForm): PageForm {
+  return { ...form, parts: form.parts.map(part => (part.id ? hidden(part) : part)) };
+}
+
+/** `form` once the server has saved `sent`, an earlier state of it, as `saved`. */
+export function afterSaving(form: PageForm, sent: PageForm, saved: GmJournalPage): PageForm {
+  const stored = new Map(sentParts(sent).map((part, i) => [part.key, { id: saved.parts[i]?.id, audience: part.audience }]));
+  return {
+    ...form,
+    parts: form.parts.map(part => {
+      const own = stored.get(part.key);
+      if (!own) return part.id ? hidden(part) : part;
+      return { ...part, id: own.id, audience: part.audience === own.audience ? undefined : part.audience };
+    }),
+  };
+}
+
+/**
+ * What the GM wrote, on top of `theirs`, which was saved somewhere else since both began as `start`. Where
+ * both changed the same thing, the GM's own counts. Nothing that was written there is dropped unseen.
+ */
+export function mergeInto(theirs: PageForm, start: PageForm, mine: PageForm): PageForm {
+  const own = <K extends Exclude<keyof PageForm, 'parts'>>(field: K): PageForm[K] =>
+    JSON.stringify(mine[field]) === JSON.stringify(start[field]) ? theirs[field] : mine[field];
+  const idsAtStart = new Set(start.parts.map(part => part.id));
+  const added = sentParts(theirs).filter(part => !idsAtStart.has(part.id));
+
+  const parts = mine.parts.map(part => {
+    if (!part.id) {
+      // Saved from here already, by a save whose answer never came.
+      const at = added.findIndex(other => hasSameText(other, part));
+      return at < 0 ? part : { ...part, id: added.splice(at, 1)[0].id };
+    }
+    const there = theirs.parts.find(other => other.id === part.id);
+    if (!there) return hidden(part);
+    const before = start.parts.find(other => other.id === part.id);
+    const isUntouched = before !== undefined && hasSameText(before, part);
+    return isUntouched ? { ...part, heading: there.heading, text: there.text } : part;
+  });
+
+  return {
+    kind: own('kind'),
+    title: own('title'),
+    summary: own('summary'),
+    pictureId: own('pictureId'),
+    sheetId: own('sheetId'),
+    session: own('session'),
+    parts: [...parts, ...added],
+  };
+}
+
+function hasSameText(one: PartForm, other: PartForm): boolean {
+  return one.heading.trim() === other.heading.trim() && one.text === other.text;
+}

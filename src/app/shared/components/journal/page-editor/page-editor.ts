@@ -1,0 +1,129 @@
+import {
+  ChangeDetectionStrategy, ChangeDetectorRef, Component, ElementRef, Injector, afterNextRender, computed, effect, inject, input, output, signal,
+  viewChild, viewChildren,
+} from '@angular/core';
+
+import { GmJournalIndex, GmJournalPage, JournalAudience } from '../../../models/journal-api.model';
+import { ConfirmDialog } from '../../confirm-dialog/confirm-dialog';
+import { SaveProblem } from '../../save-problem/save-problem';
+import { JournalTextEditing } from '../markdown/journal-textarea/journal-text-editing';
+import { JournalTextareaBar } from '../markdown/journal-textarea/journal-textarea-bar';
+import { PartForm } from './page-form';
+import { PartEditor } from './part-editor/part-editor';
+import { WrittenPage } from './written-page';
+
+const GM_ONLY: JournalAudience = { kind: 'GM' };
+const LIKE_THE_PAGE: JournalAudience = { kind: 'ALL' };
+
+/** The whole of one page to write. It fills its box, and only the page itself scrolls. */
+@Component({
+  selector: 'app-journal-page-editor',
+  imports: [ConfirmDialog, JournalTextareaBar, PartEditor, SaveProblem],
+  templateUrl: './page-editor.html',
+  styleUrls: ['./page-editor.css', '../journal-shared.css'],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  providers: [JournalTextEditing],
+})
+export class PageEditor {
+  private readonly injector = inject(Injector);
+  private readonly changes = inject(ChangeDetectorRef);
+
+  readonly written = input.required<WrittenPage>();
+  readonly index = input.required<GmJournalIndex>();
+  /** The page as the server has it now, for who sees what. Null while it isn't loaded. */
+  readonly stored = input.required<GmJournalPage | null>();
+  readonly isWide = input.required<boolean>();
+  readonly saved = output<void>();
+  /** The GM is done here, and what was not saved is discarded. */
+  readonly closed = output<void>();
+
+  private readonly heading = viewChild.required<ElementRef<HTMLElement>>('heading');
+  private readonly title = viewChild.required<ElementRef<HTMLInputElement>>('title');
+  private readonly partEditors = viewChildren(PartEditor);
+  readonly isAsking = signal(false);
+
+  readonly form = computed(() => this.written().form());
+  readonly isNew = computed(() => this.written().pageId() === null);
+  readonly isCharacter = computed(() => this.form().kind === 'CHARACTER' && this.form().sheetId !== undefined);
+  readonly lacksTitle = computed(() => this.written().problem()?.kind === 'noTitle' && !this.form().title.trim());
+  readonly linkablePages = computed(() => this.index().pages.filter(({ id }) => id !== this.written().pageId()));
+  readonly pageAudience = computed<JournalAudience | null>(() => {
+    const id = this.written().pageId();
+    if (id === null) return GM_ONLY;
+    return (this.stored() ?? this.index().pages.find(page => page.id === id))?.audience ?? null;
+  });
+
+  readonly problemText = computed(() => {
+    const problem = this.written().problem();
+    switch (problem?.kind) {
+      case 'failed': return `Couldn’t save this page${problem.because ? `: ${problem.because}` : ''}. Your text is still here.`;
+      case 'changed': return 'This page was changed on another device.';
+      case 'deleted': return 'This page was deleted on another device. Your text is still here.';
+      default: return null;
+    }
+  });
+
+  constructor() {
+    // Reading a page doesn't need the phone's keyboard, naming a new one does.
+    afterNextRender(() => (this.isNew() && !this.form().title ? this.title() : this.heading()).nativeElement.focus({ preventScroll: true }));
+    effect(() => {
+      if (this.written().problem()?.kind === 'noTitle') this.title().nativeElement.focus();
+    });
+  }
+
+  /** As the server has it, or as it would start: like the page while that is hidden, and hidden otherwise. */
+  audienceOf(part: PartForm): JournalAudience | null {
+    if (part.audience) return part.audience;
+    if (part.id) return this.stored()?.parts.find(({ id }) => id === part.id)?.audience ?? null;
+    return this.pageAudience()?.kind === 'GM' ? LIKE_THE_PAGE : GM_ONLY;
+  }
+
+  hasPartBeside(at: number, by: -1 | 1): boolean {
+    const { parts } = this.form();
+    return (by < 0 ? parts.slice(0, at) : parts.slice(at + 1)).some(part => !part.isDeleted);
+  }
+
+  addPart(): void {
+    const key = this.written().addPart();
+    // Now, not after the next round: a phone only opens its keyboard for a focus made during the tap.
+    this.changes.detectChanges();
+    this.editorOf(key)?.focusText();
+  }
+
+  movePart(key: string, by: -1 | 1): void {
+    this.written().movePart(key, by);
+    this.focusAfterwards(key);
+  }
+
+  deletePart(key: string): void {
+    this.written().deletePart(key);
+    this.focusAfterwards(key);
+  }
+
+  restorePart(key: string): void {
+    this.written().restorePart(key);
+    this.focusAfterwards(key);
+  }
+
+  cancel(): void {
+    if (this.written().hasUnsaved()) this.isAsking.set(true);
+    else this.closed.emit();
+  }
+
+  discard(): void {
+    this.written().discard();
+    this.closed.emit();
+  }
+
+  private editorOf(key: string): PartEditor | undefined {
+    return this.partEditors().find(editor => editor.part().key === key);
+  }
+
+  private focusAfterwards(key: string): void {
+    afterNextRender(() => {
+      const editor = this.editorOf(key);
+      if (editor) editor.focusControl();
+      else this.heading().nativeElement.focus();
+    }, { injector: this.injector });
+  }
+}

@@ -20,7 +20,7 @@ export type ReadablePage = JournalPageRef
   & Partial<Pick<JournalPage, 'summary' | 'picture' | 'session' | 'character' | 'forYou' | 'mentionedIn'>>
   & { readonly parts?: readonly ReadablePart[] };
 
-/** One page to read. Content inside the tag stands at its end, above "Mentioned in". */
+/** One page to read. Content inside the tag stands at its end, above "Mentioned in"; `page-actions` under the title. */
 @Component({
   selector: 'app-journal-page-view',
   imports: [JournalText, NgTemplateOutlet, RouterLink],

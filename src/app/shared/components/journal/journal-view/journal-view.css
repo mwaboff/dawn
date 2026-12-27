@@ -33,6 +33,10 @@ header h1 { font-size: 1.0625rem; }
 .back svg { flex: none; }
 .back__label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
+.edit { grid-column: 3; justify-self: end; justify-content: center; padding: 0 8px; }
+.tools { display: flex; justify-content: flex-end; }
+.first { display: block; margin-top: 18px; }
+
 .notice { margin: 14px 18px 0; padding: 12px 14px; max-width: 638px; border: 1px solid var(--color-accent-a30); border-radius: 4px; background: color-mix(in srgb, var(--color-accent) 6%, var(--color-bg-dark)); }
 
 /* Over the end of the text, which can be scrolled clear of it. */
@@ -46,6 +50,7 @@ app-save-problem { --control-min-h: 44px; position: sticky; bottom: 12px; min-he
   .journal { --journal-title-size: 1.625rem; grid-template-columns: minmax(0, 1fr); }
   .text { max-width: 706px; margin-inline: auto; padding: 16px var(--journal-pad) 40px; }
   .is-list { padding-bottom: 24px; }
+  .tools { padding: 6px 6px 0; }
   .notice { margin: 12px var(--journal-pad) 4px; }
   app-save-problem { margin-inline: var(--journal-pad); }
 }

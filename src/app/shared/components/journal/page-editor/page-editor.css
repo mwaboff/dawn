@@ -1,0 +1,46 @@
+:host { --control-min-h: 44px; flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+
+header { flex: none; display: flex; align-items: center; gap: 8px; max-width: 674px; padding: 12px 18px 8px; }
+h1 { flex: 1; font-size: 1.0625rem; text-align: center; }
+h1:focus { outline: none; }
+.cancel:disabled { opacity: .5; cursor: default; }
+/* As wide while it says "Saving". */
+.save { min-width: 96px; }
+.save[aria-disabled='true'] { opacity: .6; cursor: default; }
+
+.scroll { flex: 1; min-height: 0; padding: 0 18px 56px; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--color-accent-a30) transparent; }
+.scroll > * { max-width: 638px; }
+.scroll > app-journal-textarea-bar { margin-bottom: 16px; }
+
+label { display: block; }
+label span { font-size: .9375rem; color: var(--color-parchment-a70); }
+label input {
+  display: block;
+  width: 100%;
+  height: 52px;
+  margin-top: 4px;
+  padding: 0 .8125rem;
+  border: 1px solid var(--color-accent-a30);
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--color-text-darker) 45%, var(--color-bg-dark));
+  font-family: var(--font-display);
+  font-size: 1.375rem;
+  font-weight: 700;
+  color: var(--color-parchment);
+}
+label input:focus { outline: none; border-color: var(--color-accent); }
+label input:read-only { border-color: transparent; background: none; padding-inline: 0; }
+.title-problem { margin-top: 6px; font-size: .9375rem; color: var(--color-error-text-on-dark); }
+
+.add { margin-top: 14px; }
+
+app-save-problem { --text-sm: 1rem; flex: none; max-width: 638px; margin: 0 18px 12px; padding-block: 8px; }
+app-save-problem .btn { padding-inline: 14px; font-size: .9375rem; }
+
+@container journal (max-width: 639px) {
+  header { max-width: none; min-height: 52px; padding: 4px 8px; background: var(--color-bg-darker); border-bottom: 1px solid var(--journal-line); }
+  .cancel { min-width: 96px; padding-left: 8px; }
+  .scroll { padding: 14px var(--journal-pad) 32px; }
+  .scroll > * { max-width: none; }
+  app-save-problem { max-width: none; margin: 10px var(--journal-pad) 0; }
+}
