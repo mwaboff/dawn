@@ -16,7 +16,7 @@ const SCREENS = { laptop: { width: 1280, height: 800 }, phone: { width: 390, hei
 
 /** Somebody at the table, with a browser of their own. */
 export class Person {
-  /** All that the server has told this browser: every answer, and every message of the live connection. */
+  /** All that the server has told this browser: every answer but pictures, and every message of the live connection. */
   readonly heard: string[] = [];
   /** Only the messages of the live connection. Without it the app asks every ten seconds, so what appears doesn't prove that it works. */
   readonly heardLive: string[] = [];
@@ -71,6 +71,7 @@ export class Person {
     this.page.on('response', async response => {
       if (!response.url().includes('/api/')) return;
       if (response.status() >= 400) this.faults.push(`${response.status()} ${response.request().method()} ${response.url()}`);
+      if (response.request().resourceType() === 'image') return;
       // The live connection is an answer that never ends. What it says comes one by one, below.
       if (response.url().includes('/api/live')) return;
       this.heard.push(await response.text().catch(() => ''));

@@ -1,6 +1,6 @@
 import { Page } from '@playwright/test';
 
-import { SECRET, expect, test } from './support/evening';
+import { GM_ONLY, SECRET, expect, test } from './support/evening';
 import { answerOf } from './support/answer';
 
 test('a map with pins: a hidden one, one for a single player, and the GM points at a spot', async ({ evening }) => {
@@ -30,6 +30,7 @@ test('a map with pins: a hidden one, one for a single player, and the GM points 
   }
 
   const [{ id }] = (await evening.gmIndex()).pages;
+  expect((await evening.gmPage(id)).pins).toMatchObject([{ label: `${SECRET} cave`, audience: GM_ONLY }]);
   await answerOf(gm.api.post(`${evening.api}/journal/gm/pages/${id}/pins`, { data: { x: 0.7, y: 0.7, label: 'The well' } }));
   await gm.tap('The well, GM only');
   await gm.tap('Who sees “The well”: GM only');
@@ -47,7 +48,7 @@ test('a map with pins: a hidden one, one for a single player, and the GM points 
     await expect.poll(() => player.heardLive.join()).toContain('"type":"ping"');
   }
   // The news of the well would have reached him before this.
-  expect(sam.heard.join()).not.toContain('The well');
+  expect(sam.heard.filter(answer => answer.includes('The well'))).toEqual([]);
 
   // Goes with all that hangs on it: the picture, the pins, who has one, and its place on the table.
   await answerOf(gm.api.delete(`${evening.api}/journal/gm/pages/${id}`));
