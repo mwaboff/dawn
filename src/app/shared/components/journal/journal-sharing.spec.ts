@@ -1149,7 +1149,7 @@ describe('Who sees what in the Journal', () => {
       await render({ audience: some(7) });
       await press('Edit');
       await ask('In the cellar');
-      const both = () => [hasButton('Everyone'), hasButton('Like the page')];
+      const both = () => ['Everyone Also players who join later', 'Like the page'].map(name => hasButton(name));
       expect(both()).toEqual([false, true]);
       await changeElsewhere(() => server.changeElsewhere('inn', { audience: ALL }));
       expect(both()).toEqual([false, true]);
