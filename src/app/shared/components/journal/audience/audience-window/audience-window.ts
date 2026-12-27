@@ -7,7 +7,7 @@ import { AudienceChoice, AudienceOption, AudienceOptionId } from '../audience-ch
 import { EVERYONE, GM_ONLY, compareReaders, playersIn, withToggled } from '../audience-changes';
 import { audienceWords, readersInSentence } from '../audience-words';
 import { closedLinkWarnings, hasClosedLinks } from '../closed-links';
-import { nameOnPage, textsOn } from '../describe-sharing';
+import { staysWith, textsOn } from '../describe-sharing';
 import { partReaders } from '../part-readers';
 
 /**
@@ -93,7 +93,7 @@ export class AudienceWindow implements OnInit, OnDestroy {
     const { pages, players } = this.index();
     if (this.isNotKnown()) return [];
     const warnings = closedLinkWarnings(textsOn(page, this.id()), pages, players, 'in it');
-    if (this.isPage()) return [...this.partsWithOwnReaders(), ...warnings];
+    if (this.isPage()) return [...staysWith(page, players), ...warnings];
     const waiting = compareReaders(this.readers(), this.audience(), players).gained;
     return [...(waiting.kind === 'SOME' ? [`${readersInSentence(waiting, players)} will see it once they have the page.`] : []), ...warnings];
   });
@@ -124,17 +124,5 @@ export class AudienceWindow implements OnInit, OnDestroy {
     const ticks = this.sharing().ticks(this.id());
     const [audience, readers] = ticks ? [ticks, ticks] : [this.audience(), this.readers()];
     this.sharing().tick(this.page(), this.id(), withToggled(audience, readers, players, userId));
-  }
-
-  /** "Stays GM only: “What it means”." */
-  private partsWithOwnReaders(): string[] {
-    const page = this.page();
-    const names = new Map<string, Set<string>>();
-    for (const { id, heading, audience } of page.parts) {
-      if (audience.kind === 'ALL') continue;
-      const words = readersInSentence(audience, this.index().players);
-      names.set(words, (names.get(words) ?? new Set()).add(heading ? nameOnPage(page, id) : 'a part without a heading'));
-    }
-    return [...names].map(([words, parts]) => `Stays ${words === 'GM only' ? words : `with ${words}`}: ${[...parts].join(', ')}.`);
   }
 }

@@ -18,6 +18,7 @@ import { JournalTextarea } from '../markdown/journal-textarea/journal-textarea';
 import { JournalTextareaBar } from '../markdown/journal-textarea/journal-textarea-bar';
 import { JournalSearch } from './journal-search';
 import { TYPING_PAUSE_MS } from './journal-search-state';
+import { GameTable } from '../table/game-table.service';
 
 const PHONE = 390;
 const LAPTOP = 1000;
@@ -55,6 +56,7 @@ describe('Journal search', () => {
 
   const journal = {
     getIndex: vi.fn(() => of(index)),
+    getTable: vi.fn(() => of({ lines: [] })),
     getGmIndex: vi.fn(() => of(index)),
     getPage: vi.fn((_: number, id: string) => of(journalPage(id, { title: id === 'inn' ? 'The inn' : 'Silas' }))),
     getGmPage: vi.fn((_: number, id: string) => of(journalPage(id))),
@@ -162,6 +164,7 @@ describe('Journal search', () => {
       providers: [
         provideRouter([]),
         { provide: JournalService, useValue: journal },
+        GameTable,
         { provide: JournalLive, useValue: { status, revision, connection, checkSoon } },
       ],
     });

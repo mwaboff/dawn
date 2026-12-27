@@ -371,6 +371,8 @@ export interface ShowOnTableRequest {
   pageId: string;
   /** Needed for a page that not everyone has yet. */
   share?: boolean;
+  /** With `share`, as for {@link UpdateJournalPageRequest}. */
+  readers?: string;
 }
 
 export interface JournalPinRequest {

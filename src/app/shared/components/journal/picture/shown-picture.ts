@@ -19,7 +19,9 @@ export type PictureRef = Pick<JournalPicture, 'id'> & Partial<Size>;
   imports: [PictureViewer],
   template: `
     @if (isMissing()) {
-      <p class="missing">This picture is missing. <button type="button" class="again" (click)="isMissing.set(false)">Try again</button></p>
+      <div class="missing">
+        <p><span class="words">This picture is missing.</span> <button type="button" class="again" (click)="isMissing.set(false)"><span class="sign" aria-hidden="true">↻</span><span class="words">Try again</span></button></p>
+      </div>
     } @else {
       <button type="button" class="open" aria-haspopup="dialog" (click)="isLarge.set(true)">
         <img #image [src]="url()" [alt]="label() || 'Picture'" loading="lazy" (load)="onLoaded(image)" (error)="isMissing.set(true)" />
@@ -37,6 +39,7 @@ export type PictureRef = Pick<JournalPicture, 'id'> & Partial<Size>;
       display: block;
       /* Not too small for a finger. */
       width: min(100%, max(44px, min(var(--max-width, 100%), var(--width, 100%), var(--max-height, 100vh) * var(--shape, 1.5))));
+      min-height: 44px;
       max-height: var(--max-height, none);
       aspect-ratio: var(--shape, 1.5);
       overflow: hidden; border: 1px solid var(--color-accent-a30); border-radius: 4px; background: var(--color-bg-darker);
@@ -45,7 +48,18 @@ export type PictureRef = Pick<JournalPicture, 'id'> & Partial<Size>;
     .open:focus-visible { outline-offset: -4px; }
     /* What it shows is read out, and not drawn while it loads. */
     img { display: block; width: 100%; height: 100%; object-fit: var(--picture-fit, contain); object-position: var(--picture-position, 50% 50%); color: transparent; }
-    .missing { display: grid; place-content: center; justify-items: center; height: 100%; padding: 4px; font-size: .9375rem; line-height: 1.4; text-align: center; color: var(--color-parchment-a80); }
+    .missing { container-type: size; height: 100%; }
+    .missing p { display: grid; place-content: center; justify-items: center; height: 100%; padding: 4px; font-size: .9375rem; line-height: 1.4; text-align: center; color: var(--color-parchment-a80); }
+    .sign { display: none; }
+    /* Where the words have no room below each other they stand in a line, and where that has none either they are only read out. */
+    @container (height < 74px) {
+      .missing p { grid-auto-flow: column; align-items: center; column-gap: 8px; padding: 0; }
+    }
+    @container (width < 100px) or ((width < 280px) and (height < 74px)) {
+      .missing p { padding: 0; }
+      .words { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+      .sign { display: inline; font-size: 1.25rem; }
+    }
     /* What lies under the button that closed the large view gets nothing of a double tap. */
     .shield { position: fixed; inset: 0; z-index: 1200; }
     .again { min-width: 44px; min-height: 44px; color: var(--color-accent-bright); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }

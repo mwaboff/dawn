@@ -1,0 +1,30 @@
+:host { display: block; min-width: 0; }
+
+.strip {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 10px 10px var(--journal-pad, 16px);
+  border-bottom: 1px solid var(--journal-line, var(--color-accent-a30));
+  background: color-mix(in srgb, var(--color-accent) 6%, transparent);
+}
+.is-leaving { visibility: hidden; }
+
+.open { flex: 1; display: flex; min-width: 0; min-height: 44px; border-radius: 4px; cursor: pointer; }
+.open:hover { background: color-mix(in srgb, var(--color-accent) 9%, transparent); }
+
+.stop { flex: none; min-width: 71px; min-height: 44px; padding: 0 12px; font-size: .9375rem; }
+.stop[aria-disabled] { opacity: .5; cursor: default; transition: opacity 0s .4s; }
+
+/* Beside the tabs, whose line it goes on with. It gives way before "Stop" is cut: first the picture, then the words. */
+:host:has(.strip.is-line) { container: strip / inline-size; }
+.strip.is-line { justify-content: flex-end; gap: 10px; height: 100%; padding: 0 0 0 8px; border: none; background: none; }
+.is-line .open { --picture-width: 52px; --picture-height: 34px; flex: 0 1 auto; align-self: stretch; min-height: 0; padding-inline: 4px; }
+.is-line .stop { min-width: 60px; min-height: 36px; font-size: .8125rem; }
+@media (pointer: coarse) { .is-line .stop { min-height: 42px; } }
+/* As nothing can be pressed there, a tap that was meant for "Stop" does nothing. */
+.stopped { overflow: hidden; font-size: .9375rem; color: var(--color-parchment-a85); text-overflow: ellipsis; white-space: nowrap; }
+@container strip (max-width: 299px) {
+  .is-line .open { --picture-width: 0; --picture-height: 0; }
+  .stopped__first { display: none; }
+}

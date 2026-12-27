@@ -16,6 +16,7 @@ import { drawn, stubDrawing } from '../../testing/picture-drawing';
 import { JournalConnection, JournalLive } from './journal-live.service';
 import { JOURNAL_START, JournalWay } from './journal-place';
 import { JournalCovers, JournalView } from './journal-view/journal-view';
+import { GameTable } from './table/game-table.service';
 
 const PHONE = 390;
 const LAPTOP = 1000;
@@ -110,6 +111,7 @@ describe('Writing in the Journal', () => {
         provideRouter([]),
         { provide: AuthService, useValue: { user } },
         { provide: JournalService, useValue: server },
+        GameTable,
         { provide: JournalLive, useValue: { status, revision: computed(() => status()?.revision ?? null), connection } },
       ],
     });
@@ -681,6 +683,23 @@ describe('Writing in the Journal', () => {
       expect(server.pages.get('silas')!.picture).toBeUndefined();
       expect(isWriting()).toBe(true);
       expect(server.updatePage).toHaveBeenCalledOnce();
+    });
+
+    it('can be left out if it has gone, but not with Enter held down', async () => {
+      stubDrawing();
+      await render(PHONE, 'silas');
+      await press('Edit');
+      await press('Add a picture');
+      await choose();
+      server.pictures = [];
+      await press('Save');
+      const held = new KeyboardEvent('keydown', { key: 'Enter', repeat: true, bubbles: true, cancelable: true });
+      button('Save without it')!.dispatchEvent(held);
+      expect(held.defaultPrevented).toBe(true);
+
+      await press('Save without it');
+      expect(isWriting()).toBe(false);
+      expect(server.updatePage.mock.lastCall![2].pictureId).toBeNull();
     });
 
     it('goes into the text where the caret was', async () => {
