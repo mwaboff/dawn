@@ -290,6 +290,7 @@ describe('JournalText', () => {
 
     it.each([
       ['marks that never close', fill('*a&')],
+      ['strikethrough marks that never close', fill('~a&')],
       ['many levels of a list with a long last item', `${'- '.repeat(300)}a\n${fill('b\n')}`.slice(0, LONGEST)],
       ['a wide table with many short rows', `${'|a'.repeat(3000)}|\n${'|-'.repeat(3000)}|\n${fill('x\n')}`.slice(0, LONGEST)],
     ])('is drawn quickly: %s', (_, text) => drawQuickly(text));

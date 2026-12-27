@@ -7,7 +7,7 @@ import { Lexer, Token, Tokenizer, Tokens } from 'marked';
 
 /** Text nested deeper than this is shown as typed. */
 export const MAX_DEPTH = 20;
-/** `*` and `_` in one paragraph, heading or cell: marked's time grows with them times the length. */
+/** `*`, `_` and `~` in one paragraph, heading or cell: marked's time grows with them times the length. */
 const MAX_MARKS = 500;
 /** Cells of all tables in a text: marked fills every row up to the width of the table. */
 const MAX_CELLS = 5000;
@@ -36,7 +36,7 @@ class LimitedLexer extends Lexer {
   }
 
   override inlineTokens(source: string, tokens: Token[] = []): Token[] {
-    if ((source.match(/[*_]/g)?.length ?? 0) <= MAX_MARKS) {
+    if ((source.match(/[*_~]/g)?.length ?? 0) <= MAX_MARKS) {
       return super.inlineTokens(source, tokens);
     }
     source.split('\n').forEach((line, index) => {
