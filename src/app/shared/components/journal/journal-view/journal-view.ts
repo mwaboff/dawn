@@ -76,7 +76,7 @@ export interface JournalNotes {
  * The host provides a {@link JournalLive}, which it starts, and a {@link GameTable}. The view has a {@link JournalStore} and a search of its
  * own, so a second one can show the same Journal as somebody else sees it.
  *
- * Words that this folder uses for one thing each:
+ * Words that have a meaning of their own here. In `map/` a spot is a point on the map, a place is where a pin goes, and a sign is a pin's icon.
  * - The audience of a page, or of a thing on it, is whom the GM chose. Its readers are who really sees it: a part needs its page too.
  *   Only in what the server sends `readers` is something else, a mark that goes back with a change so that the server can compare.
  *   A sign is what a GM reads about it on the screen.
@@ -236,7 +236,7 @@ export class JournalView {
   /** Nothing is in the Journal of this GM yet, and where to begin stands in its middle. */
   readonly isBeginning = computed(() => this.isGm() && this.isEmpty() && this.isListOpen());
   readonly tableLayout = new TableLayout({
-    campaignId: this.campaignId, source: this.source, place: this.place, width: this.width, mayWrite: this.mayWrite,
+    campaignId: this.campaignId, source: this.source, width: this.width, mayWrite: this.mayWrite,
     isListOpen: this.isListOpen, isTableOpen: this.isTableOpen, isTonightOpen: this.isTonightOpen, main: this.main,
   });
   /** A player's own screen on a phone has the field behind a button in its header. */

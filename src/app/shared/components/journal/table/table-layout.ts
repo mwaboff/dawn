@@ -1,7 +1,6 @@
 import { ElementRef, Signal, computed, effect, inject, untracked } from '@angular/core';
 
 import { ScreenLayout } from '../../../services/screen-layout.service';
-import { JournalPlace } from '../journal-place';
 import { JournalSource, JournalStore } from '../journal-store.service';
 import { GameTable } from './game-table.service';
 import { KnownTable } from './known-table';
@@ -14,7 +13,6 @@ const ROOM_FOR_TABLE = 860;
 export interface ViewForTable {
   readonly campaignId: Signal<number>;
   readonly source: Signal<JournalSource>;
-  readonly place: JournalPlace;
   readonly width: Signal<number>;
   readonly mayWrite: Signal<boolean>;
   readonly isListOpen: Signal<boolean>;
@@ -26,7 +24,7 @@ export interface ViewForTable {
   readonly main: Signal<ElementRef<HTMLElement> | undefined>;
 }
 
-/** Where the Journal shows what is on the table: for a player beside it, at its foot or on its own, for a GM on a phone above the list. Make it in a field of the view. */
+/** Where the Journal shows what is on the table: for a player beside it, at its foot or on its own, for a GM on a phone above the list and above tonight's session. Make it in a field of the view. */
 export class TableLayout {
   private readonly table = inject(GameTable);
   private readonly store = inject(JournalStore);
@@ -60,7 +58,7 @@ export class TableLayout {
 
   constructor(private readonly view: ViewForTable) {
     this.contents = new TableContents(view.campaignId, view.source, computed(() => (
-      view.source().role === 'player' && (this.hasRoom() || view.place.at().kind === 'table'))));
+      view.source().role === 'player' && (this.hasRoom() || view.isTableOpen()))));
     this.known = new KnownTable(view.campaignId);
     effect(() => {
       const shown = this.table.shown();
