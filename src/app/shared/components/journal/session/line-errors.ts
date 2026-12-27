@@ -1,6 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 
-import { fieldErrorsOf } from '../journal-errors';
+import { fieldErrorsOf } from '../../../utils/http-error.utils';
 import { isReadersChanged } from '../readers-changed';
 
 /** Why a line is not saved, to go on "Not saved: ..." */

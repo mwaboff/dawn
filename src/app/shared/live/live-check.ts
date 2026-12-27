@@ -1,8 +1,8 @@
-import { HttpErrorResponse } from '@angular/common/http';
 import { DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Observable, Subscription, fromEvent, timeout } from 'rxjs';
 
+import { statusOf } from '../utils/http-error.utils';
 import { onPageReturn } from '../utils/page-return.utils';
 import { ANSWER_TIMEOUT_MS } from '../utils/save-queue';
 import { LiveConnection, LiveTopic } from './live-connection.service';
@@ -112,7 +112,7 @@ export class LiveCheck<T> {
     this.changedMeanwhile = null;
     this.request = this.load().pipe(timeout(ANSWER_TIMEOUT_MS)).subscribe({
       next: answer => this.onAnswer(answer),
-      error: (error: unknown) => this.onFailed(error instanceof HttpErrorResponse ? error.status : 0),
+      error: (error: unknown) => this.onFailed(statusOf(error)),
     });
   }
 

@@ -1,12 +1,11 @@
-import { HttpErrorResponse } from '@angular/common/http';
 import { WritableSignal, computed, signal } from '@angular/core';
 import { Observable, defer, forkJoin, map, of, switchMap } from 'rxjs';
 
 import { GmJournalPage, GmJournalSavedPage, JournalAudience } from '../../../models/journal-api.model';
 import { JournalService } from '../../../services/journal.service';
+import { fieldErrorsOf, isGone, isRefusedForGood, statusOf } from '../../../utils/http-error.utils';
 import { SaveQueue } from '../../../utils/save-queue';
 import { JournalDraft, JournalDrafts } from '../journal-drafts.service';
-import { fieldErrorsOf, isGone, isRefusedForGood } from '../journal-errors';
 import { toOrdinaryPage } from '../frame-builder/frame-answers';
 import type { SavedAudiences } from '../journal-sharing';
 import { READERS_OF_HIDDEN_PAGE, isReadersChanged } from '../readers-changed';
@@ -400,7 +399,7 @@ export class WrittenPage {
   }
 
   private onFailed(error: unknown): void {
-    const status = error instanceof HttpErrorResponse ? error.status : 0;
+    const status = statusOf(error);
     // Refused, so the server has not taken it. Without a login it wasn't even asked.
     if (isRefusedForGood(error)) this.unanswered.set(null);
     this.keep();
@@ -472,10 +471,10 @@ function joinAudiences(first: SavedAudiences, then: SavedAudiences): SavedAudien
 
 /** In words that follow "Couldn’t save this page: ". */
 function reasonOf(error: unknown): string | null {
-  if (!(error instanceof HttpErrorResponse)) return null;
-  if (error.status === 401) return 'you are signed out';
-  if (error.status === 404) return 'this Journal isn’t open to you any more';
-  if (error.status !== 400) return null;
+  const status = statusOf(error);
+  if (status === 401) return 'you are signed out';
+  if (status === 404) return 'this Journal isn’t open to you any more';
+  if (status !== 400) return null;
   const fields = fieldErrorsOf(error);
   return fields ? Object.entries(fields).map(([field, message]) => message + partNamed(field)).join('. ') : 'the campaign has ended';
 }

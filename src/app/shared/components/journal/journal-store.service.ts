@@ -4,10 +4,10 @@ import { Observable, Subscription, timeout } from 'rxjs';
 
 import { GmJournalLine, GmJournalPage, GmJournalPin, JournalAudienceChange } from '../../models/journal-api.model';
 import { JournalService } from '../../services/journal.service';
+import { isGone } from '../../utils/http-error.utils';
 import { ANSWER_TIMEOUT_MS } from '../../utils/save-queue';
 import { audienceIn, withChange } from './audience/describe-sharing';
 import { AnyJournalIndex, AnyJournalPage, AnyJournalSearchHit, findPage, newsOf } from './journal-contents';
-import { isGone } from './journal-errors';
 import { JournalLive } from './journal-live.service';
 
 /** Whose Journal it is. A GM uses `as` to see exactly what that player is sent. */

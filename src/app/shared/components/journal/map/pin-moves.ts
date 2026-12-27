@@ -1,9 +1,9 @@
-import { HttpErrorResponse } from '@angular/common/http';
 import { Signal, computed, effect, inject, linkedSignal, signal, untracked } from '@angular/core';
 import { defer } from 'rxjs';
 
 import { GmJournalPage, GmJournalPin, JournalPoint } from '../../../models/journal-api.model';
 import { JournalService } from '../../../services/journal.service';
+import { isGone, isRefused } from '../../../utils/http-error.utils';
 import { JournalLive } from '../journal-live.service';
 import { JournalPlace } from '../journal-place';
 import { JournalSharing } from '../journal-sharing';
@@ -130,13 +130,12 @@ export class PinMoves {
       },
       error: (error: unknown) => {
         if (!isLast()) return;
-        const status = statusOf(error);
-        if (status === 404) {
+        if (isGone(error)) {
           this.forget(pin.id);
           this.store.reload();
           return;
         }
-        this.setMove(pin.id, { ...sent, problem: isReadersChanged(error) ? 'readers' : status >= 400 && status < 500 ? 'refused' : 'noAnswer' });
+        this.setMove(pin.id, { ...sent, problem: isReadersChanged(error) ? 'readers' : isRefused(error) ? 'refused' : 'noAnswer' });
         if (isReadersChanged(error)) this.sharing.lookAgain(mapId);
         else this.live.checkSoon();
       },
@@ -155,9 +154,4 @@ export class PinMoves {
 
 function nameOf(pin: GmJournalPin): string {
   return pin.label ? quoted(pin.label) : 'the pin';
-}
-
-/** 0 without an answer. */
-export function statusOf(error: unknown): number {
-  return error instanceof HttpErrorResponse ? error.status : 0;
 }

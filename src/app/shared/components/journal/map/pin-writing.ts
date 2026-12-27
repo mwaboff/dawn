@@ -1,4 +1,3 @@
-import { HttpErrorResponse } from '@angular/common/http';
 import { Signal, computed, effect, inject, linkedSignal, untracked } from '@angular/core';
 import { Observable, defer, switchMap } from 'rxjs';
 
@@ -6,6 +5,7 @@ import { GmJournalIndex, GmJournalPage, GmJournalPin, JournalPoint } from '../..
 import { JournalService } from '../../../services/journal.service';
 import { EscapeStack } from '../../../services/escape-stack.service';
 import { ChangeKeeper, UnsavedChanges } from '../../../services/unsaved-changes.service';
+import { fieldErrorsOf, isGone, isRefused } from '../../../utils/http-error.utils';
 import { JournalLive } from '../journal-live.service';
 import { JournalPlace } from '../journal-place';
 import { JournalSharing } from '../journal-sharing';
@@ -13,7 +13,7 @@ import { JournalStore } from '../journal-store.service';
 import { quoted } from '../quoted';
 import { READERS_OF_HIDDEN_PAGE, isReadersChanged } from '../readers-changed';
 import { ReadablePin } from './map-pin';
-import { PinMoves, statusOf } from './pin-moves';
+import { PinMoves } from './pin-moves';
 import { WrittenPin, insideEdge } from './written-pin';
 
 /**
@@ -159,7 +159,7 @@ export class PinWriting implements ChangeKeeper {
     this.sharing.saves.add(this.journal.deletePin(this.campaignId(), id)).subscribe({
       complete: isDone,
       error: (error: unknown) => {
-        if (statusOf(error) === 404) {
+        if (isGone(error)) {
           isDone();
           return;
         }
@@ -204,8 +204,7 @@ export class PinWriting implements ChangeKeeper {
 
   private onFailed(written: WrittenPin, error: unknown): void {
     written.isSaving.set(false);
-    const status = statusOf(error);
-    const fields = fieldErrorsOf(error);
+    const fields = fieldErrorsOf(error) ?? {};
     if (isReadersChanged(error)) {
       written.mustLook.set(true);
       written.problem.set('Not saved: who can see this pin has changed.');
@@ -216,15 +215,11 @@ export class PinWriting implements ChangeKeeper {
       written.problem.set(`${quoted(written.link()!.title)} was deleted, so the pin can’t lead there.`);
       written.link.set(null);
       this.store.reload();
-    } else if (status === 404) {
+    } else if (isGone(error)) {
       this.store.reload();
     } else {
-      written.mayBeStored ||= status === 0 || status >= 500;
+      written.mayBeStored ||= !isRefused(error);
       written.problem.set('Couldn’t save this pin. Nothing you wrote is lost.');
     }
   }
-}
-
-function fieldErrorsOf(error: unknown): Record<string, string | undefined> {
-  return (error instanceof HttpErrorResponse && (error.error as { fieldErrors?: Record<string, string> } | null)?.fieldErrors) || {};
 }

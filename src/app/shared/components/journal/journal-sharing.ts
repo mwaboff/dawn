@@ -1,13 +1,12 @@
-import { HttpErrorResponse } from '@angular/common/http';
 import { Signal, computed, effect, inject, linkedSignal, signal, untracked } from '@angular/core';
 import { Observable, concat, defer, finalize, tap } from 'rxjs';
 
 import { GmJournalIndex, GmJournalPage, JournalAudience, JournalAudienceChange, JournalAudienceState, JournalAudienceTarget, JournalTableNote } from '../../models/journal-api.model';
 import { JournalService } from '../../services/journal.service';
+import { isGone, isRefused, statusOf } from '../../utils/http-error.utils';
 import { GM_ONLY, compareReaders, isFor, isSameAudience, onlyFor } from './audience/audience-changes';
 import { SharingContext, describeSharing, nameOnPage, readersOf, statesOn, thingsOn, withAudiences, withChange } from './audience/describe-sharing';
 import { Unsure } from './audience/part-readers';
-import { isGone, isRefused } from './journal-errors';
 import { JournalLive } from './journal-live.service';
 import { JournalPlace } from './journal-place';
 import { JournalStore } from './journal-store.service';
@@ -269,7 +268,7 @@ export class JournalSharing {
     this.inTurn(change, [...changes].reverse().map(done => this.journal.undoAudience(this.campaignId(), done)), {
       done: undone => this.onChanged({ page, ids, changes: undone }, change.moment, { isUndo: true }),
       failed: (error, undone) => {
-        if (error instanceof HttpErrorResponse && error.status === 409) {
+        if (statusOf(error) === 409) {
           undone.forEach(done => this.showAudiences(done));
           this.store.reload();
           const what = undone.length > 0 ? 'Only a part of this was undone' : 'Not undone';

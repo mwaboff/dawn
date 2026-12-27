@@ -3,9 +3,9 @@ import { EMPTY, Observable, defer, of, switchMap, tap } from 'rxjs';
 
 import { EditJournalLineRequest, GmJournalAddedLine, GmJournalLine, JournalAudienceChange } from '../../../models/journal-api.model';
 import { JournalService } from '../../../services/journal.service';
+import { isGone, isRefusedForGood } from '../../../utils/http-error.utils';
 import { SaveQueue } from '../../../utils/save-queue';
 import { EVERYONE } from '../audience/audience-changes';
-import { isGone, isRefusedForGood } from '../journal-errors';
 import { asStored } from '../page-editor/page-form';
 import { isReadersChanged } from '../readers-changed';
 import { WaitingLine } from './line-drafts.service';
