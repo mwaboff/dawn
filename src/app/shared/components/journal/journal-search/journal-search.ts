@@ -36,6 +36,8 @@ export class JournalSearch {
   readonly isBehindButton = input(false);
   /** The page that is open beside the hits. */
   readonly openPageId = input<string | null>(null);
+  /** Offers to make a page of what was searched for. */
+  readonly canCreate = input(false);
   readonly go = output<JournalSpot>();
   /** The GM wants a page with the title they searched for. */
   readonly newPage = output<string>();
@@ -52,10 +54,6 @@ export class JournalSearch {
   readonly players = computed(() => {
     const index = this.index();
     return 'players' in index ? index.players : [];
-  });
-  readonly canCreate = computed(() => {
-    const index = this.index();
-    return 'isEnded' in index && !index.isEnded;
   });
 
   readonly rows = computed(() => (this.search.hits() ?? []).map(hit => ({

@@ -3,7 +3,7 @@ import { NEVER, Observable, defer, of, switchMap, throwError, timer } from 'rxjs
 import { vi } from 'vitest';
 
 import {
-  CreateJournalPageRequest, GmJournalIndex, GmJournalPage, GmJournalPart, JournalNpc, JournalPlayer, UpdateJournalPageRequest,
+  CreateJournalPageRequest, GmJournalIndex, GmJournalPage, GmJournalPart, GmJournalSearchHit, JournalNpc, JournalPlayer, UpdateJournalPageRequest,
 } from '../models/journal-api.model';
 
 /**
@@ -31,6 +31,12 @@ export class FakeJournalServer {
   })));
 
   readonly getGmPage = vi.fn((_: number, id: string) => defer(() => this.read(id)));
+
+  readonly searchAsGm = vi.fn((_: number, words: string): Observable<GmJournalSearchHit[]> => defer(() => of(
+    [...this.pages.values()]
+      .filter(({ title }) => title.toLowerCase().includes(words.toLowerCase()))
+      .map(({ id, kind, title, audience }) => ({ pageId: id, kind, title, audience, snippet: '' })),
+  )));
 
   readonly createPage = vi.fn((_: number, request: CreateJournalPageRequest) => this.save(() => {
     const id = `page${++this.ids}`;

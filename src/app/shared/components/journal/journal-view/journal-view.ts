@@ -18,7 +18,7 @@ import { JournalSearch } from '../journal-search/journal-search';
 import { JournalSearchState } from '../journal-search/journal-search-state';
 import { JournalSource, JournalStore } from '../journal-store.service';
 import { JournalWriting } from '../journal-writing';
-import { NewPage } from '../new-page/new-page';
+import { NewPage, PageStart } from '../new-page/new-page';
 import { PageEditor } from '../page-editor/page-editor';
 import { PageView, ReadablePage } from '../page-view/page-view';
 import { SectionView } from '../section-view/section-view';
@@ -74,6 +74,7 @@ export class JournalView {
   readonly covers = output<JournalCovers>();
 
   private readonly main = viewChild<ElementRef<HTMLElement>>('main');
+  private readonly newButton = viewChild(NewPage);
   private readonly finder = viewChild(JournalSearch);
   private readonly width = hostWidth();
   readonly isWide = computed(() => this.width() >= ROOM_FOR_LIST);
@@ -186,6 +187,17 @@ export class JournalView {
       const isThere = this.store.index() !== null && (this.open().kind !== 'page' || this.page()?.parts !== undefined);
       if (main) untracked(() => this.arrive(main, at, isThere));
     });
+  }
+
+  /** With the window of the "+" beside the search. */
+  askForKind(title: string): void {
+    this.newButton()?.open(title);
+  }
+
+  /** What was searched for has become a title, so the search is done with. */
+  writeNew({ kind, title }: PageStart): void {
+    this.search.close();
+    this.writing.writeNew(kind, title);
   }
 
   toggleSearch(): void {

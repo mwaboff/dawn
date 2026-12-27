@@ -49,9 +49,9 @@ export class JournalWriting implements ChangeKeeper {
     inject(UnsavedChanges).watch(this);
   }
 
-  writeNew(kind: JournalPageKind): void {
+  writeNew(kind: JournalPageKind, title = ''): void {
     this.markScroll();
-    this.page.set(WrittenPage.ofNew(this.tools(), newForm(kind)));
+    this.page.set(WrittenPage.ofNew(this.tools(), { ...newForm(kind), title }));
   }
 
   /**

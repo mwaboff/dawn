@@ -33,7 +33,6 @@
       }
       <app-journal-unsaved-drafts [drafts]="writing.unsaved()" (goOn)="writing.goOn($event)" (discard)="writing.discard($event)" />
       @if (index) {
-        <ng-container [ngTemplateOutlet]="tools" />
         <ng-container [ngTemplateOutlet]="lists" />
       }
     </nav>
@@ -83,14 +82,13 @@
               <div class="text">
                 <p>The Journal is empty. What you add is for you alone until you share it.</p>
                 @if (mayWrite()) {
-                  <app-journal-new-page class="first" hasWords (chosen)="writing.writeNew($event)" />
+                  <app-journal-new-page class="first" hasWords (chosen)="writeNew($event)" />
                 }
               </div>
             } @else if (!isGm() && isWide()) {
               <app-journal-start-view class="text" [campaignId]="campaignId()" [index]="index" [isBesideList]="true" (go)="place.go($event)" />
             }
             @if (!isWide()) {
-              <ng-container [ngTemplateOutlet]="tools" />
               <ng-container [ngTemplateOutlet]="lists" />
             }
           }
@@ -112,12 +110,6 @@
   }
 </div>
 
-<ng-template #tools>
-  @if (mayWrite() && !isEmpty()) {
-    <app-journal-new-page class="tools" (chosen)="writing.writeNew($event)" />
-  }
-</ng-template>
-
 <!-- The search and what it stands above: beside the open page, or on a phone the screen itself. -->
 <ng-template #lists>
   @if (index) {
@@ -127,8 +119,13 @@
       [index]="index"
       [isBehindButton]="hasSearchButton()"
       [openPageId]="opened.kind === 'page' ? opened.pageId : null"
+      [canCreate]="mayWrite()"
       (go)="place.go($event)"
+      (newPage)="askForKind($event)"
     >
+      @if (mayWrite() && !isEmpty()) {
+        <app-journal-new-page tools (chosen)="writeNew($event)" />
+      }
       @if (isAlone && !isGm() && !search.isOpen()) {
         <app-journal-start-view [campaignId]="campaignId()" [index]="index" (go)="place.go($event)" />
       }
