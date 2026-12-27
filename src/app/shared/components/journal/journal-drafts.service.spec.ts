@@ -1,4 +1,4 @@
-import { signal } from '@angular/core';
+import { computed, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -66,5 +66,23 @@ describe('JournalDrafts', () => {
     drafts.write(key, draft('Silas'));
     expect(drafts.unkeptTitles()).toEqual([]);
     expect(asksBeforeClosing()).toBe(false);
+  });
+
+  it('keeps the draft of somebody unknown for as long as the app is open', () => {
+    user.set(null);
+
+    expect(drafts.write(drafts.newKey(7), draft('Silas'))).toBe(false);
+    expect(titles()).toEqual(['Silas']);
+    expect(localStorage).toHaveLength(0);
+  });
+
+  it('hears of what another tab has written', () => {
+    const key = drafts.newKey(7);
+    const count = computed(() => titles().length);
+    expect(count()).toBe(0);
+    localStorage.setItem(key, JSON.stringify(draft('Silas')));
+    window.dispatchEvent(new StorageEvent('storage', { key }));
+
+    expect(count()).toBe(1);
   });
 });

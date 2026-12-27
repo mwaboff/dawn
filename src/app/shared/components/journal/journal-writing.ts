@@ -28,16 +28,22 @@ export class JournalWriting implements ChangeKeeper {
 
   /** The page in the editor, or null while the GM reads. */
   readonly page = linkedSignal<JournalStep, WrittenPage | null>({ source: () => this.place.at(), computation: () => null });
-  /** Written before and not saved: on a page what belongs to it, on the start everything. */
+  /**
+   * Written and not saved, without what is in the editor. Beside the list everything, because a click there
+   * leaves the editor. On a phone everything on the start, and on a page what belongs to it.
+   */
   readonly unsaved = computed<readonly StoredDraft[]>(() => {
     const at = this.place.at();
-    if (!this.mayWrite() || (at.kind !== 'page' && at.kind !== 'start')) return [];
-    return this.drafts.of(this.campaignId()).filter(draft => at.kind === 'start' || draft.pageId === at.pageId);
+    if (!this.mayWrite()) return [];
+    return this.drafts.of(this.campaignId())
+      .filter(({ key }) => key !== this.page()?.draftKey)
+      .filter(({ pageId }) => this.isWide() || at.kind === 'start' || (at.kind === 'page' && at.pageId === pageId));
   });
 
   constructor(
     private readonly campaignId: Signal<number>,
     private readonly mayWrite: Signal<boolean>,
+    private readonly isWide: Signal<boolean>,
     private readonly place: JournalPlace,
   ) {
     inject(UnsavedChanges).watch(this);
@@ -48,9 +54,12 @@ export class JournalWriting implements ChangeKeeper {
     this.page.set(WrittenPage.ofNew(this.tools(), newForm(kind)));
   }
 
-  /** Goes on with what was written on the page before, if it was not saved. */
+  /**
+   * Goes on with what was written on the page before, if it was not saved. A draft that began from an older
+   * version would bring that back, so it only opens when the GM asks for it with "Continue".
+   */
   edit(page: GmJournalPage): void {
-    const draft = this.drafts.of(this.campaignId()).filter(({ pageId }) => pageId === page.id).at(-1);
+    const draft = this.drafts.of(this.campaignId()).filter(({ pageId, version }) => pageId === page.id && version === page.version).at(-1);
     if (draft) {
       this.goOn(draft);
       return;
@@ -115,9 +124,8 @@ export class JournalWriting implements ChangeKeeper {
     this.store.showSaved(saved, isOpen);
     if (!isOpen) return;
     const at = this.place.at();
+    if (at.kind !== 'page' || at.pageId !== saved.id) this.place.goToNew(saved.id, sectionOfKind(saved.kind).id);
     // Typed while the save was on its way: the GM goes on writing.
-    if (written.isChanged()) return;
-    if (at.kind === 'page' && at.pageId === saved.id) this.close();
-    else this.place.goToNew(saved.id, sectionOfKind(saved.kind).id);
+    this.page.set(written.isChanged() ? written : null);
   }
 }

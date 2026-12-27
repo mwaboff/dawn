@@ -1,5 +1,5 @@
 @let page = written();
-<header>
+<header class="journal-settles">
   <button type="button" class="journal-link cancel" [disabled]="page.isSaving()" (click)="cancel()">Cancel</button>
   <h1 #heading tabindex="-1">{{ isNew() ? 'New' : 'Edit' }}</h1>
   <button type="button" class="btn btn--primary save" [attr.aria-disabled]="page.isSaving()" (click)="saved.emit()">
@@ -14,7 +14,7 @@
         <button type="button" class="btn btn--secondary" (click)="saved.emit()">Try again</button>
       }
       @case ('changed') {
-        <button type="button" class="btn btn--secondary" (click)="page.loadOther()">Load the other version</button>
+        <button type="button" class="btn btn--secondary" (click)="asking.set('loadOther')">Load the other version</button>
         <button type="button" class="btn btn--secondary" (click)="page.keepMine()">Keep mine</button>
       }
       @case ('deleted') {
@@ -63,7 +63,7 @@
   <app-journal-textarea-bar docked />
 }
 
-@if (isAsking()) {
+@if (asking()) {
   <app-confirm-dialog title="Discard your changes?" message="You can’t get them back." confirmLabel="Discard" cancelLabel="Keep writing" surface="sheet"
-    (confirmed)="discard()" (cancelled)="isAsking.set(false)" />
+    (confirmed)="discard()" (cancelled)="asking.set(null)" />
 }

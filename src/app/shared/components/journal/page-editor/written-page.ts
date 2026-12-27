@@ -56,7 +56,7 @@ export class WrittenPage {
   readonly form = computed(() => this.current());
   readonly isChanged = computed(() => !isSameForm(this.current(), this.start()));
 
-  private readonly draftKey: string;
+  readonly draftKey: string;
   private version: number;
   private unanswered: PageForm | null;
   private wasKept = false;
@@ -149,8 +149,12 @@ export class WrittenPage {
     });
   }
 
+  /** Gives up what was written here for the version from somewhere else. */
   loadOther(): void {
-    this.load(this.tools.onOther);
+    this.load(theirs => {
+      this.discard();
+      this.tools.onOther(theirs);
+    });
   }
 
   /** Saves the GM's own changes over the version from somewhere else. */
@@ -281,5 +285,11 @@ function reasonOf(error: unknown): string | null {
   if (error.status === 404) return 'this Journal isn’t open to you any more';
   if (error.status !== 400) return null;
   const fields = (error.error as { fieldErrors?: Record<string, string> } | null)?.fieldErrors;
-  return fields ? Object.values(fields).join('. ') : 'the campaign has ended';
+  return fields ? Object.entries(fields).map(([field, message]) => message + partNamed(field)).join('. ') : 'the campaign has ended';
+}
+
+/** For "parts[2].text" " (part 3)". */
+function partNamed(field: string): string {
+  const position = /^parts\[(\d+)\]/.exec(field)?.[1];
+  return position === undefined ? '' : ` (part ${Number(position) + 1})`;
 }

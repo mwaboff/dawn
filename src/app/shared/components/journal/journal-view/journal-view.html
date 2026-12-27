@@ -3,7 +3,7 @@
 @let written = writing.page();
 
 @if (!isWide() && !written && place.backLabel(); as back) {
-  <header>
+  <header class="journal-settles">
     <button type="button" class="back" (click)="place.back()">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 5.5L8 12l6.5 6.5" /></svg>
       <span class="sr-only">Back to </span><span class="back__label">{{ back }}</span>
@@ -23,6 +23,7 @@
       @if (outside(); as outside) {
         <button type="button" class="journal-link" (click)="left.emit()"><span aria-hidden="true">‹&nbsp;</span>{{ outside }}</button>
       }
+      <app-journal-unsaved-drafts [drafts]="writing.unsaved()" (goOn)="writing.goOn($event)" (discard)="writing.discard($event)" />
       @if (index) {
         <ng-container [ngTemplateOutlet]="tools" />
         <app-journal-list [index]="index" [beside]="opened" [hasNotes]="!!notes()" (go)="place.go($event)" (openSheet)="openSheet($event)" />
@@ -40,10 +41,12 @@
   } @else {
     <div #main class="main" tabindex="-1" [class.is-list]="!isWide() && opened.kind === 'start'">
       @if (notice(); as notice) {
-        <p class="notice" role="status">{{ notice }}</p>
+        <p class="journal-notice" role="status">{{ notice }}</p>
       }
-      <app-journal-unsaved-drafts [drafts]="writing.unsaved()" [pageId]="opened.kind === 'page' ? opened.pageId : null"
-        (goOn)="writing.goOn($event)" (discard)="writing.discard($event)" />
+      @if (!isWide()) {
+        <app-journal-unsaved-drafts [drafts]="writing.unsaved()" [pageId]="opened.kind === 'page' ? opened.pageId : null"
+          (goOn)="writing.goOn($event)" (discard)="writing.discard($event)" />
+      }
 
       @if (store.isClosed()) {
         <p class="text">This Journal isn’t open to you any more.</p>

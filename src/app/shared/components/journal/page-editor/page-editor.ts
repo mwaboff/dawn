@@ -40,7 +40,8 @@ export class PageEditor {
   private readonly heading = viewChild.required<ElementRef<HTMLElement>>('heading');
   private readonly title = viewChild.required<ElementRef<HTMLInputElement>>('title');
   private readonly partEditors = viewChildren(PartEditor);
-  readonly isAsking = signal(false);
+  /** What would discard the changes, while the GM is asked about it. */
+  readonly asking = signal<'close' | 'loadOther' | null>(null);
 
   readonly form = computed(() => this.written().form());
   readonly isNew = computed(() => this.written().pageId() === null);
@@ -106,11 +107,17 @@ export class PageEditor {
   }
 
   cancel(): void {
-    if (this.written().hasUnsaved()) this.isAsking.set(true);
+    if (this.written().hasUnsaved()) this.asking.set('close');
     else this.closed.emit();
   }
 
   discard(): void {
+    const reason = this.asking();
+    this.asking.set(null);
+    if (reason === 'loadOther') {
+      this.written().loadOther();
+      return;
+    }
     this.written().discard();
     this.closed.emit();
   }

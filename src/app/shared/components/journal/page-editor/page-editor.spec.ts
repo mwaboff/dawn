@@ -172,6 +172,21 @@ describe('PageEditor', () => {
     expect(TestBed.inject(JournalDrafts).of(7)).toEqual([]);
   });
 
+  it('asks before the GM\'s own gives way to the version from another device', async () => {
+    await edit(pageWith({ kind: 'GM' }, { kind: 'ALL' }));
+    await type('textarea', 'Mine');
+    server.changeElsewhere('silas', { title: 'Old Silas' });
+    await press('Save');
+    await press('Load the other version');
+    await press('Keep writing');
+    expect(tools.onOther).not.toHaveBeenCalled();
+
+    await press('Load the other version');
+    await press('Discard');
+    expect(tools.onOther).toHaveBeenCalledWith(server.pages.get('silas'));
+    expect(fixture.componentInstance.closed).not.toHaveBeenCalled();
+  });
+
   it('says that a save failed, and tries again', async () => {
     await edit(pageWith({ kind: 'GM' }, { kind: 'ALL' }));
     await type('textarea', 'Changed');

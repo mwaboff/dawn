@@ -89,7 +89,7 @@ export class JournalView {
     leave: () => this.left.emit(),
     scrolled: () => this.main()?.nativeElement.scrollTop ?? 0,
   });
-  readonly writing = new JournalWriting(this.campaignId, this.mayWrite, this.place);
+  readonly writing = new JournalWriting(this.campaignId, this.mayWrite, this.isWide, this.place);
   /** What is open. Beside the list the GM's start is not a screen: it is what they most likely need. */
   readonly open = computed<JournalSpot>(() => {
     const at = this.place.at();

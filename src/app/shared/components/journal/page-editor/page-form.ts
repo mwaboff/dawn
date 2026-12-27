@@ -81,11 +81,18 @@ export function isSameForm(one: PageForm, other: PageForm): boolean {
   return JSON.stringify(contentsOf(one)) === JSON.stringify(contentsOf(other));
 }
 
+/** The server stores texts without control characters. */
+function asStored(text: string): string {
+  // eslint-disable-next-line no-control-regex
+  return text.replace(/\r\n?/g, '\n').replace(/[\u0000-\u0008\u000b-\u001f\u007f-\u009f]/g, '').trimEnd();
+}
+
 /** Whether a page has the title and the texts of a form, whoever may see them. */
 export function hasTextsOf(form: PageForm, page: GmJournalPage): boolean {
   const texts = (of: PageForm) => {
     const { kind, title, summary, parts } = contentsOf(of);
-    return JSON.stringify([kind, title, summary, parts.map(({ heading, text }) => [heading, text])]);
+    return JSON.stringify([kind, title, summary, parts.map(({ heading, text }) => [heading, text])], (_, value: unknown) =>
+      typeof value === 'string' ? asStored(value) : value);
   };
   return texts(form) === texts(formOf(page));
 }
@@ -118,7 +125,7 @@ export function afterSaving(form: PageForm, sent: PageForm, saved: GmJournalPage
 
 /**
  * What the GM wrote, on top of `theirs`, which was saved somewhere else since both began as `start`. Where
- * both changed the same thing, the GM's own counts. Nothing that was written there is dropped unseen.
+ * both changed the same field or part, the GM's own replaces the other. Everything else from there is kept.
  */
 export function mergeInto(theirs: PageForm, start: PageForm, mine: PageForm): PageForm {
   const own = <K extends Exclude<keyof PageForm, 'parts'>>(field: K): PageForm[K] =>

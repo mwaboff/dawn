@@ -106,7 +106,7 @@ describe('WrittenPage', () => {
   it.each<[number | HttpErrorResponse, string]>([
     [401, 'you are signed out'],
     [400, 'the campaign has ended'],
-    [new HttpErrorResponse({ status: 400, error: { fieldErrors: { 'parts[0].text': 'Text must not exceed 50000 characters' } } }), 'Text must not exceed 50000 characters'],
+    [new HttpErrorResponse({ status: 400, error: { fieldErrors: { 'parts[0].text': 'Text must not exceed 50000 characters' } } }), 'Text must not exceed 50000 characters (part 1)'],
   ])('says why it was refused', (refusal, because) => {
     const page = edit();
     type(page, 'Changed');
@@ -115,6 +115,19 @@ describe('WrittenPage', () => {
 
     expect(page.problem()).toEqual({ kind: 'failed', because });
     expect(kept()).toHaveLength(1);
+  });
+
+  it('sends what was corrected after a refusal, not what was refused', () => {
+    const page = edit();
+    page.change({ title: 'Far too long' });
+    server.next.push(400);
+    page.save();
+    page.change({ title: 'Short' });
+    server.updatePage.mockClear();
+    page.save();
+
+    expect(server.updatePage.mock.calls.map(([, , { title }]) => title)).toEqual(['Short']);
+    expect(page.problem()).toBeNull();
   });
 
   it('keeps what is typed while the save is on its way', () => {
@@ -193,11 +206,19 @@ describe('WrittenPage', () => {
       expect(kept()).toEqual([]);
     });
 
-    it('hands over the other version, and keeps the GM\'s own as a draft', () => {
+    it('hands over the other version, and gives up the GM\'s own', () => {
       meetOther().loadOther();
 
       expect(onOther).toHaveBeenCalledWith(stored());
-      expect(kept()).toMatchObject([{ form: { parts: [{ text: 'Mine' }] } }]);
+      expect(kept()).toEqual([]);
+    });
+
+    it('gives up nothing if the other version can\'t be loaded', () => {
+      server.getGmPage.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 0 })));
+      meetOther().loadOther();
+
+      expect(onOther).not.toHaveBeenCalled();
+      expect(kept()).toHaveLength(1);
     });
 
     it('still asks if the other version can\'t be loaded', () => {
@@ -207,6 +228,45 @@ describe('WrittenPage', () => {
 
       expect(page.problem()).toEqual({ kind: 'changed' });
       expect(page.isSaving()).toBe(false);
+    });
+  });
+
+  describe('a page with a picture', () => {
+    const picture = { id: 'pic1', title: 'Silas', width: 300, height: 400 };
+    const sentPictures = () => server.updatePage.mock.calls.map(([, , { pictureId }]) => pictureId);
+    beforeEach(() => server.changeElsewhere('silas', { picture }));
+
+    it('keeps it when a draft is saved, also if the answer was lost', () => {
+      type(edit(), 'Changed');
+      const [draft] = kept();
+      const later = WrittenPage.from(tools, draft, draft.key);
+      server.next.push('lost');
+      later.save();
+      type(later, 'Changed again');
+      later.save();
+
+      expect(sentPictures()).toEqual(['pic1', 'pic1', 'pic1']);
+      expect(stored()).toMatchObject({ picture, parts: [{ text: 'Changed again' }] });
+    });
+
+    it('keeps the newer one with "Keep mine"', () => {
+      const page = edit();
+      type(page, 'Mine');
+      server.changeElsewhere('silas', { picture: { ...picture, id: 'pic2' } });
+      page.save();
+      page.keepMine();
+
+      expect(stored()).toMatchObject({ picture: { id: 'pic2' }, parts: [{ text: 'Mine' }] });
+    });
+
+    it('takes it along to a new page', () => {
+      const page = edit();
+      type(page, 'Mine');
+      server.pages.clear();
+      page.save();
+      page.saveAsNew();
+
+      expect(server.createPage.mock.lastCall![1].pictureId).toBe('pic1');
     });
   });
 
@@ -232,7 +292,9 @@ describe('WrittenPage', () => {
     const later = WrittenPage.from(tools, draft, draft.key);
     type(later, 'Second');
 
+    server.next.push(0);
     page.save();
+    expect(page.problem()?.kind).toBe('failed');
     expect(kept()).toMatchObject([{ form: { parts: [{ text: 'Second' }] } }]);
   });
 

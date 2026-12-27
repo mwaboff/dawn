@@ -53,6 +53,8 @@ export class FakeJournalServer {
     if (request.version !== page.version || request.parts.some(part => part.id && !page.parts.some(({ id }) => id === part.id))) return refuse(409);
     const saved: GmJournalPage = {
       ...page, kind: request.kind, title: request.title, summary: request.summary ?? undefined, version: page.version + 1,
+      // A save without a picture takes it away.
+      picture: request.pictureId === page.picture?.id ? page.picture : undefined,
       parts: request.parts.map((part): GmJournalPart => {
         const like = page.parts.find(({ id }) => id === (part.id ?? part.likePart));
         const ofNew = page.audience.kind === 'GM' ? { kind: 'ALL' as const } : { kind: 'GM' as const };

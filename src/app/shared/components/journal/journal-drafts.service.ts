@@ -64,19 +64,13 @@ export class JournalDrafts {
     return this.find(key).size > 0;
   }
 
-  /** @returns whether the device kept it. Storage can be full or blocked. */
+  /** @returns whether the device kept it. Storage can be full or blocked, and a draft of nobody would be everybody's. */
   write(key: string, draft: JournalDraft): boolean {
     const raw = JSON.stringify(draft);
-    try {
-      localStorage.setItem(key, raw);
-      if (this.unkept().has(key)) this.setUnkept(key, null);
-      return true;
-    } catch {
-      this.setUnkept(key, raw);
-      return false;
-    } finally {
-      this.changes.update(n => n + 1);
-    }
+    const isKept = !key.startsWith(prefixOf(undefined)) && keepOnDevice(key, raw);
+    this.setUnkept(key, isKept ? null : raw);
+    this.changes.update(n => n + 1);
+    return isKept;
   }
 
   remove(key: string): void {
@@ -98,7 +92,7 @@ export class JournalDrafts {
   }
 
   private prefix(campaignId?: number): string {
-    return `journal-draft:${this.authService.user()?.id}:${campaignId === undefined ? '' : `${campaignId}:`}`;
+    return `${prefixOf(this.authService.user()?.id)}${campaignId === undefined ? '' : `${campaignId}:`}`;
   }
 
   private find(prefix: string): Map<string, string> {
@@ -112,6 +106,19 @@ export class JournalDrafts {
       else drafts.set(key, raw);
       return drafts;
     });
+  }
+}
+
+function prefixOf(userId: number | undefined): string {
+  return `journal-draft:${userId}:`;
+}
+
+function keepOnDevice(key: string, raw: string): boolean {
+  try {
+    localStorage.setItem(key, raw);
+    return true;
+  } catch {
+    return false;
   }
 }
 

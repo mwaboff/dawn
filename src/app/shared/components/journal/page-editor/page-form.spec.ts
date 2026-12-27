@@ -45,6 +45,7 @@ describe('page form', () => {
     const page = gmJournalPage('a', { title: 'Silas', parts: [{ id: 'x1', heading: 'A debt', text: 'Owes', audience: { kind: 'ALL' } }] });
 
     expect(hasTextsOf(form([written('n1', 'Owes', { heading: 'A debt ' })]), page)).toBe(true);
+    expect(hasTextsOf(form([written('n1', 'Owes\u000b\r\n', { heading: 'A debt' })]), page)).toBe(true);
     expect(hasTextsOf(form([written('n1', 'Pays', { heading: 'A debt' })]), page)).toBe(false);
   });
 
