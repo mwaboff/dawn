@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterRenderEffect, computed, effect, inject, input, linkedSignal, signal, viewChildren } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { timer } from 'rxjs';
 
@@ -6,6 +6,7 @@ import { Size } from '../../picture/zoom-area/zoom';
 import { ZoomArea } from '../../picture/zoom-area/zoom-area';
 import { ReadablePin, closestPin, pinName } from '../map-pin';
 import { MapPing, MapPings } from '../map-pings';
+import { NamePlaces, NameToPlace, nameShift, placeNames } from './name-places';
 
 /** From when it is in sight. Just before the name has faded out; not its `animationend`, which comes at once with reduced motion. */
 const RING_MS = 2_300;
@@ -34,6 +35,19 @@ export class PingLayer {
   readonly pins = input.required<readonly ReadablePin[]>();
 
   protected readonly rings = computed(() => this.placed().filter(({ isInSight }) => isInSight));
+  private readonly names = viewChildren<string, ElementRef<HTMLElement>>('name', { read: ElementRef });
+  /** By the ID of the ping, as soon as the name has been drawn. */
+  private readonly nameSizes = signal<ReadonlyMap<number, Size>>(new Map());
+  protected readonly nameTops = linkedSignal<{ spots: readonly NameToPlace[]; box: Size }, NamePlaces>({
+    source: () => ({
+      spots: this.rings().flatMap(({ ping: { id }, x, y }) => {
+        const name = this.nameSizes().get(id);
+        return name ? [{ id, x, y, name }] : [];
+      }),
+      box: this.area().area(),
+    }),
+    computation: ({ spots, box }, last) => placeNames(spots, box, last?.value),
+  });
   /** Not for one's own: whoever points and moves on knows. */
   protected readonly hints = computed(() => this.placed().filter(({ isInSight, ping }) => !isInSight && !ping.isMine));
   /** For a screen reader, which can't see the spot. */
@@ -53,6 +67,9 @@ export class PingLayer {
     effect(() => {
       for (const { ping } of this.rings()) if (ping.isSent && !this.ending.has(ping.id)) this.endSoon(ping);
     });
+    afterRenderEffect({
+      read: () => this.nameSizes.set(new Map(this.names().map(({ nativeElement: name }) => [Number(name.dataset['ping']), { width: name.offsetWidth, height: name.offsetHeight }]))),
+    });
   }
 
   /** In px on the screen. */
@@ -63,7 +80,7 @@ export class PingLayer {
       const isInSight = x >= EDGE_PX && y >= EDGE_PX && x <= width - EDGE_PX && y <= height - EDGE_PX;
       const hintY = between(y, HINT_PX, height - HINT_PX);
       const hintX = between(x, HINT_PX, width - (hintY > height - BUTTONS.height ? BUTTONS.width : HINT_PX));
-      return { ping, isInSight, x, y, shift: shiftAt(x, width), isNameBelow: y < 64, hintX, hintY, hintShift: shiftAt(hintX, width), turn: Math.atan2(y - hintY, x - hintX) };
+      return { ping, isInSight, x, y, shift: shiftAt(x, width), hintX, hintY, hintShift: shiftAt(hintX, width), turn: Math.atan2(y - hintY, x - hintX) };
     });
   });
 
@@ -82,7 +99,7 @@ export class PingLayer {
 
 /** In percent of its own width: with it, a name begins at the left edge, ends at the right one, and is never cut in between. */
 function shiftAt(x: number, width: number): number {
-  return (-100 * x) / width;
+  return -100 * nameShift(x, width);
 }
 
 function between(value: number, least: number, most: number): number {

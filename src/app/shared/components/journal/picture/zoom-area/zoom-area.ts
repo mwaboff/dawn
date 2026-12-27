@@ -8,6 +8,7 @@ import { Point, Size, Zoom, filledWith, isSameSize, isSameZoom, moved, resized, 
 const STEP = 1.6;
 /** What a double tap brings closer. */
 const DOUBLE_TAP = 2.5;
+/** From the lift of one finger to the touch of the next. */
 const DOUBLE_TAP_MS = 300;
 /** A finger that moves less than this has tapped. */
 const TAP_PX = 10;
@@ -21,6 +22,12 @@ const ROUND = [1, 1.8, 3.2];
 const KEYS: Record<string, Point> = {
   ArrowLeft: { x: MOVE_PX, y: 0 }, ArrowRight: { x: -MOVE_PX, y: 0 }, ArrowUp: { x: 0, y: MOVE_PX }, ArrowDown: { x: 0, y: -MOVE_PX },
 };
+
+/** Where on the picture somebody tapped, from 0 to 1 each way. */
+export interface Tap extends Point {
+  /** When the finger went down, as in `event.timeStamp`. */
+  readonly time: number;
+}
 
 /**
  * A box to look around in: drag, pinch, wheel, double tap, and with the focus on it arrows, +, - and 0. What
@@ -41,7 +48,7 @@ const KEYS: Record<string, Point> = {
     '(pointerdown)': 'onDown($event)',
     '(pointermove)': 'onMove($event)',
     '(pointerup)': 'onUp($event)',
-    '(pointercancel)': 'fingers.delete($event.pointerId)',
+    '(pointercancel)': 'letGo($event.pointerId)',
     '(wheel)': 'onWheel($event)',
     '(keydown)': 'onKey($event)',
     '(dragstart)': '$event.preventDefault()',
@@ -52,8 +59,8 @@ export class ZoomArea {
 
   /** Of the picture, in its own px. */
   readonly size = input.required<Size>();
-  /** One tap, and not on a button: where on the picture, from 0 to 1 each way. */
-  readonly tapped = output<Point>();
+  /** One tap, and not on a button. */
+  readonly tapped = output<Tap>();
   /** Begins so close that the picture fills the box, instead of with all of it. */
   readonly fills = input(false, { transform: booleanAttribute });
   /** The box itself. */
@@ -87,7 +94,9 @@ export class ZoomArea {
   private wentDown: Point | null = null;
   private wentDownAt = 0;
   private timer: ReturnType<typeof setTimeout> | undefined;
-  private lastTap: (Point & { readonly time: number; readonly place: Point }) | null = null;
+  /** Waits, because it may be the first of two. */
+  private lastTap: { readonly at: Point; readonly liftedAt: number; readonly tap: Tap } | null = null;
+  private lastDoubleAt = -Infinity;
 
   constructor() {
     const destroyRef = inject(DestroyRef);
@@ -147,6 +156,15 @@ export class ZoomArea {
     this.fingers.set(event.pointerId, at);
     this.wentDown = this.fingers.size === 1 ? at : null;
     this.wentDownAt = event.timeStamp;
+    if (!this.wentDown) this.forgetTap();
+    else if (this.lastTap && event.timeStamp - this.lastTap.liftedAt >= DOUBLE_TAP_MS) this.sayTapped();
+    // Now it depends on what this finger does.
+    else clearTimeout(this.timer);
+  }
+
+  protected letGo(pointerId: number): void {
+    this.fingers.delete(pointerId);
+    this.forgetTap();
   }
 
   protected onMove(event: PointerEvent): void {
@@ -154,12 +172,13 @@ export class ZoomArea {
     if (!before) return;
     // Let go of outside, before it was held on to.
     if (event.buttons === 0) {
-      this.fingers.delete(event.pointerId);
+      this.letGo(event.pointerId);
       return;
     }
     const now = this.pointOf(event);
     if (this.wentDown && distance(now, this.wentDown) <= TAP_PX) return;
     this.wentDown = null;
+    this.forgetTap();
     // Not before it moves, or a click would never reach what lies on the sheet.
     this.host.setPointerCapture?.(event.pointerId);
     const other = [...this.fingers].find(([id]) => id !== event.pointerId)?.[1];
@@ -176,30 +195,33 @@ export class ZoomArea {
   protected onUp(event: PointerEvent): void {
     if (!this.fingers.delete(event.pointerId) || !this.wentDown) return;
     this.wentDown = null;
-    if (event.timeStamp - this.wentDownAt > TAP_MS) return;
-    // Such a tap belongs to the button.
-    if ((event.target as Element).closest('button, a')) return;
-    const at = this.pointOf(event);
-    const tap = { ...at, time: event.timeStamp, place: this.placeOf(at) };
-    const last = this.lastTap;
-    const isDouble = last !== null && tap.time - last.time < DOUBLE_TAP_MS && distance(tap, last) < TAP_PX * 3;
-    if (!isDouble) {
-      this.sayTapped();
-      this.lastTap = tap;
-      this.timer = setTimeout(() => this.sayTapped(), DOUBLE_TAP_MS);
+    // A tap on a button belongs to the button.
+    if (event.timeStamp - this.wentDownAt > TAP_MS || (event.target as Element).closest('button, a')) {
+      this.forgetTap();
       return;
     }
-    this.forgetTap();
-    if (this.zoom().scale > this.start().scale) this.zoom.set(this.start());
-    else this.zoomBy(DOUBLE_TAP, tap);
+    const at = this.pointOf(event);
+    if (this.lastTap && distance(at, this.lastTap.at) < TAP_PX * 3) {
+      this.forgetTap();
+      this.lastDoubleAt = event.timeStamp;
+      if (this.zoom().scale > this.start().scale) this.zoom.set(this.start());
+      else this.zoomBy(DOUBLE_TAP, at);
+    } else if (this.wentDownAt - this.lastDoubleAt < DOUBLE_TAP_MS) {
+      // A third one is still about looking closer.
+      this.lastDoubleAt = event.timeStamp;
+    } else {
+      this.sayTapped();
+      this.lastTap = { at, liftedAt: event.timeStamp, tap: { ...this.placeOf(at), time: this.wentDownAt } };
+      this.timer = setTimeout(() => this.sayTapped(), DOUBLE_TAP_MS);
+    }
   }
 
   /** Not a double tap, as it turned out. */
   private sayTapped(): void {
-    const tap = this.lastTap;
-    if (!tap) return;
+    if (!this.lastTap) return;
+    const { tap } = this.lastTap;
     this.forgetTap();
-    if (tap.place.x >= 0 && tap.place.x <= 1 && tap.place.y >= 0 && tap.place.y <= 1) this.tapped.emit(tap.place);
+    if (tap.x >= 0 && tap.x <= 1 && tap.y >= 0 && tap.y <= 1) this.tapped.emit(tap);
   }
 
   private forgetTap(): void {

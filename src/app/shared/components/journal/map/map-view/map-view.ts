@@ -14,7 +14,7 @@ import { Popover } from '../../../popover/popover';
 import { Size } from '../../picture/zoom-area/zoom';
 import { ZoomArea } from '../../picture/zoom-area/zoom-area';
 import { MapAim } from '../map-aim/map-aim';
-import { ReadablePin, closestPin, pinName } from '../map-pin';
+import { ReadablePin, closestPin, nextInStack, pinName } from '../map-pin';
 import { MapPings } from '../map-pings';
 import { PinCard } from '../pin-card/pin-card';
 import { PinLook, layOutPins } from '../pin-layout';
@@ -83,14 +83,17 @@ export class MapView {
   /** Closes as soon as the map moves. */
   private readonly openPinId = linkedSignal<unknown, string | null>({ source: () => this.area()?.zoom(), computation: () => null });
   protected readonly openPin = computed(() => this.pins().find(({ id }) => id === this.openPinId()) ?? null);
+  /** The one that was tapped last, open or not. */
+  private lastPinId: string | null = null;
   protected readonly isListOpen = signal(false);
 
+  /** The user has answered the question. */
   private readonly pointed = createStoredIds({
     storageKey: `journal-pointed:${inject(AuthService).user()?.id}`, isBrowser: isPlatformBrowser(inject(PLATFORM_ID)),
   });
   /**
-   * The first tap on a map only asks, because most people just want to look around. Once they have pointed on
-   * purpose, each tap points.
+   * The first tap on a map only asks, because most people just want to look around, and says that from then on
+   * each tap points.
    */
   protected readonly question = linkedSignal<unknown, JournalPoint | null>({ source: () => this.area()?.zoom(), computation: () => null });
   protected readonly questionPlace = computed(() => {
@@ -137,10 +140,14 @@ export class MapView {
     else this.question.set(spot);
   }
 
+  protected answer(): void {
+    this.pointed.update(() => ['map']);
+    this.point(this.question()!);
+  }
+
   protected point(spot: JournalPoint): void {
     this.question.set(null);
     this.openPinId.set(null);
-    this.pointed.update(() => ['map']);
     this.notice.set(this.audience()?.kind === 'GM' ? 'The players don’t have this map.' : null);
     this.pings.send(spot);
   }
@@ -151,7 +158,8 @@ export class MapView {
     const isOnSign = event.detail > 0 && !(event.target as Element).closest('[data-label]');
     const closest = area && isOnSign ? closestPin(this.pins(), area.spotOf(event), area.sheet(), PIN_REACH_PX) : null;
     this.question.set(null);
-    this.openPinId.set((closest ?? pin).id);
+    this.lastPinId = closest ? nextInStack(this.pins(), closest, area!.sheet(), this.lastPinId).id : pin.id;
+    this.openPinId.set(this.lastPinId);
   }
 
   protected goToPin(pin: ReadablePin): void {

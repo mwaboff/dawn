@@ -1,7 +1,7 @@
 @for (ring of rings(); track ring.ping.id) {
   <div class="spot" [class.is-sent]="ring.ping.isSent" [style.left.px]="ring.x" [style.top.px]="ring.y"><i></i><i></i><b></b></div>
   @if (ring.ping.isSent) {
-    <span class="name" [class.name--below]="ring.isNameBelow" [style.left.px]="ring.x" [style.top.px]="ring.y" [style.--shift]="ring.shift + '%'">{{ ring.ping.name }}</span>
+    <span #name class="name" [attr.data-ping]="ring.ping.id" [style.left.px]="ring.x" [style.top.px]="ring.y + (nameTops().get(ring.ping.id) ?? 0)" [style.--shift]="ring.shift + '%'">{{ ring.ping.name }}</span>
   }
 }
 @for (hint of hints(); track hint.ping.id) {

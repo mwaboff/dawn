@@ -62,6 +62,9 @@ describe('MapView', () => {
     await settle();
   }
 
+  /** On this device, earlier. */
+  const havePointed = () => localStorage.setItem('oh-sheet:journal-pointed:3', '["map"]');
+
   async function render(setUp: (host: Host) => void = () => undefined): Promise<void> {
     fixture = TestBed.createComponent(Host);
     setUp(fixture.componentInstance);
@@ -99,7 +102,7 @@ describe('MapView', () => {
       await render();
       await goodTap();
 
-      expect(texts('.question p')).toEqual(['Everyone with this map sees it.']);
+      expect(texts('.question p')).toEqual(['Everyone with this map sees it. After this, a tap is enough.']);
       expect(sendPing).not.toHaveBeenCalled();
     });
 
@@ -120,6 +123,19 @@ describe('MapView', () => {
       expect(sendPing).toHaveBeenCalledTimes(2);
     });
 
+    it('still asks after somebody has only pointed at a pin or with the keys', async () => {
+      await render();
+      await press('The bell');
+      await press('Point here');
+      one('app-journal-map-aim button')!.click();
+      await settle();
+      expect(sendPing).toHaveBeenCalledTimes(2);
+
+      await goodTap();
+      expect(one('.question')).not.toBeNull();
+      expect(sendPing).toHaveBeenCalledTimes(2);
+    });
+
     it('drops the question with another tap, and when the map moves', async () => {
       await render();
       await goodTap();
@@ -133,12 +149,18 @@ describe('MapView', () => {
       expect(sendPing).not.toHaveBeenCalled();
     });
 
-    it('does nothing where the map is seen as somebody else', async () => {
+    it('does nothing where the map is seen as somebody else, and neither does the cross or a pin', async () => {
       await render(({ canPoint }) => canPoint.set(false));
       await goodTap();
-      await press('The inn');
-
       expect(one('.question')).toBeNull();
+
+      havePointed();
+      await goodTap();
+      one('app-journal-map-aim button')!.click();
+      await settle();
+      expect(sendPing).not.toHaveBeenCalled();
+
+      await press('The inn');
       expect(texts('.popover .btn')).toEqual(['Open “The Long Table”']);
     });
 
@@ -191,6 +213,35 @@ describe('MapView', () => {
       expect(texts('.popover__title')).toEqual(['The bell']);
     });
 
+    it('is the next one with each tap, where several are on the same spot', async () => {
+      await render(({ pins }) => pins.set([inn, { ...bell, x: inn.x, y: inn.y }]));
+      const titles: string[] = [];
+      for (let i = 0; i < 3; i++) {
+        one('[data-pin="bell"]')!.dispatchEvent(new MouseEvent('click', { clientX: 100, clientY: 200, detail: 1, bubbles: true }));
+        await settle();
+        titles.push(...texts('.popover__title'));
+      }
+
+      expect(titles).toEqual(['The inn', 'The bell', 'The inn']);
+    });
+
+    it('is the one whose label was tapped, also where that lies over another', async () => {
+      await render();
+      one('[data-label="inn"]')!.dispatchEvent(new MouseEvent('click', { clientX: 300, clientY: 200, detail: 1, bubbles: true }));
+      await settle();
+
+      expect(texts('.popover__title')).toEqual(['The inn']);
+    });
+
+    it('loses its window when the map moves', async () => {
+      await render();
+      await press('The inn');
+      area().dispatchEvent(new WheelEvent('wheel', { deltaY: -100, cancelable: true }));
+      await settle();
+
+      expect(one('.popover')).toBeNull();
+    });
+
     it('goes with its window when it is taken back', async () => {
       await render();
       await press('The inn');
@@ -205,7 +256,7 @@ describe('MapView', () => {
     });
 
     it('closes with a tap beside it that points at nothing', async () => {
-      localStorage.setItem('oh-sheet:journal-pointed:3', '["map"]');
+      havePointed();
       await render();
       await press('The inn');
       finger('pointerdown', 200, 100);
@@ -250,6 +301,17 @@ describe('MapView', () => {
     expect(one('.question')).toBeNull();
   });
 
+  it('points once with a key that is held down', async () => {
+    await render();
+    const press = (repeat: boolean) => {
+      const event = new KeyboardEvent('keydown', { key: 'Enter', repeat, bubbles: true, cancelable: true });
+      one('app-journal-map-aim button')!.dispatchEvent(event);
+      return !event.defaultPrevented;
+    };
+
+    expect([press(false), press(true)]).toEqual([true, false]);
+  });
+
   it('takes the map along when the cross comes to its edge', async () => {
     await render();
     const sheet = () => one('.sheet')!.style.transform;
@@ -279,6 +341,45 @@ describe('MapView', () => {
     await vi.advanceTimersByTimeAsync(300);
     await settle();
     expect(one('.name')).toBeNull();
+  });
+
+  it('keeps the way to a ping clear of the zoom buttons', async () => {
+    await render();
+    for (let i = 0; i < 3; i++) await press('Closer');
+    arriving.next({ pageId: 'harbor', x: .98, y: .98, name: 'Maren' });
+    arriving.next({ pageId: 'harbor', x: .98, y: .02, name: 'Bo' });
+    await settle();
+
+    expect(Array.from(document.querySelectorAll<HTMLElement>('.hint'), ({ style }) => style.left)).toEqual(['320px', '374px']);
+  });
+
+  it('doesn’t show the user the way to where they pointed themselves', async () => {
+    havePointed();
+    await render();
+    await tap(200, 100);
+    for (let i = 0; i < 3; i++) await press('Closer');
+
+    expect(one('.name')).toBeNull();
+    expect(one('.hint')).toBeNull();
+  });
+
+  it.each([[.36, 'Maren points near “The inn”.'], [.4, 'Maren points at the map.']])('says of a ping at %d: %s', async (x, words) => {
+    await render(({ pins }) => pins.set([inn]));
+    arriving.next({ pageId: 'harbor', x, y: .5, name: 'Maren' });
+    await settle();
+
+    expect(texts('app-journal-ping-layer [role=status]')).toEqual([words]);
+  });
+
+  it('lets the names of two be read who point at the same thing', async () => {
+    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(60);
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(24);
+    await render();
+    arriving.next({ pageId: 'harbor', x: .5, y: .5, name: 'Maren' });
+    arriving.next({ pageId: 'harbor', x: .52, y: .5, name: 'GM' });
+    await settle();
+
+    expect(Array.from(document.querySelectorAll<HTMLElement>('.name'), ({ style }) => style.top)).toEqual(['156px', '220px']);
   });
 
   it('shows the small picture until the large one is there, and says when that is missing', async () => {

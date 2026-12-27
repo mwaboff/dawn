@@ -110,7 +110,7 @@ describe('ZoomArea', () => {
       expect(tapped()).not.toHaveBeenCalled();
 
       vi.advanceTimersByTime(300);
-      expect(tapped()).toHaveBeenCalledExactlyOnceWith({ x: 0.25, y: 0.25 });
+      expect(tapped()).toHaveBeenCalledExactlyOnceWith({ x: 0.25, y: 0.25, time: 1000 });
     });
 
     it('counts for itself when the next one is elsewhere', () => {
@@ -118,11 +118,83 @@ describe('ZoomArea', () => {
       tap(1100, 300, 250);
       vi.advanceTimersByTime(300);
 
-      expect(tapped().mock.calls).toEqual([[{ x: 0.25, y: 0.25 }], [{ x: 0.75, y: 0.75 }]]);
+      expect(tapped().mock.calls).toEqual([[{ x: 0.25, y: 0.25, time: 1000 }], [{ x: 0.75, y: 0.75, time: 1100 }]]);
+    });
+
+    /** Real time passes too, so that what waits can run out. */
+    function touch(downAt: number, upAt: number, x = 200, y = 200): void {
+      vi.advanceTimersByTime(downAt - now);
+      finger('pointerdown', 1, x, y, downAt);
+      vi.advanceTimersByTime(upAt - downAt);
+      finger('pointerup', 1, x, y, upAt);
+      now = upAt;
+    }
+    let now: number;
+    beforeEach(() => (now = 0));
+
+    it.each([[60, 240], [90, 240], [60, 280], [120, 250]])('is not a double tap of %i ms down and %i ms up, which gets closer', (down, up) => {
+      touch(0, down);
+      touch(down + up, 2 * down + up);
+      vi.advanceTimersByTime(1000);
+
+      expect(tapped()).not.toHaveBeenCalled();
+      expect(zoom().scale).toBeCloseTo(1.25);
+    });
+
+    it('counts for itself when the next one takes longer to come', () => {
+      touch(0, 60);
+      touch(400, 460);
+      vi.advanceTimersByTime(1000);
+
+      expect(tapped()).toHaveBeenCalledTimes(2);
+      expect(zoom().scale).toBeCloseTo(.5);
+    });
+
+    it('is known by the time of the fingers, also when a busy phone runs late', () => {
+      finger('pointerdown', 1, 200, 200, 0);
+      finger('pointerup', 1, 200, 200, 60);
+      finger('pointerdown', 1, 200, 200, 460);
+      expect(tapped()).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([
+      ['a drag from the same spot', () => finger('pointermove', 1, 200, 260, 250)],
+      ['a drag from elsewhere', () => finger('pointermove', 1, 320, 260, 250), 300],
+      ['a pinch', () => finger('pointerdown', 2, 300, 200, 210)],
+      ['a touch that the system takes away', () => finger('pointercancel', 1, 200, 200, 250)],
+      ['a mouse button let go outside', () => finger('pointermove', 1, 200, 200, 250, { buttons: 0 })],
+    ] as [string, () => void, number?][])('is not what %s begins with', (_, next, x = 200) => {
+      touch(0, 60);
+      finger('pointerdown', 1, x, 200, 200);
+      next();
+      vi.advanceTimersByTime(1000);
+      finger('pointerup', 1, x, 200, 400);
+      vi.advanceTimersByTime(1000);
+
+      expect(tapped()).not.toHaveBeenCalled();
+    });
+
+    it('is not the third of three quick ones', () => {
+      touch(0, 60);
+      touch(160, 220);
+      touch(320, 380);
+      vi.advanceTimersByTime(1000);
+
+      expect(tapped()).not.toHaveBeenCalled();
+      expect(zoom().scale).toBeCloseTo(1.25);
     });
 
     it.each([
       ['a double tap', () => [tap(1000), tap(1100)]],
+      ['a tap that a rest or a button follows', () => {
+        tap(1000);
+        finger('pointerdown', 1, 200, 200, 1100);
+        finger('pointerup', 1, 200, 200, 1700);
+        tap(3000);
+        const on = element.querySelector('button')!;
+        finger('pointerdown', 1, 210, 200, 3100, { on });
+        finger('pointerup', 1, 210, 200, 3150, { on });
+      }],
       ['a drag', () => drag(1, 200, 220, 1000)],
       ['a drag that ends where it began', () => {
         finger('pointerdown', 1, 200, 200);

@@ -32,8 +32,8 @@
 @if (questionPlace(); as place) {
   <span class="spot" [style.left.px]="place.x" [style.top.px]="place.y"></span>
   <div class="question journal-settles" [class.question--below]="place.isBelow" [style.left.px]="place.x" [style.top.px]="place.y" [style.--shift]="place.shift + '%'">
-    <button type="button" class="btn btn--primary" (click)="point(question()!)">Point here</button>
-    <p>Everyone with this map sees it.</p>
+    <button type="button" class="btn btn--primary" (click)="answer()">Point here</button>
+    <p>Everyone with this map sees it. After this, a tap is enough.</p>
   </div>
 }
 
