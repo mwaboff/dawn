@@ -275,14 +275,26 @@ describe('PageEditor', () => {
     expect(host.textContent).not.toContain('Hidden from players once you save.');
   });
 
-  it('cuts nothing out of a part that is for the GM only', async () => {
-    await edit(pageWith({ kind: 'ALL' }, { kind: 'GM' }));
-    all('textarea')[0].focus();
+  it.each([
+    ['a part that is for the GM only', { kind: 'ALL' }, { kind: 'GM' }],
+    ['a page that is for the GM only', { kind: 'GM' }, { kind: 'ALL' }],
+  ] as const)('keeps lines hidden that were cut out of %s, once that is given to everyone', async (_, page, part) => {
+    await edit(pageWith(page, part));
+    await type('textarea', 'One\nTwo\nThree');
+    const box = all('textarea')[0] as HTMLTextAreaElement;
+    box.focus();
+    box.setSelectionRange(4, 6);
     await fixture.whenStable();
     await press('Hide the selected lines');
+    expect(host.querySelector('[role=status]')!.textContent).toContain('Hidden from players once you save.');
+    await press('Save');
 
-    expect(host.textContent).not.toContain('Hidden from players once you save.');
-    expect(fixture.componentInstance.written().isChanged()).toBe(false);
+    const stored = () => server.pages.get('silas')!;
+    const share = (type: 'PAGE' | 'PART', id: string) => server.setAudience(7, { type, id, audience: { kind: 'ALL' } }).subscribe();
+    if (page.kind === 'GM') share('PAGE', 'silas');
+    else [0, 2].forEach(at => share('PART', stored().parts[at].id));
+    expect(stored().audience.kind).toBe('ALL');
+    expect(stored().parts.map(({ text, audience }) => [text, audience.kind])).toEqual([['One', 'ALL'], ['Two', 'GM'], ['Three', 'ALL']]);
   });
 
   it('says that brackets are no link, once nobody is writing there any more', async () => {

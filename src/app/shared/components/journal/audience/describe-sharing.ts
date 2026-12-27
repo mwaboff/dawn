@@ -54,7 +54,7 @@ export function withChange(page: GmJournalPage, { now, readers }: Pick<JournalAu
   return isAbout ? { ...withAudiences(page, now), readers } : page;
 }
 
-/** “In the cellar”, or "this part" if it has no heading. The first one of a session is its recap. */
+/** “In the cellar”, or "this part" if it has no heading. The only one of a session is its recap; of several it can be any. */
 export function nameOnPage(page: GmJournalPage, id: string): string {
   if (id === page.id) return quoted(page.title);
   if (page.lines.some(line => line.id === id)) return 'this line';
@@ -62,12 +62,16 @@ export function nameOnPage(page: GmJournalPage, id: string): string {
   if (pin) return pin.label ? quoted(pin.label) : 'this pin';
   const heading = page.parts.find(part => part.id === id)?.heading;
   if (heading) return quoted(heading);
-  return page.kind === 'SESSION' && page.parts[0]?.id === id ? 'the recap' : 'this part';
+  return page.kind === 'SESSION' && page.parts.length === 1 ? 'the recap' : 'this part';
 }
 
-/** The same for the beginning of a sentence. */
-export function nameAtStart(page: GmJournalPage, id: string): string {
-  const name = nameOnPage(page, id);
+/** The recap of a session, which can have several parts once lines were hidden in it. */
+export function nameOfRecap({ parts }: GmJournalPage, ids: readonly string[]): string {
+  const heading = ids.length === 1 && parts.find(({ id }) => id === ids[0])?.heading;
+  return heading ? quoted(heading) : 'the recap';
+}
+
+export function atStart(name: string): string {
   return name.charAt(0).toUpperCase() + name.slice(1);
 }
 
@@ -86,30 +90,34 @@ export function warningsAbout(page: GmJournalPage, id: string, { players, pages 
   return [...closedLinkWarnings(textsOn(page, id), pages, players, 'in it'), ...closedPinWarnings(pins, pages, players)];
 }
 
-/** @returns null if nobody sees more or less of these things than before, nor of the page's name */
+/**
+ * @param name of all these things together, if they have one and were given or hidden as one
+ * @returns null if nobody sees more or less of these things than before, nor of the page's name
+ */
 export function describeSharing(
-  before: GmJournalPage, now: GmJournalPage, ids: readonly string[], context: SharingContext,
+  before: GmJournalPage, now: GmJournalPage, ids: readonly string[], context: SharingContext, name?: string,
 ): { text: string; warnings: readonly string[]; isWider: boolean } | null {
   const { players } = context;
   const changes = ids.map(id => ({ id, ...compareReaders(readersOf(before, id), readersOf(now, id), players) }));
   const wider = changes.filter(({ gained }) => gained.kind !== 'GM');
   const narrower = changes.filter(({ lost }) => lost.kind !== 'GM');
 
-  if (wider.length > 1) return { text: `${wider.length} parts can be seen by more players now.`, warnings: [], isWider: true };
-  if (wider.length === 0 && narrower.length > 1) return { text: `${narrower.length} parts can be seen by fewer players now.`, warnings: [], isWider: false };
+  if (wider.length > 1 && !name) return { text: `${wider.length} parts can be seen by more players now.`, warnings: [], isWider: true };
+  if (wider.length === 0 && narrower.length > 1 && !name) return { text: `${narrower.length} parts can be seen by fewer players now.`, warnings: [], isWider: false };
 
   const names = ids.length === 1 ? onlyName(before, now, ids[0], players) : [];
-  if (wider.length === 1) {
+  if (wider.length > 0) {
     const [{ id, gained, lost }] = wider;
     const hasPageToo = id !== now.id && compareReaders(before.audience, now.audience, players).gained.kind !== 'GM';
-    const sentences = [`${readersInSentence(gained, players)} can see ${nameOnPage(now, id)} now${hasPageToo ? (isOnMap(now) ? ', and its map' : ', and the name of its page') : ''}.`];
+    const sentences = [`${readersInSentence(gained, players)} can see ${name ?? nameOnPage(now, id)} now${hasPageToo ? (isOnMap(now) ? ', and its map' : ', and the name of its page') : ''}.`];
     if (lost.kind !== 'GM') sentences.push(`It is hidden from ${readersInSentence(lost, players)}.`);
-    return { text: [...sentences, ...names].join(' '), warnings: warningsAbout(now, id, context), isWider: true };
+    const warnings = new Set(wider.flatMap(change => warningsAbout(now, change.id, context)));
+    return { text: [...sentences, ...names].join(' '), warnings: [...warnings], isWider: true };
   }
-  if (narrower.length === 1) {
+  if (narrower.length > 0) {
     const [{ id, lost }] = narrower;
     const whom = lost.kind === 'ALL' ? 'everyone' : readersInSentence(lost, players);
-    return { text: [`${nameAtStart(now, id)} is hidden from ${whom}.`, ...names].join(' '), warnings: [], isWider: false };
+    return { text: [`${atStart(name ?? nameOnPage(now, id))} is hidden from ${whom}.`, ...names].join(' '), warnings: [], isWider: false };
   }
   return names.length > 0 ? { text: names[0], warnings: [], isWider: false } : null;
 }

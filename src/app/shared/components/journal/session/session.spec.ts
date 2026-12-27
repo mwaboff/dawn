@@ -1,7 +1,7 @@
 import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { NEVER } from 'rxjs';
+import { NEVER, tap } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AuthService } from '../../../../core/services/auth.service';
@@ -1230,6 +1230,112 @@ describe('A session in the Journal of a GM', () => {
         await endSession();
         await press(words);
         expect(hasButton('Share with everyone')).toBe(false);
+      });
+
+      describe('with lines hidden in it', () => {
+        const readByPlayers = () => page().parts.filter(({ audience }) => audience.kind === 'ALL').map(({ text }) => text);
+        const refuseTheEnd = () => server.stopSession.mockImplementationOnce(() => {
+          server.next.push(503);
+          return server.stopSession();
+        });
+        async function hide(text: string): Promise<void> {
+          const start = recap().value.indexOf(text);
+          recap().focus();
+          recap().setSelectionRange(start, start + text.length);
+          await settle();
+          await press('Hide the selected lines');
+        }
+
+        beforeEach(async () => {
+          await render(PHONE);
+          await press('End session');
+        });
+
+        it.each([
+          ['at its start', 'Silas lies.\n\nFour notes', ['Four notes']],
+          ['at its end', 'Four notes\n\nSilas lies.', ['Four notes']],
+          ['in its middle', 'Four notes\n\nSilas lies.\n\nThe bridge is gone.', ['Four notes', 'The bridge is gone.']],
+        ])('gives everyone the rest, and takes that back with "Undo": %s', async (_, text, rest) => {
+          await type(text, recap());
+          await hide('Silas lies.');
+          await press('Save and end session');
+          expect(message()).toContain('The recap is GM only.');
+          expect(readByPlayers()).toEqual([]);
+
+          await press('Share with everyone');
+          expect(message()).toContain('Everyone can see the recap now.');
+          expect(readByPlayers()).toEqual(rest);
+          await press('Undo');
+          expect(message()).toContain('The recap is hidden from everyone.');
+          expect(readByPlayers()).toEqual([]);
+        });
+
+        it('offers the rest again if only some of it could be shared', async () => {
+          await type('Four notes\n\nSilas lies.\n\nThe bridge is gone.', recap());
+          await hide('Silas lies.');
+          await press('Save and end session');
+          server.setAudience.mockImplementationOnce((campaignId, request) => server.setAudience(campaignId, request).pipe(tap(() => server.next.push(403))));
+          await press('Share with everyone');
+          expect(message()).toContain('Couldn’t share the recap.');
+          expect(message()).not.toContain('Nothing has changed.');
+          expect(readByPlayers()).toEqual(['Four notes']);
+
+          await press('Share with everyone');
+          expect(readByPlayers()).toEqual(['Four notes', 'The bridge is gone.']);
+        });
+
+        it('offers nothing if some of the rest was given to somebody while it was written', async () => {
+          await type('Four notes\n\nSilas lies.\n\nThe bridge is gone.', recap());
+          await hide('Silas lies.');
+          await press('Who sees this part', all('app-journal-part-editor')[0]);
+          await press('Everyone', document.querySelector('.popover')!);
+          refuseTheEnd();
+          await press('Save and end session');
+          // Until what the save has said is gone.
+          await settle(20_000);
+          await press('Try again');
+          expect(page().session!.running).toBe(false);
+          expect(readByPlayers()).toEqual(['Four notes']);
+          expect(message()).toBe('');
+        });
+
+        it('offers nothing if all of it is hidden, unless that was undone', async () => {
+          await hide('Four notes');
+          await press('Undo');
+          await press('Save and end session');
+          expect(message()).toContain('The recap is GM only.');
+
+          await comeBack();
+          tonight([line('a', 'Four notes')]);
+          await comeBack();
+          await press('End session');
+          await hide('Four notes');
+          await press('Save and end session');
+          expect(page().parts).toHaveLength(1);
+          expect(message()).not.toContain('GM only');
+        });
+
+        it.each([['some of it', 'Silas lies.\n\nFour notes', 2], ['all of it', 'Silas lies.', 1]])('offers nothing after another start, when it is not known what was hidden: %s', async (_, text, count) => {
+          await type(text, recap());
+          await hide('Silas lies.');
+          refuseTheEnd();
+          await press('Save and end session');
+          await press('Cancel');
+          await press('End session');
+          await press('Save and end session');
+          expect(page()).toMatchObject({ session: { running: false } });
+          expect(page().parts).toHaveLength(count);
+          expect(readByPlayers()).toEqual([]);
+          expect(message()).not.toContain('GM only');
+        });
+
+        it('has no sign that takes the hidden lines for the recap', async () => {
+          await type('Silas lies.\n\nFour notes', recap());
+          await hide('Silas lies.');
+          await press('Save and end session');
+          expect(hasButton('Who sees the recap')).toBe(false);
+          expect(all('.part button').map(sign => sign.getAttribute('aria-label'))).toEqual(['Who sees this part: GM only', 'Who sees this part: GM only']);
+        });
       });
 
       it('has the same name after it was shared, also beside another part', async () => {

@@ -171,9 +171,8 @@ export class PageEditor {
     this.focusAfterwards(key);
   }
 
+  /** Also in a part that is for the GM only: the lines stay hidden when that is shared. */
   hideLines(part: PartForm, range: LineRange): void {
-    const isHidden = part.audience ? part.audience.kind === 'GM' : !this.signOf(part)?.unsure && this.storedAudienceOf(part)?.kind === 'GM';
-    if (isHidden) return;
     const hiddenKey = this.written().hideLines(part.key, range);
     // The lines are gone from where the GM looks, so what says so must be in sight, above the keyboard too.
     afterNextRender(() => {

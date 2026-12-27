@@ -14,7 +14,7 @@ import { newForm } from './page-editor/page-form';
 import { WritingTools, WrittenPage } from './page-editor/written-page';
 import { ChosenPicture } from './picture/picture-window/picture-window';
 import { quoted } from './quoted';
-import { recapForm, withNewLines } from './session/recap';
+import { recapForm, recapIds, withNewLines } from './session/recap';
 
 /**
  * What the GM writes in one Journal view: opens the editor, and leads on when it closes. Going anywhere else
@@ -48,6 +48,9 @@ export class JournalWriting implements ChangeKeeper {
     const pageId = this.page()?.pageId();
     return pageId != null && this.isRunning(pageId);
   });
+
+  /** The parts of the recap, if that is what was saved last: its session may not have ended with it. */
+  private recap: readonly string[] = [];
 
   constructor(
     private readonly campaignId: Signal<number>,
@@ -118,7 +121,7 @@ export class JournalWriting implements ChangeKeeper {
     if (this.place.at().kind !== 'page') this.place.go({ kind: 'page', pageId: page.id });
     this.goOnOrBegin(
       ({ pageId, version }) => pageId === page.id && version === page.version,
-      () => WrittenPage.ofRecap(this.tools(), page, recapForm(page, index)),
+      () => WrittenPage.ofRecap(this.tools(), page, recapForm(page, index, this.recap)),
       draft => ({ ...draft, form: withNewLines(draft.form, page, index) }),
     );
   }
@@ -200,6 +203,7 @@ export class JournalWriting implements ChangeKeeper {
 
   private onSaved(written: WrittenPage, saved: GmJournalPage, audiences: SavedAudiences): void {
     const isRunning = this.isRunning(saved.id);
+    this.recap = recapIds(written.form());
     this.store.showSaved(saved, this.isOpen(written));
     if (isRunning) this.endSession(written, () => this.onDone(written, saved, audiences));
     else this.onDone(written, saved, audiences);
@@ -217,10 +221,8 @@ export class JournalWriting implements ChangeKeeper {
 
   /** Who has the recap now, with the way to give it to everyone. Not while the GM still writes, or if they are elsewhere. */
   private tellOfRecap(written: WrittenPage): void {
-    const { recap, parts } = written.form();
-    const id = recap && parts.find(({ key }) => key === recap.part)?.id;
     const page = this.store.gmPage();
-    if (id && page && page.id === written.pageId() && this.page() === null) this.sharing.tellOfRecap(page, id);
+    if (page && page.id === written.pageId() && this.page() === null) this.sharing.tellOfRecap(page, recapIds(written.form()));
   }
 
   /** In the editor, or a picture on its way to becoming a page. */

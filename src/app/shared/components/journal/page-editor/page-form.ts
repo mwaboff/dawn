@@ -42,8 +42,8 @@ export interface PageForm {
   readonly parts: readonly PartForm[];
   /** Only while a campaign frame is made step by step: what the parts are made of. Never sent. */
   readonly answers?: FrameAnswers;
-  /** Only for the recap of a session: the part it is written in, and the lines and pages it was made from so far. Never sent. */
-  readonly recap?: { readonly part: string; readonly ids: readonly string[] };
+  /** Only for the recap of a session: the parts it is written in, without what was hidden in it, and the lines and pages it was made from so far. Never sent. */
+  readonly recap?: { readonly parts: readonly string[]; readonly ids: readonly string[] };
 }
 
 export function newPart(): PartForm {

@@ -99,6 +99,10 @@ app-save-problem { --control-min-h: 44px; position: sticky; bottom: 12px; min-he
   .journal { grid-template-columns: 206px minmax(0, 1fr); gap: 0 4px; }
 }
 
+@container journal (min-width: 640px) and (max-width: 759px) {
+  .journal:not(.has-map) ~ app-journal-sharing-message { left: 210px; }
+}
+
 @container journal (max-width: 639px) {
   .has-map { --map-bar-end: 64px; }
   .journal { --journal-title-size: 1.625rem; grid-template-columns: minmax(0, 1fr); }

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { GmJournalPage, JournalAudience } from '../../../models/journal-api.model';
 import { ALL, GM, gmJournalPage, journalEntry, some } from '../../../testing/journal-samples';
-import { describeSharing, nameAtStart, nameOnPage, statesOn, staysWith, withAudiences, withChange } from './describe-sharing';
+import { atStart, describeSharing, nameOfRecap, nameOnPage, statesOn, staysWith, withAudiences, withChange } from './describe-sharing';
 
 const players = [
   { userId: 7, name: 'sam', characterNames: ['Tam Reed'] },
@@ -30,13 +30,25 @@ describe('withChange', () => {
 });
 
 describe('nameOnPage', () => {
-  it('knows the recap of a session, which stands first, unless it has a heading', () => {
-    const session = { ...page(ALL, GM), kind: 'SESSION' as const };
-    const named = { ...session, parts: [{ ...session.parts[0], heading: undefined }, session.parts[1]] };
-    expect(named.parts.map(({ id }) => nameOnPage(named, id))).toEqual(['the recap', 'this part']);
-    expect(nameAtStart(named, 'cellar')).toBe('The recap');
-    expect(nameOnPage(session, 'cellar')).toBe('“In the cellar”');
-    expect(nameOnPage({ ...named, kind: 'PLACE' }, 'cellar')).toBe('this part');
+  const { parts: [cellar, roof], ...inn } = page(ALL, GM);
+
+  it('knows the recap of a session, which is its only part without a heading', () => {
+    const session = { ...inn, kind: 'SESSION' as const, parts: [roof] };
+    expect(nameOnPage(session, 'roof')).toBe('the recap');
+    expect(nameOnPage({ ...session, kind: 'PLACE' }, 'roof')).toBe('this part');
+    expect(nameOnPage({ ...session, parts: [cellar] }, 'cellar')).toBe('“In the cellar”');
+  });
+
+  it('calls none of several parts the recap', () => {
+    const session = { ...inn, kind: 'SESSION' as const, parts: [{ ...cellar, heading: undefined }, roof] };
+    expect(session.parts.map(({ id }) => nameOnPage(session, id))).toEqual(['this part', 'this part']);
+  });
+
+  it('has one name for all that is known to be the recap', () => {
+    const session = page(ALL, GM);
+    expect(atStart(nameOfRecap(session, ['roof']))).toBe('The recap');
+    expect(nameOfRecap(session, ['cellar'])).toBe('“In the cellar”');
+    expect(nameOfRecap(session, ['cellar', 'roof'])).toBe('the recap');
   });
 });
 
@@ -55,6 +67,15 @@ describe('describeSharing', () => {
     ['a part that nobody got to see', null, page(GM, ALL), page(GM, GM), 'cellar'],
   ])('tells of %s', (_, expected, before, now, id) => {
     expect(say(before, now, id)).toBe(expected);
+  });
+
+  it('tells of several parts as one if they have a name together, with what the links in all of them give away', () => {
+    const [before, now] = [page(ALL, GM, GM), page(ALL, ALL, ALL)];
+    const context = { players, pages };
+    expect(describeSharing(before, now, ['cellar', 'roof'], context, 'the recap')).toMatchObject({
+      text: 'Everyone can see the recap now.', warnings: ['Everyone can read “Silas” in it, but can’t open that page.'],
+    });
+    expect(describeSharing(now, before, ['cellar', 'roof'], context, 'the recap')!.text).toBe('The recap is hidden from everyone.');
   });
 
   it('adds what a link in it gives away', () => {

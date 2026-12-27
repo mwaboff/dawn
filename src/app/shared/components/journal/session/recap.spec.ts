@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
-import { GmJournalIndex, GmJournalLine, GmJournalPage, JournalAudience } from '../../../models/journal-api.model';
+import { GmJournalIndex, GmJournalLine, GmJournalPage, GmJournalPart, JournalAudience } from '../../../models/journal-api.model';
 import { gmJournalPage } from '../../../testing/journal-samples';
-import { recapForm, withNewLines } from './recap';
+import { recapForm, recapIds, withNewLines } from './recap';
 
 const line = (id: string, text: string, kind: 'GM' | 'ALL' = 'ALL'): GmJournalLine => ({ id, text, audience: { kind }, at: '', step: 0 });
 const bridge = { id: 'bridge', kind: 'MAP' as const, title: 'The Toll [Bridge]' };
@@ -39,11 +39,31 @@ describe('A recap to begin from', () => {
     expect(recapForm(session({ audience: { kind: 'GM' } }), index({})).parts[0].text).toBe('');
   });
 
+  const part = (id: string, text = id): GmJournalPart => ({ id, text, audience: { kind: 'GM' } });
+
   it('leaves a recap alone that is there already', () => {
-    const page = session({ parts: [{ id: 'p', text: 'Mine', audience: { kind: 'ALL' } }] });
-    const form = recapForm(page, index({}));
+    const page = session({ parts: [part('p', 'Mine')] });
+    const form = recapForm(page, index({}), ['p']);
     expect(form.parts.map(({ text }) => text)).toEqual(['Mine']);
+    expect(recapIds(form)).toEqual(['p']);
     expect(withNewLines(form, page, index({}))).toBe(form);
+  });
+
+  it('takes nothing for the recap that is not known to be it', () => {
+    expect(recapIds(recapForm(session({ parts: [part('p')] }), index({}), []))).toEqual([]);
+    expect(recapIds(recapForm(session({ parts: [part('p'), part('q')] }), index({}), ['p']))).toEqual([]);
+  });
+
+  it('adds what is new to the last of its parts, and to none that was hidden or deleted', () => {
+    const page = session({ parts: [part('p', 'One'), part('hidden'), part('q', 'Three'), part('gone')] });
+    const { recap, ...form } = recapForm(page, index({}));
+    const texts = (parts: string[]) => withNewLines(
+      { ...form, recap: { parts, ids: ['a'] }, parts: form.parts.map(one => ({ ...one, isDeleted: one.id === 'gone' })) }, page, index({}),
+    ).parts.map(({ text }) => text);
+
+    expect(recap).toBeUndefined();
+    expect(texts(['p', 'q', 'gone'])).toEqual(['One', 'hidden', 'Three\n\nThe bridge is gone.', 'gone']);
+    expect(texts([])).toEqual(['One', 'hidden', 'Three', 'gone']);
   });
 
   it('adds only what is new to one that was begun earlier', () => {
