@@ -2,6 +2,7 @@ import { CdkDrag, CdkDragDrop, CdkDragHandle, CdkDragMove, CdkDragStart, CdkDrop
 import { DOCUMENT } from '@angular/common';
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, Injector, afterNextRender, computed, effect, inject, input, model, output, signal, viewChild, viewChildren } from '@angular/core';
 
+import { DeliberateTaps } from '../../../../../shared/components/journal/audience/deliberate-taps';
 import { EscapeStack } from '../../../../../shared/services/escape-stack.service';
 import { focusAfterRender } from '../../../../../shared/utils/focus.utils';
 import { isRovingTabKey, nextRovingTabIndex } from '../../../../../shared/utils/roving-tabindex.utils';
@@ -54,6 +55,7 @@ export class StageTabs {
 
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private readonly document = inject(DOCUMENT);
+  private readonly taps = inject(DeliberateTaps);
   private readonly injector = inject(Injector);
   private readonly buttons = viewChildren<ElementRef<HTMLButtonElement>>('tabButton');
   private readonly row = viewChild.required<ElementRef<HTMLElement>>('row');
@@ -90,8 +92,10 @@ export class StageTabs {
     this.buttons()[nextRovingTabIndex(event.key, index, this.tabs().length)]?.nativeElement.focus();
   }
 
-  protected open(id: StageTabId): void {
-    if (!this.hasDragged) this.active.set(id);
+  /** A bar lies where the sheets of a phone have their buttons. The second tap of two on one of those is not for a tab. */
+  protected open(id: StageTabId, event: MouseEvent): void {
+    const isSecondTap = this.isBar() && event.detail > 0 && this.taps.isHasty(event, this.host);
+    if (!this.hasDragged && !isSecondTap) this.active.set(id);
   }
 
   startReordering(): void {

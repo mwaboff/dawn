@@ -23,7 +23,7 @@
             [attr.aria-controls]="'stage-panel-' + tab.id"
             [attr.aria-selected]="tab.id === active()"
             [attr.tabindex]="tab.id === active() ? 0 : -1"
-            (click)="open(tab.id)"
+            (click)="open(tab.id, $event)"
             (keydown)="onKeydown($event, index)"
           >{{ tab.label }}@if (marks()[tab.id]; as mark) {<span class="tabs__mark" [class.is-problem]="mark.isProblem"><span class="tabs__comma">, </span>{{ mark.text }}</span>}</button>
         }

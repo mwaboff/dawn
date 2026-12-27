@@ -142,7 +142,7 @@ export class FakeJournalServer {
   }));
 
   readonly setAudience = vi.fn((_: number, { type, id, audience, openPage, readers }: SetJournalAudienceRequest) => this.save(() => {
-    const before = [...this.pages.values()].find(page => (type === 'PAGE' ? page.id === id : thingsOn(page).some(thing => thing.id === id)));
+    const before = [...this.pages.values()].find(page => ({ PAGE: [page], PART: page.parts, PIN: page.pins })[type].some(thing => thing.id === id));
     if (!before) return refuse(404);
     const wanted: JournalAudience = audience.kind === 'SOME' && audience.userIds.length === 0 ? { kind: 'GM' } : audience;
     const opened = openPage ? joined(before.audience, wanted) : before.audience;

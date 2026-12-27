@@ -5,6 +5,7 @@ import { timer } from 'rxjs';
 import { Popover } from '../../../popover/popover';
 import { SETTLE_MS } from '../../audience/deliberate-taps';
 import { LoadablePictures } from '../../journal-pictures';
+import { quoted } from '../../quoted';
 import { ReadablePin, pinName } from '../map-pin';
 
 /**
@@ -28,7 +29,7 @@ import { ReadablePin, pinName } from '../map-pin';
           @if (link.summary) {
             <p>{{ link.summary }}</p>
           }
-          <button type="button" class="btn btn--primary" (click)="opened.emit(link.id)">{{ link.title === name() ? 'Open' : 'Open “' + link.title + '”' }}</button>
+          <button type="button" class="btn btn--primary" (click)="opened.emit(link.id)">{{ link.title === name() ? 'Open' : 'Open ' + quoted(link.title) }}</button>
         }
         <div class="actions">
           @if (canPoint()) {
@@ -64,6 +65,7 @@ export class PinCard {
   readonly pointed = output<void>();
   readonly closed = output<void>();
 
+  protected readonly quoted = quoted;
   protected readonly name = computed(() => pinName(this.pin()));
   protected readonly pictures = new LoadablePictures(this.campaignId);
   private readonly destroyRef = inject(DestroyRef);

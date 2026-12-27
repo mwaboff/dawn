@@ -12,7 +12,7 @@
   }
   @for (pin of pins(); track pin.id) {
     @let look = looks().get(pin.id);
-    <button type="button" class="pin" [appJournalPinDrag]="writing()?.canChange(pin.id) ? pin : null" [area]="area" (dragged)="onDrag(pin, $event)" (dropped)="writing()!.move(pin, $event)" tabindex="-1" aria-haspopup="dialog" [class.has-dot]="look?.isDot" [class.pin--hidden]="pin.audience?.kind === 'GM'"
+    <button type="button" class="pin" [appJournalPinDrag]="writing()?.canChange(pin.id) ? pin : null" [area]="area" (dragged)="onDrag(pin, $event)" (dropped)="writing()!.moves.move(pin.id, $event)" tabindex="-1" aria-haspopup="dialog" [class.has-dot]="look?.isDot" [class.pin--hidden]="pin.audience?.kind === 'GM'"
       [class.is-dragged]="dragged()?.id === pin.id" [style.left.%]="placeOf(pin).x * 100" [style.top.%]="placeOf(pin).y * 100" [attr.data-pin]="pin.id" [attr.aria-label]="name(pin) + (pin.audience?.kind === 'GM' ? ', GM only' : '')" (click)="onPin($event, pin)">
       @if (look?.isDot) {
         <span class="dot"></span>
@@ -54,11 +54,17 @@
   @if (!writing.written()) {
     <app-journal-pin-button [writing]="writing" />
   }
-  <app-journal-pin-notice [writing]="writing" />
 }
 
-<p id="journal-map-keys" class="keys">Arrows move, + and − zoom{{ isPlacing() ? ', Enter sets the pin' : canPoint() ? ', Enter points' : '' }}.</p>
-<p class="message" role="status" [class.is-empty]="!message()">{{ message() }}</p>
+<!-- One below the other, on the lower edge of the map: what is below it stays free. -->
+<div class="lines" [class.is-over-button]="writing() && !writing()!.written()">
+  @if (writing(); as writing) {
+    <app-journal-sharing-message isOnMap [sharing]="writing.sharing" />
+    <app-journal-pin-notice [writing]="writing" (answered)="focusMap()" />
+  }
+  <p class="message" role="status" [class.is-empty]="!message()">{{ message() }}</p>
+  <p id="journal-map-keys" class="keys">Arrows move, + and − zoom{{ isPlacing() ? ', Enter sets the pin' : canPoint() ? ', Enter points' : '' }}.</p>
+</div>
 
 @if (writing(); as writing) {
   @if (writing.written(); as written) {
@@ -83,7 +89,10 @@
     <app-journal-pin-card [campaignId]="campaignId()" [pin]="one" [origin]="buttonOf(one)" [canPoint]="canPoint()"
       (opened)="openPage.emit($event)" (pointed)="point(one)" (closed)="closePin()">
       @if (writing(); as writing) {
-        <app-journal-pin-who pin-who [writing]="writing" [pin]="one" />
+        <ng-container pin-who>
+          <app-journal-pin-who [writing]="writing" [pin]="one" />
+          <app-journal-sharing-message isInFront [sharing]="writing.sharing" />
+        </ng-container>
       }
       @if (writing()) {
         <button pin-action type="button" class="btn btn--secondary pin-action" (click)="startMoving(one)">Move</button>

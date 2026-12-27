@@ -4,16 +4,15 @@ import { ignoreHeldEnter } from '../../../../utils/double-click.utils';
 import { Popover } from '../../../popover/popover';
 import { AudienceChoice, AudienceOptionId } from '../../audience/audience-choice/audience-choice';
 import { AudienceLabel } from '../../audience/audience-label/audience-label';
-import { audienceOptions } from '../../audience/audience-options';
+import { audienceOptions, likePageWhenOpened } from '../../audience/audience-options';
 import { EVERYONE, GM_ONLY, isFor, isSameAudience, playersIn, withToggled } from '../../audience/audience-changes';
 import { audienceWords } from '../../audience/audience-words';
-import { OPENS_MAP } from '../../audience/audience-window/audience-window';
-import { closedPinWarnings } from '../../audience/closed-links';
+import { OPENS_MAP, closedPinWarnings } from '../../audience/closed-links';
 import { partReaders, partSign } from '../../audience/part-readers';
 import { PinWriting } from '../pin-writing';
 import { ChosenReaders, WrittenPin } from '../written-pin';
 
-/** Who will see a new pin. The same window as for one that is there, but nobody gets it before "Done". */
+/** Who will see a new pin. The same window as for one that is there, but nobody gets it before "Save". */
 @Component({
   selector: 'app-journal-new-pin-readers',
   imports: [AudienceChoice, AudienceLabel, Popover],
@@ -25,12 +24,13 @@ import { ChosenReaders, WrittenPin } from '../written-pin';
     @if (isOpen()) {
       <app-popover title="Who sees this pin?" [origin]="opener" [startAtTitle]="true" (closed)="isOpen.set(false)">
         <app-journal-audience-choice [options]="options()" [players]="players()" [ticked]="ticked()" (chosen)="choose($event)" (toggled)="toggle($event)" />
-        <div class="notes">
-          <p>Counts when you press “Done”.</p>
-          @for (note of notes(); track note) {
-            <p>{{ note }}</p>
-          }
-        </div>
+        @if (hasNotes()) {
+          <div class="notes">
+            @for (note of notes(); track note) {
+              <p>{{ note }}</p>
+            }
+          </div>
+        }
       </app-popover>
     }
   `,
@@ -62,14 +62,16 @@ export class NewPinReaders {
   });
   protected readonly options = computed(() => {
     const [{ audience, opensMap }, map] = [this.written().readers(), this.map()];
-    return audienceOptions({ audience, readers: this.readers(), page: map, players: this.players() })
-      // It is not there yet, so it is only one of the two.
-      .map(option => (option.id === 'likePage' && opensMap ? { ...option, isChosen: false } : option));
+    return audienceOptions({ audience: opensMap && audience.kind === 'ALL' ? undefined : audience, readers: this.readers(), page: map, players: this.players(), hasLikePage: this.hasLikeMap() });
   });
+  private readonly hasLikeMap = likePageWhenOpened(() => this.map().audience, this.isOpen);
   protected readonly notes = computed(() => [
     ...(this.map().audience.kind === 'ALL' ? [] : [OPENS_MAP]),
     ...closedPinWarnings([{ link: this.written().link() ?? undefined, readers: this.readers() }], this.writing().index()!.pages, this.players()),
   ]);
+
+  /** Whether there can be some. Their place doesn't come or go with them. */
+  protected readonly hasNotes = computed(() => this.hasLikeMap() || this.written().link() !== null);
 
   protected choose(option: AudienceOptionId): void {
     this.set({ audience: option === 'gmOnly' ? GM_ONLY : EVERYONE, opensMap: option === 'everyone' });

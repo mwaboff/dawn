@@ -1,6 +1,7 @@
 import { InteractivityChecker } from '@angular/cdk/a11y';
 import { Component, computed, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 import { NEVER, of } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -14,8 +15,10 @@ import { gmJournalPage } from '../../../testing/journal-samples';
 import { JournalConnection, JournalLive } from '../journal-live.service';
 import { JOURNAL_START, JournalWay } from '../journal-place';
 import { JournalView } from '../journal-view/journal-view';
+import { ZoomArea } from '../picture/zoom-area/zoom-area';
 import { FearSharing } from '../table/fear-sharing';
 import { GameTable } from '../table/game-table.service';
+import { PinForm } from './pin-form/pin-form';
 
 const GM: JournalAudience = { kind: 'GM' };
 const ALL: JournalAudience = { kind: 'ALL' };
@@ -54,8 +57,8 @@ describe('The pins of a GM', () => {
   function now<T extends Event>(event: T): T {
     return Object.defineProperty(event, 'timeStamp', { value: performance.now() });
   }
-  function pointer(type: string, x: number, y: number, on: EventTarget, pointerType: string, pointerId = 1): void {
-    on.dispatchEvent(now(Object.assign(new MouseEvent(type, { clientX: x, clientY: y, bubbles: true, cancelable: true, buttons: 1 }), { pointerId, pointerType })));
+  function pointer(type: string, x: number, y: number, on: EventTarget, pointerType: string, held: MouseEventInit = { buttons: 1 }): void {
+    on.dispatchEvent(now(Object.assign(new MouseEvent(type, { clientX: x, clientY: y, bubbles: true, cancelable: true, ...held }), { pointerId: 1, pointerType })));
   }
   function touch(x: number, y: number, on: Element = area()): void {
     for (const type of ['pointerdown', 'pointerup', 'click']) pointer(type, x, y, on, 'touch');
@@ -71,7 +74,7 @@ describe('The pins of a GM', () => {
   }
   function button(text: string, within: ParentNode = document): HTMLElement {
     const all = Array.from(within.querySelectorAll<HTMLElement>('button, [role=radio], [role=checkbox]'));
-    const nameOf = (element: HTMLElement) => (element.getAttribute('aria-label') ?? element.textContent!).replace(/\s+/g, ' ').trim();
+    const nameOf = (element: HTMLElement) => (element.getAttribute('aria-label') ?? element.querySelector('.words')?.textContent ?? element.textContent!).replace(/\s+/g, ' ').trim();
     const found = all.find(element => nameOf(element) === text) ?? all.find(element => nameOf(element).startsWith(text)) ?? all.find(element => element.matches('[role=checkbox]') && nameOf(element).includes(text));
     if (!found) throw new Error(`Nothing to press: ${text}`);
     return found;
@@ -97,6 +100,19 @@ describe('The pins of a GM', () => {
   async function openCard(text: string): Promise<void> {
     await press(text, area());
   }
+  async function edit(text: string): Promise<void> {
+    await openCard(text);
+    await press('Edit', one('.popover')!);
+  }
+  async function findPage(words: string): Promise<void> {
+    const finder = one('.popover input[placeholder]') as HTMLInputElement;
+    finder.value = words;
+    finder.dispatchEvent(new Event('input'));
+    await settle();
+  }
+  /** The window that was opened last. */
+  const front = () => Array.from(document.querySelectorAll('.popover')).at(-1)!;
+  const isTicked = (text: string) => button(text, front()).getAttribute('aria-pressed') === 'true';
   async function changeElsewhere(change: Partial<GmJournalPage>, isKnown = true): Promise<void> {
     server.pages.set('harbor', { ...map(), ...change });
     if (isKnown) status.set({ role: 'GM', revision: `${status()?.revision}+`, hasNews: false });
@@ -152,7 +168,7 @@ describe('The pins of a GM', () => {
   });
 
   describe('a new one', () => {
-    it('is there with a tap on the spot, a word and “Done”, for the GM only, and nobody is shown the spot', async () => {
+    it('is there with a tap on the spot, a word and “Save”, for the GM only, and nobody is shown the spot', async () => {
       await render();
       await press('Add a pin');
       expect(title()).toMatch(/ the spot$/);
@@ -165,7 +181,7 @@ describe('The pins of a GM', () => {
 
       await write('The tower');
       expect(one('[data-pin="new"]')!.textContent).toContain('The tower');
-      await press('Done');
+      await press('Save');
       expect(windowTitle()).toBeUndefined();
       expect(stored('The tower')).toMatchObject([{ x: .5, y: .25, sign: 'STAR', audience: GM }]);
       expect(sendPing).not.toHaveBeenCalled();
@@ -190,7 +206,7 @@ describe('The pins of a GM', () => {
       await render();
       await placeNew(399, 1);
       await write('Corner');
-      await press('Done');
+      await press('Save');
       expect(stored('Corner')).toMatchObject([{ x: .985, y: .015 }]);
     });
 
@@ -215,17 +231,14 @@ describe('The pins of a GM', () => {
     it('can lead to a page and have another sign', async () => {
       await render();
       await placeNew();
-      const finder = one('.popover input[placeholder]') as HTMLInputElement;
-      finder.value = 'cell';
-      finder.dispatchEvent(new Event('input'));
-      await settle();
+      await findPage('cell');
       await press('The cellar', one('.popover')!);
       one('.popover input[aria-label="Skull"]')!.click();
-      await press('Done');
+      await press('Save');
       expect(map().pins.at(-1)).toMatchObject({ sign: 'SKULL', link: { id: 'cellar' } });
     });
 
-    it('is given to somebody only with “Done”, and then says so', async () => {
+    it('is given to somebody only with “Save”, and then says so', async () => {
       await render();
       await placeNew();
       await write('The tower');
@@ -233,20 +246,20 @@ describe('The pins of a GM', () => {
       await press('Everyone', Array.from(document.querySelectorAll('.popover')).at(-1));
       expect(server.addPin).not.toHaveBeenCalled();
       expect(server.setAudience).not.toHaveBeenCalled();
-      await press('Done');
+      await press('Save');
       await settle();
       expect(stored('The tower')).toMatchObject([{ audience: ALL }]);
       expect(server.setAudience).toHaveBeenCalledTimes(1);
       expect(document.body.textContent).toContain('Everyone can see “The tower” now.');
     });
 
-    it('is sent once for two taps on “Done”', async () => {
+    it('is sent once for two taps on “Save”', async () => {
       await render();
       await placeNew();
       await write('Once');
       server.next.push('slow');
       await settle(1100);
-      const done = button('Done');
+      const done = button('Save');
       click(done);
       await settle(100);
       click(done);
@@ -260,40 +273,98 @@ describe('The pins of a GM', () => {
       await placeNew();
       await write('Lost');
       server.next.push('lost');
-      await press('Done');
+      await press('Save');
       expect(problem()).toBe('Couldn’t save this pin. Nothing you wrote is lost.');
       expect(labelField().value).toBe('Lost');
 
       await write('Lost and found');
-      await press('Done');
+      await press('Save');
       expect(map().pins).toHaveLength(3);
       expect(stored('Lost and found')).toHaveLength(1);
       expect(windowTitle()).toBeUndefined();
     });
 
-    it('stays as it was written without a connection, and is sent with the next “Done”', async () => {
+    it('stays as it was written without a connection, and is sent with the next “Save”', async () => {
       await render();
       await placeNew();
       await write('No net');
       server.next.push(0);
-      await press('Done');
+      await press('Save');
       expect(windowTitle()).toBe('New pin');
-      await press('Done');
+      await press('Save');
       expect(stored('No net')).toHaveLength(1);
+    });
+
+    it('is not taken for an older one on the same spot when it is sent again', async () => {
+      await render({ pins: [{ ...inn, x: .5, y: .25 }] });
+      await placeNew(200, 100);
+      await write('Beside the inn');
+      server.next.push(0);
+      await press('Save');
+      await press('Save');
+      expect(map().pins).toMatchObject([{ id: 'inn', label: 'The inn', audience: ALL }, { label: 'Beside the inn', audience: GM }]);
+    });
+
+    it('is not saved with a tap that comes right after one on something else', async () => {
+      await render();
+      await placeNew();
+      await settle(1100);
+      click(one('.popover legend')!);
+      await settle(150);
+      click(button('Save'));
+      await settle();
+      expect(server.addPin).not.toHaveBeenCalled();
+    });
+
+    it('is not begun right after a tap on the map, which is not its place either', async () => {
+      await render();
+      await settle(1100);
+      touch(200, 100);
+      await settle(150);
+      click(button('Add a pin'));
+      await settle(400);
+      expect(windowTitle()).toBeUndefined();
+      expect(title()).toBe('The harbor');
+    });
+
+    it('stays in sight above the window that covers the map', async () => {
+      await render();
+      await placeNew(200, 380);
+      const bringIntoSight = vi.spyOn(ZoomArea.prototype, 'bringIntoSight');
+      const rect = vi.spyOn(one('app-journal-map-view')!, 'getBoundingClientRect').mockReturnValue({ bottom: 400 } as DOMRect);
+      fixture.debugElement.query(By.directive(PinForm)).triggerEventHandler('topChanged', 150);
+      await settle();
+      expect(rect).toHaveBeenCalled();
+      expect(bringIntoSight).toHaveBeenCalledWith({ x: .5, y: .95 }, expect.any(Number));
+      expect(fixture.debugElement.query(By.directive(ZoomArea)).componentInstance.covered()).toBe(250);
+    });
+
+    it('keeps the page it leads to when the tap on that was the first of two, and the focus goes along', async () => {
+      await render();
+      await placeNew();
+      await findPage('cell');
+      await press('The cellar', front());
+      const unlink = button('Don’t lead to The cellar');
+      expect(document.activeElement).toBe(unlink);
+      await settle(100);
+      click(unlink);
+      await settle();
+      expect(one('.link__title')!.textContent).toBe('The cellar');
+
+      await press('Don’t lead to The cellar');
+      expect(one('.link__title')).toBeNull();
+      expect(document.activeElement).toBe(one('.popover input[placeholder]'));
     });
 
     it('loses only its link when that page is gone', async () => {
       await render();
       await placeNew();
-      const finder = one('.popover input[placeholder]') as HTMLInputElement;
-      finder.value = 'cell';
-      finder.dispatchEvent(new Event('input'));
-      await settle();
+      await findPage('cell');
       await press('The cellar', one('.popover')!);
       server.pages.delete('cellar');
-      await press('Done');
+      await press('Save');
       expect(problem()).toBe('“The cellar” was deleted, so the pin can’t lead there.');
-      await press('Done');
+      await press('Save');
       expect(map().pins).toHaveLength(3);
     });
   });
@@ -301,49 +372,45 @@ describe('The pins of a GM', () => {
   describe('one that is there', () => {
     it('is changed in its window, with the readers that the screen showed', async () => {
       await render();
-      await openCard('The inn');
-      await press('Edit', one('.popover')!);
+      await edit('The inn');
       await write('The old inn');
-      await press('Done');
+      await press('Save');
       expect(stored('The old inn')).toMatchObject([{ id: 'inn', x: .25, y: .5, sign: 'INN' }]);
       expect(server.updatePin.mock.lastCall![2].readers).toBe('{"kind":"ALL"}');
     });
 
     it('is not saved when others see it by now, until the GM has looked and pressed again', async () => {
       await render();
-      await openCard('The bell');
-      await press('Edit', one('.popover')!);
+      await edit('The bell');
       await write('The great bell');
       await changeElsewhere({ pins: [inn, { ...bell, audience: ALL }] }, false);
-      await press('Done');
+      await press('Save');
       expect(problem()).toBe('Not saved: who can see this pin has changed.');
       expect(map().pins[1].label).toBe('The bell');
 
       // No second tap of two any more, but nobody has read that line yet.
       await settle(700);
-      click(button('Done'));
+      click(button('Save'));
       await settle();
       expect(server.updatePin).toHaveBeenCalledTimes(1);
-      await press('Done');
+      await press('Save');
       expect(map().pins[1]).toMatchObject({ label: 'The great bell', audience: ALL });
     });
 
-    it('that was deleted elsewhere keeps what was written, and is added again only with “Done”', async () => {
+    it('that was deleted elsewhere keeps what was written, and is added again only with “Save”', async () => {
       await render();
-      await openCard('The bell');
-      await press('Edit', one('.popover')!);
+      await edit('The bell');
       await write('The great bell');
       await changeElsewhere({ pins: [inn] });
-      expect(problem()).toBe('This pin was deleted on another device. “Done” adds it again.');
+      expect(problem()).toBe('This pin was deleted on another device. “Save” adds it again.');
       expect(server.addPin).not.toHaveBeenCalled();
-      await press('Done');
+      await press('Save');
       expect(stored('The great bell')).toMatchObject([{ x: .75, y: .5, sign: 'BELL', audience: GM }]);
     });
 
     it('is deleted after one question', async () => {
       await render();
-      await openCard('The inn');
-      await press('Edit', one('.popover')!);
+      await edit('The inn');
       await press('Delete', one('.popover')!);
       expect(server.deletePin).not.toHaveBeenCalled();
       await press('Keep it');
@@ -354,8 +421,54 @@ describe('The pins of a GM', () => {
     });
   });
 
+  describe('deleting', () => {
+    it('asks with the focus on the answer, and gives it back', async () => {
+      await render();
+      await edit('The inn');
+      await press('Delete', front());
+      const answer = document.activeElement!;
+      expect(answer.textContent).toBe('Delete');
+      expect(one(`#${answer.getAttribute('aria-describedby')}`)!.textContent).toBe('Delete this pin?');
+      await press('Keep it');
+      expect(document.activeElement!.textContent).toBe('Delete');
+      expect(has('Keep it')).toBe(false);
+    });
+
+    it('is done when the pin is gone after an answer that was lost', async () => {
+      await render();
+      await edit('The inn');
+      await press('Delete', front());
+      server.next.push('lost');
+      await press('Delete', front());
+      expect(problem()).toBe('Couldn’t delete this pin.');
+      expect(TestBed.inject(JournalLive).checkSoon).toHaveBeenCalled();
+      await changeElsewhere({});
+      expect(windowTitle()).toBeUndefined();
+      expect(server.addPin).not.toHaveBeenCalled();
+    });
+
+    it('is done when the server has it no more', async () => {
+      await render();
+      await edit('The inn');
+      await press('Delete', front());
+      await changeElsewhere({ pins: [bell] }, false);
+      await press('Delete', front());
+      expect(windowTitle()).toBeUndefined();
+      expect(one('[data-pin="inn"]')).toBeNull();
+    });
+
+    it('asks nothing any more once somebody else has done it', async () => {
+      await render();
+      await edit('The inn');
+      await press('Delete', front());
+      await changeElsewhere({ pins: [bell] });
+      expect(has('Keep it')).toBe(false);
+      expect(problem()).toBe('This pin was deleted on another device. “Save” adds it again.');
+    });
+  });
+
   describe('moving', () => {
-    const mouse = (type: string, x: number, y: number, on: EventTarget = one('[data-pin="inn"]')!) => pointer(type, x, y, on, 'mouse');
+    const mouse = (type: string, x: number, y: number, on: EventTarget = one('[data-pin="inn"]')!, held?: MouseEventInit) => pointer(type, x, y, on, 'mouse', held);
     async function drag(to: [number, number]): Promise<void> {
       mouse('pointerdown', 100, 200);
       mouse('pointermove', to[0], to[1]);
@@ -373,9 +486,35 @@ describe('The pins of a GM', () => {
       expect(notice()).toBe('Moved “The inn”. Undo');
       expect(sendPing).not.toHaveBeenCalled();
 
+      await settle(1100);
+      click(one('h1')!);
+      await settle(150);
+      click(button('Undo'));
+      await settle();
+      expect(map().pins[0]).toMatchObject({ x: .75, y: .75 });
+
       await press('Undo');
       expect(map().pins[0]).toMatchObject({ x: .25, y: .5 });
       expect(notice()).toBe('');
+    });
+
+    it('is over with the first of two taps: the second one points for nobody and opens no pin', async () => {
+      await render();
+      for (const second of [() => touch(300, 300), () => click(one('[data-pin="bell"]')!), () => button('Set the pin').click()]) {
+        await openCard('The inn');
+        await press('Move');
+        const cross = one('app-journal-map-aim button')!;
+        await settle(500);
+        await tap(300, 300);
+        if (second.toString().includes('Set the pin')) cross.click();
+        else second();
+        await settle(400);
+        expect(sendPing).not.toHaveBeenCalled();
+        expect(one('.popover')).toBeNull();
+      }
+      await settle(500);
+      await tap(300, 300);
+      expect(sendPing).toHaveBeenCalledTimes(1);
     });
 
     it('goes by dragging with a mouse, and the click that ends it opens nothing', async () => {
@@ -387,6 +526,31 @@ describe('The pins of a GM', () => {
       await settle();
       expect(map().pins[0]).toMatchObject({ x: .5, y: .25 });
       expect(one('.popover')).toBeNull();
+    });
+
+    it('goes on where a quick mouse has left the pin before it moved', async () => {
+      await render();
+      mouse('pointerdown', 100, 200);
+      mouse('pointermove', 200, 100, document.body);
+      await settle();
+      expect(placeOf('inn')).toEqual(['50%', '25%']);
+      mouse('pointerup', 200, 100, document.body);
+      await settle();
+      expect(map().pins[0]).toMatchObject({ x: .5, y: .25 });
+    });
+
+    it('is given up when the mouse was let go outside the window, and doesn’t begin with its other button', async () => {
+      await render();
+      await drag([200, 100]);
+      mouse('pointermove', 300, 100, document.body, { buttons: 0 });
+      mouse('pointermove', 300, 300, document.body);
+      mouse('pointerup', 300, 300, document.body);
+      mouse('pointerdown', 100, 200, undefined, { button: 2, buttons: 2 });
+      mouse('pointermove', 200, 100, undefined, { buttons: 2 });
+      mouse('pointerup', 200, 100);
+      await settle();
+      expect(placeOf('inn')).toEqual(['25%', '50%']);
+      expect(server.updatePin).not.toHaveBeenCalled();
     });
 
     it('doesn’t begin with a hand that trembles, nor with a finger', async () => {
@@ -437,19 +601,27 @@ describe('The pins of a GM', () => {
       await settle();
       expect(notice()).toBe('Not saved: who can see “The inn” has changed. Undo Try again');
       status.set({ role: 'GM', revision: 'r9', hasNews: false });
+      await settle(700);
+      click(button('Try again'));
       await settle(3000);
       expect(map().pins[0].x).toBe(.25);
+      click(area());
+      await settle(150);
+      click(button('Try again'));
+      await settle();
+      expect(server.updatePin).toHaveBeenCalledTimes(1);
 
       await press('Try again');
       expect(map().pins[0]).toMatchObject({ x: .5, audience: some(7) });
     });
 
-    it('is given up with “Undo” after that, without sending anything', async () => {
+    it('shows who sees the pin by now, and is given up with “Undo” without sending anything', async () => {
       await render();
-      await changeElsewhere({ pins: [{ ...inn, audience: some(7) }, bell] }, false);
+      await changeElsewhere({ pins: [{ ...inn, audience: GM }, bell] }, false);
       await drag([200, 100]);
       mouse('pointerup', 200, 100);
       await settle();
+      expect(one('[data-pin="inn"]')!.getAttribute('aria-label')).toBe('The inn, GM only');
       await press('Undo');
       expect(placeOf('inn')).toEqual(['25%', '50%']);
       expect(server.updatePin).toHaveBeenCalledTimes(1);
@@ -475,7 +647,61 @@ describe('The pins of a GM', () => {
     });
   });
 
+  describe('who will see a new one', () => {
+    it('can be everyone who has the map, which nobody else gets with it', async () => {
+      await render({ audience: some(7) });
+      await placeNew();
+      await write('The tower');
+      await press('Who sees this pin');
+      await press('Like the map', front());
+      await press('Save');
+      await settle();
+      expect(map().audience).toEqual(some(7));
+      expect(stored('The tower')).toMatchObject([{ audience: ALL }]);
+    });
+
+    it('can be somebody without the map, who gets it with the pin', async () => {
+      await render({ audience: GM });
+      await placeNew();
+      await write('The tower');
+      await press('Who sees this pin');
+      expect(front().textContent).toContain('Whoever gets this pin gets the map too, but not its other pins.');
+      await press('sam', front());
+      await press('Close', front());
+      expect(server.setAudience).not.toHaveBeenCalled();
+      await press('Save');
+      await settle();
+      expect(map()).toMatchObject({ audience: some(7), pins: [{ audience: GM }, { audience: GM }, { label: 'The tower', audience: some(7) }] });
+    });
+
+    it('is everyone or the GM on a map that everyone has, with nothing else to say', async () => {
+      await render();
+      await placeNew();
+      await press('Who sees this pin');
+      expect(front().textContent).not.toContain('Like the map');
+      expect(isTicked('GM only')).toBe(true);
+      expect(front().querySelector('.notes')).toBeNull();
+      await press('Everyone', front());
+      await press('Who sees this pin');
+      expect(isTicked('Everyone')).toBe(true);
+    });
+  });
+
   describe('who sees it', () => {
+    it('is said in the card that lies over the map, with the way back, and on the map once that is closed', async () => {
+      const said = (within: string) => one(`${within} app-journal-sharing-message`)?.textContent?.trim() ?? '';
+      await render();
+      await openCard('The bell');
+      await press('Who sees', front());
+      await press('Everyone', front());
+      expect(said('.popover')).toContain('Everyone can see “The bell” now.');
+      expect(said('.lines')).toBe('');
+      await press('Close', front());
+      expect(said('.lines')).toContain('Everyone can see “The bell” now.');
+      await press('Undo');
+      expect(map().pins[1].audience).toEqual(GM);
+    });
+
     it('is changed in the card at once, and says what stays closed', async () => {
       await render({ pins: [{ ...bell, link: { id: 'cellar', kind: 'PLACE', title: 'The cellar' } }] });
       await openCard('The bell');
@@ -504,14 +730,30 @@ describe('The pins of a GM', () => {
     expect(one('.popover')!.textContent).toContain('Stays GM only: 1 pin.');
   });
 
-  it('are not to be changed outside the GM screen or as somebody else', async () => {
+  it('are not to be changed as somebody else sees them', async () => {
+    await render();
+    fixture.componentInstance.way.set(JOURNAL_START);
+    await press('More');
+    click(one('.popover app-journal-player-name')!);
+    await settle();
+    await press('Maps');
+    await press('The harbor');
+    await settle(500);
+    expect(title()).toBe('The harbor');
+    expect(has('Add a pin')).toBe(false);
+    await openCard('The inn');
+    expect(Array.from(front().querySelectorAll('button'), element => element.textContent!.trim())).not.toContain('Edit');
+    expect(front().textContent).not.toContain('Move');
+  });
+
+  it('are not to be changed outside the GM screen', async () => {
     await render();
     expect(has('Add a pin')).toBe(true);
     fixture.componentInstance.outside.set('GM Screen');
     await settle();
     expect(has('Add a pin')).toBe(false);
     await openCard('The inn');
-    expect(has('Move')).toBe(false);
-    expect(has('Edit')).toBe(false);
+    expect(Array.from(front().querySelectorAll('button'), element => element.textContent!.trim())).not.toContain('Edit');
+    expect(front().textContent).not.toContain('Move');
   });
 });

@@ -1,5 +1,5 @@
 import { DOCUMENT } from '@angular/common';
-import { DestroyRef, Directive, ElementRef, inject, input, output } from '@angular/core';
+import { DestroyRef, Directive, inject, input, output } from '@angular/core';
 
 import { JournalPoint } from '../../../models/journal-api.model';
 import { EscapeStack } from '../../../services/escape-stack.service';
@@ -16,13 +16,9 @@ const CLICK_PX = 5;
   selector: '[appJournalPinDrag]',
   host: {
     '(pointerdown)': 'onDown($event)',
-    '(pointermove)': 'onMove($event)',
-    '(pointerup)': 'onUp()',
-    '(pointercancel)': 'stop()',
   },
 })
 export class PinDrag {
-  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private readonly document = inject(DOCUMENT);
   private readonly escapes = inject(EscapeStack);
 
@@ -39,9 +35,13 @@ export class PinDrag {
   /** With Escape, and the button of the mouse is still down. */
   private isPutBack = false;
   private leaveEscapes: (() => void) | null = null;
+  private listening: AbortController | null = null;
 
   constructor() {
-    inject(DestroyRef).onDestroy(() => this.leaveEscapes?.());
+    inject(DestroyRef).onDestroy(() => {
+      this.leaveEscapes?.();
+      this.listening?.abort();
+    });
   }
 
   protected onDown(event: PointerEvent): void {
@@ -52,18 +52,21 @@ export class PinDrag {
     this.isPutBack = false;
     const spot = this.area().spotOf(event);
     this.held = { x: event.clientX, y: event.clientY, offset: { x: pin.x - spot.x, y: pin.y - spot.y } };
+    // Not on the pin: a quick mouse is off it before it has moved.
+    this.listening?.abort();
+    this.listening = new AbortController();
+    const { signal } = this.listening;
+    this.document.addEventListener('pointermove', move => this.onMove(move), { signal });
+    this.document.addEventListener('pointerup', () => this.onUp(), { signal });
+    this.document.addEventListener('pointercancel', () => this.letGo(), { signal });
   }
 
-  protected onMove(event: PointerEvent): void {
-    if (!this.held) return;
+  private onMove(event: PointerEvent): void {
     // Let go of outside the window.
-    if (event.buttons === 0) {
-      this.stop();
-      return;
-    }
+    if (event.buttons === 0) this.letGo();
+    if (!this.held) return;
     if (!this.at) {
       if (Math.hypot(event.clientX - this.held.x, event.clientY - this.held.y) < CLICK_PX) return;
-      this.host.setPointerCapture?.(event.pointerId);
       this.leaveEscapes = this.escapes.add(() => {
         this.stop();
         this.isPutBack = true;
@@ -74,14 +77,18 @@ export class PinDrag {
     this.dragged.emit(this.at);
   }
 
-  protected onUp(): void {
-    const { at } = this;
-    if (at) this.dropped.emit(at);
-    if (at || this.isPutBack) this.skipClick();
+  private onUp(): void {
+    if (this.at) this.dropped.emit(this.at);
+    if (this.at || this.isPutBack) this.skipClick();
+    this.letGo();
+  }
+
+  private letGo(): void {
+    this.listening?.abort();
     this.stop();
   }
 
-  protected stop(): void {
+  private stop(): void {
     this.held = null;
     if (!this.at) return;
     this.at = null;

@@ -36,6 +36,9 @@ export function closedPinWarnings(
     .map(({ who, names }) => `${who === 'Everyone' ? 'Players' : who} can’t open ${names} from the map.`);
 }
 
+/** For a pin on a map that not everyone has. */
+export const OPENS_MAP = 'Whoever gets this pin gets the map too, but not its other pins.';
+
 /** Those who don't have the pages, and the first few of the links that lead them there. */
 function closedLinksByReaders(
   links: readonly { readonly pageId: string; readonly words: string; readonly readers: JournalAudience }[], pages: readonly GmJournalPageSummary[], players: readonly JournalPlayer[],

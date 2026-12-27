@@ -11,9 +11,10 @@ import { JournalAudience, JournalPicture, JournalPoint } from '../../../../model
 import { JournalService } from '../../../../services/journal.service';
 import { createStoredIds } from '../../../../utils/stored-ids';
 import { Popover } from '../../../popover/popover';
-import { DeliberateTaps, isSoonAfter } from '../../audience/deliberate-taps';
+import { DeliberateTaps, SETTLE_MS, isSoonAfter } from '../../audience/deliberate-taps';
 import { Size } from '../../picture/zoom-area/zoom';
 import { Tap, ZoomArea } from '../../picture/zoom-area/zoom-area';
+import { SharingMessageLine } from '../../sharing-message/sharing-message';
 import { MapAim } from '../map-aim/map-aim';
 import { ReadablePin, closestPin, nextInStack, pinName } from '../map-pin';
 import { MapPings } from '../map-pings';
@@ -42,7 +43,7 @@ const SPOT_MARGIN_PX = 72;
  */
 @Component({
   selector: 'app-journal-map-view',
-  imports: [MapAim, PinButton, PinCard, PinDrag, PinForm, PingLayer, PinNoticeLine, PinSign, PinWho, Popover, ZoomArea],
+  imports: [MapAim, PinButton, PinCard, PinDrag, PinForm, PingLayer, PinNoticeLine, PinSign, PinWho, Popover, SharingMessageLine, ZoomArea],
   templateUrl: './map-view.html',
   styleUrls: ['./map-view.css', './map-pins.css', '../../journal-shared.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -169,34 +170,37 @@ export class MapView {
 
   /** A tap that closes a window is only for that. By the time it is known to be one tap, the window has gone. */
   protected onDown({ timeStamp }: PointerEvent): void {
-    if (this.question() !== null || this.document.querySelector('.cdk-overlay-container [role="dialog"]') !== null) this.ignoredUntil = timeStamp;
+    if (this.question() !== null || this.document.querySelector('.cdk-overlay-container [role="dialog"]') !== null) this.ignoreUntil(timeStamp);
   }
 
   /** The second tap of two, where the first has opened the map, closed a window or pressed a button. */
   protected onClick(event: MouseEvent): void {
     const isNew = event.timeStamp < this.appearedAt || isSoonAfter(event.timeStamp, this.appearedAt);
-    if (isNew || this.taps.isHasty(event, event.currentTarget as Element)) this.ignoredUntil = event.timeStamp;
+    if (isNew || this.taps.isHasty(event, event.currentTarget as Element)) this.ignoreUntil(event.timeStamp);
   }
 
   protected onTap(spot: Tap): void {
     this.question.set(null);
     if (spot.time <= this.ignoredUntil) return;
-    if (this.isPlacing()) this.setPlace(spot);
-    if (this.isPlacing() || spot.time <= this.ignoredUntil || !this.canPoint()) return;
+    if (this.isPlacing()) {
+      this.setPlace(spot);
+      return;
+    }
+    if (!this.canPoint()) return;
     if (this.pointed.ids()) this.point(spot);
     else this.question.set(spot);
   }
 
   protected onAim(spot: JournalPoint): void {
+    if (performance.now() <= this.ignoredUntil) return;
     if (this.isPlacing()) this.setPlace(spot);
-    // The second press of two is not for the players either.
-    else if (!isSoonAfter(performance.now(), this.ignoredUntil)) this.point(spot);
+    else this.point(spot);
   }
 
-  /** Whatever was begun until now on the map was still about the pin. */
+  /** The next tap or press is the second one of two, and still about the pin. */
   protected setPlace(spot: JournalPoint): void {
     this.writing()!.setPlace(spot);
-    this.ignoredUntil = performance.now();
+    this.ignoreUntil(performance.now() + SETTLE_MS);
     this.changes.detectChanges();
     this.form()?.focus();
   }
@@ -233,6 +237,7 @@ export class MapView {
 
   /** Buttons are larger than their signs and can overlap, so the finger means the closest one. */
   protected onPin(event: MouseEvent, pin: ReadablePin): void {
+    if (event.timeStamp <= this.ignoredUntil) return;
     const area = this.area();
     const isOnSign = event.detail > 0 && !(event.target as Element).closest('[data-label]');
     const closest = area && isOnSign ? closestPin(this.pins(), area.spotOf(event), area.sheet(), PIN_REACH_PX) : null;
@@ -251,11 +256,16 @@ export class MapView {
     this.openPinId.set(null);
   }
 
+  private ignoreUntil(time: number): void {
+    this.ignoredUntil = Math.max(this.ignoredUntil, time);
+  }
+
   private isByKeyboard(): boolean {
     return this.document.activeElement?.matches(':focus-visible') ?? false;
   }
 
-  private focusMap(): void {
+  /** For a button that had the focus and has gone. */
+  protected focusMap(): void {
     this.host.querySelector<HTMLElement>('app-journal-zoom-area')?.focus();
   }
 

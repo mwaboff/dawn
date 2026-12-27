@@ -1,5 +1,5 @@
 @let pin = written();
-<app-popover [title]="pin.id() ? 'Edit the pin' : 'New pin'" [origin]="origin()" [closeOnOutsideClick]="pin.id() !== null && !pin.isChanged() && !pin.isSaving()" [coversPage]="true" [startAtTitle]="pin.id() !== null" [roomAbove]="roomAbove()" (closed)="close()">
+<app-popover [title]="pin.id() ? 'Edit the pin' : 'New pin'" [origin]="origin()" [closeOnOutsideClick]="pin.id() !== null && !pin.isChanged() && !pin.isSaving()" [coversPage]="true" [canStandBeside]="true" [startAtTitle]="pin.id() !== null" [roomAbove]="roomAbove()" (closed)="close()">
   <div #body class="fields">
     <label class="journal-field">
       <span>Label</span>
@@ -12,7 +12,7 @@
         <span>Leads to</span>
         <div class="link">
           <span class="link__title">{{ link.title }}</span>
-          <button type="button" class="journal-icon" [attr.aria-label]="'Don’t lead to ' + link.title" (click)="pin.link.set(null)">✕</button>
+          <button #unlinker type="button" class="journal-icon" (keydown)="ignoreHeldEnter($event)" [attr.aria-label]="'Don’t lead to ' + link.title" (click)="leadNowhere($event)">✕</button>
         </div>
       </div>
     } @else {
@@ -34,7 +34,7 @@
     }
 
     <fieldset class="signs">
-      <legend>Sign</legend>
+      <legend>Icon</legend>
       @for (sign of signs; track sign.id) {
         <label [title]="sign.name">
           <input type="radio" name="journal-pin-sign" [attr.aria-label]="sign.name" [checked]="pin.sign() === sign.id" (change)="pin.sign.set(sign.id)" />
@@ -48,13 +48,13 @@
     @if (pin.problem(); as problem) {
       <p class="problem" role="alert">{{ problem }}</p>
     }
-    @if (isAsking()) {
-      <button type="button" class="journal-link" (click)="isAsking.set(false)">Keep it</button>
-      <p class="question">Delete this pin?</p>
-      <button type="button" class="btn btn--danger" [attr.aria-disabled]="pin.isSaving() || null" (keydown)="ignoreHeldEnter($event)" (click)="delete($event)">Delete</button>
+    @if (pin.isAsking()) {
+      <button type="button" class="journal-link" (keydown)="ignoreHeldEnter($event)" (click)="keep()">Keep it</button>
+      <p id="journal-pin-question" class="question">Delete this pin?</p>
+      <button #confirmer type="button" class="btn btn--danger" aria-describedby="journal-pin-question" [attr.aria-disabled]="pin.isSaving() || null" (keydown)="ignoreHeldEnter($event)" (click)="delete($event)">Delete</button>
     } @else {
       @if (pin.id()) {
-        <button type="button" class="journal-link delete" (click)="isAsking.set(true)">Delete</button>
+        <button #deleter type="button" class="journal-link delete" (keydown)="ignoreHeldEnter($event)" (click)="ask()">Delete</button>
       } @else {
         <button type="button" class="journal-link" (click)="close()">Cancel</button>
       }
@@ -63,7 +63,7 @@
       } @else if (!pin.id()) {
         <app-journal-new-pin-readers class="who" [writing]="writing()" [written]="pin" />
       }
-      <button type="button" class="btn btn--primary" [attr.aria-disabled]="!writing().canSave() || null" (keydown)="ignoreHeldEnter($event)" (click)="done($event)">{{ pin.isSaving() ? 'Saving' : 'Done' }}</button>
+      <button type="button" class="btn btn--primary" [attr.aria-disabled]="!writing().canSave() || null" (keydown)="ignoreHeldEnter($event)" (click)="done($event)">{{ pin.isSaving() ? 'Saving' : 'Save' }}</button>
     }
   </div>
   <app-journal-sharing-message isInFront [sharing]="writing().sharing" />

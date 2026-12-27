@@ -212,6 +212,26 @@ describe('StageTabs', () => {
     for (const key of ['Enter', ' ', 'Tab']) expect(press(key).defaultPrevented).toBe(false);
   });
 
+  it('opens nothing as a bar with the second tap of two, where the first was on a window that lay over it', async () => {
+    const { active, isBar } = fixture.componentInstance;
+    const tap = (target: EventTarget, timeStamp: number, detail = 1) =>
+      target.dispatchEvent(Object.defineProperty(new MouseEvent('click', { bubbles: true, detail }), 'timeStamp', { value: timeStamp }));
+    isBar.set(true);
+    await fixture.whenStable();
+
+    tap(notes(), 1000);
+    tap(button('Rules'), 1150);
+    expect(active()).toBe('journal');
+
+    // From tab to tab it may go quickly, and Enter is no second tap.
+    tap(button('Rules'), 2000);
+    tap(button('Fight'), 2150);
+    expect(active()).toBe('fight');
+    tap(notes(), 3000);
+    tap(button('Rules'), 3150, 0);
+    expect(active()).toBe('rules');
+  });
+
   it('moves along the tabs with the keys in their new order', async () => {
     await click('Reorder tabs');
     await click('Move Fight earlier');

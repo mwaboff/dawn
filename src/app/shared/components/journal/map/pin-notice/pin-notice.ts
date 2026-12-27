@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, effect, inject, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, effect, inject, input, output } from '@angular/core';
 
 import { isSecondClick } from '../../../../utils/double-click.utils';
 import { DeliberateTaps } from '../../audience/deliberate-taps';
@@ -11,7 +11,7 @@ const SHOWN_MS = 6_000;
 @Component({
   selector: 'app-journal-pin-notice',
   template: `
-    @if (writing().notice(); as notice) {
+    @if (writing().moves.notice(); as notice) {
       <div class="notice journal-settles">
         <p>{{ notice.text }}</p>
         @if (notice.canUndo) {
@@ -37,22 +37,28 @@ const SHOWN_MS = 6_000;
 export class PinNoticeLine {
   private readonly taps = inject(DeliberateTaps);
   readonly writing = input.required<PinWriting>();
-  private readonly isUnread = readFirst(() => this.writing().notice()?.text);
+  /** One of its buttons was pressed, and goes. */
+  readonly answered = output<void>();
+  private readonly hasToRead = readFirst(() => this.writing().moves.notice()?.text);
 
   constructor() {
     effect(onCleanup => {
-      const notice = this.writing().notice();
+      const notice = this.writing().moves.notice();
       if (!notice || notice.stays) return;
-      const timer = setTimeout(() => this.writing().forgetLastMove(), SHOWN_MS);
+      const timer = setTimeout(() => this.writing().moves.forgetLast(), SHOWN_MS);
       onCleanup(() => clearTimeout(timer));
     });
   }
 
   protected undo(event: MouseEvent): void {
-    if (!isSecondClick(event) && !this.taps.isHasty(event)) this.writing().undoMove();
+    if (isSecondClick(event) || this.taps.isHasty(event)) return;
+    this.writing().moves.undo();
+    this.answered.emit();
   }
 
   protected retry(event: MouseEvent): void {
-    if (!isSecondClick(event) && !this.taps.isHasty(event) && !this.writing().isLooking() && !this.isUnread()) this.writing().retry();
+    if (isSecondClick(event) || this.taps.isHasty(event) || this.writing().isLooking() || this.hasToRead(event)) return;
+    this.writing().moves.retry();
+    this.answered.emit();
   }
 }

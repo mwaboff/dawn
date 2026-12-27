@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Signal, computed, effect, inject, linkedSignal, signal, untracked } from '@angular/core';
+import { Signal, computed, effect, inject, linkedSignal, untracked } from '@angular/core';
 import { Observable, defer, switchMap } from 'rxjs';
 
 import { GmJournalIndex, GmJournalPage, GmJournalPin, JournalPoint } from '../../../models/journal-api.model';
@@ -13,33 +13,12 @@ import { JournalStore } from '../journal-store.service';
 import { quoted } from '../quoted';
 import { READERS_OF_HIDDEN_PAGE, isReadersChanged } from '../readers-changed';
 import { ReadablePin } from './map-pin';
+import { PinMoves, statusOf } from './pin-moves';
 import { WrittenPin, insideEdge } from './written-pin';
 
-/** A pin that was let go somewhere else, until the server has it there. */
-interface Move {
-  readonly mapId: string;
-  /** As it was before. */
-  readonly pin: GmJournalPin;
-  readonly to: JournalPoint;
-  /** Those that the screen showed when the GM moved it. */
-  readonly readers: string;
-  /** Back to where it was. That needs no way back of its own. */
-  readonly isUndo?: boolean;
-  readonly problem?: 'noAnswer' | 'refused' | 'readers';
-}
-
-/** Something to say about pins that were moved. */
-export interface PinNotice {
-  readonly text: string;
-  readonly canRetry?: boolean;
-  readonly canUndo?: boolean;
-  /** Something is still to be done, so it doesn't go by itself. */
-  readonly stays?: boolean;
-}
-
 /**
- * What the GM does with the pins of the open map: sets, moves, changes and deletes them. What was written or moved
- * stays on screen until the server has it. Make it in a field of the view.
+ * What the GM does with the pins of the open map: sets, changes and deletes them, and moves them with {@link PinMoves}.
+ * What was written or moved stays on screen until the server has it. Make it in a field of the view.
  */
 export class PinWriting implements ChangeKeeper {
   private readonly store = inject(JournalStore);
@@ -53,37 +32,24 @@ export class PinWriting implements ChangeKeeper {
   /** The pin in the window. */
   readonly written = linkedSignal<unknown, WrittenPin | null>({ source: () => this.place.at(), computation: () => null });
 
-  /** By the ID of the pin. */
-  private readonly moves = signal<ReadonlyMap<string, Move>>(new Map());
-  private readonly lastMove = linkedSignal<unknown, Move | null>({ source: () => this.place.at(), computation: () => null });
-
   /** The pins of the open map where the GM has put them, with what they are writing now. */
   readonly pins = computed<readonly ReadablePin[]>(() => {
     const written = this.written();
     const pins = this.map()?.pins.map(pin => {
       if (pin.id === written?.id()) return { ...pin, ...written.shown(), audience: pin.audience };
-      return { ...pin, ...this.moves().get(pin.id)?.to };
+      return { ...pin, ...this.moves.placeOf(pin.id) };
     }) ?? [];
     // First of all, because the first ones get room for their sign and label.
     return written && !written.id() ? [written.shown(), ...pins] : pins;
   });
 
-  readonly notice = computed<PinNotice | null>(() => {
-    const failed = [...this.moves().values()].filter(({ problem }) => problem);
-    if (failed.length > 1) return { text: `Couldn’t save where ${failed.length} pins are now.`, canRetry: true, stays: true };
-    if (failed.length === 1) {
-      const [{ pin, problem }] = failed;
-      if (problem === 'readers') return { text: `Not saved: who can see ${nameOf(pin)} has changed.`, canRetry: true, canUndo: true, stays: true };
-      return { text: `Couldn’t save where ${nameOf(pin)} is now.`, canRetry: true, stays: true };
-    }
-    const moved = this.lastMove();
-    return moved && { text: `Moved ${nameOf(moved.pin)}.`, canUndo: true };
-  });
-  /** After {@link notice} has said that who can see a pin has changed, that has to be on the screen first. */
+  /** After a line that who can see a pin has changed, that has to be on the screen first. */
   readonly isLooking = computed(() => {
     const map = this.map();
     return map !== null && !this.sharing.isFree(map.id);
   });
+
+  readonly moves: PinMoves;
 
   constructor(
     private readonly campaignId: Signal<number>,
@@ -93,23 +59,19 @@ export class PinWriting implements ChangeKeeper {
     private readonly place: JournalPlace,
     readonly sharing: JournalSharing,
   ) {
+    this.moves = new PinMoves(campaignId, this.map, place, sharing);
     inject(UnsavedChanges).watch(this);
     const escapes = inject(EscapeStack);
     effect(onCleanup => {
       if (this.placing()) onCleanup(escapes.add(() => this.placing.set(null)));
     });
     effect(() => {
-      // Each answer is a new object: the server can be reached again.
-      if (this.live.status()) untracked(() => this.moves()).forEach(move => move.problem === 'noAnswer' && this.send(move));
-    });
-    effect(() => {
       const [map, written] = [this.map(), this.written()];
       const id = written?.id();
       if (map?.id !== written?.mapId || !id || map?.pins.some(pin => pin.id === id)) return;
       untracked(() => {
-        written!.makeNew(map!.pins.map(pin => pin.id));
-        written!.isSaving.set(false);
-        written!.problem.set('This pin was deleted on another device. “Done” adds it again.');
+        if (written!.isBeingDeleted) this.finish(written!);
+        else written!.makeNew(map!.pins.map(pin => pin.id));
       });
     });
   }
@@ -127,7 +89,7 @@ export class PinWriting implements ChangeKeeper {
 
   /** @param pin the one to move. Without it a new one is set */
   startPlacing(pin: ReadablePin | null = null): void {
-    this.lastMove.set(null);
+    this.moves.forgetLast();
     this.placing.set({ pin: pin && this.stored(pin.id)! });
   }
 
@@ -137,7 +99,7 @@ export class PinWriting implements ChangeKeeper {
     if (!map || !placing) return;
     if (!placing.pin) {
       this.written.set(WrittenPin.ofNew(map.id, insideEdge(spot), map.pins.map(({ id }) => id)));
-    } else if (this.stored(placing.pin.id) && !this.move(placing.pin, spot)) {
+    } else if (this.stored(placing.pin.id) && !this.moves.move(placing.pin.id, spot)) {
       // Who sees it is being saved. The GM can tap again.
       return;
     }
@@ -153,37 +115,7 @@ export class PinWriting implements ChangeKeeper {
     this.written.set(null);
   }
 
-  /** @returns whether it was moved */
-  move({ id }: Pick<GmJournalPin, 'id'>, to: JournalPoint, isUndo = false): boolean {
-    const [map, pin] = [this.map(), this.stored(id)];
-    if (!map || !pin?.readers || !this.canChange(id)) return false;
-    const from = this.moves().get(id)?.pin ?? pin;
-    this.lastMove.set(null);
-    this.send({ mapId: map.id, pin: from, to: insideEdge(to), readers: pin.readers, isUndo });
-    return true;
-  }
-
-  /** Sends what couldn't be saved once more, as the screen shows it now. */
-  retry(): void {
-    this.failedMoves().forEach(move => {
-      const readers = this.stored(move.pin.id)?.readers ?? move.readers;
-      this.send({ ...move, readers });
-    });
-  }
-
-  undoMove(): void {
-    const refused = this.failedMoves().find(({ problem }) => problem === 'readers');
-    const moved = this.lastMove();
-    // The server never had that one.
-    if (refused) this.forget(refused.pin.id);
-    else if (moved) this.move(moved.pin, moved.pin, true);
-  }
-
-  forgetLastMove(): void {
-    this.lastMove.set(null);
-  }
-
-  /** Whether "Done" can be pressed now. */
+  /** Whether "Save" can be pressed now. */
   readonly canSave = computed(() => {
     const [map, written] = [this.map(), this.written()];
     if (!map || !written || written.isSaving()) return false;
@@ -199,11 +131,12 @@ export class PinWriting implements ChangeKeeper {
     const request$ = id
       ? this.journal.updatePin(this.campaignId(), id, { ...written.contents(), readers: this.stored(id)!.readers })
       : this.addOnce(map, written);
+    written.isBeingDeleted = false;
     this.begin(written);
     this.sharing.saves.add(request$).subscribe({
       next: pin => {
         this.finish(written);
-        this.forget(pin.id);
+        this.moves.forget(pin.id);
         this.store.showPin(map.id, pin.id, pin);
         const { audience, opensMap } = written.readers();
         if (!id && audience.kind !== 'GM') this.sharing.choose({ ...map, pins: [...map.pins, pin] }, pin.id, audience, opensMap);
@@ -218,9 +151,10 @@ export class PinWriting implements ChangeKeeper {
     if (!written || !id || written.isSaving()) return;
     const isDone = () => {
       this.finish(written);
-      this.forget(id);
+      this.moves.forget(id);
       this.store.showPin(written.mapId, id, null);
     };
+    written.isBeingDeleted = true;
     this.begin(written);
     this.sharing.saves.add(this.journal.deletePin(this.campaignId(), id)).subscribe({
       complete: isDone,
@@ -231,6 +165,8 @@ export class PinWriting implements ChangeKeeper {
         }
         written.isSaving.set(false);
         written.problem.set('Couldn’t delete this pin.');
+        // The server may have done it all the same.
+        this.live.checkSoon();
       },
     });
   }
@@ -241,7 +177,7 @@ export class PinWriting implements ChangeKeeper {
 
   unsavedText(): string {
     const isWriting = this.written()?.isChanged() || this.written()?.isSaving();
-    return isWriting || this.moves().size > 0 ? 'a pin on the Journal’s map' : '';
+    return isWriting || this.moves.areUnsaved() ? 'a pin on the Journal’s map' : '';
   }
 
   /** After an answer that was lost it looks for the pin first: nothing else lies on exactly the same spot. */
@@ -287,64 +223,6 @@ export class PinWriting implements ChangeKeeper {
       written.problem.set('Couldn’t save this pin. Nothing you wrote is lost.');
     }
   }
-
-  private failedMoves(): Move[] {
-    return [...this.moves().values()].filter(({ problem }) => problem);
-  }
-
-  /** Always all of the pin, with what else is known about it by then. */
-  private send(move: Move): void {
-    const { mapId, pin, to, readers, isUndo } = move;
-    const sent: Move = { ...move, problem: undefined };
-    this.setMove(pin.id, sent);
-    const isLast = () => this.moves().get(pin.id) === sent;
-    const request$ = defer(() => {
-      const { label, sign, link } = this.stored(pin.id) ?? pin;
-      return this.journal.updatePin(this.campaignId(), pin.id, { ...to, label, sign, linkPageId: link?.id, readers });
-    });
-    this.sharing.saves.addLatest(`pin ${pin.id}`, request$).subscribe({
-      next: saved => {
-        if (isLast()) {
-          this.setMove(pin.id, null);
-          this.lastMove.set(isUndo ? null : sent);
-        }
-        this.store.showPin(mapId, saved.id, saved);
-      },
-      error: (error: unknown) => {
-        if (!isLast()) return;
-        const status = statusOf(error);
-        if (status === 404) {
-          this.forget(pin.id);
-          this.store.reload();
-          return;
-        }
-        this.setMove(pin.id, { ...sent, problem: isReadersChanged(error) ? 'readers' : status >= 400 && status < 500 ? 'refused' : 'noAnswer' });
-        if (isReadersChanged(error)) this.sharing.lookAgain(mapId);
-        else this.live.checkSoon();
-      },
-    });
-  }
-
-  private forget(id: string): void {
-    this.setMove(id, null);
-  }
-
-  private setMove(id: string, move: Move | null): void {
-    this.moves.update(before => {
-      const moves = new Map(before);
-      if (move) moves.set(id, move);
-      else moves.delete(id);
-      return moves;
-    });
-  }
-}
-
-function nameOf(pin: GmJournalPin): string {
-  return pin.label ? quoted(pin.label) : 'the pin';
-}
-
-function statusOf(error: unknown): number {
-  return error instanceof HttpErrorResponse ? error.status : 0;
 }
 
 function fieldErrorsOf(error: unknown): Record<string, string | undefined> {

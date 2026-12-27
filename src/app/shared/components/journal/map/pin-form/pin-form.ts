@@ -1,7 +1,8 @@
-import { ChangeDetectionStrategy, Component, ElementRef, afterNextRender, computed, inject, input, output, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, Injector, afterNextRender, computed, inject, input, output, signal, viewChild } from '@angular/core';
 
 import { JournalPageRef, JournalPinSign } from '../../../../models/journal-api.model';
 import { ignoreHeldEnter, isSecondClick } from '../../../../utils/double-click.utils';
+import { focusAfterRender } from '../../../../utils/focus.utils';
 import { Popover } from '../../../popover/popover';
 import { DeliberateTaps } from '../../audience/deliberate-taps';
 import { readFirst } from '../../audience/read-first';
@@ -30,6 +31,7 @@ const ROOM_FOR_SPOT = 180;
 })
 export class PinForm {
   private readonly taps = inject(DeliberateTaps);
+  private readonly injector = inject(Injector);
 
   readonly writing = input.required<PinWriting>();
   readonly written = input.required<WrittenPin>();
@@ -42,6 +44,10 @@ export class PinForm {
   protected readonly signs = Object.entries(PIN_SIGNS).map(([id, { name }]) => ({ id: id as JournalPinSign, name }));
   private readonly label = viewChild.required<ElementRef<HTMLInputElement>>('label');
   private readonly body = viewChild.required<ElementRef<HTMLElement>>('body');
+  private readonly finder = viewChild<ElementRef<HTMLElement>>('finder');
+  private readonly unlinker = viewChild<ElementRef<HTMLElement>>('unlinker');
+  private readonly deleter = viewChild<ElementRef<HTMLElement>>('deleter');
+  private readonly confirmer = viewChild<ElementRef<HTMLElement>>('confirmer');
 
   protected readonly pin = computed(() => {
     const id = this.written().id();
@@ -56,8 +62,7 @@ export class PinForm {
     const pages = (index()?.pages ?? []).filter(({ id }) => id !== map()?.id);
     return findPages(pages, this.wanted()).slice(0, MOST_HITS).map(({ id }) => pages.find(page => page.id === id)!);
   });
-  protected readonly isAsking = signal(false);
-  private readonly isUnread = readFirst(() => (this.written().mustLook() ? this.written().problem() : null));
+  private readonly hasToRead = readFirst(() => (this.written().mustLook() ? this.written().problem() : null));
 
   constructor() {
     afterNextRender(() => {
@@ -79,10 +84,18 @@ export class PinForm {
     this.written().link.set({ id, kind, title });
     this.wanted.set('');
     this.isFinding.set(false);
+    focusAfterRender(this.unlinker, this.injector);
+  }
+
+  protected leadNowhere(event: MouseEvent): void {
+    if (this.taps.isHasty(event)) return;
+    this.written().link.set(null);
+    // A finger would get a keyboard that it didn't ask for.
+    if ((event as PointerEvent).pointerType !== 'touch') focusAfterRender(this.finder, this.injector);
   }
 
   protected done(event: Event): void {
-    if (!this.writing().canSave() || this.isUnread()) return;
+    if (!this.writing().canSave() || this.hasToRead(event)) return;
     if (event instanceof MouseEvent && (isSecondClick(event) || this.taps.isHasty(event))) return;
     this.writing().save();
   }
@@ -91,6 +104,16 @@ export class PinForm {
     event.preventDefault();
     const { repeat, isComposing } = event as KeyboardEvent;
     if (!repeat && !isComposing) this.done(event);
+  }
+
+  protected ask(): void {
+    this.written().isAsking.set(true);
+    focusAfterRender(this.confirmer, this.injector);
+  }
+
+  protected keep(): void {
+    this.written().keep();
+    focusAfterRender(this.deleter, this.injector);
   }
 
   protected delete(event: MouseEvent): void {

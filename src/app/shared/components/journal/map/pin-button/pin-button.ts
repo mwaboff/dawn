@@ -1,6 +1,7 @@
-import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 
 import { ignoreHeldEnter, isSecondClick } from '../../../../utils/double-click.utils';
+import { DeliberateTaps } from '../../audience/deliberate-taps';
 import { PinWriting } from '../pin-writing';
 
 /** "+ Pin", and "Cancel" while the spot for one is chosen. */
@@ -18,13 +19,14 @@ import { PinWriting } from '../pin-writing';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class PinButton {
+  private readonly taps = inject(DeliberateTaps);
   readonly writing = input.required<PinWriting>();
   protected readonly isPlacing = computed(() => this.writing().placing() !== null);
   protected readonly ignoreHeldEnter = ignoreHeldEnter;
 
   protected press(event: MouseEvent): void {
-    // The second one of two would take back the first.
-    if (isSecondClick(event)) return;
+    // The second one of two would take back the first. Right after a tap on something else, that one still counts.
+    if (isSecondClick(event) || this.taps.isHasty(event)) return;
     if (this.isPlacing()) this.writing().placing.set(null);
     else this.writing().startPlacing();
   }

@@ -4,15 +4,12 @@ import { GmJournalIndex, GmJournalPage, JournalAudience } from '../../../../mode
 import { JournalSharing } from '../../journal-sharing';
 import { SharingMessageLine } from '../../sharing-message/sharing-message';
 import { AudienceChoice, AudienceOption, AudienceOptionId } from '../audience-choice/audience-choice';
-import { audienceOptions } from '../audience-options';
+import { audienceOptions, likePageWhenOpened } from '../audience-options';
 import { EVERYONE, GM_ONLY, compareReaders, playersIn, withToggled } from '../audience-changes';
 import { readersInSentence } from '../audience-words';
-import { hasClosedLinks } from '../closed-links';
+import { OPENS_MAP, hasClosedLinks } from '../closed-links';
 import { staysWith, textsOn, thingsOn, warningsAbout } from '../describe-sharing';
 import { partReaders } from '../part-readers';
-
-/** Of a pin that is given to somebody without its map. */
-export const OPENS_MAP = 'Whoever gets this pin gets the map too, but not its other pins.';
 
 /**
  * What the window "Who sees …?" holds for a page, or a part or pin on it, that the server has. Each tap counts at once. The
@@ -80,8 +77,9 @@ export class AudienceWindow implements OnInit {
   /** Always the same ones, whoever sees the page. */
   readonly options = computed<readonly AudienceOption[]>(() => {
     const [audience, readers] = this.isNotKnown() ? [] : [this.audience(), this.readers()];
-    return audienceOptions({ audience, readers, page: this.isPage() ? null : this.page(), players: this.index().players });
+    return audienceOptions({ audience, readers, page: this.isPage() ? null : this.page(), players: this.index().players, hasLikePage: this.hasLikePage() });
   });
+  private readonly hasLikePage = likePageWhenOpened(() => this.page().audience);
 
   /** What the page doesn't open, whom the part waits for, and what its links give away. */
   readonly notes = computed(() => {

@@ -27,7 +27,7 @@ const MS_PER_LETTER = 60;
   // Always there, so that what appears in it is read out.
   host: {
     role: 'status',
-    '[class.in-front]': 'isInFront()',
+    '[class.in-front]': 'isInFront()', '[class.on-map]': 'isOnMap()',
     '(mouseenter)': 'isHeld.set(true)', '(mouseleave)': 'isHeld.set(false)', '(focusin)': 'isHeld.set(true)', '(focusout)': 'isHeld.set(false)',
   },
 })
@@ -38,14 +38,17 @@ export class SharingMessageLine implements OnInit, OnDestroy {
   readonly sharing = input.required<JournalSharing>();
   /** Inside a small window, it lies over the screen. */
   readonly isInFront = input(false, { transform: booleanAttribute });
+  /** Among the other lines on the lower edge of a map, whose buttons stand below that. */
+  readonly isOnMap = input(false, { transform: booleanAttribute });
   /** Then the signs in the editor say what is not known, and the line would lie over its buttons. */
   readonly isWriting = input(false);
 
   readonly isHeld = signal(false);
+  private readonly isInView = computed(() => !this.isInFront() && !this.isOnMap());
   /** The window in front shows it, not what lies behind that. */
   readonly shown = computed(() => {
     const message = this.sharing().message();
-    if ((this.sharing().windows().at(-1) ?? null) !== (this.isInFront() ? this : null)) return null;
+    if ((this.sharing().windows().at(-1) ?? null) !== (this.isInView() ? null : this)) return null;
     return this.isWriting() && message?.stays === 'notKnown' ? null : message;
   });
   /** The window has a place of its own for the warnings. */
@@ -69,11 +72,11 @@ export class SharingMessageLine implements OnInit, OnDestroy {
   }
 
   ngOnInit(): void {
-    if (this.isInFront()) this.sharing().windows.update(windows => [...windows, this]);
+    if (!this.isInView()) this.sharing().windows.update(windows => [...windows, this]);
   }
 
   ngOnDestroy(): void {
-    if (this.isInFront()) this.sharing().windows.update(windows => windows.filter(other => other !== this));
+    if (!this.isInView()) this.sharing().windows.update(windows => windows.filter(other => other !== this));
   }
 
   /** "Undo" must not come up over the players in the window, where the next tap goes. */

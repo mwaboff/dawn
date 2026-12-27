@@ -874,6 +874,12 @@ describe('Who sees what in the Journal', () => {
 
       expect(stored().audience).toEqual(some(7));
       expect(labels()).toEqual(before);
+      await changeElsewhere(() => server.changeElsewhere('inn', { audience: ALL }));
+      expect(labels()).toEqual(before);
+      await press('Close');
+
+      await ask('“In the cellar”');
+      expect(labels()).toEqual(['Everyone', 'GM only', 'player', 'player', 'player']);
     });
 
     /** When the last tap was. */
@@ -1046,7 +1052,7 @@ describe('Who sees what in the Journal', () => {
       await ask('“In the cellar”');
       server.next.push('lost');
       server.getGmPage.mockImplementation(() => throwError(() => new HttpErrorResponse({ status: 0 })));
-      await press('Always GM only');
+      await press('GM only');
 
       expect([pageSign(), signOf('“In the cellar”')]).toEqual(['Not known', 'Not known']);
       expect(host.querySelector('.thing[aria-current] app-journal-audience-mark')!.textContent!.trim()).toBe('Not known');
@@ -1054,7 +1060,7 @@ describe('Who sees what in the Journal', () => {
       expect(message()).toBe('No answer. It isn’t known who sees “In the cellar” now.');
       expect(checkSoon).toHaveBeenCalled();
       await ask('“In the cellar”');
-      expect([isTicked('Tam Reed'), button('Like the page').getAttribute('aria-pressed')]).toEqual([false, 'false']);
+      expect([isTicked('Tam Reed'), button('Everyone').getAttribute('aria-pressed')]).toEqual([false, 'false']);
       await tap(box('Tam Reed'));
       await press('Everyone');
       expect(server.setAudience).toHaveBeenCalledOnce();
@@ -1125,11 +1131,26 @@ describe('Who sees what in the Journal', () => {
       expect(message()).toBe('');
     });
 
+    it('offers the same for a part in the editor, once everyone has the page', async () => {
+      await render({ audience: ALL });
+      await press('Edit');
+      await ask('In the cellar');
+      expect(hasButton('Like the page')).toBe(false);
+      expect(button('Everyone').getAttribute('aria-pressed')).toBe('true');
+      await press('GM only');
+      expect(host.textContent).toContain('Hidden from players once you save.');
+      await ask('In the cellar');
+      await press('Everyone');
+      expect(host.textContent).not.toContain('once you save');
+      await save();
+      expect(audienceOf('cellar')).toEqual(ALL);
+    });
+
     it('says nothing about a save that only hides, as the page shows it', async () => {
       await render({ audience: ALL });
       await press('Edit');
       await ask('In the cellar');
-      await press('Always GM only');
+      await press('GM only');
       expect(signOf('In the cellar')).toBe('Everyone');
       expect(host.textContent).toContain('Hidden from players once you save.');
       await save();
@@ -1354,7 +1375,7 @@ describe('Who sees what in the Journal', () => {
       await render({ audience: ALL, parts: [{ id: 'cellar', heading: 'In the cellar', text: 'Barrels', audience: GM }] }, LAPTOP);
       await press('Edit');
       await ask('In the cellar');
-      await press('Like the page');
+      await press('Everyone');
       expect(signOf('In the cellar')).toBe('GM only');
       expect(host.textContent).toContain('Everyone can see it once you save.');
       server.next.push('lost');
@@ -1363,7 +1384,7 @@ describe('Who sees what in the Journal', () => {
       expect([signOf('In the cellar'), listSign()]).toEqual(['Not known', 'Not known']);
 
       await ask('In the cellar');
-      await press('Always GM only');
+      await press('GM only');
       expect(signOf('In the cellar')).toBe('Not known');
       expect(host.textContent).toContain('Hidden from players once you save.');
       await press('Cancel');

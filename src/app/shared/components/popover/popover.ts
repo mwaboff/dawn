@@ -7,6 +7,15 @@ import { merge } from 'rxjs';
 import { EscapeStack } from '../../services/escape-stack.service';
 import { keyboardHeight } from '../../utils/keyboard-height.utils';
 
+const BELOW_OR_ABOVE: ConnectedPosition[] = (['start', 'end'] as const).flatMap(side => [
+  { originX: side, originY: 'bottom', overlayX: side, overlayY: 'top' },
+  { originX: side, originY: 'top', overlayX: side, overlayY: 'bottom' },
+]);
+const BESIDE: ConnectedPosition[] = [
+  { originX: 'end', originY: 'center', overlayX: 'start', overlayY: 'center', offsetX: 8 },
+  { originX: 'start', originY: 'center', overlayX: 'end', overlayY: 'center', offsetX: -8 },
+];
+
 /** Ids must be unique in the document. */
 let nextTitleId = 0;
 
@@ -48,6 +57,9 @@ export class Popover {
   /** The page behind is dimmed and can't be used, not only on phones: for a window with something in it that a click there would lose. */
   readonly coversPage = input(false);
 
+  /** It may stand beside its button, where all of it has room neither below nor above. */
+  readonly canStandBeside = input(false);
+
   /** On phones it leaves so much of the top of the screen in sight, in px, if it can: for whatever it is about. */
   readonly roomAbove = input(0);
 
@@ -55,10 +67,7 @@ export class Popover {
   readonly closed = output<EventTarget | void>();
 
   protected readonly titleId = `popover-title-${nextTitleId++}`;
-  protected readonly positions: ConnectedPosition[] = (['start', 'end'] as const).flatMap(side => [
-    { originX: side, originY: 'bottom', overlayX: side, overlayY: 'top' },
-    { originX: side, originY: 'top', overlayX: side, overlayY: 'bottom' },
-  ]);
+  protected readonly positions = computed(() => (this.canStandBeside() ? [...BELOW_OR_ABOVE, ...BESIDE] : BELOW_OR_ABOVE));
 
   /** A sheet stands on a phone's keyboard, not behind it. */
   protected readonly keyboard = keyboardHeight();

@@ -33,8 +33,8 @@ import {
 } from '../models/journal-api.model';
 
 /**
- * Losing one of these loses nothing that somebody typed, so it is never counted as not saved. A page stays on
- * the device until the server has it, and a pin on the map.
+ * These are never counted as not saved by themselves. Losing one loses nothing that somebody typed, or whoever sent it
+ * keeps that: a page stays on the device until the server has it, and the open view names a pin that isn't saved.
  */
 const NOTHING_TO_LOSE = new HttpContext().set(IS_KEPT_ON_DEVICE, true);
 

@@ -96,7 +96,7 @@ export class JournalSharing {
   readonly message = linkedSignal<unknown, SharingMessage | null>({ source: () => this.place.at(), computation: () => null });
   /** Another one after each step to another place or into the editor. What began before can't be undone from there. */
   private readonly moment = linkedSignal<unknown, object>({ source: () => this.place.at(), computation: () => ({}) });
-  /** The windows that show the message themselves, because they lie in front of the view. Only the last one does. */
+  /** The windows that show the message themselves, because they lie in front of the view, and an open map. Only the last one does. */
   readonly windows = signal<readonly object[]>([]);
   private readonly context = computed<SharingContext>(() => ({ players: this.index()?.players ?? [], pages: this.index()?.pages ?? [] }));
 

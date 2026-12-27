@@ -32,6 +32,10 @@ export class WrittenPin {
   readonly id = signal<string | null>(null);
   /** The last try had no answer, so the server may have it. */
   mayBeStored = false;
+  /** Whether it is to be deleted. */
+  readonly isAsking = signal(false);
+  /** The GM has said yes, and nothing else since. If it is gone now, that is why. */
+  isBeingDeleted = false;
 
   private readonly before = signal<GmJournalPin | null>(null);
   readonly isChanged = computed(() => {
@@ -56,8 +60,17 @@ export class WrittenPin {
     return written;
   }
 
+  /** The answer to the question whether to delete it was no, also after a try that seemed to fail. */
+  keep(): void {
+    this.isAsking.set(false);
+    this.isBeingDeleted = false;
+  }
+
   /** The server doesn't have it any more, but what was written stays. */
   makeNew(others: readonly string[]): void {
+    this.isAsking.set(false);
+    this.isSaving.set(false);
+    this.problem.set('This pin was deleted on another device. “Save” adds it again.');
     this.id.set(null);
     this.before.set(null);
     this.others = others;
