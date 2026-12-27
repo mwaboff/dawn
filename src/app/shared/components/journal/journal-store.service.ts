@@ -121,7 +121,7 @@ export class JournalStore {
       if (isNotFound(error)) {
         this.close();
       } else {
-        this.failedLoad.set('journal');
+        this.onFailed('journal');
         this.compare();
       }
     });
@@ -155,7 +155,7 @@ export class JournalStore {
       this.markSeen(id);
     }, error => {
       if (!isNotFound(error)) {
-        this.failedLoad.set('page');
+        this.onFailed('page');
         return;
       }
       const index = this.lists();
@@ -177,6 +177,11 @@ export class JournalStore {
     this.openPage.set(null);
     this.failedLoad.set(null);
     this.closed.set(true);
+  }
+
+  private onFailed(load: 'journal' | 'page'): void {
+    this.failedLoad.set(load);
+    this.live.checkSoon();
   }
 
   private clearFailed(load: 'journal' | 'page'): void {

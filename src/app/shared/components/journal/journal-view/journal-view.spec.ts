@@ -98,7 +98,7 @@ describe('JournalView', () => {
       providers: [
         provideRouter([]),
         { provide: JournalService, useValue: journal },
-        { provide: JournalLive, useValue: { status, revision, connection } },
+        { provide: JournalLive, useValue: { status, revision, connection, checkSoon: vi.fn() } },
       ],
     });
   });
