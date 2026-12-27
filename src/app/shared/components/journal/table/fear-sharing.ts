@@ -1,8 +1,11 @@
-import { Injectable, computed, effect, inject, linkedSignal, signal, untracked } from '@angular/core';
-import { Subscription } from 'rxjs';
+import { DestroyRef, Injectable, computed, effect, inject, linkedSignal, signal, untracked } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Subscription, timeout } from 'rxjs';
 
 import { GmJournalFear } from '../../../models/journal-api.model';
 import { JournalService } from '../../../services/journal.service';
+import { ANSWER_TIMEOUT_MS } from '../../../utils/save-queue';
+import { isGmIndex } from '../journal-contents';
 import { JournalLive } from '../journal-live.service';
 import type { JournalStore } from '../journal-store.service';
 import { GameTable } from './game-table.service';
@@ -16,6 +19,7 @@ export class FearSharing {
   private readonly journal = inject(JournalService);
   private readonly live = inject(JournalLive);
   private readonly table = inject(GameTable);
+  private readonly destroyRef = inject(DestroyRef);
 
   private campaignId: number | null = null;
   /** The GM's Journal, whose lists have the Fear with them. */
@@ -30,7 +34,7 @@ export class FearSharing {
     const store = this.store();
     if (!store) return this.loaded();
     const index = store.index();
-    return index && 'npcs' in index ? index.fear : undefined;
+    return isGmIndex(index) ? index.fear : undefined;
   });
   /** The server's last word. */
   readonly isShared = linkedSignal<GmJournalFear | undefined, boolean>({
@@ -100,7 +104,7 @@ export class FearSharing {
   private load(): void {
     if (this.campaignId === null) return;
     this.loading?.unsubscribe();
-    this.loading = this.journal.getGmIndex(this.campaignId).subscribe({
+    this.loading = this.journal.getGmIndex(this.campaignId).pipe(timeout(ANSWER_TIMEOUT_MS), takeUntilDestroyed(this.destroyRef)).subscribe({
       next: ({ fear }) => this.loaded.set(fear),
       error: () => {
         this.loadedFor = null;

@@ -6,23 +6,19 @@ import { NEVER, map, switchMap, throwError, timer } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AuthService } from '../../../core/services/auth.service';
-import { GmJournalPage, JournalAudience, JournalIndex } from '../../models/journal-api.model';
+import { GmJournalPage, JournalIndex } from '../../models/journal-api.model';
 import { JournalService } from '../../services/journal.service';
 import { FakeJournalLive, fakeJournalLive } from '../../testing/fake-journal-live';
-import { clickAgain, clickOnce, clickTwice } from '../../testing/clicks';
+import { atSpecTime, clickAgain, clickOnce, clickTwice } from '../../testing/clicks';
 import { FakeJournalServer } from '../../testing/fake-journal-server';
-import { gmJournalPage } from '../../testing/journal-samples';
+import { ALL, GM, gmJournalPage, some } from '../../testing/journal-samples';
+import { LAPTOP, PHONE, button, hasButton, nameOf } from '../../testing/journal-screen';
 import { JournalLive } from './journal-live.service';
 import { JOURNAL_START, JournalWay } from './journal-place';
 import { JournalCovers, JournalView } from './journal-view/journal-view';
 import { FearSharing } from './table/fear-sharing';
 import { GameTable } from './table/game-table.service';
-
-const PHONE = 390;
-const LAPTOP = 1000;
-const GM: JournalAudience = { kind: 'GM' };
-const ALL: JournalAudience = { kind: 'ALL' };
-const some = (...userIds: number[]): JournalAudience => ({ kind: 'SOME', userIds });
+import { TableStrip } from './table/table-strip/table-strip';
 
 @Component({
   imports: [JournalView],
@@ -43,19 +39,7 @@ describe('Who sees what in the Journal', () => {
   /** What the clock says that rows are compared with. Long ago, unless a test is about that. */
   let now: number;
 
-  /** As a screen reader has it. */
-  const nameOf = (element: HTMLElement) => {
-    const heard = element.cloneNode(true) as HTMLElement;
-    heard.querySelectorAll('[aria-hidden=true]').forEach(hidden => hidden.remove());
-    return (element.getAttribute('aria-label') ?? heard.textContent!).replace(/\s+/g, ' ').trim();
-  };
-  const buttons = () => Array.from(document.querySelectorAll<HTMLElement>('button'));
-  const button = (text: string) => {
-    const found = buttons().find(element => nameOf(element) === text) ?? buttons().find(element => nameOf(element).startsWith(text));
-    if (!found) throw new Error(`No button: ${text}`);
-    return found;
-  };
-  const hasButton = (text: string) => buttons().some(element => nameOf(element).startsWith(text));
+  const buttons = () => Array.from(document.querySelectorAll('button'));
   const signOf = (thing: string) => nameOf(button(`Who sees ${thing}: `)).slice(`Who sees ${thing}: `.length);
   const pageSign = () => signOf('“The inn”');
   const listSign = () => host.querySelector('.thing[aria-current] app-journal-audience-mark')!.textContent!.trim();
@@ -71,7 +55,7 @@ describe('Who sees what in the Journal', () => {
     clickOnce(element);
     await settle();
   }
-  const press = (text: string) => tap(button(text));
+  const press = (text: string, within?: ParentNode) => tap(button(text, within));
   async function ask(thing: string): Promise<void> {
     await press(`Who sees ${thing}`);
   }
@@ -363,6 +347,24 @@ describe('Who sees what in the Journal', () => {
       expect(hasButton('Stop showing')).toBe(true);
     });
 
+    it('says beside the tabs that everyone still has the page, until the GM hides it', async () => {
+      // Before the Journal: only what was made last stays in the document.
+      const strip = TestBed.createComponent(TableStrip);
+      strip.componentRef.setInput('campaignId', 7);
+      strip.componentRef.setInput('isLine', true);
+      strip.componentInstance.stopped.subscribe(() => TestBed.inject(GameTable).stop(7));
+      const element: HTMLElement = strip.nativeElement;
+      await render({ audience: ALL });
+      await press('Show “The inn”');
+      await tap(element.querySelector('.stop')!);
+      expect(element.textContent).toContain('Everyone still has it.');
+
+      await ask('“The inn”');
+      await press('GM only');
+      expect(stored().audience).toEqual(GM);
+      expect(element.textContent).not.toContain('Everyone still has it.');
+    });
+
     it('believes the server if only the answer to "Stop" was lost', async () => {
       await render({ audience: ALL });
       await press('Show “The inn”');
@@ -570,8 +572,8 @@ describe('Who sees what in the Journal', () => {
       await vi.advanceTimersByTimeAsync(1100);
 
       expect(audienceOf('cellar')).toEqual(some(7, 8, 9));
-      expect(button('Everyone').textContent).toContain('Also players who join later');
-      expect(button('Everyone').getAttribute('aria-pressed')).toBe('false');
+      expect(button('Everyone', inPopover()!).textContent).toContain('Also players who join later');
+      expect(button('Everyone', inPopover()!).getAttribute('aria-pressed')).toBe('false');
     });
 
     it('tells a part that is always hidden from one that follows its hidden page', async () => {
@@ -1133,11 +1135,11 @@ describe('Who sees what in the Journal', () => {
       await press('Edit');
       await ask('In the cellar');
       expect(hasButton('Like the page')).toBe(false);
-      expect(button('Everyone').getAttribute('aria-pressed')).toBe('true');
+      expect(button('Everyone', inPopover()!).getAttribute('aria-pressed')).toBe('true');
       await press('GM only');
       expect(host.textContent).toContain('Hidden from players once you save.');
       await ask('In the cellar');
-      await press('Everyone');
+      await press('Everyone', inPopover()!);
       expect(host.textContent).not.toContain('once you save');
       await save();
       expect(audienceOf('cellar')).toEqual(ALL);
@@ -1147,7 +1149,7 @@ describe('Who sees what in the Journal', () => {
       await render({ audience: some(7) });
       await press('Edit');
       await ask('In the cellar');
-      const both = () => [hasButton('Everyone'), hasButton('Like the page')];
+      const both = () => ['Everyone Also players who join later', 'Like the page'].map(name => hasButton(name));
       expect(both()).toEqual([false, true]);
       await changeElsewhere(() => server.changeElsewhere('inn', { audience: ALL }));
       expect(both()).toEqual([false, true]);
@@ -1222,9 +1224,7 @@ describe('Who sees what in the Journal', () => {
 
       /** On one clock with what is on screen. */
       function clickSave(): void {
-        const click = new MouseEvent('click', { bubbles: true, cancelable: true });
-        Object.defineProperty(click, 'timeStamp', { value: performance.now() });
-        button('Sav').dispatchEvent(click);
+        button('Sav').dispatchEvent(atSpecTime(new MouseEvent('click', { bubbles: true, cancelable: true })));
       }
 
       /** "Save" was tapped on a page that was given to everyone on another device. */
@@ -1385,7 +1385,7 @@ describe('Who sees what in the Journal', () => {
       await render({ audience: ALL, parts: [{ id: 'cellar', heading: 'In the cellar', text: 'Barrels', audience: GM }] }, LAPTOP);
       await press('Edit');
       await ask('In the cellar');
-      await press('Everyone');
+      await press('Everyone', inPopover()!);
       expect(signOf('In the cellar')).toBe('GM only');
       expect(host.textContent).toContain('Everyone can see it once you save.');
       server.next.push('lost');
@@ -1456,7 +1456,7 @@ describe('Who sees what in the Journal', () => {
     it('shows only what that player is sent, and leads back with one tap', async () => {
       await render({ audience: some(7), parts: [{ id: 'cellar', text: 'Barrels', audience: ALL }, { id: 'roof', text: 'A secret', audience: GM }] }, LAPTOP);
       await press('More');
-      await press('Tam Reed');
+      await press('Tam Reed', inPopover()!);
 
       expect(host.textContent).toContain('As Tam Reed sees it');
       expect(host.textContent).toContain('Barrels');
@@ -1475,7 +1475,7 @@ describe('Who sees what in the Journal', () => {
       server.getIndex.mockImplementation((...args) => getIndex(...args).pipe(map(index => ({ ...index, characters }))));
       await render({ audience: some(7) }, LAPTOP);
       await press('More');
-      await press('Tam Reed');
+      await press('Tam Reed', inPopover()!);
       await press('Characters');
 
       const named = buttons().filter(element => element.textContent!.includes('Nim Ashe'));

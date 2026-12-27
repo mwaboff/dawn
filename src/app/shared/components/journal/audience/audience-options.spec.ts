@@ -1,10 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { JournalAudience } from '../../../models/journal-api.model';
+import { ALL, GM } from '../../../testing/journal-samples';
 import { audienceOptions } from './audience-options';
-
-const GM: JournalAudience = { kind: 'GM' };
-const ALL: JournalAudience = { kind: 'ALL' };
 
 describe('audienceOptions', () => {
   const labels = (of: Omit<Parameters<typeof audienceOptions>[0], 'hasLikePage'>, hasLikePage = true) =>

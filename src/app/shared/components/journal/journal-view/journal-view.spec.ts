@@ -10,15 +10,13 @@ import { GmJournalPage, JournalIndex, JournalPage, JournalPageKind, JournalPageS
 import { JournalService } from '../../../services/journal.service';
 import { FakeJournalLive, fakeJournalLive } from '../../../testing/fake-journal-live';
 import { journalEntry, journalIndex, journalPage } from '../../../testing/journal-samples';
+import { LAPTOP, PHONE, button } from '../../../testing/journal-screen';
 import { installResizeObserverStub } from '../../../testing/resize-observer.stub';
 import { JournalLive } from '../journal-live.service';
 import { JOURNAL_START, JournalWay } from '../journal-place';
 import { JournalSource } from '../journal-store.service';
 import { JournalCovers, JournalView } from './journal-view';
 import { GameTable } from '../table/game-table.service';
-
-const PHONE = 390;
-const LAPTOP = 1000;
 
 @Component({
   imports: [JournalView],
@@ -77,10 +75,8 @@ describe('JournalView', () => {
     await fixture.whenStable();
   }
 
-  async function press(text: string): Promise<void> {
-    const button = all('button, a').find(element => element.textContent!.includes(text));
-    if (!button) throw new Error(`Nothing to press: ${text}`);
-    button.click();
+  async function press(text: string, within: ParentNode = host): Promise<void> {
+    button(text, within).click();
     await fixture.whenStable();
   }
 
@@ -567,7 +563,7 @@ describe('JournalView', () => {
       expect(one('.portrait')).not.toBeNull();
 
       await press('Places');
-      await press('The inn');
+      await press('The inn', main());
       expect(one('.banner')).not.toBeNull();
       one('.banner img')!.dispatchEvent(new Event('error'));
       await fixture.whenStable();
@@ -606,6 +602,17 @@ describe('JournalView', () => {
 
   describe('when something is not there', () => {
     const openAt = (pageId: string) => (host: Host) => host.way.set({ at: { kind: 'page', pageId }, trail: [] });
+
+    it('has a page of a kind that only a newer version knows among the others', async () => {
+      const rumour = journalEntry('rumour', { title: 'The rumour', kind: 'RUMOUR' as JournalPageKind });
+      index = journalIndex([silas, rumour]);
+      pages['rumour'] = { ...rumour };
+      await render(LAPTOP, openAt('rumour'));
+
+      expect(main().textContent).toContain('Text of rumour');
+      expect(words('app-journal-list app-journal-row')).toEqual(['People', 'Other']);
+      expect(one('.thing[aria-current]')!.textContent).toContain('The rumour');
+    });
 
     it('goes back to the start when the GM takes the open page back, and says so', async () => {
       await render(PHONE, openAt('silas'));
@@ -786,7 +793,7 @@ describe('JournalView', () => {
       async function openMap(width: number, setUp?: (host: Host) => void): Promise<void> {
         await render(width, setUp);
         await press('Maps');
-        await press('Highwater');
+        await press('Highwater', main());
       }
 
       it('has the room of the list too, with a way back', async () => {

@@ -10,6 +10,7 @@ import { JournalService } from '../../../services/journal.service';
 import { clickAgain, clickOnce } from '../../../testing/clicks';
 import { FakeJournalServer } from '../../../testing/fake-journal-server';
 import { gmJournalPage } from '../../../testing/journal-samples';
+import { button, hasButton } from '../../../testing/journal-screen';
 import { SaveQueue } from '../../../utils/save-queue';
 import { JournalDrafts } from '../journal-drafts.service';
 import { PageEditor } from './page-editor';
@@ -36,13 +37,9 @@ describe('PageEditor', () => {
 
   const all = (selector: string) => Array.from(host.querySelectorAll<HTMLElement>(selector));
   const signs = () => all('.who__words').map(element => element.textContent);
-  const button = (text: string) => Array.from(document.querySelectorAll<HTMLElement>('button'))
-    .find(element => (element.getAttribute('aria-label') ?? element.textContent!).trim().startsWith(text));
 
   async function press(text: string): Promise<void> {
-    const found = button(text);
-    if (!found) throw new Error(`Nothing to press: ${text}`);
-    found.click();
+    button(text).click();
     await fixture.whenStable();
   }
 
@@ -114,7 +111,7 @@ describe('PageEditor', () => {
 
     it.each<[string, JournalAudience]>([['hidden', { kind: 'GM' }], ['shared', { kind: 'ALL' }]])('is nobody for a new part on a %s page', async (_, audience) => {
       await edit(pageWith(audience, { kind: 'ALL' }));
-      await press('+');
+      await press('Add a part');
 
       expect(signs().at(-1)).toBe('GM only');
       expect(document.activeElement).toBe(all('textarea').at(-1));
@@ -155,7 +152,7 @@ describe('PageEditor', () => {
   it('moves a part, and keeps the focus on it', async () => {
     await edit(pageWith({ kind: 'GM' }, { kind: 'ALL' }, { kind: 'ALL' }));
     await press('More for Part 0');
-    expect(button('Move up')).toBeUndefined();
+    expect(hasButton('Move up')).toBe(false);
     await press('Move down');
 
     expect(all('.heading').map(element => (element as HTMLInputElement).value)).toEqual(['Part 1', 'Part 0']);
@@ -249,9 +246,9 @@ describe('PageEditor', () => {
     box.focus();
     box.setSelectionRange(4, 6);
     await fixture.whenStable();
-    clickOnce(button('Hide the selected lines')!);
+    clickOnce(button('Hide the selected lines'));
     await fixture.whenStable();
-    clickAgain(button('Hide the selected lines')!, 'finger');
+    clickAgain(button('Hide the selected lines'), 'finger');
     await fixture.whenStable();
     // The lines still stand in the part they were cut from.
     expect(signs()).toEqual(['Tam Reed', 'Tam Reed', 'Tam Reed']);
@@ -271,7 +268,7 @@ describe('PageEditor', () => {
     server.next.push(0);
     await press('Save');
     expect(host.querySelector('[role=status]')!.textContent).toContain('Hidden from players once you save.');
-    expect(button('Undo')).toBeUndefined();
+    expect(hasButton('Undo')).toBe(false);
 
     await press('Try again');
     expect(server.pages.get('silas')!.parts[0].audience).toEqual({ kind: 'GM' });
@@ -314,7 +311,7 @@ describe('PageEditor', () => {
 
   it('shows how the page reads, and goes back to the text', async () => {
     await edit(pageWith({ kind: 'GM' }, { kind: 'ALL' }));
-    expect(button('Preview')).toBeUndefined();
+    expect(hasButton('Preview')).toBe(false);
     fixture.componentInstance.isWide.set(true);
     await fixture.whenStable();
     await type('textarea', '**Changed**');

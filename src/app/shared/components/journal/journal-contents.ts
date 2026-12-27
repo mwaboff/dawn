@@ -20,19 +20,36 @@ export interface JournalSection {
   readonly cards?: 'portrait' | 'wide';
 }
 
+interface KindOfPage {
+  readonly section: Omit<JournalSection, 'kind'>;
+  /** Its name where a GM begins a page. Null for one that isn't begun with "New". */
+  readonly newLabel: string | null;
+  /** The page is its picture, with a title and no text. */
+  readonly isOnlyPicture: boolean;
+  /** It can be about an NPC or a character, and leads to their sheet. */
+  readonly hasSheet: boolean;
+}
+
+/** What tells the kinds of pages apart, in the order of the list and of "New". */
+const KINDS: Record<JournalPageKind, KindOfPage> = {
+  SESSION: { section: { id: 'sessions', title: 'Sessions' }, newLabel: null, isOnlyPicture: false, hasSheet: false },
+  PERSON: { section: { id: 'people', title: 'People', cards: 'portrait' }, newLabel: 'Person', isOnlyPicture: false, hasSheet: true },
+  PLACE: { section: { id: 'places', title: 'Places', cards: 'wide' }, newLabel: 'Place', isOnlyPicture: false, hasSheet: false },
+  MAP: { section: { id: 'maps', title: 'Maps', cards: 'wide' }, newLabel: 'Map', isOnlyPicture: true, hasSheet: false },
+  QUEST: { section: { id: 'quests', title: 'Quests' }, newLabel: 'Quest', isOnlyPicture: false, hasSheet: false },
+  HISTORY: { section: { id: 'history', title: 'History' }, newLabel: 'History', isOnlyPicture: false, hasSheet: false },
+  CHARACTER: { section: { id: 'characters', title: 'Characters', cards: 'portrait' }, newLabel: null, isOnlyPicture: false, hasSheet: true },
+  PICTURE: { section: { id: 'pictures', title: 'Pictures', cards: 'wide' }, newLabel: 'Picture', isOnlyPicture: true, hasSheet: false },
+  FRAME: { section: { id: 'frame', title: 'Campaign frame' }, newLabel: 'Campaign frame', isOnlyPicture: false, hasSheet: false },
+  OTHER: { section: { id: 'other', title: 'Other' }, newLabel: 'Other', isOnlyPicture: false, hasSheet: false },
+};
+const ALL_KINDS = Object.entries(KINDS) as [JournalPageKind, KindOfPage][];
+
 /** In the order of the list. */
-export const JOURNAL_SECTIONS: readonly JournalSection[] = [
-  { id: 'sessions', title: 'Sessions', kind: 'SESSION' },
-  { id: 'people', title: 'People', kind: 'PERSON', cards: 'portrait' },
-  { id: 'places', title: 'Places', kind: 'PLACE', cards: 'wide' },
-  { id: 'maps', title: 'Maps', kind: 'MAP', cards: 'wide' },
-  { id: 'quests', title: 'Quests', kind: 'QUEST' },
-  { id: 'history', title: 'History', kind: 'HISTORY' },
-  { id: 'characters', title: 'Characters', kind: 'CHARACTER', cards: 'portrait' },
-  { id: 'pictures', title: 'Pictures', kind: 'PICTURE', cards: 'wide' },
-  { id: 'frame', title: 'Campaign frame', kind: 'FRAME' },
-  { id: 'other', title: 'Other', kind: 'OTHER' },
-];
+export const JOURNAL_SECTIONS: readonly JournalSection[] = ALL_KINDS.map(([kind, { section }]) => ({ ...section, kind }));
+
+/** What a GM can begin with "New". */
+export const WRITABLE_KINDS = ALL_KINDS.flatMap(([kind, { newLabel }]) => (newLabel ? [{ kind, label: newLabel }] : []));
 
 /** `audience` only for a GM. */
 type ListedPage = JournalPageSummary & { readonly audience?: JournalAudience };
@@ -49,8 +66,30 @@ export function sectionById(id: JournalSectionId): JournalSection {
   return JOURNAL_SECTIONS.find(section => section.id === id)!;
 }
 
-export function sectionOfKind(kind: JournalPageKind): JournalSection {
-  return JOURNAL_SECTIONS.find(section => section.kind === kind)!;
+export function sectionOfKind(kind: JournalPageKind): JournalSectionId {
+  return kindOf(kind).section.id;
+}
+
+export function isOnlyPicture(kind: JournalPageKind): boolean {
+  return kindOf(kind).isOnlyPicture;
+}
+
+export function hasSheet(kind: JournalPageKind): boolean {
+  return kindOf(kind).hasSheet;
+}
+
+/** The server can be newer than the app that is open here, and send a kind that the app doesn't know. That is one of the others. */
+function kindOf(kind: JournalPageKind): KindOfPage {
+  return KINDS[kind] ?? KINDS.OTHER;
+}
+
+/** Whether it is what only a GM is sent. */
+export function isGmPage(page: AnyJournalPage | null): page is GmJournalPage {
+  return page !== null && 'version' in page;
+}
+
+export function isGmIndex(index: AnyJournalIndex | null): index is GmJournalIndex {
+  return index !== null && 'npcs' in index;
 }
 
 export function findPage(index: AnyJournalIndex, pageId: string): JournalPageSummary | undefined {
@@ -65,26 +104,21 @@ export function npcsWithoutPage(index: GmJournalIndex, pageId: string | null = n
 
 /** Only a player has news. */
 export function newsOf(index: AnyJournalIndex): readonly JournalNewsItem[] {
-  return 'news' in index ? index.news : [];
+  return isGmIndex(index) ? [] : index.news;
 }
 
 export function runningSession(index: AnyJournalIndex): JournalPageSummary | undefined {
   return index.pages.find(page => page.session?.running);
 }
 
-/** The page is its picture, with a title and no text. */
-export function isOnlyPicture(kind: JournalPageKind): boolean {
-  return kind === 'PICTURE' || kind === 'MAP';
-}
-
 /** For the names of those who see something. Only a GM is sent them. */
 export function playersOf(index: AnyJournalIndex | null): readonly JournalPlayer[] {
-  return index && 'players' in index ? index.players : [];
+  return isGmIndex(index) ? index.players : [];
 }
 
 /** What a section holds, in the server's order. The running session isn't in one: it stands alone as "Tonight". */
 export function entriesOf(index: AnyJournalIndex, section: JournalSection): JournalEntry[] {
-  const pages: ListedPage[] = index.pages.filter(page => page.kind === section.kind && !page.session?.running);
+  const pages: ListedPage[] = index.pages.filter(page => sectionOfKind(page.kind) === section.id && !page.session?.running);
   if (section.id !== 'characters') return pages.map(page => ({ title: page.title, line: page.summary, page }));
 
   const characters = index.characters.map(character => {

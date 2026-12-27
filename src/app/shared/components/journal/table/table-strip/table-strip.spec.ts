@@ -2,8 +2,9 @@ import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { JournalTableNote } from '../../../../models/journal-api.model';
-import { clickOnce } from '../../../../testing/clicks';
+import { JournalAudienceState, JournalTableNote } from '../../../../models/journal-api.model';
+import { clickOnce, clickTwice } from '../../../../testing/clicks';
+import { GM } from '../../../../testing/journal-samples';
 import { GameTable } from '../game-table.service';
 import { TableStrip } from './table-strip';
 
@@ -11,6 +12,7 @@ describe('TableStrip', () => {
   const shown = signal<JournalTableNote | null>(null);
   const isStopping = signal(false);
   const stopProblem = signal<'failed' | 'notKnown' | null>(null);
+  const lastAudiences = signal<readonly JournalAudienceState[]>([]);
   let now: number;
   let fixture: ComponentFixture<TableStrip>;
   let host: HTMLElement;
@@ -29,7 +31,7 @@ describe('TableStrip', () => {
     shown.set(silas);
     isStopping.set(false);
     stopProblem.set(null);
-    TestBed.configureTestingModule({ providers: [{ provide: GameTable, useValue: { shown, isStopping, stopProblem } }] });
+    TestBed.configureTestingModule({ providers: [{ provide: GameTable, useValue: { shown, isStopping, stopProblem, lastAudiences } }] });
     fixture = TestBed.createComponent(TableStrip);
     fixture.componentRef.setInput('campaignId', 7);
     fixture.componentInstance.opened.subscribe(opened);
@@ -48,6 +50,12 @@ describe('TableStrip', () => {
     expect(opened).toHaveBeenCalledWith('silas');
 
     clickOnce(stop());
+    expect(stopped).toHaveBeenCalledOnce();
+  });
+
+  it.each(['mouse', 'finger'] as const)('stops once for two taps on “Stop”, with a %s', by => {
+    clickTwice(stop(), by);
+
     expect(stopped).toHaveBeenCalledOnce();
   });
 
@@ -75,6 +83,19 @@ describe('TableStrip', () => {
     vi.advanceTimersByTime(5000);
     fixture.detectChanges();
     expect(strip()).toBeNull();
+  });
+
+  it('doesn’t go on saying so once the GM has changed who sees something', () => {
+    fixture.componentRef.setInput('isLine', true);
+    fixture.detectChanges();
+    clickOnce(stop());
+    shown.set(null);
+    fixture.detectChanges();
+    lastAudiences.set([{ type: 'PAGE', id: 'silas', audience: GM }]);
+    fixture.detectChanges();
+
+    expect(host.textContent).not.toContain('Everyone still has it.');
+    expect(strip()!.classList).toContain('is-leaving');
   });
 
   it('says nothing there when the page went without "Stop", as when it was hidden', () => {

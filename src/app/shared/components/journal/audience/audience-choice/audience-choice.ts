@@ -1,9 +1,9 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterNextRender, computed, effect, inject, input, linkedSignal, output, viewChild } from '@angular/core';
 
 import { JournalAudience, JournalPlayer } from '../../../../models/journal-api.model';
-import { ignoreHeldEnter, isSecondClick } from '../../../../utils/double-click.utils';
+import { DeliberateTaps, isSoonAfter } from '../../../../services/deliberate-taps.service';
+import { ignoreHeldEnter } from '../../../../utils/double-click.utils';
 import { AudienceMark } from '../audience-mark';
-import { DeliberateTaps, isSoonAfter } from '../deliberate-taps';
 import { PlayerName } from '../player-name/player-name';
 import { RowMoves } from '../row-moves';
 
@@ -77,14 +77,14 @@ export class AudienceChoice {
   }
 
   choose(event: MouseEvent, option: AudienceOptionId): void {
-    if (this.waits() || isSecondClick(event) || this.taps.isHasty(event) || this.hasJustMoved(event)) return;
+    if (!this.taps.isMeant(event) || this.waits() || this.hasJustMoved(event)) return;
     this.chosen.emit(option);
   }
 
   /** Another player right after the first is meant. A row that has just changed or moved was tapped for what was there before. */
   toggle(event: MouseEvent, userId: number): void {
     const hasJustChanged = isSoonAfter(event.timeStamp, this.changedAt.get(userId) ?? -Infinity);
-    if (isSecondClick(event) || this.areBoxesOff() || this.hasLeft(userId) || this.taps.isHasty(event, this.list()?.nativeElement) || hasJustChanged || this.hasJustMoved(event)) return;
+    if (!this.taps.isMeant(event, this.list()?.nativeElement) || this.areBoxesOff() || this.hasLeft(userId) || hasJustChanged || this.hasJustMoved(event)) return;
     this.toggled.emit(userId);
   }
 

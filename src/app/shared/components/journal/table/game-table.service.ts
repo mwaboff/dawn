@@ -23,6 +23,8 @@ export class GameTable {
   private readonly note = signal<JournalTableNote | null>(null);
   /** The server's last word. */
   readonly shown = this.note.asReadonly();
+  /** Who sees what, as the server said it after the GM's last change to that. */
+  readonly lastAudiences = signal<readonly JournalAudienceState[]>([]);
   /** The page that is on its way to the table. */
   readonly showing = signal<string | null>(null);
   readonly isStopping = signal(false);
@@ -83,6 +85,7 @@ export class GameTable {
 
   /** The server's answer about who sees what: a page that not everyone has any more has left the table. */
   onAudiences(states: readonly JournalAudienceState[]): void {
+    this.lastAudiences.set(states);
     const pageId = this.note()?.pageId;
     if (states.some(({ id, audience }) => id === pageId && audience.kind !== 'ALL')) this.onChanged(null);
   }

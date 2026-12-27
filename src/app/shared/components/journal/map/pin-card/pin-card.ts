@@ -2,8 +2,8 @@ import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, input
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { timer } from 'rxjs';
 
+import { SETTLE_MS } from '../../../../services/deliberate-taps.service';
 import { Popover } from '../../../popover/popover';
-import { SETTLE_MS } from '../../audience/deliberate-taps';
 import { LoadablePictures } from '../../journal-pictures';
 import { quoted } from '../../quoted';
 import { ReadablePin, pinName } from '../map-pin';

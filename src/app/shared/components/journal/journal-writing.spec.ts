@@ -13,14 +13,12 @@ import { FakeJournalLive, fakeJournalLive } from '../../testing/fake-journal-liv
 import { installResizeObserverStub } from '../../testing/resize-observer.stub';
 import { FakeJournalServer } from '../../testing/fake-journal-server';
 import { gmJournalPage } from '../../testing/journal-samples';
+import { LAPTOP, PHONE, button, hasButton } from '../../testing/journal-screen';
 import { drawn, stubDrawing } from '../../testing/picture-drawing';
 import { JournalLive } from './journal-live.service';
 import { JOURNAL_START, JournalWay } from './journal-place';
 import { JournalCovers, JournalView } from './journal-view/journal-view';
 import { GameTable } from './table/game-table.service';
-
-const PHONE = 390;
-const LAPTOP = 1000;
 
 @Component({
   imports: [JournalView],
@@ -46,19 +44,11 @@ describe('Writing in the Journal', () => {
   let view: Host;
 
   const one = <T extends HTMLElement>(selector: string) => host.querySelector<T>(selector);
-  /** The one with just this text, else the first that holds it. */
-  const button = (text: string) => {
-    const all = Array.from(document.querySelectorAll<HTMLElement>('button'));
-    const nameOf = (element: HTMLElement) => (element.getAttribute('aria-label') ?? element.textContent!).trim();
-    return all.find(element => nameOf(element) === text) ?? all.find(element => nameOf(element).includes(text));
-  };
   const isWriting = () => one('app-journal-page-editor') !== null;
   const main = () => one('.main')!;
 
-  async function press(text: string): Promise<void> {
-    const found = button(text);
-    if (!found) throw new Error(`Nothing to press: ${text}`);
-    found.click();
+  async function press(text: string, within?: ParentNode): Promise<void> {
+    button(text, within).click();
     await fixture.whenStable();
   }
 
@@ -140,7 +130,7 @@ describe('Writing in the Journal', () => {
   it.each([PHONE, LAPTOP])('makes a page of what was searched for, at %i px', async width => {
     await render(width);
     await type('input[type=search]', 'The bell');
-    await vi.waitFor(() => expect(button('New page “The bell”')).toBeDefined());
+    await vi.waitFor(() => expect(hasButton('New page “The bell”')).toBe(true));
     await press('New page “The bell”');
     await press('Quest');
     expect(one<HTMLInputElement>('label input')!.value).toBe('The bell');
@@ -191,7 +181,7 @@ describe('Writing in the Journal', () => {
       expect(isWriting()).toBe(false);
 
       await press('People');
-      await press('Silas');
+      await press('Silas', main());
       expect(one('nav .journal-notice')!.textContent).toContain('Your changes to “Silas” aren’t saved.');
       expect(main().textContent).toContain('Text of silas');
       await press('Continue');
@@ -207,7 +197,7 @@ describe('Writing in the Journal', () => {
       await press('People');
       expect(isWriting()).toBe(false);
       expect(one('nav .journal-notice')!.textContent).toContain('Your new page “The mill” isn’t saved.');
-      await press('Silas');
+      await press('Silas', main());
       expect(host.querySelectorAll('.journal-notice')).toHaveLength(1);
 
       await press('Continue');
@@ -228,7 +218,7 @@ describe('Writing in the Journal', () => {
         'Your new page “The mill” isn’t saved.', 'Your new page “The bell” isn’t saved.',
       ]);
 
-      await press('Continue');
+      await press('Continue', one('nav li')!);
       expect(one<HTMLInputElement>('label input')!.value).toBe('The mill');
       expect(one('nav summary')).toBeNull();
       expect(one('nav .journal-notice')!.textContent).toContain('The bell');
@@ -385,7 +375,7 @@ describe('Writing in the Journal', () => {
     await press('Add a part');
     await press('Places');
     await changeElsewhere(() => server.pages.delete('silas'));
-    await press('The inn');
+    await press('The inn', main());
     await press('Continue');
 
     expect(isWriting()).toBe(true);
@@ -485,19 +475,19 @@ describe('Writing in the Journal', () => {
   ])('offers nothing to write in %s', async (_, change) => {
     server.isEnded = false;
     await render(LAPTOP, 'silas');
-    expect(button('Edit')).toBeDefined();
+    expect(hasButton('Edit')).toBe(true);
     await changeElsewhere(change);
     await type('input[type=search]', 'The bell');
     await vi.waitFor(() => expect(host.textContent).toContain('Nothing with'));
 
-    expect(button('Edit')).toBeUndefined();
-    expect(button('New page')).toBeUndefined();
+    expect(hasButton('Edit')).toBe(false);
+    expect(hasButton('New page')).toBe(false);
   });
 
   it('makes a page for the open section', async () => {
     await render(PHONE);
     await press('Places');
-    await press('+');
+    await press('New');
     await type('label input', 'The mill');
     await press('Save');
 
@@ -657,7 +647,7 @@ describe('Writing in the Journal', () => {
       await press('Add');
 
       expect(isWriting()).toBe(false);
-      expect(button('Adding')).toBeDefined();
+      expect(hasButton('Adding')).toBe(true);
       expect(one('app-journal-unsaved-drafts')!.textContent!.trim()).toBe('');
     });
 
@@ -672,7 +662,7 @@ describe('Writing in the Journal', () => {
       await press('Cancel');
       expect(one('.dialog-title')!.textContent).toContain('Discard your changes?');
       expect(one('textarea')).toBeNull();
-      expect(button('Add a part')).toBeUndefined();
+      expect(hasButton('Add a part')).toBe(false);
     });
 
     it('is saved with who the GM saw reading the page, and not when that is no longer true', async () => {
@@ -701,7 +691,7 @@ describe('Writing in the Journal', () => {
       server.pictures = [];
       await press('Save');
       const held = new KeyboardEvent('keydown', { key: 'Enter', repeat: true, bubbles: true, cancelable: true });
-      button('Save without it')!.dispatchEvent(held);
+      button('Save without it').dispatchEvent(held);
       expect(held.defaultPrevented).toBe(true);
 
       await press('Save without it');

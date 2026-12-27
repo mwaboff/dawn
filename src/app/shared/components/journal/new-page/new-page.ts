@@ -2,18 +2,7 @@ import { ChangeDetectionStrategy, Component, booleanAttribute, input, output, si
 
 import { JournalPageKind } from '../../../models/journal-api.model';
 import { Popover } from '../../popover/popover';
-
-/** What a GM can begin from "New". */
-export const WRITABLE_KINDS: readonly { readonly kind: JournalPageKind; readonly label: string }[] = [
-  { kind: 'PERSON', label: 'Person' },
-  { kind: 'PLACE', label: 'Place' },
-  { kind: 'MAP', label: 'Map' },
-  { kind: 'QUEST', label: 'Quest' },
-  { kind: 'HISTORY', label: 'History' },
-  { kind: 'PICTURE', label: 'Picture' },
-  { kind: 'FRAME', label: 'Campaign frame' },
-  { kind: 'OTHER', label: 'Other' },
-];
+import { WRITABLE_KINDS } from '../journal-contents';
 
 export interface PageStart {
   readonly kind: JournalPageKind;

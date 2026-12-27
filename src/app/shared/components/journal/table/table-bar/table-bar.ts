@@ -3,8 +3,8 @@ import { RouterLink } from '@angular/router';
 
 import { AuthService } from '../../../../../core/services/auth.service';
 import { JournalTableNote } from '../../../../models/journal-api.model';
+import { DeliberateTaps } from '../../../../services/deliberate-taps.service';
 import { JOURNAL_TABLE_VIEW, campaignJournalPath } from '../../../../utils/campaign-routes.utils';
-import { DeliberateTaps } from '../../audience/deliberate-taps';
 import { comingFrom } from '../../journal-link/journal-origin';
 import { KnownTable } from '../known-table';
 import { TableLabel } from '../table-label/table-label';
@@ -56,7 +56,7 @@ export class TableBar {
 
   /** @returns whether it did. Not with a tap that was meant for what was there before, such as the menu that was just closed */
   protected putAway(event: MouseEvent, note: JournalTableNote): boolean {
-    if (this.taps.isHasty(event) || this.isJustReplaced(event)) return false;
+    if (!this.taps.isMeant(event) || this.isJustReplaced(event)) return false;
     this.known.add(note);
     return true;
   }

@@ -1,9 +1,9 @@
 import { ChangeDetectionStrategy, Component, inject, input, output, signal } from '@angular/core';
 
 import { JournalPlayer } from '../../../models/journal-api.model';
-import { ignoreHeldEnter, isSecondClick } from '../../../utils/double-click.utils';
+import { DeliberateTaps } from '../../../services/deliberate-taps.service';
+import { ignoreHeldEnter } from '../../../utils/double-click.utils';
 import { Popover } from '../../popover/popover';
-import { DeliberateTaps } from '../audience/deliberate-taps';
 import { PlayerName } from '../audience/player-name/player-name';
 import { FearSharing } from '../table/fear-sharing';
 
@@ -67,6 +67,6 @@ export class MoreMenu {
   }
 
   protected toggleFear(event: MouseEvent, fear: FearSharing): void {
-    if (!isSecondClick(event) && !this.taps.isHasty(event)) fear.toggle();
+    if (this.taps.isMeant(event)) fear.toggle();
   }
 }

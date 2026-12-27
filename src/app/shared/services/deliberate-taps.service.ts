@@ -1,6 +1,8 @@
 import { DOCUMENT } from '@angular/common';
 import { DestroyRef, Injectable, effect, inject } from '@angular/core';
 
+import { isSecondClick } from '../utils/double-click.utils';
+
 /** Longer than a finger needs for the second tap of two, or for a tap it had begun before the screen changed. */
 export const SETTLE_MS = 400;
 
@@ -11,8 +13,13 @@ interface Tap {
 
 /**
  * Tells a tap that was meant from one that found something else under the finger than was there a moment ago.
- * For whatever gives players something to see. Inject it where the tap before can happen, such as the button
- * that opens a window. The second tap on the same button is for `isSecondClick`.
+ * A button that gives players something to see, or takes it from them, asks:
+ * - `isMeant`, always.
+ * - `watch`, if it can mean something else, or stand elsewhere, from one moment to the next.
+ * - `readFirst`, if there can be a line that has to be read before. For the Journal, in `journal/audience/read-first.ts`.
+ * - `ignoreHeldEnter`, for its `keydown`. In `utils/double-click.utils.ts`.
+ *
+ * Inject it where the tap before can happen, such as the button that opens a window.
  */
 @Injectable({ providedIn: 'root' })
 export class DeliberateTaps {
@@ -31,7 +38,18 @@ export class DeliberateTaps {
   }
 
   /**
+   * Neither the second tap of two on this button, nor one right after a tap elsewhere. Ask it before anything else:
+   * it knows only those second taps whose first one it was asked about.
+   *
    * @param group taps inside it don't count as elsewhere, for a list that is ticked quickly
+   */
+  isMeant(event: MouseEvent, group?: Node | null): boolean {
+    const isSecond = isSecondClick(event);
+    return !isSecond && !this.isHasty(event, group);
+  }
+
+  /**
+   * @param group as for `isMeant`
    * @returns whether something else was tapped right before
    */
   isHasty({ timeStamp }: MouseEvent, group?: Node | null): boolean {

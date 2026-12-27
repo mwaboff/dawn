@@ -1,11 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
 import { JournalAudience } from '../../../models/journal-api.model';
+import { ALL, GM, some } from '../../../testing/journal-samples';
 import { compareReaders, isSameAudience, withToggled } from './audience-changes';
 
-const GM: JournalAudience = { kind: 'GM' };
-const ALL: JournalAudience = { kind: 'ALL' };
-const some = (...userIds: number[]): JournalAudience => ({ kind: 'SOME', userIds });
 const players = [7, 8, 9].map(userId => ({ userId, name: `player ${userId}`, characterNames: [] }));
 
 describe('isSameAudience', () => {

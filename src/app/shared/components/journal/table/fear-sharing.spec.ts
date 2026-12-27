@@ -1,10 +1,11 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { of, throwError } from 'rxjs';
+import { NEVER, of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { JournalService } from '../../../services/journal.service';
 import { FakeJournalLive, fakeJournalLive } from '../../../testing/fake-journal-live';
+import { ANSWER_TIMEOUT_MS } from '../../../utils/save-queue';
 import { AnyJournalIndex } from '../journal-contents';
 import { JournalLive } from '../journal-live.service';
 import type { JournalStore } from '../journal-store.service';
@@ -54,6 +55,16 @@ describe('FearSharing', () => {
     getGmIndex.mockReturnValueOnce(throwError(() => new Error()));
     says('r1');
     expect(live.checkSoon).toHaveBeenCalled();
+
+    says('r1');
+    expect(sharing.isShared()).toBe(true);
+  });
+
+  it('is loaded again with the next answer if the server stays silent', () => {
+    vi.useFakeTimers();
+    getGmIndex.mockReturnValueOnce(NEVER);
+    says('r1');
+    vi.advanceTimersByTime(ANSWER_TIMEOUT_MS);
 
     says('r1');
     expect(sharing.isShared()).toBe(true);

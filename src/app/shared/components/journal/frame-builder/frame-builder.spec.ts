@@ -6,18 +6,17 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthService } from '../../../../core/services/auth.service';
 import { GmJournalPage } from '../../../models/journal-api.model';
 import { JournalService } from '../../../services/journal.service';
+import { clickAgain, clickOnce, clickTime } from '../../../testing/clicks';
 import { fakeJournalLive } from '../../../testing/fake-journal-live';
 import { FakeJournalServer } from '../../../testing/fake-journal-server';
 import { gmJournalPage } from '../../../testing/journal-samples';
+import { LAPTOP, PHONE, button } from '../../../testing/journal-screen';
 import { JournalTextarea } from '../markdown/journal-textarea/journal-textarea';
 import { JournalLive } from '../journal-live.service';
 import { JOURNAL_START, JournalWay } from '../journal-place';
 import { JournalCovers, JournalView } from '../journal-view/journal-view';
 import { FRAME_STEPS } from './frame-steps';
 import { GameTable } from '../table/game-table.service';
-
-const PHONE = 390;
-const LAPTOP = 1000;
 
 @Component({
   imports: [JournalView],
@@ -33,25 +32,13 @@ describe('A campaign frame, step by step', () => {
   let server: FakeJournalServer;
   let fixture: ComponentFixture<Host>;
   let host: HTMLElement;
-  /** Clicks this far apart are not a double click. */
-  let clock = 0;
 
   const one = <T extends HTMLElement>(selector: string) => host.querySelector<T>(selector);
-  const nameOf = (element: HTMLElement) => (element.getAttribute('aria-label') ?? element.textContent!).trim().replace(/\s+/g, ' ');
-  const button = (name: string) => {
-    const all = Array.from(document.querySelectorAll<HTMLElement>('button'));
-    return all.find(element => nameOf(element) === name) ?? all.find(element => nameOf(element).includes(name));
-  };
   const heading = () => one('app-journal-frame-builder h1')?.textContent;
   const madePages = () => [...server.pages.values()].filter(({ kind }) => kind === 'FRAME');
 
-  async function press(name: string, after = 1000): Promise<void> {
-    const found = button(name);
-    if (!found) throw new Error(`Nothing to press: ${name}`);
-    clock += after;
-    const click = new MouseEvent('click', { bubbles: true, detail: 1 });
-    Object.defineProperty(click, 'timeStamp', { value: clock });
-    found.dispatchEvent(click);
+  async function press(name: string): Promise<void> {
+    clickOnce(button(name));
     await fixture.whenStable();
   }
 
@@ -88,8 +75,7 @@ describe('A campaign frame, step by step', () => {
 
   beforeEach(() => {
     localStorage.clear();
-    clock = 0;
-    vi.spyOn(performance, 'now').mockImplementation(() => clock);
+    vi.spyOn(performance, 'now').mockImplementation(clickTime);
     user.set({ id: 3 });
     server = new FakeJournalServer();
     server.pages.set('silas', gmJournalPage('silas', { title: 'Silas' }));
@@ -166,10 +152,12 @@ describe('A campaign frame, step by step', () => {
   it('takes a double tap for one, also before the page is made', async () => {
     await begin();
     await press('Next');
-    await press('Next', 100);
+    clickAgain(button('Next'), 'finger');
+    await fixture.whenStable();
     expect(heading()).toBe(FRAME_STEPS[1].question);
     await next(5);
-    await press('Create the frame', 100);
+    clickAgain(button('Create the frame'), 'finger');
+    await fixture.whenStable();
     expect(server.createPage).not.toHaveBeenCalled();
 
     server.next.push('silent');
@@ -338,7 +326,7 @@ describe('A campaign frame, step by step', () => {
     await press('Create the frame');
     await press('Back to');
     expect(one('h1')!.textContent).toBe('Campaign frame');
-    await press('+');
+    await press('New');
 
     expect(heading()).toBe(FRAME_STEPS[0].question);
   });

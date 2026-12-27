@@ -1,12 +1,12 @@
 import { ChangeDetectionStrategy, Component, booleanAttribute, computed, inject, input, signal } from '@angular/core';
 
 import { GmJournalIndex, GmJournalPage } from '../../../../models/journal-api.model';
+import { DeliberateTaps } from '../../../../services/deliberate-taps.service';
 import { ignoreHeldEnter } from '../../../../utils/double-click.utils';
 import { Popover } from '../../../popover/popover';
 import { JournalSharing } from '../../journal-sharing';
 import { AudienceLabel } from '../audience-label/audience-label';
 import { AudienceWindow } from '../audience-window/audience-window';
-import { DeliberateTaps } from '../deliberate-taps';
 import { nameOnPage } from '../describe-sharing';
 import { PartSign } from '../part-readers';
 

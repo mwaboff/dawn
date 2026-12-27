@@ -1,10 +1,10 @@
 import { ChangeDetectionStrategy, Component, ElementRef, afterNextRender, computed, inject, input, signal, viewChild } from '@angular/core';
 
-import { ignoreHeldEnter, isSecondClick } from '../../../../utils/double-click.utils';
+import { DeliberateTaps } from '../../../../services/deliberate-taps.service';
+import { ignoreHeldEnter } from '../../../../utils/double-click.utils';
 import { EVERYONE, GM_ONLY } from '../../audience/audience-changes';
 import { AudienceLabel } from '../../audience/audience-label/audience-label';
 import { AudienceMark } from '../../audience/audience-mark';
-import { DeliberateTaps } from '../../audience/deliberate-taps';
 import { PartSign } from '../../audience/part-readers';
 import { readFirst } from '../../audience/read-first';
 import { LineBox } from '../line-box/line-box';
@@ -93,11 +93,11 @@ export class LineEditor {
   }
 
   protected remove(event: MouseEvent): void {
-    if (!isSecondClick(event) && !this.taps.isHasty(event)) this.writing().deleteEdited(this.line());
+    if (this.taps.isMeant(event)) this.writing().deleteEdited(this.line());
   }
 
   protected share(event: MouseEvent): void {
-    if (!isSecondClick(event) && !this.taps.isHasty(event)) this.save(event, 'ALL');
+    if (this.taps.isMeant(event)) this.save(event, 'ALL');
   }
 
   protected save(event: Event, to?: 'GM' | 'ALL'): void {

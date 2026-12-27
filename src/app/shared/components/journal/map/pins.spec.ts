@@ -7,12 +7,14 @@ import { of } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AuthService } from '../../../../core/services/auth.service';
-import { GmJournalPage, GmJournalPin, JournalAudience } from '../../../models/journal-api.model';
+import { GmJournalPage, GmJournalPin } from '../../../models/journal-api.model';
 import { JournalService } from '../../../services/journal.service';
 import { UnsavedChanges } from '../../../services/unsaved-changes.service';
+import { atSpecTime } from '../../../testing/clicks';
 import { FakeJournalLive, fakeJournalLive } from '../../../testing/fake-journal-live';
 import { FakeJournalServer } from '../../../testing/fake-journal-server';
-import { gmJournalPage } from '../../../testing/journal-samples';
+import { ALL, GM, gmJournalPage, some } from '../../../testing/journal-samples';
+import { button, hasButton } from '../../../testing/journal-screen';
 import { JournalLive } from '../journal-live.service';
 import { JOURNAL_START, JournalWay } from '../journal-place';
 import { JournalView } from '../journal-view/journal-view';
@@ -21,9 +23,6 @@ import { FearSharing } from '../table/fear-sharing';
 import { GameTable } from '../table/game-table.service';
 import { PinForm } from './pin-form/pin-form';
 
-const GM: JournalAudience = { kind: 'GM' };
-const ALL: JournalAudience = { kind: 'ALL' };
-const some = (...userIds: number[]): JournalAudience => ({ kind: 'SOME', userIds });
 const inn: GmJournalPin = { id: 'inn', x: .25, y: .5, label: 'The inn', sign: 'INN', audience: ALL };
 const bell: GmJournalPin = { id: 'bell', x: .75, y: .5, label: 'The bell', sign: 'BELL', audience: GM };
 
@@ -54,12 +53,8 @@ describe('The pins of a GM', () => {
   const labelField = () => document.querySelector<HTMLInputElement>('.popover input[maxlength="80"]')!;
   const placeOf = (id: string) => [one(`[data-pin="${id}"]`)!.style.left, one(`[data-pin="${id}"]`)!.style.top];
 
-  /** Events of jsdom have the real time, and not that of the test. */
-  function now<T extends Event>(event: T): T {
-    return Object.defineProperty(event, 'timeStamp', { value: performance.now() });
-  }
   function pointer(type: string, x: number, y: number, on: EventTarget, pointerType: string, held: MouseEventInit = { buttons: 1 }): void {
-    on.dispatchEvent(now(Object.assign(new MouseEvent(type, { clientX: x, clientY: y, bubbles: true, cancelable: true, ...held }), { pointerId: 1, pointerType })));
+    on.dispatchEvent(atSpecTime(Object.assign(new MouseEvent(type, { clientX: x, clientY: y, bubbles: true, cancelable: true, ...held }), { pointerId: 1, pointerType })));
   }
   function touch(x: number, y: number, on: Element = area()): void {
     for (const type of ['pointerdown', 'pointerup', 'click']) pointer(type, x, y, on, 'touch');
@@ -73,28 +68,22 @@ describe('The pins of a GM', () => {
     touch(x, y);
     await settle(300);
   }
-  function button(text: string, within: ParentNode = document): HTMLElement {
-    const all = Array.from(within.querySelectorAll<HTMLElement>('button, [role=radio], [role=checkbox]'));
-    const nameOf = (element: HTMLElement) => (element.getAttribute('aria-label') ?? element.querySelector('.words')?.textContent ?? element.textContent!).replace(/\s+/g, ' ').trim();
-    const found = all.find(element => nameOf(element) === text) ?? all.find(element => nameOf(element).startsWith(text)) ?? all.find(element => element.matches('[role=checkbox]') && nameOf(element).includes(text));
-    if (!found) throw new Error(`Nothing to press: ${text}`);
-    return found;
-  }
-  const has = (text: string) => Array.from(document.querySelectorAll('button')).some(element => (element.getAttribute('aria-label') ?? element.textContent!).trim().startsWith(text));
-  const click = (element: Element) => element.dispatchEvent(now(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 })));
+  const click = (element: Element) => element.dispatchEvent(atSpecTime(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 })));
   /** Long after what was pressed before. */
-  async function press(text: string, within?: ParentNode): Promise<void> {
+  async function press(target: string | Element, within?: ParentNode): Promise<void> {
     await settle(1100);
-    click(button(text, within));
+    click(typeof target === 'string' ? button(target, within) : target);
     await settle();
   }
+  /** The one on the map. A larger screen has another beside the title. */
+  const adder = () => button('Add a pin', one('app-journal-map-view')!);
   async function write(label: string): Promise<void> {
     labelField().value = label;
     labelField().dispatchEvent(new Event('input'));
     await settle();
   }
   async function placeNew(x = 200, y = 100): Promise<void> {
-    await press('Add a pin');
+    await press(adder());
     await settle(500);
     await tap(x, y);
   }
@@ -168,7 +157,7 @@ describe('The pins of a GM', () => {
   describe('a new one', () => {
     it('is there with a tap on the spot, a word and “Save”, for the GM only, and nobody is shown the spot', async () => {
       await render();
-      await press('Add a pin');
+      await press(adder());
       expect(title()).toMatch(/ the spot$/);
       await settle(500);
       await tap(200, 100);
@@ -187,7 +176,7 @@ describe('The pins of a GM', () => {
 
     it('takes the first tap at once, and the second of two taps does nothing', async () => {
       await render();
-      await press('Add a pin');
+      await press(adder());
       await settle(500);
       touch(200, 100);
       fixture.detectChanges();
@@ -210,10 +199,10 @@ describe('The pins of a GM', () => {
 
     it('leaves nothing behind when it is cancelled, before the tap and after it', async () => {
       await render();
-      await press('Add a pin');
-      await press('Cancel');
+      await press(adder());
+      await press('Cancel', one('app-journal-map-view')!);
       expect(title()).toBe('The harbor');
-      await press('Add a pin');
+      await press(adder());
       document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
       await settle();
       expect(title()).toBe('The harbor');
@@ -319,7 +308,7 @@ describe('The pins of a GM', () => {
       await settle(1100);
       touch(200, 100);
       await settle(150);
-      click(button('Add a pin'));
+      click(adder());
       await settle(400);
       expect(windowTitle()).toBeUndefined();
       expect(title()).toBe('The harbor');
@@ -429,7 +418,7 @@ describe('The pins of a GM', () => {
       expect(one(`#${answer.getAttribute('aria-describedby')}`)!.textContent).toBe('Delete this pin?');
       await press('Keep it');
       expect(document.activeElement!.textContent).toBe('Delete');
-      expect(has('Keep it')).toBe(false);
+      expect(hasButton('Keep it')).toBe(false);
     });
 
     it('is done when the pin is gone after an answer that was lost', async () => {
@@ -472,7 +461,7 @@ describe('The pins of a GM', () => {
       await edit('The inn');
       await press('Delete', front());
       await changeElsewhere({ pins: [bell] });
-      expect(has('Keep it')).toBe(false);
+      expect(hasButton('Keep it')).toBe(false);
       expect(problem()).toBe('This pin was deleted on another device. “Save” adds it again.');
     });
   });
@@ -693,8 +682,8 @@ describe('The pins of a GM', () => {
       vi.spyOn(HTMLElement.prototype, 'matches').mockImplementation(function (this: HTMLElement, selector: string) {
         return selector === ':focus-visible' || Element.prototype.matches.call(this, selector);
       });
-      button('Add a pin').focus();
-      await press('Add a pin');
+      adder().focus();
+      await press(adder());
       const cross = one('app-journal-map-aim button')!;
       expect(document.activeElement).toBe(cross);
       expect(cross.getAttribute('aria-label')).toMatch(/^Set the pin /);
@@ -798,7 +787,7 @@ describe('The pins of a GM', () => {
     await press('The harbor');
     await settle(500);
     expect(title()).toBe('The harbor');
-    expect(has('Add a pin')).toBe(false);
+    expect(hasButton('Add a pin')).toBe(false);
     await openCard('The inn');
     expect(Array.from(front().querySelectorAll('button'), element => element.textContent!.trim())).not.toContain('Edit');
     expect(front().textContent).not.toContain('Move');
@@ -806,10 +795,10 @@ describe('The pins of a GM', () => {
 
   it('are not to be changed outside the GM screen', async () => {
     await render();
-    expect(has('Add a pin')).toBe(true);
+    expect(hasButton('Add a pin')).toBe(true);
     fixture.componentInstance.outside.set('GM Screen');
     await settle();
-    expect(has('Add a pin')).toBe(false);
+    expect(hasButton('Add a pin')).toBe(false);
     await openCard('The inn');
     expect(Array.from(front().querySelectorAll('button'), element => element.textContent!.trim())).not.toContain('Edit');
     expect(front().textContent).not.toContain('Move');

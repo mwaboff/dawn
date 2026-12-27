@@ -13,7 +13,7 @@ import { hostWidth } from '../../../utils/host-width.utils';
 import { SaveProblem } from '../../save-problem/save-problem';
 import { FrameBuilder } from '../frame-builder/frame-builder';
 import { GmPage } from '../gm-page/gm-page';
-import { entriesOf, findPage, isOnlyPicture, runningSession, sectionById } from '../journal-contents';
+import { WRITABLE_KINDS, entriesOf, findPage, isGmIndex, isGmPage, isOnlyPicture, runningSession, sectionById } from '../journal-contents';
 import { JournalList } from '../journal-list/journal-list';
 import { JournalLive } from '../journal-live.service';
 import { JOURNAL_START, JournalNotice, JournalPlace, JournalSpot, JournalStep, JournalWay, isList, isSamePlace } from '../journal-place';
@@ -24,7 +24,7 @@ import { JournalSource, JournalStore } from '../journal-store.service';
 import { JournalWriting } from '../journal-writing';
 import { PinWriting } from '../map/pin-writing';
 import { MoreMenu } from '../more-menu/more-menu';
-import { NewPage, PageStart, WRITABLE_KINDS } from '../new-page/new-page';
+import { NewPage, PageStart } from '../new-page/new-page';
 import { PageEditor } from '../page-editor/page-editor';
 import { PageView, ReadablePage } from '../page-view/page-view';
 import { PictureWindow } from '../picture/picture-window/picture-window';
@@ -132,19 +132,20 @@ export class JournalView {
   readonly gmIndex = linkedSignal<GmJournalIndex | null, GmJournalIndex | null>({
     source: () => {
       const index = this.store.index();
-      return index && 'npcs' in index ? index : null;
+      return isGmIndex(index) ? index : null;
     },
     computation: (index, before) => index ?? before?.value ?? null,
   });
   /** As a page of its own the Journal is for reading, and so is that of an ended campaign. */
   readonly mayWrite = computed(() => this.isGm() && this.outside() === null && this.gmIndex()?.isEnded === false);
 
-  readonly place = new JournalPlace(this.way, {
+  readonly place: JournalPlace = new JournalPlace(this.way, {
     index: this.store.index,
     outside: this.outside,
     isSearching: this.search.isSearching,
     leave: () => this.left.emit(),
-    scrolled: () => this.main()?.nativeElement.scrollTop ?? 0,
+    // Something else can have the place, such as the editor. Then it is as it was before that.
+    scrolled: () => this.main()?.nativeElement.scrollTop ?? this.place.at().scroll ?? 0,
   });
   readonly sharing = new JournalSharing(this.campaignId, this.gmIndex, this.place);
   readonly writing = new JournalWriting(this.campaignId, this.mayWrite, this.isWide, this.place, this.sharing);
@@ -200,17 +201,13 @@ export class JournalView {
   /** A map is open, or on the table that is. It takes all the room there is, also that of the list. */
   readonly isMap = computed(() => (this.isTableOpen() ? this.tableContents.page() : this.page())?.kind === 'MAP');
 
-  /** The open page with all that only a GM is sent, as soon as it is loaded. */
-  readonly gmPage = computed(() => {
-    const page = this.store.page();
-    return page && 'version' in page ? page : null;
-  });
+  readonly gmPage = this.store.gmPage;
 
   readonly pins = new PinWriting(this.campaignId, this.gmPage, this.gmIndex, this.mayWrite, this.place, this.sharing);
   /** The session that a player reads. */
   readonly readSession = computed(() => {
     const page = this.store.page();
-    return page?.session && !('version' in page) && page.id === this.page()?.id ? page : null;
+    return page?.session && !isGmPage(page) && page.id === this.page()?.id ? page : null;
   });
   readonly session = new JournalSession({
     campaignId: this.campaignId, mayWrite: this.mayWrite, index: this.gmIndex, isWide: this.isWide, place: this.place, sharing: this.sharing, writing: this.writing,
@@ -336,6 +333,12 @@ export class JournalView {
       const isThere = this.store.index() !== null && (this.open().kind !== 'page' || this.page()?.parts !== undefined);
       if (main) untracked(() => this.arrive(main, at, isThere));
     });
+  }
+
+  /** For a host that leads here from elsewhere on its screen. */
+  openPage(pageId: string): void {
+    const page: JournalSpot = { kind: 'page', pageId };
+    if (!isSamePlace(this.place.at(), page)) this.place.go(page);
   }
 
   /** Its sheet, or for a GM who may write the page that it doesn't have yet. */

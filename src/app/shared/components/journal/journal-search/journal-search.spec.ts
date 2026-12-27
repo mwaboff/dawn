@@ -9,6 +9,7 @@ import { GmJournalIndex, GmJournalSearchHit, JournalIndex, JournalSearchHit } fr
 import { JournalService } from '../../../services/journal.service';
 import { FakeJournalLive, fakeJournalLive } from '../../../testing/fake-journal-live';
 import { journalEntry, journalIndex, journalPage } from '../../../testing/journal-samples';
+import { LAPTOP, PHONE } from '../../../testing/journal-screen';
 import { ANSWER_TIMEOUT_MS } from '../../../utils/save-queue';
 import { JournalLive } from '../journal-live.service';
 import { JOURNAL_START, JournalWay } from '../journal-place';
@@ -20,9 +21,6 @@ import { JournalTextareaBar } from '../markdown/journal-textarea/journal-textare
 import { JournalSearch } from './journal-search';
 import { TYPING_PAUSE_MS } from './journal-search-state';
 import { GameTable } from '../table/game-table.service';
-
-const PHONE = 390;
-const LAPTOP = 1000;
 
 @Component({
   imports: [JournalView, JournalTextarea, JournalTextareaBar],

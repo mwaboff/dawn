@@ -1,12 +1,12 @@
 import { ChangeDetectionStrategy, Component, ElementRef, afterNextRender, computed, inject, input, signal, viewChild } from '@angular/core';
 
 import { GmJournalIndex } from '../../../../models/journal-api.model';
+import { DeliberateTaps } from '../../../../services/deliberate-taps.service';
 import { ignoreHeldEnter, isSecondClick } from '../../../../utils/double-click.utils';
 import { SaveProblem } from '../../../save-problem/save-problem';
 import { EVERYONE, GM_ONLY } from '../../audience/audience-changes';
 import { AudienceMark } from '../../audience/audience-mark';
 import { readersInSentence } from '../../audience/audience-words';
-import { DeliberateTaps } from '../../audience/deliberate-taps';
 import { readFirst } from '../../audience/read-first';
 import { JournalSharing } from '../../journal-sharing';
 import { SharingMessageLine } from '../../sharing-message/sharing-message';
@@ -124,7 +124,6 @@ export class LineField {
 
   /** For what shows players something. */
   private isMeant(event: MouseEvent): boolean {
-    const isSecond = isSecondClick(event);
-    return !isSecond && !this.taps.isHasty(event) && !this.hasJustChanged(event);
+    return this.taps.isMeant(event) && !this.hasJustChanged(event);
   }
 }

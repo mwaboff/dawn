@@ -68,7 +68,7 @@ export class JournalList {
     if (beside?.kind === 'character') return 'characters';
     const index = this.index();
     const page = index && beside?.kind === 'page' && findPage(index, beside.pageId);
-    return page && !page.session?.running ? sectionOfKind(page.kind).id : null;
+    return page && !page.session?.running ? sectionOfKind(page.kind) : null;
   });
   /** The section that shows its things. Another tap on it folds them away. */
   readonly openSection = linkedSignal(() => this.sectionBeside());

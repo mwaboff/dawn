@@ -45,10 +45,7 @@ export class SessionWriting implements ChangeKeeper {
   private readonly store = inject(JournalStore);
   private readonly journal = inject(JournalService);
   private readonly drafts = inject(LineDrafts);
-  private readonly page: Signal<GmJournalPage | null> = computed(() => {
-    const page = this.store.page();
-    return page && 'version' in page ? page : null;
-  });
+  private readonly page = this.store.gmPage;
   /** Also while its page is not open. */
   private readonly runningId = computed(() => {
     const index = this.index();

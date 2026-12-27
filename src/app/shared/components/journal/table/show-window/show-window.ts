@@ -1,9 +1,9 @@
 import { ChangeDetectionStrategy, Component, afterNextRender, computed, inject, input, output } from '@angular/core';
 
 import { GmJournalIndex, GmJournalPage } from '../../../../models/journal-api.model';
-import { ignoreHeldEnter, isSecondClick } from '../../../../utils/double-click.utils';
+import { DeliberateTaps, SETTLE_MS } from '../../../../services/deliberate-taps.service';
+import { ignoreHeldEnter } from '../../../../utils/double-click.utils';
 import { EVERYONE } from '../../audience/audience-changes';
-import { DeliberateTaps, SETTLE_MS } from '../../audience/deliberate-taps';
 import { staysWith, warningsAbout } from '../../audience/describe-sharing';
 import { readFirst } from '../../audience/read-first';
 
@@ -60,7 +60,7 @@ export class ShowWindow {
   }
 
   protected confirm(event: MouseEvent, shown: GmJournalPage): void {
-    if (isSecondClick(event) || this.isWaiting() || this.taps.isHasty(event)) return;
+    if (!this.taps.isMeant(event) || this.isWaiting()) return;
     if (!this.hasJustMoved(event) && !this.hasJustOpened(event) && !this.hasToRead(event)) this.confirmed.emit(shown);
   }
 }

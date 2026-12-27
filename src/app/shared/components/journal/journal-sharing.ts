@@ -498,8 +498,8 @@ export class JournalSharing {
 
   /** The page as it is on screen, if it is still open. */
   private latest(page: GmJournalPage): GmJournalPage {
-    const open = this.store.page();
-    return open?.id === page.id && 'version' in open ? open : page;
+    const open = this.store.gmPage();
+    return open?.id === page.id ? open : page;
   }
 }
 

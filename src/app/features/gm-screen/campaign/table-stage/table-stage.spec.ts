@@ -2,16 +2,24 @@ import { NgTemplateOutlet } from '@angular/common';
 import { Component, computed, input, model, output, signal } from '@angular/core';
 import { ComponentFixture, DeferBlockState, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
+import { provideRouter } from '@angular/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { AuthService } from '../../../../core/services/auth.service';
 import { DiceRollerService } from '../../../../core/services/dice-roller.service';
+import { JournalLive } from '../../../../shared/components/journal/journal-live.service';
 import { JOURNAL_START, JournalWay } from '../../../../shared/components/journal/journal-place';
 import { JournalCovers, JournalNotes, JournalView } from '../../../../shared/components/journal/journal-view/journal-view';
 import { GameTable } from '../../../../shared/components/journal/table/game-table.service';
 import { JournalTableNote } from '../../../../shared/models/journal-api.model';
 import { EncounterRunResponse } from '../../../../shared/models/encounter-run-api.model';
+import { JournalService } from '../../../../shared/services/journal.service';
 import { ScreenKind, ScreenLayout } from '../../../../shared/services/screen-layout.service';
 import { clickOnce } from '../../../../shared/testing/clicks';
+import { fakeJournalLive } from '../../../../shared/testing/fake-journal-live';
+import { FakeJournalServer } from '../../../../shared/testing/fake-journal-server';
+import { gmJournalPage } from '../../../../shared/testing/journal-samples';
+import { button } from '../../../../shared/testing/journal-screen';
 import { installResizeObserverStub } from '../../../../shared/testing/resize-observer.stub';
 import { CampaignCountdowns } from '../campaign-countdowns.service';
 import { LastFight } from '../../../../shared/services/last-fight.service';
@@ -33,6 +41,7 @@ class JournalStub {
   readonly notes = input.required<JournalNotes>();
   readonly covers = output<JournalCovers>();
   readonly way = model<JournalWay>(JOURNAL_START);
+  readonly openPage = vi.fn();
 }
 
 @Component({ selector: 'app-gm-fight-panel', template: '<input />' })
@@ -87,7 +96,7 @@ describe('TableStage', () => {
         { provide: CampaignCountdowns, useValue: { failures } },
         { provide: ScreenLayout, useValue: { isPhone: computed(() => screen() === 'phone') } },
         { provide: GmNotes, useValue: { status: notesStatus, tooLongBy, text } },
-        { provide: GameTable, useValue: { shown, stop: stopTable, isStopping: signal(false), stopProblem: signal(null) } },
+        { provide: GameTable, useValue: { shown, stop: stopTable, isStopping: signal(false), stopProblem: signal(null), lastAudiences: signal([]) } },
         { provide: GmScreenContext, useValue: { campaignId: signal(7) } },
         // The campaign that a fight was asked for on, if any.
         { provide: LastFight, useValue: { requested: (campaignId: number) => campaignId === askedFor() ? 42 : null } },
@@ -171,15 +180,24 @@ describe('TableStage', () => {
       expect(stopTable).toHaveBeenCalledWith(7);
     });
 
-    it('opens in the Journal, from where the GM gets back', () => {
+    it('opens in the Journal', () => {
       open(2);
       element.querySelector<HTMLElement>('app-journal-table-strip .open')!.click();
       fixture.detectChanges();
 
       expect(selected()).toBe('Journal');
-      expect(journal().way()).toEqual({ at: { kind: 'page', pageId: 'silas' }, trail: [{ kind: 'start' }] });
+      expect(journal().openPage).toHaveBeenCalledExactlyOnceWith('silas');
+    });
+
+    it('is open in a Journal that wasn’t loaded before, with a way back to its start', async () => {
+      askedFor.set(7);
+      await render();
       element.querySelector<HTMLElement>('app-journal-table-strip .open')!.click();
-      expect(journal().way().trail).toHaveLength(1);
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(selected()).toBe('Journal');
+      expect(journal().way()).toEqual({ at: { kind: 'page', pageId: 'silas' }, trail: [{ kind: 'start' }] });
     });
 
     it('is only a mark on a phone, after a problem', () => {
@@ -782,5 +800,102 @@ describe('TableStage', () => {
         expect(selected()).toBe('Rules');
       });
     });
+  });
+});
+
+describe('TableStage with the Journal itself', () => {
+  let fixture: ComponentFixture<TableStage>;
+  let element: HTMLElement;
+
+  const main = () => element.querySelector<HTMLElement>('.main')!;
+  async function press(name: string): Promise<void> {
+    button(name, element).click();
+    await fixture.whenStable();
+  }
+  async function render(): Promise<void> {
+    await TestBed.compileComponents();
+    fixture = TestBed.createComponent(TableStage);
+    element = fixture.nativeElement;
+    document.body.append(element);
+    // Its code loads later.
+    await vi.waitFor(() => expect(main()).not.toBeNull());
+    await fixture.whenStable();
+  }
+
+  beforeEach(() => {
+    localStorage.clear();
+    const live = fakeJournalLive();
+    const server = new FakeJournalServer();
+    server.table = { pageId: 'silas', kind: 'PERSON', title: 'Silas', since: '1' };
+    live.hear({ table: server.table });
+    server.pages.set('inn', gmJournalPage('inn', { title: 'The inn', kind: 'PLACE' }));
+    server.pages.set('silas', gmJournalPage('silas', { title: 'Silas' }));
+    // Of the Journal beside the rules, or on a tablet: one thing at a time.
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(600);
+    TestBed.configureTestingModule({
+      imports: [TableStage],
+      providers: [
+        provideRouter([]),
+        { provide: AuthService, useValue: { user: signal({ id: 3 }) } },
+        { provide: CampaignFights, useValue: { inProgress: signal([]), hasFailedMarks: signal(false) } },
+        { provide: CampaignCountdowns, useValue: { failures: signal(new Map()) } },
+        { provide: GmNotes, useValue: { status: signal('saved'), tooLongBy: signal(0), text: signal('') } },
+        { provide: GmScreenContext, useValue: { campaignId: signal(7) } },
+        { provide: LastFight, useValue: { requested: () => null } },
+        { provide: JournalService, useValue: server },
+        { provide: JournalLive, useValue: live },
+        GameTable,
+      ],
+    });
+    TestBed.overrideComponent(TableStage, { remove: { imports: [GmNotesPanel, GmFightPanel] }, add: { imports: [NotesStub, FightStub] } });
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    element.remove();
+  });
+
+  it('leads from what is on the table back to the line where the GM was', async () => {
+    await render();
+    await press('Places');
+    await press('The inn');
+    main().scrollTop = 300;
+    await press('On the table: Silas. Open it');
+    expect(main().textContent).toContain('Text of silas');
+    expect(main().scrollTop).toBe(0);
+
+    // It is open already, so nothing happens.
+    main().scrollTop = 100;
+    await press('On the table: Silas. Open it');
+    expect(main().scrollTop).toBe(100);
+
+    await press('Back to The inn');
+    expect(main().textContent).toContain('Text of inn');
+    expect(main().scrollTop).toBe(300);
+  });
+
+  it('leads there also from the editor', async () => {
+    await render();
+    await press('Places');
+    await press('The inn');
+    main().scrollTop = 300;
+    await press('Edit');
+    expect(main()).toBeNull();
+    await press('On the table: Silas. Open it');
+
+    await press('Back to The inn');
+    expect(main().scrollTop).toBe(300);
+  });
+
+  it('leads from there back to the search', async () => {
+    await render();
+    const field = element.querySelector<HTMLInputElement>('app-journal-search input')!;
+    field.value = 'inn';
+    field.dispatchEvent(new Event('input'));
+    await fixture.whenStable();
+    await press('On the table: Silas. Open it');
+
+    await press('Back to Search');
+    expect(element.querySelector<HTMLInputElement>('app-journal-search input')!.value).toBe('inn');
   });
 });
