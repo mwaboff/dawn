@@ -110,6 +110,22 @@ function isOnMap({ kind }: GmJournalPage): boolean {
   return kind === 'MAP';
 }
 
+/** What doesn't open with a page: "Stays GM only: “What it means”." Pins are only counted, because a map can have many. */
+export function staysWith(page: GmJournalPage, players: readonly JournalPlayer[]): string[] {
+  const names = new Map<string, Set<string>>();
+  for (const { id, heading, audience } of page.parts) {
+    if (audience.kind === 'ALL') continue;
+    const words = readersInSentence(audience, players);
+    names.set(words, (names.get(words) ?? new Set()).add(heading ? nameOnPage(page, id) : 'a part without a heading'));
+  }
+  const pins = page.pins.filter(({ audience }) => audience.kind !== 'ALL').map(({ audience }) => readersInSentence(audience, players));
+  for (const words of new Set(pins)) {
+    const count = pins.filter(other => other === words).length;
+    names.set(words, (names.get(words) ?? new Set()).add(count === 1 ? '1 pin' : `${count} pins`));
+  }
+  return [...names].map(([words, things]) => `Stays ${words === 'GM only' ? words : `with ${words}`}: ${[...things].join(', ')}.`);
+}
+
 /** Who came to the page for a part, or has lost it, and now has nothing of the page but its name. That can be a secret too. */
 function onlyName(before: GmJournalPage, now: GmJournalPage, id: string, players: readonly JournalPlayer[]): string[] {
   if (id === now.id) return [];

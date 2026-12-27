@@ -4,7 +4,10 @@ import {
   viewChild, viewChildren,
 } from '@angular/core';
 
+import type { JournalWay } from '../../../../shared/components/journal/journal-place';
 import { JournalSource } from '../../../../shared/components/journal/journal-store.service';
+import { GameTable } from '../../../../shared/components/journal/table/game-table.service';
+import { TableStrip } from '../../../../shared/components/journal/table/table-strip/table-strip';
 // On a line of its own, as one that names anything else would load the Journal with the GM screen.
 import { JournalView } from '../../../../shared/components/journal/journal-view/journal-view';
 import type { JournalCovers } from '../../../../shared/components/journal/journal-view/journal-view';
@@ -43,7 +46,7 @@ const COVERED: readonly JournalCovers[] = ['none', 'top', 'all'];
   templateUrl: './table-stage.html',
   styleUrl: './table-stage.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [GmFightPanel, GmNotesPanel, JournalView, NgTemplateOutlet, RulesReference, StageTabs],
+  imports: [GmFightPanel, GmNotesPanel, JournalView, NgTemplateOutlet, RulesReference, StageTabs, TableStrip],
   host: {
     '[class.is-phone]': 'isPhone()',
     '[class.is-covering]': "covers() !== 'none'",
@@ -58,6 +61,7 @@ export class TableStage implements OnInit {
   private readonly fights = inject(CampaignFights);
   protected readonly notes = inject(GmNotes);
   private readonly countdowns = inject(CampaignCountdowns);
+  protected readonly table = inject(GameTable);
   protected readonly isPhone = inject(ScreenLayout).isPhone;
 
   /** The tab that the address asks for. Read once. */
@@ -86,6 +90,8 @@ export class TableStage implements OnInit {
   });
   protected readonly campaignId = this.context.campaignId;
   protected readonly journalSource: JournalSource = { role: 'gm' };
+  /** Where the GM is in the Journal. */
+  protected readonly journalWay = signal<JournalWay>({ at: { kind: 'start' }, trail: [] });
   protected readonly journalCovers = signal<JournalCovers>('none');
   /** The Journal has just given back rows or tabs, which came under the finger that closed something. */
   protected readonly isUncovering = signal(false);
@@ -100,8 +106,10 @@ export class TableStage implements OnInit {
   /** What the GM has to know about a tab that may be out of sight. */
   protected readonly marks = computed<StageTabMarks>(() => {
     const count = this.fights.inProgress().length;
+    // Beside a phone's tabs there is no room for more, and a problem comes first.
+    const isShowing = this.isPhone() && this.table.shown() !== null && !this.areNotesUnsaved();
     return {
-      journal: markOf('', this.areNotesUnsaved()),
+      journal: markOf(isShowing ? 'on the table' : '', this.areNotesUnsaved()),
       countdowns: markOf('', this.countdowns.failures().size > 0),
       fight: markOf(count > 0 ? `${count} in progress` : '', this.fights.hasFailedMarks()),
     };
@@ -158,6 +166,15 @@ export class TableStage implements OnInit {
   openTopic(topicId: string): void {
     this.lookingUp.emit();
     this.rules.openTopic(topicId);
+  }
+
+  /** Shows the GM what lies on the table. */
+  protected openInJournal(pageId: string): void {
+    this.active.set('journal');
+    this.journalWay.update(way => {
+      const { at, trail } = way;
+      return at.kind === 'page' && at.pageId === pageId ? way : { at: { kind: 'page', pageId }, trail: [...trail, at] };
+    });
   }
 
   protected onJournalCovers(covers: JournalCovers): void {

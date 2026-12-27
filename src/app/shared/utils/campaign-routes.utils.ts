@@ -10,3 +10,6 @@ export function campaignGmScreenPath(id: number): string {
 export function campaignJournalPath(id: number): string {
   return `/campaign/${id}/journal`;
 }
+
+/** The query of the Journal's address that leads to what is on the table. */
+export const JOURNAL_TABLE_VIEW = { view: 'table' } as const;

@@ -14,6 +14,8 @@ import { gmJournalPage } from '../../../testing/journal-samples';
 import { JournalConnection, JournalLive } from '../journal-live.service';
 import { JOURNAL_START, JournalWay } from '../journal-place';
 import { JournalView } from '../journal-view/journal-view';
+import { FearSharing } from '../table/fear-sharing';
+import { GameTable } from '../table/game-table.service';
 
 const GM: JournalAudience = { kind: 'GM' };
 const ALL: JournalAudience = { kind: 'ALL' };
@@ -107,6 +109,7 @@ describe('The pins of a GM', () => {
     server.pages.set('harbor', gmJournalPage('harbor', {
       title: 'The harbor', kind: 'MAP', audience: ALL, parts: [], pins: [inn, bell], picture: { id: 'pic', title: '', width: 400, height: 400 }, ...page,
     }));
+    TestBed.inject(FearSharing).start(7);
     fixture = TestBed.createComponent(Host);
     fixture.componentInstance.way.set({ at: { kind: 'page', pageId: 'harbor' }, trail: [] });
     host = fixture.nativeElement;
@@ -130,6 +133,7 @@ describe('The pins of a GM', () => {
       imports: [Host],
       providers: [
         provideRouter([]),
+        GameTable, FearSharing,
         { provide: AuthService, useValue: { user: signal({ id: 3 }) } },
         { provide: JournalService, useValue: Object.assign(server, { sendPing }) },
         {
@@ -492,6 +496,12 @@ describe('The pins of a GM', () => {
       await settle();
       expect(map()).toMatchObject({ audience: some(7), pins: [{ id: 'inn', audience: GM }, { id: 'bell', audience: some(7) }] });
     });
+  });
+
+  it('are counted before their map is given to everyone to show it', async () => {
+    await render({ audience: GM });
+    await press('Show “The harbor”');
+    expect(one('.popover')!.textContent).toContain('Stays GM only: 1 pin.');
   });
 
   it('are not to be changed outside the GM screen or as somebody else', async () => {

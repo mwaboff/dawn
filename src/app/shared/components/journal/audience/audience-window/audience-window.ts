@@ -8,7 +8,7 @@ import { audienceOptions } from '../audience-options';
 import { EVERYONE, GM_ONLY, compareReaders, playersIn, withToggled } from '../audience-changes';
 import { readersInSentence } from '../audience-words';
 import { hasClosedLinks } from '../closed-links';
-import { nameOnPage, textsOn, thingsOn, warningsAbout } from '../describe-sharing';
+import { staysWith, textsOn, thingsOn, warningsAbout } from '../describe-sharing';
 import { partReaders } from '../part-readers';
 
 /** Of a pin that is given to somebody without its map. */
@@ -89,7 +89,7 @@ export class AudienceWindow implements OnInit {
     const { players } = this.index();
     if (this.isNotKnown()) return [];
     const warnings = [...(this.opensMap() ? [OPENS_MAP] : []), ...warningsAbout(page, this.id(), this.index())];
-    if (this.isPage()) return [...this.partsWithOwnReaders(), ...warnings];
+    if (this.isPage()) return [...staysWith(page, players), ...warnings];
     const waiting = compareReaders(this.readers(), this.audience(), players).gained;
     return [...(waiting.kind === 'SOME' ? [`${readersInSentence(waiting, players)} will see it once they have the ${page.kind === 'MAP' ? 'map' : 'page'}.`] : []), ...warnings];
   });
@@ -117,17 +117,5 @@ export class AudienceWindow implements OnInit {
     const ticks = this.sharing().ticks(this.id());
     const [audience, readers] = ticks ? [ticks, ticks] : [this.audience(), this.readers()];
     this.sharing().tick(this.page(), this.id(), withToggled(audience, readers, players, userId));
-  }
-
-  /** "Stays GM only: “What it means”." */
-  private partsWithOwnReaders(): string[] {
-    const page = this.page();
-    const names = new Map<string, Set<string>>();
-    for (const { id, heading, audience } of page.parts) {
-      if (audience.kind === 'ALL') continue;
-      const words = readersInSentence(audience, this.index().players);
-      names.set(words, (names.get(words) ?? new Set()).add(heading ? nameOnPage(page, id) : 'a part without a heading'));
-    }
-    return [...names].map(([words, parts]) => `Stays ${words === 'GM only' ? words : `with ${words}`}: ${[...parts].join(', ')}.`);
   }
 }

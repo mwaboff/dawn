@@ -43,6 +43,15 @@ describe('JournalPlace', () => {
     expect(place.backLabel()).toBe(name);
   });
 
+  it('leads back to the sheet from the table, if somebody came straight from there', () => {
+    outside.set('Sheet');
+    way.set({ at: { kind: 'table' }, trail: [] });
+
+    expect(place.backLabel()).toBe('Sheet');
+    place.back();
+    expect(leave).toHaveBeenCalledOnce();
+  });
+
   it('calls the list it leaves the search while there are words in the field, and goes back to it', () => {
     isSearching.set(true);
     scrolled = 320;

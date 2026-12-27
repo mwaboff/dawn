@@ -20,7 +20,8 @@ h1 { font-size: var(--journal-title-size); line-height: 1.14; overflow-wrap: any
 :host(.is-map) { display: grid; grid-template: 52px minmax(60cqh, 1fr) / minmax(0, 1fr) auto; min-height: 100cqh; }
 :host(.is-map) :is(header, .head) { display: contents; }
 :host(.is-map) :is(.about, .summary, footer) { grid-column: 1 / -1; margin: 0; padding: 10px 16px; border: 0; }
-:host(.is-map) h1 { grid-area: 1 / 1; padding: 0 var(--map-bar-end, 16px) 0 var(--map-bar-start, 16px); font-size: 1.1875rem; line-height: 52px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* It stays, with the way back in it, where more stands below the map than there is room for. */
+:host(.is-map) h1 { position: sticky; z-index: 1; top: 0; grid-area: 1 / 1; background: var(--color-bg-darker); padding: 0 var(--map-bar-end, 16px) 0 var(--map-bar-start, 16px); font-size: 1.1875rem; line-height: 52px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 :host(.is-map) footer { display: flex; align-items: center; gap: 16px; padding-block: 2px; }
 :host(.is-map) footer h2 { flex: none; }
 :host(.is-map) footer ul { flex-wrap: nowrap; overflow: auto hidden; white-space: nowrap; }

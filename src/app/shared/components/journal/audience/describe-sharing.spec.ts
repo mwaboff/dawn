@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { GmJournalPage, JournalAudience } from '../../../models/journal-api.model';
 import { gmJournalPage, journalEntry } from '../../../testing/journal-samples';
-import { describeSharing, withAudiences, withChange } from './describe-sharing';
+import { describeSharing, staysWith, withAudiences, withChange } from './describe-sharing';
 
 const GM: JournalAudience = { kind: 'GM' };
 const ALL: JournalAudience = { kind: 'ALL' };
@@ -87,6 +87,12 @@ describe('a map with pins', () => {
 
   it('says that the map stays with whoever loses its last pin', () => {
     expect(say(map(some(7), some(7)), map(some(7), GM), 'bell')?.text).toContain('Tam Reed still has the map.');
+  });
+
+  it('says how many of its pins don’t open with it', () => {
+    expect(staysWith(map(GM, GM, some(7)), players)).toEqual(['Stays GM only: 1 pin.', 'Stays with Tam Reed: 1 pin.']);
+    expect(staysWith(map(ALL, GM, GM), players)).toEqual(['Stays GM only: 2 pins.']);
+    expect(staysWith(map(ALL, ALL, ALL), players)).toEqual([]);
   });
 
   it('forgets the readers of a pin that has others now, and keeps those of the rest', () => {

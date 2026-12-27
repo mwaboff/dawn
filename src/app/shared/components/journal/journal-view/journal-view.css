@@ -18,6 +18,8 @@
 
 .journal { flex: 1; display: grid; grid-template: minmax(0, 1fr) / 236px minmax(0, 1fr); gap: 0 12px; min-height: 0; }
 
+.has-rail { --rail: clamp(220px, 26%, 300px); grid-template-columns: 220px minmax(0, 1fr) var(--rail); }
+
 nav, .main { min-width: 0; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--color-accent-a30) transparent; }
 
 /* The search field stays put; the list and the hits below it scroll. */
@@ -36,6 +38,7 @@ nav .journal-link { align-self: flex-start; padding-left: 6px; }
 
 /* A map takes the list's room too. Way back and "Edit" stand in the line of its title. */
 .journal.has-map { --map-bar-start: 52px; grid-template-columns: minmax(0, 1fr); }
+.journal.has-map.has-rail { grid-template-columns: minmax(0, 1fr) var(--rail); }
 .has-map nav { display: none; }
 .is-map { container-type: size; background: var(--color-bg-darker); }
 /* Below the line with the way back. */
@@ -52,6 +55,12 @@ header h1 { font-size: 1.0625rem; }
 .back svg { flex: none; }
 .back__label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .find-button { grid-column: 3; justify-self: end; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 4px; cursor: pointer; }
+
+/* What is on the table, for a player who reads something else. */
+.foot { flex: none; min-height: 62px; padding: 8px var(--journal-pad); border-top: 1px solid var(--color-accent-a30); }
+.foot--table { display: flex; align-items: center; gap: 12px; border-top-color: var(--color-accent-a75); background: color-mix(in srgb, var(--color-wood) 50%, var(--color-bg-dark)); color: var(--color-accent-bright); cursor: pointer; animation: journal-settle .35s step-end; }
+.foot--table:hover { background: color-mix(in srgb, var(--color-wood) 75%, var(--color-bg-dark)); }
+.foot--table:focus-visible { outline-offset: -3px; }
 
 .edit { grid-column: 3; justify-self: end; justify-content: center; padding: 0 8px; }
 .tools { display: flex; justify-content: flex-end; }
