@@ -17,7 +17,7 @@ export type ReadablePart = Omit<JournalPart, 'forYou'> & { readonly forYou?: boo
  * stands in, with its title, while the page loads.
  */
 export type ReadablePage = JournalPageRef
-  & Partial<Pick<JournalPage, 'summary' | 'picture' | 'session' | 'character' | 'forYou' | 'mentionedIn'>>
+  & Partial<Pick<JournalPage, 'summary' | 'picture' | 'pictures' | 'session' | 'character' | 'forYou' | 'mentionedIn'>>
   & { readonly parts?: readonly ReadablePart[] };
 
 /** One page to read. Content inside the tag stands at its end, above "Mentioned in"; `page-actions` under the title. */

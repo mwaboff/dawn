@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, effect, input, model, output, untracked, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, booleanAttribute, computed, effect, input, model, output, signal, untracked, viewChild } from '@angular/core';
 
 import { JournalPicture } from '../../../../models/journal-api.model';
 import { Popover } from '../../../popover/popover';
@@ -27,14 +27,21 @@ export class PictureWindow {
   readonly origin = input.required<HTMLElement>();
   /** Asks for a name as well, such as "Title". Without it the picture is chosen as soon as the server has it. */
   readonly nameLabel = input<string>();
+  /** For a page, which can't be without a title. */
+  readonly needsName = input(false, { transform: booleanAttribute });
   readonly name = model('');
+  /** What was chosen is being saved, and the window stays until that is done. */
+  readonly isAdding = input(false);
   readonly chosen = output<ChosenPicture>();
   readonly closed = output<void>();
 
+  private readonly field = viewChild<ElementRef<HTMLInputElement>>('field');
   private readonly popover = viewChild.required(Popover);
   readonly upload = new PictureUpload(this.campaignId);
   readonly isUntouched = computed(() => !this.upload.isBusy() && !this.upload.problem() && !this.upload.picture());
-  readonly canAdd = computed(() => this.upload.picture() !== null);
+  readonly canAdd = computed(() => this.upload.picture() !== null && !this.isAdding());
+  private readonly wasAsked = signal(false);
+  readonly lacksName = computed(() => this.wasAsked() && this.needsName() && !this.name().trim());
 
   constructor() {
     effect(() => {
@@ -63,6 +70,9 @@ export class PictureWindow {
 
   add(): void {
     const picture = this.upload.picture();
-    if (picture) this.chosen.emit({ picture, name: this.name().trim() });
+    if (!picture || !this.canAdd()) return;
+    this.wasAsked.set(true);
+    if (this.lacksName()) this.field()?.nativeElement.focus();
+    else this.chosen.emit({ picture, name: this.name().trim() });
   }
 }

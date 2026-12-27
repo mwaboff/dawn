@@ -10,10 +10,12 @@ import { PictureWindow } from './picture-window';
 @Component({
   imports: [PictureWindow],
   template: `<button #opener>New</button>
-    <app-journal-picture-window title="New picture" [campaignId]="7" [origin]="opener" [nameLabel]="nameLabel()" (chosen)="chosen($event)" (closed)="closed()" />`,
+    <app-journal-picture-window title="New picture" [campaignId]="7" [origin]="opener" [nameLabel]="nameLabel()" [needsName]="needsName()" [isAdding]="isAdding()" (chosen)="chosen($event)" (closed)="closed()" />`,
 })
 class Host {
   readonly nameLabel = signal<string | undefined>('Title');
+  readonly needsName = signal(false);
+  readonly isAdding = signal(false);
   readonly chosen = vi.fn();
   readonly closed = vi.fn();
 }
@@ -95,5 +97,52 @@ describe('PictureWindow', () => {
     await fixture.whenStable();
 
     expect(button('Choose a picture')).toBeDefined();
+  });
+
+  it('closes with a click beside it, until it has something in it', async () => {
+    const shade = document.querySelector<HTMLElement>('.popover__shade')!;
+    expect(shade.classList).not.toContain('popover__shade--always');
+    shade.click();
+    expect(fixture.componentInstance.closed).toHaveBeenCalledOnce();
+
+    server.next.push('silent');
+    await drop(photo);
+    shade.click();
+    document.body.click();
+    // The page behind can't be used either.
+    expect(shade.classList).toContain('popover__shade--always');
+    expect(fixture.componentInstance.closed).toHaveBeenCalledOnce();
+  });
+
+  it('covers the page as long as the picture waits for "Add"', async () => {
+    await drop(photo);
+
+    expect(document.querySelector('.popover__shade--always')).not.toBeNull();
+  });
+
+  it('asks for a name that is needed', async () => {
+    fixture.componentInstance.needsName.set(true);
+    await drop(photo);
+    button('Add')!.click();
+    await fixture.whenStable();
+
+    const field = window().querySelector<HTMLInputElement>('.form-input')!;
+    expect(window().querySelector('[role="alert"]')!.textContent).toBe('The page needs a title.');
+    expect(document.activeElement).toBe(field);
+    expect(fixture.componentInstance.chosen).not.toHaveBeenCalled();
+
+    field.value = 'The harbor';
+    field.dispatchEvent(new Event('input'));
+    await fixture.whenStable();
+    expect(window().querySelector('[role="alert"]')).toBeNull();
+  });
+
+  it('gives it once, and says that it is being added', async () => {
+    await drop(photo);
+    fixture.componentInstance.isAdding.set(true);
+    await fixture.whenStable();
+    button('Adding')!.click();
+
+    expect(fixture.componentInstance.chosen).not.toHaveBeenCalled();
   });
 });

@@ -3,11 +3,12 @@ import { DestroyRef, inject } from '@angular/core';
 
 /** The entries of the browser's history made here know themselves by this. */
 const MARK = 'closesOnBack';
+/** What goes with its page may be taken along by it: longer than the browser needs for that. */
+const PAGE_MOVES_MS = 500;
 let entries = 0;
 
 /**
  * How many entries of `closeOnBack` lie on top of the page's own, for a page that counts its way back in the history.
- * What closes with its page leaves its entry there.
  */
 export function entriesOnTop(location: Location): 0 | 1 {
   return markOf(location) === undefined ? 0 : 1;
@@ -31,10 +32,19 @@ export function closeOnBack(close: () => void): () => void {
   const moves = location.subscribe(() => {
     if (!isInFront()) close();
   });
-  // If it goes with its page, the history belongs to whatever comes next.
-  inject(DestroyRef).onDestroy(() => moves.unsubscribe());
+  inject(DestroyRef).onDestroy(() => {
+    moves.unsubscribe();
+    // The page may be on its way elsewhere in the history. If it stays, its next Back must not do nothing.
+    if (isInFront()) setTimeout(() => isInFront() && location.back(), PAGE_MOVES_MS);
+  });
 
   return () => (isInFront() ? location.back() : close());
+}
+
+/** For a page that opens with nothing on top of it, such as after a reload, where Back would do nothing. Call it where `inject` works. */
+export function leaveForgottenEntry(): void {
+  const location = inject(Location);
+  if (entriesOnTop(location)) location.back();
 }
 
 function markOf(location: Location): unknown {

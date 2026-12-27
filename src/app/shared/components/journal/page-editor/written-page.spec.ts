@@ -473,7 +473,8 @@ describe('WrittenPage', () => {
     it('tells two new pages of the same name apart after a lost answer', () => {
       server.pictures = [picture, { ...picture, id: 'p5' }];
       const add = (id: string) => {
-        const page = WrittenPage.ofNew(tools, newForm('PICTURE', { title: 'The harbor', picture: { ...picture, id } }));
+        const page = WrittenPage.ofNew(tools, newForm('PICTURE'));
+        page.change({ title: 'The harbor', picture: { ...picture, id } });
         page.save();
         return page;
       };

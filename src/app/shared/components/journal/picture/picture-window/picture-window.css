@@ -17,6 +17,7 @@ p { font-size: 1.0625rem; }
 
 .journal-field { margin-top: 12px; }
 .form-input { --control-min-h: 48px; display: block; width: 100%; margin-top: 4px; font-size: 1.0625rem; }
+.name-problem { margin-top: 6px; font-size: .9375rem; color: var(--color-error-text-on-dark); }
 .add { width: 100%; margin-top: 12px; }
 .add[aria-disabled='true'] { opacity: .5; cursor: default; }
 

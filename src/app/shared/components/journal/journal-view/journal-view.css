@@ -22,7 +22,8 @@ nav { display: flex; flex-direction: column; overflow: hidden; padding: 12px 10p
 nav .journal-link { align-self: flex-start; padding-left: 6px; }
 
 .main { position: relative; }
-.main:focus-visible { outline-offset: -2px; }
+/* Only the app itself moves the focus here, to where the reading goes on. */
+.main:focus { outline: none; }
 
 /* A line about a problem stands below the notes, not over them. */
 .is-notes { display: flex; flex-direction: column; }

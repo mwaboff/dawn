@@ -1,5 +1,5 @@
 import {
-  ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterNextRender, computed, inject, input, linkedSignal, signal,
+  ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterNextRender, computed, inject, input, linkedSignal, output, signal,
 } from '@angular/core';
 
 import { Point, Size, moved, wholePicture, zoomedAt } from './zoom';
@@ -48,6 +48,8 @@ export class ZoomArea {
 
   /** Of the picture, in its own px. */
   readonly size = input.required<Size>();
+  /** One tap, and not on a button: where on the picture, from 0 to 1 each way. */
+  readonly tapped = output<Point>();
   private readonly area = signal<Size>({ width: 1, height: 1 });
 
   /** All of it, until the user looks closer, and again when the box changes. */
@@ -61,10 +63,12 @@ export class ZoomArea {
 
   protected readonly fingers = new Map<number, Point>();
   private wentDown: Point | null = null;
-  private lastTap: (Point & { readonly time: number }) | null = null;
+  private timer: ReturnType<typeof setTimeout> | undefined;
+  private lastTap: (Point & { readonly time: number; readonly place: Point }) | null = null;
 
   constructor() {
     const destroyRef = inject(DestroyRef);
+    destroyRef.onDestroy(() => this.forgetTap());
     const measure = () => this.area.set({ width: this.host.clientWidth || 1, height: this.host.clientHeight || 1 });
     afterNextRender(() => {
       measure();
@@ -89,18 +93,26 @@ export class ZoomArea {
 
   protected onDown(event: PointerEvent): void {
     if (event.button !== 0) return;
-    this.host.setPointerCapture?.(event.pointerId);
-    this.fingers.set(event.pointerId, this.pointOf(event));
-    this.wentDown = this.fingers.size === 1 ? this.pointOf(event) : null;
+    const at = this.pointOf(event);
+    this.fingers.set(event.pointerId, at);
+    this.wentDown = this.fingers.size === 1 ? at : null;
   }
 
   protected onMove(event: PointerEvent): void {
     const before = this.fingers.get(event.pointerId);
     if (!before) return;
+    // Let go of outside, before it was held on to.
+    if (event.buttons === 0) {
+      this.fingers.delete(event.pointerId);
+      return;
+    }
     const now = this.pointOf(event);
+    if (this.wentDown && distance(now, this.wentDown) <= TAP_PX) return;
+    this.wentDown = null;
+    // Not before it moves, or a click would never reach what lies on the sheet.
+    this.host.setPointerCapture?.(event.pointerId);
     const other = [...this.fingers].find(([id]) => id !== event.pointerId)?.[1];
     this.fingers.set(event.pointerId, now);
-    if (this.wentDown && distance(now, this.wentDown) > TAP_PX) this.wentDown = null;
     if (!other) {
       this.moveBy({ x: now.x - before.x, y: now.y - before.y });
       return;
@@ -113,13 +125,39 @@ export class ZoomArea {
   protected onUp(event: PointerEvent): void {
     if (!this.fingers.delete(event.pointerId) || !this.wentDown) return;
     this.wentDown = null;
-    const tap = { ...this.pointOf(event), time: event.timeStamp };
+    // Such a tap belongs to the button.
+    if ((event.target as Element).closest('button, a')) return;
+    const at = this.pointOf(event);
+    const tap = { ...at, time: event.timeStamp, place: this.placeOf(at) };
     const last = this.lastTap;
     const isDouble = last !== null && tap.time - last.time < DOUBLE_TAP_MS && distance(tap, last) < TAP_PX * 3;
-    this.lastTap = isDouble ? null : tap;
-    if (!isDouble) return;
+    if (!isDouble) {
+      this.sayTapped();
+      this.lastTap = tap;
+      this.timer = setTimeout(() => this.sayTapped(), DOUBLE_TAP_MS);
+      return;
+    }
+    this.forgetTap();
     if (this.zoom().scale > wholePicture(this.size(), this.area()).scale) this.showWhole();
     else this.zoomBy(DOUBLE_TAP, tap);
+  }
+
+  /** Not a double tap, as it turned out. */
+  private sayTapped(): void {
+    const tap = this.lastTap;
+    if (!tap) return;
+    this.forgetTap();
+    if (tap.place.x >= 0 && tap.place.x <= 1 && tap.place.y >= 0 && tap.place.y <= 1) this.tapped.emit(tap.place);
+  }
+
+  private forgetTap(): void {
+    clearTimeout(this.timer);
+    this.lastTap = null;
+  }
+
+  private placeOf({ x, y }: Point): Point {
+    const { zoom, sheet } = this;
+    return { x: (x - zoom().x) / sheet().width, y: (y - zoom().y) / sheet().height };
   }
 
   protected onWheel(event: WheelEvent): void {

@@ -1,4 +1,4 @@
-<app-popover [title]="title()" [origin]="origin()" [closeOnOutsideClick]="isUntouched()" (closed)="closed.emit()">
+<app-popover [title]="title()" [origin]="origin()" [closeOnOutsideClick]="isUntouched()" [coversPage]="!isUntouched()" (closed)="closed.emit()">
   @if (upload.problem(); as problem) {
     <div class="problem" role="alert">
       <p>{{ problem.message }}</p>
@@ -24,9 +24,13 @@
     @if (nameLabel(); as label) {
       <label class="journal-field">
         <span>{{ label }}</span>
-        <input #field type="text" class="form-input" autocomplete="off" maxlength="200" [value]="name()" (input)="name.set(field.value)" (keydown.enter)="add()" />
+        <input #field type="text" class="form-input" autocomplete="off" maxlength="200" [value]="name()" [readOnly]="isAdding()"
+          [attr.aria-invalid]="lacksName() || null" [attr.aria-describedby]="lacksName() ? 'journal-picture-problem' : null" (input)="name.set(field.value)" (keydown.enter)="add()" />
       </label>
-      <button type="button" class="btn btn--primary add" [attr.aria-disabled]="!canAdd()" (click)="add()">Add</button>
+      @if (lacksName()) {
+        <p id="journal-picture-problem" class="name-problem" role="alert">The page needs a title.</p>
+      }
+      <button type="button" class="btn btn--primary add" [attr.aria-disabled]="!canAdd()" (click)="add()">{{ isAdding() ? 'Adding' : 'Add' }}</button>
     }
   }
   <!-- A phone's own chooser no longer offers the camera everywhere, so it has a button of its own. -->

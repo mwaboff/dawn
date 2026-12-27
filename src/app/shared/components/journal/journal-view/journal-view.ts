@@ -1,12 +1,13 @@
 import { NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy, ChangeDetectorRef, Component, ElementRef, TemplateRef, afterRenderEffect, computed, effect, inject, input,
-  linkedSignal, model, output, signal, untracked, viewChild,
+  linkedSignal, model, output, untracked, viewChild,
 } from '@angular/core';
 import { Router } from '@angular/router';
 
 import { GmJournalIndex } from '../../../models/journal-api.model';
 import { characterSheetPath } from '../../../utils/character-routes.utils';
+import { leaveForgottenEntry } from '../../../utils/close-on-back.utils';
 import { hostWidth } from '../../../utils/host-width.utils';
 import { SaveProblem } from '../../save-problem/save-problem';
 import { FrameBuilder } from '../frame-builder/frame-builder';
@@ -22,7 +23,7 @@ import { JournalWriting } from '../journal-writing';
 import { NewPage, PageStart, WRITABLE_KINDS } from '../new-page/new-page';
 import { PageEditor } from '../page-editor/page-editor';
 import { PageView, ReadablePage } from '../page-view/page-view';
-import { ChosenPicture, PictureWindow } from '../picture/picture-window/picture-window';
+import { PictureWindow } from '../picture/picture-window/picture-window';
 import { SectionView } from '../section-view/section-view';
 import { StartView } from '../start-view/start-view';
 import { UnsavedDrafts } from '../unsaved-drafts/unsaved-drafts';
@@ -112,8 +113,6 @@ export class JournalView {
     scrolled: () => this.main()?.nativeElement.scrollTop ?? 0,
   });
   readonly writing = new JournalWriting(this.campaignId, this.mayWrite, this.isWide, this.place);
-  /** While a picture is chosen that becomes a page. */
-  readonly newPicture = signal<PageStart | null>(null);
   /** The one that is open without a page. */
   readonly character = computed(() => {
     const at = this.place.at();
@@ -194,6 +193,7 @@ export class JournalView {
   private isSettled = false;
 
   constructor() {
+    leaveForgottenEntry();
     effect(() => {
       const [campaignId, source] = [this.campaignId(), this.source()];
       untracked(() => {
@@ -259,13 +259,8 @@ export class JournalView {
   /** What was searched for has become a title, so the search is done with. */
   writeNew(start: PageStart): void {
     this.search.close();
-    if (start.kind === 'PICTURE') this.newPicture.set(start);
+    if (start.kind === 'PICTURE') this.writing.choosePicture(start);
     else this.writing.writeNew(start.kind, start.title);
-  }
-
-  addPicture(chosen: ChosenPicture): void {
-    this.newPicture.set(null);
-    this.writing.addPicture(chosen);
   }
 
   toggleSearch(): void {

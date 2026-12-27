@@ -622,16 +622,46 @@ describe('Writing in the Journal', () => {
       expect([...server.pages.values()].at(-1)).toMatchObject({ kind: 'PICTURE', picture: { id: server.pictures[0].id }, parts: [] });
     });
 
-    it('stays in the editor, without boxes for text, when the page can\'t be saved', async () => {
+    /** To where only "Add" is missing. */
+    async function choosePage(title: string): Promise<void> {
       stubDrawing();
       await render(PHONE);
       await press('New page');
       await press('Picture');
       await choose();
+      const field = document.querySelector<HTMLInputElement>('.popover .form-input')!;
+      field.value = title;
+      field.dispatchEvent(new Event('input'));
+    }
+
+    it('needs a title before it leaves the window', async () => {
+      await choosePage('');
       await press('Add');
 
+      expect(isWriting()).toBe(false);
+      expect(document.querySelector('.popover')!.textContent).toContain('The page needs a title.');
+    });
+
+    it('stays in the window until the page is there', async () => {
+      await choosePage('The harbor');
+      server.next.push('silent');
+      await press('Add');
+
+      expect(isWriting()).toBe(false);
+      expect(button('Adding')).toBeDefined();
+      expect(one('app-journal-unsaved-drafts')!.textContent!.trim()).toBe('');
+    });
+
+    it('goes on in the editor, without boxes for text, when the page can\'t be saved', async () => {
+      await choosePage('The harbor');
+      server.next.push(500);
+      await press('Add');
+
+      expect(document.querySelector('.popover')).toBeNull();
       expect(isWriting()).toBe(true);
-      expect(one('app-journal-page-editor')!.textContent).toContain('The page needs a title.');
+      expect(one('app-journal-page-editor')!.textContent).toContain('Couldn’t save this page');
+      await press('Cancel');
+      expect(one('.dialog-title')!.textContent).toContain('Discard your changes?');
       expect(one('textarea')).toBeNull();
       expect(button('Add a part')).toBeUndefined();
     });

@@ -1,7 +1,7 @@
 @let shown = page();
 <header [class.has-portrait]="isPortrait()">
   @if (shown.picture && !isPicture()) {
-    <app-journal-picture [class]="isPortrait() ? 'portrait' : 'banner'" [campaignId]="campaignId()" [picture]="shown.picture" [label]="shown.title" />
+    <app-journal-picture [class]="isPortrait() ? 'portrait' : 'banner'" [isSmall]="isPortrait()" [campaignId]="campaignId()" [picture]="shown.picture" [label]="shown.title" />
   }
   <div class="head">
     @if (shown.forYou) {
@@ -37,7 +37,7 @@
           <ng-container [ngTemplateOutlet]="partControl() ?? null" [ngTemplateOutletContext]="{ $implicit: part }" />
         </div>
       }
-      <app-journal-text [text]="part.text" [campaignId]="campaignId()" [pages]="pages()" (openPage)="go.emit({ kind: 'page', pageId: $event })" />
+      <app-journal-text [text]="part.text" [pictures]="shown.pictures ?? []" [campaignId]="campaignId()" [pages]="pages()" (openPage)="go.emit({ kind: 'page', pageId: $event })" />
     </section>
   }
 } @else if (!isFailed()) {

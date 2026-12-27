@@ -1,11 +1,11 @@
-/** The server's limits for the two files, and the longest side that the browser draws. */
+/** The longest side and the size of a file. */
 interface Limits {
   readonly side: number;
   readonly bytes: number;
 }
 
-/** The small writing on a large map can still be read at this size, and at 2,000 it can't. */
-const LARGE: Limits = { side: 3000, bytes: 4 * 1024 * 1024 };
+/** For the small writing on a large map. The server would take 4 MB, but a campaign has room for 200 in all, and phones have slow lines. */
+const LARGE: Limits = { side: 3000, bytes: 1024 * 1024 };
 const SMALL: Limits = { side: 400, bytes: 200 * 1024 };
 
 /** Tried in this order until the file is small enough. After that the picture itself gets smaller. */

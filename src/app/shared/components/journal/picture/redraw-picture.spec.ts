@@ -38,7 +38,7 @@ describe('redrawPicture', () => {
 
   it('takes a lower quality for a file that is too large, and then a smaller picture', async () => {
     drawing.image = { width: 3000, height: 3000 };
-    drawing.bytes = (width, _, quality) => (width > 2500 ? 5 * 1024 * 1024 : width > 400 && quality > 0.8 ? 4 * 1024 * 1024 + 1 : 1000);
+    drawing.bytes = (width, _, quality) => (width > 2500 ? 2 * 1024 * 1024 : width > 400 && quality > 0.8 ? 1024 * 1024 + 1 : 1000);
     const { large } = await redrawPicture(photo);
 
     expect(large.size).toBe(1000);
@@ -57,5 +57,11 @@ describe('redrawPicture', () => {
 
     await expect(redrawPicture(file)).rejects.toMatchObject({ reason });
     expect(URL.revokeObjectURL).toHaveBeenCalledOnce();
+  });
+
+  it('puts a dark ground under what is transparent', async () => {
+    await redrawPicture(photo);
+
+    expect(drawing.steps.slice(0, 3)).toEqual(['#1a1412', 'fill', 'draw']);
   });
 });

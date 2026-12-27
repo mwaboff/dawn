@@ -168,6 +168,8 @@ export interface JournalPage {
   parts: JournalPart[];
   lines: JournalLine[];
   pins: JournalPin[];
+  /** Those in the texts that this reader is sent. An older server leaves them out. */
+  pictures?: JournalPicture[];
   mentionedIn: JournalPageRef[];
 }
 

@@ -3,7 +3,7 @@ import { EnvironmentInjector, createEnvironmentInjector, runInInjectionContext }
 import { TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { closeOnBack, entriesOnTop } from './close-on-back.utils';
+import { closeOnBack, entriesOnTop, leaveForgottenEntry } from './close-on-back.utils';
 
 describe('closeOnBack', () => {
   let location: Location;
@@ -47,13 +47,33 @@ describe('closeOnBack', () => {
     expect(location.getState()).toEqual({ way: 'start' });
   });
 
-  it('leaves the history alone when its page goes', async () => {
+  it('leaves the history alone when its page goes elsewhere', async () => {
+    open();
+    page.destroy();
+    location.go('/campaign', '', { way: 'campaign' });
+    await new Promise(resolve => setTimeout(resolve, 600));
+
+    expect(location.path()).toBe('/campaign');
+    expect(close).not.toHaveBeenCalled();
+  });
+
+  it('takes its entry away when it goes and the page stays', async () => {
     open();
     page.destroy();
     expect(entriesOnTop(location)).toBe(1);
 
-    location.back();
     await vi.waitFor(() => expect(entriesOnTop(location)).toBe(0));
+    expect(location.getState()).toEqual({ way: 'silas' });
     expect(close).not.toHaveBeenCalled();
+  });
+
+  it('takes away an entry that a reload has left, and no other', async () => {
+    const start = () => TestBed.runInInjectionContext(leaveForgottenEntry);
+    start();
+    expect(location.path()).toBe('/journal?page=silas');
+
+    location.go('/journal', 'page=silas', { way: 'silas', closesOnBack: 'before' });
+    start();
+    await vi.waitFor(() => expect(location.getState()).toEqual({ way: 'silas' }));
   });
 });

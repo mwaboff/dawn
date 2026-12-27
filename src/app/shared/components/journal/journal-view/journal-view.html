@@ -127,9 +127,9 @@
   }
 </div>
 
-@if (newPicture(); as start) {
-  <app-journal-picture-window title="New picture" nameLabel="Title" [name]="start.title" [campaignId]="campaignId()" [origin]="start.origin"
-    (chosen)="addPicture($event)" (closed)="newPicture.set(null)" />
+@if (writing.newPicture(); as start) {
+  <app-journal-picture-window title="New picture" nameLabel="Title" needsName [isAdding]="writing.adding() !== null" [name]="start.title" [campaignId]="campaignId()" [origin]="start.origin"
+    (chosen)="writing.addPicture($event)" (closed)="writing.newPicture.set(null)" />
 }
 
 <!-- The search and what it stands above: beside the open page, or on a phone the screen itself. -->

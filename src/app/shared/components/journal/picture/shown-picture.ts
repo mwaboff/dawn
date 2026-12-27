@@ -1,7 +1,8 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, linkedSignal, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, booleanAttribute, computed, inject, input, linkedSignal, signal } from '@angular/core';
 
 import { JournalPicture } from '../../../models/journal-api.model';
 import { JournalService } from '../../../services/journal.service';
+import { DOUBLE_CLICK_MS } from '../../../utils/double-click.utils';
 import { PictureViewer } from './picture-viewer/picture-viewer';
 import { Size } from './zoom-area/zoom';
 
@@ -24,7 +25,10 @@ type PictureRef = Pick<JournalPicture, 'id'> & Partial<Size>;
       </button>
     }
     @if (isLarge()) {
-      <app-journal-picture-viewer [url]="url()" [label]="label()" [size]="size()" (closed)="isLarge.set(false)" />
+      <app-journal-picture-viewer [url]="largeUrl()" [label]="label()" [size]="size()" (closed)="close()" />
+    }
+    @if (isSettling()) {
+      <div class="shield"></div>
     }
   `,
   styles: `
@@ -34,6 +38,8 @@ type PictureRef = Pick<JournalPicture, 'id'> & Partial<Size>;
     /* What it shows is read out, and not drawn while it loads. */
     img { display: block; width: 100%; height: 100%; object-fit: var(--picture-fit, contain); object-position: var(--picture-position, 50% 50%); color: transparent; }
     .missing { display: grid; place-content: center; justify-items: center; height: 100%; padding: 4px; font-size: .9375rem; line-height: 1.4; text-align: center; color: var(--color-parchment-a80); }
+    /* What lies under the button that closed the large view gets nothing of a double tap. */
+    .shield { position: fixed; inset: 0; z-index: 1200; }
     .again { min-width: 44px; min-height: 44px; color: var(--color-accent-bright); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -46,16 +52,33 @@ export class ShownPicture {
   /** What it shows, if that is known. */
   readonly label = input('');
 
-  readonly url = computed(() => this.journal.pictureUrl(this.campaignId(), this.picture().id));
+  /** For a small place, where the small file is as sharp. */
+  readonly isSmall = input(false, { transform: booleanAttribute });
+
+  readonly largeUrl = computed(() => this.journal.pictureUrl(this.campaignId(), this.picture().id));
+  readonly url = computed(() => (this.isSmall() ? this.journal.pictureUrl(this.campaignId(), this.picture().id, 'small') : this.largeUrl()));
   /** Another picture has its own chance. */
   readonly isMissing = linkedSignal({ source: this.url, computation: () => false });
   readonly isLarge = signal(false);
+  readonly isSettling = signal(false);
+  private timer: ReturnType<typeof setTimeout> | undefined;
   readonly size = linkedSignal<Size | null>(() => {
     const { width, height } = this.picture();
     return width && height ? { width, height } : null;
   });
 
+  constructor() {
+    inject(DestroyRef).onDestroy(() => clearTimeout(this.timer));
+  }
+
+  close(): void {
+    this.isLarge.set(false);
+    this.isSettling.set(true);
+    clearTimeout(this.timer);
+    this.timer = setTimeout(() => this.isSettling.set(false), DOUBLE_CLICK_MS);
+  }
+
   onLoaded({ naturalWidth: width, naturalHeight: height }: HTMLImageElement): void {
-    this.size.set({ width, height });
+    if (!this.size()) this.size.set({ width, height });
   }
 }

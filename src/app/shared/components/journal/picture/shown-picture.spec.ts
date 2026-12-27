@@ -17,7 +17,7 @@ describe('ShownPicture', () => {
   }
 
   beforeEach(async () => {
-    TestBed.configureTestingModule({ providers: [{ provide: JournalService, useValue: { pictureUrl: (_: number, id: string) => `/pictures/${id}` } }] });
+    TestBed.configureTestingModule({ providers: [{ provide: JournalService, useValue: { pictureUrl: (_: number, id: string, size = '') => `/pictures/${id}${size}` } }] });
     fixture = TestBed.createComponent(ShownPicture);
     fixture.componentRef.setInput('campaignId', 7);
     fixture.componentRef.setInput('picture', { id: 'p4' });
@@ -30,6 +30,7 @@ describe('ShownPicture', () => {
   afterEach(() => {
     fixture.destroy();
     vi.restoreAllMocks();
+    vi.useRealTimers();
   });
 
   it('opens on the whole screen, and the browser\'s Back closes it and gives the focus back', async () => {
@@ -66,5 +67,34 @@ describe('ShownPicture', () => {
     await fixture.whenStable();
 
     expect(viewer()!.textContent).toContain('This picture is missing.');
+  });
+
+  it('takes the small file for a small place, and the large one for the whole screen', async () => {
+    fixture.componentRef.setInput('isSmall', true);
+    await fixture.whenStable();
+    expect(one<HTMLImageElement>('img')!.src).toMatch(/p4small$/);
+
+    await press('.open');
+    expect(viewer()!.querySelector('img')!.src).toMatch(/p4$/);
+  });
+
+  it('knows the shape from the file where nobody else does', async () => {
+    const image = one('img')!;
+    Object.defineProperties(image, { naturalWidth: { value: 30 }, naturalHeight: { value: 40 } });
+    image.dispatchEvent(new Event('load'));
+
+    expect(fixture.componentInstance.size()).toEqual({ width: 30, height: 40 });
+  });
+
+  it('keeps the second of two quick taps on "Back" from the page behind', async () => {
+    await press('.open');
+    vi.useFakeTimers();
+    fixture.componentInstance.close();
+    fixture.detectChanges();
+    expect(one('.shield')).not.toBeNull();
+
+    vi.advanceTimersByTime(400);
+    fixture.detectChanges();
+    expect(one('.shield')).toBeNull();
   });
 });

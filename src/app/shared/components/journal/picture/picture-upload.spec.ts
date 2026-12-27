@@ -150,8 +150,10 @@ describe('PictureUpload', () => {
   it('stops with its component', async () => {
     await choose();
     const sent = request();
+    const preview = upload.preview();
     component.destroy();
 
+    expect(URL.revokeObjectURL).toHaveBeenCalledWith(preview);
     expect(sent.cancelled).toBe(true);
     expect(upload.preview()).toBeNull();
   });

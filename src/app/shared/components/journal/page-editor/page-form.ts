@@ -37,7 +37,7 @@ export function newPart(): PartForm {
   return { key: `new-${Math.random().toString(36).slice(2)}`, heading: '', text: '' };
 }
 
-export function newForm(kind: JournalPageKind, values: Partial<Pick<PageForm, 'title' | 'picture' | 'sheetId'>> = {}): PageForm {
+export function newForm(kind: JournalPageKind, values: Partial<Pick<PageForm, 'title' | 'sheetId'>> = {}): PageForm {
   return { kind, title: '', summary: '', parts: [newPart()], ...values };
 }
 
