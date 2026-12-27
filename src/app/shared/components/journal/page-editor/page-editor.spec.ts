@@ -173,6 +173,21 @@ describe('PageEditor', () => {
     expect(TestBed.inject(JournalDrafts).of(7)).toEqual([]);
   });
 
+  it('asks before the GM\'s own gives way to the version from another device', async () => {
+    await edit(pageWith({ kind: 'GM' }, { kind: 'ALL' }));
+    await type('textarea', 'Mine');
+    server.changeElsewhere('silas', { title: 'Old Silas' });
+    await press('Save');
+    await press('Load the other version');
+    await press('Keep writing');
+    expect(tools.onOther).not.toHaveBeenCalled();
+
+    await press('Load the other version');
+    await press('Discard');
+    expect(tools.onOther).toHaveBeenCalledWith(server.pages.get('silas'));
+    expect(fixture.componentInstance.closed).not.toHaveBeenCalled();
+  });
+
   it('says that a save failed, and tries again', async () => {
     await edit(pageWith({ kind: 'GM' }, { kind: 'ALL' }));
     await type('textarea', 'Changed');
@@ -213,12 +228,40 @@ describe('PageEditor', () => {
     box.setSelectionRange(4, 6);
     await fixture.whenStable();
     await press('Hide the selected lines');
+    button('Hide the selected lines')!.click();
+    await fixture.whenStable();
     expect(signs()).toEqual(['Tam Reed', 'GM only', 'Tam Reed']);
     expect(host.querySelector('[role=status]')!.textContent).toContain('Hidden from players once you save.');
 
     await press('Undo');
     expect((all('textarea')[0] as HTMLTextAreaElement).value).toBe('One\nTwo\nThree');
     expect(signs()).toEqual(['Tam Reed']);
+    expect(document.activeElement).toBe(all('textarea')[0]);
+  });
+
+  it('says that players still see hidden lines until the server has hidden them', async () => {
+    await edit(pageWith({ kind: 'ALL' }, { kind: 'ALL' }));
+    all('textarea')[0].focus();
+    await fixture.whenStable();
+    await press('Hide the selected lines');
+    server.next.push(0);
+    await press('Save');
+    expect(host.querySelector('[role=status]')!.textContent).toContain('Hidden from players once you save.');
+    expect(button('Undo')).toBeUndefined();
+
+    await press('Try again');
+    expect(server.pages.get('silas')!.parts[0].audience).toEqual({ kind: 'GM' });
+    expect(host.textContent).not.toContain('Hidden from players once you save.');
+  });
+
+  it('cuts nothing out of a part that is for the GM only', async () => {
+    await edit(pageWith({ kind: 'ALL' }, { kind: 'GM' }));
+    all('textarea')[0].focus();
+    await fixture.whenStable();
+    await press('Hide the selected lines');
+
+    expect(host.textContent).not.toContain('Hidden from players once you save.');
+    expect(fixture.componentInstance.written().isChanged()).toBe(false);
   });
 
   it('shows how the page reads, and goes back to the text', async () => {

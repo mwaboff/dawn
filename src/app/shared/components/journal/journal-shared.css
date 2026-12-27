@@ -14,6 +14,10 @@
 .journal-loading { color: var(--color-parchment-a70); animation: journal-wait .6s step-end; }
 @keyframes journal-wait { from { opacity: 0; } }
 
+/* Buttons that come where others just were. The second tap of two quick ones is not for them. */
+.journal-settles button { animation: journal-settle .35s step-end; }
+@keyframes journal-settle { from { pointer-events: none; } }
+
 /* A button that is only a sign. */
 .journal-icon {
   display: inline-grid;
@@ -42,6 +46,10 @@
 .journal-option:hover { background: color-mix(in srgb, var(--color-accent) 12%, transparent); }
 .journal-option--danger { color: var(--color-error-text-on-dark); }
 
+/* A box with its name above it. */
+.journal-field { display: block; }
+.journal-field > span { font-size: .9375rem; color: var(--color-parchment-a70); }
+
 /* Something to say above what is open. */
 .journal-notice {
   display: flex;
@@ -49,12 +57,12 @@
   align-items: center;
   gap: 4px 16px;
   max-width: 638px;
-  margin: 14px 18px 0;
+  margin: var(--notice-margin, 14px 18px 0);
   padding: 12px 14px;
   border: 1px solid var(--color-accent-a30);
   border-radius: 4px;
   background: color-mix(in srgb, var(--color-accent) 6%, var(--color-bg-dark));
 }
 @container journal (max-width: 639px) {
-  .journal-notice { margin: 12px var(--journal-pad) 4px; }
+  .journal-notice { margin: var(--notice-margin, 12px var(--journal-pad) 4px); }
 }

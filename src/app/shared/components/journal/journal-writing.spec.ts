@@ -1,6 +1,8 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { Subject, switchMap } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AuthService } from '../../../core/services/auth.service';
@@ -28,6 +30,7 @@ class Host {
 
 describe('Writing in the Journal', () => {
   const status = signal<JournalStatus | null>(null);
+  const user = signal({ id: 3 });
   const connection = signal<JournalConnection>('live');
   let server: FakeJournalServer;
   let fixture: ComponentFixture<Host>;
@@ -35,8 +38,12 @@ describe('Writing in the Journal', () => {
   let view: Host;
 
   const one = <T extends HTMLElement>(selector: string) => host.querySelector<T>(selector);
-  const button = (text: string) => Array.from(document.querySelectorAll<HTMLElement>('button'))
-    .find(element => (element.getAttribute('aria-label') ?? element.textContent!).trim().includes(text));
+  /** The one with just this text, else the first that holds it. */
+  const button = (text: string) => {
+    const all = Array.from(document.querySelectorAll<HTMLElement>('button'));
+    const nameOf = (element: HTMLElement) => (element.getAttribute('aria-label') ?? element.textContent!).trim();
+    return all.find(element => nameOf(element) === text) ?? all.find(element => nameOf(element).includes(text));
+  };
   const isWriting = () => one('app-journal-page-editor') !== null;
   const main = () => one('.main')!;
 
@@ -44,6 +51,11 @@ describe('Writing in the Journal', () => {
     const found = button(text);
     if (!found) throw new Error(`Nothing to press: ${text}`);
     found.click();
+    await fixture.whenStable();
+  }
+
+  async function confirm(): Promise<void> {
+    one<HTMLElement>('.dialog-btn--confirm')!.click();
     await fixture.whenStable();
   }
 
@@ -79,6 +91,7 @@ describe('Writing in the Journal', () => {
 
   beforeEach(() => {
     localStorage.clear();
+    user.set({ id: 3 });
     status.set(null);
     connection.set('live');
     server = new FakeJournalServer();
@@ -88,7 +101,7 @@ describe('Writing in the Journal', () => {
       imports: [Host],
       providers: [
         provideRouter([]),
-        { provide: AuthService, useValue: { user: signal({ id: 3 }) } },
+        { provide: AuthService, useValue: { user } },
         { provide: JournalService, useValue: server },
         { provide: JournalLive, useValue: { status, revision: computed(() => status()?.revision ?? null), connection } },
       ],
@@ -156,10 +169,58 @@ describe('Writing in the Journal', () => {
 
       await press('People');
       await press('Silas');
-      expect(one('.journal-notice')!.textContent).toContain('Your changes to this page aren’t saved.');
+      expect(one('nav .journal-notice')!.textContent).toContain('Your changes to “Silas” aren’t saved.');
       expect(main().textContent).toContain('Text of silas');
       await press('Continue');
       expect(one<HTMLTextAreaElement>('textarea')!.value).toBe('Changed');
+    });
+
+    it('is offered beside the list wherever the GM goes', async () => {
+      await render(LAPTOP);
+      await press('New page');
+      await press('Place');
+      await type('label input', 'The mill');
+      expect(one('.journal-notice')).toBeNull();
+      await press('People');
+      expect(isWriting()).toBe(false);
+      expect(one('nav .journal-notice')!.textContent).toContain('Your new page “The mill” isn’t saved.');
+      await press('Silas');
+      expect(host.querySelectorAll('.journal-notice')).toHaveLength(1);
+
+      await press('Continue');
+      expect(one<HTMLInputElement>('label input')!.value).toBe('The mill');
+      expect(one('.journal-notice')).toBeNull();
+    });
+
+    it('is offered beside the list if a save fails after the GM went on', async () => {
+      const answer = new Subject<never>();
+      server.updatePage.mockReturnValueOnce(answer);
+      await render(LAPTOP, 'silas');
+      await press('Edit');
+      await type('textarea', 'Changed');
+      await press('Save');
+      await press('Places');
+      answer.error(new HttpErrorResponse({ status: 0 }));
+      await fixture.whenStable();
+
+      expect(one('nav .journal-notice')!.textContent).toContain('Your changes to “Silas” aren’t saved.');
+    });
+
+    it('is not taken up by "Edit" if the page is newer', async () => {
+      await render(PHONE, 'silas');
+      await press('Edit');
+      await type('textarea', 'Old');
+      await comeBack(PHONE);
+      await changeElsewhere(() => server.changeElsewhere('silas', { parts: [{ id: 'x1', text: 'Newer', audience: { kind: 'ALL' } }] }));
+      await press('People');
+      await press('Silas');
+      await press('Edit');
+      expect(one<HTMLTextAreaElement>('textarea')!.value).toBe('Newer');
+
+      await press('Cancel');
+      expect(one('.journal-notice')).not.toBeNull();
+      await press('Continue');
+      expect(one<HTMLTextAreaElement>('textarea')!.value).toBe('Old');
     });
 
     it('is offered on the start after the tab was closed, and leads to its page', async () => {
@@ -185,8 +246,7 @@ describe('Writing in the Journal', () => {
       expect(one('.journal-notice')!.textContent).toContain('Your new page “Pell” isn’t saved.');
 
       await press('Discard');
-      one<HTMLElement>('.dialog-btn--confirm')!.click();
-      await fixture.whenStable();
+      await confirm();
       expect(one('.journal-notice')).toBeNull();
     });
 
@@ -217,20 +277,68 @@ describe('Writing in the Journal', () => {
     });
   });
 
-  it('lets the GM go on with the version from another device, with their own still at hand', async () => {
+  it('goes on with the version from another device, and nothing brings the old text back', async () => {
     await render(PHONE, 'silas');
     await press('Edit');
     await type('textarea', 'Mine');
     server.changeElsewhere('silas', { parts: [{ id: 'part-of-silas', text: 'Theirs', audience: { kind: 'ALL' } }] });
     await press('Save');
     await press('Load the other version');
+    await confirm();
     expect(one<HTMLTextAreaElement>('textarea')!.value).toBe('Theirs');
 
-    await press('Cancel');
-    await press('Continue');
+    await type('textarea', 'Theirs, and this evening');
     await press('Save');
-    await press('Keep mine');
-    expect(server.pages.get('silas')!.parts[0].text).toBe('Mine');
+    expect(one('.journal-notice')).toBeNull();
+    await press('Edit');
+    expect(one<HTMLTextAreaElement>('textarea')!.value).toBe('Theirs, and this evening');
+  });
+
+  it.each([PHONE, LAPTOP])('stays open for what is typed while the save runs, at %i px', async width => {
+    const answer = new Subject<void>();
+    const { createPage } = server;
+    const create = createPage.getMockImplementation()!;
+    createPage.mockImplementationOnce((id, request) => answer.pipe(switchMap(() => create(id, request))));
+    await render(width);
+    await press('New page');
+    await press('Place');
+    await type('label input', 'The mill');
+    await press('Save');
+    await type('textarea', 'It turns');
+    answer.next();
+    answer.complete();
+    await fixture.whenStable();
+
+    expect(one<HTMLTextAreaElement>('textarea')!.value).toBe('It turns');
+    expect(view.way().at).toMatchObject({ kind: 'page' });
+    expect(one('.who__words')!.textContent).toBe('GM only');
+    await press('Save');
+    expect([...server.pages.values()].at(-1)!.parts).toMatchObject([{ text: 'It turns' }]);
+    expect(isWriting()).toBe(false);
+  });
+
+  it('does not take who sees the page beside the list for who sees a deleted one', async () => {
+    server.changeElsewhere('inn', { audience: { kind: 'ALL' } });
+    await render(LAPTOP, 'silas');
+    await press('Edit');
+    await type('textarea', 'Changed');
+    await press('Places');
+    await changeElsewhere(() => server.pages.delete('silas'));
+    await press('The inn');
+    await press('Continue');
+
+    expect(isWriting()).toBe(true);
+    expect(one('.who__words')).toBeNull();
+  });
+
+  it('sends nothing for somebody who has signed in since', async () => {
+    await render(PHONE, 'silas');
+    await press('Edit');
+    await type('textarea', 'Changed');
+    user.set({ id: 33 });
+    await press('Save');
+
+    expect(server.updatePage).not.toHaveBeenCalled();
   });
 
   it('stays open when its page is deleted or the Journal closes', async () => {
@@ -250,7 +358,7 @@ describe('Writing in the Journal', () => {
     await changeElsewhere(() => server.pages.delete('silas'));
     await press('Cancel');
 
-    expect(one('.notice')!.textContent).toBe('This page was deleted.');
+    expect(one('p.journal-notice')!.textContent).toBe('This page was deleted.');
   });
 
   it('begins an empty Journal', async () => {
@@ -283,6 +391,16 @@ describe('Writing in the Journal', () => {
     await press('Save');
 
     expect([...server.pages.values()].at(-1)).toMatchObject({ kind: 'PLACE', title: 'The mill' });
+  });
+
+  it.each(['Sessions', 'Characters'])('has no "New" in %s', async section => {
+    server.characters = [{ sheetId: 12, name: 'Tam Reed', level: 3 }];
+    server.pages.set('s5', gmJournalPage('s5', { kind: 'SESSION', title: 'The flood' }));
+    await render(PHONE);
+    await press(section);
+
+    expect(one('h1')!.textContent).toBe(section);
+    expect(one('app-journal-section-view header button')).toBeNull();
   });
 
   it('deletes a page, and leads back', async () => {
@@ -323,6 +441,18 @@ describe('Writing in the Journal', () => {
       expect(main().textContent).toContain('Afraid of water');
       await press('Back to');
       expect(one('h1')!.textContent).toBe('Characters');
+    });
+
+    it('is back in the list without a page once that was deleted', async () => {
+      server.pages.set('tam', gmJournalPage('tam', { kind: 'CHARACTER', title: 'Tam Reed', character: tam }));
+      await openTam();
+      await press('Edit');
+      await press('Delete this page');
+      await confirm();
+      expect(server.pages.has('tam')).toBe(false);
+
+      await press('Tam Reed');
+      expect(view.way().at).toMatchObject({ kind: 'character', sheetId: 12 });
     });
 
     it('offers there what was not saved', async () => {

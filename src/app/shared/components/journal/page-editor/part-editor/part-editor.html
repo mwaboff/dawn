@@ -18,16 +18,18 @@
       <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M5 10.4a1.6 1.6 0 1 0 .01 0zM12 10.4a1.6 1.6 0 1 0 .01 0zM19 10.4a1.6 1.6 0 1 0 .01 0z" /></svg>
     </button>
   </div>
+  @if (shown.audience?.kind === 'GM') {
+    <p #hiddenNote class="deleted" role="status">
+      <span>Hidden from players once you save.</span>
+      @if (canUndoHiding()) {
+        <button type="button" class="journal-link" (click)="hidingUndone.emit()">Undo</button>
+      }
+    </p>
+  }
   <input class="heading" type="text" placeholder="Heading" aria-label="Heading" autocomplete="off" maxlength="200" [value]="shown.heading"
     (input)="changed.emit({ heading: $any($event.target).value })" />
   <app-journal-textarea [value]="shown.text" [label]="name() ? 'Text of ' + name() : 'Text'" [pages]="pages()" (valueChange)="changed.emit({ text: $event })"
     (hideLines)="linesHidden.emit($event)" />
-  @if (isJustHidden()) {
-    <p class="deleted" role="status">
-      <span>Hidden from players once you save.</span>
-      <button type="button" class="journal-link" (click)="hidingUndone.emit()">Undo</button>
-    </p>
-  }
 
   @if (isMenuOpen()) {
     <app-popover [title]="name() || 'Part'" [origin]="more" (closed)="isMenuOpen.set(false)">

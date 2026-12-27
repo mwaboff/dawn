@@ -49,7 +49,7 @@ export class WrittenPage {
   private readonly lastProblem = signal<WritingProblem | null>(null);
   private readonly saving = signal(false);
   private readonly kept = signal(true);
-  private readonly lastHiding = signal<{ readonly before: PageForm; readonly after: PageForm; readonly key: string } | null>(null);
+  private readonly lastHiding = signal<{ readonly before: PageForm; readonly after: PageForm; readonly from: string; readonly to: string } | null>(null);
 
   /** Null for a page that the server doesn't have. */
   readonly pageId = this.id.asReadonly();
@@ -59,13 +59,16 @@ export class WrittenPage {
   readonly isKeptOnDevice = this.kept.asReadonly();
   readonly form = computed(() => this.current());
   readonly isChanged = computed(() => !isSameForm(this.current(), this.start()));
-  /** The part with the lines that were hidden last, until anything else changes. */
+  /**
+   * The part with the lines that were hidden last, until anything else changes or a save is sent. After that
+   * the server may have hidden them, so that putting the old text back would not be enough.
+   */
   readonly justHidden = computed(() => {
     const hiding = this.lastHiding();
-    return hiding && hiding.after === this.current() ? hiding.key : null;
+    return hiding && hiding.after === this.current() ? hiding.to : null;
   });
 
-  private readonly draftKey: string;
+  readonly draftKey: string;
   private version: number;
   private unanswered: PageForm | null;
   private wasKept = false;
@@ -138,17 +141,25 @@ export class WrittenPage {
     this.writeParts(parts => parts.map(part => (part.key === key ? { ...part, isDeleted: undefined } : part)));
   }
 
-  /** Cuts lines out of a part into one for the GM only. */
-  hideLines(key: string, range: LineRange): void {
+  /**
+   * Cuts lines out of a part into one for the GM only.
+   *
+   * @returns the key of the part that has them now
+   */
+  hideLines(key: string, range: LineRange): string {
     const before = this.current();
     const { form, hiddenKey } = hideLines(before, key, range);
     this.write(form);
-    this.lastHiding.set({ before, after: form, key: hiddenKey });
+    this.lastHiding.set({ before, after: form, from: key, to: hiddenKey });
+    return hiddenKey;
   }
 
-  undoHiding(): void {
+  /** @returns the key of the part that has the lines back */
+  undoHiding(): string | null {
     const hiding = this.lastHiding();
-    if (hiding && this.justHidden()) this.write(hiding.before);
+    if (!hiding || !this.justHidden()) return null;
+    this.write(hiding.before);
+    return hiding.from;
   }
 
   save(): void {
@@ -171,8 +182,12 @@ export class WrittenPage {
     });
   }
 
+  /** Gives up what was written here for the version from somewhere else. */
   loadOther(): void {
-    this.load(this.tools.onOther);
+    this.load(theirs => {
+      this.discard();
+      this.tools.onOther(theirs);
+    });
   }
 
   /** Saves the GM's own changes over the version from somewhere else. */
@@ -244,6 +259,7 @@ export class WrittenPage {
     const isRepeat = this.unanswered !== null;
     const sent = this.unanswered ?? this.current();
     this.unanswered = sent;
+    this.lastHiding.set(null);
     this.keep();
     return this.request(sent, isRepeat).pipe(switchMap(saved => {
       this.accept(sent, saved);
@@ -340,5 +356,11 @@ function reasonOf(error: unknown): string | null {
   if (error.status === 404) return 'this Journal isn’t open to you any more';
   if (error.status !== 400) return null;
   const fields = fieldErrorsOf(error);
-  return fields ? Object.values(fields).join('. ') : 'the campaign has ended';
+  return fields ? Object.entries(fields).map(([field, message]) => message + partNamed(field)).join('. ') : 'the campaign has ended';
+}
+
+/** For "parts[2].text" " (part 3)". */
+function partNamed(field: string): string {
+  const position = /^parts\[(\d+)\]/.exec(field)?.[1];
+  return position === undefined ? '' : ` (part ${Number(position) + 1})`;
 }

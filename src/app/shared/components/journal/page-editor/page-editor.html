@@ -1,9 +1,9 @@
 @let page = written();
-<header>
+<header class="journal-settles">
   <button type="button" class="journal-link cancel" [disabled]="page.isSaving()" (click)="cancel()">Cancel</button>
   <h1 #heading tabindex="-1">{{ isNew() ? 'New' : 'Edit' }}</h1>
   @if (isWide()) {
-    <button type="button" class="btn btn--secondary preview" (click)="isPreview.set(!isPreview())">{{ isPreview() ? 'Back to the text' : 'Preview' }}</button>
+    <button type="button" class="btn btn--secondary preview" (click)="togglePreview()">{{ isPreview() ? 'Back to the text' : 'Preview' }}</button>
   }
   <button type="button" class="btn btn--primary save" [attr.aria-disabled]="page.isSaving()" (click)="saved.emit()">
     {{ page.isSaving() ? 'Saving' : 'Save' }}
@@ -17,7 +17,7 @@
         <button type="button" class="btn btn--secondary" (click)="saved.emit()">Try again</button>
       }
       @case ('changed') {
-        <button type="button" class="btn btn--secondary" (click)="page.loadOther()">Load the other version</button>
+        <button type="button" class="btn btn--secondary" (click)="asking.set('loadOther')">Load the other version</button>
         <button type="button" class="btn btn--secondary" (click)="page.keepMine()">Keep mine</button>
       }
       @case ('notDeleted') {
@@ -37,18 +37,18 @@
 }
 
 @if (preview(); as shown) {
-  <div class="scroll">
+  <div #scroller class="scroll">
     <app-journal-page-view [campaignId]="campaignId()" [page]="shown" [pages]="index().pages" />
   </div>
 } @else {
-  <div class="scroll">
+  <div #scroller class="scroll">
     @if (isWide()) {
       <app-journal-textarea-bar hides />
     }
     @if (isCharacter()) {
       <p class="character">{{ form().title }}</p>
     } @else {
-      <label>
+      <label class="journal-field title">
         <span>Title</span>
         <input #title type="text" autocomplete="off" maxlength="200" [value]="form().title"
           [attr.aria-invalid]="lacksTitle() || null" [attr.aria-describedby]="lacksTitle() ? 'journal-title-problem' : null"
@@ -61,7 +61,8 @@
     @if (npcChoices(); as npcs) {
       <app-journal-npc-choice [npcs]="npcs" (chosen)="chooseNpc($event)" />
     }
-    <app-journal-page-details [form]="form()" [index]="index()" [pageId]="page.pageId()" (changed)="page.change($event)" (deleted)="page.deletePage()" />
+    <app-journal-page-details [form]="form()" [index]="index()" [pageId]="page.pageId()" [isSaving]="page.isSaving()"
+      (changed)="page.change($event)" (deleted)="page.deletePage()" />
 
     @for (part of form().parts; track part.key; let i = $index) {
       <app-journal-part-editor
@@ -72,13 +73,13 @@
         [pages]="linkablePages()"
         [canMoveUp]="hasPartBeside(i, -1)"
         [canMoveDown]="hasPartBeside(i, 1)"
-        [isJustHidden]="page.justHidden() === part.key"
+        [canUndoHiding]="page.justHidden() === part.key"
         (changed)="page.changePart(part.key, $event)"
         (moved)="movePart(part.key, $event)"
         (deleted)="deletePart(part.key)"
         (restored)="restorePart(part.key)"
-        (linesHidden)="page.hideLines(part.key, $event)"
-        (hidingUndone)="undoHiding(part.key)"
+        (linesHidden)="hideLines(part, $event)"
+        (hidingUndone)="undoHiding()"
       />
     }
     <button type="button" class="journal-link add" (click)="addPart()"><span aria-hidden="true">+&nbsp;</span>Add a part</button>
@@ -89,7 +90,7 @@
   <app-journal-textarea-bar docked hides />
 }
 
-@if (isAsking()) {
+@if (asking()) {
   <app-confirm-dialog title="Discard your changes?" message="You can’t get them back." confirmLabel="Discard" cancelLabel="Keep writing" surface="sheet"
-    (confirmed)="discard()" (cancelled)="isAsking.set(false)" />
+    (confirmed)="discard()" (cancelled)="asking.set(null)" />
 }

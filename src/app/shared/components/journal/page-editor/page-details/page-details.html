@@ -1,14 +1,14 @@
 @let page = form();
 <details>
   <summary>Details</summary>
-  <label>
+  <label class="journal-field">
     <span>In one line</span>
-    <input #summary type="text" autocomplete="off" maxlength="300" [value]="page.summary" (input)="changed.emit({ summary: summary.value })" />
+    <input #summary type="text" class="form-input" autocomplete="off" maxlength="300" [value]="page.summary" (input)="changed.emit({ summary: summary.value })" />
   </label>
   @if (canChangeKind()) {
-    <label>
+    <label class="journal-field">
       <span>Section</span>
-      <select #kind (change)="changeKind(kind.value)">
+      <select #kind class="form-select" (change)="changeKind(kind.value)">
         @for (choice of kinds; track choice.kind) {
           <option [value]="choice.kind" [selected]="choice.kind === page.kind">{{ choice.label }}</option>
         }
@@ -16,9 +16,9 @@
     </label>
   }
   @if (page.kind === 'PERSON' && npcs().length > 0) {
-    <label>
+    <label class="journal-field">
       <span>NPC sheet</span>
-      <select #sheet (change)="changeSheet(sheet.value)">
+      <select #sheet class="form-select" (change)="changeSheet(sheet.value)">
         <option value="" [selected]="page.sheetId === undefined">None</option>
         @for (npc of npcs(); track npc.sheetId) {
           <option [value]="npc.sheetId" [selected]="npc.sheetId === page.sheetId">{{ npc.name }}</option>
@@ -26,8 +26,8 @@
       </select>
     </label>
   }
-  @if (canDelete()) {
-    <button type="button" class="journal-link delete" (click)="isAsking.set(true)">Delete this page</button>
+  @if (pageId() !== null) {
+    <button type="button" class="journal-link delete" [disabled]="isSaving()" (click)="isAsking.set(true)">Delete this page</button>
   }
 </details>
 

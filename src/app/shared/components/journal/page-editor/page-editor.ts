@@ -9,6 +9,8 @@ import { SaveProblem } from '../../save-problem/save-problem';
 import { npcsWithoutPage } from '../journal-contents';
 import { JournalTextEditing } from '../markdown/journal-textarea/journal-text-editing';
 import { JournalTextareaBar } from '../markdown/journal-textarea/journal-textarea-bar';
+import { bringIntoSight } from '../markdown/journal-textarea/keep-in-sight';
+import { LineRange } from '../markdown/journal-textarea/markdown-edits';
 import { PageView } from '../page-view/page-view';
 import { NpcChoice } from './npc-choice/npc-choice';
 import { PageDetails } from './page-details/page-details';
@@ -44,8 +46,12 @@ export class PageEditor {
 
   private readonly heading = viewChild.required<ElementRef<HTMLElement>>('heading');
   private readonly title = viewChild<ElementRef<HTMLInputElement>>('title');
+  private readonly scroller = viewChild<ElementRef<HTMLElement>>('scroller');
+  private readonly bar = viewChild(JournalTextareaBar, { read: ElementRef<HTMLElement> });
+  private leftAt = 0;
   private readonly partEditors = viewChildren(PartEditor);
-  readonly isAsking = signal(false);
+  /** What would discard the changes, while the GM is asked about it. */
+  readonly asking = signal<'close' | 'loadOther' | null>(null);
   readonly isPreview = signal(false);
 
   readonly form = computed(() => this.written().form());
@@ -125,9 +131,31 @@ export class PageEditor {
     this.focusAfterwards(key);
   }
 
-  undoHiding(key: string): void {
-    this.written().undoHiding();
-    this.focusAfterwards(key);
+  hideLines(part: PartForm, range: LineRange): void {
+    if (this.audienceOf(part)?.kind === 'GM') return;
+    const hiddenKey = this.written().hideLines(part.key, range);
+    // The lines are gone from where the GM looks, so what says so must be in sight, above the keyboard too.
+    afterNextRender(() => {
+      const [scroller, message] = [this.scroller()?.nativeElement, this.editorOf(hiddenKey)?.hiddenNote()?.nativeElement];
+      const stuck = this.isWide() ? this.bar()?.nativeElement.offsetHeight : 0;
+      if (scroller && message) bringIntoSight(scroller, message.getBoundingClientRect(), stuck);
+    }, { injector: this.injector });
+  }
+
+  undoHiding(): void {
+    const key = this.written().undoHiding();
+    this.changes.detectChanges();
+    if (key) this.editorOf(key)?.focusText();
+  }
+
+  /** Back in the text, the GM finds the place they left. */
+  togglePreview(): void {
+    if (!this.isPreview()) this.leftAt = this.scroller()?.nativeElement.scrollTop ?? 0;
+    this.isPreview.update(isOn => !isOn);
+    afterNextRender(() => {
+      const scroller = this.scroller()?.nativeElement;
+      if (scroller) scroller.scrollTop = this.isPreview() ? 0 : this.leftAt;
+    }, { injector: this.injector });
   }
 
   chooseNpc({ sheetId, name }: JournalNpc): void {
@@ -137,11 +165,17 @@ export class PageEditor {
   }
 
   cancel(): void {
-    if (this.written().hasUnsaved()) this.isAsking.set(true);
+    if (this.written().hasUnsaved()) this.asking.set('close');
     else this.closed.emit();
   }
 
   discard(): void {
+    const reason = this.asking();
+    this.asking.set(null);
+    if (reason === 'loadOther') {
+      this.written().loadOther();
+      return;
+    }
     this.written().discard();
     this.closed.emit();
   }

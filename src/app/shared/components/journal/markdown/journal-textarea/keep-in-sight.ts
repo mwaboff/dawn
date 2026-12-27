@@ -16,6 +16,13 @@ export function revealLine(part: Element, line: Line): number {
   return part.scrollTop - before;
 }
 
+/** The same for a line that may also be too far up. `stuck`: the height of what covers the top of `part`, in px. */
+export function bringIntoSight(part: Element, line: Line, stuck = 0): void {
+  const hidden = part.getBoundingClientRect().top + stuck + ROOM - line.top;
+  if (hidden > 0) part.scrollTop -= hidden;
+  else revealLine(part, line);
+}
+
 /** Hangs the list from the bar under the line being written, or over it where there is no room below. */
 export function hangList(list: HTMLElement, bar: HTMLElement, line: Line): void {
   const { top, bottom } = bar.getBoundingClientRect();

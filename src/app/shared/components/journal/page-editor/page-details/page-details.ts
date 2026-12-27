@@ -19,6 +19,7 @@ export class PageDetails {
   readonly index = input.required<GmJournalIndex>();
   /** Null for a page that the server doesn't have. */
   readonly pageId = input.required<string | null>();
+  readonly isSaving = input(false);
   readonly changed = output<Partial<Pick<PageForm, 'kind' | 'summary' | 'sheetId'>>>();
   readonly deleted = output<void>();
 
@@ -26,8 +27,6 @@ export class PageDetails {
   readonly kinds = WRITABLE_KINDS;
   /** A session, for one, stays what it is. */
   readonly canChangeKind = computed(() => this.kinds.some(({ kind }) => kind === this.form().kind));
-  /** The page of a character who is in the campaign stays for as long as they are. */
-  readonly canDelete = computed(() => this.pageId() !== null && !(this.form().kind === 'CHARACTER' && this.form().sheetId !== undefined));
 
   /** Those without a page, and the one that is chosen, even if it has left the campaign. */
   readonly npcs = computed(() => {

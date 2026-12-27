@@ -11,12 +11,12 @@ h1:focus { outline: none; }
 
 .scroll { flex: 1; min-height: 0; padding: 0 18px 56px; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--color-accent-a30) transparent; }
 .scroll > * { max-width: 638px; }
+/* What gets the focus must not stand under the row of buttons. */
+.scroll:has(> app-journal-textarea-bar) { scroll-padding-top: 64px; }
 .scroll > app-journal-textarea-bar { margin-bottom: 16px; }
 .scroll > app-journal-page-view { padding-top: 8px; }
 
-label { display: block; }
-label span { font-size: .9375rem; color: var(--color-parchment-a70); }
-label input {
+.title input {
   display: block;
   width: 100%;
   height: 52px;
@@ -30,7 +30,7 @@ label input {
   font-weight: 700;
   color: var(--color-parchment);
 }
-label input:focus { outline: none; border-color: var(--color-accent); }
+.title input:focus { outline: none; border-color: var(--color-accent); }
 /* The name comes from the sheet. */
 .character { font-family: var(--font-display); font-size: 1.375rem; font-weight: 700; line-height: 1.25; overflow-wrap: anywhere; }
 .title-problem { margin-top: 6px; font-size: .9375rem; color: var(--color-error-text-on-dark); }

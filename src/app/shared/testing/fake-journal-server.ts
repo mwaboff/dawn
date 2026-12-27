@@ -53,10 +53,16 @@ export class FakeJournalServer {
     if (!page) return refuse(404);
     const contents = (of: Pick<UpdateJournalPageRequest, 'title' | 'summary' | 'kind'>, parts: { heading?: string | null; text: string }[]) =>
       JSON.stringify([of.kind, of.title, of.summary ?? null, parts.map(({ heading, text }) => [heading ?? null, text])]);
-    if (contents(request, request.parts) === contents({ ...page, summary: page.summary ?? null }, page.parts)) return of(page);
+    const isSame = contents(request, request.parts) === contents({ ...page, summary: page.summary ?? null }, page.parts);
+    // Who a part is for has no part in the version.
+    const isStored = isSame && (request.version !== page.version
+      || request.parts.every(({ audience }, i) => !audience || JSON.stringify(audience) === JSON.stringify(page.parts[i].audience)));
+    if (isStored) return of(page);
     if (request.version !== page.version || request.parts.some(part => part.id && !page.parts.some(({ id }) => id === part.id))) return refuse(409);
     const saved: GmJournalPage = {
-      ...page, kind: request.kind, title: request.title, summary: request.summary ?? undefined, version: page.version + 1,
+      ...page, kind: request.kind, title: request.title, summary: request.summary ?? undefined, version: page.version + (isSame ? 0 : 1),
+      // A save without a picture takes it away.
+      picture: request.pictureId === page.picture?.id ? page.picture : undefined,
       parts: request.parts.map((part): GmJournalPart => {
         const like = page.parts.find(({ id }) => id === (part.id ?? part.likePart));
         const ofNew = page.audience.kind === 'GM' ? { kind: 'ALL' as const } : { kind: 'GM' as const };

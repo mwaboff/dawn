@@ -28,8 +28,8 @@ export class PartEditor {
   readonly pages = input.required<readonly LinkablePage[]>();
   readonly canMoveUp = input(false);
   readonly canMoveDown = input(false);
-  /** It has the lines that were hidden just now, which can be taken back. */
-  readonly isJustHidden = input(false);
+  /** It has the lines that were hidden last, and nothing was changed or sent since. */
+  readonly canUndoHiding = input(false);
 
   readonly changed = output<Partial<Pick<PartForm, 'heading' | 'text'>>>();
   readonly moved = output<-1 | 1>();
@@ -41,6 +41,8 @@ export class PartEditor {
   private readonly box = viewChild(JournalTextarea);
   private readonly more = viewChild<ElementRef<HTMLElement>>('more');
   private readonly undo = viewChild<ElementRef<HTMLElement>>('undo');
+  /** What says that the server doesn't hide it yet. */
+  readonly hiddenNote = viewChild<ElementRef<HTMLElement>>('hiddenNote');
   readonly isMenuOpen = signal(false);
 
   readonly readers = computed(() => {

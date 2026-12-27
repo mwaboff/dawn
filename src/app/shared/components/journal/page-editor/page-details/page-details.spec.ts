@@ -71,13 +71,19 @@ describe('PageDetails', () => {
     expect(deleted).toHaveBeenCalledOnce();
   });
 
-  it.each<[string, Partial<PageForm>, string | null, boolean]>([
-    ['a page that was never saved', {}, null, false],
-    ['the page of a character in the campaign', { kind: 'CHARACTER', sheetId: 5 }, 'bo', false],
-    ['the page of a character who has left', { kind: 'CHARACTER' }, 'bo', true],
-  ])('knows whether it can delete %s', async (_, form, pageId, canDelete) => {
-    await render(form, pageId);
+  it('deletes the page of a character too, but nothing that was never saved', async () => {
+    await render({ kind: 'CHARACTER', sheetId: 5 }, 'tam');
+    expect(deleteButton()).toBeDefined();
 
-    expect(deleteButton() !== undefined).toBe(canDelete);
+    await render({});
+    expect(deleteButton()).toBeUndefined();
+  });
+
+  it('deletes nothing while a save is on its way', async () => {
+    await render({}, 'silas');
+    fixture.componentRef.setInput('isSaving', true);
+    await fixture.whenStable();
+
+    expect(deleteButton()).toHaveProperty('disabled', true);
   });
 });

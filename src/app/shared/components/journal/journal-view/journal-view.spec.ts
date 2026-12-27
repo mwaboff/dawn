@@ -356,7 +356,7 @@ describe('JournalView', () => {
         delete pages['silas'];
       });
 
-      expect(one('.notice')!.textContent).toBe('Your GM took this back.');
+      expect(one('p.journal-notice')!.textContent).toBe('Your GM took this back.');
       expect(host.textContent).not.toContain('Silas');
       expect(fixture.componentInstance.way()).toEqual(JOURNAL_START);
     });
@@ -364,7 +364,7 @@ describe('JournalView', () => {
     it('says the same for a hidden page and for one that never existed', async () => {
       await render(PHONE, openAt('nothing'));
 
-      expect(one('.notice')!.textContent).toBe('This page isn’t in your Journal.');
+      expect(one('p.journal-notice')!.textContent).toBe('This page isn’t in your Journal.');
     });
 
     it('tells a GM that the page was deleted', async () => {
@@ -373,7 +373,7 @@ describe('JournalView', () => {
         openAt('nothing')(host);
       });
 
-      expect(one('.notice')!.textContent).toBe('This page was deleted.');
+      expect(one('p.journal-notice')!.textContent).toBe('This page was deleted.');
     });
 
     it('shows nothing any more to somebody who left the campaign', async () => {
