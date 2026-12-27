@@ -240,7 +240,7 @@ describe('A session in the Journal of a GM', () => {
       await settle();
       expect(texts()).toEqual([]);
 
-      await everyoneAt(performance.now() + 5000);
+      await press('Everyone');
       expect(texts()).toEqual(['Silas']);
     });
 
@@ -506,10 +506,12 @@ describe('A session in the Journal of a GM', () => {
       expect(button('Write live for everyone')).toBeUndefined();
     });
 
-    it('does not begin with the second tap on "GM only" or "Everyone"', async () => {
+    it.each(['finger', 'mouse'] as const)('does not begin with the second tap on "Everyone" by a %s', async by => {
       await render(PHONE);
       await type('One');
-      clickTwice(button('Everyone')!, 'finger');
+      clickOnce(button('Everyone')!);
+      await settle(500);
+      clickAgain(button('Write live for everyone')!, by);
       await settle();
       await type('Two');
       expect(host.querySelector('app-journal-line-field')!.classList).not.toContain('is-live');
