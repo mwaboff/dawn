@@ -145,6 +145,23 @@ describe('CampaignGmScreen, going from one campaign to another', () => {
     expect(checks.map(({ request }) => request.url.split('/').pop())).toEqual(['2']);
   });
 
+  it('asks for news of the Journal of the campaign on screen, until the page is left', async () => {
+    const asked = () => {
+      window.dispatchEvent(new Event('blur'));
+      window.dispatchEvent(new Event('focus'));
+      return httpMock.match(r => r.url.endsWith('/journal/status')).map(({ request }) => /campaigns\/(\d+)/.exec(request.url)![1]);
+    };
+
+    await go(1);
+    expect(asked()).toEqual(['1']);
+    await go(2);
+    expect(asked()).toEqual(['2']);
+    await router.navigateByUrl('/campaign/2');
+    await settle();
+    expect(find('app-campaign')).not.toBeNull();
+    expect(asked()).toEqual([]);
+  });
+
   it('saves notes and Fear to the campaign they were changed in, and shows them only there', async () => {
     await go(1);
     type('typed in 1');
