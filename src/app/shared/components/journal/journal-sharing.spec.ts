@@ -232,13 +232,12 @@ describe('Who sees what in the Journal', () => {
     });
 
     it('asks again when somebody else sees a part by now, with what is true', async () => {
-      await render({ parts: [{ id: 'a', heading: 'Secret', text: '', audience: GM }] });
+      await render({ audience: some(8), parts: [{ id: 'a', heading: 'Secret', text: '', audience: GM }] });
       await press('Show “The inn”');
       server.pages.set('inn', { ...stored(), parts: [{ id: 'a', heading: 'Secret', text: '', audience: some(8) }] });
-      server.next.push(new HttpErrorResponse({ status: 409, error: { error: 'Readers Changed' } }));
       await press('Share with everyone and show');
 
-      expect(stored().audience).toEqual(GM);
+      expect(stored().audience).toEqual(some(8));
       expect(inPopover()!.textContent).toContain('Who can see this page has changed in the meantime.');
       expect(inPopover()!.textContent).toContain('Stays with Nim Ashe: “Secret”.');
       await press('Share with everyone and show');

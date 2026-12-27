@@ -156,6 +156,7 @@ export class JournalSharing {
   /**
    * Puts a page on the table, where everyone sees it.
    *
+   * @param page as it was on the screen when the GM chose this
    * @param shares the GM was asked and gives it to everyone with that. Without it the server refuses a page
    *   that not everyone has
    * @param askAgain when what the GM was told is not true any more. Gets the page as it is now, and returns
@@ -167,7 +168,7 @@ export class JournalSharing {
     // Otherwise who sees the page is as sure as before.
     const change = shares ? this.begin(page.id, [page.id]) : null;
     if (!this.message()?.stays) this.message.set(null);
-    this.table.show(this.campaignId(), { pageId: page.id, share: shares }).subscribe({
+    this.table.show(this.campaignId(), { pageId: page.id, share: shares, readers: shares ? page.readers : undefined }).subscribe({
       next: ({ change: answer }) => {
         if (change) this.end(change);
         this.onChanged({ page, ids: [page.id], changes: [answer] }, moment);

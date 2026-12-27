@@ -135,10 +135,11 @@ export class FakeJournalServer {
     return of(this.changeFrom(page));
   }));
 
-  readonly showOnTable = vi.fn((_: number, { pageId, share }: ShowOnTableRequest) => this.save((): Observable<GmJournalShown> => {
+  readonly showOnTable = vi.fn((_: number, { pageId, share, readers }: ShowOnTableRequest) => this.save((): Observable<GmJournalShown> => {
     const page = this.pages.get(pageId);
     if (!page) return refuse(404);
-    if (page.audience.kind !== 'ALL' && !share) return refuse(409);
+    if (page.audience.kind !== 'ALL' && !share) return refuse(409, 'Edit Conflict');
+    if (page.audience.kind !== 'ALL' && readers !== readersOf(page)) return refuse(409, 'Readers Changed');
     this.pages.set(pageId, { ...page, audience: { kind: 'ALL' } });
     if (this.table?.pageId !== pageId) this.table = { pageId, kind: page.kind, title: page.title, since: `shown${++this.ids}` };
     return of({ table: this.table, change: this.changeFrom(page) });
