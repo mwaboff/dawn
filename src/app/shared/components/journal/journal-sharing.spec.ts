@@ -9,7 +9,7 @@ import { AuthService } from '../../../core/services/auth.service';
 import { GmJournalPage, JournalIndex } from '../../models/journal-api.model';
 import { JournalService } from '../../services/journal.service';
 import { FakeJournalLive, fakeJournalLive } from '../../testing/fake-journal-live';
-import { clickAgain, clickOnce, clickTwice } from '../../testing/clicks';
+import { atSpecTime, clickAgain, clickOnce, clickTwice } from '../../testing/clicks';
 import { FakeJournalServer } from '../../testing/fake-journal-server';
 import { ALL, GM, gmJournalPage, some } from '../../testing/journal-samples';
 import { LAPTOP, PHONE, button, hasButton, nameOf } from '../../testing/journal-screen';
@@ -18,6 +18,7 @@ import { JOURNAL_START, JournalWay } from './journal-place';
 import { JournalCovers, JournalView } from './journal-view/journal-view';
 import { FearSharing } from './table/fear-sharing';
 import { GameTable } from './table/game-table.service';
+import { TableStrip } from './table/table-strip/table-strip';
 
 @Component({
   imports: [JournalView],
@@ -345,6 +346,24 @@ describe('Who sees what in the Journal', () => {
 
       expect(message()).toBe('Couldn’t take “The inn” off the table.');
       expect(hasButton('Stop showing')).toBe(true);
+    });
+
+    it('says beside the tabs that everyone still has the page, until the GM hides it', async () => {
+      // Before the Journal: only what was made last stays in the document.
+      const strip = TestBed.createComponent(TableStrip);
+      strip.componentRef.setInput('campaignId', 7);
+      strip.componentRef.setInput('isLine', true);
+      strip.componentInstance.stopped.subscribe(() => TestBed.inject(GameTable).stop(7));
+      const element: HTMLElement = strip.nativeElement;
+      await render({ audience: ALL });
+      await press('Show “The inn”');
+      await tap(element.querySelector('.stop')!);
+      expect(element.textContent).toContain('Everyone still has it.');
+
+      await ask('“The inn”');
+      await press('GM only');
+      expect(stored().audience).toEqual(GM);
+      expect(element.textContent).not.toContain('Everyone still has it.');
     });
 
     it('believes the server if only the answer to "Stop" was lost', async () => {
@@ -1152,7 +1171,7 @@ describe('Who sees what in the Journal', () => {
       await render({ audience: some(7) });
       await press('Edit');
       await ask('In the cellar');
-      const both = () => [hasButton('Everyone'), hasButton('Like the page')];
+      const both = () => ['Everyone Also players who join later', 'Like the page'].map(name => hasButton(name));
       expect(both()).toEqual([false, true]);
       await changeElsewhere(() => server.changeElsewhere('inn', { audience: ALL }));
       expect(both()).toEqual([false, true]);
@@ -1227,9 +1246,7 @@ describe('Who sees what in the Journal', () => {
 
       /** On one clock with what is on screen. */
       function clickSave(): void {
-        const click = new MouseEvent('click', { bubbles: true, cancelable: true });
-        Object.defineProperty(click, 'timeStamp', { value: performance.now() });
-        button('Sav').dispatchEvent(click);
+        button('Sav').dispatchEvent(atSpecTime(new MouseEvent('click', { bubbles: true, cancelable: true })));
       }
 
       /** "Save" was tapped on a page that was given to everyone on another device. */
