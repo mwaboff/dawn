@@ -545,6 +545,25 @@ describe('A session in the Journal of a GM', () => {
         expect(pressKey(button('Save')!, { repeat: true }).defaultPrevented).toBe(true);
       });
 
+      it('does not count that a line which had not been answered was only then given to everyone', async () => {
+        await render(PHONE);
+        server.next.push('lost');
+        await type('Nim is here');
+        await press('GM only');
+        await press('Not saved');
+        clickOnce(all('app-journal-line-editor button').find(element => nameOf(element) === 'Everyone')!);
+        const load = server.getGmPage.getMockImplementation()!;
+        server.getGmPage.mockImplementation(() => NEVER);
+        await settle();
+        expect(server.lines().at(-1)).toMatchObject({ text: 'Nim is here', audience: { kind: 'ALL' } });
+        await tap('Nim is here');
+        server.getGmPage.mockImplementation(load);
+        await type('Nim was here', editor());
+        await press('Save');
+        expect(server.lines().at(-1)!.text).toBe('Nim was here');
+        expect(says('who can see it has changed')).toBe(false);
+      });
+
       it('does not count that the GM has just given the line to everyone', async () => {
         await render(PHONE);
         await press('Who sees this line: GM only');
