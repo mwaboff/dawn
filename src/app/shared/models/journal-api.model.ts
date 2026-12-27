@@ -212,6 +212,8 @@ export interface JournalPing {
 export interface JournalTable {
   page?: Omit<JournalPage, 'mentionedIn'>;
   lines: JournalLine[];
+  /** Those in the texts of the lines. The page has its own. */
+  pictures?: JournalPicture[];
   fear?: JournalFear;
 }
 

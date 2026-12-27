@@ -1,4 +1,4 @@
-import { ElementRef, Signal, computed, inject } from '@angular/core';
+import { ElementRef, Signal, computed, effect, inject, signal, untracked } from '@angular/core';
 
 import { GmJournalIndex, GmJournalPage } from '../../../models/journal-api.model';
 import { keyboardOver } from '../../../utils/keyboard-height.utils';
@@ -64,12 +64,16 @@ export class JournalSession {
   });
   readonly editLabel = computed(() => (this.lacksRecap() ? 'Write the recap' : 'Edit'));
 
+  /** The line to be opened as soon as its page is there. */
+  private readonly toCheck = signal<{ readonly line: WaitingLine; readonly pageId: string } | null>(null);
+
   constructor(private readonly view: SessionView) {
     const { campaignId, mayWrite, index, isWide, place, sharing } = view;
     this.mayWrite = mayWrite;
     this.isWide = isWide;
     this.lines = new SessionWriting(campaignId, mayWrite, index, this.tonight, sharing);
     this.start = new SessionStart(campaignId, index, place, sharing.saves);
+    effect(() => this.openChecked());
   }
 
   /** "Edit", or for a session without a recap what it is made from. */
@@ -84,7 +88,18 @@ export class JournalSession {
   check(line: WaitingLine): void {
     const pageId = line.lineId ? line.pageId : this.tonight()?.id ?? line.pageId;
     if (this.view.page()?.id !== pageId) this.view.place.go({ kind: 'page', pageId });
-    this.lines.startEditing({ key: line.key, text: line.text, stored: null, waiting: line }, pageId);
+    this.toCheck.set({ line, pageId });
+  }
+
+  /** Not before the page is there: only then it is known who sees the line now. */
+  private openChecked(): void {
+    const [asked, at, page] = [this.toCheck(), this.view.place.at(), this.view.page()];
+    if (!asked) return;
+    const { line, pageId } = asked;
+    const isStillThere = at.kind === 'page' && at.pageId === pageId;
+    if (isStillThere && page?.id !== pageId) return;
+    this.toCheck.set(null);
+    if (isStillThere) untracked(() => this.lines.startEditing({ key: line.key, text: line.text, stored: null, waiting: line }, pageId));
   }
 
   /** Lines that still wait go first: once the session has ended it takes no more. */
