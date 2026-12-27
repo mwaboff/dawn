@@ -15,6 +15,11 @@ test('what a GM has typed survives a server that is away, and a closed page', as
   await expect(gm.page.getByText('Couldn’t save this page')).toBeVisible();
   await gm.page.unroute(GM_PAGES);
 
+  // The browser's Back asks, too, before it goes to the page itself.
+  await gm.page.goBack();
+  await gm.tap('Keep writing');
+  await expect(gm.page.getByRole('textbox', { name: 'Text', exact: true })).toHaveValue('The tide came back.');
+
   // The browser asks whether to leave.
   gm.page.once('dialog', dialog => dialog.accept());
   await gm.page.goto('/campaigns');

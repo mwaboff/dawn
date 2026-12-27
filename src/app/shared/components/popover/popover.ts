@@ -128,9 +128,9 @@ export class Popover {
 
   /** The button itself is left to the host, which would otherwise open again what was just closed. */
   protected onOutsideClick(event: MouseEvent): void {
-    const isOnOrigin = event.target instanceof Node && this.origin().contains(event.target);
     // The buttons at the side of a mouse, which are the browser's Back and Forward.
     if (event.button > 2) return;
+    const isOnOrigin = event.target instanceof Node && this.origin().contains(event.target);
     if (this.closeOnOutsideClick() && !isOnOrigin) this.closed.emit(event.target ?? undefined);
   }
 }
