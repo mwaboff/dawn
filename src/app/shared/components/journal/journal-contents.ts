@@ -69,6 +69,11 @@ export function runningSession(index: AnyJournalIndex): JournalPageSummary | und
   return index.pages.find(page => page.session?.running);
 }
 
+/** The page is its picture, with a title and no text. */
+export function isOnlyPicture(kind: JournalPageKind): boolean {
+  return kind === 'PICTURE' || kind === 'MAP';
+}
+
 /** What a section holds, in the server's order. The running session isn't in one: it stands alone as "Tonight". */
 export function entriesOf(index: AnyJournalIndex, section: JournalSection): JournalEntry[] {
   const pages = index.pages.filter(page => page.kind === section.kind && !page.session?.running);

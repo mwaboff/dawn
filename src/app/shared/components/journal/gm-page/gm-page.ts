@@ -13,6 +13,9 @@ import { PageView, ReadablePage } from '../page-view/page-view';
   templateUrl: './gm-page.html',
   styles: `
     .actions { display: flex; gap: 8px; margin-top: 14px; }
+    /* Below a map, or beside its title. */
+    .actions--map { grid-column: 1 / -1; margin: 0; padding: 8px 16px; }
+    @container journal (min-width: 640px) { .actions--map { grid-area: 1 / 2; padding: 4px 12px; } }
     .btn { --control-min-h: 44px; font-size: .9375rem; }
   `,
   styleUrl: '../journal-shared.css',

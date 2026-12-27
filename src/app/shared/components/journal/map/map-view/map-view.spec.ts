@@ -1,0 +1,298 @@
+import { Component, signal } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { Observable, Subject, of } from 'rxjs';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { AuthService } from '../../../../../core/services/auth.service';
+import { JournalAudience, JournalPing, JournalPoint } from '../../../../models/journal-api.model';
+import { JournalService } from '../../../../services/journal.service';
+import { JournalLive } from '../../journal-live.service';
+import { ReadablePin } from '../map-pin';
+import { MapView } from './map-view';
+
+const inn: ReadablePin = { id: 'inn', x: .25, y: .5, label: 'The inn', sign: 'INN', forYou: false, link: { id: 'p1', kind: 'PLACE', title: 'The Long Table', summary: 'Everybody ends up here' } };
+const bell: ReadablePin = { id: 'bell', x: .75, y: .5, label: 'The bell', sign: 'BELL', forYou: true };
+
+@Component({
+  imports: [MapView],
+  template: `
+    <app-journal-map-view [campaignId]="7" mapId="harbor" title="The harbor" [picture]="{ id: 'pic', title: '', width: 400, height: 400 }" [pins]="pins()"
+      [audience]="audience()" [canPoint]="canPoint()" (openPage)="opened($event)" />
+  `,
+})
+class Host {
+  readonly pins = signal<readonly ReadablePin[]>([inn, bell]);
+  readonly audience = signal<JournalAudience | undefined>(undefined);
+  readonly canPoint = signal(true);
+  readonly opened = vi.fn();
+}
+
+describe('MapView', () => {
+  const sendPing = vi.fn<(campaignId: number, mapId: string, point: JournalPoint) => Observable<void>>();
+  let arriving: Subject<JournalPing>;
+  let fixture: ComponentFixture<Host>;
+  let host: HTMLElement;
+
+  const one = (selector: string) => document.querySelector<HTMLElement>(selector);
+  const texts = (selector: string) => Array.from(document.querySelectorAll(selector), element => element.textContent!.trim());
+  const area = () => one('app-journal-zoom-area')!;
+
+  function finger(type: string, x: number, y: number, on: Element = area()): void {
+    on.dispatchEvent(Object.assign(new MouseEvent(type, { clientX: x, clientY: y, bubbles: true, buttons: 1 }), { pointerId: 1 }));
+  }
+  async function tap(x: number, y: number): Promise<void> {
+    finger('pointerdown', x, y);
+    finger('pointerup', x, y);
+    await vi.advanceTimersByTimeAsync(300);
+    await settle();
+  }
+  async function settle(): Promise<void> {
+    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(20);
+    fixture.detectChanges();
+  }
+  async function press(text: string): Promise<void> {
+    const button = Array.from(document.querySelectorAll<HTMLElement>('button')).find(element => (element.getAttribute('aria-label') ?? element.textContent!).trim().startsWith(text));
+    if (!button) throw new Error(`Nothing to press: ${text}`);
+    button.click();
+    await settle();
+  }
+  async function key(name: string, shiftKey = false): Promise<void> {
+    one('app-journal-map-aim button')!.dispatchEvent(new KeyboardEvent('keydown', { key: name, shiftKey, bubbles: true, cancelable: true }));
+    await settle();
+  }
+
+  async function render(setUp: (host: Host) => void = () => undefined): Promise<void> {
+    fixture = TestBed.createComponent(Host);
+    setUp(fixture.componentInstance);
+    host = fixture.nativeElement;
+    document.body.append(host);
+    await settle();
+  }
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    localStorage.clear();
+    sendPing.mockReset().mockReturnValue(of(undefined));
+    arriving = new Subject();
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(400);
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(400);
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: AuthService, useValue: { user: signal({ id: 3 }) } },
+        { provide: JournalService, useValue: { sendPing, pictureUrl: (_: number, id: string, size = '') => `/pictures/${id}${size}` } },
+        { provide: JournalLive, useValue: { pings: arriving } },
+      ],
+    });
+  });
+
+  afterEach(() => {
+    host.remove();
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  describe('a tap on a free spot', () => {
+    const goodTap = () => tap(200, 100);
+
+    it('only asks the first time, away from the finger, and sends nothing', async () => {
+      await render();
+      await goodTap();
+
+      expect(texts('.question p')).toEqual(['Everyone with this map sees it.']);
+      expect(sendPing).not.toHaveBeenCalled();
+    });
+
+    it('points once the user has pointed on purpose, also the next time they come', async () => {
+      await render();
+      await goodTap();
+      await press('Point here');
+      expect(sendPing).toHaveBeenCalledTimes(1);
+      const point = sendPing.mock.lastCall![2];
+      expect([point.x, point.y].map(at => Number(at.toFixed(3)))).toEqual([.5, .25]);
+      expect(one('.question')).toBeNull();
+      expect(texts('.name')).toEqual(['You']);
+
+      host.remove();
+      fixture.destroy();
+      await render();
+      await goodTap();
+      expect(sendPing).toHaveBeenCalledTimes(2);
+    });
+
+    it('drops the question with another tap, and when the map moves', async () => {
+      await render();
+      await goodTap();
+      await tap(200, 300);
+      expect(one('.question')).toBeNull();
+
+      await goodTap();
+      expect(one('.question')).not.toBeNull();
+      await press('Closer');
+      expect(one('.question')).toBeNull();
+      expect(sendPing).not.toHaveBeenCalled();
+    });
+
+    it('does nothing where the map is seen as somebody else', async () => {
+      await render(({ canPoint }) => canPoint.set(false));
+      await goodTap();
+      await press('The inn');
+
+      expect(one('.question')).toBeNull();
+      expect(texts('.popover .btn')).toEqual(['Open “The Long Table”']);
+    });
+
+    it('tells a GM that the players don’t have the map', async () => {
+      await render(({ audience }) => audience.set({ kind: 'GM' }));
+      await goodTap();
+      await press('Point here');
+      expect(texts('.message')).toEqual(['The players don’t have this map.']);
+
+      await vi.advanceTimersByTimeAsync(6_000);
+      await settle();
+      expect(texts('.message')).toEqual(['']);
+    });
+  });
+
+  describe('a pin', () => {
+    it('leads to its page', async () => {
+      await render();
+      await press('The inn');
+      expect(one('.popover')!.textContent).toContain('Everybody ends up here');
+
+      await press('Open');
+      expect(fixture.componentInstance.opened).toHaveBeenCalledExactlyOnceWith('p1');
+    });
+
+    it('leads nowhere, and says nothing about it, if its page isn’t open to this reader', async () => {
+      await render();
+      await press('The bell');
+
+      expect(texts('.popover .btn')).toEqual(['Point here']);
+      expect(texts('.popover p')).toEqual(['For you']);
+    });
+
+    it('can be pointed at', async () => {
+      await render();
+      await press('The bell');
+      await press('Point here');
+
+      expect(sendPing.mock.lastCall![2].x).toBeCloseTo(.75, 5);
+      expect(one('.popover')).toBeNull();
+      expect(texts('app-journal-ping-layer [role=status]')).toEqual(['You point near “The bell”.']);
+    });
+
+    it('is the closest one to the finger, where the buttons of two overlap', async () => {
+      await render(({ pins }) => pins.set([inn, { ...bell, x: .29 }]));
+      const pressed = one('[data-pin="inn"]')!;
+      pressed.dispatchEvent(new MouseEvent('click', { clientX: 114, clientY: 200, detail: 1, bubbles: true }));
+      await settle();
+
+      expect(texts('.popover__title')).toEqual(['The bell']);
+    });
+
+    it('goes with its window when it is taken back', async () => {
+      await render();
+      await press('The inn');
+      fixture.componentInstance.pins.set([{ ...inn, link: undefined }, bell]);
+      await settle();
+      expect(texts('.popover .btn')).toEqual(['Point here']);
+
+      fixture.componentInstance.pins.set([bell]);
+      await settle();
+      expect(one('.popover')).toBeNull();
+      expect(document.body.textContent).not.toContain('The inn');
+    });
+
+    it('closes with a tap beside it that points at nothing', async () => {
+      localStorage.setItem('oh-sheet:journal-pointed:3', '["map"]');
+      await render();
+      await press('The inn');
+      finger('pointerdown', 200, 100);
+      finger('pointerup', 200, 100);
+      area().click();
+      await vi.advanceTimersByTimeAsync(300);
+      await settle();
+
+      expect(one('.popover')).toBeNull();
+      expect(sendPing).not.toHaveBeenCalled();
+      await tap(200, 100);
+      expect(sendPing).toHaveBeenCalledTimes(1);
+    });
+
+    it('is marked for a GM as long as only they see it', async () => {
+      await render(({ pins }) => pins.set([{ ...inn, forYou: undefined, audience: { kind: 'GM' } }, { ...bell, forYou: undefined, audience: { kind: 'ALL' } }]));
+
+      expect(Array.from(document.querySelectorAll('.pin'), pin => pin.getAttribute('aria-label'))).toEqual(['The inn, GM only', 'The bell']);
+    });
+  });
+
+  it('has a list of the pins, which leads to each of them', async () => {
+    await render();
+    await press('Pins');
+    expect(texts('.entry')).toEqual(['The inn', 'The bell']);
+    document.querySelectorAll<HTMLElement>('.entry')[1].click();
+    await settle();
+
+    expect(texts('.popover__title')).toEqual(['The bell']);
+  });
+
+  it('can be looked at and pointed at with the keys', async () => {
+    await render();
+    one('app-journal-map-aim button')!.focus();
+    await key('ArrowRight');
+    await key('ArrowDown', true);
+    one('app-journal-map-aim button')!.click();
+    const point = sendPing.mock.lastCall![2];
+
+    expect(point.x).toBeCloseTo(.6, 4);
+    expect(point.y).toBeCloseTo(.515, 4);
+    expect(one('.question')).toBeNull();
+  });
+
+  it('takes the map along when the cross comes to its edge', async () => {
+    await render();
+    const sheet = () => one('.sheet')!.style.transform;
+    one('app-journal-map-aim button')!.focus();
+    await key('+');
+    const before = sheet();
+    for (let i = 0; i < 6; i++) await key('ArrowLeft');
+
+    expect(sheet()).not.toBe(before);
+  });
+
+  it('shows the way to somebody who points elsewhere on the map', async () => {
+    await render();
+    for (let i = 0; i < 3; i++) await press('Closer');
+    arriving.next({ pageId: 'harbor', x: .02, y: .02, name: 'Maren' });
+    await settle();
+    expect(texts('.hint')).toEqual(['Maren']);
+    expect(one('.name')).toBeNull();
+
+    one('.hint')!.click();
+    await settle();
+    expect(one('.hint')).toBeNull();
+    expect(texts('.name')).toEqual(['Maren']);
+    await vi.advanceTimersByTimeAsync(2_000);
+    await settle();
+    expect(texts('.name')).toEqual(['Maren']);
+    await vi.advanceTimersByTimeAsync(300);
+    await settle();
+    expect(one('.name')).toBeNull();
+  });
+
+  it('shows the small picture until the large one is there, and says when that is missing', async () => {
+    await render();
+    const sources = () => Array.from(area().querySelectorAll('img'), image => image.getAttribute('src'));
+    expect(sources()).toEqual(['/pictures/picsmall', '/pictures/pic']);
+    one('.large')!.dispatchEvent(new Event('load'));
+    await settle();
+    expect(sources()).toEqual(['/pictures/pic']);
+
+    one('.large')!.dispatchEvent(new Event('error'));
+    await settle();
+    expect(one('.missing')!.textContent).toContain('This picture is missing.');
+    await press('Try again');
+    expect(sources()).toContain('/pictures/pic');
+  });
+});

@@ -1,11 +1,14 @@
-import { Component, viewChild } from '@angular/core';
+import { Component, signal, viewChild } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { installResizeObserverStub } from '../../../../testing/resize-observer.stub';
 import { ZoomArea } from './zoom-area';
 
-@Component({ imports: [ZoomArea], template: '<app-journal-zoom-area [size]="{ width: 800, height: 400 }" (tapped)="tapped($event)"><button>Pin</button></app-journal-zoom-area>' })
+@Component({ imports: [ZoomArea], template: '<app-journal-zoom-area [size]="size()" [fills]="fills()" (tapped)="tapped($event)"><button>Pin</button></app-journal-zoom-area>' })
 class Host {
+  readonly size = signal({ width: 800, height: 400 });
+  readonly fills = signal(false);
   readonly tapped = vi.fn();
   readonly area = viewChild.required(ZoomArea);
 }
@@ -133,6 +136,10 @@ describe('ZoomArea', () => {
         finger('pointerup', 1, 150, 200);
         finger('pointerup', 2, 250, 200);
       }],
+      ['a finger that rests', () => {
+        finger('pointerdown', 1, 200, 200, 1000);
+        finger('pointerup', 1, 200, 200, 1600);
+      }],
       ['a tap beside the picture', () => tap(1000, 200, 20)],
       ['the right mouse button', () => {
         finger('pointerdown', 1, 200, 200, 0, { button: 2 });
@@ -172,6 +179,31 @@ describe('ZoomArea', () => {
     expect(zoom().scale).toBeCloseTo(0.5);
   });
 
+  it('goes round with one button: closer, closer, all of it', () => {
+    const { fills, area } = fixture.componentInstance;
+    fills.set(true);
+    fixture.detectChanges();
+    const seen = [zoom().scale];
+    for (let i = 0; i < 4; i++) {
+      area().zoomRound();
+      seen.push(zoom().scale);
+    }
+
+    expect(seen.map(scale => Number(scale.toFixed(2)))).toEqual([1, 1.8, 2, .5, 1]);
+  });
+
+  it('brings a spot to the middle, or only as far as needed', () => {
+    const area = fixture.componentInstance.area();
+    area.zoom.set({ scale: 2, x: 0, y: 0 });
+    area.bringIntoSight({ x: .5, y: .5 });
+    expect(zoom()).toEqual({ scale: 2, x: -600, y: -200 });
+
+    area.bringIntoSight({ x: .5, y: .5 }, 50);
+    expect(zoom()).toEqual({ scale: 2, x: -600, y: -200 });
+    area.bringIntoSight({ x: .35, y: .5 }, 50);
+    expect(zoom().x).toBeCloseTo(-510);
+  });
+
   it.each([
     ['is taken away by the system', () => finger('pointercancel', 1, 150, 200)],
     ['let go outside', () => finger('pointermove', 1, 150, 200, 0, { buttons: 0 })],
@@ -182,6 +214,45 @@ describe('ZoomArea', () => {
     finger('pointermove', 2, 350, 200);
 
     expect(zoom().scale).toBeCloseTo(0.5);
+  });
+
+  describe('when its box or its picture changes', () => {
+    let observers: ReturnType<typeof installResizeObserverStub>;
+    let resize: (width: number) => void;
+
+    beforeEach(async () => {
+      observers = installResizeObserverStub();
+      fixture = TestBed.createComponent(Host);
+      await fixture.whenStable();
+      resize = width => {
+        vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(width);
+        observers.triggerAll();
+      };
+    });
+    afterEach(() => observers.restore());
+
+    it('shows all of it anew as long as nobody has looked closer', () => {
+      expect(zoom().scale).toBeCloseTo(.5);
+      resize(200);
+      expect(zoom().scale).toBeCloseTo(.25);
+    });
+
+    it('stays where the user looks', () => {
+      fixture.componentInstance.area().zoom.set({ scale: 2, x: -500, y: -100 });
+      resize(300);
+      expect(zoom()).toEqual({ scale: 2, x: -550, y: -100 });
+
+      fixture.componentInstance.size.set({ width: 800, height: 400 });
+      expect(zoom()).toEqual({ scale: 2, x: -550, y: -100 });
+    });
+
+    it('begins anew with another picture', () => {
+      fixture.componentInstance.area().zoom.set({ scale: 2, x: -500, y: -100 });
+      fixture.componentInstance.size.set({ width: 1600, height: 800 });
+      fixture.detectChanges();
+
+      expect(zoom().scale).toBeCloseTo(.25);
+    });
   });
 
   it('holds on to the pointer only once it moves, so that a click reaches what lies on the picture', () => {

@@ -6,6 +6,8 @@ import { JournalAudience, JournalPage, JournalPageRef, JournalPart } from '../..
 import { characterSheetPath } from '../../../utils/character-routes.utils';
 import { describeCharacter, describeSession } from '../journal-contents';
 import { JournalSpot } from '../journal-place';
+import { ReadablePin } from '../map/map-pin';
+import { MapView } from '../map/map-view/map-view';
 import { JournalText } from '../markdown/journal-text/journal-text';
 import { ShownPicture } from '../picture/shown-picture';
 
@@ -18,15 +20,16 @@ export type ReadablePart = Omit<JournalPart, 'forYou'> & { readonly forYou?: boo
  */
 export type ReadablePage = JournalPageRef
   & Partial<Pick<JournalPage, 'summary' | 'picture' | 'pictures' | 'session' | 'character' | 'forYou' | 'mentionedIn'>>
-  & { readonly parts?: readonly ReadablePart[] };
+  & { readonly parts?: readonly ReadablePart[]; readonly pins?: readonly ReadablePin[]; readonly audience?: JournalAudience };
 
 /** One page to read. Content inside the tag stands at its end, above "Mentioned in"; `page-actions` under the title. */
 @Component({
   selector: 'app-journal-page-view',
-  imports: [JournalText, NgTemplateOutlet, RouterLink, ShownPicture],
+  imports: [JournalText, MapView, NgTemplateOutlet, RouterLink, ShownPicture],
   templateUrl: './page-view.html',
   styleUrls: ['./page-view.css', '../journal-shared.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { '[class.is-map]': 'isMap()' },
 })
 export class PageView {
   readonly campaignId = input.required<number>();
@@ -38,14 +41,17 @@ export class PageView {
   readonly isFailed = input(false);
   /** Stands at the right of each part's heading, and is given the part. */
   readonly partControl = input<TemplateRef<{ $implicit: ReadablePart }>>();
+  /** On a map. Off where a GM sees the page as somebody else does. */
+  readonly canPoint = input(true);
   readonly go = output<JournalSpot>();
 
   /** The page is a picture and nothing else, so all of it is shown. */
   readonly isPicture = computed(() => this.page().kind === 'PICTURE');
+  readonly isMap = computed(() => this.page().kind === 'MAP');
   /** An upright picture stands beside the title, a wide one above it. */
   readonly isPortrait = computed(() => {
     const { picture } = this.page();
-    return picture !== undefined && picture.height > picture.width && !this.isPicture();
+    return picture !== undefined && picture.height > picture.width && !this.isPicture() && !this.isMap();
   });
   readonly about = computed(() => {
     const { title, character, session } = this.page();

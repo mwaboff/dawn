@@ -12,7 +12,7 @@ import { hostWidth } from '../../../utils/host-width.utils';
 import { SaveProblem } from '../../save-problem/save-problem';
 import { FrameBuilder } from '../frame-builder/frame-builder';
 import { GmPage } from '../gm-page/gm-page';
-import { entriesOf, findPage, runningSession, sectionById } from '../journal-contents';
+import { entriesOf, findPage, isOnlyPicture, runningSession, sectionById } from '../journal-contents';
 import { JournalList } from '../journal-list/journal-list';
 import { JournalLive } from '../journal-live.service';
 import { JOURNAL_START, JournalNotice, JournalPlace, JournalSpot, JournalStep, JournalWay, isList, isSamePlace } from '../journal-place';
@@ -93,6 +93,11 @@ export class JournalView {
   private readonly width = hostWidth();
   readonly isWide = computed(() => this.width() >= ROOM_FOR_LIST);
   readonly isGm = computed(() => this.source().role === 'gm');
+  /** A GM looks at what a player is sent. */
+  readonly isAsPlayer = computed(() => {
+    const source = this.source();
+    return source.role === 'player' && source.as !== undefined;
+  });
   readonly isEmpty = computed(() => this.store.index()?.pages.length === 0);
   /** What a GM was sent last. It outlives a Journal that closes, because the editor does. */
   readonly gmIndex = linkedSignal<GmJournalIndex | null, GmJournalIndex | null>({
@@ -150,6 +155,9 @@ export class JournalView {
     if (open.kind !== 'page' || !index) return undefined;
     return loaded?.id === open.pageId ? loaded : findPage(index, open.pageId);
   });
+
+  /** It takes all the room there is, also that of the list. */
+  readonly isMap = computed(() => this.page()?.kind === 'MAP');
 
   /** The open page with all that only a GM is sent, as soon as it is loaded. */
   readonly gmPage = computed(() => {
@@ -259,7 +267,7 @@ export class JournalView {
   /** What was searched for has become a title, so the search is done with. */
   writeNew(start: PageStart): void {
     this.search.close();
-    if (start.kind === 'PICTURE') this.writing.choosePicture(start);
+    if (isOnlyPicture(start.kind)) this.writing.choosePicture(start);
     else this.writing.writeNew(start.kind, start.title);
   }
 

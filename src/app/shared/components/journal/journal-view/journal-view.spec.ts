@@ -2,7 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
-import { of, throwError } from 'rxjs';
+import { NEVER, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { GmJournalPage, JournalIndex, JournalPage, JournalPageSummary, JournalStatus } from '../../../models/journal-api.model';
@@ -98,7 +98,7 @@ describe('JournalView', () => {
       providers: [
         provideRouter([]),
         { provide: JournalService, useValue: journal },
-        { provide: JournalLive, useValue: { status, revision, connection, checkSoon: vi.fn() } },
+        { provide: JournalLive, useValue: { status, revision, connection, checkSoon: vi.fn(), pings: NEVER } },
       ],
     });
   });
@@ -523,6 +523,40 @@ describe('JournalView', () => {
       await press('Session notes');
       expect(main().textContent).toContain('The GM\'s own notes');
       expect(one('app-journal-list')).toBeNull();
+    });
+
+    describe('a map', () => {
+      const town = { title: 'Highwater', kind: 'MAP' as const, picture: { id: 'town', title: '', width: 1000, height: 700 } };
+      beforeEach(() => {
+        index = journalIndex([silas, journalEntry('town', town)]);
+        pages['town'] = { ...town, pins: [], parts: [] };
+      });
+
+      async function openMap(width: number, setUp?: (host: Host) => void): Promise<void> {
+        await render(width, setUp);
+        await press('Maps');
+        await press('Highwater');
+      }
+
+      it('has the room of the list too, with a way back', async () => {
+        await openMap(LAPTOP);
+        expect(one('.journal')!.classList).toContain('has-map');
+        expect(one('app-journal-map-view')).not.toBeNull();
+
+        await press('Back to');
+        expect(one('app-journal-map-view')).toBeNull();
+        expect(one('.journal')!.classList).not.toContain('has-map');
+        expect(one('.is-over-map')).toBeNull();
+      });
+
+      it.each([
+        ['a player', { role: 'player' }, true],
+        ['a GM', { role: 'gm' }, true],
+        ['a GM who sees it as somebody else', { role: 'player', as: 3 }, false],
+      ] as [string, JournalSource, boolean][])('can be pointed at by %s: %#', async (_, source, canPoint) => {
+        await openMap(PHONE, host => host.source.set(source));
+        expect(one('app-journal-map-aim button')!.getAttribute('aria-label')).toBe(canPoint ? 'Point at the map' : 'Move the map');
+      });
     });
 
     it('links the sheet of an NPC', async () => {

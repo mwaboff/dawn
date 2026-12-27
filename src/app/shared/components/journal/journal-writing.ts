@@ -73,7 +73,7 @@ export class JournalWriting implements ChangeKeeper {
 
   /** A page that is its picture is complete with that, so it is saved at once. */
   addPicture({ picture, name }: ChosenPicture): void {
-    const page = WrittenPage.ofNew(this.tools(), newForm('PICTURE'));
+    const page = WrittenPage.ofNew(this.tools(), newForm(this.newPicture()?.kind ?? 'PICTURE'));
     page.change({ title: name, picture });
     this.adding.set(page);
     page.save();

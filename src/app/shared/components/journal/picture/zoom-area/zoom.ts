@@ -24,6 +24,30 @@ export function wholePicture(picture: Size, area: Size): Zoom {
   return keptInside({ x: 0, y: 0, scale: wholeScale(picture, area) }, picture, area);
 }
 
+/** So wide or high beyond the area at most, for a long and narrow picture. */
+const FILLS_AT_MOST = 3;
+
+/** So close that nothing of the area stays empty. The middle of the picture is in the middle. */
+export function filledWith(picture: Size, area: Size): Zoom {
+  const scale = Math.min(Math.max(area.width / picture.width, area.height / picture.height), wholeScale(picture, area) * FILLS_AT_MOST);
+  return keptInside({ scale, x: (area.width - picture.width * scale) / 2, y: (area.height - picture.height * scale) / 2 }, picture, area);
+}
+
+/** As close as before with the same spot in the middle, after the area has got another size. */
+export function resized(zoom: Zoom, before: Size, picture: Size, area: Size): Zoom {
+  const scale = Math.max(zoom.scale, wholeScale(picture, area));
+  const startOf = (start: number, was: number, is: number) => is / 2 - ((was / 2 - start) / zoom.scale) * scale;
+  return keptInside({ scale, x: startOf(zoom.x, before.width, area.width), y: startOf(zoom.y, before.height, area.height) }, picture, area);
+}
+
+export function isSameZoom(a: Zoom, b: Zoom): boolean {
+  return a.scale === b.scale && a.x === b.x && a.y === b.y;
+}
+
+export function isSameSize(a: Size, b: Size): boolean {
+  return a.width === b.width && a.height === b.height;
+}
+
 /** Closer by `factor`, or farther if it is below 1. What is under `at` stays there. */
 export function zoomedAt(zoom: Zoom, factor: number, at: Point, picture: Size, area: Size): Zoom {
   const whole = wholeScale(picture, area);

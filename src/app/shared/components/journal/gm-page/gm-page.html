@@ -1,6 +1,6 @@
 <app-journal-page-view [campaignId]="campaignId()" [page]="page()" [pages]="pages()" [partId]="partId()" [isFailed]="isFailed()" (go)="go.emit($event)">
   @if (hasEditButton()) {
-    <div page-actions class="actions">
+    <div page-actions class="actions" [class.actions--map]="page().kind === 'MAP'">
       <button type="button" class="btn btn--secondary" (click)="edit.emit()">Edit</button>
     </div>
   }
