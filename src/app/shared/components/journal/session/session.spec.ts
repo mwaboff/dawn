@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthService } from '../../../../core/services/auth.service';
 import { GmJournalLine, JournalStatus } from '../../../models/journal-api.model';
 import { JournalService } from '../../../services/journal.service';
-import { clickOnce, clickTwice } from '../../../testing/clicks';
+import { clickAgain, clickOnce, clickTwice } from '../../../testing/clicks';
 import { FakeJournalServer } from '../../../testing/fake-journal-server';
 import { gmJournalPage } from '../../../testing/journal-samples';
 import { installResizeObserverStub } from '../../../testing/resize-observer.stub';
@@ -220,6 +220,28 @@ describe('A session in the Journal of a GM', () => {
       await type('Three');
       await key('Enter');
       expect(server.lines()).toHaveLength(2);
+    });
+
+    it('does not go to everyone with a tap that was meant for something else', async () => {
+      await render(PHONE);
+      const everyoneAt = async (timeStamp: number) => {
+        const event = new MouseEvent('click', { bubbles: true, cancelable: true });
+        Object.defineProperty(event, 'timeStamp', { value: timeStamp });
+        button('Everyone')!.dispatchEvent(event);
+        await settle();
+      };
+      await type('S');
+      // The button has come under the finger just now.
+      await everyoneAt(performance.now() + 100);
+      expect(texts()).toEqual([]);
+      await type('Silas');
+      clickOnce(host.querySelector('h1')!);
+      clickAgain(button('Everyone')!, 'finger');
+      await settle();
+      expect(texts()).toEqual([]);
+
+      await everyoneAt(performance.now() + 5000);
+      expect(texts()).toEqual(['Silas']);
     });
 
     it('is written once if only the answer was lost', async () => {
@@ -448,6 +470,20 @@ describe('A session in the Journal of a GM', () => {
       expect(server.lines()).toHaveLength(3);
     });
 
+    it('does not give a line that is not saved to everyone with a hasty tap', async () => {
+      await render(PHONE);
+      server.next.push(0);
+      await type('The traitor is Silas');
+      await press('GM only');
+      clickOnce(button('Not saved')!);
+      await settle();
+      const everyone = all('app-journal-line-editor button').find(element => nameOf(element) === 'Everyone')!;
+      clickAgain(everyone, 'finger');
+      await settle();
+      expect(editor()).not.toBeNull();
+      expect(texts()).not.toContain('The traitor is Silas');
+    });
+
     it('gives a line to one player, with only the choices that a line has', async () => {
       await render(PHONE);
       await press('Who sees this line: GM only');
@@ -478,6 +514,16 @@ describe('A session in the Journal of a GM', () => {
       await type('Two');
       expect(host.querySelector('app-journal-line-field')!.classList).not.toContain('is-live');
       expect(texts()).toEqual(['One']);
+    });
+
+    it('does not begin with a tap that was meant for something else', async () => {
+      await render(PHONE);
+      field().focus();
+      await settle(1000);
+      clickOnce(button('Write the recap')!.parentElement!);
+      clickAgain(button('Write live for everyone')!, 'finger');
+      await settle();
+      expect(host.querySelector('app-journal-line-field')!.classList).not.toContain('is-live');
     });
 
     it('sends what is typed, says so all the time, and ends with "Done"', async () => {

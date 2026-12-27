@@ -328,6 +328,12 @@ describe('JournalView', () => {
       expect(words('app-journal-list app-journal-row')).toEqual(['Sessions', 'PeopleNew', 'Places']);
     });
 
+    it('says at "Tonight" that something is new there, and not a second time under "New"', async () => {
+      index = journalIndex([{ ...tonight, isNew: true }, silas], { news: [{ pageId: 's6', kind: 'SESSION', title: 'Session 6', forYou: false }] });
+      await render(PHONE);
+      expect(words('app-journal-row').filter(row => row.includes('Session 6'))).toEqual(['TonightSession 6New']);
+    });
+
     it('puts tonight first while a session runs', async () => {
       index = journalIndex([tonight, flood, silas], { news, lastTime });
       await render(PHONE);
