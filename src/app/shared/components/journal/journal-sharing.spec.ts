@@ -245,6 +245,25 @@ describe('Who sees what in the Journal', () => {
       expect(onTable()).toBe('inn');
     });
 
+    it('takes no tap for a second after it has asked again, and no key that is held down', async () => {
+      await render();
+      await press('Show “The inn”');
+      server.next.push(new HttpErrorResponse({ status: 409, error: { error: 'Readers Changed' } }));
+      const event = new MouseEvent('click', { bubbles: true, detail: 1 });
+      clickOnce(button('Share with everyone and show'));
+      now = event.timeStamp - 900;
+      await settle();
+      expect(isAsking()).toBe(true);
+
+      const share = button('Share with everyone and show');
+      share.dispatchEvent(event);
+      const held = new KeyboardEvent('keydown', { key: 'Enter', repeat: true, bubbles: true, cancelable: true });
+      share.dispatchEvent(held);
+      await settle();
+      expect(held.defaultPrevented).toBe(true);
+      expect(server.showOnTable).toHaveBeenCalledTimes(1);
+    });
+
     it('asks nothing again when everyone has the page by now', async () => {
       await render();
       await press('Show “The inn”');

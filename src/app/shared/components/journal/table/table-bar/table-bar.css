@@ -32,10 +32,12 @@
   .put-away { display: none; }
   .bar:not(.is-small)::after { content: ''; position: absolute; top: calc(50% - 26px); right: -5px; width: 11px; height: 11px; border-radius: 50%; background: var(--color-accent-bright); }
 }
-@media (min-width: 721px) and (max-width: 768px) {
-  .bar { left: 156px; }
+@media (min-width: 721px) and (max-width: 799px) {
+  .bar { left: 186px; }
   .open, .is-small .open { --picture-width: 44px; width: 44px; }
 }
+/* The logo is smaller too. */
+@media (min-width: 721px) and (max-width: 768px) { .bar { left: 156px; } }
 /* From here on there is room for "On the table" as well. An admin has one link more. */
 @media (min-width: 1001px) and (max-width: 1199px) {
   .bar:not(.has-less-room, .is-small) .open { --title-display: none; width: auto; border-radius: 4px; }
