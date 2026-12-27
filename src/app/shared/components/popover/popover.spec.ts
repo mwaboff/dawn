@@ -12,7 +12,7 @@ import { Popover } from './popover';
     <button id="opener" #opener (click)="open.set(!open())">Open</button>
     <input id="elsewhere" />
     @if (open()) {
-      <app-popover title="Third Toll" [origin]="opener" [closeOnOutsideClick]="closeOnOutsideClick()" [coversPage]="coversPage()" [roomAbove]="roomAbove()" (closed)="open.set(false)">
+      <app-popover title="Third Toll" [origin]="opener" [closeOnOutsideClick]="closeOnOutsideClick()" [coversPage]="coversPage()" [canStandBeside]="canStandBeside()" [roomAbove]="roomAbove()" (closed)="open.set(false)">
         @if (withControls()) {
           <button id="first">Tick</button>
         }
@@ -25,6 +25,7 @@ class Host {
   readonly closeOnOutsideClick = signal(true);
   readonly coversPage = signal(false);
   readonly roomAbove = signal(0);
+  readonly canStandBeside = signal(false);
   readonly withControls = signal(true);
 }
 
@@ -55,6 +56,7 @@ describe('Popover', () => {
   });
 
   afterEach(() => {
+    vi.restoreAllMocks();
     fixture.destroy();
     fixture.nativeElement.remove();
   });
@@ -212,6 +214,19 @@ describe('Popover', () => {
       await open();
       expect(panel()!.dataset['dock']).toBe('left');
     });
+  });
+
+  it('can stand beside its button where it fits neither below nor above, with nothing that would move a phone’s sheet', async () => {
+    host.canStandBeside.set(true);
+    vi.spyOn(document.documentElement, 'clientWidth', 'get').mockReturnValue(1000);
+    vi.spyOn(document.documentElement, 'clientHeight', 'get').mockReturnValue(600);
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      if (this.id === 'opener') return new DOMRect(300, 280, 40, 40);
+      return this.matches('.cdk-overlay-pane') ? new DOMRect(0, 0, 360, 460) : new DOMRect(0, 0, 1000, 600);
+    });
+    await open();
+    const pane = document.querySelector<HTMLElement>('.cdk-overlay-pane')!;
+    expect([pane.parentElement!.style.left, pane.style.transform]).toEqual(['340px', '']);
   });
 
   it('is gone together with its host', async () => {

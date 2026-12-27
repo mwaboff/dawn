@@ -11,9 +11,10 @@ const BELOW_OR_ABOVE: ConnectedPosition[] = (['start', 'end'] as const).flatMap(
   { originX: side, originY: 'bottom', overlayX: side, overlayY: 'top' },
   { originX: side, originY: 'top', overlayX: side, overlayY: 'bottom' },
 ]);
+/** Without an offset: the overlay would move with a transform, and take the sheet of a phone along. */
 const BESIDE: ConnectedPosition[] = [
-  { originX: 'end', originY: 'center', overlayX: 'start', overlayY: 'center', offsetX: 8 },
-  { originX: 'start', originY: 'center', overlayX: 'end', overlayY: 'center', offsetX: -8 },
+  { originX: 'end', originY: 'center', overlayX: 'start', overlayY: 'center' },
+  { originX: 'start', originY: 'center', overlayX: 'end', overlayY: 'center' },
 ];
 
 /** Ids must be unique in the document. */
