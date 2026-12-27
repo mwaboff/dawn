@@ -1,0 +1,78 @@
+:host { display: block; }
+ul { list-style: none; }
+/* It is given a height to keep, so the margins inside it count. */
+.above { display: flow-root; }
+
+.bar { display: flex; flex: none; align-items: center; gap: 2px; padding: 0 0 6px 6px; }
+
+.find { position: relative; flex: 1; min-width: 0; }
+.find__icon { position: absolute; top: 13px; left: 12px; color: var(--color-parchment-a70); pointer-events: none; }
+
+input {
+  width: 100%;
+  height: 44px;
+  padding: 0 44px 0 38px;
+  border: 1px solid var(--color-accent-a30);
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--color-bg-darker) 70%, black);
+  font-family: var(--font-body);
+  font-size: 1rem;
+  color: var(--color-parchment);
+}
+input::placeholder { color: var(--color-parchment-a70); opacity: 1; }
+input::-webkit-search-cancel-button { display: none; }
+input:focus { outline: none; border-color: var(--color-accent); box-shadow: 0 0 0 2px var(--color-accent-a30); }
+
+.find__clear { position: absolute; top: 0; right: 0; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 4px; color: var(--color-parchment-a70); cursor: pointer; }
+.find__clear:hover { color: var(--color-accent-bright); }
+
+.hit { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 66px; padding: 8px 10px 8px 6px; border-radius: 4px; text-align: left; cursor: pointer; }
+.hit:hover, .hit[aria-current], :host:has(input:focus) .hit[aria-selected='true'] { background: color-mix(in srgb, var(--color-accent) 12%, transparent); }
+.hit:focus-visible { outline-offset: -2px; }
+
+.hit__picture {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 50px;
+  object-fit: cover;
+  object-position: 50% 20%;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--color-accent) 8%, transparent);
+  font-family: var(--font-display);
+  font-size: 1.125rem;
+  font-weight: 700;
+  color: var(--color-accent);
+}
+
+/* A press lands on the hit, which stays, not on a piece of its text, which the next answer may replace. */
+.hit__words { flex: 1; min-width: 0; overflow-wrap: anywhere; pointer-events: none; }
+.hit__title { display: block; font-family: var(--font-display); font-size: 1rem; font-weight: 600; line-height: 1.25; }
+.hit__snippet { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; margin-top: 2px; font-size: .9375rem; line-height: 1.35; color: var(--color-parchment-a70); }
+mark { background: none; color: var(--color-accent-bright); font-weight: 700; }
+
+.note { padding: 12px 10px; color: var(--color-parchment-a85); overflow-wrap: anywhere; }
+
+.new { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 50px; padding: 6px 10px; border-radius: 4px; font-family: var(--font-display); font-size: 1rem; font-weight: 600; text-align: left; color: var(--color-parchment); cursor: pointer; }
+.new:hover { background: color-mix(in srgb, var(--color-accent) 9%, transparent); }
+.new svg { flex: none; color: var(--color-accent-bright); }
+.new span { min-width: 0; overflow-wrap: anywhere; }
+
+app-save-problem { --control-min-h: 44px; min-height: 48px; margin: 12px 0; }
+
+/* Beside a page the field stays put and what is below it scrolls, in a column that has less room. */
+@container journal (min-width: 640px) {
+  :host { display: flex; flex: 1; flex-direction: column; min-height: 0; }
+  .below { flex: 1; min-height: 0; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--color-accent-a30) transparent; }
+  .hit { gap: 9px; padding-inline: 6px; }
+  .hit__picture { width: 36px; height: 44px; }
+}
+
+/* Alone on the screen everything reaches from edge to edge. */
+@container journal (max-width: 639px) {
+  .bar { padding: 12px 12px 6px var(--journal-pad); }
+  .hit { padding: 9px var(--journal-pad); border-radius: 0; }
+  .note, .new { padding-inline: var(--journal-pad); }
+  app-save-problem { margin-inline: var(--journal-pad); }
+}

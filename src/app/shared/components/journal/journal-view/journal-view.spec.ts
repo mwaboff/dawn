@@ -441,6 +441,16 @@ describe('JournalView', () => {
       expect(main().textContent).toContain(shown);
     });
 
+    it('shows the notes beside the list also where a search is the place', async () => {
+      index = journalIndex([silas]);
+      await render(LAPTOP, host => {
+        asGm(host);
+        host.way.set({ at: { kind: 'search' }, trail: [] });
+      });
+
+      expect(main().textContent).toContain('The GM\'s own notes');
+    });
+
     describe('typing in the notes', () => {
       let widthNow = LAPTOP;
       let observers: ReturnType<typeof installResizeObserverStub>;

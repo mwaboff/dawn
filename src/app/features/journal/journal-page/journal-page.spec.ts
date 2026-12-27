@@ -35,6 +35,7 @@ describe('JournalPage', () => {
     getPage: vi.fn((_: number, id: string) => of(journalPage(id, { title: id }))),
     getGmPage: vi.fn((_: number, id: string) => of(journalPage(id, { title: id }))),
     markSeen: vi.fn(() => of(undefined)),
+    search: vi.fn(() => of([{ pageId: 'Silas', kind: 'PERSON', title: 'Silas', snippet: 'The traitor' }])),
     pictureUrl: () => '',
   };
 
@@ -167,6 +168,29 @@ describe('JournalPage', () => {
 
     expect(JSON.stringify(location.getState())).toContain('k3');
     expect(JSON.stringify(location.getState())).not.toContain('traitor');
+  });
+
+  it('is back at the hits with the browser\'s Back, and keeps the words out of the address and the history', async () => {
+    const pushed = vi.spyOn(window.history, 'pushState');
+    const replaced = vi.spyOn(window.history, 'replaceState');
+    await open('/campaign/7/journal');
+    page().querySelector<HTMLButtonElement>('[aria-label="Search"]')!.click();
+    await settle();
+    const field = page().querySelector<HTMLInputElement>('input[type="search"]')!;
+    field.value = 'traitor';
+    field.dispatchEvent(new Event('input'));
+    await vi.waitFor(() => expect(page().querySelector('.hit')).not.toBeNull());
+    await press('Silas');
+    expect(location.path()).toBe('/campaign/7/journal?page=Silas');
+    expect(back().textContent).toContain('Search');
+
+    await browser(-1);
+    expect(page().querySelector('.hit')).not.toBeNull();
+    await browser(1);
+    back().click();
+    await settle();
+    expect(page().querySelector('.hit')).not.toBeNull();
+    expect(JSON.stringify([...pushed.mock.calls, ...replaced.mock.calls, location.getState(), location.path()])).not.toContain('traitor');
   });
 
   it('reads as a GM what the GM has', async () => {

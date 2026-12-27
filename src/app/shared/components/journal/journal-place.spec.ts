@@ -13,6 +13,7 @@ describe('JournalPlace', () => {
   const index = signal<AnyJournalIndex | null>(null);
   const outside = signal<string | null>(null);
   const way = signal<JournalWay>(JOURNAL_START);
+  const isSearching = signal(false);
   let scrolled = 0;
   const leave = vi.fn();
   let place: JournalPlace;
@@ -23,16 +24,16 @@ describe('JournalPlace', () => {
     hasPages(journalEntry('silas', { title: 'Silas' }), journalEntry('inn', { title: 'The inn', kind: 'PLACE' }));
     outside.set(null);
     way.set(JOURNAL_START);
+    isSearching.set(false);
     scrolled = 0;
     leave.mockClear();
-    place = new JournalPlace(way, { index, outside, leave, scrolled: () => scrolled });
+    place = new JournalPlace(way, { index, outside, isSearching, leave, scrolled: () => scrolled });
   });
 
   it.each<[JournalSpot, string]>([
     [{ kind: 'start' }, 'Journal'],
     [people, 'People'],
     [page('silas'), 'Silas'],
-    [{ kind: 'search', words: 'bell' }, 'Search'],
     [{ kind: 'table' }, 'On the table'],
     [{ kind: 'notes' }, 'Session notes'],
   ])('names the place it goes back to: %o', (from, name) => {
@@ -42,13 +43,31 @@ describe('JournalPlace', () => {
     expect(place.backLabel()).toBe(name);
   });
 
-  it('goes back to the same place, as far down as the user was, with the words they searched for', () => {
-    way.set({ at: { kind: 'search', words: 'bell' }, trail: [] });
+  it('calls the list it leaves the search while there are words in the field, and goes back to it', () => {
+    isSearching.set(true);
     scrolled = 320;
     place.go(page('inn'));
-    place.back();
 
-    expect(way()).toEqual({ at: { kind: 'search', words: 'bell', scroll: 320 }, trail: [] });
+    expect(place.backLabel()).toBe('Search');
+    place.back();
+    expect(way()).toEqual({ at: { kind: 'search', scroll: 320 }, trail: [] });
+    expect(place.backLabel()).toBeNull();
+  });
+
+  it('calls it the start again once the field is empty', () => {
+    way.set({ at: { kind: 'search' }, trail: [] });
+    place.go(page('inn'));
+
+    expect(way().trail).toEqual([{ kind: 'start', scroll: 0 }]);
+    expect(place.backLabel()).toBe('Journal');
+  });
+
+  it('does not lead back to a search whose words are gone, as after a reload', () => {
+    way.set({ at: page('inn'), trail: [{ kind: 'search' }] });
+
+    expect(place.backLabel()).toBe('Journal');
+    place.back();
+    expect(way()).toEqual(JOURNAL_START);
   });
 
   it('goes back to where the user was on a page, not to the part they were led to', () => {
@@ -146,6 +165,13 @@ describe('compareWays', () => {
     const before: JournalWay = { at: page('silas'), trail: [start, people] };
 
     expect(compareWays(before, deep)).toEqual({ kind: 'further' });
+  });
+
+  it('takes the list with a search for the same place as without', () => {
+    const found: JournalWay = { at: page('inn'), trail: [{ kind: 'search' }] };
+
+    expect(compareWays(JOURNAL_START, found)).toEqual({ kind: 'further' });
+    expect(compareWays(found, { at: { kind: 'search' }, trail: [] })).toEqual({ kind: 'back', steps: 1 });
   });
 
   it('counts the steps back', () => {
