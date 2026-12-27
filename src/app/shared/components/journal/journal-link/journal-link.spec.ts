@@ -2,19 +2,23 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { Observable, of, throwError } from 'rxjs';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { JournalStatus } from '../../../models/journal-api.model';
 import { JournalService } from '../../../services/journal.service';
 import { JournalLink } from './journal-link';
 
 describe('JournalLink', () => {
+  let fixture: ComponentFixture<JournalLink>;
+  const getStatus = vi.fn();
+
   function render(answer: Observable<JournalStatus>): HTMLElement {
+    getStatus.mockReset().mockReturnValue(answer);
     TestBed.configureTestingModule({
       imports: [JournalLink],
-      providers: [provideRouter([]), { provide: JournalService, useValue: { getStatus: () => answer } }],
+      providers: [provideRouter([]), { provide: JournalService, useValue: { getStatus } }],
     });
-    const fixture: ComponentFixture<JournalLink> = TestBed.createComponent(JournalLink);
+    fixture = TestBed.createComponent(JournalLink);
     fixture.componentRef.setInput('campaignId', 7);
     fixture.detectChanges();
     return fixture.nativeElement;
@@ -30,6 +34,15 @@ describe('JournalLink', () => {
 
   it('has a dot while something is new', () => {
     expect(render(status(true)).querySelector('app-journal-dot')).not.toBeNull();
+  });
+
+  it('goes with the character to another campaign', () => {
+    const link = render(status(true));
+    fixture.componentRef.setInput('campaignId', 8);
+    fixture.detectChanges();
+
+    expect(getStatus.mock.calls).toEqual([[7], [8]]);
+    expect(link.querySelector('a')!.getAttribute('href')).toBe('/campaign/8/journal');
   });
 
   it.each([404, 500])('is not there without an answer: %i', code => {

@@ -59,7 +59,10 @@ export class JournalSearchState {
       return this.store.search(asked.query).pipe(
         timeout(ANSWER_TIMEOUT_MS),
         map((hits): Answer => ({ ...asked, revision, hits })),
-        catchError(() => of<Answer>({ ...asked, revision, hits: null })),
+        catchError(() => {
+          this.live.checkSoon();
+          return of<Answer>({ ...asked, revision, hits: null });
+        }),
       );
     })))),
   ), { initialValue: null });

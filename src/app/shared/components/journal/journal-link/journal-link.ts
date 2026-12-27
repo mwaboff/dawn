@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, input, untracked } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
 import { campaignJournalPath } from '../../../utils/campaign-routes.utils';
@@ -30,6 +30,9 @@ export class JournalLink {
   protected readonly hasNews = computed(() => this.live.status()?.hasNews === true);
 
   constructor() {
-    effect(() => this.live.start(this.campaignId()));
+    effect(() => {
+      const campaignId = this.campaignId();
+      untracked(() => this.live.start(campaignId));
+    });
   }
 }
