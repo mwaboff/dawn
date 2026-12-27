@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { GmJournalPage, JournalAudience } from '../../../models/journal-api.model';
 import { gmJournalPage, journalEntry } from '../../../testing/journal-samples';
-import { describeSharing, withAudiences } from './describe-sharing';
+import { describeSharing, withAudiences, withChange } from './describe-sharing';
 
 const GM: JournalAudience = { kind: 'GM' };
 const ALL: JournalAudience = { kind: 'ALL' };
