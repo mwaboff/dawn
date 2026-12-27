@@ -219,8 +219,9 @@ describe('AuthService', () => {
     });
 
     afterEach(() => {
+      // First the spies: they stand on the fake clock, and would bring it back for the specs that follow.
+      vi.restoreAllMocks();
       vi.useRealTimers();
-      open.mockRestore();
     });
 
     /**
