@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { FakeEventSource } from '../testing/fake-event-source';
-import { LiveConnection } from './live-connection.service';
+import { LiveConnection, LiveTopic } from './live-connection.service';
 
 /** The two features that listen here exist nowhere else. */
 describe('LiveConnection', () => {
@@ -11,7 +11,7 @@ describe('LiveConnection', () => {
 
   const wait = (ms: number) => vi.advanceTimersByTime(ms);
   const listener = () => ({ heard: vi.fn(), lost: vi.fn() });
-  const send = (topic: string, type: string, data?: unknown) => sources.at(-1)!.send({ topic, type, data });
+  const send = (topic: LiveTopic, type: string, data?: unknown) => sources.at(-1)!.send({ topic, type, data });
 
   function setHidden(isHidden: boolean): void {
     vi.spyOn(document, 'hidden', 'get').mockReturnValue(isHidden);
@@ -72,11 +72,13 @@ describe('LiveConnection', () => {
       expect(weather.heard).not.toHaveBeenCalled();
     });
 
-    it('tells the last change to one that joins a topic later, without a new connection', () => {
+    it('tells the last change to one that joins a topic later, without a new connection', async () => {
       connectBoth();
       const second = listener();
       live.listen('weather:5', second);
       wait(200);
+      expect(second.heard).not.toHaveBeenCalled();
+      await Promise.resolve();
 
       expect(second.heard).toHaveBeenCalledExactlyOnceWith('changed', { version: 1 });
       expect(sources).toHaveLength(1);
@@ -91,6 +93,7 @@ describe('LiveConnection', () => {
       expect(dice.heard).toHaveBeenCalledTimes(1);
 
       stopDice();
+      expect(sources[0].readyState).toBe(2);
       wait(120_000);
       expect(sources.map(({ readyState }) => readyState)).toEqual([2]);
     });
@@ -106,6 +109,97 @@ describe('LiveConnection', () => {
 
       expect(second.heard).toHaveBeenLastCalledWith('changed', { version: 2 });
     });
+  });
+
+  describe('with listeners that end or fail', () => {
+    it('lets one that joins end itself at the first word', async () => {
+      const { stopWeather, stopDice } = connectBoth();
+      const heard = vi.fn(() => stop());
+      const stop = live.listen('weather:5', { heard, lost: vi.fn() });
+      await Promise.resolve();
+      stopWeather();
+      stopDice();
+
+      expect(heard).toHaveBeenCalledTimes(1);
+      expect(sources[0].readyState).toBe(2);
+    });
+
+    it.each([
+      ['it has ended', (stop: () => void) => stop()],
+      ['the topic is no longer covered', () => sources[0].interrupt()],
+    ])('no longer tells the last change when %s meanwhile', async (_, change) => {
+      connectBoth();
+      const second = listener();
+      change(live.listen('weather:5', second));
+      await Promise.resolve();
+
+      expect(second.heard).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['breaks', () => sources[0].interrupt()],
+      ['ends for the topic', () => send('weather:5', 'lost')],
+    ])('tells nothing to one that another has just ended when the connection %s', (_, end) => {
+      const { weather, stopWeather } = connectBoth();
+      const second = listener();
+      const stopSecond = live.listen('weather:5', second);
+      weather.lost.mockImplementation(() => {
+        stopSecond();
+        stopWeather();
+      });
+      end();
+
+      expect(second.lost).not.toHaveBeenCalled();
+    });
+
+    it('tells one that listens anew only once', () => {
+      const { stopDice } = connectBoth();
+      let stop = stopDice;
+      const again = { heard: vi.fn(() => {
+        stop();
+        stop = live.listen('dice:9', again);
+      }), lost: vi.fn() };
+      stop();
+      stop = live.listen('dice:9', again);
+      send('dice:9', 'rolled');
+
+      expect(again.heard).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([
+      ['lost', () => sources[0].interrupt()],
+      ['heard', () => send('weather:5', 'changed')],
+    ] as const)('goes on for the others when one throws in `%s`', (method, happen) => {
+      const logged = vi.spyOn(console, 'error').mockReturnValue();
+      const { weather } = connectBoth();
+      const second = listener();
+      live.listen('weather:5', second);
+      weather[method].mockImplementation(() => { throw new Error('a mistake'); });
+      happen();
+
+      expect(second[method]).toHaveBeenCalledTimes(1);
+      expect(logged).toHaveBeenCalledTimes(1);
+    });
+
+    it('is not troubled by one that ends twice, when somebody new has come', () => {
+      const { stopWeather } = connectBoth();
+      stopWeather();
+      const second = listener();
+      live.listen('weather:5', second);
+      stopWeather();
+      send('weather:5', 'changed', { version: 2 });
+
+      expect(second.heard).toHaveBeenCalledExactlyOnceWith('changed', { version: 2 });
+    });
+  });
+
+  it('asks for the first ten topics only, and says so', () => {
+    const logged = vi.spyOn(console, 'error').mockReturnValue();
+    for (let id = 1; id <= 11; id++) live.listen(`dice:${id}`, listener());
+    wait(200);
+
+    expect(sources[0].url).toMatch(/,dice:10$/);
+    expect(logged).toHaveBeenCalledTimes(1);
   });
 
   describe('when the server says no more about a topic', () => {
@@ -200,6 +294,15 @@ describe('LiveConnection', () => {
     live.tryNow();
     wait(200);
     expect(sources).toHaveLength(2);
+  });
+
+  it('leaves the others their connection when a feature is back whose topic was lost', () => {
+    connectBoth();
+    send('weather:5', 'lost');
+    live.tryNow();
+    wait(200);
+
+    expect(sources).toHaveLength(1);
   });
 
   it('keeps a connection that has begun to work by itself meanwhile', () => {

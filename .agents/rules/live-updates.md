@@ -12,10 +12,11 @@ The page has one connection over which the server says what has changed: `LiveCo
 
 - **Don't open an `EventSource`, and don't write another timer that asks the server.**
 - **To keep something current**, give a `LiveCheck` the topic and the request that loads it. It asks at once when the server says `changed`, every 10 seconds while the server can't say so, and never while the page is out of sight. `JournalLive` is the example.
-- **For messages that are never loaded**, use `LiveConnection.listen`, and end it with the function it returns.
-- **What arrives is only as good as the last connection.** After `lost`, show what was loaded.
+- **If `changed` comes with data that the answer has too**, such as a version, compare them in `isKnown`. Without it, each new connection costs one more request.
+- **For messages that are never loaded**, use `LiveConnection.listen`, and end it with the function it returns, also when the page goes. Look at `type`: the listener hears `changed` as well, first of all on every connection.
+- **What arrives is only as good as the last connection.** After `lost`, show what was loaded. Whoever ends a listener clears what came over it, because then nobody says `lost`.
 - **Text that somebody is typing always wins** over what arrives.
-- A page can listen to ten topics at most.
+- A page can listen to ten topics at most. The others get nothing over the connection, and an error in the console says so.
 
 ```typescript
 @Injectable()

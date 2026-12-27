@@ -11,10 +11,15 @@ const LONGEST_SILENCE_MS = 40_000;
 /** After an answer that keeps the browser from connecting again by itself: too many connections, or no server. */
 const TRY_AGAIN_MS = 30_000;
 const LOOK_EVERY_MS = 5_000;
+/** The server refuses a connection for more. */
+const MOST_TOPICS = 10;
+
+/** A feature and an ID. */
+export type LiveTopic = `${string}:${number}`;
 
 /** Without a topic it only says that the connection is alive. */
 interface LiveMessage {
-  readonly topic?: string;
+  readonly topic?: LiveTopic;
   readonly type: string;
   readonly data?: unknown;
 }
@@ -31,19 +36,19 @@ export interface LiveListener {
 
 /**
  * The page's one connection over which the server says what has changed. Everything on the page listens to it,
- * each to a topic of its own, a feature and an ID: `party:12`. It is open while somebody listens and the page
+ * each to a topic of its own, such as `party:12`. It is open while somebody listens and the page
  * is in sight, and repairs itself.
  */
 @Injectable({ providedIn: 'root' })
 export class LiveConnection {
-  private readonly listeners = new Map<string, Set<LiveListener>>();
+  private readonly listeners = new Map<LiveTopic, Set<LiveListener>>();
   private source: EventSource | null = null;
   /** The topics this connection was opened for. */
-  private asked = new Set<string>();
+  private asked = new Set<LiveTopic>();
   /** Those that have said `changed` on this connection, with what they said last. */
-  private readonly covered = new Map<string, unknown>();
+  private readonly covered = new Map<LiveTopic, unknown>();
   /** Those the server says nothing more about on this connection. */
-  private readonly ended = new Set<string>();
+  private readonly ended = new Set<LiveTopic>();
   /** Only then is it known to work: a proxy that holds everything back looks connected as well. */
   private hasArrived = false;
 
@@ -56,7 +61,7 @@ export class LiveConnection {
     fromEvent(document, 'visibilitychange').pipe(takeUntilDestroyed()).subscribe(() => {
       if (document.hidden) {
         this.close();
-        this.tellAll(false);
+        this.tellAllLost(false);
       } else {
         this.connect();
       }
@@ -64,16 +69,16 @@ export class LiveConnection {
     fromEvent(window, 'online').pipe(takeUntilDestroyed()).subscribe(() => {
       // What was open went over the network that is gone.
       this.connect();
-      this.tellAll(false);
+      this.tellAllLost(false);
     });
     inject(DestroyRef).onDestroy(() => this.close());
   }
 
-  /** Until the returned function is called. */
-  listen(topic: string, listener: LiveListener): () => void {
+  /** Until the returned function is called. The listener is never called before this has returned. */
+  listen(topic: LiveTopic, listener: LiveListener): () => void {
     const ofTopic = this.listeners.get(topic) ?? new Set();
     this.listeners.set(topic, ofTopic.add(listener));
-    if (this.covered.has(topic)) listener.heard('changed', this.covered.get(topic));
+    if (this.covered.has(topic)) queueMicrotask(() => this.tellLastChange(topic, listener));
     else if (!this.isAsked(topic)) this.connectSoon();
 
     return () => {
@@ -84,16 +89,17 @@ export class LiveConnection {
   }
 
   /** Whether everything new about the topic arrives at the moment. */
-  isCovering(topic: string): boolean {
+  isCovering(topic: LiveTopic): boolean {
     return this.covered.has(topic);
   }
 
   /** For whoever has just reached the server again: there is no reason left to wait. */
   tryNow(): void {
+    // Not for a single topic that was lost: the others would pay for it.
     if (!this.hasArrived) this.connectSoon();
   }
 
-  private isAsked(topic: string): boolean {
+  private isAsked(topic: LiveTopic): boolean {
     return this.asked.has(topic) && !this.ended.has(topic);
   }
 
@@ -110,7 +116,8 @@ export class LiveConnection {
     this.close();
     if (this.listeners.size === 0 || document.hidden || typeof EventSource === 'undefined') return;
 
-    this.asked = new Set(this.listeners.keys());
+    this.asked = new Set([...this.listeners.keys()].slice(0, MOST_TOPICS));
+    if (this.listeners.size > MOST_TOPICS) console.error(`Live updates: only the first ${MOST_TOPICS} topics are connected.`, [...this.listeners.keys()]);
     this.watch = setInterval(() => this.connectIfOverdue(), LOOK_EVERY_MS);
     this.wait(LONGEST_SILENCE_MS);
     const source = new EventSource(`${environment.apiUrl}/live?on=${[...this.asked].join()}`, { withCredentials: true });
@@ -120,7 +127,7 @@ export class LiveConnection {
       const isRefused = source.readyState === EventSource.CLOSED;
       if (isRefused) this.wait(TRY_AGAIN_MS);
       this.forgetWhatArrived();
-      this.tellAll(isRefused);
+      this.tellAllLost(isRefused);
     });
   }
 
@@ -143,11 +150,11 @@ export class LiveConnection {
       this.covered.delete(topic);
       this.ended.add(topic);
       if (this.ended.size === this.asked.size) this.pause();
-      this.listeners.get(topic)?.forEach(listener => listener.lost(type === 'gone'));
+      this.tell([topic], listener => listener.lost(type === 'gone'));
       return;
     }
     if (type === 'changed') this.covered.set(topic, data);
-    this.listeners.get(topic)?.forEach(listener => listener.heard(type, data));
+    this.tell([topic], listener => listener.heard(type, data));
   }
 
   /** The server ends a connection without topics, and the browser would ask for the same ones every few seconds. */
@@ -164,8 +171,28 @@ export class LiveConnection {
     this.hasArrived = false;
   }
 
-  private tellAll(isRefused: boolean): void {
-    [...this.listeners.values()].flatMap(ofTopic => [...ofTopic]).forEach(listener => listener.lost(isRefused));
+  private tellLastChange(topic: LiveTopic, joined: LiveListener): void {
+    if (!this.covered.has(topic)) return;
+    this.tell([topic], listener => {
+      if (listener === joined) listener.heard('changed', this.covered.get(topic));
+    });
+  }
+
+  private tellAllLost(isRefused: boolean): void {
+    this.tell([...this.listeners.keys()], listener => listener.lost(isRefused));
+  }
+
+  /** Leaves out whoever has ended meanwhile. A mistake in one feature keeps nothing from the others. */
+  private tell(topics: LiveTopic[], say: (listener: LiveListener) => void): void {
+    const all = topics.flatMap(topic => [...this.listeners.get(topic) ?? []].map(listener => ({ topic, listener })));
+    for (const { topic, listener } of all) {
+      if (!this.listeners.get(topic)?.has(listener)) continue;
+      try {
+        say(listener);
+      } catch (error) {
+        console.error(`Live updates: a listener of ${topic} failed.`, error);
+      }
+    }
   }
 
   private wait(ms: number): void {
@@ -177,6 +204,6 @@ export class LiveConnection {
   private connectIfOverdue(): void {
     if (Math.abs(Date.now() - this.waitingSince) < this.patience) return;
     this.connect();
-    this.tellAll(false);
+    this.tellAllLost(false);
   }
 }

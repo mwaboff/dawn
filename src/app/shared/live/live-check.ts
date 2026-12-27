@@ -5,7 +5,7 @@ import { Observable, Subscription, fromEvent, timeout } from 'rxjs';
 
 import { onPageReturn } from '../utils/page-return.utils';
 import { ANSWER_TIMEOUT_MS } from '../utils/save-queue';
-import { LiveConnection } from './live-connection.service';
+import { LiveConnection, LiveTopic } from './live-connection.service';
 
 const CHECK_EVERY_MS = 10_000;
 /** While the topic is covered, for what the connection says nothing about. */
@@ -38,7 +38,8 @@ export class LiveCheck<T> {
   private readonly state = signal<LiveCheckState>('live');
   readonly connection = this.state.asReadonly();
 
-  private topic = '';
+  /** Set by `start`, before anything can ask for it. */
+  private topic!: LiveTopic;
   private load: (() => Observable<T>) | null = null;
   private stopListening: (() => void) | undefined;
   private request?: Subscription;
@@ -68,7 +69,7 @@ export class LiveCheck<T> {
   }
 
   /** Takes the place of what it was started for before. */
-  start(topic: string, load: () => Observable<T>): void {
+  start(topic: LiveTopic, load: () => Observable<T>): void {
     this.stop();
     this.topic = topic;
     this.load = load;

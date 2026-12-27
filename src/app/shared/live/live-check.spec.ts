@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { FakeEventSource } from '../testing/fake-event-source';
 import { LiveCheck, LiveCheckOptions } from './live-check';
+import { LiveTopic } from './live-connection.service';
 
 interface Forecast {
   readonly text: string;
@@ -18,10 +19,10 @@ describe('LiveCheck', () => {
   let sources: FakeEventSource[];
 
   const create = <T>(options?: LiveCheckOptions<T>) => TestBed.runInInjectionContext(() => new LiveCheck<T>(options));
-  const send = (topic: string, type: string, data: unknown = {}) => sources.at(-1)!.send({ topic, type, data });
+  const send = (topic: LiveTopic, type: string, data: unknown = {}) => sources.at(-1)!.send({ topic, type, data });
 
   /** A check that has its first answer, and what it asks. */
-  function startCheck(topic: string, options?: LiveCheckOptions<Forecast>) {
+  function startCheck(topic: LiveTopic, options?: LiveCheckOptions<Forecast>) {
     const requests: Subject<Forecast>[] = [];
     const check = create<Forecast>(options);
     const answer = (text: string) => {
@@ -105,6 +106,18 @@ describe('LiveCheck', () => {
     expect(weather.check.connection()).toBe('gone');
     expect(weather.requests).toHaveLength(2);
     expect(dice.requests.length).toBeGreaterThan(1);
+  });
+
+  it('takes no late answer from what it was started for before', () => {
+    const { check } = startCheck('weather:5');
+    const [before, after] = [new Subject<Forecast>(), new Subject<Forecast>()];
+    check.start('weather:6', () => before);
+    check.start('weather:7', () => after);
+    before.next({ text: 'rain' });
+    expect(check.answer()).toBeNull();
+
+    after.next({ text: 'snow' });
+    expect(check.answer()).toEqual({ text: 'snow' });
   });
 
   it('asks nothing any more once it is stopped', () => {
