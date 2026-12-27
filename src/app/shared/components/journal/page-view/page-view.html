@@ -1,14 +1,7 @@
 @let shown = page();
 <header [class.has-portrait]="isPortrait()">
-  @if (picture(); as picture) {
-    <img
-      [class]="isPortrait() ? 'portrait' : 'banner'"
-      [src]="pictures.url(picture)"
-      [width]="picture.width"
-      [height]="picture.height"
-      alt=""
-      (error)="pictures.drop(picture)"
-    />
+  @if (shown.picture && !isPicture()) {
+    <app-journal-picture [class]="isPortrait() ? 'portrait' : 'banner'" [isSmall]="isPortrait()" [campaignId]="campaignId()" [picture]="shown.picture" [label]="shown.title" />
   }
   <div class="head">
     @if (shown.forYou) {
@@ -24,6 +17,10 @@
     <ng-content select="[page-actions]" />
   </div>
 </header>
+
+@if (shown.picture && isPicture()) {
+  <app-journal-picture class="whole" [campaignId]="campaignId()" [picture]="shown.picture" [label]="shown.title" />
+}
 
 @if (shown.parts) {
   @for (part of shown.parts; track part.id) {
@@ -44,7 +41,7 @@
           }
         </div>
       }
-      <app-journal-text [text]="part.text" [campaignId]="campaignId()" [pages]="pages()" (openPage)="go.emit({ kind: 'page', pageId: $event })" />
+      <app-journal-text [text]="part.text" [pictures]="shown.pictures ?? []" [campaignId]="campaignId()" [pages]="pages()" (openPage)="go.emit({ kind: 'page', pageId: $event })" />
     </section>
   }
 } @else if (!isFailed()) {

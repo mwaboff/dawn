@@ -4,6 +4,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 
 import { JournalStep, JournalWay, compareWays, isSamePlace } from '../../../shared/components/journal/journal-place';
 import { JournalOrigin } from '../../../shared/components/journal/journal-link/journal-origin';
+import { entriesOnTop } from '../../../shared/utils/close-on-back.utils';
 import { addressOf, spotAt } from './journal-address';
 
 /** What this page keeps in an entry of the browser's history. Only ids, no titles. */
@@ -58,7 +59,8 @@ export class JournalHistory {
     this.entry = { ...entry, way };
 
     if (move.kind === 'back' && move.steps <= entry.placesBehind) {
-      this.location.historyGo(-move.steps);
+      // A picture on the whole screen goes with the page that was taken back.
+      this.location.historyGo(-move.steps - entriesOnTop(this.location));
     } else if (move.kind === 'further') {
       this.write({ ...this.entry, entriesBehind: entry.entriesBehind + 1, placesBehind: entry.placesBehind + 1 }, false);
     } else if (!isSamePlace(way.at, entry.way.at)) {

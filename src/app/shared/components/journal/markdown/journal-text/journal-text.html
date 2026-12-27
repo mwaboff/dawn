@@ -61,12 +61,12 @@
       @case ('picture') {
         @if (node.isAlone) {
           <figure>
-            <img [src]="pictureUrl(node.pictureId)" [alt]="node.alt" loading="lazy" />
+            <app-journal-picture [campaignId]="campaignId()" [picture]="pictureOf(node.pictureId)" [label]="node.alt" />
             @if (node.alt) {
               <figcaption aria-hidden="true">{{ node.alt }}</figcaption>
             }
           </figure>
-        } @else {<img [src]="pictureUrl(node.pictureId)" [alt]="node.alt" loading="lazy" />}
+        } @else {<app-journal-picture class="among-words" [campaignId]="campaignId()" [picture]="pictureOf(node.pictureId)" [label]="node.alt" />}
       }
     }
   }

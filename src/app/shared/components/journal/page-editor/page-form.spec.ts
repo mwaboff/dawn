@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { gmJournalPage } from '../../../testing/journal-samples';
-import { PageForm, PartForm, afterSaving, asNewPage, contentsOf, formOf, hasTextsOf, isSameForm, mergeInto, newForm } from './page-form';
+import { PageForm, PartForm, afterSaving, asNewPage, contentsOf, formOf, hasContentsOf, isSameForm, mergeInto, newForm } from './page-form';
 
 const part = (id: string, text: string, more: Partial<PartForm> = {}): PartForm => ({ key: id, id, heading: '', text, ...more });
 const written = (key: string, text: string, more: Partial<PartForm> = {}): PartForm => ({ key, heading: '', text, ...more });
@@ -44,9 +44,9 @@ describe('page form', () => {
   it('knows a page by its texts, whatever its ids', () => {
     const page = gmJournalPage('a', { title: 'Silas', parts: [{ id: 'x1', heading: 'A debt', text: 'Owes', audience: { kind: 'ALL' } }] });
 
-    expect(hasTextsOf(form([written('n1', 'Owes', { heading: 'A debt ' })]), page)).toBe(true);
-    expect(hasTextsOf(form([written('n1', 'Owes\u000b\r\n', { heading: 'A debt' })]), page)).toBe(true);
-    expect(hasTextsOf(form([written('n1', 'Pays', { heading: 'A debt' })]), page)).toBe(false);
+    expect(hasContentsOf(form([written('n1', 'Owes', { heading: 'A debt ' })]), page)).toBe(true);
+    expect(hasContentsOf(form([written('n1', 'Owes\u000b\r\n', { heading: 'A debt' })]), page)).toBe(true);
+    expect(hasContentsOf(form([written('n1', 'Pays', { heading: 'A debt' })]), page)).toBe(false);
   });
 
   it('hides what comes back from a deleted page', () => {

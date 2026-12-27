@@ -1,4 +1,4 @@
-import { Signal, computed, inject, linkedSignal, untracked } from '@angular/core';
+import { Signal, computed, effect, inject, linkedSignal, untracked } from '@angular/core';
 
 import { GmJournalPage, JournalCharacter, JournalPageKind } from '../../models/journal-api.model';
 import { JournalService } from '../../services/journal.service';
@@ -9,8 +9,10 @@ import { JournalDrafts, StoredDraft } from './journal-drafts.service';
 import { JournalPlace, JournalStep, isList } from './journal-place';
 import { JournalSharing, SavedAudiences } from './journal-sharing';
 import { JournalStore } from './journal-store.service';
+import { PageStart } from './new-page/new-page';
 import { newForm } from './page-editor/page-form';
 import { WritingTools, WrittenPage } from './page-editor/written-page';
+import { ChosenPicture } from './picture/picture-window/picture-window';
 
 /**
  * What the GM writes in one Journal view: opens the editor, and leads on when it closes. Going anywhere else
@@ -23,6 +25,10 @@ export class JournalWriting implements ChangeKeeper {
 
   /** The page in the editor, or null while the GM reads. */
   readonly page = linkedSignal<JournalStep, WrittenPage | null>({ source: () => this.place.at(), computation: () => null });
+  /** While a picture is chosen that becomes a page: how that began. Null again once the page or the editor is there. */
+  readonly newPicture = linkedSignal<unknown, PageStart | null>({ source: () => [this.place.at(), this.page()], computation: () => null });
+  /** Its page on the way to the server. */
+  readonly adding = linkedSignal<PageStart | null, WrittenPage | null>({ source: this.newPicture, computation: () => null });
   /**
    * Written and not saved, without what is in the editor. Beside the list everything, because a click there
    * leaves the editor. On a phone everything on the start, and on a page what belongs to it.
@@ -31,7 +37,7 @@ export class JournalWriting implements ChangeKeeper {
     const at = this.place.at();
     if (!this.mayWrite()) return [];
     return this.drafts.of(this.campaignId())
-      .filter(({ key }) => key !== this.page()?.draftKey)
+      .filter(({ key }) => key !== this.page()?.draftKey && key !== this.adding()?.draftKey)
       .filter(draft => this.isWide() || isList(at) || isAbout(at, draft));
   });
 
@@ -43,11 +49,29 @@ export class JournalWriting implements ChangeKeeper {
     private readonly sharing: JournalSharing,
   ) {
     inject(UnsavedChanges).watch(this);
+    effect(() => {
+      const page = this.adding();
+      // Only then is there something to do in the editor.
+      if (page?.problem()) untracked(() => this.open(page));
+    });
   }
 
   writeNew(kind: JournalPageKind, title = ''): void {
     this.markScroll();
     this.open(WrittenPage.ofNew(this.tools(), kind === 'FRAME' ? newFrame(title) : { ...newForm(kind), title }));
+  }
+
+  choosePicture(start: PageStart): void {
+    this.markScroll();
+    this.newPicture.set(start);
+  }
+
+  /** A page that is its picture is complete with that, so it is saved at once. */
+  addPicture({ picture, name }: ChosenPicture): void {
+    const page = WrittenPage.ofNew(this.tools(), newForm('PICTURE'));
+    page.change({ title: name, picture });
+    this.adding.set(page);
+    page.save();
   }
 
   /**
@@ -145,7 +169,7 @@ export class JournalWriting implements ChangeKeeper {
   }
 
   private onSaved(written: WrittenPage, saved: GmJournalPage, audiences: SavedAudiences): void {
-    const isOpen = this.page() === written;
+    const isOpen = this.page() === written || this.adding() === written;
     this.store.showSaved(saved, isOpen);
     if (isOpen) {
       this.showPageOf(written, saved.id);

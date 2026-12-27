@@ -1,5 +1,5 @@
 /** Longer than between the two of a double click or tap, and shorter than between two clicks on purpose. */
-const DOUBLE_CLICK_MS = 400;
+export const DOUBLE_CLICK_MS = 400;
 
 const lastClicks = new WeakMap<EventTarget, number>();
 

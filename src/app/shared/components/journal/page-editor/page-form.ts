@@ -1,5 +1,5 @@
 import {
-  CreateJournalPageRequest, GmJournalPage, JournalAudience, JournalPageKind, JournalSessionRequest, UpdateJournalPageRequest,
+  CreateJournalPageRequest, GmJournalPage, JournalAudience, JournalPageKind, JournalPicture, JournalSessionRequest, UpdateJournalPageRequest,
 } from '../../../models/journal-api.model';
 import { EVERYONE, GM_ONLY, isSameAudience } from '../audience/audience-changes';
 import { PartSign } from '../audience/part-readers';
@@ -35,7 +35,7 @@ export interface PageForm {
   readonly kind: JournalPageKind;
   readonly title: string;
   readonly summary: string;
-  readonly pictureId?: string;
+  readonly picture?: JournalPicture;
   readonly sheetId?: number;
   readonly session?: JournalSessionRequest;
   readonly parts: readonly PartForm[];
@@ -62,7 +62,7 @@ export function formOf(page: GmJournalPage): PageForm {
     kind: page.kind,
     title: page.title,
     summary: page.summary ?? '',
-    pictureId: page.picture?.id,
+    picture: page.picture,
     sheetId: page.character?.sheetId ?? page.npc?.sheetId,
     session: page.session && { number: page.session.number, date: page.session.date },
     parts: parts.length > 0 ? parts : [newPartOn(page.audience)],
@@ -103,7 +103,7 @@ export function contentsOf(form: PageForm): Omit<UpdateJournalPageRequest, 'vers
     kind: form.kind,
     title: form.title.trim(),
     summary: form.summary.trim() || null,
-    pictureId: form.pictureId ?? null,
+    pictureId: form.picture?.id ?? null,
     sheetId: canHaveSheet(form.kind) ? form.sheetId ?? null : null,
     session: form.session ?? null,
     parts: sentParts(form).map(({ id, heading, text, audience, likePart }) => {
@@ -126,10 +126,10 @@ export function toNewPage(form: PageForm): CreateJournalPageRequest {
 
 /** The page as it would read if it were saved now. */
 export function previewOf(form: PageForm, stored: GmJournalPage | null, signOf: (part: PartForm) => PartSign | null): ReadablePage {
-  const { kind, title, summary } = form;
+  const { kind, title, summary, picture } = form;
   const parts = sentParts(form).map(part => (
     { id: part.key, heading: part.heading.trim() || undefined, text: part.text, sign: signOf(part) ?? undefined }));
-  return { ...stored, id: stored?.id ?? '', kind, title: title.trim(), summary: summary.trim() || undefined, mentionedIn: [], parts };
+  return { ...stored, id: stored?.id ?? '', kind, title: title.trim(), summary: summary.trim() || undefined, picture, mentionedIn: [], parts };
 }
 
 export function isSameForm(one: PageForm, other: PageForm): boolean {
@@ -142,11 +142,11 @@ function asStored(text: string): string {
   return text.replace(/\r\n?/g, '\n').replace(/[\u0000-\u0008\u000b-\u001f\u007f-\u009f]/g, '').trimEnd();
 }
 
-/** Whether a page has the title and the texts of a form, whoever may see them. */
-export function hasTextsOf(form: PageForm, page: GmJournalPage): boolean {
+/** Whether a page has the title, the picture and the texts of a form, whoever may see them. */
+export function hasContentsOf(form: PageForm, page: GmJournalPage): boolean {
   const texts = (of: PageForm) => {
-    const { kind, title, summary, parts } = contentsOf(of);
-    return JSON.stringify([kind, title, summary, parts.map(({ heading, text }) => [heading, text])], (_, value: unknown) =>
+    const { kind, title, summary, pictureId, parts } = contentsOf(of);
+    return JSON.stringify([kind, title, summary, pictureId, parts.map(({ heading, text }) => [heading, text])], (_, value: unknown) =>
       typeof value === 'string' ? asStored(value) : value);
   };
   return texts(form) === texts(formOf(page));
@@ -167,9 +167,9 @@ export function asNewPage(form: PageForm): PageForm {
 
 /** Whether a page is what a save of `form` leaves, whoever may see its parts. */
 export function isSavedAs(form: PageForm, page: GmJournalPage): boolean {
-  const details = ({ kind, pictureId, sheetId, session }: PageForm) =>
-    JSON.stringify([pictureId, canHaveSheet(kind) ? sheetId : null, session?.number, session?.date].map(value => value ?? null));
-  return hasTextsOf(form, page) && details(form) === details(formOf(page)) && sentParts(form).every(({ id }, i) => !id || id === page.parts[i].id);
+  const details = ({ kind, sheetId, session }: PageForm) =>
+    JSON.stringify([canHaveSheet(kind) ? sheetId : null, session?.number, session?.date].map(value => value ?? null));
+  return hasContentsOf(form, page) && details(form) === details(formOf(page)) && sentParts(form).every(({ id }, i) => !id || id === page.parts[i].id);
 }
 
 /** Whether a save of `form` says who sees a part, instead of leaving that to the server. */
@@ -235,7 +235,7 @@ export function mergeInto(theirs: PageForm, start: PageForm, mine: PageForm): Pa
     kind: own('kind'),
     title: own('title'),
     summary: own('summary'),
-    pictureId: own('pictureId'),
+    picture: own('picture'),
     sheetId: own('sheetId'),
     session: own('session'),
     parts: [...parts, ...added],

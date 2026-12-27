@@ -1,5 +1,5 @@
 import {
-  TextEdit, continueLine, linkAround, openLink, pageLink, toggleLines, toggleWrap,
+  TextEdit, continueLine, insertPicture, linkAround, openLink, pageLink, toggleLines, toggleWrap,
 } from './markdown-edits';
 
 /** `|` marks the caret or both ends of the selection. */
@@ -216,6 +216,29 @@ describe('markdown edits', () => {
 
     it('keeps the selected words, on one line and without the link they had', () => {
       expect(pageLink({ id: 'k3', title: 'Silas' }, 'the\n[traitor](page:q8)')).toBe('[the traitor](page:k3)');
+    });
+  });
+
+  describe('a picture', () => {
+    const insert = (marked: string, words = '') => {
+      const { value, end } = read(marked);
+      return written(value, insertPicture(value, end, 'p4', words));
+    };
+
+    it.each([
+      ['|', '![](picture:p4)\n\n|'],
+      ['One li|ne.', 'One line.\n\n![](picture:p4)\n\n|'],
+      ['One.|\n\nTwo.', 'One.\n\n![](picture:p4)\n\n|Two.'],
+      ['One.|\nTwo.', 'One.\n\n![](picture:p4)\n\n|Two.'],
+      ['One.\n|\nTwo.', 'One.\n\n![](picture:p4)\n\n|Two.'],
+      ['One.\n\n|', 'One.\n\n![](picture:p4)\n\n|'],
+      ['On|e.\n\nTw|o.', 'One.\n\nTwo.\n\n![](picture:p4)\n\n|'],
+    ])('stands between the paragraphs: %j', (before, after) => {
+      expect(insert(before)).toBe(after);
+    });
+
+    it('takes its words as they were typed', () => {
+      expect(insert('|', 'The [old] *mill*')).toBe('![The \\[old\\] \\*mill\\*](picture:p4)\n\n|');
     });
   });
 });

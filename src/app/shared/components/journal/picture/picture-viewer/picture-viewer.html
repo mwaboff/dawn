@@ -1,0 +1,20 @@
+<div class="viewer" role="dialog" aria-modal="true" [attr.aria-label]="label() || 'Picture'" appModalFocus (escape)="close()">
+  <header>
+    <button type="button" class="tool" aria-label="Back" (click)="close()">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5L8 12l6.5 6.5" /></svg>
+    </button>
+    <p>{{ label() }}</p>
+  </header>
+  @if (isMissing()) {
+    <p class="missing">This picture is missing.</p>
+  } @else {
+    <app-journal-zoom-area #area autofocus role="group" aria-label="Picture. Arrows move it, plus and minus zoom." [size]="shownSize()">
+      <img #image [src]="url()" [alt]="label() || 'Picture'" (load)="onLoaded(image)" (error)="isMissing.set(true)" />
+    </app-journal-zoom-area>
+    <div class="zoom">
+      <button type="button" class="tool" aria-label="Closer" (click)="area.zoomIn()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5.5v13M5.5 12h13" /></svg></button>
+      <button type="button" class="tool" aria-label="Farther" (click)="area.zoomOut()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.5 12h13" /></svg></button>
+      <button type="button" class="tool" aria-label="Whole picture" (click)="area.showWhole()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" /></svg></button>
+    </div>
+  }
+</div>

@@ -8,6 +8,7 @@ import { Router } from '@angular/router';
 import { GmJournalIndex, JournalPlayer } from '../../../models/journal-api.model';
 import { ScreenLayout } from '../../../services/screen-layout.service';
 import { characterSheetPath } from '../../../utils/character-routes.utils';
+import { leaveForgottenEntry } from '../../../utils/close-on-back.utils';
 import { hostWidth } from '../../../utils/host-width.utils';
 import { SaveProblem } from '../../save-problem/save-problem';
 import { FrameBuilder } from '../frame-builder/frame-builder';
@@ -25,6 +26,7 @@ import { MoreMenu } from '../more-menu/more-menu';
 import { NewPage, PageStart, WRITABLE_KINDS } from '../new-page/new-page';
 import { PageEditor } from '../page-editor/page-editor';
 import { PageView, ReadablePage } from '../page-view/page-view';
+import { PictureWindow } from '../picture/picture-window/picture-window';
 import { JournalSeeAs } from '../see-as/journal-see-as';
 import { SeeAsBar } from '../see-as/see-as-bar';
 import { SectionView } from '../section-view/section-view';
@@ -75,8 +77,8 @@ export interface JournalNotes {
 @Component({
   selector: 'app-journal-view',
   imports: [
-    FrameBuilder, GmPage, JournalList, JournalSearch, MoreMenu, NewPage, NgTemplateOutlet, PageEditor, PageView, PlayerFear, SaveProblem, SectionView, SeeAsBar,
-    SharingMessageLine, StartView, TableLabel, TableRail, TableStrip, TableView, UnsavedDrafts,
+    FrameBuilder, GmPage, JournalList, JournalSearch, MoreMenu, NewPage, NgTemplateOutlet, PageEditor, PageView, PictureWindow, PlayerFear, SaveProblem, SectionView,
+    SeeAsBar, SharingMessageLine, StartView, TableLabel, TableRail, TableStrip, TableView, UnsavedDrafts,
   ],
   templateUrl: './journal-view.html',
   styleUrls: ['./journal-view.css', '../journal-shared.css'],
@@ -253,6 +255,7 @@ export class JournalView {
   private isSettled = false;
 
   constructor() {
+    leaveForgottenEntry();
     effect(() => {
       const [campaignId, source] = [this.campaignId(), this.source()];
       untracked(() => {
@@ -332,9 +335,10 @@ export class JournalView {
   }
 
   /** What was searched for has become a title, so the search is done with. */
-  writeNew({ kind, title }: PageStart): void {
+  writeNew(start: PageStart): void {
     this.search.close();
-    this.writing.writeNew(kind, title);
+    if (start.kind === 'PICTURE') this.writing.choosePicture(start);
+    else this.writing.writeNew(start.kind, start.title);
   }
 
   /** What is being written stays open meanwhile. */

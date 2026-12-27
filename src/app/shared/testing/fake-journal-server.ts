@@ -6,8 +6,8 @@ import { isFor, isSameAudience } from '../components/journal/audience/audience-c
 import { readersOf } from './journal-samples';
 import {
   CreateJournalPageRequest, GmJournalFear, GmJournalIndex, GmJournalPage, GmJournalPart, GmJournalSavedPage, GmJournalSearchHit, GmJournalShown, JournalAudience,
-  JournalAudienceChange, JournalAudienceState, JournalCharacterEntry, JournalIndex, JournalNpc, JournalPage, JournalPlayer, JournalStatus, JournalTableNote,
-  SetJournalAudienceRequest, ShowOnTableRequest, UpdateJournalPageRequest,
+  JournalAudienceChange, JournalAudienceState, JournalCharacterEntry, JournalIndex, JournalNpc, JournalPage, JournalPicture, JournalPlayer, JournalStatus,
+  JournalTableNote, SetJournalAudienceRequest, ShowOnTableRequest, UpdateJournalPageRequest,
 } from '../models/journal-api.model';
 
 /**
@@ -19,6 +19,7 @@ export class FakeJournalServer {
   players: JournalPlayer[] = [];
   npcs: JournalNpc[] = [];
   characters: JournalCharacterEntry[] = [];
+  pictures: JournalPicture[] = [];
   isEnded = false;
   table: JournalTableNote | null = null;
   fear: GmJournalFear = { value: 3, max: 12, shared: false };
@@ -30,8 +31,8 @@ export class FakeJournalServer {
     campaignName: 'The Long Road',
     revision: `r${this.ids}`,
     isEnded: this.isEnded,
-    pages: [...this.pages.values()].map(({ id, kind, title, summary, audience, session, npc }) => (
-      { id, kind, title, summary, audience, session, npc })),
+    pages: [...this.pages.values()].map(({ id, kind, title, summary, picture, audience, session, npc }) => (
+      { id, kind, title, summary, picture, audience, session, npc })),
     characters: this.characters.map(character => ({
       ...character, pageId: [...this.pages.values()].find(page => page.character?.sheetId === character.sheetId)?.id,
     })),
@@ -71,9 +72,10 @@ export class FakeJournalServer {
 
   readonly createPage = vi.fn((_: number, request: CreateJournalPageRequest) => this.save(() => {
     const id = `page${++this.ids}`;
-    const { kind, title = '', summary, sheetId, parts = [] } = request;
+    const { kind, title = '', summary, pictureId, sheetId, parts = [] } = request;
+    if (this.lacksPicture(pictureId)) return refusePicture();
     const page: GmJournalPage = {
-      id, kind, title, summary: summary ?? undefined, npc: this.npcs.find(npc => npc.sheetId === sheetId),
+      id, kind, title, summary: summary ?? undefined, picture: this.pictureOf(pictureId), npc: this.npcs.find(npc => npc.sheetId === sheetId),
       character: this.characters.find(character => character.sheetId === sheetId), version: 0, audience: { kind: 'GM' }, readers: 'GM', lines: [], pins: [], mentionedIn: [],
       parts: parts.map(({ heading, text, audience }) => (
         { id: `part${++this.ids}`, heading: heading ?? undefined, text, audience: audience ?? { kind: 'ALL' } })),
@@ -85,9 +87,10 @@ export class FakeJournalServer {
   readonly updatePage = vi.fn((_: number, id: string, request: UpdateJournalPageRequest) => this.save((): Observable<GmJournalSavedPage> => {
     const page = this.pages.get(id);
     if (!page) return refuse(404);
-    const contents = (of: Pick<UpdateJournalPageRequest, 'title' | 'summary' | 'kind'>, parts: { heading?: string | null; text: string }[]) =>
-      JSON.stringify([of.kind, of.title, of.summary ?? null, parts.map(({ heading, text }) => [heading ?? null, text])]);
-    const isSame = contents(request, request.parts) === contents({ ...page, summary: page.summary ?? null }, page.parts);
+    if (request.pictureId !== page.picture?.id && this.lacksPicture(request.pictureId)) return refusePicture();
+    const contents = (of: Pick<UpdateJournalPageRequest, 'title' | 'summary' | 'kind' | 'pictureId'>, parts: { heading?: string | null; text: string }[]) =>
+      JSON.stringify([of.kind, of.title, of.summary ?? null, of.pictureId ?? null, parts.map(({ heading, text }) => [heading ?? null, text])]);
+    const isSame = contents(request, request.parts) === contents({ ...page, summary: page.summary ?? null, pictureId: page.picture?.id ?? null }, page.parts);
     // Who a part is for has no part in the version.
     const isStored = isSame && (request.version !== page.version
       || request.parts.every(({ audience }, i) => !audience || JSON.stringify(audience) === JSON.stringify(page.parts[i].audience)));
@@ -97,7 +100,7 @@ export class FakeJournalServer {
     const saved: GmJournalPage = {
       ...page, kind: request.kind, title: request.title, summary: request.summary ?? undefined, version: page.version + (isSame ? 0 : 1),
       // A save without a picture takes it away.
-      picture: request.pictureId === page.picture?.id ? page.picture : undefined,
+      picture: request.pictureId === page.picture?.id ? page.picture : this.pictureOf(request.pictureId),
       parts: request.parts.map((part): GmJournalPart => {
         const like = page.parts.find(({ id }) => id === (part.id ?? part.likePart));
         const ofNew = page.audience.kind === 'GM' ? { kind: 'ALL' as const } : { kind: 'GM' as const };
@@ -160,6 +163,14 @@ export class FakeJournalServer {
 
   readonly deletePage = vi.fn((_: number, id: string) => this.save(() => (this.pages.delete(id) ? of(undefined) : refuse(404))));
 
+  readonly uploadPicture = vi.fn((): Observable<JournalPicture> => this.save(() => {
+    const picture = { id: `picture${++this.ids}`, title: '', width: 1200, height: 900 };
+    this.pictures.push(picture);
+    return of(picture);
+  }));
+
+  readonly pictureUrl = (_: number, id: string, size?: 'small'): string => `/pictures/${id}${size ? '-small' : ''}`;
+
   /** Somebody else saves the page. */
   changeElsewhere(id: string, change: Partial<GmJournalPage>): void {
     const page = this.pages.get(id)!;
@@ -175,6 +186,14 @@ export class FakeJournalServer {
     const states = (audienceOf: (id: string, now: JournalAudience) => JournalAudience): JournalAudienceState[] =>
       changed.map(([id, now]) => ({ type: id === page.id ? 'PAGE' : 'PART', id, audience: audienceOf(id, now) }));
     return { now: states((_, now) => now), before: states(id => was.get(id) ?? { kind: 'GM' }), state: stateOf(page), readers: readersOf(page) };
+  }
+
+  private pictureOf(id: string | null | undefined): JournalPicture | undefined {
+    return this.pictures.find(picture => picture.id === id);
+  }
+
+  private lacksPicture(id: string | null | undefined): boolean {
+    return !!id && !this.pictureOf(id);
   }
 
   private read(id: string): Observable<GmJournalPage> {
@@ -199,6 +218,10 @@ export class FakeJournalServer {
       return fate === 'lost' ? refuse(0) : answer;
     });
   }
+}
+
+function refusePicture(): Observable<never> {
+  return throwError(() => new HttpErrorResponse({ status: 400, error: { fieldErrors: { pictureId: 'must be the ID of a picture in this campaign' } } }));
 }
 
 function audiencesOf(page: GmJournalPage): Map<string, JournalAudience> {

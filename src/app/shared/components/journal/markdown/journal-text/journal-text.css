@@ -54,5 +54,7 @@ table { border-collapse: collapse; min-width: 100%; overflow-wrap: break-word; }
 th, td { text-align: left; vertical-align: top; padding: .35em .75em .35em 0; border-bottom: 1px solid var(--color-accent-a30); min-width: 6em; }
 th { font-weight: 600; color: var(--color-accent-bright); }
 
-img { display: inline-block; max-width: 100%; max-height: 32rem; border: 1px solid var(--color-accent-a30); border-radius: 4px; }
-figcaption { font-style: italic; font-size: .9375rem; line-height: 1.45; color: var(--color-parchment-a65); }
+/* The place is there before the picture, so nothing moves when it arrives. */
+app-journal-picture { --max-height: 32rem; }
+.among-words { display: inline-block; --max-width: 12em; vertical-align: middle; }
+figcaption { margin-top: .4em; font-style: italic; font-size: .9375rem; line-height: 1.45; color: var(--color-parchment-a65); }
