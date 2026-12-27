@@ -3,7 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { JournalAudienceState, JournalTableNote } from '../../../../models/journal-api.model';
-import { clickOnce } from '../../../../testing/clicks';
+import { clickOnce, clickTwice } from '../../../../testing/clicks';
 import { GM } from '../../../../testing/journal-samples';
 import { GameTable } from '../game-table.service';
 import { TableStrip } from './table-strip';
@@ -50,6 +50,12 @@ describe('TableStrip', () => {
     expect(opened).toHaveBeenCalledWith('silas');
 
     clickOnce(stop());
+    expect(stopped).toHaveBeenCalledOnce();
+  });
+
+  it.each(['mouse', 'finger'] as const)('stops once for two taps on “Stop”, with a %s', by => {
+    clickTwice(stop(), by);
+
     expect(stopped).toHaveBeenCalledOnce();
   });
 

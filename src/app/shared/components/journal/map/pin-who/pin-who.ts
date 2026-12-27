@@ -2,7 +2,8 @@ import { ChangeDetectionStrategy, Component, computed, input } from '@angular/co
 
 import { AudienceControl } from '../../audience/audience-control/audience-control';
 import { closedPinWarnings } from '../../audience/closed-links';
-import { partReaders, partSign, signUnless } from '../../audience/part-readers';
+import { readersOf } from '../../audience/describe-sharing';
+import { partSign, signUnless } from '../../audience/part-readers';
 import { ReadablePin } from '../map-pin';
 import { PinWriting } from '../pin-writing';
 
@@ -37,8 +38,8 @@ export class PinWho {
     return signUnless(writing.sharing.unsure(page.id, id), partSign(page.audience, audience!, writing.index()!.players));
   });
   protected readonly notes = computed(() => {
-    const [writing, { link, audience }] = [this.writing(), this.pin()];
+    const [writing, { id, link }] = [this.writing(), this.pin()];
     const { pages, players } = writing.index()!;
-    return closedPinWarnings([{ link, readers: partReaders(writing.map()!.audience, audience!) }], pages, players);
+    return closedPinWarnings([{ link, readers: readersOf(writing.map()!, id) }], pages, players);
   });
 }
