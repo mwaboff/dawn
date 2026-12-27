@@ -54,7 +54,8 @@ export class JournalPlace {
     const { at, trail } = this.way();
     const last = trail.map(step => this.nameOf(step) !== null && !isSamePlace(step, at)).lastIndexOf(true);
     if (last >= 0) return last;
-    if (!isList(at)) return 'start';
+    // A character sheet leads straight to the table.
+    if (!isList(at) && !(at.kind === 'table' && this.view.outside() !== null)) return 'start';
     return this.view.outside() === null ? null : 'outside';
   });
   readonly backLabel = computed(() => {

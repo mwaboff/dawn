@@ -1,5 +1,5 @@
 import { DOCUMENT } from '@angular/common';
-import { DestroyRef, Injectable, inject } from '@angular/core';
+import { DestroyRef, Injectable, effect, inject } from '@angular/core';
 
 /** Longer than a finger needs for the second tap of two, or for a tap it had begun before the screen changed. */
 export const SETTLE_MS = 400;
@@ -38,6 +38,23 @@ export class DeliberateTaps {
     const { before } = this;
     if (!before || (before.target instanceof Node && group?.contains(before.target))) return false;
     return isSoonAfter(timeStamp, before.timeStamp);
+  }
+
+  /**
+   * For a button that means something else once a value has changed. Call it where `inject` works.
+   *
+   * @returns whether a tap came right after such a change, and so was meant for what was there before
+   */
+  watch(value: () => unknown): (event: MouseEvent) => boolean {
+    let known: { readonly value: unknown } | null = null;
+    let changedAt = -Infinity;
+    effect(() => {
+      const now = value();
+      if (known && known.value !== now) changedAt = performance.now();
+      known = { value: now };
+    });
+    // Also a tap from before the change, which a busy phone hands over late.
+    return ({ timeStamp }) => timeStamp - changedAt < SETTLE_MS;
   }
 }
 

@@ -3,6 +3,7 @@ import { Router } from '@angular/router';
 
 import { JournalLive } from '../../../shared/components/journal/journal-live.service';
 import { JournalSource } from '../../../shared/components/journal/journal-store.service';
+import { GameTable } from '../../../shared/components/journal/table/game-table.service';
 import { JournalView } from '../../../shared/components/journal/journal-view/journal-view';
 import { SaveProblem } from '../../../shared/components/save-problem/save-problem';
 import { ScreenLayout } from '../../../shared/services/screen-layout.service';
@@ -18,7 +19,7 @@ const SOURCES: Record<'GM' | 'PLAYER', JournalSource> = { GM: { role: 'gm' }, PL
   templateUrl: './journal-page.html',
   styleUrl: './journal-page.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  providers: [JournalHistory, JournalLive],
+  providers: [JournalHistory, JournalLive, GameTable],
   host: { class: 'page-fill', '[class.page-bare]': 'isPhone()' },
 })
 export class JournalPage implements OnInit {

@@ -13,9 +13,14 @@ export function clickOnce(target: Element): void {
   click(target, 1);
 }
 
-/** Two clicks right after each other. For a finger, some browsers call both of them the first. A slow mouse may take half a second. */
-export function clickTwice(target: Element, by: 'mouse' | 'finger' = 'mouse'): void {
-  clickOnce(target);
+/** Right after the click before, wherever that was. For a finger, some browsers call it a first one again. A slow mouse may take half a second. */
+export function clickAgain(target: Element, by: 'mouse' | 'finger' = 'mouse'): void {
   now += by === 'mouse' ? 450 : 150;
   click(target, by === 'mouse' ? 2 : 1);
+}
+
+/** Two clicks right after each other. */
+export function clickTwice(target: Element, by: 'mouse' | 'finger' = 'mouse'): void {
+  clickOnce(target);
+  clickAgain(target, by);
 }
