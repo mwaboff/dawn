@@ -23,6 +23,7 @@
   color: var(--color-parchment);
   pointer-events: auto;
 }
+.message:not(:has(button)) { padding-right: 18px; }
 p { padding-block: 8px; overflow-wrap: anywhere; }
 .journal-link { flex: none; justify-content: center; padding-inline: 10px; white-space: nowrap; }
 
