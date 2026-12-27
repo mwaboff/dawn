@@ -178,6 +178,16 @@ describe('A Journal that gets another width', () => {
     });
   });
 
+  it.each([
+    ['the notes', () => undefined, '.own-notes'],
+    ['tonight’s session', beginSession, 'app-journal-line-field textarea'],
+  ])('keeps %s beside the list, also if nobody is doing anything', async (_, begin, shown) => {
+    begin();
+    await render(LAPTOP);
+    expect(document.activeElement).toBe(document.body);
+    await resize(PHONE, () => expect(one(shown)).not.toBeNull());
+  });
+
   describe('beside tonight’s session', () => {
     const field = () => one<HTMLTextAreaElement>('app-journal-line-field textarea')!;
     const search = () => type(one('input[type=search]')!, 'Silas');

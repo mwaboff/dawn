@@ -185,7 +185,7 @@ export class JournalView {
     source: () => ({ at: this.asked(), first: this.besideList(), isWide: this.isWide() }),
     computation: ({ at, first, isWide }, previous) => {
       if (isWide && previous?.value === NOTES && isSamePlace(previous.source.at, at)) return NOTES;
-      if (!isWide && previous?.source.at === at && isList(at)) return previous.value;
+      if (!isWide && previous?.source.at === at) return previous.value;
       return isList(at) && first ? first : at;
     },
   });
