@@ -18,7 +18,7 @@
 
 .journal { flex: 1; display: grid; grid-template: minmax(0, 1fr) / 236px minmax(0, 1fr); gap: 0 12px; min-height: 0; }
 
-.has-rail { grid-template-columns: 220px minmax(0, 1fr) clamp(220px, 26%, 300px); }
+.has-rail { --rail: clamp(220px, 26%, 300px); grid-template-columns: 220px minmax(0, 1fr) var(--rail); }
 
 nav, .main { min-width: 0; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--color-accent-a30) transparent; }
 
@@ -38,6 +38,7 @@ nav .journal-link { align-self: flex-start; padding-left: 6px; }
 
 /* A map takes the list's room too. Way back and "Edit" stand in the line of its title. */
 .journal.has-map { --map-bar-start: 52px; grid-template-columns: minmax(0, 1fr); }
+.journal.has-map.has-rail { grid-template-columns: minmax(0, 1fr) var(--rail); }
 .has-map nav { display: none; }
 .is-map { container-type: size; background: var(--color-bg-darker); }
 /* Below the line with the way back. */

@@ -2,9 +2,9 @@ import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 
 import { SaveProblem } from '../../../save-problem/save-problem';
-import { LoadablePictures } from '../../journal-pictures';
 import { JournalSpot } from '../../journal-place';
 import { PageView } from '../../page-view/page-view';
+import { ShownPicture } from '../../picture/shown-picture';
 import { GameTable } from '../game-table.service';
 import { LastLines } from '../last-lines/last-lines';
 import { PlayerFear } from '../player-fear/player-fear';
@@ -13,14 +13,14 @@ import { TableContents } from '../table-contents';
 /** What everyone at the table looks at. It follows the GM: another page takes the place of this one. */
 @Component({
   selector: 'app-journal-table-view',
-  imports: [LastLines, NgTemplateOutlet, PageView, PlayerFear, SaveProblem],
+  imports: [LastLines, NgTemplateOutlet, PageView, PlayerFear, SaveProblem, ShownPicture],
   template: `
     <p class="sr-only" role="status">{{ shown() ? 'On the table: ' + shown()!.title : 'Nothing is on the table.' }}</p>
     @for (page of pages(); track page.id) {
       @if (page.ownPicture; as picture) {
-        <img class="picture" [class.is-whole]="page.kind === 'PICTURE'" [src]="pictures.url(picture)" [width]="picture.width" [height]="picture.height" [alt]="page.title" (error)="pictures.drop(picture)" />
+        <app-journal-picture class="picture" [class.is-whole]="page.kind === 'PICTURE'" [campaignId]="campaignId()" [picture]="picture" [label]="page.title" />
       }
-      <app-journal-page-view [campaignId]="campaignId()" [page]="page.toRead" [pages]="known()" [canOpenSheets]="canOpenSheets()" (go)="go.emit($event)">
+      <app-journal-page-view [campaignId]="campaignId()" [page]="page.toRead" [pages]="known()" [canOpenSheets]="canOpenSheets()" [canPoint]="canPoint()" (go)="go.emit($event)">
         <!-- Inside, because a map leaves room for what belongs to its page, and takes every drag. -->
         <ng-container [ngTemplateOutlet]="tonight" />
       </app-journal-page-view>
@@ -48,13 +48,18 @@ import { TableContents } from '../table-contents';
     </ng-template>
   `,
   styles: `
-    .picture { display: block; width: 100%; height: auto; max-height: 54dvh; margin-bottom: 18px; object-fit: cover; object-position: 50% 20%; border: 1px solid var(--color-accent-a30); border-radius: 4px; }
-    .picture.is-whole { max-height: 72dvh; object-fit: contain; background: var(--color-bg-darker); }
+    .picture { margin-bottom: 18px; }
+    .picture:not(.is-whole) { --max-height: 54dvh; --picture-fit: cover; --picture-position: 50% 20%; width: 100%; }
+    .is-whole { --max-height: 72dvh; }
     .nothing { padding-block: 8px; color: var(--color-parchment-a70); }
     app-journal-last-lines, app-journal-player-fear { grid-column: 1 / -1; margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--journal-line); }
-    app-save-problem { --control-min-h: 44px; margin-top: 16px; }
+    /* A map has no space around it. */
+    .is-map :is(app-journal-last-lines, app-journal-player-fear) { margin: 0; padding: 10px 16px; }
+    /* In sight also below a map, which fills all there is. */
+    app-save-problem { --control-min-h: 44px; position: sticky; z-index: 1; bottom: 12px; margin-top: 16px; }
+    .is-map ~ app-save-problem { margin: 12px; }
     @container journal (max-width: 639px) {
-      .picture { width: calc(100% + 2 * var(--journal-pad)); max-width: none; margin: -16px calc(-1 * var(--journal-pad)) 16px; border-width: 0 0 1px; border-radius: 0; }
+      .picture:not(.is-whole) { width: calc(100% + 2 * var(--journal-pad)); max-width: none; margin: -16px calc(-1 * var(--journal-pad)) 16px; border-width: 0 0 1px; border-radius: 0; }
     }
   `,
   styleUrl: '../../journal-shared.css',
@@ -66,18 +71,19 @@ export class TableView {
   /** The pages this reader has, for the links. */
   readonly known = input.required<readonly { id: string }[]>();
   readonly canOpenSheets = input(true);
+  /** On a map. */
+  readonly canPoint = input(true);
   /** Off where the last lines and the Fear stand beside it. */
   readonly hasTonight = input(true);
   readonly go = output<JournalSpot>();
 
   protected readonly shown = inject(GameTable).shown;
-  protected readonly pictures = new LoadablePictures(this.campaignId);
   /** One at most. Another page is built anew. */
   protected readonly pages = computed(() => {
     const page = this.contents().page();
     if (!page) return [];
     // The page draws a map itself.
     if (page.kind === 'MAP') return [{ ...page, toRead: page, ownPicture: undefined }];
-    return [{ ...page, toRead: { ...page, picture: undefined }, ownPicture: this.pictures.of(page) }];
+    return [{ ...page, toRead: { ...page, picture: undefined }, ownPicture: page.picture }];
   });
 }

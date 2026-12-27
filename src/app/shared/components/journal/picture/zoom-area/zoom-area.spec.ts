@@ -169,9 +169,15 @@ describe('ZoomArea', () => {
       next();
       vi.advanceTimersByTime(1000);
       finger('pointerup', 1, x, 200, 400);
+      finger('pointerup', 2, 300, 200, 400);
       vi.advanceTimersByTime(1000);
-
       expect(tapped()).not.toHaveBeenCalled();
+
+      // Nor later, when the next finger comes.
+      finger('pointerdown', 1, 200, 200, 5000);
+      finger('pointerup', 1, 200, 200, 5060);
+      vi.advanceTimersByTime(1000);
+      expect(tapped().mock.calls.map(([{ time }]) => time)).toEqual([5000]);
     });
 
     it('is not the third of three quick ones', () => {

@@ -100,7 +100,7 @@
               }
             }
             @case ('table') {
-              <app-journal-table-view class="text" [campaignId]="campaignId()" [contents]="tableContents" [known]="index.pages" [canOpenSheets]="canOpenSheets()" [hasTonight]="!hasTableRail()" (go)="place.go($event)" />
+              <app-journal-table-view class="text" [class.text--map]="isMap()" [canPoint]="!isAsPlayer()" [campaignId]="campaignId()" [contents]="tableContents" [known]="index.pages" [canOpenSheets]="canOpenSheets()" [hasTonight]="!hasTableRail()" (go)="place.go($event)" />
             }
             @default {
               @if (isGm() && isEmpty()) {

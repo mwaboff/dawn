@@ -160,6 +160,57 @@ describe('JournalView', () => {
       expect(view().querySelector('app-journal-page-view app-journal-player-fear')).not.toBeNull();
     });
 
+    describe('as a map', () => {
+      const pins = [{ id: 'p1', x: .5, y: .5, label: 'The inn', sign: 'INN' as const, forYou: false, link: { id: 'inn', kind: 'PLACE' as const, title: 'The inn' } }];
+      const map = (): JournalTable => ({ ...contents, page: journalPage('map', { kind: 'MAP', picture: upright, pins }) });
+
+      it('has the whole width, beside the last lines where there is room for them', async () => {
+        await render(LAPTOP, atTable);
+        await says(onTable('map'), map());
+        expect([...one('.journal')!.classList]).toEqual(expect.arrayContaining(['has-map', 'has-rail']));
+        expect(main().classList).toContain('is-map');
+
+        await says(onTable('silas', '2'), shows('silas'));
+        expect(one('.journal')!.classList).not.toContain('has-map');
+        expect(main().classList).not.toContain('is-map');
+      });
+
+      it('leads to the page of a pin and back to the table', async () => {
+        await render(PHONE, atTable);
+        await says(onTable('map'), map());
+        one('[data-pin="p1"]')!.click();
+        await fixture.whenStable();
+        document.querySelector<HTMLElement>('.popover .btn--primary')!.click();
+        await fixture.whenStable();
+        expect(main().textContent).toContain('Text of inn');
+
+        await press('Back to');
+        expect(one('app-journal-table-view app-journal-map-view')).not.toBeNull();
+      });
+
+      it.each([
+        ['a player', { role: 'player' }, 'Point at the map'],
+        ['a GM who sees it as one', { role: 'player', as: 3 }, 'Move the map'],
+      ] as [string, JournalSource, string][])('is for %s to: %#', async (_, source, words) => {
+        await render(PHONE, host => {
+          host.source.set(source);
+          atTable(host);
+        });
+        await says(onTable('map'), map());
+
+        expect(one('app-journal-map-aim button')!.getAttribute('aria-label')).toBe(words);
+      });
+    });
+
+    it('opens the picture of a page on the whole screen', async () => {
+      await render(PHONE, atTable);
+      await says(onTable('silas'), { ...contents, page: journalPage('silas', { picture: upright }) });
+      one('app-journal-table-view .picture button')!.click();
+      await fixture.whenStable();
+
+      expect(document.querySelector('app-journal-picture-viewer')).not.toBeNull();
+    });
+
     it('is a column where there is room, with the last lines and the Fear', async () => {
       await render(LAPTOP);
       await says(onTable('silas'), { ...shows('silas'), lines: [{ id: 'l1', text: 'The bell rang', live: false }] as JournalTable['lines'] });

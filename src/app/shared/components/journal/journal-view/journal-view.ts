@@ -192,8 +192,8 @@ export class JournalView {
     return loaded?.id === open.pageId ? loaded : findPage(index, open.pageId);
   });
 
-  /** It takes all the room there is, also that of the list. */
-  readonly isMap = computed(() => this.page()?.kind === 'MAP');
+  /** A map is open, or on the table that is. It takes all the room there is, also that of the list. */
+  readonly isMap = computed(() => (this.isTableOpen() ? this.tableContents.page() : this.page())?.kind === 'MAP');
 
   /** The open page with all that only a GM is sent, as soon as it is loaded. */
   readonly gmPage = computed(() => {
