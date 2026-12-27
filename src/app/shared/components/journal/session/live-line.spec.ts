@@ -14,6 +14,7 @@ describe('A line that is written live', () => {
   let kept: WaitingLine | null;
   const onStarted = vi.fn();
   const onGone = vi.fn();
+  const onReadersChanged = vi.fn();
   const stored = () => server.lines()[0];
   const textsSent = () => [...server.addLine.mock.calls.map(([, { text }]) => text), ...server.editLine.mock.calls.map(([, , { text }]) => text)];
 
@@ -24,7 +25,7 @@ describe('A line that is written live', () => {
     server.pages.set('s6', gmJournalPage('s6', { kind: 'SESSION', session: { number: 6, running: true } }));
     kept = null;
     line = new LiveLine('k1', 's6', {
-      campaignId: 7, journal: server as unknown as JournalService, saves: new SaveQueue(() => EMPTY), keep: now => (kept = now), onStarted, onGone,
+      campaignId: 7, journal: server as unknown as JournalService, saves: new SaveQueue(() => EMPTY), keep: now => (kept = now), onStarted, onGone, onReadersChanged,
     });
   });
 
@@ -133,17 +134,33 @@ describe('A line that is written live', () => {
     expect(line.finish()).toMatchObject({ lineId: stored().id, isDeleted: true });
   });
 
-  it('stops for good when it was hidden somewhere else', () => {
+  it('sends nothing more when it was hidden somewhere else, whatever is typed on while that is found out', () => {
     line.type('T');
     server.setLine(stored().id, { audience: { kind: 'GM' }, live: false });
     line.type('The river');
+    server.next.push('slow');
     vi.advanceTimersByTime(400);
+    line.type('The river runs');
+    vi.advanceTimersByTime(1000);
     expect(line.hasEnded()).toBe(true);
+    expect(onReadersChanged).toHaveBeenCalledOnce();
 
     line.type('The river runs backwards');
-    vi.advanceTimersByTime(5000);
+    vi.advanceTimersByTime(20_000);
     expect(server.editLine).toHaveBeenCalledTimes(1);
-    expect(line.finish()).toMatchObject({ text: 'The river runs backwards', audience: { kind: 'GM' } });
+    expect(stored().text).toBe('T');
+    expect(line.finish()).toMatchObject({ text: 'The river runs backwards' });
+  });
+
+  it('stops as well when another device has ended it, though everyone still has the line', () => {
+    line.type('T');
+    server.setLine(stored().id, { live: false });
+    line.type('The river');
+    vi.advanceTimersByTime(400);
+    expect(line.hasEnded()).toBe(true);
+    line.type('The river runs');
+    vi.advanceTimersByTime(20_000);
+    expect(server.editLine).toHaveBeenCalledTimes(1);
   });
 
   it('says that it was deleted somewhere else', () => {

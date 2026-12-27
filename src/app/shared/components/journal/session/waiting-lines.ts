@@ -4,8 +4,9 @@ import { EMPTY, Observable, catchError, concat, concatMap, concatWith, defer, ig
 import { GmJournalLine, JournalAudienceChange } from '../../../models/journal-api.model';
 import { JournalService } from '../../../services/journal.service';
 import { ANSWER_TIMEOUT_MS, SaveQueue } from '../../../utils/save-queue';
-import { GM_ONLY } from '../audience/audience-changes';
+import { GM_ONLY, isSameAudience } from '../audience/audience-changes';
 import { JournalLive } from '../journal-live.service';
+import { isReadersChanged } from '../readers-changed';
 import { LineDrafts, WaitingLine } from './line-drafts.service';
 import { isGone, isRefused, refusalOf } from './line-errors';
 import { isSameText, writeLine } from './live-line';
@@ -72,11 +73,15 @@ export class WaitingLines {
     return this.failed().has(line.key) || !this.maySend(line);
   }
 
-  /** The GM wants all of them saved, also those that would have waited for that. */
-  retry(): void {
+  /**
+   * The GM wants all of them saved, also those that would have waited for that.
+   *
+   * @param asShown gives a line the readers that the screen shows for it now
+   */
+  retry(asShown: (line: WaitingLine) => WaitingLine): void {
     this.failed.set(new Set());
     this.all().forEach(line => this.drafts.put(this.campaignId(), {
-      ...line, at: Date.now(), pageId: line.lineId ? line.pageId : this.runningId() ?? line.pageId, isLive: undefined, problem: undefined,
+      ...asShown(line), at: Date.now(), pageId: line.lineId ? line.pageId : this.runningId() ?? line.pageId, isLive: undefined, problem: undefined,
     }));
     this.send();
   }
@@ -112,7 +117,7 @@ export class WaitingLines {
       catchError((error: unknown) => {
         if (!isRefused(error)) return throwError(() => error);
         this.unmark(line.key);
-        this.onRefused(line.key, error);
+        this.onRefused(line, error);
         return of(null);
       }),
       concatWith(defer(() => this.sendNext())),
@@ -128,7 +133,7 @@ export class WaitingLines {
     return this.journal.addLine(this.campaignId(), { text: line.text, audience: { kind: to }, live: false, key: line.key }).pipe(
       switchMap(({ line: stored, change }) => {
         this.learn({ ...line, sentTo }, stored);
-        return this.change({ ...line, sentTo, step: Math.max(line.step, stored.step + 1) }, stored.id, stored).pipe(map(settled => ({ ...settled, changes: [change, ...settled.changes] })));
+        return this.change({ ...line, sentTo, lineId: stored.id, step: Math.max(line.step, stored.step + 1) }, stored.id, stored).pipe(map(settled => ({ ...settled, changes: [change, ...settled.changes] })));
       }),
     );
   }
@@ -142,15 +147,17 @@ export class WaitingLines {
         of({ line: null, changes: [] }),
       );
     }
-    // What the screen shows as hidden is hidden before it gets another text, whatever has happened to it since.
-    const isToHide = audience.kind === 'GM' && stored?.audience.kind !== 'GM';
+    // One that went out for everyone, and was hidden before there was an answer.
+    const isToHide = audience.kind === 'GM' && line.sentTo === 'ALL' && stored?.audience.kind !== 'GM';
     // Only if the GM has changed their mind about it here. Otherwise it was hidden somewhere else.
     const isToShare = audience.kind === 'ALL' && line.sentTo === 'GM' && stored?.audience.kind !== 'ALL';
     const isWritten = stored !== null && isSameText(stored.text, text) && !stored.live;
 
     const give = (openPage: boolean) => this.journal.setAudience(campaignId, { type: 'PART', id, audience, openPage });
     const hidden$: Observable<JournalAudienceChange[]> = isToHide ? give(false).pipe(map(change => [change])) : of([]);
-    const written$ = isWritten ? of(stored) : defer(() => writeLine(this.journal, campaignId, id, { text, live: false, step }));
+    const written$ = isWritten ? of(stored) : this.readersOf(line, isToHide ? null : stored).pipe(
+      switchMap(readers => writeLine(this.journal, campaignId, id, { text, live: false, step, readers })),
+    );
     const shared$: Observable<JournalAudienceChange[]> = isToShare ? give(true).pipe(map(change => [change])) : of([]);
     return hidden$.pipe(
       concatMap(hiding => written$.pipe(map(written => ({ line: written, changes: hiding })))),
@@ -159,15 +166,33 @@ export class WaitingLines {
     );
   }
 
-  private learn({ key, sentTo }: WaitingLine, { id, step, audience }: GmJournalLine): void {
-    this.drafts.learn(this.campaignId(), key, { lineId: id, step: step + 1, sentTo: audience.kind === 'ALL' ? 'ALL' : sentTo });
+  /**
+   * Who the screen showed as its readers. Right after a change of them here that isn't known: then it is asked for, and
+   * has to be the same as was shown.
+   *
+   * @param stored the line as the server has just sent it
+   */
+  private readersOf({ lineId, pageId, audience, readers }: WaitingLine, stored: GmJournalLine | null): Observable<string> {
+    const known = stored?.readers ?? readers;
+    if (known !== undefined) return of(known);
+    return this.journal.getGmPage(this.campaignId(), pageId).pipe(map(({ lines }) => {
+      const line = lines.find(({ id }) => id === lineId);
+      // The server refuses what stands for nobody.
+      return line?.readers !== undefined && isSameAudience(line.audience, audience) ? line.readers : 'other';
+    }));
   }
 
-  private onRefused(key: string, error: unknown): void {
+  private learn({ key, sentTo }: WaitingLine, { id, step, readers, audience }: GmJournalLine): void {
+    this.drafts.learn(this.campaignId(), key, { lineId: id, readers, step: step + 1, sentTo: audience.kind === 'ALL' ? 'ALL' : sentTo });
+  }
+
+  private onRefused({ key, at }: WaitingLine, error: unknown): void {
     const line = this.drafts.find(this.campaignId(), key);
-    if (!line) return;
+    // Changed again meanwhile, so the GM hasn't heard of this yet. They have to, before that is sent.
+    if (!line || (line.at !== at && !isReadersChanged(error))) return;
     if (!line.lineId || !isGone(error)) {
       this.drafts.put(this.campaignId(), { ...line, problem: refusalOf(error) || 'the server doesn’t take it' });
+      this.live.checkSoon();
       return;
     }
     // It can only be written anew, and what was deleted doesn't go to everyone again.

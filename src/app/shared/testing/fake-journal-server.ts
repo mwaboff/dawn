@@ -3,6 +3,7 @@ import { NEVER, Observable, defer, of, switchMap, tap, throwError, timer } from 
 import { vi } from 'vitest';
 
 import { isFor, isSameAudience } from '../components/journal/audience/audience-changes';
+import { partReaders } from '../components/journal/audience/part-readers';
 import {
   AddJournalLineRequest, CreateJournalPageRequest, EditJournalLineRequest, GmJournalAddedLine, GmJournalFear, GmJournalIndex, GmJournalLine, GmJournalPage, GmJournalPart, GmJournalSavedPage, GmJournalSearchHit, GmJournalShown, JournalAudience,
   JournalAudienceChange, JournalAudienceState, JournalCharacterEntry, JournalIndex, JournalNpc, JournalPage, JournalPlayer, JournalSessionRequest,
@@ -182,21 +183,23 @@ export class FakeJournalServer {
   readonly addLine = vi.fn((_: number, { text, audience, live, key }: AddJournalLineRequest) => this.save((): Observable<GmJournalAddedLine> => {
     const known = this.keys.get(key);
     const written = [...this.pages.values()].find(({ lines }) => lines.some(({ id }) => id === known));
-    if (written) return of({ line: written.lines.find(({ id }) => id === known)!, change: this.changeFrom(written) });
+    if (written) return of({ line: this.lineBy(known!)!, change: this.changeFrom(written) });
     const page = this.runningPage();
     if (!page) return refuse(400);
     const line: GmJournalLine = { id: `line${++this.ids}`, text, audience, at: '2026-12-20T20:00:00', live, step: 0 };
     this.keys.set(key, line.id);
     const lines = page.lines.map(other => (live ? { ...other, live: false } : other));
     this.pages.set(page.id, { ...page, audience: audience.kind === 'ALL' ? audience : page.audience, lines: [...lines, line] });
-    return of({ line, change: this.changeFrom(page) });
+    return of({ line: this.lineBy(line.id)!, change: this.changeFrom(page) });
   }));
 
-  readonly editLine = vi.fn((_: number, id: string, { text, live, step }: EditJournalLineRequest) => this.save((): Observable<GmJournalLine> => {
+  readonly editLine = vi.fn((_: number, id: string, { text, live, step, readers }: EditJournalLineRequest) => this.save((): Observable<GmJournalLine> => {
     const line = this.lineBy(id);
     if (!line) return refuse(404);
     if (step <= line.step) return of(line);
-    return of(this.setLine(id, { text, step, live: line.live && live }));
+    if (text !== line.text && readers !== line.readers) return refuse(409, 'Readers Changed');
+    this.setLine(id, { text, step, live: line.live && live });
+    return of(this.lineBy(id)!);
   }));
 
   readonly deleteLine = vi.fn((_: number, id: string) => this.save(() => {
@@ -207,7 +210,7 @@ export class FakeJournalServer {
 
   /** All the lines there are, in order. */
   lines(): GmJournalLine[] {
-    return [...this.pages.values()].flatMap(({ lines }) => lines);
+    return [...this.pages.values()].flatMap(page => withReaders(page).lines);
   }
 
   /** Somebody else changes a line, or deletes it. */
@@ -250,7 +253,7 @@ export class FakeJournalServer {
 
   private read(id: string): Observable<GmJournalPage> {
     const page = this.pages.get(id);
-    return page ? of(page) : refuse(404);
+    return page ? of(withReaders(page)) : refuse(404);
   }
 
   /** Only what everyone has lies on the table. */
@@ -301,6 +304,11 @@ function some(userIds: number[]): JournalAudience {
   return userIds.length > 0 ? { kind: 'SOME', userIds } : { kind: 'GM' };
 }
 
-function refuse(status: number): Observable<never> {
-  return throwError(() => new HttpErrorResponse({ status }));
+/** Each line says who really reads it. */
+function withReaders(page: GmJournalPage): GmJournalPage {
+  return { ...page, lines: page.lines.map(line => ({ ...line, readers: JSON.stringify(partReaders(page.audience, line.audience)) })) };
+}
+
+function refuse(status: number, error?: string): Observable<never> {
+  return throwError(() => new HttpErrorResponse({ status, error: error && { error } }));
 }

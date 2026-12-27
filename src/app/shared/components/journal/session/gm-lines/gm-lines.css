@@ -9,8 +9,9 @@ app-journal-line-text { flex: 1; padding-block: 8px; }
 .can-tap:hover { background: color-mix(in srgb, var(--color-accent) 6%, transparent); }
 
 app-journal-audience-control { max-width: 50%; margin-right: -9px; }
-.saving, .not-saved { flex: none; min-height: 44px; }
-.not-saved { font-size: .9375rem; color: var(--color-error-text-on-dark); cursor: pointer; }
+.saving { flex: none; min-height: 44px; }
+.stuck { display: grid; flex: none; justify-items: end; }
+.stuck button { min-height: 44px; font-size: .9375rem; color: var(--color-error-text-on-dark); cursor: pointer; }
 app-journal-line-editor { flex: 1; }
 
 /* Seen once it has the focus. */

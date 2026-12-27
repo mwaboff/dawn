@@ -11,6 +11,7 @@ import { runningSession } from '../journal-contents';
 import { JournalSharing } from '../journal-sharing';
 import { JournalStore } from '../journal-store.service';
 import { LineDrafts, WaitingLine } from './line-drafts.service';
+import { READERS_CHANGED } from './line-errors';
 import { LiveLine } from './live-line';
 import { SettledLine, WaitingLines, asNew } from './waiting-lines';
 
@@ -58,7 +59,7 @@ export class SessionWriting implements ChangeKeeper {
   readonly isLive = computed(() => this.liveLine() !== null);
   readonly liveState = computed<LiveState>(() => {
     const line = this.liveLine();
-    if (line?.hasEnded()) return line.answer()?.audience.kind === 'ALL' && this.session()?.audience.kind === 'ALL' ? 'ended' : 'hidden';
+    if (line?.hasEnded()) return this.shownLine(line.id())?.audience.kind === 'ALL' && this.session()?.audience.kind === 'ALL' ? 'ended' : 'hidden';
     return line?.problem() === null ? 'live' : 'notSent';
   });
   readonly liveProblem = computed(() => this.liveLine()?.problem() ?? '');
@@ -126,18 +127,24 @@ export class SessionWriting implements ChangeKeeper {
     this.liveLine.set(new LiveLine(key, session.id, {
       campaignId, journal: this.journal, saves: this.sharing.saves,
       keep: line => (line ? this.drafts.put(campaignId, line) : this.drafts.remove(campaignId, key)),
+      onReadersChanged: () => this.store.reload(),
       onStarted: line => this.onLiveStarted(line),
       onGone: line => this.onLiveGone(line),
     }));
   }
 
-  /** What was typed stays as an ordinary line. Without any text there is none. */
-  endLive(): void {
+  /**
+   * What was typed stays as an ordinary line. Without any text there is none.
+   *
+   * @param isDone the GM has tapped "Done". If the line has ended before that, they were told, and only then does the rest go out
+   */
+  endLive(isDone = false): void {
     const line = this.liveLine();
     if (!line) return;
+    const problem = isDone || !line.hasEnded() ? undefined : this.liveState() === 'hidden' ? READERS_CHANGED : 'it is no longer live';
     this.liveLine.set(null);
     const rest = line.finish();
-    if (rest) this.lines.add(rest);
+    if (rest) this.lines.add({ ...(line.hasEnded() ? this.asShown(rest) : rest), problem });
     else this.drafts.remove(this.campaignId(), line.key);
   }
 
@@ -163,7 +170,7 @@ export class SessionWriting implements ChangeKeeper {
   }
 
   retry(): void {
-    this.lines.retry();
+    this.lines.retry(line => this.asShown(line));
   }
 
   /** What waits goes out before whatever is saved next. */
@@ -195,8 +202,8 @@ export class SessionWriting implements ChangeKeeper {
   saveEdited({ stored, waiting }: GmLine, to?: 'GM' | 'ALL'): void {
     const edited = this.edited();
     if (!edited?.text.trim()) return;
-    const isSame = edited.text === edited.before && !to;
-    const line = waiting ?? toWaiting(stored!, edited.pageId);
+    const isSame = edited.text === edited.before && !to && !waiting;
+    const line = waiting ? this.asShown(waiting) : toWaiting(stored!, edited.pageId);
     const audience: JournalAudience = to ? { kind: to } : line.audience;
     if (!isSame) this.lines.add({ ...line, at: Date.now(), text: edited.text, audience, step: line.step + 1, problem: undefined, isDeleted: undefined });
     this.stopEditing();
@@ -281,6 +288,17 @@ export class SessionWriting implements ChangeKeeper {
     else if (changes.length > 0) this.store.showAudiences(changes.flatMap(({ now }) => now));
   }
 
+  /** The readers that the GM sees now, for a line that they save again. One that isn't loaded keeps those of before. */
+  private asShown(line: WaitingLine): WaitingLine {
+    // One that everyone was to get and that has no answer yet is as the GM wants it, not as the page has it.
+    const shown = line.sentTo && line.problem !== READERS_CHANGED ? undefined : this.shownLine(line.lineId);
+    return shown ? { ...line, audience: shown.audience, readers: shown.readers, sentTo: undefined, step: Math.max(line.step, shown.step + 1) } : line;
+  }
+
+  private shownLine(id: string | undefined): GmJournalLine | undefined {
+    return this.page()?.lines.find(line => line.id === id);
+  }
+
   /** What was typed into a line that was deleted somewhere else meanwhile. */
   private keepEdited(page: GmJournalPage): void {
     const edited = this.edited()!;
@@ -303,6 +321,6 @@ export class SessionWriting implements ChangeKeeper {
   }
 }
 
-function toWaiting({ id, text, audience, step }: GmJournalLine, pageId: string): WaitingLine {
-  return { key: id, lineId: id, pageId, at: Date.now(), text, audience, step };
+function toWaiting({ id, text, audience, readers, step }: GmJournalLine, pageId: string): WaitingLine {
+  return { key: id, lineId: id, pageId, at: Date.now(), text, audience, readers, step: step + 1 };
 }

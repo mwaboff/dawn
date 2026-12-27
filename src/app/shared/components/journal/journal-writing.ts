@@ -180,7 +180,11 @@ export class JournalWriting implements ChangeKeeper {
 
   private endSession(written: WrittenPage, answered: () => void): void {
     written.endSession(() => {
-      if (!written.problem()) this.store.showEnded(written.pageId()!);
+      if (!written.problem()) {
+        this.store.showEnded(written.pageId()!);
+        // The lines that the GM looked at are folded away, and the recap begins at the top.
+        if (this.page() === written) this.place.markScroll(0);
+      }
       answered();
     });
   }

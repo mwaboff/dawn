@@ -19,6 +19,8 @@
 .journal { flex: 1; display: grid; grid-template: minmax(0, 1fr) auto / 236px minmax(0, 1fr); gap: 0 12px; min-height: 0; }
 /* The field for a line stands below the page, not below what is beside it. */
 nav, app-journal-table-rail { grid-row: 1 / -1; }
+nav { grid-column: 1; }
+app-journal-table-rail { grid-column: 3; }
 app-journal-line-field { grid-row: 2; grid-column: -2; }
 
 .has-rail { grid-template-columns: 220px minmax(0, 1fr) clamp(220px, 26%, 300px); }

@@ -32,7 +32,7 @@ export class StartView {
     return 'lastTime' in index ? index.lastTime : undefined;
   });
   /** Tonight's and last time's sessions have their own places, and their dots are there. */
-  readonly news = computed(() => this.allNews().filter(({ pageId }) => pageId !== this.lastTime()?.id && pageId !== this.tonight()?.id));
+  readonly news = computed(() => this.allNews().filter(({ pageId }) => pageId !== this.lastTime()?.id && pageId !== runningSession(this.index())?.id));
   readonly isLastTimeNew = computed(() => this.isNews(this.lastTime()?.id));
 
   private readonly allNews = computed(() => newsOf(this.index()));

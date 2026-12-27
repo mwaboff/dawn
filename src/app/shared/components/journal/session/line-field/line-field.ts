@@ -5,11 +5,13 @@ import { SaveProblem } from '../../../save-problem/save-problem';
 import { EVERYONE, GM_ONLY } from '../../audience/audience-changes';
 import { AudienceMark } from '../../audience/audience-mark';
 import { DeliberateTaps } from '../../audience/deliberate-taps';
+import { readFirst } from '../../audience/read-first';
 import { JournalSharing } from '../../journal-sharing';
 import { SharingMessageLine } from '../../sharing-message/sharing-message';
 import { JournalSession } from '../journal-session';
 import { LineBox } from '../line-box/line-box';
 import { isPerhapsShared } from '../line-drafts.service';
+import { READERS_CHANGED } from '../line-errors';
 
 /**
  * Where the GM writes the next line of the running session. "Write live for everyone" is there only while the field is
@@ -43,7 +45,7 @@ export class LineField {
     switch (writing.liveState()) {
       case 'live': return 'Live: everyone sees what you type';
       case 'notSent': return `Not sent${writing.liveProblem() ? `: ${writing.liveProblem()}` : ''}. Your text is still here.`;
-      case 'hidden': return 'No longer live: the line is hidden. Your text is saved.';
+      case 'hidden': return 'No longer live: the line is hidden. Your text is still here.';
       case 'ended': return 'No longer live. Everyone gets the rest with “Done”.';
     }
   });
@@ -54,6 +56,12 @@ export class LineField {
     const [line] = stuck;
     if (isPerhapsShared(line)) return 'No answer for a line. Everyone may have it already. It is kept on this device.';
     return `Couldn’t save a line${line.problem ? `: ${line.problem}` : ''}. It is kept on this device.`;
+  });
+  /** Who gets the text is not what the GM thought, and they have to know that before it goes out. */
+  private readonly isUnread = readFirst(() => {
+    const [writing, isEnded] = [this.writing(), ['hidden', 'ended'].includes(this.writing().liveState())];
+    if (writing.isLive() && isEnded) return this.liveText();
+    return writing.stuck().some(({ problem }) => problem === READERS_CHANGED) ? this.problem() : null;
   });
   /** What the buttons do has changed right before a tap that was meant for the others. */
   private readonly hasJustChanged = this.taps.watch(() => [this.writing().isLive(), this.isEmpty()].join());
@@ -79,12 +87,20 @@ export class LineField {
     if (to === 'GM' ? !isSecondClick(event) : this.isMeant(event)) this.writing().add(to);
   }
 
+  protected endLive(): void {
+    if (!this.isUnread()) this.writing().endLive(true);
+  }
+
+  protected retry(): void {
+    if (!this.isUnread()) this.writing().retry();
+  }
+
   /** With a keyboard, Enter sends. On a phone it is a new line. */
   protected onKey(event: KeyboardEvent): void {
     if (event.key !== 'Enter' || event.isComposing || event.shiftKey || !this.session().isWide()) return;
     event.preventDefault();
     if (event.repeat) return;
-    if (this.writing().isLive()) this.writing().endLive();
+    if (this.writing().isLive()) this.endLive();
     else this.writing().add(event.ctrlKey || event.metaKey ? 'ALL' : 'GM');
   }
 

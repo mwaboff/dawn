@@ -43,7 +43,7 @@ export class JournalList {
   readonly tonight = computed(() => {
     const index = this.index();
     const page = index && this.hasTonight() ? runningSession(index) : undefined;
-    return page && { id: page.id, ...rowOfRunning(page.session!) };
+    return page && { id: page.id, isNew: page.isNew, ...rowOfRunning(page.session!) };
   });
   readonly sections = computed(() => {
     const index = this.index();

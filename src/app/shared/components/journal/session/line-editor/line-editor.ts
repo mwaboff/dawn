@@ -6,6 +6,7 @@ import { AudienceLabel } from '../../audience/audience-label/audience-label';
 import { AudienceMark } from '../../audience/audience-mark';
 import { DeliberateTaps } from '../../audience/deliberate-taps';
 import { PartSign } from '../../audience/part-readers';
+import { readFirst } from '../../audience/read-first';
 import { LineBox } from '../line-box/line-box';
 import { GmLine, SessionWriting } from '../session-writing';
 
@@ -15,10 +16,13 @@ import { GmLine, SessionWriting } from '../session-writing';
   imports: [AudienceLabel, AudienceMark, LineBox],
   template: `
     <app-journal-line-box label="Change this line" [value]="writing().edited()?.text ?? ''" (typed)="writing().typeEdited($event)" (keydown)="onKey($event)" />
+    @if (line().waiting?.problem; as problem) {
+      <p class="problem">Not saved: {{ problem }}.</p>
+    }
     @if (isAsking()) {
       <div class="buttons" role="group" aria-label="Delete this line?">
         <button type="button" class="journal-link" (click)="isAsking.set(false)">Keep it</button>
-        <p>Delete this line?</p>
+        <p class="question">Delete this line?</p>
         <button type="button" class="btn btn--danger" (click)="remove($event)">Delete</button>
       </div>
     } @else {
@@ -29,10 +33,10 @@ import { GmLine, SessionWriting } from '../session-writing';
         }
         <button type="button" class="journal-link cancel" (click)="writing().stopEditing()">Cancel</button>
         @if (sign()) {
-          <button type="button" class="btn btn--primary" [disabled]="isBlank()" (click)="writing().saveEdited(line())">Save</button>
+          <button type="button" class="btn btn--primary" [disabled]="isBlank()" (click)="save()">Save</button>
         } @else {
           <span class="who">
-            <button type="button" class="btn btn--secondary" [disabled]="isBlank()" (click)="writing().saveEdited(line(), 'GM')">
+            <button type="button" class="btn btn--secondary" [disabled]="isBlank()" (click)="save('GM')">
               <app-journal-audience-mark aria-hidden="true" [audience]="gmOnly" />GM only
             </button>
             <button type="button" class="btn btn--secondary" [disabled]="isBlank()" (click)="share($event)">
@@ -52,7 +56,8 @@ import { GmLine, SessionWriting } from '../session-writing';
     .cancel { margin-left: auto; justify-content: center; }
     .who { display: flex; flex: 1 0 100%; gap: 10px; }
     .who .btn { flex: 1; }
-    p { flex: 1; text-align: right; }
+    .question { flex: 1; text-align: right; }
+    .problem { margin-top: 8px; color: var(--color-error-text-on-dark); }
   `,
   styleUrl: '../../journal-shared.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -73,6 +78,8 @@ export class LineEditor {
   protected readonly everyone = EVERYONE;
   protected readonly gmOnly = GM_ONLY;
 
+  private readonly isUnread = readFirst(() => this.line().waiting?.problem);
+
   constructor() {
     afterNextRender(() => {
       this.box().focus();
@@ -89,7 +96,11 @@ export class LineEditor {
   }
 
   protected share(event: MouseEvent): void {
-    if (!isSecondClick(event) && !this.taps.isHasty(event)) this.writing().saveEdited(this.line(), 'ALL');
+    if (!isSecondClick(event) && !this.taps.isHasty(event)) this.save('ALL');
+  }
+
+  protected save(to?: 'GM' | 'ALL'): void {
+    if (!this.isUnread()) this.writing().saveEdited(this.line(), to);
   }
 
   protected onKey(event: KeyboardEvent): void {
@@ -100,7 +111,7 @@ export class LineEditor {
     } else if (event.key === 'Enter' && !event.shiftKey && this.isWide()) {
       event.preventDefault();
       // Who a new line is for is chosen with its buttons.
-      if (!event.repeat && this.sign()) this.writing().saveEdited(this.line());
+      if (!event.repeat && this.sign()) this.save();
     }
   }
 }

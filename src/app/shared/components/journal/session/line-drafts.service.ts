@@ -16,6 +16,8 @@ export interface WaitingLine {
   readonly audience: JournalAudience;
   /** Once the server has it. */
   readonly lineId?: string;
+  /** Those of the line as the screen showed it when the GM asked for this. Missing if that wasn't known. */
+  readonly readers?: string;
   /** The number that its next change gets. */
   readonly step: number;
   /** Who a new one was for when it was first sent. */
@@ -79,7 +81,7 @@ export class LineDrafts {
   }
 
   /** What the server has said about a line, if it still waits. The GM may have changed it since. */
-  learn(campaignId: number, key: string, known: Pick<WaitingLine, 'lineId' | 'step' | 'sentTo'>): void {
+  learn(campaignId: number, key: string, known: Pick<WaitingLine, 'lineId' | 'readers' | 'step' | 'sentTo'>): void {
     const line = this.find(campaignId, key);
     if (line) this.put(campaignId, { ...line, ...known, step: Math.max(line.step, known.step) });
   }

@@ -1,6 +1,7 @@
 import { Component, computed, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { NEVER } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AuthService } from '../../../../core/services/auth.service';
@@ -300,19 +301,77 @@ describe('A session in the Journal of a GM', () => {
       expect(server.setAudience).not.toHaveBeenCalled();
     });
 
-    it('hides a line first that the screen shows as hidden, before a new text goes into it', async () => {
-      await render(PHONE);
-      await tap('Silas lies.');
-      server.setLine('b', { audience: { kind: 'ALL' } });
-      const audienceThen: string[] = [];
-      server.editLine.mockImplementationOnce((campaignId, id, request) => {
-        audienceThen.push(server.lines()[1].audience.kind);
-        return server.editLine(campaignId, id, request);
+    describe('that others can see by now', () => {
+      const secret = 'Silas is the traitor';
+      const shareElsewhere = () => server.setLine('b', { audience: { kind: 'ALL' } });
+
+      it('saves nothing, says why with the true sign, and saves only when the GM says so again', async () => {
+        await render(PHONE);
+        await tap('Silas lies.');
+        shareElsewhere();
+        await type(secret, editor());
+        await press('Save');
+        await hear();
+        await hear();
+        expect(texts()).toEqual(['Four notes', 'Silas lies.']);
+        expect(says('Couldn’t save a line: who can see it has changed. It is kept on this device.')).toBe(true);
+        expect(rows()[1]).toBe(secret);
+        expect(all('app-journal-gm-lines li')[1].textContent).toMatch(/Not saved\s*Everyone/);
+
+        await settle(1000);
+        await tap(secret);
+        expect(editor().value).toBe(secret);
+        expect(says('Not saved: who can see it has changed.')).toBe(true);
+        expect(host.querySelector('app-journal-line-editor app-journal-audience-label')!.textContent).toContain('Everyone');
+        await settle(1000);
+        await press('Save');
+        expect(server.lines()[1]).toMatchObject({ text: secret, audience: { kind: 'ALL' } });
       });
-      await type('Silas is the traitor', editor());
-      await press('Save');
-      expect(audienceThen).toEqual(['GM']);
-      expect(server.lines()[1]).toMatchObject({ text: 'Silas is the traitor', audience: { kind: 'GM' } });
+
+      it('takes the second tap of a double tap for none, on "Save" and on "Try again"', async () => {
+        await render(PHONE);
+        await tap('Silas lies.');
+        shareElsewhere();
+        await type(secret, editor());
+        clickTwice(button('Save')!, 'finger');
+        await settle();
+        clickOnce(button('Try again to save what you wrote')!);
+        await settle(500);
+        clickOnce(button('Not saved')!);
+        await settle();
+        clickOnce(button('Save')!);
+        await settle();
+        expect(texts()).toEqual(['Four notes', 'Silas lies.']);
+        expect(server.editLine).toHaveBeenCalledTimes(1);
+      });
+
+      it('sends nothing for an Enter that is held down', async () => {
+        await render(LAPTOP);
+        await tap('Silas lies.');
+        shareElsewhere();
+        await type(secret, editor());
+        const hold = async (repeat: boolean) => {
+          document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', repeat, bubbles: true, cancelable: true }));
+          await settle(30);
+        };
+        await hold(false);
+        for (let i = 0; i < 20; i++) await hold(true);
+        expect(texts()).toEqual(['Four notes', 'Silas lies.']);
+        expect(server.editLine).toHaveBeenCalledTimes(1);
+      });
+
+      it('does not count the change that the GM has just made here', async () => {
+        await render(PHONE);
+        await press('Who sees this line: Everyone');
+        await press('GM only');
+        // The page isn't loaded again yet.
+        server.getGmPage.mockImplementationOnce(() => NEVER);
+        await tap('Four notes');
+        await type('Five notes', editor());
+        await press('Save');
+        expect(server.lines()[0]).toMatchObject({ text: 'Five notes', audience: { kind: 'GM' } });
+        expect(says('who can see it has changed')).toBe(false);
+      });
     });
 
     it('is kept over a reload, and dropped with "Cancel"', async () => {
@@ -457,8 +516,26 @@ describe('A session in the Journal of a GM', () => {
       await settle(400);
       expect(says('No longer live: the line is hidden.')).toBe(true);
       await press('Done');
+      expect(texts()).toEqual(['S']);
+      await settle(1000);
+      await press('Done');
       expect(server.lines()[0]).toMatchObject({ text: 'Silas', audience: { kind: 'GM' }, live: false });
       expect(message()).toBe('');
+    });
+
+    it('keeps for the GM what was typed into a hidden line, if they leave without "Done"', async () => {
+      await render(PHONE);
+      await goLive('S');
+      server.setLine(server.lines()[0].id, { audience: { kind: 'GM' }, live: false });
+      await type('Silas');
+      await settle(400);
+      await press('Journal');
+      await hear();
+      expect(texts()).toEqual(['S']);
+
+      await press('Tonight');
+      expect(rows()).toEqual(['Silas']);
+      expect(says('who can see it has changed')).toBe(true);
     });
 
     it('gives the text back if the line was deleted somewhere else', async () => {

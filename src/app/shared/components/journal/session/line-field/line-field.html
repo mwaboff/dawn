@@ -1,6 +1,6 @@
 <app-journal-sharing-message isInField [sharing]="sharing()" />
 @if (problem(); as problem) {
-  <app-save-problem [message]="problem" retryLabel="Try again to save what you wrote" (retry)="writing().retry()" />
+  <app-save-problem [message]="problem" retryLabel="Try again to save what you wrote" (retry)="retry()" />
 }
 <p class="sr-only" role="status">{{ writing().isLive() ? liveText() : '' }}</p>
 
@@ -19,7 +19,7 @@
 
 @if (writing().isLive()) {
   <div class="buttons">
-    <button type="button" class="btn btn--primary" (mousedown)="keepFocus($event)" (click)="writing().endLive()">Done</button>
+    <button type="button" class="btn btn--primary" (mousedown)="keepFocus($event)" (click)="endLive()">Done</button>
   </div>
 } @else if (!isEmpty()) {
   <div class="buttons">

@@ -25,7 +25,12 @@
             <button type="button" class="change" [attr.aria-label]="'Change this line: ' + row.text" (click)="edit(row, $event)">Change</button>
           }
           @if (row.isStuck) {
-            <button type="button" class="not-saved" (click)="edit(row, $event)">{{ row.isPerhapsShared ? 'Not known' : 'Not saved' }}</button>
+            <div class="stuck">
+              <button type="button" (click)="edit(row, $event)">{{ row.isPerhapsShared ? 'Not known' : 'Not saved' }}</button>
+              @if (row.sign; as sign) {
+                <app-journal-audience-label [sign]="sign" />
+              }
+            </div>
           } @else if (row.waiting) {
             <app-journal-audience-label class="saving" [sign]="saving" />
           } @else if (canWrite()) {

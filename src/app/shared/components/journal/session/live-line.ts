@@ -1,11 +1,12 @@
 import { computed, signal } from '@angular/core';
 import { EMPTY, Observable, defer, of, switchMap, tap } from 'rxjs';
 
-import { GmJournalAddedLine, GmJournalLine, JournalAudienceChange } from '../../../models/journal-api.model';
+import { EditJournalLineRequest, GmJournalAddedLine, GmJournalLine, JournalAudienceChange } from '../../../models/journal-api.model';
 import { JournalService } from '../../../services/journal.service';
 import { SaveQueue } from '../../../utils/save-queue';
 import { EVERYONE } from '../audience/audience-changes';
 import { asStored } from '../page-editor/page-form';
+import { isReadersChanged } from '../readers-changed';
 import { WaitingLine } from './line-drafts.service';
 import { isGone, isRefused, refusalOf } from './line-errors';
 
@@ -21,6 +22,8 @@ export interface LiveLineTools {
   readonly saves: SaveQueue;
   /** Keeps on the device what the server doesn't have. Null once it has all of it. */
   readonly keep: (line: WaitingLine | null) => void;
+  /** Others can see it than the screen shows. */
+  readonly onReadersChanged: () => void;
   /** The server has it now, and everyone sees it. This can come after the end. */
   readonly onStarted: (line: LiveLine) => void;
   /** It was deleted somewhere else. */
@@ -84,7 +87,7 @@ export class LiveLine {
     const stored = this.stored();
     return {
       key: this.key, pageId: this.pageId, at: Date.now(), text: this.typed(), audience: stored?.audience ?? EVERYONE,
-      lineId: stored?.id, step: this.step + 1, sentTo: !stored && this.sent !== null ? 'ALL' : undefined,
+      lineId: stored?.id, readers: stored?.readers, step: this.step + 1, sentTo: !stored && this.sent !== null ? 'ALL' : undefined,
     };
   }
 
@@ -123,12 +126,12 @@ export class LiveLine {
   /** What there is to send when its turn comes. */
   private request(): Observable<unknown> {
     const { journal, campaignId } = this.tools;
-    const [text, id] = [this.typed(), this.id()];
+    const [text, stored] = [this.typed(), this.stored()];
     if (this.isOver) return EMPTY;
     this.unsentSince = null;
-    if (!id && !text.trim()) return EMPTY;
+    if (!stored && !text.trim()) return EMPTY;
     this.sent = text;
-    if (id) return writeLine(journal, campaignId, id, { text, live: true, step: ++this.step }).pipe(tap(line => {
+    if (stored) return writeLine(journal, campaignId, stored.id, { text, live: true, step: ++this.step, readers: stored.readers ?? '' }).pipe(tap(line => {
       this.onAnswer(line);
       this.ended.set(!line.live);
     }));
@@ -156,18 +159,25 @@ export class LiveLine {
       this.tools.onGone(this);
       return;
     }
+    // Nothing goes out any more before the GM has seen who gets it now.
+    if (isReadersChanged(error)) {
+      this.ended.set(true);
+      this.tools.onReadersChanged();
+      return;
+    }
     this.problem.set(isRefused(error) ? refusalOf(error) : '');
     // What was refused would be refused again, until something else is typed.
     if (!isRefused(error)) this.timer = setTimeout(() => this.send(), TRY_AGAIN_MS);
   }
 }
 
-/** Saves the whole text. If the line was changed somewhere else, its count has gone on, and the text goes out again after that. */
-export function writeLine(
-  journal: JournalService, campaignId: number, lineId: string, { text, live, step }: { text: string; live: boolean; step: number },
-): Observable<GmJournalLine> {
-  const send = (number: number) => journal.editLine(campaignId, lineId, { text, live, step: number });
-  return send(step).pipe(switchMap(line => (isSameText(line.text, text) ? of(line) : send(line.step + 1))));
+/**
+ * Every new text of a line goes through here. If the line was changed somewhere else, its count has gone on, and the text
+ * goes out again after that.
+ */
+export function writeLine(journal: JournalService, campaignId: number, lineId: string, request: EditJournalLineRequest): Observable<GmJournalLine> {
+  const send = (step: number) => journal.editLine(campaignId, lineId, { ...request, step });
+  return send(request.step).pipe(switchMap(line => (isSameText(line.text, request.text) ? of(line) : send(line.step + 1))));
 }
 
 export function isSameText(one: string, other: string): boolean {

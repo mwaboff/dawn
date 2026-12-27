@@ -4,6 +4,7 @@
       <app-journal-row
         [label]="session.label"
         [note]="session.note"
+        [isNew]="session.isNew === true"
         [isCurrent]="openPageId() === session.id"
         (chosen)="go.emit({ kind: 'page', pageId: session.id })"
       />

@@ -80,8 +80,8 @@ describe('JournalService', () => {
     [
       'PUT',
       '/gm/lines/l1',
-      { text: 'Bells', live: false, step: 2 },
-      s => s.editLine(7, 'l1', { text: 'Bells', live: false, step: 2 }),
+      { text: 'Bells', live: false, step: 2, readers: 'r' },
+      s => s.editLine(7, 'l1', { text: 'Bells', live: false, step: 2, readers: 'r' }),
     ],
     ['DELETE', '/gm/lines/l1', null, s => s.deleteLine(7, 'l1')],
     ['PUT', '/gm/table', { pageId: 'k3', share: true }, s => s.showOnTable(7, { pageId: 'k3', share: true })],
