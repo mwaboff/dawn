@@ -551,9 +551,9 @@ describe('A session in the Journal of a GM', () => {
         await type('Nim is here');
         await press('GM only');
         await press('Not saved');
-        clickOnce(all('app-journal-line-editor button').find(element => nameOf(element) === 'Everyone')!);
         const load = server.getGmPage.getMockImplementation()!;
         server.getGmPage.mockImplementation(() => NEVER);
+        clickOnce(all('app-journal-line-editor button').find(element => nameOf(element) === 'Everyone')!);
         await settle();
         expect(server.lines().at(-1)).toMatchObject({ text: 'Nim is here', audience: { kind: 'ALL' } });
         await tap('Nim is here');
