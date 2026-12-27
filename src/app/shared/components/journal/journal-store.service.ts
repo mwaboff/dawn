@@ -5,7 +5,7 @@ import { Observable, Subscription, timeout } from 'rxjs';
 
 import { JournalService } from '../../services/journal.service';
 import { ANSWER_TIMEOUT_MS } from '../../utils/save-queue';
-import { AnyJournalIndex, AnyJournalPage, findPage, newsOf } from './journal-contents';
+import { AnyJournalIndex, AnyJournalPage, AnyJournalSearchHit, findPage, newsOf } from './journal-contents';
 import { JournalLive } from './journal-live.service';
 
 /** Whose Journal it is. A GM uses `as` to see exactly what that player is sent. */
@@ -96,6 +96,12 @@ export class JournalStore {
   reload(): void {
     this.isPageOld = true;
     this.loadLists();
+  }
+
+  search(words: string): Observable<AnyJournalSearchHit[]> {
+    return this.source.role === 'gm'
+      ? this.journal.searchAsGm(this.campaignId, words)
+      : this.journal.search(this.campaignId, words, this.source.as);
   }
 
   private loadLists(): void {
