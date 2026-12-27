@@ -59,6 +59,13 @@ describe('JournalLive', () => {
     expect(live.connection()).toBe('live');
   });
 
+  it('asks only once at a time', () => {
+    setHidden(true);
+    setHidden(false);
+
+    expect(checks).toHaveLength(1);
+  });
+
   it('keeps the last status while it fails', () => {
     answer('r1');
     vi.advanceTimersByTime(10_000);

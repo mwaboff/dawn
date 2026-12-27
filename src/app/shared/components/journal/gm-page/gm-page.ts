@@ -11,7 +11,7 @@ import { PageView, ReadablePage } from '../page-view/page-view';
   selector: 'app-journal-gm-page',
   imports: [PageView, RouterLink],
   templateUrl: './gm-page.html',
-  styleUrl: '../journal-link.css',
+  styleUrl: '../journal-shared.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class GmPage {

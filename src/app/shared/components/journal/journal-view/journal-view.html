@@ -14,7 +14,7 @@
 }
 
 <div class="journal">
-  @if (isWide() && !store.isClosed()) {
+  @if (isWide()) {
     <nav aria-label="Journal">
       @if (outside(); as outside) {
         <button type="button" class="journal-link" (click)="left.emit()"><span aria-hidden="true">‹&nbsp;</span>{{ outside }}</button>
@@ -63,7 +63,7 @@
         }
       }
     } @else if (!store.failed()) {
-      <p class="text loading" role="status">Loading</p>
+      <p class="text journal-loading" role="status">Loading</p>
     }
 
     @if (store.failed(); as failed) {

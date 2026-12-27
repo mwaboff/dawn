@@ -25,7 +25,7 @@
       />
       @if (isOpen) {
         <ul class="things">
-          @for (entry of section.entries; track entry.page?.id ?? entry.character) {
+          @for (entry of section.entries; track entry.page?.id ?? entry.character?.sheetId) {
             <li>
               <button type="button" class="thing" [attr.aria-current]="entry.page && entry.page.id === openPageId() ? 'page' : null" (click)="onEntry(entry)">
                 <span class="thing__title">{{ entry.title }}</span>

@@ -1,4 +1,4 @@
-import { Signal, WritableSignal, computed, signal } from '@angular/core';
+import { Signal, WritableSignal, computed, linkedSignal } from '@angular/core';
 
 import { AnyJournalIndex, JournalSectionId, entriesOf, findPage, sectionById } from './journal-contents';
 
@@ -38,7 +38,11 @@ export interface ViewForPlace {
 /** Moves through the Journal, and finds the way back: to the last place that is still there. */
 export class JournalPlace {
   readonly at = computed(() => this.way().at);
-  readonly notice = signal<JournalNotice | null>(null);
+  /** Stands until the user leaves the start, however they do it. */
+  readonly notice = linkedSignal<boolean, JournalNotice | null>({
+    source: () => this.at().kind === 'start',
+    computation: () => null,
+  });
 
   /** Where Back leads: a place on the trail, by its number, or beyond the start, or nowhere. */
   private readonly backTo = computed<number | 'start' | 'outside' | null>(() => {
@@ -59,7 +63,6 @@ export class JournalPlace {
 
   go(spot: JournalSpot): void {
     const { at, trail } = this.way();
-    this.notice.set(null);
     this.way.set({ at: spot, trail: isSamePlace(spot, at) ? trail : [...trail, leftAt(at, this.view.scrolled())] });
   }
 
@@ -71,11 +74,11 @@ export class JournalPlace {
       return;
     }
     const { trail } = this.way();
-    this.notice.set(null);
     this.way.set(to === 'start' ? JOURNAL_START : { at: trail[to], trail: trail.slice(0, to) });
   }
 
-  startOver(notice: JournalNotice): void {
+  /** For when the place the user is at is no longer there. */
+  startOver(notice: JournalNotice | null = null): void {
     this.way.set({ ...JOURNAL_START });
     this.notice.set(notice);
   }
@@ -113,7 +116,8 @@ export type JournalMove = { readonly kind: 'further' } | { readonly kind: 'back'
 
 /**
  * What happened between two ways, for a page that keeps the browser's history in step. `back` counts the
- * places, skipped ones included. Another part of the same page is `replaced`, and so is any other jump.
+ * places, skipped ones included. It is also `back` when the user is sent to the start they came from, as
+ * after "taken back". Another part of the same page is `replaced`, and so is any other jump.
  */
 export function compareWays(before: JournalWay, now: JournalWay): JournalMove {
   const was = [...before.trail, before.at];

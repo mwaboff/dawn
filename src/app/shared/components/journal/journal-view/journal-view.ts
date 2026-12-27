@@ -9,7 +9,7 @@ import { characterSheetPath } from '../../../utils/character-routes.utils';
 import { hostWidth } from '../../../utils/host-width.utils';
 import { SaveProblem } from '../../save-problem/save-problem';
 import { GmPage } from '../gm-page/gm-page';
-import { findPage, runningSession } from '../journal-contents';
+import { entriesOf, findPage, runningSession, sectionById } from '../journal-contents';
 import { JournalList } from '../journal-list/journal-list';
 import { JournalLive } from '../journal-live.service';
 import { JOURNAL_START, JournalNotice, JournalPlace, JournalSpot, JournalStep, JournalWay } from '../journal-place';
@@ -41,7 +41,7 @@ export type JournalCovers = 'none' | 'top' | 'all';
   selector: 'app-journal-view',
   imports: [GmPage, JournalList, NgTemplateOutlet, PageView, SaveProblem, SectionView, StartView],
   templateUrl: './journal-view.html',
-  styleUrls: ['./journal-view.css', '../journal-link.css'],
+  styleUrls: ['./journal-view.css', '../journal-shared.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
   providers: [JournalStore],
 })
@@ -93,9 +93,15 @@ export class JournalView {
     return loaded?.id === open.pageId ? loaded : findPage(index, open.pageId);
   });
 
+  private readonly isInEmptySection = computed(() => {
+    const at = this.place.at();
+    const index = this.store.index();
+    return at.kind === 'section' && index !== null && entriesOf(index, sectionById(at.section)).length === 0;
+  });
+
   readonly notice = computed(() => {
     const notice = this.place.notice();
-    return notice && this.place.at().kind === 'start' ? NOTICES[notice] : null;
+    return notice && NOTICES[notice];
   });
   /** On the GM screen its own line says that there is no connection. */
   readonly hasNoConnection = computed(() => this.outside() !== null && this.live.connection() === 'failing');
@@ -119,6 +125,10 @@ export class JournalView {
         if (this.isGm()) this.place.startOver('deleted');
         else this.place.startOver(missing.wasThere ? 'takenBack' : 'notInJournal');
       });
+    });
+    effect(() => {
+      const isNothingHere = this.store.isClosed() || this.isInEmptySection();
+      if (isNothingHere && this.place.at().kind !== 'start') untracked(() => this.place.startOver());
     });
     effect(() => this.covers.emit(this.isWide() || this.place.at().kind === 'start' ? 'none' : 'top'));
     afterRenderEffect(() => {

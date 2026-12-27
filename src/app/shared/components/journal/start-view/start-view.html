@@ -20,7 +20,7 @@
     } @else {
       <button type="button" class="last" (click)="open(last.id)">
         @if (pictures.of(last); as picture) {
-          <img [src]="pictureUrl(picture)" [width]="picture.width" [height]="picture.height" alt="" (error)="pictures.drop(picture)" />
+          <img [src]="pictures.url(picture)" [width]="picture.width" [height]="picture.height" alt="" (error)="pictures.drop(picture)" />
         }
         <span class="last__when">
           Last time

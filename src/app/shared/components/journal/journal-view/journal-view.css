@@ -38,9 +38,6 @@ header h1 { font-size: 1.0625rem; }
 /* Over the end of the text, which can be scrolled clear of it. */
 app-save-problem { --control-min-h: 44px; position: sticky; bottom: 12px; min-height: 48px; margin: 12px 18px; }
 
-.loading { color: var(--color-parchment-a70); animation: wait .6s step-end; }
-@keyframes wait { from { opacity: 0; } }
-
 @container journal (max-width: 759px) {
   .journal { grid-template-columns: 206px minmax(0, 1fr); gap: 0 4px; }
 }

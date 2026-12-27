@@ -9,3 +9,7 @@
   cursor: pointer;
 }
 .journal-link:hover { text-decoration: underline; text-underline-offset: 3px; }
+
+/* Seen only if it takes long enough to be noticed. */
+.journal-loading { color: var(--color-parchment-a70); animation: journal-wait .6s step-end; }
+@keyframes journal-wait { from { opacity: 0; } }

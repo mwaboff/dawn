@@ -1,7 +1,5 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 
-import { JournalPicture } from '../../../models/journal-api.model';
-import { JournalService } from '../../../services/journal.service';
 import { AnyJournalIndex, newsOf, runningSession } from '../journal-contents';
 import { JournalDot } from '../journal-dot/journal-dot';
 import { LoadablePictures } from '../journal-pictures';
@@ -17,15 +15,13 @@ import { JournalRow } from '../journal-row/journal-row';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class StartView {
-  private readonly journal = inject(JournalService);
-
   readonly campaignId = input.required<number>();
   readonly index = input.required<AnyJournalIndex>();
   /** The list stands beside it and has "Tonight". */
   readonly isBesideList = input(false);
   readonly go = output<JournalSpot>();
 
-  readonly pictures = new LoadablePictures();
+  readonly pictures = new LoadablePictures(this.campaignId);
   readonly tonight = computed(() => (this.isBesideList() ? undefined : runningSession(this.index())));
   readonly lastTime = computed(() => {
     const index = this.index();
@@ -39,9 +35,5 @@ export class StartView {
 
   open(pageId: string, partId?: string): void {
     this.go.emit({ kind: 'page', pageId, partId });
-  }
-
-  pictureUrl(picture: JournalPicture): string {
-    return this.journal.pictureUrl(this.campaignId(), picture.id);
   }
 }

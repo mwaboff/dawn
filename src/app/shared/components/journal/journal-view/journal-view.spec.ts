@@ -1,11 +1,11 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, signal } from '@angular/core';
+import { Component, computed, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { GmJournalPage, JournalIndex, JournalPage } from '../../../models/journal-api.model';
+import { GmJournalPage, JournalIndex, JournalPage, JournalPageSummary, JournalStatus } from '../../../models/journal-api.model';
 import { JournalService } from '../../../services/journal.service';
 import { journalEntry, journalIndex, journalPage } from '../../../testing/journal-samples';
 import { JournalConnection, JournalLive } from '../journal-live.service';
@@ -34,7 +34,8 @@ class Host {
 }
 
 describe('JournalView', () => {
-  const revision = signal<string | null>(null);
+  const status = signal<JournalStatus | null>(null);
+  const revision = computed(() => status()?.revision ?? null);
   const connection = signal<JournalConnection>('live');
   let index: JournalIndex;
   let pages: Record<string, Partial<JournalPage | GmJournalPage>>;
@@ -81,12 +82,12 @@ describe('JournalView', () => {
 
   async function change(change: () => void): Promise<void> {
     change();
-    revision.update(before => `${before}+`);
+    status.set({ role: 'PLAYER', revision: `${revision()}+`, hasNews: false });
     await fixture.whenStable();
   }
 
   beforeEach(() => {
-    revision.set(null);
+    status.set(null);
     connection.set('live');
     index = journalIndex([flood, silas, inn]);
     pages = { silas: { title: 'Silas' }, inn: { title: 'The inn', kind: 'PLACE' }, flood: { ...flood }, s6: { ...tonight } };
@@ -95,7 +96,7 @@ describe('JournalView', () => {
       providers: [
         provideRouter([]),
         { provide: JournalService, useValue: journal },
-        { provide: JournalLive, useValue: { revision, connection } },
+        { provide: JournalLive, useValue: { status, revision, connection } },
       ],
     });
   });
@@ -271,6 +272,20 @@ describe('JournalView', () => {
     });
   });
 
+  it.each([['the section', PHONE, '.row'], ['the list', LAPTOP, '.thing']])(
+    'keeps the focus on a character without a page in %s when something changes', async (_, width, row) => {
+      const withMaren = (...pages: JournalPageSummary[]) => journalIndex(pages, { characters: [{ sheetId: 12, name: 'Maren', level: 3 }] });
+      index = withMaren(silas);
+      await render(width);
+      await press('Characters');
+      const maren = one(row)!;
+      maren.focus();
+
+      await change(() => (index = withMaren(silas, inn)));
+
+      expect(document.activeElement).toBe(maren);
+    });
+
   describe('a page', () => {
     const openSilas = (host: Host) => host.way.set({ at: { kind: 'page', pageId: 'silas' }, trail: [] });
 
@@ -367,7 +382,17 @@ describe('JournalView', () => {
       await fixture.whenStable();
 
       expect(main().textContent!.trim()).toBe('This Journal isn’t open to you any more.');
-      expect(one('nav')).toBeNull();
+      expect(one('nav')!.textContent!.trim()).toBe('‹\u00a0Sheet');
+      expect(fixture.componentInstance.way()).toEqual(JOURNAL_START);
+    });
+
+    it('goes back to the start when the open section has nothing left', async () => {
+      await render(PHONE);
+      await press('Places');
+      await change(() => (index = journalIndex([silas])));
+
+      expect(one('h1')!.textContent).toBe('Journal');
+      expect(words('app-journal-list app-journal-row')).toEqual(['People']);
     });
 
     it('says that there is no connection only where nothing else on the page does', async () => {

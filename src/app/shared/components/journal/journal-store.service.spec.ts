@@ -1,10 +1,10 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { signal } from '@angular/core';
+import { computed, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Subject } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { JournalNewsItem } from '../../models/journal-api.model';
+import { JournalNewsItem, JournalStatus } from '../../models/journal-api.model';
 import { JournalService } from '../../services/journal.service';
 import { journalEntry, journalIndex, journalPage } from '../../testing/journal-samples';
 import { newsOf } from './journal-contents';
@@ -12,7 +12,8 @@ import { JournalConnection, JournalLive } from './journal-live.service';
 import { JournalStore } from './journal-store.service';
 
 describe('JournalStore', () => {
-  const revision = signal<string | null>(null);
+  const status = signal<JournalStatus | null>(null);
+  const revision = computed(() => status()?.revision ?? null);
   const connection = signal<JournalConnection>('live');
   /** Requests on their way, the newest last. */
   let lists: Subject<unknown>[];
@@ -37,8 +38,9 @@ describe('JournalStore', () => {
   const silas = journalEntry('silas');
   const inn = journalEntry('inn');
 
-  function becomes(next: string): void {
-    revision.set(next);
+  /** A check is answered, whether or not anything has changed. */
+  function check(next: string): void {
+    status.set({ role: 'PLAYER', revision: next, hasNews: false });
     TestBed.tick();
   }
 
@@ -47,12 +49,12 @@ describe('JournalStore', () => {
     store.use(7, { role: 'player' });
     store.open(pageId);
     lists[0].next(journalIndex([silas, inn]));
-    becomes('r1');
+    check('r1');
     if (pageId) pages[0].next(journalPage(pageId));
   }
 
   beforeEach(() => {
-    revision.set(null);
+    status.set(null);
     connection.set('live');
     [lists, pages, seen] = [[], [], []];
     vi.clearAllMocks();
@@ -60,7 +62,7 @@ describe('JournalStore', () => {
       providers: [
         JournalStore,
         { provide: JournalService, useValue: journal },
-        { provide: JournalLive, useValue: { revision, connection } },
+        { provide: JournalLive, useValue: { status, revision, connection } },
       ],
     });
     store = TestBed.inject(JournalStore);
@@ -76,7 +78,7 @@ describe('JournalStore', () => {
 
   it('loads both again after a change, and keeps the old ones on screen until then', () => {
     show('silas');
-    becomes('r2');
+    check('r2');
 
     expect(store.page()?.title).toBe('Title of silas');
     lists[1].next(journalIndex([silas], { revision: 'r2' }));
@@ -84,9 +86,9 @@ describe('JournalStore', () => {
     expect(store.page()?.title).toBe('Old Silas');
   });
 
-  it('compares again when a change was noticed while the first lists were on their way', () => {
+  it('loads once more for a change that was noticed while the first lists were on their way', () => {
     store.use(7, { role: 'player' });
-    becomes('r2');
+    check('r2');
     expect(lists).toHaveLength(1);
 
     lists[0].next(journalIndex([silas], { revision: 'r1' }));
@@ -108,8 +110,8 @@ describe('JournalStore', () => {
 
   it('drops the late answer of older lists', () => {
     show();
-    becomes('r2');
-    becomes('r3');
+    store.reload();
+    store.reload();
     lists[2].next(journalIndex([silas], { revision: 'r3' }));
     lists[1].next(journalIndex([silas, inn], { revision: 'r2' }));
 
@@ -119,7 +121,7 @@ describe('JournalStore', () => {
   describe('a page that is not there', () => {
     it('goes from the screen as soon as the lists no longer have it', () => {
       show('silas');
-      becomes('r2');
+      check('r2');
       lists[1].next(journalIndex([inn], { revision: 'r2' }));
 
       expect(store.page()).toBeNull();
@@ -142,46 +144,68 @@ describe('JournalStore', () => {
       expect(store.missing()).toEqual({ wasThere: false });
     });
 
-    it('is forgotten when another one opens', () => {
+    it('is asked for again when it is opened again', () => {
       show();
       store.open('secret');
       refuse(pages[0], 404);
-      store.open(null);
+      store.open('secret');
 
-      expect(store.missing()).toBeNull();
+      expect(pages).toHaveLength(2);
     });
   });
 
   describe('when loading fails', () => {
-    it('says which, and tries again when the connection is back', () => {
-      show();
-      store.open('silas');
-      refuse(pages[0], 500);
-      expect(store.failed()).toBe('page');
+    it('asks for the lists again with every check until a page taken back is gone', () => {
+      show('silas');
+      check('r2');
+      refuse(lists[1], 502);
+      expect([store.failed(), store.page()?.id]).toEqual(['journal', 'silas']);
 
-      connection.set('failing');
-      TestBed.tick();
-      connection.set('live');
-      TestBed.tick();
-      lists[1].next(journalIndex([silas]));
-      pages[1].next(journalPage('silas'));
-      expect(store.failed()).toBeNull();
+      check('r2');
+      refuse(lists[2], 502);
+      check('r2');
+      lists[3].next(journalIndex([inn], { revision: 'r2' }));
+
+      expect([store.failed(), store.page(), store.missing()]).toEqual([null, null, { wasThere: true }]);
     });
 
-    it('does not hammer a server that answers but fails', () => {
+    it('asks for the page again with every check until a part taken back is gone', () => {
+      show('silas');
+      check('r2');
+      lists[1].next(journalIndex([silas], { revision: 'r2' }));
+      refuse(pages[1], 502);
+      expect(store.failed()).toBe('page');
+
+      check('r2');
+      lists[2].next(journalIndex([silas], { revision: 'r2' }));
+      pages[2].next(journalPage('silas', { parts: [] }));
+
+      expect([store.failed(), store.page()?.parts]).toEqual([null, []]);
+    });
+
+    it('asks once for each check when the first lists fail, not more often', () => {
       store.use(7, { role: 'player' });
       TestBed.tick();
       refuse(lists[0], 500);
       TestBed.tick();
+      expect([store.failed(), lists.length]).toEqual(['journal', 1]);
 
-      expect(store.failed()).toBe('journal');
-      expect(lists).toHaveLength(1);
+      check('r1');
+      refuse(lists[1], 500);
+      TestBed.tick();
+      expect(lists).toHaveLength(2);
+
+      check('r1');
+      lists[2].next(journalIndex([silas]));
+      expect(store.failed()).toBeNull();
+      check('r1');
+      expect(lists).toHaveLength(3);
     });
 
     it.each(['lists', 'check'])('shows nothing any more once the Journal is gone, by the %s', by => {
       show('silas');
       if (by === 'lists') {
-        becomes('r2');
+        check('r2');
         refuse(lists[1], 404);
       } else {
         connection.set('gone');
@@ -197,16 +221,16 @@ describe('JournalStore', () => {
 
     it('is over once the page was opened', () => {
       show();
-      becomes('r2');
+      check('r2');
       lists[1].next(journalIndex([silas], { revision: 'r2', news: [news] }));
       store.open('silas');
       pages[0].next(journalPage('silas'));
       expect(journal.markSeen).toHaveBeenCalledWith(7, 'silas');
       seen[0].next(null);
+      expect(lists).toHaveLength(3);
       lists[2].next(journalIndex([silas], { revision: 'r2' }));
 
       expect(newsOf(store.index()!)).toEqual([]);
-      expect(pages).toHaveLength(1);
     });
 
     it('needs no new lists for a page that was not new', () => {
@@ -229,12 +253,12 @@ describe('JournalStore', () => {
   });
 
   it('goes by its own last check as another player, whose revision is never the GM\'s', () => {
-    becomes('gm1');
+    check('gm1');
     store.use(7, { role: 'player', as: 3 });
     lists[0].next(journalIndex([silas], { revision: 'p1' }));
     expect(lists).toHaveLength(1);
 
-    becomes('gm2');
+    check('gm2');
     expect(lists).toHaveLength(2);
   });
 

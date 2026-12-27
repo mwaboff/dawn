@@ -1,13 +1,16 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
+import { ChangeDetectionStrategy, Component, TemplateRef, computed, input, output } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
-import { JournalPage, JournalPageRef, JournalPart, JournalPicture } from '../../../models/journal-api.model';
-import { JournalService } from '../../../services/journal.service';
+import { JournalAudience, JournalPage, JournalPageRef, JournalPart } from '../../../models/journal-api.model';
 import { characterSheetPath } from '../../../utils/character-routes.utils';
 import { describeCharacter, describeSession } from '../journal-contents';
 import { LoadablePictures } from '../journal-pictures';
 import { JournalSpot } from '../journal-place';
 import { JournalText } from '../markdown/journal-text/journal-text';
+
+/** `audience` only for a GM, `forYou` only for a player. */
+export type ReadablePart = Omit<JournalPart, 'forYou'> & { readonly forYou?: boolean; readonly audience?: JournalAudience };
 
 /**
  * What a reader's page, a GM's page and an entry of the lists have in common. An entry has no `parts`: it
@@ -15,19 +18,17 @@ import { JournalText } from '../markdown/journal-text/journal-text';
  */
 export type ReadablePage = JournalPageRef
   & Partial<Pick<JournalPage, 'summary' | 'picture' | 'session' | 'character' | 'forYou' | 'mentionedIn'>>
-  & { readonly parts?: readonly (Omit<JournalPart, 'forYou'> & { readonly forYou?: boolean })[] };
+  & { readonly parts?: readonly ReadablePart[] };
 
 /** One page to read. Content inside the tag stands at its end, above "Mentioned in". */
 @Component({
   selector: 'app-journal-page-view',
-  imports: [JournalText, RouterLink],
+  imports: [JournalText, NgTemplateOutlet, RouterLink],
   templateUrl: './page-view.html',
-  styleUrls: ['./page-view.css', '../journal-link.css'],
+  styleUrls: ['./page-view.css', '../journal-shared.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class PageView {
-  private readonly journal = inject(JournalService);
-
   readonly campaignId = input.required<number>();
   readonly page = input.required<ReadablePage>();
   /** The pages this reader has, for the links in the text. */
@@ -35,9 +36,11 @@ export class PageView {
   /** The part that the reader was led to. It lights up once. */
   readonly partId = input<string>();
   readonly isFailed = input(false);
+  /** Stands at the right of each part's heading, and is given the part. */
+  readonly partControl = input<TemplateRef<{ $implicit: ReadablePart }>>();
   readonly go = output<JournalSpot>();
 
-  readonly pictures = new LoadablePictures();
+  readonly pictures = new LoadablePictures(this.campaignId);
   readonly picture = computed(() => this.pictures.of(this.page()));
   /** An upright picture stands beside the title, a wide one above it. */
   readonly isPortrait = computed(() => {
@@ -53,8 +56,4 @@ export class PageView {
     const character = this.page().character;
     return character && characterSheetPath(character.sheetId);
   });
-
-  pictureUrl(picture: JournalPicture): string {
-    return this.journal.pictureUrl(this.campaignId(), picture.id);
-  }
 }

@@ -3,7 +3,7 @@
   @if (picture(); as picture) {
     <img
       [class]="isPortrait() ? 'portrait' : 'banner'"
-      [src]="pictureUrl(picture)"
+      [src]="pictures.url(picture)"
       [width]="picture.width"
       [height]="picture.height"
       alt=""
@@ -31,14 +31,19 @@
       @if (isForYou) {
         <p class="for-you">For you</p>
       }
-      @if (part.heading) {
-        <h2>{{ part.heading }}</h2>
+      @if (part.heading || partControl()) {
+        <div class="part__top">
+          @if (part.heading) {
+            <h2>{{ part.heading }}</h2>
+          }
+          <ng-container [ngTemplateOutlet]="partControl() ?? null" [ngTemplateOutletContext]="{ $implicit: part }" />
+        </div>
       }
       <app-journal-text [text]="part.text" [campaignId]="campaignId()" [pages]="pages()" (openPage)="go.emit({ kind: 'page', pageId: $event })" />
     </section>
   }
 } @else if (!isFailed()) {
-  <p class="loading" role="status">Loading</p>
+  <p class="journal-loading" role="status">Loading</p>
 }
 
 @if (sheetPath(); as path) {

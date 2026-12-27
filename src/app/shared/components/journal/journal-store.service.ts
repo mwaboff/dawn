@@ -17,8 +17,12 @@ export interface MissingPage {
 }
 
 /**
- * What one Journal view shows: the lists and the open page, loaded again whenever {@link JournalLive}
- * notices a change. Of two loads of the same thing only the later one counts.
+ * What one Journal view shows: the lists and the open page. Of two loads of the same thing only the later
+ * one counts.
+ *
+ * Each answered check of {@link JournalLive} is compared once with what is on screen. If something has
+ * changed, or could not be loaded, all of it is loaded again. So after a lost answer nothing that was taken
+ * back stays longer than until the next check.
  */
 @Injectable()
 export class JournalStore {
@@ -35,6 +39,7 @@ export class JournalStore {
   readonly index = this.lists.asReadonly();
   /** Null while it loads. */
   readonly page = this.openPage.asReadonly();
+  /** The last page that was asked for in vain. */
   readonly missing = this.missingPage.asReadonly();
   readonly failed = this.failedLoad.asReadonly();
   /** This user has no Journal here, or none any more. */
@@ -43,24 +48,26 @@ export class JournalStore {
   private campaignId = 0;
   private source: JournalSource = { role: 'player' };
   private pageId: string | null = null;
-  private pageIsOld = false;
-  /** The revision that the lists show, and the last one from the server that was compared with it. */
-  private shownRevision: string | null = null;
-  private comparedRevision: string | null = null;
   private loadingLists?: Subscription;
   private loadingPage?: Subscription;
 
+  private isLoadingLists = false;
+  /** The revision of the lists on screen. */
+  private shownRevision: string | null = null;
+  /** A check was answered and is still to be compared with it. */
+  private hasNewCheck = false;
+
   constructor() {
     effect(() => {
-      this.live.revision();
-      untracked(() => this.loadIfChanged());
+      // Each answer is a new object, also when its revision is the old one.
+      const status = this.live.status();
+      untracked(() => {
+        this.hasNewCheck = status !== null;
+        this.compare();
+      });
     });
     effect(() => {
-      const connection = this.live.connection();
-      untracked(() => {
-        if (connection === 'gone') this.close();
-        if (connection === 'live' && this.failedLoad() !== null) this.reload();
-      });
+      if (this.live.connection() === 'gone') untracked(() => this.close());
     });
   }
 
@@ -69,8 +76,8 @@ export class JournalStore {
     this.source = source;
     this.lists.set(null);
     this.openPage.set(null);
+    this.failedLoad.set(null);
     this.closed.set(false);
-    this.shownRevision = this.comparedRevision = null;
     this.reload();
   }
 
@@ -79,59 +86,58 @@ export class JournalStore {
     this.pageId = pageId;
     this.loadingPage?.unsubscribe();
     this.openPage.set(null);
-    this.missingPage.set(null);
-    if (this.failedLoad() === 'page') this.failedLoad.set(null);
-    this.pageIsOld = true;
+    this.clearFailed('page');
     if (this.lists() !== null) this.loadPage();
   }
 
   /** Loads the lists and then the open page. What is on screen stays until the answers are here. */
   reload(): void {
-    this.pageIsOld = true;
-    this.loadLists();
-  }
+    // As another player, the answer has that player's revision, which never equals the GM's own.
+    const revisionNow = this.live.revision();
+    const isOwn = this.source.role === 'gm' || this.source.as === undefined;
 
-  private loadIfChanged(): void {
-    const revision = this.live.revision();
-    if (revision === null || revision === this.comparedRevision || this.lists() === null) return;
-    this.comparedRevision = revision;
-    if (revision !== this.shownRevision) this.reload();
-  }
-
-  private loadLists(): void {
-    const revisionBefore = this.live.revision();
     this.loadingLists?.unsubscribe();
+    this.isLoadingLists = true;
     this.loadingLists = this.load(this.getLists(), index => {
-      // As another player, the answer has that player's revision, which never equals the GM's own.
-      const isOwn = this.source.role === 'gm' || this.source.as === undefined;
-      this.shownRevision = isOwn ? index.revision : revisionBefore;
+      this.isLoadingLists = false;
+      this.shownRevision = isOwn ? index.revision : revisionNow;
       this.onLists(index);
+      this.compare();
     }, error => {
-      if (isNotFound(error)) this.close();
-      else this.failedLoad.set('journal');
+      this.isLoadingLists = false;
+      if (isNotFound(error)) {
+        this.close();
+      } else {
+        this.failedLoad.set('journal');
+        this.compare();
+      }
     });
+  }
+
+  private compare(): void {
+    const isInUse = this.lists() !== null || this.failedLoad() !== null;
+    if (!this.hasNewCheck || !isInUse || this.isLoadingLists) return;
+    this.hasNewCheck = false;
+    if (this.failedLoad() !== null || this.live.revision() !== this.shownRevision) this.reload();
   }
 
   private onLists(index: AnyJournalIndex): void {
     const before = this.lists();
     this.lists.set(index);
-    if (this.failedLoad() === 'journal') this.failedLoad.set(null);
-    if (this.pageId !== null && before && findPage(before, this.pageId) && !findPage(index, this.pageId)) {
-      this.lose({ wasThere: true });
-    } else if (this.pageIsOld) {
-      this.loadPage();
-    }
-    this.loadIfChanged();
+    this.clearFailed('journal');
+    if (this.pageId === null) return;
+    const wasThere = before !== null && findPage(before, this.pageId) !== undefined;
+    if (wasThere && !findPage(index, this.pageId)) this.lose({ wasThere });
+    else this.loadPage();
   }
 
   private loadPage(): void {
     const id = this.pageId;
     if (id === null) return;
-    this.pageIsOld = false;
     this.loadingPage?.unsubscribe();
     this.loadingPage = this.load(this.getPage(id), page => {
       this.openPage.set(page);
-      if (this.failedLoad() === 'page') this.failedLoad.set(null);
+      this.clearFailed('page');
       this.markSeen(id);
     }, error => {
       if (!isNotFound(error)) {
@@ -140,30 +146,32 @@ export class JournalStore {
       }
       const index = this.lists();
       this.lose({ wasThere: this.openPage() !== null || (index !== null && findPage(index, id) !== undefined) });
-      this.loadLists();
+      this.reload();
     });
   }
 
   private lose(page: MissingPage): void {
-    this.loadingPage?.unsubscribe();
-    this.openPage.set(null);
+    this.open(null);
     this.missingPage.set(page);
   }
 
   private close(): void {
     this.loadingLists?.unsubscribe();
-    this.loadingPage?.unsubscribe();
+    this.open(null);
     this.lists.set(null);
-    this.openPage.set(null);
     this.failedLoad.set(null);
     this.closed.set(true);
+  }
+
+  private clearFailed(load: 'journal' | 'page'): void {
+    if (this.failedLoad() === load) this.failedLoad.set(null);
   }
 
   /** Nobody has to know if this fails: the page then stays new until it is opened again. */
   private markSeen(pageId: string): void {
     if (this.source.role === 'gm' || this.source.as !== undefined) return;
     this.load(this.journal.markSeen(this.campaignId, pageId), () => {
-      if (this.isNew(pageId)) this.loadLists();
+      if (this.isNew(pageId)) this.reload();
     }, () => undefined);
   }
 

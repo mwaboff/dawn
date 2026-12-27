@@ -119,11 +119,14 @@ describe('JournalPlace', () => {
     expect(way().trail).toHaveLength(1);
   });
 
-  it('forgets the notice as soon as the user goes on', () => {
+  it('drops the notice for good once the user has left the start, also if the host moved them', () => {
+    place.go(people);
     place.startOver('takenBack');
     expect(place.notice()).toBe('takenBack');
 
-    place.go(people);
+    way.set({ at: people, trail: [] });
+    expect(place.notice()).toBeNull();
+    way.set(JOURNAL_START);
     expect(place.notice()).toBeNull();
   });
 
@@ -148,6 +151,10 @@ describe('compareWays', () => {
   it('counts the steps back', () => {
     expect(compareWays(deep, { at: page('silas'), trail: [start, people] })).toEqual({ kind: 'back', steps: 1 });
     expect(compareWays(deep, { at: { ...people, scroll: 40 }, trail: [start] })).toEqual({ kind: 'back', steps: 2 });
+  });
+
+  it('counts being sent to the start one came from as steps back', () => {
+    expect(compareWays(deep, JOURNAL_START)).toEqual({ kind: 'back', steps: 3 });
   });
 
   it.each<[string, JournalWay, JournalWay]>([
