@@ -1,8 +1,8 @@
 :host { display: block; }
 
 header { margin-bottom: 18px; }
-.has-portrait { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: end; gap: 0 24px; }
-.portrait { width: 140px; height: auto; aspect-ratio: 4 / 5; }
+.has-portrait { display: grid; grid-template: 1fr auto / auto minmax(0, 1fr); align-items: end; column-gap: 24px; }
+.portrait { grid-row: 1 / -1; width: 140px; height: auto; aspect-ratio: 4 / 5; }
 .banner { width: 100%; height: auto; aspect-ratio: 2.6; margin-bottom: 18px; }
 .portrait, .banner { --picture-fit: cover; }
 .portrait { --picture-position: 50% 20%; }
@@ -48,13 +48,15 @@ footer h2 { font-size: .9375rem; color: var(--color-parchment-a70); }
 footer ul { display: flex; flex-wrap: wrap; gap: 0 20px; list-style: none; }
 
 @container journal (max-width: 759px) {
-  .has-portrait { align-items: start; column-gap: 18px; }
+  .has-portrait { grid-template-rows: auto 1fr; align-items: start; column-gap: 18px; }
   .portrait { width: 104px; }
 }
 
 @container journal (max-width: 639px) {
   header { margin-bottom: 14px; }
-  .has-portrait { align-items: end; column-gap: 16px; }
+  .has-portrait { column-gap: 16px; }
+  /* What can be done with the page has a row of its own below both. */
+  .portrait { grid-row: 1; }
   .banner { width: calc(100% + 2 * var(--journal-pad)); aspect-ratio: 2.1; margin: -16px calc(-1 * var(--journal-pad)) 16px; border-width: 0 0 1px; border-radius: 0; }
   .part--for-some, .part--hidden { margin-inline: -8px; padding-inline: 8px; }
 }

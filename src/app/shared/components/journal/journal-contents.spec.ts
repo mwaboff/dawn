@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { journalEntry, journalIndex } from '../../testing/journal-samples';
-import { describeCharacter, describeSession, entriesOf, sectionById } from './journal-contents';
+import { describeCharacter, describeSession, entriesOf, headingOfNew, sectionById } from './journal-contents';
 
 describe('entriesOf', () => {
   it('holds the pages of one kind, in the order of the server', () => {
@@ -33,6 +33,12 @@ describe('entriesOf', () => {
       ['Tobb', 'Never late', 'tobb'],
       ['Old Finn', undefined, 'gone'],
     ]);
+  });
+});
+
+describe('headingOfNew', () => {
+  it('says what is being begun, as far as there is a word for it', () => {
+    expect((['PERSON', 'FRAME', 'OTHER', 'CHARACTER'] as const).map(headingOfNew)).toEqual(['New person', 'New campaign frame', 'New page', 'New page']);
   });
 });
 

@@ -30,6 +30,6 @@
     <button type="button" class="btn btn--secondary" [attr.aria-disabled]="page.isSaving()" (keydown)="ignoreHeldEnter($event)" (click)="back($event)">Back</button>
   }
   <button type="button" class="btn btn--primary" [attr.aria-disabled]="page.isSaving()" (keydown)="ignoreHeldEnter($event)" (click)="goOn($event)">
-    {{ question() ? 'Next' : page.isSaving() ? 'Saving' : 'Create the frame' }}
+    {{ question() ? 'Next' : page.isSaving() ? 'Saving' : page.form().parts.length > 0 ? 'Create the frame' : 'Create an empty page' }}
   </button>
 </footer>

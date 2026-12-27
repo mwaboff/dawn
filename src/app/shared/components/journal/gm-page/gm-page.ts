@@ -24,7 +24,10 @@ import { ShowButton } from '../table/show-button/show-button';
   styles: `
     .actions { display: flex; gap: 8px; margin-top: 14px; }
     .actions:empty { display: none; }
-    @container journal (max-width: 639px) { .actions app-journal-show-button { flex: 1; } }
+    @container journal (max-width: 639px) {
+      .actions { grid-column: 1 / -1; }
+      .actions app-journal-show-button { flex: 1; }
+    }
     .actions app-journal-audience-label { min-height: 44px; }
     /* Below a map, or beside its title. */
     .actions--map { grid-column: 1 / -1; margin: 0; padding: 8px 16px; }
