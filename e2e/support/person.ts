@@ -9,12 +9,17 @@ import { answerOf } from './answer';
  */
 const LOOKS_FIRST_MS = 450;
 
+/** The app loads its fonts from Google. A test must not depend on that. */
+const FONTS = /fonts\.(googleapis|gstatic)\.com/;
+
 const SCREENS = { laptop: { width: 1280, height: 800 }, phone: { width: 390, height: 844 } };
 
 /** Somebody at the table, with a browser of their own. */
 export class Person {
   /** All that the server has told this browser: every answer, and every message of the live connection. */
   readonly heard: string[] = [];
+  /** Only the messages of the live connection. Without it the app asks every ten seconds, so what appears doesn't prove that it works. */
+  readonly heardLive: string[] = [];
   /** Errors in the console and refused requests, also those that the page hides. */
   private readonly faults: string[] = [];
   private readonly expectedFaults: RegExp[] = [];
@@ -24,6 +29,7 @@ export class Person {
   /** Someone new, already signed in. */
   static async signIn(browser: Browser, baseURL: string, name: string, screen: keyof typeof SCREENS): Promise<Person> {
     const context = await browser.newContext({ baseURL, viewport: SCREENS[screen] });
+    await context.route(FONTS, route => route.fulfill({ contentType: 'text/css', body: '' }));
     const username = `${name}-${randomUUID().slice(0, 8)}`;
     const { id } = await answerOf(context.request.post('/api/auth/dev-login', { data: { email: `${username}@example.test`, username } }));
     const person = new Person(username, id, await context.newPage());
@@ -57,7 +63,7 @@ export class Person {
   private async listen(): Promise<void> {
     this.page.on('pageerror', error => this.faults.push(String(error)));
     this.page.on('console', message => {
-      if (message.type() === 'error') this.faults.push(message.text());
+      if (message.type() === 'error') this.faults.push(`${message.text()} ${message.location().url}`);
     });
     this.page.on('response', async response => {
       if (!response.url().includes('/api/')) return;
@@ -67,7 +73,10 @@ export class Person {
       this.heard.push(await response.text().catch(() => ''));
     });
     const devTools = await this.page.context().newCDPSession(this.page);
-    devTools.on('Network.eventSourceMessageReceived', ({ data }) => this.heard.push(data));
+    devTools.on('Network.eventSourceMessageReceived', ({ data }) => {
+      this.heard.push(data);
+      this.heardLive.push(data);
+    });
     await devTools.send('Network.enable');
   }
 }

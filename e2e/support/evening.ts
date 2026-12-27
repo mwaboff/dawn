@@ -51,9 +51,14 @@ export class Evening {
     await player.page.goto(`/campaign/${this.campaignId}/journal${pageId ? `?page=${pageId}` : ''}`);
   }
 
-  /** Taps a page in a player's list, which shows it only once the live connection has brought it. */
+  /** Taps a page in a player's list, once it is there. */
   async tapPage(player: Person, title: string): Promise<void> {
     await player.tap(player.page.getByRole('button', { name: title }).first());
+  }
+
+  /** Where a player on a phone sees what is on the table, and opens it. */
+  onTheTable(player: Person, title: string): Locator {
+    return player.page.getByRole('button', { name: `On the table ${title}` });
   }
 
   async expectEmptyJournal(player: Person): Promise<void> {
@@ -76,6 +81,11 @@ export class Evening {
   /** @param readers from the page's last answer: who could read it then */
   async give(id: string, audience: object, readers: string) {
     return answerOf(this.gm.api.put(`${this.api}/journal/gm/audience`, { data: { type: 'PAGE', id, audience, readers } }));
+  }
+
+  /** Everyone gets the page with it. */
+  async putOnTable({ id, readers }: { id: string; readers: string }) {
+    return answerOf(this.gm.api.put(`${this.api}/journal/gm/table`, { data: { pageId: id, share: true, readers } }));
   }
 }
 

@@ -28,6 +28,8 @@ npx playwright show-trace e2e-results/<test>/trace.zip # what each browser saw w
 
 `CORE_DIR`, `E2E_PORT`, `E2E_CORE_PORT` and `E2E_DB` change where it looks. A server that already runs on these ports is used as it is, also if it is an old one.
 
+If `core` doesn't start, Playwright only says that it ended: the reason is in `target/e2e.log` in `core`, for example a missing database. What keeps `dawn` from starting stands among the lines marked `[WebServer]`.
+
 ## On GitHub
 
 - Every pull request and every release runs them (`e2e.yml`). They take `core`'s branch with the name of the branch that the pull request goes into, or else `main`. So release `core` first when `dawn` needs something new of it.

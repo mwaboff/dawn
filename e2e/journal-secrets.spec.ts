@@ -25,7 +25,7 @@ test('a page reaches the players when the GM gives it, without its hidden part, 
   await gm.tap(/^Everyone/);
   await expect(gm.page.getByRole('button', { name: 'Who sees “Silas”: Everyone' })).toBeVisible();
 
-  // Not a reload: it comes by the live connection.
+  // Without a reload.
   await evening.tapPage(nora, 'Silas');
   await expect(nora.page.getByText('He pours a good cider.')).toBeVisible();
 

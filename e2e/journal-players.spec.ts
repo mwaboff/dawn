@@ -12,6 +12,7 @@ test('a part for one player opens the page for her alone, and leaving the campai
   // The GM's screen hears of a page made on their phone.
   await evening.addPage({ kind: 'PLACE', title: 'Highwater' });
   await expect(evening.gmList.getByRole('button', { name: 'Places' })).toBeVisible();
+  await expect.poll(() => gm.heardLive.join()).toContain('changed');
 
   await gm.tap(/^Who sees “A nod”/);
   await gm.tap(gm.page.getByRole('checkbox', { name: nora.name }));

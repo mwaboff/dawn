@@ -10,7 +10,7 @@
     "test:run": "ng test --no-watch",
     "test:only": "ng test --no-watch --include",
     "test:coverage": "ng test --no-watch --coverage",
-    "e2e": "playwright test",
+    "e2e": "tsc -p e2e/tsconfig.json && playwright test",
     "lint": "ng lint",
     "lint:only": "ng lint --lint-file-patterns",
     "lint:fix": "ng lint --fix"

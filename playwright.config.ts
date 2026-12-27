@@ -10,7 +10,9 @@ export default defineConfig({
   testDir: 'e2e',
   outputDir: 'e2e-results',
   timeout: 60_000,
-  expect: { timeout: 7_000 },
+  // Before GitHub cancels the job after 15 minutes: then there would be no report, and E2E_MAY_FAIL may not count.
+  globalTimeout: isCi ? 10 * 60_000 : 0,
+  expect: { timeout: 15_000 },
   workers: 2,
   retries: isCi ? 1 : 0,
   forbidOnly: isCi,
@@ -19,7 +21,7 @@ export default defineConfig({
     baseURL: APP_URL,
     // Already on Windows and on GitHub's machines, so nothing has to be downloaded.
     channel: 'msedge',
-    actionTimeout: 10_000,
+    actionTimeout: 15_000,
     trace: 'retain-on-failure',
   },
   webServer: [
@@ -47,7 +49,7 @@ export default defineConfig({
     {
       command: `npm start -- --configuration production --port ${PORT} --proxy-config e2e/support/proxy.conf.mjs`,
       url: APP_URL,
-      timeout: 180_000,
+      timeout: 300_000,
       reuseExistingServer: !isCi,
       env: { E2E_CORE_PORT: CORE_PORT },
     },

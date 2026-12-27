@@ -19,10 +19,14 @@ test('the pages of an evening open for GM and player, and what they change is ke
   await expect(gm.page.getByText('Tamsin Reed').first()).toBeVisible();
   await gm.tap(gm.page.getByRole('link', { name: 'GM Screen', exact: true }));
   await gm.tap('Gain a Fear');
-  for (const tab of ['Rules', 'Fight', 'Journal']) {
-    await gm.tap(gm.page.getByRole('tab', { name: tab }));
-    await expect(gm.page.getByRole('tabpanel', { name: tab })).toBeVisible();
-  }
+  const tab = (name: string) => gm.page.getByRole('tab', { name });
+  const panel = (name: string) => gm.page.getByRole('tabpanel', { name });
+  await gm.tap(tab('Rules'));
+  await expect(panel('Rules').getByRole('searchbox', { name: 'Search the rules' })).toBeVisible();
+  await gm.tap(tab('Fight'));
+  await expect(panel('Fight').getByRole('heading', { name: 'Choose an encounter' })).toBeVisible();
+  await gm.tap(tab('Journal'));
+  await expect(panel('Journal').getByRole('button', { name: 'New page' })).toBeVisible();
   await gm.page.reload();
   // Only possible with a Fear, and a new campaign has none.
   await expect(gm.page.getByRole('button', { name: 'Spend a Fear' })).toBeEnabled();
