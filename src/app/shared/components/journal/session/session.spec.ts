@@ -360,6 +360,24 @@ describe('A session in the Journal of a GM', () => {
         expect(server.editLine).toHaveBeenCalledTimes(1);
       });
 
+      it('sends nothing for an Enter that is held down on a button, however long', async () => {
+        await render(LAPTOP);
+        await tap('Silas lies.');
+        shareElsewhere();
+        await type(secret, editor());
+        await press('Save');
+        await settle(2000);
+        const retry = button('Try again to save what you wrote')!;
+        const held = new KeyboardEvent('keydown', { key: 'Enter', repeat: true, bubbles: true, cancelable: true });
+        retry.dispatchEvent(held);
+        // The browser clicks the button only if nobody prevents that.
+        expect(held.defaultPrevented).toBe(true);
+        await tap(secret);
+        const heldToo = new KeyboardEvent('keydown', { key: 'Enter', repeat: true, bubbles: true, cancelable: true });
+        button('Save')!.dispatchEvent(heldToo);
+        expect(heldToo.defaultPrevented).toBe(true);
+      });
+
       it('does not count the change that the GM has just made here', async () => {
         await render(PHONE);
         await press('Who sees this line: Everyone');

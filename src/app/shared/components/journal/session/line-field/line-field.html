@@ -18,15 +18,15 @@
   [placeholder]="writing().isLive() ? 'Everyone reads along' : 'Write a line'" (typed)="writing().type($event)" (keydown)="onKey($event)" />
 
 @if (writing().isLive()) {
-  <div class="buttons" (keydown)="ignoreHeldEnter($event)">
-    <button type="button" class="btn btn--primary" (mousedown)="keepFocus($event)" (click)="endLive()">Done</button>
+  <div class="buttons">
+    <button type="button" class="btn btn--primary" (mousedown)="keepFocus($event)" (keydown)="ignoreHeldEnter($event)" (click)="endLive()">Done</button>
   </div>
 } @else if (!isEmpty()) {
-  <div class="buttons" (keydown)="ignoreHeldEnter($event)">
-    <button type="button" class="btn btn--secondary" (mousedown)="keepFocus($event)" (click)="add('GM', $event)">
+  <div class="buttons">
+    <button type="button" class="btn btn--secondary" (mousedown)="keepFocus($event)" (keydown)="ignoreHeldEnter($event)" (click)="add('GM', $event)">
       <app-journal-audience-mark aria-hidden="true" [audience]="gmOnly" />GM only
     </button>
-    <button type="button" class="btn btn--secondary" (mousedown)="keepFocus($event)" (click)="add('ALL', $event)">
+    <button type="button" class="btn btn--secondary" (mousedown)="keepFocus($event)" (keydown)="ignoreHeldEnter($event)" (click)="add('ALL', $event)">
       <app-journal-audience-mark aria-hidden="true" [audience]="everyone" />Everyone
     </button>
   </div>

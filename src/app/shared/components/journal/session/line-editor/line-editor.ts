@@ -20,26 +20,26 @@ import { GmLine, SessionWriting } from '../session-writing';
       <p class="problem">Not saved: {{ problem }}.</p>
     }
     @if (isAsking()) {
-      <div class="buttons" role="group" aria-label="Delete this line?" (keydown)="ignoreHeldEnter($event)">
+      <div class="buttons" role="group" aria-label="Delete this line?">
         <button type="button" class="journal-link" (click)="isAsking.set(false)">Keep it</button>
         <p class="question">Delete this line?</p>
-        <button type="button" class="btn btn--danger" (click)="remove($event)">Delete</button>
+        <button type="button" class="btn btn--danger" (keydown)="ignoreHeldEnter($event)" (click)="remove($event)">Delete</button>
       </div>
     } @else {
-      <div class="buttons" (keydown)="ignoreHeldEnter($event)">
+      <div class="buttons">
         <button type="button" class="journal-link delete" (click)="isAsking.set(true)">Delete</button>
         @if (sign(); as sign) {
           <app-journal-audience-label [sign]="sign" />
         }
         <button type="button" class="journal-link cancel" (click)="writing().stopEditing()">Cancel</button>
         @if (sign()) {
-          <button type="button" class="btn btn--primary" [disabled]="isBlank()" (click)="save()">Save</button>
+          <button type="button" class="btn btn--primary" [disabled]="isBlank()" (keydown)="ignoreHeldEnter($event)" (click)="save()">Save</button>
         } @else {
           <span class="who">
-            <button type="button" class="btn btn--secondary" [disabled]="isBlank()" (click)="save('GM')">
+            <button type="button" class="btn btn--secondary" [disabled]="isBlank()" (keydown)="ignoreHeldEnter($event)" (click)="save('GM')">
               <app-journal-audience-mark aria-hidden="true" [audience]="gmOnly" />GM only
             </button>
-            <button type="button" class="btn btn--secondary" [disabled]="isBlank()" (click)="share($event)">
+            <button type="button" class="btn btn--secondary" [disabled]="isBlank()" (keydown)="ignoreHeldEnter($event)" (click)="share($event)">
               <app-journal-audience-mark aria-hidden="true" [audience]="everyone" />Everyone
             </button>
           </span>
