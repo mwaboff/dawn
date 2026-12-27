@@ -30,7 +30,7 @@
     </header>
   }
 
-  <div class="journal" [class.has-map]="isMap() && !written" [class.has-rail]="hasTableRail()" [style.padding-bottom.px]="session.keyboardLift() || null">
+  <div class="journal" [class.has-map]="isMap() && !written" [class.has-rail]="tableLayout.hasRail()" [style.padding-bottom.px]="session.keyboardLift() || null">
     @if (isWide()) {
       <nav aria-label="Journal">
         @if (outside(); as outside) {
@@ -55,7 +55,7 @@
       }
     } @else {
       <div #main class="main" tabindex="-1" [class.is-list]="!isWide() && isListOpen()" [class.is-notes]="opened.kind === 'notes'" [class.is-map]="isMap()">
-        @if (hasTableStrip()) {
+        @if (tableLayout.hasStrip()) {
           <app-journal-table-strip [campaignId]="campaignId()" (opened)="place.go({ kind: 'page', pageId: $event })" (stopped)="sharing.stop()" />
         }
         @if (notice(); as notice) {
@@ -105,7 +105,7 @@
               }
             }
             @case ('table') {
-              <app-journal-table-view class="text" [class.text--map]="isMap()" [canPoint]="!isAsPlayer()" [campaignId]="campaignId()" [contents]="tableContents" [known]="index.pages" [canOpenSheets]="canOpenSheets()" [hasTonight]="!hasTableRail()" (go)="place.go($event)" />
+              <app-journal-table-view class="text" [class.text--map]="isMap()" [canPoint]="!isAsPlayer()" [campaignId]="campaignId()" [contents]="tableLayout.contents" [known]="index.pages" [canOpenSheets]="canOpenSheets()" [hasTonight]="!tableLayout.hasRail()" (go)="place.go($event)" />
             }
             @default {
               @if (isGm() && isEmpty()) {
@@ -145,21 +145,21 @@
         <app-journal-line-field [session]="session" [index]="gmIndex()!" [sharing]="sharing" />
       }
     }
-    @if (hasTableRail()) {
-      <app-journal-table-rail [campaignId]="campaignId()" [contents]="tableContents" [known]="index!.pages" [hasTable]="!isTableOpen()" (go)="place.go($event)" />
+    @if (tableLayout.hasRail()) {
+      <app-journal-table-rail [campaignId]="campaignId()" [contents]="tableLayout.contents" [known]="index!.pages" [hasTable]="!isTableOpen()" (go)="place.go($event)" />
     }
   </div>
 
-  @if (isPlayer() && !isTableOpen()) {
+  @if (tableLayout.isPlayer() && !isTableOpen()) {
     <p class="sr-only" role="status">{{ table.shown() ? 'On the table: ' + table.shown()!.title : '' }}</p>
   }
-  @if (hasTableFoot()) {
+  @if (tableLayout.hasFoot()) {
     @if (table.shown(); as note) {
       <button type="button" class="foot foot--table" (click)="place.go({ kind: 'table' })">
         <app-journal-table-label [campaignId]="campaignId()" [note]="note" />
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.5 5.5L16 12l-6.5 6.5" /></svg>
       </button>
-    } @else if (footFear(); as fear) {
+    } @else if (tableLayout.footFear(); as fear) {
       <app-journal-player-fear class="foot" [fear]="fear" />
     }
   }
