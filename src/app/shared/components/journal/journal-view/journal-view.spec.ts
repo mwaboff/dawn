@@ -1,0 +1,422 @@
+import { HttpErrorResponse } from '@angular/common/http';
+import { Component, signal } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { Router, provideRouter } from '@angular/router';
+import { of, throwError } from 'rxjs';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { GmJournalPage, JournalIndex, JournalPage } from '../../../models/journal-api.model';
+import { JournalService } from '../../../services/journal.service';
+import { journalEntry, journalIndex, journalPage } from '../../../testing/journal-samples';
+import { JournalConnection, JournalLive } from '../journal-live.service';
+import { JOURNAL_START, JournalWay } from '../journal-place';
+import { JournalSource } from '../journal-store.service';
+import { JournalCovers, JournalView } from './journal-view';
+
+const PHONE = 390;
+const LAPTOP = 1000;
+
+@Component({
+  imports: [JournalView],
+  template: `
+    <app-journal-view [campaignId]="7" [source]="source()" [outside]="outside()" [notes]="hasNotes() ? notes : undefined"
+      [(way)]="way" (left)="left()" (covers)="covers = $event" />
+    <ng-template #notes>The GM's own notes</ng-template>
+  `,
+})
+class Host {
+  readonly source = signal<JournalSource>({ role: 'player' });
+  readonly outside = signal<string | null>('Sheet');
+  readonly hasNotes = signal(false);
+  readonly way = signal<JournalWay>(JOURNAL_START);
+  readonly left = vi.fn();
+  covers?: JournalCovers;
+}
+
+describe('JournalView', () => {
+  const revision = signal<string | null>(null);
+  const connection = signal<JournalConnection>('live');
+  let index: JournalIndex;
+  let pages: Record<string, Partial<JournalPage | GmJournalPage>>;
+  let fixture: ComponentFixture<Host>;
+  let host: HTMLElement;
+
+  const notFound = () => throwError(() => new HttpErrorResponse({ status: 404 }));
+  const getPage = (_: number, id: string) => (pages[id] ? of(journalPage(id, pages[id] as Partial<JournalPage>)) : notFound());
+  const journal = {
+    getIndex: vi.fn(() => of(index)),
+    getGmIndex: vi.fn(() => of(index)),
+    getPage: vi.fn(getPage),
+    getGmPage: vi.fn(getPage),
+    markSeen: vi.fn(() => of(undefined)),
+    pictureUrl: (_: number, id: string, size?: string) => `/pictures/${id}${size ?? ''}`,
+  };
+
+  const silas = journalEntry('silas', { title: 'Silas', summary: 'Runs the inn' });
+  const inn = journalEntry('inn', { title: 'The inn', kind: 'PLACE' });
+  const flood = journalEntry('flood', { title: 'The flood', kind: 'SESSION', session: { number: 5, date: '2026-12-01', running: false } });
+  const tonight = journalEntry('s6', { title: 'Session 6', kind: 'SESSION', session: { number: 6, running: true } });
+  const upright = { id: 'face', title: 'Silas', width: 400, height: 500 };
+
+  const all = (selector: string) => Array.from(host.querySelectorAll<HTMLElement>(selector));
+  const one = (selector: string) => host.querySelector<HTMLElement>(selector);
+  const words = (selector: string) => all(selector).map(element => element.textContent!.trim());
+  const main = () => one('.main')!;
+
+  async function render(width: number, setUp: (host: Host) => void = () => undefined): Promise<void> {
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(width);
+    fixture = TestBed.createComponent(Host);
+    setUp(fixture.componentInstance);
+    host = fixture.nativeElement;
+    document.body.append(host);
+    await fixture.whenStable();
+  }
+
+  async function press(text: string): Promise<void> {
+    const button = all('button, a').find(element => element.textContent!.includes(text));
+    if (!button) throw new Error(`Nothing to press: ${text}`);
+    button.click();
+    await fixture.whenStable();
+  }
+
+  async function change(change: () => void): Promise<void> {
+    change();
+    revision.update(before => `${before}+`);
+    await fixture.whenStable();
+  }
+
+  beforeEach(() => {
+    revision.set(null);
+    connection.set('live');
+    index = journalIndex([flood, silas, inn]);
+    pages = { silas: { title: 'Silas' }, inn: { title: 'The inn', kind: 'PLACE' }, flood: { ...flood }, s6: { ...tonight } };
+    TestBed.configureTestingModule({
+      imports: [Host],
+      providers: [
+        provideRouter([]),
+        { provide: JournalService, useValue: journal },
+        { provide: JournalLive, useValue: { revision, connection } },
+      ],
+    });
+  });
+
+  afterEach(() => {
+    host.remove();
+    // jsdom has none, so there is nothing to restore.
+    Reflect.deleteProperty(Element.prototype, 'scrollIntoView');
+    vi.restoreAllMocks();
+  });
+
+  describe('on a phone', () => {
+    it('shows one thing at a time and leads back by name', async () => {
+      await render(PHONE);
+      expect(words('app-journal-list app-journal-row')).toEqual(['Sessions', 'People', 'Places']);
+
+      await press('People');
+      expect(one('app-journal-list')).toBeNull();
+      expect(one('h1')!.textContent).toBe('People');
+      await press('Silas');
+      expect(one('.back__label')!.textContent).toBe('People');
+      expect(main().textContent).toContain('Text of silas');
+
+      await press('People');
+      expect(one('app-journal-section-view')).not.toBeNull();
+    });
+
+    it('takes the focus along, and finds the old scroll place again', async () => {
+      await render(PHONE);
+      main().scrollTop = 120;
+      await press('People');
+      expect(document.activeElement).toBe(main());
+      expect(main().scrollTop).toBe(0);
+
+      await press('Journal');
+      expect(main().scrollTop).toBe(120);
+    });
+
+    it('goes back to what was before the Journal', async () => {
+      await render(PHONE);
+      await press('Sheet');
+
+      expect(fixture.componentInstance.left).toHaveBeenCalledOnce();
+    });
+
+    it('tells the host when something open needs the rows above', async () => {
+      await render(PHONE);
+      expect(fixture.componentInstance.covers).toBe('none');
+
+      await press('People');
+      expect(fixture.componentInstance.covers).toBe('top');
+    });
+  });
+
+  describe('with room for the list', () => {
+    it('keeps the list beside the page, with the section open', async () => {
+      await render(LAPTOP);
+      await press('People');
+      await press('Silas');
+
+      expect(words('.thing')).toEqual(['Silas']);
+      expect(one('.thing')!.getAttribute('aria-current')).toBe('page');
+      expect(one('.main h1')!.textContent).toBe('Silas');
+      expect(fixture.componentInstance.covers).toBe('none');
+    });
+
+    it('folds the open section away on another tap, and leaves it so when something changes', async () => {
+      await render(LAPTOP);
+      await press('People');
+      await press('People');
+      expect(all('.thing')).toHaveLength(0);
+
+      await change(() => (index = { ...index, pages: [...index.pages] }));
+      expect(all('.thing')).toHaveLength(0);
+    });
+  });
+
+  describe('a player\'s start', () => {
+    const news = [{ pageId: 'silas', partId: 'debt', kind: 'PERSON' as const, title: 'Silas', forYou: true }];
+    const lastTime = { id: 'flood', title: 'The flood', session: flood.session!, excerpt: 'The river took the road.' };
+
+    it('has what is new, last time and then the sections', async () => {
+      index = journalIndex([flood, { ...silas, isNew: true }, inn], { news, lastTime });
+      await render(PHONE);
+
+      expect(words('app-journal-start-view app-journal-row')).toEqual(['SilasNew']);
+      expect(one('.last')!.textContent).toContain('The river took the road.');
+      expect(words('app-journal-list app-journal-row')).toEqual(['Sessions', 'PeopleNew', 'Places']);
+    });
+
+    it('puts tonight first while a session runs', async () => {
+      index = journalIndex([tonight, flood, silas], { news, lastTime });
+      await render(PHONE);
+
+      expect(words('app-journal-row .label')).toEqual(['Tonight', 'Silas', 'Last time', 'Sessions', 'People']);
+      expect(words('app-journal-row .note')).toEqual(['Session 6', 'The flood']);
+    });
+
+    it('opens news at the part that is new', async () => {
+      const scrollIntoView = vi.fn();
+      Object.defineProperty(Element.prototype, 'scrollIntoView', { value: scrollIntoView, configurable: true });
+      index = journalIndex([silas], { news });
+      pages['silas'] = { parts: [{ id: 'old', text: 'Old', forYou: false }, { id: 'debt', heading: 'A debt', text: 'New', forYou: true }] };
+      await render(PHONE);
+      await press('Silas');
+
+      expect(scrollIntoView.mock.contexts[0]).toBe(one('[data-part="debt"]'));
+      expect(one('.is-target h2')!.textContent).toBe('A debt');
+
+      await change(() => undefined);
+      expect(scrollIntoView).toHaveBeenCalledOnce();
+    });
+
+    it('says that nothing has been shared yet, and still has the characters', async () => {
+      index = journalIndex([], { characters: [{ sheetId: 12, name: 'Maren', level: 3 }] });
+      await render(PHONE);
+
+      expect(main().textContent).toContain('Your GM hasn’t shared anything yet.');
+      expect(words('app-journal-row')).toEqual(['Characters']);
+    });
+
+    it('has the name of the campaign beside the list if nothing is new', async () => {
+      await render(LAPTOP);
+
+      expect(one('.main h1')!.textContent).toBe('The Long Road');
+      expect(main().textContent).toContain('Nothing new.');
+    });
+  });
+
+  describe('a section', () => {
+    it('has rows with one line each as long as nothing in it has a picture', async () => {
+      await render(PHONE);
+      await press('People');
+
+      expect(words('.row')).toEqual(['SilasRuns the inn']);
+    });
+
+    it('has cards as soon as one has, with the first letter for the others', async () => {
+      index = journalIndex([{ ...silas, picture: upright }, journalEntry('tobb', { title: 'Tobb' })]);
+      await render(PHONE);
+      await press('People');
+
+      expect(one('.card img')!.getAttribute('src')).toBe('/pictures/facesmall');
+      expect(one('span.card__picture')!.textContent).toBe('T');
+    });
+
+    it('goes back to rows if the only picture cannot be loaded', async () => {
+      index = journalIndex([{ ...silas, picture: upright }]);
+      await render(PHONE);
+      await press('People');
+      one('.card img')!.dispatchEvent(new Event('error'));
+      await fixture.whenStable();
+
+      expect(all('.row')).toHaveLength(1);
+    });
+
+    it('numbers the sessions, unless their title does it', async () => {
+      index = journalIndex([flood, journalEntry('s1', { kind: 'SESSION', title: 'Session 1', session: { number: 1, running: false } })]);
+      await render(PHONE);
+      await press('Sessions');
+
+      expect(words('.name')).toEqual(['5. The flood', 'Session 1']);
+    });
+
+    it('opens the sheet of a character without a page', async () => {
+      index = journalIndex([silas], { characters: [{ sheetId: 12, name: 'Maren', level: 3 }] });
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+      await render(PHONE);
+      await press('Characters');
+      await press('Maren');
+
+      expect(navigate).toHaveBeenCalledWith('/character/12');
+    });
+  });
+
+  describe('a page', () => {
+    const openSilas = (host: Host) => host.way.set({ at: { kind: 'page', pageId: 'silas' }, trail: [] });
+
+    it('says "For you" at the part, if the page is for everyone', async () => {
+      pages['silas'] = { parts: [{ id: 'a', text: 'All', forYou: false }, { id: 'b', text: 'Secret', forYou: true }] };
+      await render(PHONE, openSilas);
+
+      expect(words('.part--for-you .for-you')).toEqual(['For you']);
+      expect(words('.about')).toEqual([]);
+    });
+
+    it('says it once at the title, if the page is not for everyone', async () => {
+      pages['silas'] = { forYou: true, parts: [{ id: 'b', text: 'Secret', forYou: true }] };
+      await render(PHONE, openSilas);
+
+      expect(words('.about')).toEqual(['For you']);
+      expect(all('.part--for-you')).toHaveLength(0);
+    });
+
+    it('follows links in the text and under "Mentioned in"', async () => {
+      pages['silas'] = {
+        parts: [{ id: 'a', text: 'Keeps [the old house](page:inn).', forYou: false }],
+        mentionedIn: [{ id: 'flood', kind: 'SESSION', title: 'The flood' }],
+      };
+      await render(PHONE, openSilas);
+      await press('The flood');
+      expect(one('h1')!.textContent).toBe('The flood');
+      expect(words('.about')).toEqual(['Session 5, December 1']);
+
+      await press('Silas');
+      await press('the old house');
+      expect(one('h1')!.textContent).toBe('The inn');
+    });
+
+    it('puts an upright picture beside the title, a wide one above it, and does without one it cannot load', async () => {
+      pages['silas'] = { picture: upright };
+      pages['inn'] = { picture: { ...upright, height: 200 } };
+      await render(LAPTOP, openSilas);
+      expect(one('.portrait')).not.toBeNull();
+
+      await press('Places');
+      await press('The inn');
+      expect(one('.banner')).not.toBeNull();
+      one('.banner')!.dispatchEvent(new Event('error'));
+      await fixture.whenStable();
+      expect(one('app-journal-page-view img')).toBeNull();
+    });
+
+    it('stands there with its title while it cannot be loaded, and tries again', async () => {
+      journal.getPage.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 500 })));
+      await render(PHONE, openSilas);
+      expect(one('h1')!.textContent).toBe('Silas');
+      expect(one('app-save-problem')!.textContent).toContain('Couldn’t load this page.');
+
+      await press('Try again');
+      expect(main().textContent).toContain('Text of silas');
+      expect(one('app-save-problem')).toBeNull();
+    });
+  });
+
+  describe('when something is not there', () => {
+    const openAt = (pageId: string) => (host: Host) => host.way.set({ at: { kind: 'page', pageId }, trail: [] });
+
+    it('goes back to the start when the GM takes the open page back, and says so', async () => {
+      await render(PHONE, openAt('silas'));
+      await change(() => {
+        index = journalIndex([inn]);
+        delete pages['silas'];
+      });
+
+      expect(one('.notice')!.textContent).toBe('Your GM took this back.');
+      expect(host.textContent).not.toContain('Silas');
+      expect(fixture.componentInstance.way()).toEqual(JOURNAL_START);
+    });
+
+    it('says the same for a hidden page and for one that never existed', async () => {
+      await render(PHONE, openAt('nothing'));
+
+      expect(one('.notice')!.textContent).toBe('This page isn’t in your Journal.');
+    });
+
+    it('tells a GM that the page was deleted', async () => {
+      await render(PHONE, host => {
+        host.source.set({ role: 'gm' });
+        openAt('nothing')(host);
+      });
+
+      expect(one('.notice')!.textContent).toBe('This page was deleted.');
+    });
+
+    it('shows nothing any more to somebody who left the campaign', async () => {
+      await render(LAPTOP, openAt('silas'));
+      connection.set('gone');
+      await fixture.whenStable();
+
+      expect(main().textContent!.trim()).toBe('This Journal isn’t open to you any more.');
+      expect(one('nav')).toBeNull();
+    });
+
+    it('says that there is no connection only where nothing else on the page does', async () => {
+      connection.set('failing');
+      await render(PHONE);
+      expect(one('app-save-problem')!.textContent).toContain('No connection. Trying again.');
+
+      fixture.componentInstance.outside.set(null);
+      await fixture.whenStable();
+      expect(one('app-save-problem')).toBeNull();
+    });
+  });
+
+  describe('for a GM', () => {
+    const asGm = (host: Host) => {
+      host.source.set({ role: 'gm' });
+      host.outside.set(null);
+      host.hasNotes.set(true);
+    };
+
+    it('starts on a phone with tonight and the notes, without a bar of its own', async () => {
+      index = journalIndex([tonight, silas]);
+      await render(PHONE, asGm);
+
+      expect(one('header')).toBeNull();
+      expect(words('app-journal-row .label')).toEqual(['Tonight', 'Session notes', 'People']);
+      await press('Session notes');
+      expect(main().textContent).toContain('The GM\'s own notes');
+    });
+
+    it('opens the running session beside the list, else the notes, else says that all is empty', async () => {
+      index = journalIndex([tonight, silas]);
+      await render(LAPTOP, asGm);
+      expect(one('.main h1')!.textContent).toBe('Session 6');
+
+      await change(() => (index = journalIndex([silas])));
+      expect(main().textContent).toContain('The GM\'s own notes');
+
+      await change(() => (index = journalIndex([])));
+      expect(main().textContent).toContain('The Journal is empty.');
+    });
+
+    it('links the sheet of an NPC', async () => {
+      pages['silas'] = { npc: { sheetId: 44, name: 'Silas' } } as Partial<GmJournalPage>;
+      await render(LAPTOP, asGm);
+      await press('People');
+      await press('Silas');
+
+      expect(one('a[href="/character/44"]')!.textContent).toBe('Open the NPC sheet');
+    });
+  });
+});

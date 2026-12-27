@@ -1,0 +1,11 @@
+/* A link or button that stands on a line of its own. */
+.journal-link {
+  display: inline-flex;
+  align-items: center;
+  min-width: 44px;
+  min-height: 44px;
+  text-align: left;
+  color: var(--color-accent-bright);
+  cursor: pointer;
+}
+.journal-link:hover { text-decoration: underline; text-underline-offset: 3px; }

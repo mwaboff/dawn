@@ -60,11 +60,13 @@ describe('JournalService', () => {
       {
         now: [{ type: 'PAGE', id: 'k3', audience: { kind: 'ALL' } }],
         before: [{ type: 'PAGE', id: 'k3', audience: { kind: 'GM' } }],
+        state: 's1',
       },
       s =>
         s.undoAudience(7, {
           now: [{ type: 'PAGE', id: 'k3', audience: { kind: 'ALL' } }],
           before: [{ type: 'PAGE', id: 'k3', audience: { kind: 'GM' } }],
+          state: 's1',
         }),
     ],
     ['POST', '/gm/sessions', {}, s => s.startSession(7)],

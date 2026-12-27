@@ -1,0 +1,125 @@
+import { Signal, WritableSignal, computed, signal } from '@angular/core';
+
+import { AnyJournalIndex, JournalSectionId, entriesOf, findPage, sectionById } from './journal-contents';
+
+/** Somewhere in the Journal. Only ids: the title of a page that was taken back must not live on in here. */
+export type JournalSpot =
+  | { readonly kind: 'start' }
+  | { readonly kind: 'section'; readonly section: JournalSectionId }
+  /** With `partId` it opens at that part. */
+  | { readonly kind: 'page'; readonly pageId: string; readonly partId?: string }
+  | { readonly kind: 'search'; readonly words: string }
+  | { readonly kind: 'table' }
+  | { readonly kind: 'notes' };
+
+/** `scroll`: how far down the user was when they left it, in px. */
+export type JournalStep = JournalSpot & { readonly scroll?: number };
+
+/** Where the user is, and where they came from, the last place at the end. */
+export interface JournalWay {
+  readonly at: JournalStep;
+  readonly trail: readonly JournalStep[];
+}
+
+export const JOURNAL_START: JournalWay = { at: { kind: 'start' }, trail: [] };
+
+/** Why the user is back at the start without having asked. */
+export type JournalNotice = 'takenBack' | 'notInJournal' | 'deleted';
+
+/** What {@link JournalPlace} needs to know of the view. */
+export interface ViewForPlace {
+  readonly index: Signal<AnyJournalIndex | null>;
+  /** The name of what lies before the Journal, or null if there is nothing to go back to. */
+  readonly outside: Signal<string | null>;
+  readonly leave: () => void;
+  readonly scrolled: () => number;
+}
+
+/** Moves through the Journal, and finds the way back: to the last place that is still there. */
+export class JournalPlace {
+  readonly at = computed(() => this.way().at);
+  readonly notice = signal<JournalNotice | null>(null);
+
+  /** Where Back leads: a place on the trail, by its number, or beyond the start, or nowhere. */
+  private readonly backTo = computed<number | 'start' | 'outside' | null>(() => {
+    const { at, trail } = this.way();
+    const last = trail.map(step => this.nameOf(step) !== null && !isSamePlace(step, at)).lastIndexOf(true);
+    if (last >= 0) return last;
+    if (at.kind !== 'start') return 'start';
+    return this.view.outside() === null ? null : 'outside';
+  });
+  readonly backLabel = computed(() => {
+    const to = this.backTo();
+    if (to === null) return null;
+    if (to === 'outside') return this.view.outside();
+    return to === 'start' ? 'Journal' : this.nameOf(this.way().trail[to]);
+  });
+
+  constructor(private readonly way: WritableSignal<JournalWay>, private readonly view: ViewForPlace) {}
+
+  go(spot: JournalSpot): void {
+    const { at, trail } = this.way();
+    this.notice.set(null);
+    this.way.set({ at: spot, trail: isSamePlace(spot, at) ? trail : [...trail, leftAt(at, this.view.scrolled())] });
+  }
+
+  back(): void {
+    const to = this.backTo();
+    if (to === null) return;
+    if (to === 'outside') {
+      this.view.leave();
+      return;
+    }
+    const { trail } = this.way();
+    this.notice.set(null);
+    this.way.set(to === 'start' ? JOURNAL_START : { at: trail[to], trail: trail.slice(0, to) });
+  }
+
+  startOver(notice: JournalNotice): void {
+    this.way.set({ ...JOURNAL_START });
+    this.notice.set(notice);
+  }
+
+  /** Null for a place that is gone. */
+  private nameOf(spot: JournalSpot): string | null {
+    const index = this.view.index();
+    switch (spot.kind) {
+      case 'start': return 'Journal';
+      case 'search': return 'Search';
+      case 'table': return 'On the table';
+      case 'notes': return 'Session notes';
+      case 'page': return (index && findPage(index, spot.pageId)?.title) ?? null;
+      case 'section': {
+        const section = sectionById(spot.section);
+        return index && entriesOf(index, section).length > 0 ? section.title : null;
+      }
+    }
+  }
+}
+
+/** On the way back the user finds their own place on a page, not the part they were once led to. */
+function leftAt(step: JournalStep, scroll: number): JournalStep {
+  return step.kind === 'page' ? { kind: 'page', pageId: step.pageId, scroll } : { ...step, scroll };
+}
+
+/** Two parts of one page are the same place, and so are two searches. */
+export function isSamePlace(a: JournalSpot, b: JournalSpot): boolean {
+  if (a.kind === 'page' && b.kind === 'page') return a.pageId === b.pageId;
+  if (a.kind === 'section' && b.kind === 'section') return a.section === b.section;
+  return a.kind === b.kind;
+}
+
+export type JournalMove = { readonly kind: 'further' } | { readonly kind: 'back'; readonly steps: number } | { readonly kind: 'replaced' };
+
+/**
+ * What happened between two ways, for a page that keeps the browser's history in step. `back` counts the
+ * places, skipped ones included. Another part of the same page is `replaced`, and so is any other jump.
+ */
+export function compareWays(before: JournalWay, now: JournalWay): JournalMove {
+  const was = [...before.trail, before.at];
+  const is = [...now.trail, now.at];
+  const isSameWay = is.slice(0, was.length).every((step, i) => isSamePlace(step, was[i]));
+  if (isSameWay && is.length === was.length + 1) return { kind: 'further' };
+  if (isSameWay && is.length < was.length) return { kind: 'back', steps: was.length - is.length };
+  return { kind: 'replaced' };
+}

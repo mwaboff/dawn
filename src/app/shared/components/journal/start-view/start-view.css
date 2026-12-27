@@ -1,0 +1,28 @@
+:host { display: block; }
+
+h1 { font-size: var(--journal-title-size); line-height: 1.14; overflow-wrap: anywhere; }
+.quiet { padding: 8px 0; color: var(--color-parchment-a70); }
+
+.news { padding-bottom: 8px; }
+.news h2 { padding-top: 14px; font-family: var(--font-body); font-size: .9375rem; font-weight: 400; color: var(--color-accent-bright); }
+
+.last { display: block; width: 100%; margin-bottom: 10px; padding-top: 14px; text-align: left; cursor: pointer; }
+.last img { display: block; width: 100%; height: auto; aspect-ratio: 2.1; margin-bottom: 14px; object-fit: cover; border: 1px solid var(--color-accent-a30); border-radius: 4px; }
+.last__when { display: flex; align-items: center; gap: 8px; font-size: .9375rem; color: var(--color-accent-bright); }
+.last__title { display: block; margin: 2px 0 6px; font-family: var(--font-display); font-size: 1.375rem; font-weight: 700; line-height: 1.2; overflow-wrap: anywhere; }
+.last:hover .last__title { color: var(--color-accent-bright); }
+.last__text { display: block; max-width: 35.5em; line-height: 1.5; color: var(--color-parchment-a85); }
+
+hr { border: 0; border-top: 1px solid var(--journal-line); margin: 8px var(--journal-pad); }
+
+/* Beside the list the rows stand on the text's own edge. */
+@container journal (min-width: 640px) {
+  .news app-journal-row { margin-inline: -10px; }
+}
+
+/* Alone on the screen everything reaches from edge to edge. */
+@container journal (max-width: 639px) {
+  .news h2, .quiet { padding-inline: var(--journal-pad); }
+  .last { padding: 14px var(--journal-pad) 0; }
+  .last img { width: calc(100% + 2 * var(--journal-pad)); max-width: none; margin: -14px calc(-1 * var(--journal-pad)) 14px; border-width: 0 0 1px; border-radius: 0; }
+}

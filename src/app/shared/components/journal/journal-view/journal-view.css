@@ -1,0 +1,54 @@
+:host {
+  --journal-pad: 16px;
+  --journal-title-size: 2rem;
+  --journal-line: color-mix(in srgb, var(--color-accent) 18%, transparent);
+
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  container: journal / inline-size;
+  font-family: var(--font-body);
+  line-height: 1.5;
+  color: var(--color-parchment);
+}
+
+.journal { flex: 1; display: grid; grid-template: minmax(0, 1fr) / 236px minmax(0, 1fr); gap: 0 12px; min-height: 0; }
+
+nav { padding: 12px 10px 16px 0; border-right: 1px solid var(--journal-line); }
+nav, .main { min-width: 0; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--color-accent-a30) transparent; }
+
+nav .journal-link { padding-left: 6px; }
+
+.main { position: relative; }
+.main:focus-visible { outline-offset: -2px; }
+
+.text { display: block; max-width: 674px; padding: 22px 18px 56px; }
+.text--full { max-width: none; }
+
+header { flex: none; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; min-height: 52px; padding: 0 8px; background: var(--color-bg-darker); border-bottom: 1px solid var(--journal-line); }
+header h1 { font-size: 1.0625rem; }
+
+.back { justify-self: start; display: inline-flex; align-items: center; gap: 4px; min-width: 44px; max-width: 100%; min-height: 44px; padding: 0 8px 0 2px; border-radius: 4px; color: var(--color-accent-bright); cursor: pointer; }
+.back svg { flex: none; }
+.back__label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.notice { margin: 14px 18px 0; padding: 12px 14px; max-width: 638px; border: 1px solid var(--color-accent-a30); border-radius: 4px; background: color-mix(in srgb, var(--color-accent) 6%, var(--color-bg-dark)); }
+
+/* Over the end of the text, which can be scrolled clear of it. */
+app-save-problem { --control-min-h: 44px; position: sticky; bottom: 12px; min-height: 48px; margin: 12px 18px; }
+
+.loading { color: var(--color-parchment-a70); animation: wait .6s step-end; }
+@keyframes wait { from { opacity: 0; } }
+
+@container journal (max-width: 759px) {
+  .journal { grid-template-columns: 206px minmax(0, 1fr); gap: 0 4px; }
+}
+
+@container journal (max-width: 639px) {
+  .journal { --journal-title-size: 1.625rem; grid-template-columns: minmax(0, 1fr); }
+  .text { max-width: 706px; margin-inline: auto; padding: 16px var(--journal-pad) 40px; }
+  .is-list { padding-bottom: 24px; }
+  .notice { margin: 12px var(--journal-pad) 4px; }
+  app-save-problem { margin-inline: var(--journal-pad); }
+}

@@ -1,0 +1,161 @@
+import { signal } from '@angular/core';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { JournalPageSummary } from '../../models/journal-api.model';
+import { journalEntry, journalIndex } from '../../testing/journal-samples';
+import { AnyJournalIndex } from './journal-contents';
+import { JOURNAL_START, JournalPlace, JournalSpot, JournalWay, compareWays } from './journal-place';
+
+const page = (pageId: string, partId?: string): JournalSpot => ({ kind: 'page', pageId, partId });
+const people: JournalSpot = { kind: 'section', section: 'people' };
+
+describe('JournalPlace', () => {
+  const index = signal<AnyJournalIndex | null>(null);
+  const outside = signal<string | null>(null);
+  const way = signal<JournalWay>(JOURNAL_START);
+  let scrolled = 0;
+  const leave = vi.fn();
+  let place: JournalPlace;
+
+  const hasPages = (...pages: JournalPageSummary[]) => index.set(journalIndex(pages));
+
+  beforeEach(() => {
+    hasPages(journalEntry('silas', { title: 'Silas' }), journalEntry('inn', { title: 'The inn', kind: 'PLACE' }));
+    outside.set(null);
+    way.set(JOURNAL_START);
+    scrolled = 0;
+    leave.mockClear();
+    place = new JournalPlace(way, { index, outside, leave, scrolled: () => scrolled });
+  });
+
+  it.each<[JournalSpot, string]>([
+    [{ kind: 'start' }, 'Journal'],
+    [people, 'People'],
+    [page('silas'), 'Silas'],
+    [{ kind: 'search', words: 'bell' }, 'Search'],
+    [{ kind: 'table' }, 'On the table'],
+    [{ kind: 'notes' }, 'Session notes'],
+  ])('names the place it goes back to: %o', (from, name) => {
+    way.set({ at: from, trail: [] });
+    place.go(page('inn'));
+
+    expect(place.backLabel()).toBe(name);
+  });
+
+  it('goes back to the same place, as far down as the user was, with the words they searched for', () => {
+    way.set({ at: { kind: 'search', words: 'bell' }, trail: [] });
+    scrolled = 320;
+    place.go(page('inn'));
+    place.back();
+
+    expect(way()).toEqual({ at: { kind: 'search', words: 'bell', scroll: 320 }, trail: [] });
+  });
+
+  it('goes back to where the user was on a page, not to the part they were led to', () => {
+    way.set({ at: page('silas', 'debt'), trail: [] });
+    scrolled = 90;
+    place.go(page('inn'));
+    place.back();
+
+    expect(way().at).toEqual({ kind: 'page', pageId: 'silas', scroll: 90 });
+  });
+
+  it('goes back step by step', () => {
+    place.go(people);
+    place.go(page('silas'));
+    place.go(page('inn'));
+
+    const labels = [0, 1, 2].map(() => {
+      const label = place.backLabel();
+      place.back();
+      return label;
+    });
+
+    expect(labels).toEqual(['Silas', 'People', 'Journal']);
+    expect(place.at().kind).toBe('start');
+  });
+
+  it('skips a page that is gone, and never leads to where the user is already', () => {
+    place.go(page('inn'));
+    place.go(page('silas'));
+    place.go(page('inn'));
+    hasPages(journalEntry('inn', { title: 'The inn', kind: 'PLACE' }));
+
+    expect(place.backLabel()).toBe('Journal');
+  });
+
+  it('skips a section in which nothing is left', () => {
+    place.go(people);
+    place.go(page('inn'));
+    hasPages(journalEntry('inn', { kind: 'PLACE' }));
+
+    expect(place.backLabel()).toBe('Journal');
+  });
+
+  it('leads from a page opened by its address to the start', () => {
+    way.set({ at: page('silas'), trail: [] });
+
+    expect(place.backLabel()).toBe('Journal');
+    place.back();
+    expect(way()).toEqual(JOURNAL_START);
+  });
+
+  it('leaves the Journal from the start, if something is before it', () => {
+    expect(place.backLabel()).toBeNull();
+    place.back();
+    expect(leave).not.toHaveBeenCalled();
+
+    outside.set('Sheet');
+    expect(place.backLabel()).toBe('Sheet');
+    place.back();
+    expect(leave).toHaveBeenCalledOnce();
+  });
+
+  it('adds nothing to the trail for another part of the same page', () => {
+    place.go(page('silas'));
+    place.go(page('silas', 'debt'));
+
+    expect(way().at).toEqual(page('silas', 'debt'));
+    expect(way().trail).toHaveLength(1);
+  });
+
+  it('forgets the notice as soon as the user goes on', () => {
+    place.startOver('takenBack');
+    expect(place.notice()).toBe('takenBack');
+
+    place.go(people);
+    expect(place.notice()).toBeNull();
+  });
+
+  it('keeps no titles', () => {
+    place.go(page('silas'));
+    place.go(page('inn'));
+
+    expect(JSON.stringify(way())).not.toMatch(/Silas|The inn/);
+  });
+});
+
+describe('compareWays', () => {
+  const start: JournalSpot = { kind: 'start' };
+  const deep: JournalWay = { at: page('inn'), trail: [start, people, page('silas')] };
+
+  it('knows a step further', () => {
+    const before: JournalWay = { at: page('silas'), trail: [start, people] };
+
+    expect(compareWays(before, deep)).toEqual({ kind: 'further' });
+  });
+
+  it('counts the steps back', () => {
+    expect(compareWays(deep, { at: page('silas'), trail: [start, people] })).toEqual({ kind: 'back', steps: 1 });
+    expect(compareWays(deep, { at: { ...people, scroll: 40 }, trail: [start] })).toEqual({ kind: 'back', steps: 2 });
+  });
+
+  it.each<[string, JournalWay, JournalWay]>([
+    ['the start after a page opened by its address', { at: page('silas'), trail: [] }, JOURNAL_START],
+    ['another part of the same page', deep, { ...deep, at: page('inn', 'cellar') }],
+    ['a place that is not on the trail', deep, { at: page('other'), trail: [start, people] }],
+    ['a longer way that began elsewhere', { at: page('silas'), trail: [] }, { at: page('inn'), trail: [start] }],
+  ])('calls everything else replaced: %s', (_, before, now) => {
+    expect(compareWays(before, now)).toEqual({ kind: 'replaced' });
+  });
+});

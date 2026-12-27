@@ -1,0 +1,58 @@
+@let shown = page();
+<header [class.has-portrait]="isPortrait()">
+  @if (picture(); as picture) {
+    <img
+      [class]="isPortrait() ? 'portrait' : 'banner'"
+      [src]="pictureUrl(picture)"
+      [width]="picture.width"
+      [height]="picture.height"
+      alt=""
+      (error)="pictures.drop(picture)"
+    />
+  }
+  <div class="head">
+    @if (shown.forYou) {
+      <p class="about">For you</p>
+    }
+    @if (about(); as about) {
+      <p class="about">{{ about }}</p>
+    }
+    <h1>{{ shown.title }}</h1>
+    @if (shown.summary) {
+      <p class="summary">{{ shown.summary }}</p>
+    }
+  </div>
+</header>
+
+@if (shown.parts) {
+  @for (part of shown.parts; track part.id) {
+    @let isForYou = part.forYou && !shown.forYou;
+    <section class="part" [class.part--for-you]="isForYou" [class.is-target]="part.id === partId()" [attr.data-part]="part.id">
+      @if (isForYou) {
+        <p class="for-you">For you</p>
+      }
+      @if (part.heading) {
+        <h2>{{ part.heading }}</h2>
+      }
+      <app-journal-text [text]="part.text" [campaignId]="campaignId()" [pages]="pages()" (openPage)="go.emit({ kind: 'page', pageId: $event })" />
+    </section>
+  }
+} @else if (!isFailed()) {
+  <p class="loading" role="status">Loading</p>
+}
+
+@if (sheetPath(); as path) {
+  <a class="journal-link" [routerLink]="path">Open the character sheet</a>
+}
+<ng-content />
+
+@if (shown.mentionedIn?.length) {
+  <footer>
+    <h2>Mentioned in</h2>
+    <ul>
+      @for (other of shown.mentionedIn; track other.id) {
+        <li><button type="button" class="journal-link" (click)="go.emit({ kind: 'page', pageId: other.id })">{{ other.title }}</button></li>
+      }
+    </ul>
+  </footer>
+}

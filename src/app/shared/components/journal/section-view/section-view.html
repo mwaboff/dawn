@@ -1,0 +1,26 @@
+<h1>{{ section().title }}</h1>
+
+<ul [class.cards]="hasCards()" [class.cards--wide]="hasCards() && section().cards === 'wide'">
+  @for (entry of entries(); track entry.page?.id ?? entry.character) {
+    <li>
+      <button type="button" [class]="hasCards() ? 'card' : 'row'" (click)="open(entry)">
+        @if (hasCards()) {
+          @if (pictures.of(entry.page); as picture) {
+            <img class="card__picture" [src]="pictureUrl(picture)" alt="" loading="lazy" (error)="pictures.drop(picture)" />
+          } @else {
+            <span class="card__picture" aria-hidden="true">{{ entry.title.charAt(0) }}</span>
+          }
+        }
+        <span class="name">
+          <span class="name__text">{{ numbered(entry) }}</span>
+          @if (entry.page?.isNew) {
+            <app-journal-dot />
+          }
+        </span>
+        @if (!hasCards() && entry.line) {
+          <span class="row__line">{{ entry.line }}</span>
+        }
+      </button>
+    </li>
+  }
+</ul>

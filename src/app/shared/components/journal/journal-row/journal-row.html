@@ -1,0 +1,9 @@
+<button type="button" [attr.aria-current]="isCurrent() ? 'page' : null" [attr.aria-expanded]="isOpen()" (click)="chosen.emit()">
+  <span class="label">{{ label() }}</span>
+  @if (note(); as note) {
+    <span class="note">{{ note }}</span>
+  }
+  @if (isNew()) {
+    <app-journal-dot />
+  }
+</button>
