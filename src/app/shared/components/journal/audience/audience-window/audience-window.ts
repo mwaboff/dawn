@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, OnInit, computed, input, linkedSignal, output } from '@angular/core';
 
-import { GmJournalIndex, GmJournalPage, JournalAudience } from '../../../../models/journal-api.model';
+import { GmJournalIndex, GmJournalPage } from '../../../../models/journal-api.model';
 import { JournalSharing } from '../../journal-sharing';
 import { SharingMessageLine } from '../../sharing-message/sharing-message';
 import { AudienceChoice, AudienceOption, AudienceOptionId } from '../audience-choice/audience-choice';
@@ -8,8 +8,7 @@ import { audienceOptions, likePageWhenOpened } from '../audience-options';
 import { EVERYONE, GM_ONLY, compareReaders, playersIn, withToggled } from '../audience-changes';
 import { readersInSentence } from '../audience-words';
 import { OPENS_MAP, hasClosedLinks } from '../closed-links';
-import { staysWith, textsOn, thingsOn, warningsAbout } from '../describe-sharing';
-import { partReaders } from '../part-readers';
+import { audienceOf, readersOf, staysWith, textsOn, warningsAbout } from '../describe-sharing';
 
 /**
  * What the window "Who sees …?" holds for a page, or a part, line or pin on it, that the server has. Each tap counts at once. The
@@ -61,9 +60,8 @@ export class AudienceWindow implements OnInit {
   private readonly isLine = computed(() => this.page().lines.some(({ id }) => id === this.id()));
   private readonly isNotKnown = computed(() => this.sharing().unsure(this.page().id) === 'notKnown');
   /** Who it is for by itself. */
-  private readonly audience = computed<JournalAudience>(() =>
-    this.isPage() ? this.page().audience : thingsOn(this.page()).find(({ id }) => id === this.id())?.audience ?? GM_ONLY);
-  private readonly readers = computed(() => (this.isPage() ? this.audience() : partReaders(this.page().audience, this.audience())));
+  private readonly audience = computed(() => audienceOf(this.page(), this.id()));
+  private readonly readers = computed(() => readersOf(this.page(), this.id()));
   readonly ticked = computed(() => (this.isNotKnown() ? [] : playersIn(this.readers(), this.index().players)));
   readonly wanted = computed(() => {
     const ticks = this.sharing().ticks(this.id());
@@ -78,7 +76,7 @@ export class AudienceWindow implements OnInit {
   /** Always the same ones, whoever sees the page. */
   readonly options = computed<readonly AudienceOption[]>(() => {
     const [audience, readers] = this.isNotKnown() ? [] : [this.audience(), this.readers()];
-    return audienceOptions({ audience, readers, page: this.isPage() || this.isLine() ? null : this.page(), players: this.index().players, hasLikePage: this.hasLikePage() });
+    return audienceOptions({ audience, readers, page: this.isPage() ? null : this.page(), isLine: this.isLine(), players: this.index().players, hasLikePage: this.hasLikePage() });
   });
   private readonly hasLikePage = likePageWhenOpened(() => this.page().audience);
 

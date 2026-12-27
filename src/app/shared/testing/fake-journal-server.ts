@@ -3,8 +3,7 @@ import { NEVER, Observable, defer, of, switchMap, tap, throwError, timer } from 
 import { vi } from 'vitest';
 
 import { isFor, isSameAudience } from '../components/journal/audience/audience-changes';
-import { partReaders } from '../components/journal/audience/part-readers';
-import { pinReadersOf, readersOf } from './journal-samples';
+import { thingReadersOf, readersOf } from './journal-samples';
 import {
   AddJournalLineRequest, CreateJournalPageRequest, EditJournalLineRequest, GmJournalAddedLine, GmJournalFear, GmJournalIndex, GmJournalLine, GmJournalPage,
   GmJournalPart, GmJournalPin, GmJournalSavedPage, GmJournalSearchHit, GmJournalShown, JournalAudience, JournalAudienceChange, JournalAudienceState,
@@ -122,7 +121,7 @@ export class FakeJournalServer {
     if (this.lacksPage(request.linkPageId)) return refuseField('linkPageId');
     const pin = this.pinFrom(request, `pin${++this.ids}`, { kind: 'GM' });
     this.pages.set(mapId, { ...map, pins: [...map.pins, pin] });
-    return of({ ...pin, readers: pinReadersOf(map, pin) });
+    return of({ ...pin, readers: thingReadersOf(map, pin) });
   }));
 
   readonly updatePin = vi.fn((_: number, id: string, request: JournalPinRequest) => this.save((): Observable<GmJournalPin> => {
@@ -132,7 +131,7 @@ export class FakeJournalServer {
     if (this.lacksPage(request.linkPageId)) return refuseField('linkPageId');
     const pin = this.pinFrom(request, id, before.audience);
     const contents = ({ x, y, label, sign, link }: GmJournalPin) => JSON.stringify([x, y, label ?? null, sign, link?.id ?? null]);
-    const readers = pinReadersOf(map, before);
+    const readers = thingReadersOf(map, before);
     if (contents(pin) !== contents(before) && request.readers !== readers) return refuse(409, 'Readers Changed');
     this.pages.set(map.id, { ...map, pins: map.pins.map(other => (other.id === id ? pin : other)) });
     return of({ ...pin, readers });
@@ -382,11 +381,8 @@ function some(userIds: number[]): JournalAudience {
 
 /** As the server sends it: with those who really read the page, and each line. */
 function withReaders(page: GmJournalPage): GmJournalPage {
-  const ofLine = (audience: JournalAudience) => {
-    const readers = partReaders(page.audience, audience);
-    return readers.kind === 'GM' ? 'GM' : JSON.stringify(readers);
-  };
-  return { ...page, readers: readersOf(page), lines: page.lines.map(line => ({ ...line, readers: ofLine(line.audience) })), pins: page.pins.map(pin => ({ ...pin, readers: pinReadersOf(page, pin) })) };
+  const withOwn = <T extends { audience: JournalAudience }>(thing: T): T => ({ ...thing, readers: thingReadersOf(page, thing) });
+  return { ...page, readers: readersOf(page), lines: page.lines.map(withOwn), pins: page.pins.map(withOwn) };
 }
 
 function refuse(status: number, error?: string): Observable<never> {

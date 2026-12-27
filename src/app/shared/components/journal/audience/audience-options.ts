@@ -21,14 +21,15 @@ export function likePageWhenOpened(page: () => JournalAudience | null, isOpen: (
  * @param audience who it is for by itself, if that is known
  * @param readers who sees it, if that is known
  * @param page what it stands on. Null for a page itself
+ * @param isLine of an evening. Who has the page follows from its lines, so it is nothing to choose
  * @param hasLikePage from {@link likePageWhenOpened}
  */
-export function audienceOptions({ audience, readers, page, players, hasLikePage }: {
+export function audienceOptions({ audience, readers, page, isLine = false, players, hasLikePage }: {
   audience?: JournalAudience; readers?: JournalAudience; page: Pick<JournalPageRef, 'kind'> & { audience: JournalAudience } | null; players: readonly JournalPlayer[];
-  hasLikePage: boolean;
+  isLine?: boolean; hasLikePage: boolean;
 }): AudienceOption[] {
   const everyone: AudienceOption = { id: 'everyone', label: 'Everyone', note: 'Also players who join later', sign: EVERYONE, isChosen: readers?.kind === 'ALL' };
-  if (!page || !hasLikePage) return [everyone, { id: 'gmOnly', label: 'GM only', sign: GM_ONLY, isChosen: audience?.kind === 'GM' }];
+  if (!page || isLine || !hasLikePage) return [everyone, { id: 'gmOnly', label: 'GM only', sign: GM_ONLY, isChosen: audience?.kind === 'GM' }];
   const isLikePage = audience?.kind === 'ALL';
   return [
     { ...everyone, isChosen: everyone.isChosen && !isLikePage },

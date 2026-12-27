@@ -1,5 +1,5 @@
 import { partReaders } from '../components/journal/audience/part-readers';
-import { GmJournalPage, GmJournalPin, JournalIndex, JournalPage, JournalPageSummary } from '../models/journal-api.model';
+import { GmJournalPage, JournalAudience, JournalIndex, JournalPage, JournalPageSummary } from '../models/journal-api.model';
 
 export function journalEntry(id: string, overrides: Partial<JournalPageSummary> = {}): JournalPageSummary {
   return { id, kind: 'PERSON', title: `Title of ${id}`, ...overrides };
@@ -28,9 +28,9 @@ export function readersOf({ audience, parts }: Pick<GmJournalPage, 'audience' | 
   return JSON.stringify([audience, readers]);
 }
 
-/** As the server says it: who really reads one pin of a map. */
-export function pinReadersOf(map: Pick<GmJournalPage, 'audience'>, pin: Pick<GmJournalPin, 'audience'>): string {
-  const readers = partReaders(map.audience, pin.audience);
+/** As the server says it: who really reads one line or pin of a page. */
+export function thingReadersOf(page: Pick<GmJournalPage, 'audience'>, thing: { audience: JournalAudience }): string {
+  const readers = partReaders(page.audience, thing.audience);
   return readers.kind === 'GM' ? 'GM' : JSON.stringify(readers);
 }
 

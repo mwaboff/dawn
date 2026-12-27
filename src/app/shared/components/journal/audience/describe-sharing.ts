@@ -1,6 +1,6 @@
-import { GmJournalLine, GmJournalPage, GmJournalPageSummary, GmJournalPart, GmJournalPin, JournalAudience, JournalAudienceChange, JournalAudienceState, JournalPlayer } from '../../../models/journal-api.model';
+import { GmJournalLine, GmJournalPage, GmJournalPageSummary, GmJournalPart, GmJournalPin, JournalAudience, JournalAudienceChange, JournalAudienceState, JournalAudienceTarget, JournalPlayer } from '../../../models/journal-api.model';
 import { quoted } from '../quoted';
-import { EVERYONE, compareReaders, isFor, isSameAudience, onlyFor, playersIn } from './audience-changes';
+import { EVERYONE, GM_ONLY, compareReaders, isFor, isSameAudience, onlyFor, playersIn } from './audience-changes';
 import { readersHave, readersInSentence } from './audience-words';
 import { closedLinkWarnings, closedPinWarnings } from './closed-links';
 import { partReaders } from './part-readers';
@@ -16,36 +16,36 @@ export function thingsOn({ parts, lines, pins }: GmJournalPage): (GmJournalPart 
   return [...parts, ...lines, ...pins];
 }
 
+/** Who a page, or a thing on it, is for by itself. Only for the GM if it is there no more. */
+export function audienceOf(page: GmJournalPage, id: string): JournalAudience {
+  return id === page.id ? page.audience : thingsOn(page).find(thing => thing.id === id)?.audience ?? GM_ONLY;
+}
+
+/** What the server calls it. A line is a part of its page too. */
+export function typeOn(page: GmJournalPage, id: string): JournalAudienceTarget {
+  if (id === page.id) return 'PAGE';
+  return page.pins.some(pin => pin.id === id) ? 'PIN' : 'PART';
+}
+
 /** Of several states of one thing the last one counts. */
 export function audienceIn(states: readonly JournalAudienceState[], id: string, otherwise: JournalAudience): JournalAudience {
   return states.filter(state => state.id === id).at(-1)?.audience ?? otherwise;
 }
 
 /** Who sees a page and each thing on it. */
-export function statesOn({ id, audience, parts, pins }: GmJournalPage): JournalAudienceState[] {
-  return [
-    { type: 'PAGE', id, audience },
-    ...parts.map((part): JournalAudienceState => ({ type: 'PART', id: part.id, audience: part.audience })),
-    ...pins.map((pin): JournalAudienceState => ({ type: 'PIN', id: pin.id, audience: pin.audience })),
-  ];
+export function statesOn(page: GmJournalPage): JournalAudienceState[] {
+  return [page, ...thingsOn(page)].map(({ id, audience }) => ({ type: typeOn(page, id), id, audience }));
 }
 
 export function withAudiences(page: GmJournalPage, states: readonly JournalAudienceState[]): GmJournalPage {
-  const audienceOf = (id: string, now: JournalAudience) => audienceIn(states, id, now);
-  const isPageSame = isSameAudience(audienceOf(page.id, page.audience), page.audience);
-  return {
-    ...page,
-    audience: audienceOf(page.id, page.audience),
-    parts: page.parts.map(part => ({ ...part, audience: audienceOf(part.id, part.audience) })),
-    lines: page.lines.map(line => {
-      const audience = audienceOf(line.id, line.audience);
-      return { ...line, audience, readers: isPageSame && isSameAudience(audience, line.audience) ? line.readers : undefined };
-    }),
-    pins: page.pins.map(pin => {
-      const audience = audienceOf(pin.id, pin.audience);
-      return { ...pin, audience, readers: isPageSame && isSameAudience(audience, pin.audience) ? pin.readers : undefined };
-    }),
+  const now = <T extends { id: string; audience: JournalAudience }>(thing: T): T => ({ ...thing, audience: audienceIn(states, thing.id, thing.audience) });
+  const isPageSame = isSameAudience(now(page).audience, page.audience);
+  // What the server said of the readers is not true any more once others have it.
+  const withReaders = <T extends { id: string; audience: JournalAudience; readers?: string }>(thing: T): T => {
+    const isSame = isPageSame && isSameAudience(now(thing).audience, thing.audience);
+    return { ...now(thing), readers: isSame ? thing.readers : undefined };
   };
+  return { ...now(page), parts: page.parts.map(now), lines: page.lines.map(withReaders), pins: page.pins.map(withReaders) };
 }
 
 /** The page after a change, if it was about this one. What changed nothing doesn't say either that the page is as it is here. */
@@ -143,7 +143,5 @@ function onlyName(before: GmJournalPage, now: GmJournalPage, id: string, players
 
 /** Who sees a page, or a thing on it. */
 export function readersOf(page: GmJournalPage, id: string): JournalAudience {
-  if (id === page.id) return page.audience;
-  const thing = thingsOn(page).find(other => other.id === id);
-  return thing ? partReaders(page.audience, thing.audience) : { kind: 'GM' };
+  return id === page.id ? page.audience : partReaders(page.audience, audienceOf(page, id));
 }

@@ -1,11 +1,11 @@
 import { Signal, computed, effect, inject, linkedSignal, signal, untracked } from '@angular/core';
 import { Observable, concat, defer, finalize, tap } from 'rxjs';
 
-import { GmJournalIndex, GmJournalPage, JournalAudience, JournalAudienceChange, JournalAudienceState, JournalAudienceTarget, JournalTableNote } from '../../models/journal-api.model';
+import { GmJournalIndex, GmJournalPage, JournalAudience, JournalAudienceChange, JournalAudienceState, JournalTableNote } from '../../models/journal-api.model';
 import { JournalService } from '../../services/journal.service';
 import { isGone, isRefused, statusOf } from '../../utils/http-error.utils';
 import { GM_ONLY, compareReaders, isFor, isSameAudience, onlyFor } from './audience/audience-changes';
-import { SharingContext, describeSharing, nameOnPage, readersOf, statesOn, thingsOn, withAudiences, withChange } from './audience/describe-sharing';
+import { SharingContext, audienceOf, describeSharing, nameOnPage, readersOf, statesOn, typeOn, withAudiences, withChange } from './audience/describe-sharing';
 import { Unsure } from './audience/part-readers';
 import { JournalLive } from './journal-live.service';
 import { JournalPlace } from './journal-place';
@@ -501,16 +501,6 @@ export class JournalSharing {
     const open = this.store.page();
     return open?.id === page.id && 'version' in open ? open : page;
   }
-}
-
-function audienceOf(page: GmJournalPage, id: string): JournalAudience {
-  if (id === page.id) return page.audience;
-  return thingsOn(page).find(thing => thing.id === id)?.audience ?? { kind: 'GM' };
-}
-
-function typeOn(page: GmJournalPage, id: string): JournalAudienceTarget {
-  if (id === page.id) return 'PAGE';
-  return page.pins.some(pin => pin.id === id) ? 'PIN' : 'PART';
 }
 
 /** Whether a thing is for exactly these, and players who are named have its page too. */

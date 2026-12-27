@@ -96,6 +96,11 @@ describe('a map with pins', () => {
     expect(say(map(some(7), some(7)), map(some(7), GM), 'bell')?.text).toContain('Tam Reed still has the map.');
   });
 
+  it('has the lines of an evening among its things', () => {
+    const line = { id: 'line', text: '', audience: some(8), at: '', step: 0 };
+    expect(statesOn({ ...map(ALL, GM), pins: [], lines: [line] })).toEqual([{ type: 'PAGE', id: 'harbor', audience: ALL }, { type: 'PART', id: 'line', audience: some(8) }]);
+  });
+
   it('says of each thing on it what it is', () => {
     expect(statesOn(map(ALL, GM, some(7)))).toEqual([
       { type: 'PAGE', id: 'harbor', audience: ALL }, { type: 'PIN', id: 'bell', audience: GM }, { type: 'PIN', id: 'inn', audience: some(7) },

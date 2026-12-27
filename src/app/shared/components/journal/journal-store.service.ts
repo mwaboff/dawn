@@ -133,18 +133,14 @@ export class JournalStore {
   /** The server's answer about one pin of a map, or null for one that is deleted. Shown at once, like a saved page. */
   showPin(mapId: string, pinId: string, pin: GmJournalPin | null): void {
     this.loadingPage?.unsubscribe();
-    this.openPage.update(page => {
-      if (page?.id !== mapId || !('version' in page)) return page;
-      const isKnown = page.pins.some(({ id }) => id === pinId);
-      return { ...page, pins: pin && !isKnown ? [...page.pins, pin] : page.pins.flatMap(other => (other.id === pinId ? pin ?? [] : other)) };
-    });
+    this.openPage.update(page => (page?.id === mapId && 'version' in page ? { ...page, pins: withThing(page.pins, pinId, pin) } : page));
     this.reload();
   }
 
   /** The server's answer about one line of a session, or null for one that is deleted. Shown at once, like a saved page. */
   showLine(pageId: string, lineId: string, line: GmJournalLine | null): void {
     this.loadingPage?.unsubscribe();
-    this.openPage.update(page => (page?.id === pageId && 'version' in page ? { ...page, lines: withLine(page.lines, lineId, line) } : page));
+    this.openPage.update(page => (page?.id === pageId && 'version' in page ? { ...page, lines: withThing(page.lines, lineId, line) } : page));
     this.reload();
   }
 
@@ -269,9 +265,8 @@ export class JournalStore {
   }
 }
 
-/** A new line is the last one. */
-function withLine(lines: readonly GmJournalLine[], lineId: string, line: GmJournalLine | null): GmJournalLine[] {
-  const isKnown = lines.some(({ id }) => id === lineId);
-  if (line && !isKnown) return [...lines, line];
-  return lines.flatMap(other => (other.id === lineId ? line ?? [] : other));
+/** A line or a pin takes the place of the one with that ID, or of none: then it is the last one. */
+function withThing<T extends GmJournalLine | GmJournalPin>(things: readonly T[], id: string, thing: T | null): T[] {
+  if (thing && !things.some(other => other.id === id)) return [...things, thing];
+  return things.flatMap(other => (other.id === id ? thing ?? [] : other));
 }
