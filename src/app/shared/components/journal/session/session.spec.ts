@@ -205,6 +205,20 @@ describe('A session in the Journal of a GM', () => {
       expect(message()).toContain('This line is hidden from everyone.');
     });
 
+    it('shows a picture in its size, and a tap opens that and not the line', async () => {
+      server.pages.set('s6', gmJournalPage('s6', {
+        kind: 'SESSION', title: 'Session 6', session: { number: 6, date: TODAY, running: true }, audience: { kind: 'ALL' }, parts: [], shown: [],
+        lines: [line('a', 'Look: ![A door](picture:door)')], pictures: [{ id: 'door', title: '', width: 640, height: 480 }],
+      }));
+      await render(PHONE);
+      const picture = host.querySelector<HTMLElement>('app-journal-gm-lines app-journal-picture')!;
+      expect(picture.style.getPropertyValue('--width')).toBe('640px');
+      clickOnce(picture.querySelector('img')!);
+      await settle();
+      expect(document.querySelector('app-journal-picture-viewer')).not.toBeNull();
+      expect(host.querySelector('app-journal-line-editor')).toBeNull();
+    });
+
     it('is in sight once it is written, also if the GM had scrolled up', async () => {
       const style = document.head.appendChild(document.createElement('style'));
       style.textContent = '.main { overflow-y: auto !important; }';

@@ -9,7 +9,7 @@
 :host(.is-live) { border-top: 2px solid var(--color-accent); }
 
 .start { gap: 8px; font-size: 1rem; }
-.state { display: flex; align-items: center; min-height: 44px; color: var(--color-accent-bright); }
+.state { display: flex; align-items: center; min-height: 44px; padding-block: 4px 8px; color: var(--color-accent-bright); }
 .is-trouble { color: var(--color-error-text-on-dark); }
 
 .buttons { display: flex; gap: 10px; margin-top: 8px; }

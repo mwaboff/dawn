@@ -29,7 +29,7 @@ import { stayAtEnd } from '../stay-at-end';
           @if (isForYou) {
             <p>For you</p>
           }
-          <app-journal-line-text [campaignId]="campaignId()" [line]="line" [pages]="pages()" (openPage)="go.emit({ kind: 'page', pageId: $event })" />
+          <app-journal-line-text [campaignId]="campaignId()" [line]="line" [pictures]="page().pictures ?? []" [pages]="pages()" (openPage)="go.emit({ kind: 'page', pageId: $event })" />
         </li>
       } @empty {
         <li class="none">Nothing yet.</li>

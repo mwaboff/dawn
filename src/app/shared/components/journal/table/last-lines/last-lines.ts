@@ -14,7 +14,8 @@ import { LineText } from '../../session/line-text/line-text';
     }
   `,
   styles: `
-    :host { display: grid; gap: 6px; }
+    /* A picture leaves room for the lines after it. A tap shows it large. */
+    :host { --picture-max-height: 120px; display: grid; gap: 6px; }
     app-journal-line-text:not(:last-child) { color: var(--color-parchment-a70); }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,

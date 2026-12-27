@@ -20,7 +20,7 @@
         } @else {
           <!-- The button is for the keyboard. A finger may tap the text anywhere. -->
           <app-journal-line-text [class.is-hidden]="row.isHidden" [class.can-tap]="row.canTap" [campaignId]="campaignId()" [line]="{ text: row.text, live: row.isLive }"
-            [pages]="index().pages" (openPage)="go.emit({ kind: 'page', pageId: $event })" (click)="row.canTap && edit(row, $event)" />
+            [pictures]="page().pictures ?? []" [pages]="index().pages" (openPage)="go.emit({ kind: 'page', pageId: $event })" (click)="row.canTap && edit(row, $event)" />
           @if (row.canTap) {
             <button type="button" class="change" [attr.aria-label]="'Change this line: ' + row.text" (click)="edit(row, $event)">Change</button>
           }

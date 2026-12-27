@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 
-import { JournalLine } from '../../../../models/journal-api.model';
+import { JournalLine, JournalPicture } from '../../../../models/journal-api.model';
 import { JournalText } from '../../markdown/journal-text/journal-text';
 
 /** The text of one line. While it is written live it says so, and stands there as it is typed: what it will look like comes with the end. */
@@ -11,7 +11,7 @@ import { JournalText } from '../../markdown/journal-text/journal-text';
     @if (line().live) {
       <p><span class="live">Live</span>{{ line().text }}<i class="caret" aria-hidden="true"></i></p>
     } @else {
-      <app-journal-text [text]="line().text" [campaignId]="campaignId()" [pages]="pages()" (openPage)="openPage.emit($event)" />
+      <app-journal-text [text]="line().text" [pictures]="pictures()" [campaignId]="campaignId()" [pages]="pages()" (openPage)="openPage.emit($event)" />
     }
   `,
   styles: `
@@ -31,5 +31,7 @@ export class LineText {
   readonly line = input.required<Pick<JournalLine, 'text' | 'live'>>();
   /** The pages this reader has, for the links. */
   readonly pages = input<readonly { id: string }[]>([]);
+  /** Those in the texts of its page, for their size. */
+  readonly pictures = input<readonly JournalPicture[]>([]);
   readonly openPage = output<string>();
 }
