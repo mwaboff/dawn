@@ -1,6 +1,6 @@
 <app-journal-page-view [campaignId]="campaignId()" [page]="readable()" [pages]="index().pages" [partId]="partId()" [isFailed]="isFailed()"
   [partControl]="sharedPage() ? partControl : undefined" (go)="go.emit($event)">
-  <div page-actions class="actions">
+  <div page-actions class="actions" [class.actions--map]="page().kind === 'MAP'">
     @if (sharedPage(); as page) {
       <app-journal-audience-control isBox [sharing]="sharing()" [index]="index()" [page]="page" [id]="page.id" [sign]="pageSign()!" />
       <app-journal-show-button [sharing]="sharing()" [index]="index()" [page]="page" />

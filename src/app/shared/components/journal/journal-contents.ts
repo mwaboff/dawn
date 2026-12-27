@@ -72,6 +72,11 @@ export function runningSession(index: AnyJournalIndex): JournalPageSummary | und
   return index.pages.find(page => page.session?.running);
 }
 
+/** The page is its picture, with a title and no text. */
+export function isOnlyPicture(kind: JournalPageKind): boolean {
+  return kind === 'PICTURE' || kind === 'MAP';
+}
+
 /** For the names of those who see something. Only a GM is sent them. */
 export function playersOf(index: AnyJournalIndex | null): readonly JournalPlayer[] {
   return index && 'players' in index ? index.players : [];

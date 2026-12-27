@@ -1,6 +1,6 @@
 @let shown = page();
 <header [class.has-portrait]="isPortrait()">
-  @if (shown.picture && !isPicture()) {
+  @if (shown.picture && !isPicture() && !isMap()) {
     <app-journal-picture [class]="isPortrait() ? 'portrait' : 'banner'" [isSmall]="isPortrait()" [campaignId]="campaignId()" [picture]="shown.picture" [label]="shown.title" />
   }
   <div class="head">
@@ -20,6 +20,14 @@
 
 @if (shown.picture && isPicture()) {
   <app-journal-picture class="whole" [campaignId]="campaignId()" [picture]="shown.picture" [label]="shown.title" />
+}
+
+@if (shown.picture && isMap() && (shown.parts || isFailed())) {
+  <!-- Not before all of the page is here, or the map would move when what stands below it arrives. -->
+  @for (mapId of [shown.id]; track mapId) {
+    <app-journal-map-view [campaignId]="campaignId()" [mapId]="mapId" [title]="shown.title" [picture]="shown.picture" [pins]="shown.pins ?? []" [audience]="shown.audience" [canPoint]="canPoint()"
+      (openPage)="go.emit({ kind: 'page', pageId: $event })" />
+  }
 }
 
 @if (shown.parts) {
@@ -44,7 +52,7 @@
       <app-journal-text [text]="part.text" [pictures]="shown.pictures ?? []" [campaignId]="campaignId()" [pages]="pages()" (openPage)="go.emit({ kind: 'page', pageId: $event })" />
     </section>
   }
-} @else if (!isFailed()) {
+} @else if (!isFailed() && !isMap()) {
   <p class="journal-loading" role="status">Loading</p>
 }
 

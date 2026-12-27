@@ -1,0 +1,14 @@
+@for (ring of rings(); track ring.ping.id) {
+  <div class="spot" [class.is-sent]="ring.ping.isSent" [style.left.px]="ring.x" [style.top.px]="ring.y"><i></i><i></i><b></b></div>
+  @if (ring.ping.isSent) {
+    <span #name class="name" [attr.data-ping]="ring.ping.id" [style.left.px]="ring.x" [style.top.px]="ring.y + (nameTops().get(ring.ping.id) ?? 0)" [style.--shift]="ring.shift + '%'">{{ ring.ping.name }}</span>
+  }
+}
+@for (hint of hints(); track hint.ping.id) {
+  <button type="button" class="hint" [style.left.px]="hint.hintX" [style.top.px]="hint.hintY" [style.--shift]="hint.hintShift + '%'"
+    [attr.aria-label]="hint.ping.name + ' points elsewhere on the map. Go there'" (click)="show(hint.ping)">
+    <svg viewBox="0 0 24 24" [style.rotate.rad]="hint.turn" aria-hidden="true"><path d="M4 12h15M13 6l6 6-6 6" /></svg>
+    <span>{{ hint.ping.name }}</span>
+  </button>
+}
+<p class="sr-only" role="status">{{ said() }}</p>

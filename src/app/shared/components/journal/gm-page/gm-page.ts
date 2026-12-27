@@ -22,6 +22,9 @@ import { ShowButton } from '../table/show-button/show-button';
     .actions:empty { display: none; }
     @container journal (max-width: 639px) { .actions app-journal-show-button { flex: 1; } }
     .actions app-journal-audience-label { min-height: 44px; }
+    /* Below a map, or beside its title. */
+    .actions--map { grid-column: 1 / -1; margin: 0; padding: 8px 16px; }
+    @container journal (min-width: 640px) { .actions--map { grid-area: 1 / 2; padding: 4px 12px; } }
     .btn { --control-min-h: 44px; font-size: .9375rem; }
     /* Its sign stands in line with the edge of the text, as a frame around it does. */
     .part-control { flex: 0 1 auto; max-width: 62%; margin-right: -9px; }

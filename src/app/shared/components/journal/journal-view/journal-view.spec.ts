@@ -103,7 +103,7 @@ describe('JournalView', () => {
         { provide: AuthService, useValue: { user: signal({ id: 3 }) } },
         { provide: JournalService, useValue: journal },
         GameTable,
-        { provide: JournalLive, useValue: { status, revision, connection, checkSoon: vi.fn() } },
+        { provide: JournalLive, useValue: { status, revision, connection, checkSoon: vi.fn(), pings: NEVER } },
       ],
     });
   });
@@ -158,6 +158,57 @@ describe('JournalView', () => {
       expect(view().querySelector('.picture')).toBeNull();
       expect(view().querySelector('app-journal-page-view img')).not.toBeNull();
       expect(view().querySelector('app-journal-page-view app-journal-player-fear')).not.toBeNull();
+    });
+
+    describe('as a map', () => {
+      const pins = [{ id: 'p1', x: .5, y: .5, label: 'The inn', sign: 'INN' as const, forYou: false, link: { id: 'inn', kind: 'PLACE' as const, title: 'The inn' } }];
+      const map = (): JournalTable => ({ ...contents, page: journalPage('map', { kind: 'MAP', picture: upright, pins }) });
+
+      it('has the whole width, beside the last lines where there is room for them', async () => {
+        await render(LAPTOP, atTable);
+        await says(onTable('map'), map());
+        expect([...one('.journal')!.classList]).toEqual(expect.arrayContaining(['has-map', 'has-rail']));
+        expect(main().classList).toContain('is-map');
+
+        await says(onTable('silas', '2'), shows('silas'));
+        expect(one('.journal')!.classList).not.toContain('has-map');
+        expect(main().classList).not.toContain('is-map');
+      });
+
+      it('leads to the page of a pin and back to the table', async () => {
+        await render(PHONE, atTable);
+        await says(onTable('map'), map());
+        one('[data-pin="p1"]')!.click();
+        await fixture.whenStable();
+        document.querySelector<HTMLElement>('.popover .btn--primary')!.click();
+        await fixture.whenStable();
+        expect(main().textContent).toContain('Text of inn');
+
+        await press('Back to');
+        expect(one('app-journal-table-view app-journal-map-view')).not.toBeNull();
+      });
+
+      it.each([
+        ['a player', { role: 'player' }, 'Point at the map'],
+        ['a GM who sees it as one', { role: 'player', as: 3 }, 'Move the map'],
+      ] as [string, JournalSource, string][])('is for %s to: %#', async (_, source, words) => {
+        await render(PHONE, host => {
+          host.source.set(source);
+          atTable(host);
+        });
+        await says(onTable('map'), map());
+
+        expect(one('app-journal-map-aim button')!.getAttribute('aria-label')).toBe(words);
+      });
+    });
+
+    it('opens the picture of a page on the whole screen', async () => {
+      await render(PHONE, atTable);
+      await says(onTable('silas'), { ...contents, page: journalPage('silas', { picture: upright }) });
+      one('app-journal-table-view .picture button')!.click();
+      await fixture.whenStable();
+
+      expect(document.querySelector('app-journal-picture-viewer')).not.toBeNull();
     });
 
     it('is a column where there is room, with the last lines and the Fear', async () => {
@@ -689,6 +740,40 @@ describe('JournalView', () => {
       await press('Session notes');
       expect(main().textContent).toContain('The GM\'s own notes');
       expect(one('app-journal-list')).toBeNull();
+    });
+
+    describe('a map', () => {
+      const town = { title: 'Highwater', kind: 'MAP' as const, picture: { id: 'town', title: '', width: 1000, height: 700 } };
+      beforeEach(() => {
+        index = journalIndex([silas, journalEntry('town', town)]);
+        pages['town'] = { ...town, pins: [], parts: [] };
+      });
+
+      async function openMap(width: number, setUp?: (host: Host) => void): Promise<void> {
+        await render(width, setUp);
+        await press('Maps');
+        await press('Highwater');
+      }
+
+      it('has the room of the list too, with a way back', async () => {
+        await openMap(LAPTOP);
+        expect(one('.journal')!.classList).toContain('has-map');
+        expect(one('app-journal-map-view')).not.toBeNull();
+
+        await press('Back to');
+        expect(one('app-journal-map-view')).toBeNull();
+        expect(one('.journal')!.classList).not.toContain('has-map');
+        expect(one('.is-over-map')).toBeNull();
+      });
+
+      it.each([
+        ['a player', { role: 'player' }, true],
+        ['a GM', { role: 'gm' }, true],
+        ['a GM who sees it as somebody else', { role: 'player', as: 3 }, false],
+      ] as [string, JournalSource, boolean][])('can be pointed at by %s: %#', async (_, source, canPoint) => {
+        await openMap(PHONE, host => host.source.set(source));
+        expect(one('app-journal-map-aim button')!.getAttribute('aria-label')).toBe(canPoint ? 'Point at the map' : 'Move the map');
+      });
     });
 
     it('links the sheet of an NPC', async () => {
