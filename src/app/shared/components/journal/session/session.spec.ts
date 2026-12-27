@@ -916,8 +916,7 @@ describe('A session in the Journal of a GM', () => {
     it('takes the lines along that still wait, before the session ends', async () => {
       await render(PHONE);
       await press('Write the recap');
-      drafts.put(7, { key: 'late', pageId: 's6', at: Date.now(), text: 'The last word', audience: { kind: 'GM' }, step: 1 });
-      server.next.length = 0;
+      TestBed.inject(LineDrafts).put(7, { key: 'late', pageId: 's6', at: Date.now(), text: 'The last word', audience: { kind: 'GM' }, step: 1 });
       await press('Save and end session');
       expect(server.lines().map(({ text }) => text)).toContain('The last word');
       expect(server.stopSession).toHaveBeenCalledOnce();
