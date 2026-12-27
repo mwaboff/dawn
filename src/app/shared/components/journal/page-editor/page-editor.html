@@ -1,7 +1,7 @@
 @let page = written();
 <header class="journal-settles">
   <button type="button" class="journal-link cancel" [disabled]="page.isSaving()" (click)="cancel()">Cancel</button>
-  <h1 #heading tabindex="-1" [class.sr-only]="endsSession() && !isWide()">{{ isNew() ? 'New' : form().kind === 'SESSION' ? 'Recap' : 'Edit' }}</h1>
+  <h1 #heading tabindex="-1" [class.sr-only]="endsSession() && !isWide()">{{ isNew() ? headingOfNew(form().kind) : form().kind === 'SESSION' ? 'Recap' : 'Edit' }}</h1>
   @if (isWide() && !isPicture()) {
     <button type="button" class="btn btn--secondary preview" (click)="togglePreview()">{{ isPreview() ? 'Back to the text' : 'Preview' }}</button>
   }

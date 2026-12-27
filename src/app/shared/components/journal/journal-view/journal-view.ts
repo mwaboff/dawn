@@ -12,7 +12,7 @@ import { hostWidth } from '../../../utils/host-width.utils';
 import { SaveProblem } from '../../save-problem/save-problem';
 import { FrameBuilder } from '../frame-builder/frame-builder';
 import { GmPage } from '../gm-page/gm-page';
-import { WRITABLE_KINDS, entriesOf, findPage, isGmIndex, isGmPage, isOnlyPicture, runningSession, sectionById } from '../journal-contents';
+import { WRITABLE_KINDS, entriesOf, findPage, headingOfNew, isGmIndex, isGmPage, isOnlyPicture, runningSession, sectionById } from '../journal-contents';
 import { JournalList } from '../journal-list/journal-list';
 import { JournalLive } from '../journal-live.service';
 import { JOURNAL_START, JournalNotice, JournalPlace, JournalSpot, JournalWay, isList, isSamePlace } from '../journal-place';
@@ -156,6 +156,7 @@ export class JournalView {
   readonly seeAs = new JournalSeeAs(this.gmIndex, this.place, this.sharing);
   /** Not where a GM only reads. */
   readonly fearSharing = inject(FearSharing, { optional: true });
+  readonly headingOfNew = headingOfNew;
   /** The one that is open without a page. */
   readonly character = computed(() => {
     const at = this.place.at();
