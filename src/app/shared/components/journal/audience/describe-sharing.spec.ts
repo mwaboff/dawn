@@ -21,6 +21,17 @@ function page(audience: JournalAudience, cellar: JournalAudience, roof: JournalA
   });
 }
 
+describe('withChange', () => {
+  it('takes over who reads the page only from a change that was about it', () => {
+    const before = page(GM, ALL, GM);
+    const now = [{ type: 'PART' as const, id: before.parts[1].id, audience: ALL }];
+
+    expect(withChange(before, { now, readers: 'new' })).toMatchObject({ readers: 'new', parts: [{}, { audience: ALL }] });
+    expect(withChange(before, { now: [], readers: 'new' })).toBe(before);
+    expect(withChange(before, { now: [{ ...now[0], id: 'elsewhere' }], readers: 'new' })).toBe(before);
+  });
+});
+
 describe('describeSharing', () => {
   const say = (before: GmJournalPage, now: GmJournalPage, ...ids: string[]) => describeSharing(before, now, ids, { players, pages })?.text ?? null;
 

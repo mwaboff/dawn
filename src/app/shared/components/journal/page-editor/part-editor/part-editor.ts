@@ -12,7 +12,7 @@ import { PartSign, readersOnceSaved } from '../../audience/part-readers';
 import { JournalTextarea } from '../../markdown/journal-textarea/journal-textarea';
 import { LineRange } from '../../markdown/journal-textarea/markdown-edits';
 import { quoted } from '../../quoted';
-import { PartForm, plannedWithoutChoice } from '../page-form';
+import { PartForm } from '../page-form';
 
 /** One part of a page: who sees it, its heading and its text. What is chosen here counts with the next save. */
 @Component({
@@ -57,7 +57,7 @@ export class PartEditor {
   readonly quoted = quoted;
 
   /** Who sees it once it is saved: as chosen here, or else as it is. Null if neither is known. */
-  private readonly planned = computed<JournalAudience | null>(() => this.part().audience ?? plannedWithoutChoice(this.storedAudience(), this.sign()));
+  private readonly planned = computed<JournalAudience | null>(() => this.part().audience ?? (this.sign()?.unsure ? null : this.storedAudience()));
   readonly readers = computed<JournalAudience>(() => {
     const [page, planned] = [this.pageAudience(), this.planned()];
     if (!planned || !page) return GM_ONLY;
@@ -73,8 +73,7 @@ export class PartEditor {
   });
   /** What was chosen here and is not true yet, and whether somebody gets to see more with it. */
   readonly onceSaved = computed(() => {
-    const [sign, readers, players] = [this.sign(), this.readers(), this.players()];
-    const audience = this.part().audience ?? (sign?.unsure ? this.planned() : null);
+    const [audience, sign, readers, players] = [this.part().audience, this.sign(), this.readers(), this.players()];
     if (!audience || !sign || !this.storedAudience()) return null;
     const waiting = audience.kind === 'SOME' ? compareReaders(readers, audience, players).gained : GM_ONLY;
     const sentences = [

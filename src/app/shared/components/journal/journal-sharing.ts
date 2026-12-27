@@ -7,11 +7,12 @@ import { GmJournalIndex, GmJournalPage, JournalAudience, JournalAudienceChange, 
 import { JournalService } from '../../services/journal.service';
 import { SaveQueue } from '../../utils/save-queue';
 import { GM_ONLY, compareReaders, isFor, isSameAudience, onlyFor } from './audience/audience-changes';
-import { SharingContext, describeSharing, nameOnPage, readersOf, statesOn, withAudiences } from './audience/describe-sharing';
+import { SharingContext, describeSharing, nameOnPage, readersOf, statesOn, withAudiences, withChange } from './audience/describe-sharing';
 import { Unsure } from './audience/part-readers';
 import { JournalLive } from './journal-live.service';
 import { JournalPlace } from './journal-place';
 import { JournalStore } from './journal-store.service';
+import { isReadersChanged } from './readers-changed';
 
 /** A line about who sees what now. */
 export interface SharingMessage {
@@ -66,8 +67,8 @@ class Underway {
 interface Doubt {
   readonly pageId: string;
   readonly name: string;
-  /** What there is to say once the server has sent the page. */
-  readonly tell: (now: GmJournalPage) => SharingMessage | null;
+  /** What there is to say, or to do, once the server has sent the page. */
+  readonly settle: (now: GmJournalPage) => SharingMessage | null;
 }
 
 /**
@@ -159,7 +160,7 @@ export class JournalSharing {
       const change = this.begin(pageId, null);
       return save$.pipe(
         tap({ error: (error: unknown) => {
-          if (!isRefused(error)) this.doubt({ pageId, name: 'this page', tell: () => null });
+          if (!isRefused(error)) this.doubt({ pageId, name: 'this page', settle: () => null });
         } }),
         finalize(() => this.end(change)),
       );
@@ -184,14 +185,15 @@ export class JournalSharing {
       return;
     }
     const closedIds = closed.map(({ id }) => id);
+    const change = this.begin(page.id, closedIds);
     const opening = closed.flatMap(({ id, audience, givenTo }) => {
-      const open = (to: JournalAudience, openPage: boolean) => this.journal.setAudience(this.campaignId(), { type: 'PART', id, audience: to, openPage });
+      const open = (to: JournalAudience, openPage: boolean) => defer(() => this.setAudience(change, page, id, to, openPage));
       const named = audience.kind === 'SOME' ? audience.userIds : [];
       const withPage = named.filter(userId => !lacksPage(userId) || givenTo.includes(userId));
       // The page opens for all who are named with it, so the others are named afterwards.
       return withPage.length === named.length ? [open(audience, true)] : [open(onlyFor(withPage), true), open(audience, false)];
     });
-    this.inTurn(this.begin(page.id, closedIds), opening, {
+    this.inTurn(change, opening, {
       done: opened => this.onChanged({ page, ids, changes: [...changes, ...opened] }, moment, { isRepeat, isSave: true }),
       failed: error => this.onFailed(error, {
         page, ids: closedIds,
@@ -212,7 +214,8 @@ export class JournalSharing {
       done: undone => this.onChanged({ page, ids, changes: undone }, change.moment, { isUndo: true }),
       failed: (error, undone) => {
         if (error instanceof HttpErrorResponse && error.status === 409) {
-          this.store.showAudiences(undone.flatMap(({ now }) => now));
+          undone.forEach(done => this.store.showAudiences(done));
+          this.store.reload();
           const what = undone.length > 0 ? 'Only a part of this was undone' : 'Not undone';
           this.message.set({ text: `${what}: this page was changed in the meantime.` });
           return;
@@ -230,6 +233,11 @@ export class JournalSharing {
   forgetUndo(): void {
     this.moment.set({});
     if (!this.message()?.stays) this.message.set(null);
+  }
+
+  /** The server has said that a page has other readers than the screen shows. */
+  lookAgain(pageId: string): void {
+    this.doubt({ pageId, name: 'this page', settle: () => null });
   }
 
   /** Asks the server who sees the pages that are in doubt. */
@@ -286,14 +294,19 @@ export class JournalSharing {
   }
 
   private send(change: Underway, page: GmJournalPage, id: string, audience: JournalAudience, openPage: boolean): void {
-    this.saves.add(this.journal.setAudience(this.campaignId(), { type: id === page.id ? 'PAGE' : 'PART', id, audience, openPage })).subscribe({
+    this.saves.add(this.setAudience(change, page, id, audience, openPage)).subscribe({
       next: answer => {
         change.changes.push(answer);
-        this.store.showAudiences(answer.now);
+        this.store.showAudiences(answer);
       },
       error: (error: unknown) => {
         this.end(change);
-        this.onFailed(error, { page, ids: [id], failedText: `Couldn’t save who sees ${nameOnPage(page, id)}.`, hasArrived: now => hasAll(now, id, audience) });
+        const wish = change.ticks();
+        const wasBefore = audienceOf(withAudiences(page, change.changes.flatMap(({ now }) => now)), id);
+        this.onFailed(error, {
+          page, ids: [id], failedText: `Couldn’t save who sees ${nameOnPage(page, id)}.`, hasArrived: now => hasAll(now, id, audience),
+          goOn: now => wish !== null && [audience, wasBefore].some(known => isSameAudience(known, audienceOf(now, id))) && this.takeAway(now, id, wish),
+        });
       },
       complete: () => {
         const wish = change.ticks();
@@ -307,6 +320,26 @@ export class JournalSharing {
     });
   }
 
+  /** With the readers that the page on screen has, or those after what this change has done already. */
+  private setAudience(change: Underway, page: GmJournalPage, id: string, audience: JournalAudience, openPage: boolean): Observable<JournalAudienceChange> {
+    const { readers } = change.changes.reduce(withChange, page);
+    return this.journal.setAudience(this.campaignId(), { type: id === page.id ? 'PAGE' : 'PART', id, audience, openPage, readers });
+  }
+
+  /**
+   * After a tick without an answer the GM may have taken off somebody who has it by now.
+   *
+   * @returns whether there was anybody to take it from
+   */
+  private takeAway(now: GmJournalPage, id: string, wish: JournalAudience): boolean {
+    const audience = audienceOf(now, id);
+    if (audience.kind !== 'SOME') return false;
+    const kept = onlyFor(audience.userIds.filter(userId => isFor(wish, userId)));
+    if (isSameAudience(kept, audience)) return false;
+    this.send(this.begin(now.id, [id]), now, id, kept, false);
+    return true;
+  }
+
   private onChanged(sharing: Sharing, moment: object, { isUndo = false, isRepeat = false, isSave = false } = {}): void {
     const { page, ids, changes } = sharing;
     const known = this.latest(page);
@@ -315,7 +348,7 @@ export class JournalSharing {
     const before = isRepeat
       ? withAudiences(known, ids.map((id): JournalAudienceState => ({ type: 'PART', id, audience: { kind: 'GM' } })))
       : withAudiences(known, [...changes].reverse().flatMap(change => change.before));
-    this.store.showAudiences(changes.flatMap(change => change.now));
+    changes.forEach(change => this.store.showAudiences(change));
 
     const told = describeSharing(before, now, ids, this.context());
     // A save says by itself what it hid. And "Undo" twice in a row must not give back what was just taken.
@@ -326,12 +359,18 @@ export class JournalSharing {
 
   private onFailed(
     error: unknown,
-    { page, ids, failedText, hasArrived }: { page: GmJournalPage; ids: readonly string[]; failedText: string; hasArrived: (now: GmJournalPage) => boolean },
+    { page, ids, failedText, hasArrived, goOn }: {
+      page: GmJournalPage; ids: readonly string[]; failedText: string; hasArrived: (now: GmJournalPage) => boolean;
+      /** What is left to do. If it does something, that is told instead. */
+      goOn?: (now: GmJournalPage) => boolean;
+    },
   ): void {
     this.doubt({
       pageId: page.id,
       name: ids.length === 1 ? nameOnPage(page, ids[0]) : 'this page',
-      tell: now => {
+      settle: now => {
+        if (isReadersChanged(error)) return { text: `${failedText} Who can see the page has changed in the meantime.` };
+        if (!isRefused(error) && goOn?.(now)) return null;
         if (hasArrived(now)) {
           const told = describeSharing(page, now, ids, this.context());
           return told && { text: told.text, warnings: told.warnings };
@@ -351,9 +390,11 @@ export class JournalSharing {
     const doubts = this.doubts().filter(({ pageId }) => pageId === now.id);
     if (doubts.length === 0) return;
     this.doubts.update(all => all.filter(doubt => !doubts.includes(doubt)));
-    this.store.showAudiences(statesOn(now));
+    this.store.showAudiences({ now: statesOn(now), readers: now.readers });
     this.store.showSaved(now, false);
-    this.message.set(doubts.at(-1)!.tell(now));
+    this.message.set(null);
+    const message = doubts.map(({ settle }) => settle(now)).at(-1);
+    if (message) this.message.set(message);
   }
 
   private nameInDoubt(pageId: string): string {

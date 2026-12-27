@@ -17,7 +17,7 @@ import { LineRange } from '../markdown/journal-textarea/markdown-edits';
 import { PageView } from '../page-view/page-view';
 import { NpcChoice } from './npc-choice/npc-choice';
 import { PageDetails } from './page-details/page-details';
-import { PartForm, plannedWithoutChoice, previewOf, storedAudience } from './page-form';
+import { PartForm, previewOf, storedAudience } from './page-form';
 import { PartEditor } from './part-editor/part-editor';
 import { WrittenPage } from './written-page';
 
@@ -83,6 +83,7 @@ export class PageEditor {
       case 'notDeleted': return `Couldn’t delete this page${problem.because ? `: ${problem.because}` : ''}.`;
       case 'noSheet': return 'The sheet can’t be linked to this page any more. Your text is still here.';
       case 'changed': return 'This page was changed on another device.';
+      case 'readers': return 'Not saved: who can see this page has changed. Your text is still here.';
       case 'deleted': return 'This page was deleted on another device. Your text is still here.';
       default: return null;
     }
@@ -120,7 +121,7 @@ export class PageEditor {
   /** The sign that a part will have once the page is saved. */
   private plannedSignOf(part: PartForm): PartSign | null {
     const [page, sign] = [this.pageAudience(), this.signOf(part)];
-    const planned = part.audience ?? plannedWithoutChoice(this.storedAudienceOf(part), sign);
+    const planned = part.audience ?? (sign?.unsure ? null : this.storedAudienceOf(part));
     // What follows the page is as unsure as that is.
     if (!page || !sign || !planned || (sign.unsure && planned.kind === 'ALL')) return sign;
     return signOnceSaved(page, planned, part.givenTo, this.index().players);

@@ -8,6 +8,7 @@ import { SaveQueue } from '../../../utils/save-queue';
 import { JournalDraft, JournalDrafts } from '../journal-drafts.service';
 import { toOrdinaryPage } from '../frame-builder/frame-answers';
 import type { SavedAudiences } from '../journal-sharing';
+import { READERS_OF_HIDDEN_PAGE, isReadersChanged } from '../readers-changed';
 import { LineRange } from '../markdown/journal-textarea/markdown-edits';
 import { hideLines } from './hide-lines';
 import {
@@ -17,15 +18,22 @@ import {
 
 /**
  * Why the last save didn't work. `changed`: the page was saved somewhere else in the meantime. `deleted`: it is
- * gone. `noSheet`: its NPC or character can't be linked. `notDeleted`: it was to be deleted, and that failed.
+ * gone. `readers`: other players can see it than the screen showed. `noSheet`: its NPC or character can't be linked. `notDeleted`: it was to be deleted, and that failed.
  */
 export type WritingProblem =
-  | { readonly kind: 'noTitle' | 'changed' | 'deleted' | 'noSheet' }
+  | { readonly kind: 'noTitle' | 'changed' | 'deleted' | 'readers' | 'noSheet' }
   | { readonly kind: 'failed' | 'notDeleted'; readonly because: string | null };
 
 interface SavedPage {
   readonly page: GmJournalPage;
   readonly audiences: SavedAudiences;
+}
+
+/** What the GM saw when they tapped "Save". */
+interface SeenPage {
+  /** Null if it wasn't loaded, or is new. */
+  readonly page: GmJournalPage | null;
+  readonly readers: string;
 }
 
 /** What the writing needs from outside. */
@@ -36,8 +44,10 @@ export interface WritingTools {
   readonly saves: SaveQueue;
   /** Around a save that says who sees parts of a page, so that nobody takes the old answer for true meanwhile. */
   readonly whileSharing: <T>(pageId: string, save$: Observable<T>) => Observable<T>;
-  /** Whether the editor says that a part is hidden by itself, or will be. */
-  readonly isShownHidden: (pageId: string, part: PartForm) => boolean;
+  /** The page as the signs in the editor have it. Null if it isn't loaded. */
+  readonly shownPage: (pageId: string) => GmJournalPage | null;
+  /** Other players can see the page than was shown. It is to be loaded again. */
+  readonly onReadersChanged: (written: WrittenPage, pageId: string) => void;
   readonly onSaved: (written: WrittenPage, saved: GmJournalPage, audiences: SavedAudiences) => void;
   /** The version from somewhere else, for a GM who wants to go on with that one. */
   readonly onOther: (written: WrittenPage, theirs: GmJournalPage) => void;
@@ -88,6 +98,7 @@ export class WrittenPage {
     return sent !== null && saysWhoSees(sent);
   });
   private version: number;
+  private readers: string;
   private wasKept = false;
 
   private constructor(private readonly tools: WritingTools, draft: JournalDraft) {
@@ -96,16 +107,17 @@ export class WrittenPage {
     this.start = signal(draft.start);
     this.id.set(draft.pageId);
     this.version = draft.version;
+    this.readers = draft.readers;
     this.unanswered = signal(draft.unanswered);
   }
 
   static ofNew(tools: WritingTools, form: PageForm): WrittenPage {
-    return new WrittenPage(tools, { pageId: null, version: 0, start: form, form, unanswered: null });
+    return new WrittenPage(tools, { pageId: null, version: 0, readers: READERS_OF_HIDDEN_PAGE, start: form, form, unanswered: null });
   }
 
   static of(tools: WritingTools, page: GmJournalPage): WrittenPage {
     const form = formOf(page);
-    return new WrittenPage(tools, { pageId: page.id, version: page.version, start: form, form, unanswered: null });
+    return new WrittenPage(tools, { pageId: page.id, version: page.version, readers: page.readers, start: form, form, unanswered: null });
   }
 
   /** Goes on with what was written before. */
@@ -204,13 +216,13 @@ export class WrittenPage {
     this.saving.set(true);
     const pageId = this.id();
     // As the GM sees it with this tap.
-    const isShownHidden = (part: PartForm) => pageId !== null && !part.audience && this.tools.isShownHidden(pageId, part);
-    const hidden = new Set(this.current().parts.filter(isShownHidden).map(({ key }) => key));
-    const save$ = this.tools.saves.add(defer(() => this.send(hidden)));
+    const seen = { page: pageId === null ? null : this.tools.shownPage(pageId), readers: this.readersSeen() };
+    const save$ = this.tools.saves.add(defer(() => this.send(seen)));
     const isSharing = this.isSharingOpen() || saysWhoSees(this.current());
     (pageId !== null && isSharing ? this.tools.whileSharing(pageId, save$) : save$).subscribe({
       next: ({ page, audiences }) => {
         this.saving.set(false);
+        this.readers = page.readers;
         this.tools.onSaved(this, page, audiences);
       },
       error: (error: unknown) => {
@@ -242,6 +254,7 @@ export class WrittenPage {
   saveAsNew(): void {
     this.id.set(null);
     this.version = 0;
+    this.readers = READERS_OF_HIDDEN_PAGE;
     this.unanswered.set(null);
     this.start.set(newForm(this.current().kind));
     this.write(asNewPage(this.current()));
@@ -293,21 +306,20 @@ export class WrittenPage {
     this.write({ ...this.current(), parts: change(this.current().parts) });
   }
 
-  /** @param hidden the parts that nobody chose readers for and that the GM sees as hidden, by their keys */
-  private send(hidden: ReadonlySet<string>): Observable<SavedPage> {
+  private send(seen: SeenPage): Observable<SavedPage> {
     const before = this.unanswered();
-    if (!before) return this.sendNow(false, hidden);
+    if (!before) return this.sendNow(false, seen);
     return this.findArrived(before).pipe(switchMap(page => {
-      if (!page) return this.sendNow(true, hidden);
+      if (!page) return this.sendNow(true, seen);
       const arrived = this.savedAs(before, page, true);
       return this.isChanged()
-        ? this.sendNow(true, hidden).pipe(map(({ page: latest, audiences }) => ({ page: latest, audiences: joinAudiences(arrived.audiences, audiences) })))
+        ? this.sendNow(true, seen).pipe(map(({ page: latest, audiences }) => ({ page: latest, audiences: joinAudiences(arrived.audiences, audiences) })))
         : of(arrived);
     }));
   }
 
   /** @param isRepeat an earlier save wasn't answered */
-  private sendNow(isRepeat: boolean, hidden: ReadonlySet<string>): Observable<SavedPage> {
+  private sendNow(isRepeat: boolean, { page, readers }: SeenPage): Observable<SavedPage> {
     const { campaignId, journal } = this.tools;
     const sent = toOrdinaryPage(this.current());
     this.unanswered.set(sent);
@@ -316,7 +328,7 @@ export class WrittenPage {
     const pageId = this.id();
     const answer$: Observable<GmJournalPage | GmJournalSavedPage> = pageId === null
       ? journal.createPage(campaignId, toNewPage(sent))
-      : journal.updatePage(campaignId, pageId, { version: this.version, ...contentsOf(withHidden(sent, hidden)) });
+      : journal.updatePage(campaignId, pageId, { version: this.version, readers, ...contentsOf(withHidden(sent, page)) });
     return answer$.pipe(map(saved => this.savedAs(sent, saved, isRepeat)));
   }
 
@@ -353,8 +365,12 @@ export class WrittenPage {
     // Refused, so the server has not taken it. Without a login it wasn't even asked.
     if (status >= 400 && status < 500 && status !== 401) this.unanswered.set(null);
     this.keep();
-    if (status === 409) this.lastProblem.set({ kind: 'changed' });
-    else if (status === 404 && this.id() !== null) this.lastProblem.set({ kind: 'deleted' });
+    const pageId = this.id();
+    if (pageId !== null && isReadersChanged(error)) {
+      this.lastProblem.set({ kind: 'readers' });
+      this.tools.onReadersChanged(this, pageId);
+    } else if (status === 409) this.lastProblem.set({ kind: 'changed' });
+    else if (status === 404 && pageId !== null) this.lastProblem.set({ kind: 'deleted' });
     else if (this.current().sheetId !== undefined && fieldErrorsOf(error)?.['sheetId']) this.lastProblem.set({ kind: 'noSheet' });
     else this.lastProblem.set({ kind: 'failed', because: reasonOf(error) });
   }
@@ -381,8 +397,15 @@ export class WrittenPage {
     this.start.set(formOf(page));
   }
 
+  /** Who reads the page, by what the signs say now, or said when they were last there. */
+  private readersSeen(): string {
+    const pageId = this.id();
+    if (pageId !== null) this.readers = this.tools.shownPage(pageId)?.readers ?? this.readers;
+    return this.readers;
+  }
+
   private toDraft(): JournalDraft {
-    return { pageId: this.id(), version: this.version, start: this.start(), form: this.current(), unanswered: this.unanswered() };
+    return { pageId: this.id(), version: this.version, readers: this.readersSeen(), start: this.start(), form: this.current(), unanswered: this.unanswered() };
   }
 
   /** Brings the draft in step, unless somebody else goes on with it by now. Typing makes a new one. */

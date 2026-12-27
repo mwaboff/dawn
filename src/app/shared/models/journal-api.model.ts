@@ -243,6 +243,8 @@ export type GmJournalPin = Omit<JournalPin, 'forYou' | 'link'> & {
 export interface GmJournalPage extends Omit<JournalPage, 'forYou' | 'parts' | 'lines' | 'pins'> {
   version: number;
   audience: JournalAudience;
+  /** Stands for who really reads the page and its parts now. Goes back with a change, for the server to compare. */
+  readers: string;
   npc?: JournalNpc;
   parts: GmJournalPart[];
   lines: GmJournalLine[];
@@ -292,6 +294,8 @@ export type UpdateJournalPart = { heading: string | null; text: string } & (
 /** The whole page: a part that is not in the list is deleted. */
 export interface UpdateJournalPageRequest {
   version: number;
+  /** Those of the page as the screen shows it. If it has others by now, the server refuses with a 409, "Readers Changed". */
+  readers: string;
   kind: JournalPageKind;
   title: string;
   summary: string | null;
@@ -312,6 +316,8 @@ export interface JournalAudienceState {
 
 export interface SetJournalAudienceRequest extends JournalAudienceState {
   openPage?: boolean;
+  /** As for {@link UpdateJournalPageRequest}. */
+  readers: string;
 }
 
 /**
@@ -324,6 +330,8 @@ export interface JournalAudienceChange {
   before: JournalAudienceState[];
   /** The page as the change left it, for the server to compare. */
   state: string;
+  /** Those of the page after the change. */
+  readers: string;
 }
 
 /** A saved page, with the parts whose audience the save changed. */
