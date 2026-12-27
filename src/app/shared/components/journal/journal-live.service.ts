@@ -143,7 +143,6 @@ export class JournalLive {
     this.lastTypedLine.set(null);
     if (this.isChecking) this.revisionMeanwhile = revision;
     else if (revision !== this.revision()) this.check();
-    else this.waitForNextCheck();
   }
 
   private onStreamLost(isRefused: boolean): void {
@@ -154,7 +153,6 @@ export class JournalLive {
   }
 
   private waitForNextCheck(): void {
-    this.forgetNextCheck();
     const isCovered = this.stream.isOpen && this.connection() === 'live';
     this.checkWithin(isCovered ? CHECK_BESIDE_STREAM_MS : CHECK_EVERY_MS);
   }

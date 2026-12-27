@@ -160,6 +160,26 @@ describe('JournalLive', () => {
     expect(checks).toHaveLength(2);
   });
 
+  it.each([['an answer', () => answer('r1')], ['another failure', () => fail(502)]])('goes on when there was %s between two 401s', (_, between) => {
+    fail(401);
+    vi.advanceTimersByTime(10_000);
+    between();
+    vi.advanceTimersByTime(10_000);
+    fail(401);
+
+    expect(live.connection()).toBe('failing');
+    vi.advanceTimersByTime(10_000);
+    expect(checks).toHaveLength(4);
+  });
+
+  it('stays stopped when something else could not be loaded', () => {
+    fail(404);
+    live.checkSoon();
+    vi.advanceTimersByTime(120_000);
+
+    expect(checks).toHaveLength(1);
+  });
+
   it('asks again on return after signing out, but not once the Journal is gone', () => {
     fail(401);
     vi.advanceTimersByTime(10_000);
@@ -203,18 +223,21 @@ describe('JournalLive', () => {
       expect(openStream).toHaveBeenCalledExactlyOnceWith(7);
     });
 
-    it('asks nothing when the first word brings nothing new, and then only once a minute', () => {
+    it('asks once more after connecting, and then only once a minute', () => {
       connect();
+      vi.advanceTimersByTime(10_000);
+      expect(checks).toHaveLength(2);
+      answer('r1');
+
       vi.advanceTimersByTime(25_000);
       streams[0].send('beat');
       vi.advanceTimersByTime(25_000);
       streams[0].send('beat');
       vi.advanceTimersByTime(9_999);
-      expect(checks).toHaveLength(1);
+      expect(checks).toHaveLength(2);
 
       vi.advanceTimersByTime(1);
-      expect(checks).toHaveLength(2);
-      answer('r1');
+      expect(checks).toHaveLength(3);
       expect(streams).toHaveLength(1);
     });
 
@@ -270,6 +293,15 @@ describe('JournalLive', () => {
       expect(checks).toHaveLength(2);
     });
 
+    it('does not put that off when the stream has nothing new to say', () => {
+      answer('r2');
+      live.checkSoon();
+      changed('r2');
+      vi.advanceTimersByTime(10_000);
+
+      expect(checks).toHaveLength(2);
+    });
+
     it('goes back to asking every 10 seconds while the browser tries to connect again', () => {
       connect();
       for (let i = 0; i < 3; i++) {
@@ -285,8 +317,10 @@ describe('JournalLive', () => {
       answer('r1');
 
       changed('r1');
+      vi.advanceTimersByTime(10_000);
+      answer('r1');
       vi.advanceTimersByTime(20_000);
-      expect([checks.length, streams.length]).toEqual([3, 1]);
+      expect([checks.length, streams.length]).toEqual([4, 1]);
     });
 
     it('asks why it was refused, and tries again after 30 seconds', () => {
@@ -332,6 +366,20 @@ describe('JournalLive', () => {
       expect(streams[0].readyState).toBe(2);
     });
 
+    it('asks every 10 seconds again when the new one stays silent too', () => {
+      connect();
+      vi.advanceTimersByTime(10_000);
+      answer('r1');
+      vi.advanceTimersByTime(30_000);
+      expect([checks.length, streams.length]).toEqual([2, 2]);
+
+      vi.advanceTimersByTime(10_000);
+      expect(checks).toHaveLength(3);
+      answer('r1');
+      vi.advanceTimersByTime(10_000);
+      expect(checks).toHaveLength(4);
+    });
+
     it('goes on asking every 10 seconds while a proxy holds everything back', () => {
       answer('r1');
       vi.advanceTimersByTime(10_000);
@@ -367,8 +415,9 @@ describe('JournalLive', () => {
     it('is not opened for a page in the background', () => {
       vi.spyOn(document, 'hidden', 'get').mockReturnValue(true);
       answer('r1');
+      vi.advanceTimersByTime(120_000);
 
-      expect(streams).toHaveLength(0);
+      expect([checks.length, streams.length]).toEqual([1, 0]);
     });
 
     it('keeps it when the user only looks at another window', () => {
