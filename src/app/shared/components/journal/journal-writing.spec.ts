@@ -6,9 +6,10 @@ import { Subject, switchMap } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AuthService } from '../../../core/services/auth.service';
-import { JournalStatus } from '../../models/journal-api.model';
+import { GmJournalPage, JournalStatus } from '../../models/journal-api.model';
 import { JournalService } from '../../services/journal.service';
 import { UnsavedChanges } from '../../services/unsaved-changes.service';
+import { installResizeObserverStub } from '../../testing/resize-observer.stub';
 import { FakeJournalServer } from '../../testing/fake-journal-server';
 import { gmJournalPage } from '../../testing/journal-samples';
 import { JournalConnection, JournalLive } from './journal-live.service';
@@ -20,10 +21,15 @@ const LAPTOP = 1000;
 
 @Component({
   imports: [JournalView],
-  template: '<app-journal-view [campaignId]="7" [source]="{ role: \'gm\' }" [outside]="outside()" [(way)]="way" (covers)="covers = $event" />',
+  template: `
+    <app-journal-view [campaignId]="7" [source]="{ role: 'gm' }" [outside]="outside()" [notes]="hasNotes() ? { content: notes, isEmpty: false } : undefined"
+      [(way)]="way" (covers)="covers = $event" />
+    <ng-template #notes>The GM's own notes</ng-template>
+  `,
 })
 class Host {
   readonly outside = signal<string | null>(null);
+  readonly hasNotes = signal(false);
   readonly way = signal<JournalWay>(JOURNAL_START);
   covers?: JournalCovers;
 }
@@ -207,6 +213,25 @@ describe('Writing in the Journal', () => {
       expect(one('.journal-notice')).toBeNull();
     });
 
+    it('is folded into one line if there are several', async () => {
+      await render(LAPTOP);
+      for (const [title, next] of [['The mill', 'People'], ['The bell', 'Places']]) {
+        await press('New page');
+        await press('Place');
+        await type('label input', title);
+        await press(next);
+      }
+      expect(one('nav summary')!.textContent).toBe('2 unsaved pages');
+      expect(Array.from(host.querySelectorAll('nav li p')).map(({ textContent }) => textContent)).toEqual([
+        'Your new page “The mill” isn’t saved.', 'Your new page “The bell” isn’t saved.',
+      ]);
+
+      await press('Continue');
+      expect(one<HTMLInputElement>('label input')!.value).toBe('The mill');
+      expect(one('nav summary')).toBeNull();
+      expect(one('nav .journal-notice')!.textContent).toContain('The bell');
+    });
+
     it('is offered beside the list if a save fails after the GM went on', async () => {
       const answer = new Subject<never>();
       server.updatePage.mockReturnValueOnce(answer);
@@ -309,6 +334,24 @@ describe('Writing in the Journal', () => {
     expect(one<HTMLTextAreaElement>('textarea')!.value).toBe('Theirs, and this evening');
   });
 
+  it('stays where the GM went while the other version was loaded', async () => {
+    await render(LAPTOP, 'silas');
+    await press('Edit');
+    await type('textarea', 'Mine');
+    server.changeElsewhere('silas', { title: 'Old Silas' });
+    await press('Save');
+    const answer = new Subject<GmJournalPage>();
+    server.getGmPage.mockReturnValueOnce(answer);
+    await press('Load the other version');
+    await confirm();
+    await press('Places');
+    answer.next(server.pages.get('silas')!);
+    await fixture.whenStable();
+
+    expect(isWriting()).toBe(false);
+    expect(one('.main h1')!.textContent).toBe('Places');
+  });
+
   it.each([PHONE, LAPTOP])('stays open for what is typed while the save runs, at %i px', async width => {
     const answer = new Subject<void>();
     const { createPage } = server;
@@ -337,6 +380,7 @@ describe('Writing in the Journal', () => {
     await render(LAPTOP, 'silas');
     await press('Edit');
     await type('textarea', 'Changed');
+    await press('Add a part');
     await press('Places');
     await changeElsewhere(() => server.pages.delete('silas'));
     await press('The inn');
@@ -385,6 +429,54 @@ describe('Writing in the Journal', () => {
     expect(isWriting()).toBe(true);
   });
 
+  describe('from the session notes, which opened by themselves', () => {
+    let width: number;
+    let observers: ReturnType<typeof installResizeObserverStub>;
+
+    beforeEach(async () => {
+      observers = installResizeObserverStub();
+      await render(LAPTOP);
+      width = LAPTOP;
+      vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(() => width);
+      view.hasNotes.set(true);
+      await fixture.whenStable();
+      expect(main().textContent).toContain('own notes');
+    });
+
+    afterEach(() => observers.restore());
+
+    async function writeNew(): Promise<void> {
+      await press('New page');
+      await press('Place');
+      await type('label input', 'The mill');
+    }
+
+    async function resize(to: number): Promise<void> {
+      width = to;
+      observers.triggerAll();
+      await fixture.whenStable();
+    }
+
+    it('leads back to them, also if a session has begun', async () => {
+      await changeElsewhere(() => server.pages.set('tonight', gmJournalPage('tonight', { kind: 'SESSION', session: { number: 1, running: true } })));
+      await writeNew();
+      await press('Cancel');
+      await confirm();
+
+      expect(main().textContent).toContain('own notes');
+    });
+
+    it('stays open when the list has to make way, and leads back to them then too', async () => {
+      await writeNew();
+      await resize(PHONE);
+      expect(one<HTMLInputElement>('label input')!.value).toBe('The mill');
+
+      await press('Cancel');
+      await confirm();
+      expect(main().textContent).toContain('own notes');
+    });
+  });
+
   it.each<[string, () => void]>([
     ['an ended campaign', () => (server.isEnded = true)],
     ['a Journal that is a page of its own', () => view.outside.set('Campaign')],
@@ -393,6 +485,8 @@ describe('Writing in the Journal', () => {
     await render(LAPTOP, 'silas');
     expect(button('Edit')).toBeDefined();
     await changeElsewhere(change);
+    await type('input[type=search]', 'The bell');
+    await vi.waitFor(() => expect(host.textContent).toContain('Nothing with'));
 
     expect(button('Edit')).toBeUndefined();
     expect(button('New page')).toBeUndefined();

@@ -32,6 +32,7 @@
   [value]="notes.text()"
   (input)="notes.type(input.value)"
   (blur)="notes.save()"
+  (scroll)="notes.scrollTop = input.scrollTop"
   placeholder="Session prep, secrets, NPC threads&hellip;"
 ></textarea>
 

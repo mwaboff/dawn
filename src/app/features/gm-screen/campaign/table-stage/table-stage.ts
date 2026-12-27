@@ -1,9 +1,13 @@
-import { isPlatformBrowser } from '@angular/common';
+import { NgTemplateOutlet, isPlatformBrowser } from '@angular/common';
 import {
-  ChangeDetectionStrategy, Component, OnInit, PLATFORM_ID, computed, effect, inject, linkedSignal, output, untracked, viewChild,
-  viewChildren,
+  ChangeDetectionStrategy, Component, OnInit, PLATFORM_ID, computed, effect, inject, input, linkedSignal, output, signal, untracked,
+  viewChild, viewChildren,
 } from '@angular/core';
 
+import { JournalSource } from '../../../../shared/components/journal/journal-store.service';
+// On a line of its own, as one that names anything else would load the Journal with the GM screen.
+import { JournalView } from '../../../../shared/components/journal/journal-view/journal-view';
+import type { JournalCovers } from '../../../../shared/components/journal/journal-view/journal-view';
 import { LastFight } from '../../../../shared/services/last-fight.service';
 import { ScreenLayout } from '../../../../shared/services/screen-layout.service';
 import { isLookUpKey } from '../../components/rules-reference/is-look-up-key';
@@ -34,10 +38,11 @@ import { createTabOrder } from './tab-order';
   templateUrl: './table-stage.html',
   styleUrl: './table-stage.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [GmFightPanel, GmNotesPanel, RulesReference, StageTabs],
+  imports: [GmFightPanel, GmNotesPanel, JournalView, NgTemplateOutlet, RulesReference, StageTabs],
   host: {
     '[class.is-phone]': 'isPhone()',
-    '[class.is-reading-rules]': "active() === 'rules'",
+    '[class.is-covering]': "covers() !== 'none'",
+    '[class.is-without-tabs]': "covers() === 'all'",
     '(document:keydown)': 'onKeydown($event)',
   },
 })
@@ -45,10 +50,12 @@ export class TableStage implements OnInit {
   private readonly lastFight = inject(LastFight);
   private readonly context = inject(GmScreenContext);
   private readonly fights = inject(CampaignFights);
-  private readonly notes = inject(GmNotes);
+  protected readonly notes = inject(GmNotes);
   private readonly countdowns = inject(CampaignCountdowns);
   protected readonly isPhone = inject(ScreenLayout).isPhone;
 
+  /** The tab that the address asks for. Read once. */
+  readonly startTab = input<string>();
   /** The rules were asked for. Comes before they are shown, for whatever covers them to make way. */
   readonly lookingUp = output<void>();
   /** The GM is done with a change of order that began with {@link reorder}. */
@@ -71,17 +78,26 @@ export class TableStage implements OnInit {
     source: this.isPhone,
     computation: (isPhone, previous) => untracked(() => (previous ? this.tabFor(isPhone, previous.value) : this.order().opensOn())),
   });
+  protected readonly campaignId = this.context.campaignId;
+  protected readonly journalSource: JournalSource = { role: 'gm' };
+  protected readonly journalCovers = signal<JournalCovers>('none');
+  /** What the open tab needs of a phone's screen besides its own place. */
+  readonly covers = computed<JournalCovers>(() => {
+    if (!this.isPhone()) return 'none';
+    if (this.active() === 'journal') return this.journalCovers();
+    return this.active() === 'rules' ? 'top' : 'none';
+  });
+  protected readonly areNotesUnsaved = computed(() => ['failed', 'changed'].includes(this.notes.status()) || this.notes.tooLongBy() > 0);
   /** What the GM has to know about a tab that may be out of sight. */
   protected readonly marks = computed<StageTabMarks>(() => {
     const count = this.fights.inProgress().length;
-    const isNotesProblem = ['failed', 'changed'].includes(this.notes.status()) || this.notes.tooLongBy() > 0;
     return {
-      notes: markOf('', isNotesProblem),
+      journal: markOf('', this.areNotesUnsaved()),
       countdowns: markOf('', this.countdowns.failures().size > 0),
       fight: markOf(count > 0 ? `${count} in progress` : '', this.fights.hasFailedMarks()),
     };
   });
-  /** Tabs that have been opened. Notes don't wait for that, because their panel takes in what another GM writes. */
+  /** Tabs that have been opened. */
   protected readonly opened = linkedSignal<StageTabId, ReadonlySet<StageTabId>>({
     source: this.active,
     computation: (active, previous) => new Set([...(previous?.value ?? []), active]),
@@ -115,6 +131,10 @@ export class TableStage implements OnInit {
   }
 
   ngOnInit(): void {
+    if (this.startTab() === 'journal') {
+      this.active.set('journal');
+      return;
+    }
     // The fight buttons of the builder and of the lists of encounters lead here.
     const campaignId = this.context.campaignId();
     if (campaignId !== null && this.lastFight.requested(campaignId) !== null) this.active.set('fight');

@@ -28,7 +28,7 @@ export interface WritingTools {
   readonly saves: SaveQueue;
   readonly onSaved: (written: WrittenPage, saved: GmJournalPage) => void;
   /** The version from somewhere else, for a GM who wants to go on with that one. */
-  readonly onOther: (theirs: GmJournalPage) => void;
+  readonly onOther: (written: WrittenPage, theirs: GmJournalPage) => void;
   readonly onDeleted: (written: WrittenPage) => void;
 }
 
@@ -186,7 +186,7 @@ export class WrittenPage {
   loadOther(): void {
     this.load(theirs => {
       this.discard();
-      this.tools.onOther(theirs);
+      this.tools.onOther(this, theirs);
     });
   }
 

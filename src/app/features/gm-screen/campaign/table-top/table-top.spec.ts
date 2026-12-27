@@ -39,7 +39,7 @@ describe('TableTop', () => {
     });
     TestBed.inject(GmScreenContext).setCampaign({ id: 7, name: 'The Hollow Road', fear: 3 } as CampaignResponse);
     fixture = TestBed.createComponent(TableTop);
-    fixture.componentRef.setInput('openTab', 'notes');
+    fixture.componentRef.setInput('openTab', 'journal');
     element = fixture.nativeElement;
     document.body.append(element);
     TestBed.inject(CampaignCountdowns).countdowns.set([
@@ -103,7 +103,7 @@ describe('TableTop', () => {
     expect(dice.isOpen()).toBe(false);
     add();
 
-    fixture.componentRef.setInput('openTab', 'notes');
+    fixture.componentRef.setInput('openTab', 'journal');
     vi.spyOn(TestBed.inject(BreakpointObserver), 'isMatched').mockReturnValue(true);
     dice.isOpen.set(true);
     fixture.detectChanges();

@@ -8,6 +8,7 @@ import { AuthService } from '../../core/services/auth.service';
 import { DiceRollerService } from '../../core/services/dice-roller.service';
 import { DiceType } from '../../shared/models/dice-roller.model';
 import { rollFocusRefresh } from './utils/focus-refresh.utils';
+import { JournalLink } from '../../shared/components/journal/journal-link/journal-link';
 import { SavingSpinner } from '../../shared/components/saving-spinner/saving-spinner';
 import { ResourceTracker } from '../../shared/components/resource-tracker/resource-tracker';
 import { FormatTextPipe } from '../../shared/pipes/format-text.pipe';
@@ -124,7 +125,7 @@ function pickFields(values: SheetValues, keep: (field: SheetField) => boolean): 
   templateUrl: './character-sheet.html',
   styleUrls: ['./character-sheet.css', './character-sheet-layout.css', './character-sheet-panels.css', './character-sheet-equipment.css', './character-sheet-notes.css', './character-sheet-restricted.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [SavingSpinner, RouterLink, FormatTextPipe, InventorySection, ModifierIndicator, DiceRoller, DecimalPipe, LowerCasePipe, BeastformSection, MartialStancePanel, TransformationPanel, ResourceTracker, CompanionPanel, ItemFormModal, RestrictedCardPlaceholder, LockIcon, PrayerDiceTracker, UnsavedEdits],
+  imports: [JournalLink, SavingSpinner, RouterLink, FormatTextPipe, InventorySection, ModifierIndicator, DiceRoller, DecimalPipe, LowerCasePipe, BeastformSection, MartialStancePanel, TransformationPanel, ResourceTracker, CompanionPanel, ItemFormModal, RestrictedCardPlaceholder, LockIcon, PrayerDiceTracker, UnsavedEdits],
   host: {
     '(window:beforeunload)': 'onBeforeUnload($event)',
     // A phone can close a page it has hidden without another word.
@@ -306,6 +307,9 @@ export class CharacterSheet implements ChangeKeeper, HoldsChanges, OnInit {
     const user = this.authService.user();
     return sheet !== null && user !== null && sheet.ownerId === user.id;
   });
+
+  /** The campaign whose Journal the owner can open from here. */
+  readonly journalCampaignId = computed(() => (this.isOwner() ? this.rawSheet()?.campaignId : undefined));
 
   /**
    * Deliberately the signed-in viewer rather than the sheet's owner: the inventory uses this to

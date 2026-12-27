@@ -91,6 +91,9 @@
             </span>
           </div>
         }
+        @if (journalCampaignId(); as campaignId) {
+          <app-journal-link [campaignId]="campaignId" />
+        }
       </div>
     </header>
 

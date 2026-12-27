@@ -375,6 +375,8 @@ export interface CharacterSheetResponse {
   notes?: string; // omitted when null on server; max 10,000 chars
   ownerId: number;
   ownerName?: string;
+  /** The campaign the character is in. Missing if there is none, or if the viewer has no access to the character. */
+  campaignId?: number;
   communityCardIds: number[];
   ancestryCardIds: number[];
   subclassCardIds: number[];

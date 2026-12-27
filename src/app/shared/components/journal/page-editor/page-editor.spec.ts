@@ -184,7 +184,7 @@ describe('PageEditor', () => {
 
     await press('Load the other version');
     await press('Discard');
-    expect(tools.onOther).toHaveBeenCalledWith(server.pages.get('silas'));
+    expect(tools.onOther).toHaveBeenCalledWith(fixture.componentInstance.written(), server.pages.get('silas'));
     expect(fixture.componentInstance.closed).not.toHaveBeenCalled();
   });
 

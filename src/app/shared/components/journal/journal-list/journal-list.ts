@@ -16,21 +16,30 @@ import { JournalRow } from '../journal-row/journal-row';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class JournalList {
-  readonly index = input.required<AnyJournalIndex>();
+  /** Null while there is nothing but the notes. */
+  readonly index = input.required<AnyJournalIndex | null>();
   /** What is open beside the list. Null where the list stands alone. */
   readonly beside = input<JournalSpot | null>(null);
-  readonly hasNotes = input(false);
+  /** The GM's session notes have a row, with `mark` beside it. */
+  readonly notes = input<{ readonly mark?: string }>();
   /** Off where "Tonight" stands above the list already. */
   readonly hasTonight = input(true);
 
   readonly go = output<JournalSpot>();
   readonly openSheet = output<number>();
 
-  readonly tonight = computed(() => (this.hasTonight() ? runningSession(this.index()) : undefined));
-  readonly sections = computed(() => JOURNAL_SECTIONS
-    .map(section => ({ ...section, entries: entriesOf(this.index(), section) }))
-    .filter(({ entries }) => entries.length > 0)
-    .map(section => ({ ...section, isNew: section.entries.some(({ page }) => page?.isNew) })));
+  readonly tonight = computed(() => {
+    const index = this.index();
+    return index && this.hasTonight() ? runningSession(index) : undefined;
+  });
+  readonly sections = computed(() => {
+    const index = this.index();
+    if (!index) return [];
+    return JOURNAL_SECTIONS
+      .map(section => ({ ...section, entries: entriesOf(index, section) }))
+      .filter(({ entries }) => entries.length > 0)
+      .map(section => ({ ...section, isNew: section.entries.some(({ page }) => page?.isNew) }));
+  });
 
   readonly openPageId = computed(() => {
     const beside = this.beside();
@@ -44,7 +53,8 @@ export class JournalList {
     const beside = this.beside();
     if (beside?.kind === 'section') return beside.section;
     if (beside?.kind === 'character') return 'characters';
-    const page = beside?.kind === 'page' && findPage(this.index(), beside.pageId);
+    const index = this.index();
+    const page = index && beside?.kind === 'page' && findPage(index, beside.pageId);
     return page && !page.session?.running ? sectionOfKind(page.kind).id : null;
   });
   /** The section that shows its things. Another tap on it folds them away. */

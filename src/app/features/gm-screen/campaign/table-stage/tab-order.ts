@@ -28,21 +28,26 @@ export interface TabOrderOptions {
   readonly isBrowser: boolean;
 }
 
+/** What is saved may be from before the journal took the place of the notes. */
+function currentIds(saved: readonly string[] | null): readonly string[] {
+  return (saved ?? []).map(id => (id === 'notes' ? 'journal' : id));
+}
+
 /** The order the GM has put the tabs in, and the tab they used last. Both are kept on this device. */
 export function createTabOrder({ tabs, name, isBrowser }: TabOrderOptions): TabOrder {
   const order = createStoredIds({ storageKey: `${name}-order`, isBrowser });
   const lastUsed = createStoredIds({ storageKey: `${name}-last`, isBrowser });
-  const inOrder = computed(() => mergeOrder(tabs, order.ids() ?? []));
+  const inOrder = computed(() => mergeOrder(tabs, currentIds(order.ids())));
 
   return {
     tabs: inOrder,
     isChanged: computed(() => inOrder().some((tab, index) => tab !== tabs[index])),
-    opensOn: () => (tabs.find(tab => tab.id === lastUsed.ids()?.[0]) ?? inOrder()[0]).id,
+    opensOn: () => (tabs.find(tab => tab.id === currentIds(lastUsed.ids())[0]) ?? inOrder()[0]).id,
     use: id => lastUsed.update(() => [id]),
     // Moves the one tab in what is saved now, which another browser tab may have changed.
     move({ id, before }) {
       order.update(saved => {
-        const others = mergeOrder(tabs, saved ?? []).map(tab => tab.id).filter(other => other !== id);
+        const others = mergeOrder(tabs, currentIds(saved)).map(tab => tab.id).filter(other => other !== id);
         const at = before ? others.indexOf(before) : others.length;
         return [...others.slice(0, at), id, ...others.slice(at)];
       });

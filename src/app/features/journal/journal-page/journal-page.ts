@@ -1,0 +1,49 @@
+import { ChangeDetectionStrategy, Component, computed, inject, input, numberAttribute, OnInit } from '@angular/core';
+import { Router } from '@angular/router';
+
+import { JournalLive } from '../../../shared/components/journal/journal-live.service';
+import { JournalSource } from '../../../shared/components/journal/journal-store.service';
+import { JournalView } from '../../../shared/components/journal/journal-view/journal-view';
+import { SaveProblem } from '../../../shared/components/save-problem/save-problem';
+import { ScreenLayout } from '../../../shared/services/screen-layout.service';
+import { campaignPath } from '../../../shared/utils/campaign-routes.utils';
+import { JournalHistory } from './journal-history';
+
+const SOURCES: Record<'GM' | 'PLAYER', JournalSource> = { GM: { role: 'gm' }, PLAYER: { role: 'player' } };
+
+/** The Journal as a page of its own: for players, and for reading what a GM has once the campaign has ended. */
+@Component({
+  selector: 'app-journal-page',
+  imports: [JournalView, SaveProblem],
+  templateUrl: './journal-page.html',
+  styleUrl: './journal-page.css',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  providers: [JournalHistory, JournalLive],
+  host: { class: 'page-fill', '[class.page-bare]': 'isPhone()' },
+})
+export class JournalPage implements OnInit {
+  protected readonly history = inject(JournalHistory);
+  protected readonly live = inject(JournalLive);
+  private readonly router = inject(Router);
+  protected readonly isPhone = inject(ScreenLayout).isPhone;
+
+  /** From the address. */
+  readonly id = input.required({ transform: numberAttribute });
+
+  protected readonly outside = this.history.origin ?? 'Campaign';
+  /** Null until the server has said who this is. A stranger gets the same view, which says that nothing is here. */
+  protected readonly source = computed<JournalSource | null>(() => {
+    const role = this.live.status()?.role;
+    if (role) return SOURCES[role];
+    return this.live.connection() === 'gone' ? SOURCES.PLAYER : null;
+  });
+
+  ngOnInit(): void {
+    this.live.start(this.id());
+  }
+
+  protected leave(): void {
+    if (this.history.origin) this.history.leave();
+    else void this.router.navigateByUrl(campaignPath(this.id()));
+  }
+}

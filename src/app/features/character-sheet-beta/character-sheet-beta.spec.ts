@@ -3,7 +3,7 @@ import { By } from '@angular/platform-browser';
 import { ActivatedRoute, Router, provideRouter } from '@angular/router';
 import { of, Subject, throwError } from 'rxjs';
 import { provideHttpClient } from '@angular/common/http';
-import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { describe, it, expect, vi, afterEach } from 'vitest';
 
 import { CharacterSheetBeta } from './character-sheet-beta';
@@ -135,6 +135,15 @@ describe('CharacterSheetBeta', () => {
   it('creates the component', () => {
     createComponent();
     expect(component).toBeTruthy();
+  });
+
+  it('leads the owner to the Journal of the campaign, from beside "Rest"', () => {
+    createComponent(of({ ...mockResponse, campaignId: 7 }));
+    TestBed.inject(HttpTestingController).expectOne(request => request.url.endsWith('/campaigns/7/journal/status'))
+      .flush({ role: 'PLAYER', revision: 'r1', hasNews: false });
+    fixture.detectChanges();
+
+    expect((fixture.nativeElement as HTMLElement).querySelector('.sheet-header a[href="/campaign/7/journal"]')).toBeTruthy();
   });
 
   it('inherits ngOnInit and renders the loaded sheet name and level', () => {
