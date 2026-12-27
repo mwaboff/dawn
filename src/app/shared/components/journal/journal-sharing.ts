@@ -22,7 +22,7 @@ export interface SharingMessage {
   readonly undo?: Sharing;
   /** Goes only when more is known: something is on its way, or it is not known whether it arrived. */
   readonly stays?: 'waiting' | 'notKnown';
-  /** The page that is on the table by these words. They go when it isn't any more. */
+  /** The page that is on the table by these words. They go when it isn't any more, or may not be. */
   readonly onTable?: string;
 }
 
@@ -118,7 +118,7 @@ export class JournalSharing {
     });
     effect(() => {
       // "Stop" is also beside the tabs, and on the GM's other devices.
-      const shown = this.table.shown()?.pageId;
+      const shown = this.table.isStopping() ? null : this.table.shown()?.pageId;
       untracked(() => this.message.update(message => (message?.onTable && message.onTable !== shown ? null : message)));
     });
   }

@@ -31,5 +31,9 @@ p { padding-block: 8px; overflow-wrap: anywhere; }
 @media (max-width: 720px), (max-height: 500px) {
   :host(.in-front) { inset: 10px 12px auto; }
 }
+/* With nothing to press it must not hold on to the mouse, nor stand between it and "Stop". On a map or beside a window the click would do something else. */
+@media (hover: hover) and (pointer: fine) {
+  :host(:not(.on-map):not(.in-front)) .message:not(:has(button)) { pointer-events: none; }
+}
 @media print { :host { display: none; } }
 @container journal (max-width: 639px) { .message { flex: 1; } }
