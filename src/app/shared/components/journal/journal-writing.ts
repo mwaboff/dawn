@@ -8,7 +8,7 @@ import { ChangeKeeper, UnsavedChanges } from '../../services/unsaved-changes.ser
 import { SaveQueue } from '../../utils/save-queue';
 import { findPage, sectionOfKind } from './journal-contents';
 import { JournalDrafts, StoredDraft } from './journal-drafts.service';
-import { JournalPlace, JournalStep } from './journal-place';
+import { JournalPlace, JournalStep, isList } from './journal-place';
 import { JournalStore } from './journal-store.service';
 import { newForm } from './page-editor/page-form';
 import { WritingTools, WrittenPage } from './page-editor/written-page';
@@ -37,7 +37,7 @@ export class JournalWriting implements ChangeKeeper {
     if (!this.mayWrite()) return [];
     return this.drafts.of(this.campaignId())
       .filter(({ key }) => key !== this.page()?.draftKey)
-      .filter(({ pageId }) => this.isWide() || at.kind === 'start' || (at.kind === 'page' && at.pageId === pageId));
+      .filter(({ pageId }) => this.isWide() || isList(at) || (at.kind === 'page' && at.pageId === pageId));
   });
 
   constructor(

@@ -8,7 +8,8 @@ export type JournalSpot =
   | { readonly kind: 'section'; readonly section: JournalSectionId }
   /** With `partId` it opens at that part. */
   | { readonly kind: 'page'; readonly pageId: string; readonly partId?: string }
-  | { readonly kind: 'search'; readonly words: string }
+  /** The list with words in its field. They are no part of the place: they stay in memory, out of the browser's history. */
+  | { readonly kind: 'search' }
   | { readonly kind: 'table' }
   | { readonly kind: 'notes' };
 
@@ -31,6 +32,8 @@ export interface ViewForPlace {
   readonly index: Signal<AnyJournalIndex | null>;
   /** The name of what lies before the Journal, or null if there is nothing to go back to. */
   readonly outside: Signal<string | null>;
+  /** There are words in the search field. */
+  readonly isSearching: Signal<boolean>;
   readonly leave: () => void;
   readonly scrolled: () => number;
 }
@@ -49,7 +52,7 @@ export class JournalPlace {
     const { at, trail } = this.way();
     const last = trail.map(step => this.nameOf(step) !== null && !isSamePlace(step, at)).lastIndexOf(true);
     if (last >= 0) return last;
-    if (at.kind !== 'start') return 'start';
+    if (!isList(at)) return 'start';
     return this.view.outside() === null ? null : 'outside';
   });
   readonly backLabel = computed(() => {
@@ -63,7 +66,9 @@ export class JournalPlace {
 
   go(spot: JournalSpot): void {
     const { at, trail } = this.way();
-    this.way.set({ at: spot, trail: isSamePlace(spot, at) ? trail : [...trail, leftAt(at, this.view.scrolled())] });
+    // What is left of the list is the search if there is one, so that Back leads to the hits and says so.
+    const left: JournalStep = isList(at) ? { kind: this.view.isSearching() ? 'search' : 'start' } : at;
+    this.way.set({ at: spot, trail: isSamePlace(spot, left) ? trail : [...trail, leftAt(left, this.view.scrolled())] });
   }
 
   back(): void {
@@ -98,7 +103,7 @@ export class JournalPlace {
     const index = this.view.index();
     switch (spot.kind) {
       case 'start': return 'Journal';
-      case 'search': return 'Search';
+      case 'search': return this.view.isSearching() ? 'Search' : null;
       case 'table': return 'On the table';
       case 'notes': return 'Session notes';
       case 'page': return (index && findPage(index, spot.pageId)?.title) ?? null;
@@ -110,13 +115,19 @@ export class JournalPlace {
   }
 }
 
+/** The list, with or without a search in it: one screen. */
+export function isList(spot: JournalSpot): boolean {
+  return spot.kind === 'start' || spot.kind === 'search';
+}
+
 /** On the way back the user finds their own place on a page, not the part they were once led to. */
 function leftAt(step: JournalStep, scroll: number): JournalStep {
   return step.kind === 'page' ? { kind: 'page', pageId: step.pageId, scroll } : { ...step, scroll };
 }
 
-/** Two parts of one page are the same place, and so are two searches. */
+/** Two parts of one page are the same place, and so is the list with and without a search. */
 export function isSamePlace(a: JournalSpot, b: JournalSpot): boolean {
+  if (isList(a)) return isList(b);
   if (a.kind === 'page' && b.kind === 'page') return a.pageId === b.pageId;
   if (a.kind === 'section' && b.kind === 'section') return a.section === b.section;
   return a.kind === b.kind;

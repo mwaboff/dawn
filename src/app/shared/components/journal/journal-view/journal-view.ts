@@ -1,7 +1,7 @@
 import { NgTemplateOutlet } from '@angular/common';
 import {
-  ChangeDetectionStrategy, Component, ElementRef, TemplateRef, afterRenderEffect, computed, effect, inject, input, linkedSignal, model, output,
-  untracked, viewChild,
+  ChangeDetectionStrategy, ChangeDetectorRef, Component, ElementRef, TemplateRef, afterRenderEffect, computed, effect, inject, input,
+  linkedSignal, model, output, untracked, viewChild,
 } from '@angular/core';
 import { Router } from '@angular/router';
 
@@ -13,7 +13,9 @@ import { GmPage } from '../gm-page/gm-page';
 import { entriesOf, findPage, runningSession, sectionById } from '../journal-contents';
 import { JournalList } from '../journal-list/journal-list';
 import { JournalLive } from '../journal-live.service';
-import { JOURNAL_START, JournalNotice, JournalPlace, JournalSpot, JournalStep, JournalWay } from '../journal-place';
+import { JOURNAL_START, JournalNotice, JournalPlace, JournalSpot, JournalStep, JournalWay, isList } from '../journal-place';
+import { JournalSearch } from '../journal-search/journal-search';
+import { JournalSearchState } from '../journal-search/journal-search-state';
 import { JournalSource, JournalStore } from '../journal-store.service';
 import { JournalWriting } from '../journal-writing';
 import { NewPage } from '../new-page/new-page';
@@ -39,19 +41,23 @@ export type JournalCovers = 'none' | 'top' | 'all';
  * The Journal of a campaign: a list, and beside it one thing that is open. Without the room it is one or the
  * other. It fills its host's box and scrolls inside.
  *
- * The host provides a {@link JournalLive} and starts it. The view has a {@link JournalStore} of its own, so a
- * second one can show the same Journal as somebody else sees it.
+ * The host provides a {@link JournalLive} and starts it. The view has a {@link JournalStore} and a search of its
+ * own, so a second one can show the same Journal as somebody else sees it.
  */
 @Component({
   selector: 'app-journal-view',
-  imports: [GmPage, JournalList, NewPage, NgTemplateOutlet, PageEditor, PageView, SaveProblem, SectionView, StartView, UnsavedDrafts],
+  imports: [
+    GmPage, JournalList, JournalSearch, NewPage, NgTemplateOutlet, PageEditor, PageView, SaveProblem, SectionView, StartView, UnsavedDrafts,
+  ],
   templateUrl: './journal-view.html',
   styleUrls: ['./journal-view.css', '../journal-shared.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  providers: [JournalStore],
+  providers: [JournalStore, JournalSearchState],
 })
 export class JournalView {
   readonly store = inject(JournalStore);
+  readonly search = inject(JournalSearchState);
+  private readonly changes = inject(ChangeDetectorRef);
   private readonly live = inject(JournalLive);
   private readonly router = inject(Router);
 
@@ -68,6 +74,7 @@ export class JournalView {
   readonly covers = output<JournalCovers>();
 
   private readonly main = viewChild<ElementRef<HTMLElement>>('main');
+  private readonly finder = viewChild(JournalSearch);
   private readonly width = hostWidth();
   readonly isWide = computed(() => this.width() >= ROOM_FOR_LIST);
   readonly isGm = computed(() => this.source().role === 'gm');
@@ -86,6 +93,7 @@ export class JournalView {
   readonly place = new JournalPlace(this.way, {
     index: this.store.index,
     outside: this.outside,
+    isSearching: this.search.isSearching,
     leave: () => this.left.emit(),
     scrolled: () => this.main()?.nativeElement.scrollTop ?? 0,
   });
@@ -94,7 +102,7 @@ export class JournalView {
   readonly open = computed<JournalSpot>(() => {
     const at = this.place.at();
     const index = this.store.index();
-    if (at.kind !== 'start' || !this.isGm() || !this.isWide() || !index) return at;
+    if (!isList(at) || !this.isGm() || !this.isWide() || !index) return at;
     const tonight = runningSession(index);
     if (tonight) return { kind: 'page', pageId: tonight.id };
     return this.notes() && !this.isEmpty() ? { kind: 'notes' } : at;
@@ -121,6 +129,12 @@ export class JournalView {
     return at.kind === 'section' && index !== null && entriesOf(index, sectionById(at.section)).length === 0;
   });
 
+  /** The list, with or without a search in it. */
+  readonly isListOpen = computed(() => isList(this.open()));
+  /** A player's own screen on a phone has the field behind a button in its header. */
+  readonly hasSearchButton = computed(() =>
+    !this.isWide() && !this.isGm() && this.isListOpen() && this.place.backLabel() !== null && this.isEmpty() === false);
+
   readonly notice = computed(() => {
     const notice = this.place.notice();
     return notice && NOTICES[notice];
@@ -135,7 +149,14 @@ export class JournalView {
   constructor() {
     effect(() => {
       const [campaignId, source] = [this.campaignId(), this.source()];
-      untracked(() => this.store.use(campaignId, source));
+      untracked(() => {
+        this.store.use(campaignId, source);
+        this.search.close();
+      });
+    });
+    effect(() => {
+      // What was said about a page that went gives way to what is being looked for.
+      if (this.search.words()) untracked(() => this.place.notice.set(null));
     });
     effect(() => {
       const open = this.open();
@@ -152,12 +173,12 @@ export class JournalView {
     });
     effect(() => {
       const isNothingHere = this.store.isClosed() || this.isInEmptySection();
-      if (isNothingHere && !this.writing.page() && this.place.at().kind !== 'start') untracked(() => this.place.startOver());
+      if (isNothingHere && !this.writing.page() && !isList(this.place.at())) untracked(() => this.place.startOver());
     });
     effect(() => {
       if (this.isWide()) this.covers.emit('none');
       else if (this.writing.page()) this.covers.emit('all');
-      else this.covers.emit(this.place.at().kind === 'start' ? 'none' : 'top');
+      else this.covers.emit(this.isListOpen() ? 'none' : 'top');
     });
     afterRenderEffect(() => {
       const at = this.place.at();
@@ -165,6 +186,17 @@ export class JournalView {
       const isThere = this.store.index() !== null && (this.open().kind !== 'page' || this.page()?.parts !== undefined);
       if (main) untracked(() => this.arrive(main, at, isThere));
     });
+  }
+
+  toggleSearch(): void {
+    if (this.search.isOpen() || this.search.words()) {
+      this.search.close();
+      return;
+    }
+    this.search.isOpen.set(true);
+    // Drawn at once, so that the focus comes with the tap and a phone raises its keyboard.
+    this.changes.detectChanges();
+    this.finder()?.focus();
   }
 
   openSheet(sheetId: number): void {
