@@ -41,7 +41,7 @@ const MAX_TITLE = 42;
     }
   `,
   styles: `
-    details { display: block; padding-block: 2px; }
+    details.journal-notice { display: block; padding-block: 2px; }
     ul { list-style: none; padding-bottom: 6px; }
     li { padding-top: 8px; border-top: 1px solid var(--color-accent-a30); }
     p { overflow-wrap: anywhere; }

@@ -42,6 +42,7 @@ header h1 { font-size: 1.0625rem; }
 .tools { display: flex; justify-content: flex-end; }
 /* It stands still while the list below it scrolls, so that it can't be missed. */
 nav app-journal-unsaved-drafts { --notice-margin: 0 0 12px; flex: none; max-height: 40%; overflow: hidden auto; font-size: .9375rem; }
+nav app-journal-unsaved-drafts:has([open]) { max-height: 60%; }
 .first { display: block; margin-top: 18px; }
 
 
