@@ -24,7 +24,8 @@ export class PageDetails {
   readonly deleted = output<void>();
 
   readonly isAsking = signal(false);
-  readonly kinds = WRITABLE_KINDS;
+  /** Nothing becomes a campaign frame, and a frame stays one. */
+  readonly kinds = WRITABLE_KINDS.filter(({ kind }) => kind !== 'FRAME');
   /** A session, for one, stays what it is. */
   readonly canChangeKind = computed(() => this.kinds.some(({ kind }) => kind === this.form().kind));
 

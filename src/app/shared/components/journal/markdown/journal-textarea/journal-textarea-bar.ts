@@ -1,10 +1,11 @@
 import { isPlatformBrowser } from '@angular/common';
 import {
   ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, ElementRef, PLATFORM_ID,
-  afterRenderEffect, booleanAttribute, computed, effect, inject, input, signal, untracked, viewChild,
+  afterRenderEffect, booleanAttribute, computed, effect, inject, input, untracked, viewChild,
 } from '@angular/core';
 
 import { ignoreHeldEnter, isSecondClick } from '../../../../utils/double-click.utils';
+import { keyboardHeight } from '../../../../utils/keyboard-height.utils';
 import { JournalTextEditing } from './journal-text-editing';
 import { hangList, revealLine, showChoice } from './keep-in-sight';
 
@@ -38,8 +39,7 @@ export class JournalTextareaBar {
   private readonly changes = inject(ChangeDetectorRef);
   private readonly find = viewChild<ElementRef<HTMLInputElement>>('find');
 
-  /** How much of the window's foot the phone's keyboard covers, in px. */
-  private readonly keyboard = signal(0);
+  private readonly keyboard = keyboardHeight();
   protected readonly lift = computed(() => (this.docked() ? this.keyboard() : 0));
   /** Changes when a keyboard comes or goes, not with every px that a phone moves it. */
   private readonly keyboardStep = computed(() => Math.ceil(this.lift() / 80));
@@ -66,11 +66,7 @@ export class JournalTextareaBar {
       const choice = list?.children[at] as HTMLElement | undefined;
       if (list && choice) showChoice(list, choice);
     });
-    if (isPlatformBrowser(inject(PLATFORM_ID))) {
-      const destroyRef = inject(DestroyRef);
-      this.followKeyboard(destroyRef);
-      this.followScrolling(destroyRef);
-    }
+    if (isPlatformBrowser(inject(PLATFORM_ID))) this.followScrolling(inject(DestroyRef));
   }
 
   protected toggleSearch(): void {
@@ -133,22 +129,5 @@ export class JournalTextareaBar {
     // Scrolling doesn't bubble: listen on the way down.
     document.addEventListener('scroll', onScroll, true);
     destroyRef.onDestroy(() => document.removeEventListener('scroll', onScroll, true));
-  }
-
-  private followKeyboard(destroyRef: DestroyRef): void {
-    const view = window.visualViewport;
-    if (!view) return;
-    const measure = () => {
-      // Zoomed in by hand, the visible part is smaller without any keyboard.
-      const covered = view.scale > 1.01 ? 0 : window.innerHeight - view.height - view.offsetTop;
-      this.keyboard.set(Math.max(0, Math.round(covered)));
-    };
-    view.addEventListener('resize', measure);
-    view.addEventListener('scroll', measure);
-    destroyRef.onDestroy(() => {
-      view.removeEventListener('resize', measure);
-      view.removeEventListener('scroll', measure);
-    });
-    measure();
   }
 }

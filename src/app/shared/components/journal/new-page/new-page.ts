@@ -9,6 +9,7 @@ export const WRITABLE_KINDS: readonly { readonly kind: JournalPageKind; readonly
   { kind: 'PLACE', label: 'Place' },
   { kind: 'QUEST', label: 'Quest' },
   { kind: 'HISTORY', label: 'History' },
+  { kind: 'FRAME', label: 'Campaign frame' },
   { kind: 'OTHER', label: 'Other' },
 ];
 

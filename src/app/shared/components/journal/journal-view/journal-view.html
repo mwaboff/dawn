@@ -36,7 +36,11 @@
     </nav>
   }
 
-  @if (written) {
+  @if (written && written.form().answers && written.pageId() === null) {
+    @for (page of [written]; track page) {
+      <app-journal-frame-builder [campaignId]="campaignId()" [written]="page" [isWide]="isWide()" (saved)="writing.save()" (closed)="writing.close()" />
+    }
+  } @else if (written) {
     @if (gmIndex(); as gmIndex) {
       @for (page of [written]; track page) {
         <app-journal-page-editor [campaignId]="campaignId()" [written]="page" [index]="gmIndex" [stored]="gmPage()?.id === page.pageId() ? gmPage() : null" [isWide]="isWide()"
@@ -91,6 +95,7 @@
               <div class="text">
                 <p>The Journal is empty. What you add is for you alone until you share it.</p>
                 @if (mayWrite()) {
+                  <button type="button" class="btn btn--primary first" (click)="writing.writeNew('FRAME')">Build the campaign frame</button>
                   <app-journal-new-page class="first" hasWords (chosen)="writeNew($event)" />
                 }
               </div>

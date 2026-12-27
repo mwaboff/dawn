@@ -103,7 +103,7 @@ export class WrittenPage {
     return this.isChanged() || this.unanswered !== null;
   }
 
-  change(values: Partial<Omit<PageForm, 'parts'>>): void {
+  change(values: Partial<PageForm>): void {
     this.write({ ...this.current(), ...values });
   }
 

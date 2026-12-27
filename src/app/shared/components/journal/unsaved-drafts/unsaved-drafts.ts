@@ -62,7 +62,8 @@ export class UnsavedDrafts {
   textFor({ pageId, start, form }: StoredDraft): string {
     if (pageId !== null) return `Your changes to ${pageId === this.pageId() ? 'this page' : quoted(start.title)} aren’t saved.`;
     const title = form.title.trim();
-    return `Your new page${title && ` ${quoted(title)}`} isn’t saved.`;
+    const name = title && ` ${quoted(title)}`;
+    return form.answers ? `Your campaign frame${name} isn’t finished.` : `Your new page${name} isn’t saved.`;
   }
 }
 

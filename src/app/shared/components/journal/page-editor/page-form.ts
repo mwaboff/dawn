@@ -1,6 +1,7 @@
 import {
   CreateJournalPageRequest, GmJournalPage, JournalAudience, JournalPageKind, JournalSessionRequest, UpdateJournalPageRequest,
 } from '../../../models/journal-api.model';
+import type { FrameAnswers } from '../frame-builder/frame-answers';
 import type { ReadablePage } from '../page-view/page-view';
 
 /** A part while it is written. */
@@ -28,6 +29,8 @@ export interface PageForm {
   readonly sheetId?: number;
   readonly session?: JournalSessionRequest;
   readonly parts: readonly PartForm[];
+  /** Only while a campaign frame is made step by step: what the parts are made of. Never sent. */
+  readonly answers?: FrameAnswers;
 }
 
 export function newPart(): PartForm {
