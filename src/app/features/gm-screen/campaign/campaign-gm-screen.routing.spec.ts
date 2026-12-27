@@ -3,12 +3,13 @@ import { HttpTestingController, TestRequest, provideHttpClientTesting } from '@a
 import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { of } from 'rxjs';
 
 import { appConfig } from '../../../app.config';
 import { AuthService } from '../../../core/services/auth.service';
 import { CampaignResponse } from '../../../shared/models/campaign-api.model';
+import { journalEntry, journalIndex, journalPage } from '../../../shared/testing/journal-samples';
 
 const NOTES = /campaigns\/(\d+)\/gm-notes$/;
 const FEAR = /campaigns\/(\d+)\/fear$/;
@@ -29,8 +30,13 @@ describe('CampaignGmScreen, going from one campaign to another', () => {
   let httpMock: HttpTestingController;
   let router: Router;
 
+  // The page loads it when its tab opens. Here that must not depend on how busy the machine is.
+  beforeAll(() => import('../../../shared/components/journal/journal-view/journal-view'));
+
   beforeEach(async () => {
     localStorage.clear();
+    // Room for the Journal's list, so that the notes are open beside it.
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(700);
     TestBed.configureTestingModule({ providers: [...appConfig.providers, provideHttpClientTesting()] });
     const auth = TestBed.inject(AuthService);
     vi.spyOn(auth, 'checkSession').mockReturnValue(of(null));
@@ -56,7 +62,16 @@ describe('CampaignGmScreen, going from one campaign to another', () => {
       httpMock.match(r => /countdowns|encounter/.test(r.url)).filter(r => !r.cancelled)
         .forEach(r => r.flush(r.request.url.endsWith('/encounters') ? { content: [] } : []));
       answerCampaigns();
+      answerJournal();
     }
+  }
+
+  function answerJournal(): void {
+    const answer = (url: RegExp, body: object) =>
+      httpMock.match(r => url.test(r.url)).filter(r => !r.cancelled).forEach(r => r.flush(body));
+    answer(/journal\/status$/, { role: 'GM', revision: 'r1', hasNews: false });
+    answer(/journal\/gm$/, journalIndex([journalEntry('silas', { title: 'Silas' })]));
+    answer(/journal\/gm\/pages\/silas$/, journalPage('silas', { title: 'Silas' }));
   }
 
   function answerCampaigns(): void {
@@ -92,7 +107,7 @@ describe('CampaignGmScreen, going from one campaign to another', () => {
 
   async function click(label: string): Promise<void> {
     const buttons = [...harness.fixture.nativeElement.querySelectorAll('button')] as HTMLButtonElement[];
-    buttons.find(button => button.textContent!.trim() === label)!.click();
+    buttons.find(button => button.textContent!.trim().startsWith(label))!.click();
     await settle();
   }
 
@@ -147,6 +162,29 @@ describe('CampaignGmScreen, going from one campaign to another', () => {
     await settle();
     expect(shown()).toEqual({ name: 'Campaign 2', fear: '2', notes: 'notes 2' });
     httpMock.expectNone(r => /campaigns\/2\//.test(r.url));
+  });
+
+  it('opens on the Journal where a link asks for it, once', async () => {
+    localStorage.setItem('oh-sheet:gm-tabs-last', '["fight"]');
+    await router.navigateByUrl('/campaign/1/gm-screen?tab=journal');
+    await settle();
+
+    expect(find('[role="tab"][aria-selected="true"]').textContent).toBe('Journal');
+    expect(address()).toBe('/campaign/1/gm-screen');
+  });
+
+  it('keeps what was typed in the notes while the GM looks at a page and at another tab', async () => {
+    await go(1);
+    type('typed in 1');
+    await click('People');
+    await click('Silas');
+    expect(notes()).toBeNull();
+    await click('Rules');
+    await click('Journal');
+    await click('Session notes');
+
+    expect(notes().value).toBe('typed in 1');
+    await vi.waitFor(() => expect(sent(NOTES).request.body.gmNotes).toBe('typed in 1'), { timeout: 2000 });
   });
 
   describe('with notes that would be lost', () => {

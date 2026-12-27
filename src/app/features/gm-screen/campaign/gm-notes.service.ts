@@ -62,6 +62,9 @@ export class GmNotes implements ChangeKeeper, OnDestroy {
   /** True when the notes on screen came from somewhere else, until the GM types. */
   readonly cameFromElsewhere = signal(false);
 
+  /** How far down the GM was in the text, in px. The panel is not on the page all the time. */
+  scrollTop = 0;
+
   private readonly foundNewer = signal<StoredNotes | null>(null);
   /** The text the server has, as it was typed here. */
   private savedText = '';

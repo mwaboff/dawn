@@ -19,19 +19,23 @@
       @if (outside(); as outside) {
         <button type="button" class="journal-link" (click)="left.emit()"><span aria-hidden="true">‹&nbsp;</span>{{ outside }}</button>
       }
-      @if (index) {
-        <app-journal-list [index]="index" [beside]="opened" [hasNotes]="!!notes()" (go)="place.go($event)" (openSheet)="openSheet($event)" />
+      @if (index || notes()) {
+        <app-journal-list [index]="index" [beside]="opened" [notes]="notes()" (go)="place.go($event)" (openSheet)="openSheet($event)" />
       }
     </nav>
   }
 
-  <div #main class="main" tabindex="-1" [class.is-list]="!isWide() && opened.kind === 'start'">
+  <div #main class="main" tabindex="-1" [class.is-list]="!isWide() && opened.kind === 'start'" [class.is-notes]="opened.kind === 'notes'">
     @if (notice(); as notice) {
       <p class="notice" role="status">{{ notice }}</p>
     }
 
-    @if (store.isClosed()) {
-      <p class="text">This Journal isn’t open to you any more.</p>
+    @if (opened.kind === 'notes') {
+      <ng-container [ngTemplateOutlet]="notes()?.content ?? null" />
+    } @else if (store.isClosed()) {
+      @if (!notes()) {
+        <p class="text">This Journal isn’t open to you any more.</p>
+      }
     } @else if (index) {
       @switch (opened.kind) {
         @case ('section') {
@@ -48,21 +52,21 @@
             }
           }
         }
-        @case ('notes') {
-          <ng-container [ngTemplateOutlet]="notes() ?? null" />
-        }
         @default {
           @if (isGm() && isEmpty()) {
             <p class="text">The Journal is empty. What you add is for you alone until you share it.</p>
           } @else if (!isGm()) {
             <app-journal-start-view [class.text]="isWide()" [campaignId]="campaignId()" [index]="index" [isBesideList]="isWide()" (go)="place.go($event)" />
           }
-          @if (!isWide()) {
-            <app-journal-list [index]="index" [hasNotes]="!!notes()" [hasTonight]="isGm()" (go)="place.go($event)" (openSheet)="openSheet($event)" />
-          }
         }
       }
-    } @else if (!store.failed()) {
+    }
+
+    @if (!isWide() && opened.kind === 'start' && (index || notes())) {
+      <app-journal-list [index]="index" [notes]="notes()" [hasTonight]="isGm()" (go)="place.go($event)" (openSheet)="openSheet($event)" />
+    }
+
+    @if (!index && !store.failed() && !store.isClosed() && opened.kind !== 'notes') {
       <p class="text journal-loading" role="status">Loading</p>
     }
 

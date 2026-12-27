@@ -1,7 +1,7 @@
 import { NgTemplateOutlet } from '@angular/common';
 import {
-  ChangeDetectionStrategy, Component, ElementRef, TemplateRef, afterRenderEffect, computed, effect, inject, input, model, output, untracked,
-  viewChild,
+  ChangeDetectionStrategy, Component, ElementRef, TemplateRef, afterRenderEffect, computed, effect, inject, input, linkedSignal, model, output,
+  untracked, viewChild,
 } from '@angular/core';
 import { Router } from '@angular/router';
 
@@ -21,6 +21,8 @@ import { StartView } from '../start-view/start-view';
 /** From this width, in px, the list stands beside what is open. The style sheets ask for it as `journal`. */
 const ROOM_FOR_LIST = 640;
 
+const NOTES: JournalSpot = { kind: 'notes' };
+
 const NOTICES: Record<JournalNotice, string> = {
   takenBack: 'Your GM took this back.',
   notInJournal: 'This page isn’t in your Journal.',
@@ -29,6 +31,14 @@ const NOTICES: Record<JournalNotice, string> = {
 
 /** What the Journal needs of a phone's screen: `top` the rows above it, `all` the tab bar as well. */
 export type JournalCovers = 'none' | 'top' | 'all';
+
+/** The GM's session notes. They belong to the host, and are there even if the Journal can't be loaded. */
+export interface JournalNotes {
+  readonly content: TemplateRef<unknown>;
+  readonly isEmpty: boolean;
+  /** Stands beside their name in the list, such as "not saved". */
+  readonly mark?: string;
+}
 
 /**
  * The Journal of a campaign: a list, and beside it one thing that is open. Without the room it is one or the
@@ -49,6 +59,7 @@ export class JournalView {
   readonly store = inject(JournalStore);
   private readonly live = inject(JournalLive);
   private readonly router = inject(Router);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
 
   readonly campaignId = input.required<number>();
   readonly source = input.required<JournalSource>();
@@ -56,8 +67,8 @@ export class JournalView {
   readonly way = model<JournalWay>(JOURNAL_START);
   /** The name of what lies before the Journal, if it is a page of its own. */
   readonly outside = input<string | null>(null);
-  /** The GM's session notes. Without them the list has no row for them. */
-  readonly notes = input<TemplateRef<unknown>>();
+  /** Without them the list has no row for them. */
+  readonly notes = input<JournalNotes>();
   /** The user goes back to what lies before the Journal. */
   readonly left = output<void>();
   readonly covers = output<JournalCovers>();
@@ -74,14 +85,23 @@ export class JournalView {
     leave: () => this.left.emit(),
     scrolled: () => this.main()?.nativeElement.scrollTop ?? 0,
   });
-  /** What is open. Beside the list the GM's start is not a screen: it is what they most likely need. */
-  readonly open = computed<JournalSpot>(() => {
-    const at = this.place.at();
+  /** Beside the list the GM's start is not a screen: it is what they most likely need. */
+  private readonly opensFirst = computed<JournalSpot | null>(() => {
+    if (!this.isGm() || !this.isWide()) return null;
     const index = this.store.index();
-    if (at.kind !== 'start' || !this.isGm() || !this.isWide() || !index) return at;
-    const tonight = runningSession(index);
+    const tonight = index && runningSession(index);
     if (tonight) return { kind: 'page', pageId: tonight.id };
-    return this.notes() && !this.isEmpty() ? { kind: 'notes' } : at;
+    const notes = this.notes();
+    const isKnown = index !== null || this.store.isClosed() || this.store.failed() !== null;
+    return notes && isKnown && !(this.isEmpty() && notes.isEmpty) ? NOTES : null;
+  });
+  /** What is open. Notes that opened by themselves stay, whatever changes: the GM may be typing in them. */
+  readonly open = linkedSignal<{ at: JournalSpot; first: JournalSpot | null; isWide: boolean }, JournalSpot>({
+    source: () => ({ at: this.place.at(), first: this.opensFirst(), isWide: this.isWide() }),
+    computation: ({ at, first, isWide }, previous) => {
+      if (isWide && previous?.value === NOTES && previous.source.at === at) return NOTES;
+      return at.kind === 'start' && first ? first : at;
+    },
   });
 
   /** The page that is open, or what the lists know of it until it is loaded. */
@@ -106,6 +126,8 @@ export class JournalView {
   /** On the GM screen its own line says that there is no connection. */
   readonly hasNoConnection = computed(() => this.outside() !== null && this.live.connection() === 'failing');
 
+  /** What the GM has beside the list without having gone there. */
+  private openedFirst: JournalSpot | null = null;
   private arrivedAt: JournalStep | undefined;
   private isSettled = false;
 
@@ -127,9 +149,10 @@ export class JournalView {
       });
     });
     effect(() => {
-      const isNothingHere = this.store.isClosed() || this.isInEmptySection();
+      const isNothingHere = (this.store.isClosed() && this.place.at().kind !== 'notes') || this.isInEmptySection();
       if (isNothingHere && this.place.at().kind !== 'start') untracked(() => this.place.startOver());
     });
+    effect(() => this.keepOpen(this.isWide(), this.open()));
     effect(() => this.covers.emit(this.isWide() || this.place.at().kind === 'start' ? 'none' : 'top'));
     afterRenderEffect(() => {
       const at = this.place.at();
@@ -142,12 +165,26 @@ export class JournalView {
     void this.router.navigateByUrl(characterSheetPath(sheetId));
   }
 
+  /** When the list has to make way, as when a tablet is turned, what stood beside it stays. */
+  private keepOpen(isWide: boolean, open: JournalSpot): void {
+    const isAtStart = untracked(this.place.at).kind === 'start';
+    const kept = isWide ? null : this.openedFirst;
+    this.openedFirst = isWide && isAtStart && open.kind !== 'start' ? open : null;
+    if (kept && isAtStart) untracked(() => this.place.go(kept));
+  }
+
+  /** Not from a text box in here, and not from another part of the page, such as the search of the rules. */
+  private canTakeFocus(main: HTMLElement): boolean {
+    const focused = document.activeElement;
+    return !focused || focused === document.body || (this.host.contains(focused) && !main.contains(focused));
+  }
+
   /** Takes the focus along at once, and finds the part or the old scroll place when the text is there. */
   private arrive(at: JournalStep, isThere: boolean): void {
     const main = this.main()?.nativeElement;
     if (!main) return;
     if (at !== this.arrivedAt) {
-      if (this.arrivedAt) main.focus({ preventScroll: true });
+      if (this.arrivedAt && this.canTakeFocus(main)) main.focus({ preventScroll: true });
       this.arrivedAt = at;
       this.isSettled = false;
       main.scrollTop = 0;
