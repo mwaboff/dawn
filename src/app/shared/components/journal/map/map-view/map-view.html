@@ -3,7 +3,7 @@
   <button #lister type="button" class="lister" aria-haspopup="dialog" [attr.aria-expanded]="isListOpen()" (click)="isListOpen.set(!isListOpen())">Pins</button>
 }
 
-<app-journal-zoom-area #area fills tabindex="-1" role="group" [attr.aria-label]="title() + ', map'" [size]="picture()" (pointerdown)="onDown($event)" (click)="onClick($event)" (tapped)="onTap($event)">
+<app-journal-zoom-area #area fills tabindex="-1" role="group" [class.is-placing]="isPlacing()" [attr.aria-label]="title() + ', map'" [size]="picture()" [tapsAtOnce]="isPlacing()" [covered]="covered()" (pointerdown)="onDown($event)" (click)="onClick($event)" (tapped)="onTap($event)">
   @if (!isMissing()) {
     @if (!isLoaded()) {
       <img [src]="smallUrl()" alt="" (error)="$any($event.target).hidden = true" />
@@ -12,8 +12,8 @@
   }
   @for (pin of pins(); track pin.id) {
     @let look = looks().get(pin.id);
-    <button type="button" class="pin" tabindex="-1" aria-haspopup="dialog" [class.has-dot]="look?.isDot" [class.pin--hidden]="pin.audience?.kind === 'GM'"
-      [style.left.%]="pin.x * 100" [style.top.%]="pin.y * 100" [attr.data-pin]="pin.id" [attr.aria-label]="name(pin) + (pin.audience?.kind === 'GM' ? ', GM only' : '')" (click)="onPin($event, pin)">
+    <button type="button" class="pin" [appJournalPinDrag]="writing()?.canChange(pin.id) ? pin : null" [area]="area" (dragged)="onDrag(pin, $event)" (dropped)="writing()!.move(pin, $event)" tabindex="-1" aria-haspopup="dialog" [class.has-dot]="look?.isDot" [class.pin--hidden]="pin.audience?.kind === 'GM'"
+      [class.is-dragged]="dragged()?.id === pin.id" [style.left.%]="placeOf(pin).x * 100" [style.top.%]="placeOf(pin).y * 100" [attr.data-pin]="pin.id" [attr.aria-label]="name(pin) + (pin.audience?.kind === 'GM' ? ', GM only' : '')" (click)="onPin($event, pin)">
       @if (look?.isDot) {
         <span class="dot"></span>
       } @else {
@@ -24,7 +24,7 @@
       }
     </button>
   }
-  <app-journal-map-aim [area]="area" [canPoint]="canPoint()" (pointed)="point($event)" />
+  <app-journal-map-aim [area]="area" [canPoint]="canPoint()" [placing]="writing()?.placing() ?? null" (pointed)="onAim($event)" />
 </app-journal-zoom-area>
 
 <app-journal-ping-layer [area]="area" [pings]="pings" [pins]="pins()" />
@@ -50,8 +50,23 @@
   <button type="button" class="step" aria-label="Whole map" (click)="area.showWhole()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" /></svg></button>
 </div>
 
-<p id="journal-map-keys" class="keys">Arrows move, + and − zoom{{ canPoint() ? ', Enter points' : '' }}.</p>
+@if (writing(); as writing) {
+  @if (!writing.written()) {
+    <app-journal-pin-button [writing]="writing" />
+  }
+  <app-journal-pin-notice [writing]="writing" />
+}
+
+<p id="journal-map-keys" class="keys">Arrows move, + and − zoom{{ isPlacing() ? ', Enter sets the pin' : canPoint() ? ', Enter points' : '' }}.</p>
 <p class="message" role="status" [class.is-empty]="!message()">{{ message() }}</p>
+
+@if (writing(); as writing) {
+  @if (writing.written(); as written) {
+    @for (one of [written]; track one) {
+      <app-journal-pin-form [writing]="writing" [written]="one" [origin]="buttonOf(one.shown())" (topChanged)="coverFrom($event)" />
+    }
+  }
+}
 
 @if (isListOpen()) {
   <app-popover title="Pins" [origin]="lister()!.nativeElement" (closed)="isListOpen.set(false)">
@@ -66,6 +81,16 @@
 @if (openPin(); as pin) {
   @for (one of [pin]; track one.id) {
     <app-journal-pin-card [campaignId]="campaignId()" [pin]="one" [origin]="buttonOf(one)" [canPoint]="canPoint()"
-      (opened)="openPage.emit($event)" (pointed)="point(one)" (closed)="closePin()" />
+      (opened)="openPage.emit($event)" (pointed)="point(one)" (closed)="closePin()">
+      @if (writing(); as writing) {
+        <app-journal-pin-who pin-who [writing]="writing" [pin]="one" />
+      }
+      @if (writing()) {
+        <button pin-action type="button" class="btn btn--secondary pin-action" (click)="startMoving(one)">Move</button>
+      }
+      @if (writing(); as writing) {
+        <button pin-action type="button" class="btn btn--secondary pin-action" (click)="closePin(); writing.edit(one)">Edit</button>
+      }
+    </app-journal-pin-card>
   }
 }

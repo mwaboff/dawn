@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, ElementRef, booleanAttribute, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, OnDestroy, OnInit, booleanAttribute, computed, effect, inject, input, signal, untracked } from '@angular/core';
 
 import { DeliberateTaps } from '../audience/deliberate-taps';
 import { JournalSharing } from '../journal-sharing';
@@ -31,7 +31,7 @@ const MS_PER_LETTER = 60;
     '(mouseenter)': 'isHeld.set(true)', '(mouseleave)': 'isHeld.set(false)', '(focusin)': 'isHeld.set(true)', '(focusout)': 'isHeld.set(false)',
   },
 })
-export class SharingMessageLine {
+export class SharingMessageLine implements OnInit, OnDestroy {
   private readonly taps = inject(DeliberateTaps);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
 
@@ -42,10 +42,10 @@ export class SharingMessageLine {
   readonly isWriting = input(false);
 
   readonly isHeld = signal(false);
-  /** An open window shows it, not the view behind that. */
+  /** The window in front shows it, not what lies behind that. */
   readonly shown = computed(() => {
     const message = this.sharing().message();
-    if (!this.isInFront() && this.sharing().hasWindow()) return null;
+    if ((this.sharing().windows().at(-1) ?? null) !== (this.isInFront() ? this : null)) return null;
     return this.isWriting() && message?.stays === 'notKnown' ? null : message;
   });
   /** The window has a place of its own for the warnings. */
@@ -66,6 +66,14 @@ export class SharingMessageLine {
       const timer = setTimeout(() => untracked(() => this.sharing().message.set(null)), Math.max(SHOWN_MS, this.text()!.length * MS_PER_LETTER));
       onCleanup(() => clearTimeout(timer));
     });
+  }
+
+  ngOnInit(): void {
+    if (this.isInFront()) this.sharing().windows.update(windows => [...windows, this]);
+  }
+
+  ngOnDestroy(): void {
+    if (this.isInFront()) this.sharing().windows.update(windows => windows.filter(other => other !== this));
   }
 
   /** "Undo" must not come up over the players in the window, where the next tap goes. */

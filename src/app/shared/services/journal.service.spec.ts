@@ -143,6 +143,8 @@ describe('JournalService', () => {
   it.each<[string, Call]>([
     ['having seen a page', s => s.markSeen(7, 'k3')],
     ['a ping', s => s.sendPing(7, 'm1', { x: 0, y: 0 })],
+    ['a new pin, which stays on screen', s => s.addPin(7, 'm1', { x: 0, y: 0 })],
+    ['a pin, which stays on screen', s => s.updatePin(7, 'n1', { x: 0, y: 0 })],
   ])('does not count %s as a change that could be lost', (_, call) => {
     expect(send(call).context.get(IS_KEPT_ON_DEVICE)).toBe(true);
   });

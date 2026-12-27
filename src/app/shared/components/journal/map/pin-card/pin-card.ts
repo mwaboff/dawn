@@ -7,7 +7,10 @@ import { SETTLE_MS } from '../../audience/deliberate-taps';
 import { LoadablePictures } from '../../journal-pictures';
 import { ReadablePin, pinName } from '../map-pin';
 
-/** A pin that was tapped: its name in full, and the page it leads to. */
+/**
+ * A pin that was tapped: its name in full, and the page it leads to. Content marked `pin-who` stands below the name,
+ * buttons marked `pin-action` beside "Point here".
+ */
 @Component({
   selector: 'app-journal-pin-card',
   imports: [Popover],
@@ -17,6 +20,7 @@ import { ReadablePin, pinName } from '../map-pin';
         @if (pin().forYou) {
           <p class="for-you">For you</p>
         }
+        <ng-content select="[pin-who]" />
         @if (pin().link; as link) {
           @if (pictures.of(link); as picture) {
             <img [src]="pictures.url(picture, 'small')" alt="" (error)="pictures.drop(picture)" />
@@ -26,9 +30,12 @@ import { ReadablePin, pinName } from '../map-pin';
           }
           <button type="button" class="btn btn--primary" (click)="opened.emit(link.id)">{{ link.title === name() ? 'Open' : 'Open “' + link.title + '”' }}</button>
         }
-        @if (canPoint()) {
-          <button type="button" class="btn btn--secondary" (click)="point()">Point here</button>
-        }
+        <div class="actions">
+          @if (canPoint()) {
+            <button type="button" class="btn btn--secondary" (click)="point()">Point here</button>
+          }
+          <ng-content select="[pin-action]" />
+        </div>
       </div>
     </app-popover>
   `,
@@ -38,7 +45,10 @@ import { ReadablePin, pinName } from '../map-pin';
     p { font-size: 1.0625rem; }
     /* Its box has its size before the picture is there. */
     img { display: block; width: 100%; height: 160px; object-fit: cover; object-position: 50% 20%; border-radius: 4px; background: var(--color-bg-darker); }
+    .actions { display: flex; flex-wrap: wrap; gap: 8px; }
+    .actions:empty { display: none; }
     .btn { --control-min-h: 48px; font-size: 1rem; overflow-wrap: anywhere; }
+    .actions .btn { flex: 1 0 auto; padding-inline: 10px; }
   `,
   styleUrl: '../../journal-shared.css',
   changeDetection: ChangeDetectionStrategy.OnPush,

@@ -14,8 +14,8 @@
   [cdkConnectedOverlayDisableClose]="true"
   (overlayOutsideClick)="onOutsideClick($event)"
 >
-  <div class="popover__shade" [class.popover__shade--always]="coversPage()" aria-hidden="true" (click)="onShadeClick()"></div>
-  <div #panel class="popover" [class.popover--wide]="wide()" [class.popover--tall]="tall()" role="dialog" tabindex="-1" cdkTrapFocus [attr.aria-labelledby]="titleId">
+  <div class="popover__shade" [class.popover__shade--always]="coversPage()" [class.popover__shade--light]="roomAbove() > 0" aria-hidden="true" (click)="onShadeClick()"></div>
+  <div #panel class="popover" [class.popover--wide]="wide()" [class.popover--tall]="tall()" [attr.data-dock]="dock()" [style.--keyboard.px]="keyboard()" [style.--room-above.px]="roomAbove()" role="dialog" tabindex="-1" cdkTrapFocus [attr.aria-labelledby]="titleId">
     <h2 class="popover__title" [id]="titleId" [attr.tabindex]="startAtTitle() ? -1 : null" [attr.cdkFocusInitial]="startAtTitle() ? '' : null">{{ title() }}</h2>
     <div #body class="popover__body" (scroll)="scrollPlace = body.scrollTop"><ng-content /></div>
     <!-- After the content, so that the first thing the focus reaches is what the window is for. -->

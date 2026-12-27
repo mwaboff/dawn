@@ -5,10 +5,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { installResizeObserverStub } from '../../../../testing/resize-observer.stub';
 import { ZoomArea } from './zoom-area';
 
-@Component({ imports: [ZoomArea], template: '<app-journal-zoom-area [size]="size()" [fills]="fills()" (tapped)="tapped($event)"><button>Pin</button></app-journal-zoom-area>' })
+@Component({ imports: [ZoomArea], template: '<app-journal-zoom-area [size]="size()" [fills]="fills()" [tapsAtOnce]="tapsAtOnce()" [covered]="covered()" (tapped)="tapped($event)"><button>Pin</button></app-journal-zoom-area>' })
 class Host {
   readonly size = signal({ width: 800, height: 400 });
   readonly fills = signal(false);
+  readonly tapsAtOnce = signal(false);
+  readonly covered = signal(0);
   readonly tapped = vi.fn();
   readonly area = viewChild.required(ZoomArea);
 }
@@ -100,10 +102,37 @@ describe('ZoomArea', () => {
     finger('pointerup', pointerId, to, 200, at);
   }
 
+  it('moves up for what covers its foot, and back when that is gone', () => {
+    const before = zoom();
+    fixture.componentInstance.covered.set(300);
+    fixture.detectChanges();
+    fixture.componentInstance.area().bringIntoSight({ x: .5, y: .5 }, 40);
+    expect(zoom().y).toBeLessThan(before.y);
+    fixture.componentInstance.covered.set(0);
+    fixture.detectChanges();
+    expect(zoom().y).toBe(before.y);
+  });
+
   describe('a tap', () => {
     const tapped = () => fixture.componentInstance.tapped;
 
     beforeEach(() => vi.useFakeTimers());
+
+    it('counts with its click where each one counts at once, and a drag doesn’t', () => {
+      fixture.componentInstance.tapsAtOnce.set(true);
+      fixture.detectChanges();
+      tap(1000, 100, 150);
+      expect(tapped()).not.toHaveBeenCalled();
+      finger('click', 1, 100, 150, 1000);
+      expect(tapped()).toHaveBeenCalledExactlyOnceWith({ x: 0.25, y: 0.25, time: 1000 });
+
+      finger('pointerdown', 1, 200, 200, 2000);
+      finger('pointermove', 1, 260, 200, 2010);
+      finger('pointerup', 1, 260, 200, 2020);
+      finger('click', 1, 260, 200, 2020);
+      vi.advanceTimersByTime(500);
+      expect(tapped()).toHaveBeenCalledTimes(1);
+    });
 
     it('says where on the picture it was, once it is clear that no second one follows', () => {
       tap(1000, 100, 150);

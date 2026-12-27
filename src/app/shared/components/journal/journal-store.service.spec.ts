@@ -344,6 +344,20 @@ describe('JournalStore', () => {
       expect(store.missing()).toBeNull();
     });
 
+    it('does the same with a pin of the open map', () => {
+      const pin = { id: 'p1', x: 0, y: 0, sign: 'STAR' as const, audience: { kind: 'GM' as const } };
+      show('silas');
+      store.showSaved(saved, true);
+      const pins = () => (store.page() as typeof saved).pins.map(({ id, label }) => [id, label]);
+      store.showPin('silas', 'p1', pin);
+      expect(pins()).toEqual([['p1', undefined]]);
+      store.showPin('silas', 'p1', { ...pin, label: 'The inn' });
+      store.showPin('inn', 'p2', { ...pin, id: 'p2' });
+      expect(pins()).toEqual([['p1', 'The inn']]);
+      store.showPin('silas', 'p1', null);
+      expect(pins()).toEqual([]);
+    });
+
     it('leaves the open page alone if the user has gone elsewhere', () => {
       show('inn');
       store.showSaved(saved, false);

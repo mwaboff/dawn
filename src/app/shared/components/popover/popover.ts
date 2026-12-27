@@ -1,10 +1,11 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, Injector, afterNextRender, inject, input, output, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, Injector, afterNextRender, computed, inject, input, output, viewChild } from '@angular/core';
 import { CdkTrapFocus } from '@angular/cdk/a11y';
 import { CdkConnectedOverlay, ConnectedPosition, ScrollDispatcher, ViewportRuler } from '@angular/cdk/overlay';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { merge } from 'rxjs';
 
 import { EscapeStack } from '../../services/escape-stack.service';
+import { keyboardHeight } from '../../utils/keyboard-height.utils';
 
 /** Ids must be unique in the document. */
 let nextTitleId = 0;
@@ -47,6 +48,9 @@ export class Popover {
   /** The page behind is dimmed and can't be used, not only on phones: for a window with something in it that a click there would lose. */
   readonly coversPage = input(false);
 
+  /** On phones it leaves so much of the top of the screen in sight, in px, if it can: for whatever it is about. */
+  readonly roomAbove = input(0);
+
   /** The user wants it gone: Escape, "Close" or a click elsewhere, which comes with what was clicked. */
   readonly closed = output<EventTarget | void>();
 
@@ -56,6 +60,14 @@ export class Popover {
     { originX: side, originY: 'top', overlayX: side, overlayY: 'bottom' },
   ]);
 
+  /** A sheet stands on a phone's keyboard, not behind it. */
+  protected readonly keyboard = keyboardHeight();
+  /** Beside its button a tablet's keyboard could cover it, so it stands on the keyboard then, on the side where the button isn't. */
+  protected readonly dock = computed(() => {
+    if (this.keyboard() === 0 || !this.coversPage()) return null;
+    const { left, width } = this.origin().getBoundingClientRect();
+    return left + width / 2 < window.innerWidth / 2 ? 'right' : 'left';
+  });
   private readonly injector = inject(Injector);
   private readonly panel = viewChild<ElementRef<HTMLElement>>('panel');
   private readonly trap = viewChild(CdkTrapFocus);

@@ -9,12 +9,14 @@ import { audienceWords } from '../audience/audience-words';
 import { PartSign, partSign, signUnless } from '../audience/part-readers';
 import { JournalSpot } from '../journal-place';
 import { JournalSharing } from '../journal-sharing';
+import { PinButton } from '../map/pin-button/pin-button';
+import { PinWriting } from '../map/pin-writing';
 import { PageView, ReadablePage } from '../page-view/page-view';
 
 /** A page with what only a GM has on it: who sees it and each of its parts, and "Edit". */
 @Component({
   selector: 'app-journal-gm-page',
-  imports: [AudienceControl, AudienceLabel, PageView, RouterLink],
+  imports: [AudienceControl, AudienceLabel, PageView, PinButton, RouterLink],
   templateUrl: './gm-page.html',
   styles: `
     .actions { display: flex; gap: 8px; margin-top: 14px; }
@@ -22,7 +24,11 @@ import { PageView, ReadablePage } from '../page-view/page-view';
     .actions app-journal-audience-label { min-height: 44px; }
     /* Below a map, or beside its title. */
     .actions--map { grid-column: 1 / -1; margin: 0; padding: 8px 16px; }
-    @container journal (min-width: 640px) { .actions--map { grid-area: 1 / 2; padding: 4px 12px; } }
+    @container journal (min-width: 640px) {
+      .actions--map { grid-area: 1 / 2; padding: 4px 12px; }
+      /* It stands on the map. */
+      app-journal-pin-button { display: none; }
+    }
     .btn { --control-min-h: 44px; font-size: .9375rem; }
     /* Its sign stands in line with the edge of the text, as a frame around it does. */
     .part-control { flex: 0 1 auto; max-width: 62%; margin-right: -9px; }
@@ -39,6 +45,7 @@ export class GmPage {
   readonly loaded = input<GmJournalPage | null>(null);
   readonly index = input.required<GmJournalIndex>();
   readonly sharing = input.required<JournalSharing>();
+  readonly pinWriting = input.required<PinWriting>();
   readonly canShare = input(false);
   readonly partId = input<string>();
   readonly isFailed = input(false);
@@ -54,11 +61,19 @@ export class GmPage {
     if (!audience) return null;
     return signUnless(this.sharing().unsure(id), { readers: audience, words: audienceWords(audience, this.index().players), isOwn: true });
   });
+  /** Only for a map whose pins can be changed here. */
+  readonly writtenPins = computed(() => (this.pinWriting().map()?.id === this.page().id ? this.pinWriting() : null));
+  readonly placingWords = computed(() => {
+    const placing = this.pinWriting().placing();
+    if (!placing) return null;
+    return `${hasMouse() ? 'Click' : 'Tap'} the ${placing.pin ? 'new spot' : 'spot for the pin'}`;
+  });
   readonly readable = computed<ReadablePage>(() => {
     const loaded = this.loaded();
     if (!loaded) return this.page();
     return {
       ...loaded,
+      pins: this.writtenPins()?.pins() ?? loaded.pins,
       parts: loaded.parts.map(part => ({
         ...part, sign: signUnless(this.sharing().unsure(loaded.id, part.id), partSign(loaded.audience, part.audience, this.index().players)),
       })),
@@ -69,4 +84,8 @@ export class GmPage {
     const npc = this.page().npc;
     return npc && characterSheetPath(npc.sheetId);
   });
+}
+
+function hasMouse(): boolean {
+  return globalThis.matchMedia?.('(hover: hover) and (pointer: fine)').matches ?? true;
 }

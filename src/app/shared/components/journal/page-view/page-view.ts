@@ -10,6 +10,7 @@ import { describeCharacter, describeSession } from '../journal-contents';
 import { JournalSpot } from '../journal-place';
 import { ReadablePin } from '../map/map-pin';
 import { MapView } from '../map/map-view/map-view';
+import { PinWriting } from '../map/pin-writing';
 import { JournalText } from '../markdown/journal-text/journal-text';
 import { ShownPicture } from '../picture/shown-picture';
 
@@ -46,6 +47,10 @@ export class PageView {
   readonly partControl = input<TemplateRef<{ $implicit: ReadablePart }>>();
   /** On a map. Off where a GM sees the page as somebody else does. */
   readonly canPoint = input(true);
+  /** On a map, for a GM who may change its pins. */
+  readonly pinWriting = input<PinWriting | null>(null);
+  /** Stands in place of the title, while there is something to do on the page. */
+  readonly heading = input<string | null>(null);
   readonly go = output<JournalSpot>();
 
   /** The page is a picture and nothing else, so all of it is shown. */

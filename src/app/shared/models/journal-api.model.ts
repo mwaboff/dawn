@@ -250,6 +250,8 @@ export type GmJournalLine = Omit<JournalLine, 'forYou'> & { audience: JournalAud
 
 export type GmJournalPin = Omit<JournalPin, 'forYou' | 'link'> & {
   audience: JournalAudience;
+  /** Stands for who really reads it now. Goes back with a change, for the server to compare. After a change of who sees it here it is missing until the page is loaded again. */
+  readers?: string;
   link?: JournalPageRef;
 };
 
@@ -389,6 +391,8 @@ export interface JournalPinRequest {
   label?: string;
   sign?: JournalPinSign;
   linkPageId?: string;
+  /** Only for one that is there already: those of the pin as the screen shows it. If it has others by now, the server refuses with a 409, "Readers Changed". */
+  readers?: string;
 }
 
 export interface JournalPoint {

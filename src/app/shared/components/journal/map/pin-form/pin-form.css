@@ -1,0 +1,30 @@
+.fields { display: grid; gap: 12px; }
+.form-input { --control-min-h: 48px; display: block; width: 100%; margin-top: 4px; font-size: 1.0625rem; }
+
+.link { display: flex; align-items: center; justify-content: space-between; min-height: 48px; margin-top: 4px; padding-left: 14px; border: 1px solid var(--color-accent-a30); border-radius: 4px; }
+.link__title { min-width: 0; font-size: 1.0625rem; overflow-wrap: anywhere; }
+.hits { display: flex; flex-wrap: wrap; gap: 8px; margin-top: -4px; }
+.hits .btn { --control-min-h: 44px; max-width: 100%; padding-inline: 14px; font-family: var(--font-body); font-size: 1rem; font-weight: 400; overflow-wrap: anywhere; }
+.hits p { padding-block: 10px; font-size: 1rem; }
+
+.signs { display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); min-width: 0; margin: 0; padding: 0; border: 0; }
+.signs legend { font-size: .9375rem; color: var(--color-parchment-a70); }
+.signs label { position: relative; display: grid; place-items: center; height: 44px; border-radius: 4px; color: var(--color-parchment-a85); cursor: pointer; }
+.signs label:hover { background: color-mix(in srgb, var(--color-accent) 10%, transparent); }
+.signs label:has(:checked) { background: color-mix(in srgb, var(--color-accent) 24%, transparent); color: var(--color-accent-bright); }
+.signs label:has(:focus-visible) { outline: 2px solid var(--color-accent-bright); outline-offset: -2px; }
+.signs input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.signs app-journal-pin-sign { width: 24px; height: 24px; }
+
+/* Always in sight, whatever a keyboard leaves of the window. */
+.foot { position: sticky; bottom: -1rem; display: grid; grid-template-columns: auto minmax(0, auto) auto; align-items: center; justify-content: space-between; gap: 4px 8px; margin: 10px -1rem -1rem; padding: 8px 1rem; border-top: 1px solid var(--color-accent-a30); background: color-mix(in srgb, var(--color-wood) 50%, var(--color-bg-dark)); }
+/* A phone held sideways: between keyboard and title there is room for the field alone. */
+@media (max-height: 500px) {
+  .fields:has(input[type='text']:focus) + .foot { position: static; }
+}
+.foot .btn { --control-min-h: 48px; min-width: 5rem; font-size: 1rem; }
+.foot [aria-disabled] { opacity: .5; cursor: default; transition: opacity 0s .4s; }
+.who { min-width: 0; }
+.question { text-align: right; }
+.foot .delete, .problem { color: var(--color-error-text-on-dark); }
+.problem { grid-column: 1 / -1; padding-top: 2px; line-height: 1.4; }

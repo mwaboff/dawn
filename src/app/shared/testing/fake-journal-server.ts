@@ -3,10 +3,10 @@ import { NEVER, Observable, defer, of, switchMap, throwError, timer } from 'rxjs
 import { vi } from 'vitest';
 
 import { isFor, isSameAudience } from '../components/journal/audience/audience-changes';
-import { readersOf } from './journal-samples';
+import { pinReadersOf, readersOf } from './journal-samples';
 import {
-  CreateJournalPageRequest, GmJournalIndex, GmJournalPage, GmJournalPart, GmJournalSavedPage, GmJournalSearchHit, JournalAudience, JournalAudienceChange,
-  JournalAudienceState, JournalCharacterEntry, JournalIndex, JournalNpc, JournalPage, JournalPicture, JournalPlayer, SetJournalAudienceRequest,
+  CreateJournalPageRequest, GmJournalIndex, GmJournalPage, GmJournalPart, GmJournalPin, GmJournalSavedPage, GmJournalSearchHit, JournalAudience, JournalAudienceChange,
+  JournalAudienceState, JournalCharacterEntry, JournalIndex, JournalNpc, JournalPage, JournalPicture, JournalPinRequest, JournalPlayer, SetJournalAudienceRequest,
   UpdateJournalPageRequest,
 } from '../models/journal-api.model';
 
@@ -53,9 +53,10 @@ export class FakeJournalServer {
   readonly getPage = vi.fn((_: number, id: string, userId: number): Observable<JournalPage> => defer(() => {
     const page = this.pages.get(id);
     if (!page || !isFor(page.audience, userId)) return refuse(404);
-    const { kind, title, summary, audience, parts } = page;
+    const { kind, title, summary, picture, audience, parts, pins } = page;
     return of({
-      id, kind, title, summary, forYou: audience.kind === 'SOME', lines: [], pins: [], mentionedIn: [],
+      id, kind, title, summary, picture, forYou: audience.kind === 'SOME', lines: [], mentionedIn: [],
+      pins: pins.filter(pin => isFor(pin.audience, userId)).map(({ id: pinId, x, y, label, sign }) => ({ id: pinId, x, y, label, sign, forYou: false })),
       parts: parts.filter(part => isFor(part.audience, userId)).map(part => ({ id: part.id, heading: part.heading, text: part.text, forYou: part.audience.kind === 'SOME' })),
     });
   }));
@@ -107,30 +108,56 @@ export class FakeJournalServer {
     return of({ ...saved, readers: readersOf(saved), change: this.changeFrom(page) });
   }));
 
+  readonly addPin = vi.fn((_: number, mapId: string, request: JournalPinRequest) => this.save((): Observable<GmJournalPin> => {
+    const map = this.pages.get(mapId);
+    if (!map) return refuse(404);
+    if (this.lacksPage(request.linkPageId)) return refuseField('linkPageId');
+    const pin = this.pinFrom(request, `pin${++this.ids}`, { kind: 'GM' });
+    this.pages.set(mapId, { ...map, pins: [...map.pins, pin] });
+    return of({ ...pin, readers: pinReadersOf(map, pin) });
+  }));
+
+  readonly updatePin = vi.fn((_: number, id: string, request: JournalPinRequest) => this.save((): Observable<GmJournalPin> => {
+    const map = this.mapWith(id);
+    const before = map?.pins.find(pin => pin.id === id);
+    if (!map || !before) return refuse(404);
+    if (this.lacksPage(request.linkPageId)) return refuseField('linkPageId');
+    const pin = this.pinFrom(request, id, before.audience);
+    const contents = ({ x, y, label, sign, link }: GmJournalPin) => JSON.stringify([x, y, label ?? null, sign, link?.id ?? null]);
+    const readers = pinReadersOf(map, before);
+    if (contents(pin) !== contents(before) && request.readers !== readers) return refuse(409, 'Readers Changed');
+    this.pages.set(map.id, { ...map, pins: map.pins.map(other => (other.id === id ? pin : other)) });
+    return of({ ...pin, readers });
+  }));
+
+  readonly deletePin = vi.fn((_: number, id: string) => this.save((): Observable<void> => {
+    const map = this.mapWith(id);
+    if (!map) return refuse(404);
+    this.pages.set(map.id, { ...map, pins: map.pins.filter(pin => pin.id !== id) });
+    return of(undefined);
+  }));
+
   readonly setAudience = vi.fn((_: number, { type, id, audience, openPage, readers }: SetJournalAudienceRequest) => this.save(() => {
-    const before = [...this.pages.values()].find(page => (type === 'PAGE' ? page.id === id : page.parts.some(part => part.id === id)));
+    const before = [...this.pages.values()].find(page => (type === 'PAGE' ? page.id === id : thingsOn(page).some(thing => thing.id === id)));
     if (!before) return refuse(404);
     const wanted: JournalAudience = audience.kind === 'SOME' && audience.userIds.length === 0 ? { kind: 'GM' } : audience;
     const opened = openPage ? joined(before.audience, wanted) : before.audience;
-    const after = {
-      ...before,
-      audience: type === 'PAGE' ? wanted : opened,
-      parts: before.parts.map(part => ({ ...part, audience: part.id === id ? wanted : closedToNewcomers(part.audience, before.audience, opened) })),
-    };
+    const withNew = <T extends { id: string; audience: JournalAudience }>(thing: T): T =>
+      ({ ...thing, audience: thing.id === id ? wanted : closedToNewcomers(thing.audience, before.audience, opened) });
+    const after = { ...before, audience: type === 'PAGE' ? wanted : opened, parts: before.parts.map(withNew), pins: before.pins.map(withNew) };
     if (stateOf(after) !== stateOf(before) && readers !== readersOf(before)) return refuse(409, 'Readers Changed');
     this.pages.set(before.id, after);
     return of(this.changeFrom(before));
   }));
 
   readonly undoAudience = vi.fn((_: number, { now, before, state }: JournalAudienceChange) => this.save(() => {
-    const page = [...this.pages.values()].find(({ id, parts }) => now.every(item => item.id === id || parts.some(part => part.id === item.id)));
+    const page = [...this.pages.values()].find(one => now.every(item => item.id === one.id || thingsOn(one).some(({ id }) => id === item.id)));
     const isAsItWas = page && now.every(item => isSameAudience(item.audience, audiencesOf(page).get(item.id)!))
       && (state === stateOf(page) || before.every(({ audience }) => audience.kind === 'GM'));
     if (!isAsItWas) return refuse(409);
-    const restored = (id: string, audience: JournalAudience) => before.find(item => item.id === id)?.audience ?? audience;
-    this.pages.set(page.id, {
-      ...page, audience: restored(page.id, page.audience), parts: page.parts.map(part => ({ ...part, audience: restored(part.id, part.audience) })),
-    });
+    const restored = <T extends { id: string; audience: JournalAudience }>(thing: T): T =>
+      ({ ...thing, audience: before.find(item => item.id === thing.id)?.audience ?? thing.audience });
+    this.pages.set(page.id, { ...restored(page), parts: page.parts.map(restored), pins: page.pins.map(restored) });
     return of(this.changeFrom(page));
   }));
 
@@ -157,8 +184,21 @@ export class FakeJournalServer {
     const was = audiencesOf(before);
     const changed = [...audiencesOf(page)].filter(([id, audience]) => !isSameAudience(audience, was.get(id) ?? { kind: 'GM' }));
     const states = (audienceOf: (id: string, now: JournalAudience) => JournalAudience): JournalAudienceState[] =>
-      changed.map(([id, now]) => ({ type: id === page.id ? 'PAGE' : 'PART', id, audience: audienceOf(id, now) }));
+      changed.map(([id, now]) => ({ type: id === page.id ? 'PAGE' : page.pins.some(pin => pin.id === id) ? 'PIN' : 'PART', id, audience: audienceOf(id, now) }));
     return { now: states((_, now) => now), before: states(id => was.get(id) ?? { kind: 'GM' }), state: stateOf(page), readers: readersOf(page) };
+  }
+
+  private mapWith(pinId: string): GmJournalPage | undefined {
+    return [...this.pages.values()].find(({ pins }) => pins.some(({ id }) => id === pinId));
+  }
+
+  private pinFrom({ x, y, label, sign = 'STAR', linkPageId }: JournalPinRequest, id: string, audience: JournalAudience): GmJournalPin {
+    const page = linkPageId ? this.pages.get(linkPageId) : undefined;
+    return { id, x, y, label, sign, audience, link: page && { id: page.id, kind: page.kind, title: page.title } };
+  }
+
+  private lacksPage(id: string | undefined): boolean {
+    return id !== undefined && !this.pages.has(id);
   }
 
   private pictureOf(id: string | null | undefined): JournalPicture | undefined {
@@ -171,7 +211,7 @@ export class FakeJournalServer {
 
   private read(id: string): Observable<GmJournalPage> {
     const page = this.pages.get(id);
-    return page ? of({ ...page, readers: readersOf(page) }) : refuse(404);
+    return page ? of({ ...page, readers: readersOf(page), pins: page.pins.map(pin => ({ ...pin, readers: pinReadersOf(page, pin) })) }) : refuse(404);
   }
 
   private save<T>(apply: () => Observable<T>): Observable<T> {
@@ -188,15 +228,23 @@ export class FakeJournalServer {
 }
 
 function refusePicture(): Observable<never> {
-  return throwError(() => new HttpErrorResponse({ status: 400, error: { fieldErrors: { pictureId: 'must be the ID of a picture in this campaign' } } }));
+  return refuseField('pictureId');
+}
+
+function refuseField(name: string): Observable<never> {
+  return throwError(() => new HttpErrorResponse({ status: 400, error: { fieldErrors: { [name]: 'must be an ID in this campaign' } } }));
+}
+
+function thingsOn({ parts, pins }: GmJournalPage): readonly { id: string; audience: JournalAudience }[] {
+  return [...parts, ...pins];
 }
 
 function audiencesOf(page: GmJournalPage): Map<string, JournalAudience> {
-  return new Map([[page.id, page.audience], ...page.parts.map(({ id, audience }) => [id, audience] as const)]);
+  return new Map([[page.id, page.audience], ...thingsOn(page).map(({ id, audience }) => [id, audience] as const)]);
 }
 
-function stateOf({ title, audience, parts }: GmJournalPage): string {
-  return JSON.stringify([title, audience, parts]);
+function stateOf({ title, audience, parts, pins }: GmJournalPage): string {
+  return JSON.stringify([title, audience, parts, pins.map(({ id, audience: ofPin }) => [id, ofPin])]);
 }
 
 function joined(one: JournalAudience, other: JournalAudience): JournalAudience {

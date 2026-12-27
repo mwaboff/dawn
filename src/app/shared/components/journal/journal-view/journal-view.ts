@@ -21,6 +21,7 @@ import { JournalSearchState } from '../journal-search/journal-search-state';
 import { JournalSharing } from '../journal-sharing';
 import { JournalSource, JournalStore } from '../journal-store.service';
 import { JournalWriting } from '../journal-writing';
+import { PinWriting } from '../map/pin-writing';
 import { NewPage, PageStart, WRITABLE_KINDS } from '../new-page/new-page';
 import { PageEditor } from '../page-editor/page-editor';
 import { PageView, ReadablePage } from '../page-view/page-view';
@@ -176,6 +177,8 @@ export class JournalView {
     const page = this.store.page();
     return page && 'version' in page ? page : null;
   });
+
+  readonly pins = new PinWriting(this.campaignId, this.gmPage, this.gmIndex, this.mayWrite, this.place, this.sharing);
 
   readonly canEdit = computed(() => this.mayWrite() && (this.open().kind === 'character' ? this.character() !== null : this.gmPage() !== null));
   /** What "New" in the open section makes. */

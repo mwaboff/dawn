@@ -3,7 +3,7 @@ import { DestroyRef, Injectable, effect, inject, signal, untracked } from '@angu
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Observable, Subscription, timeout } from 'rxjs';
 
-import { GmJournalPage, JournalAudienceChange } from '../../models/journal-api.model';
+import { GmJournalPage, GmJournalPin, JournalAudienceChange } from '../../models/journal-api.model';
 import { JournalService } from '../../services/journal.service';
 import { ANSWER_TIMEOUT_MS } from '../../utils/save-queue';
 import { audienceIn, withChange } from './audience/describe-sharing';
@@ -120,6 +120,17 @@ export class JournalStore {
     this.lists.update(index => (index && 'players' in index
       ? { ...index, pages: index.pages.map(page => ({ ...page, audience: audienceIn(change.now, page.id, page.audience) })) }
       : index));
+    this.reload();
+  }
+
+  /** The server's answer about one pin of a map, or null for one that is deleted. Shown at once, like a saved page. */
+  showPin(mapId: string, pinId: string, pin: GmJournalPin | null): void {
+    this.loadingPage?.unsubscribe();
+    this.openPage.update(page => {
+      if (page?.id !== mapId || !('version' in page)) return page;
+      const isKnown = page.pins.some(({ id }) => id === pinId);
+      return { ...page, pins: pin && !isKnown ? [...page.pins, pin] : page.pins.flatMap(other => (other.id === pinId ? pin ?? [] : other)) };
+    });
     this.reload();
   }
 

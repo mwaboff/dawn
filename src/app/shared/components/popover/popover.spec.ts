@@ -12,7 +12,7 @@ import { Popover } from './popover';
     <button id="opener" #opener (click)="open.set(!open())">Open</button>
     <input id="elsewhere" />
     @if (open()) {
-      <app-popover title="Third Toll" [origin]="opener" [closeOnOutsideClick]="closeOnOutsideClick()" (closed)="open.set(false)">
+      <app-popover title="Third Toll" [origin]="opener" [closeOnOutsideClick]="closeOnOutsideClick()" [coversPage]="coversPage()" [roomAbove]="roomAbove()" (closed)="open.set(false)">
         @if (withControls()) {
           <button id="first">Tick</button>
         }
@@ -23,6 +23,8 @@ import { Popover } from './popover';
 class Host {
   readonly open = signal(false);
   readonly closeOnOutsideClick = signal(true);
+  readonly coversPage = signal(false);
+  readonly roomAbove = signal(0);
   readonly withControls = signal(true);
 }
 
@@ -181,6 +183,35 @@ describe('Popover', () => {
     await clickOn(element('opener'));
 
     expect(panel()).toBeNull();
+  });
+
+  describe('with a keyboard up', () => {
+    afterEach(() => vi.unstubAllGlobals());
+
+    async function openWithKeyboard(): Promise<void> {
+      vi.stubGlobal('visualViewport', Object.assign(new EventTarget(), { scale: 1, height: innerHeight - 300, offsetTop: 0 }));
+      await open();
+    }
+
+    it('knows how high that is, and how much is to stay in sight above', async () => {
+      host.roomAbove.set(180);
+      await openWithKeyboard();
+      expect(panel()!.style.getPropertyValue('--keyboard')).toBe('300px');
+      expect(panel()!.style.getPropertyValue('--room-above')).toBe('180px');
+      expect(panel()!.dataset['dock']).toBeUndefined();
+    });
+
+    it('stands on it if it covers the page, on the side where its button isn’t', async () => {
+      host.coversPage.set(true);
+      const box = vi.spyOn(element('opener'), 'getBoundingClientRect').mockReturnValue(new DOMRect(10, 0, 40, 40));
+      await openWithKeyboard();
+      expect(panel()!.dataset['dock']).toBe('right');
+
+      await clickOn(element('opener'));
+      box.mockReturnValue(new DOMRect(innerWidth - 50, 0, 40, 40));
+      await open();
+      expect(panel()!.dataset['dock']).toBe('left');
+    });
   });
 
   it('is gone together with its host', async () => {

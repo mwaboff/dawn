@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { JournalAudience } from '../../../models/journal-api.model';
 import { journalEntry } from '../../../testing/journal-samples';
 import { pageLink } from '../markdown/journal-textarea/markdown-edits';
-import { closedLinkWarnings } from './closed-links';
+import { closedLinkWarnings, closedPinWarnings } from './closed-links';
 
 const GM: JournalAudience = { kind: 'GM' };
 const ALL: JournalAudience = { kind: 'ALL' };
@@ -49,5 +49,21 @@ describe('closedLinkWarnings', () => {
 
   it('names a page once, however often it is linked', () => {
     expect(warn('[A bell](page:hidden), [the bell](page:hidden "x")', some(8))).toEqual(['Nim Ashe can read “the bell” in it, but can’t open that page.']);
+  });
+});
+
+describe('closedPinWarnings', () => {
+  const pages = [{ ...journalEntry('hidden'), audience: GM }, { ...journalEntry('open'), audience: ALL }];
+  const link = (id: string, title: string) => ({ id, kind: 'PLACE' as const, title });
+  const warn = (id: string, readers: JournalAudience) => closedPinWarnings([{ link: link(id, 'The bell'), readers }, { readers }], pages, players);
+
+  it('says who has a pin but not the page it leads to', () => {
+    expect(warn('hidden', ALL)).toEqual(['Players can’t open “The bell” from the map.']);
+    expect(warn('hidden', some(7))).toEqual(['Tam Reed can’t open “The bell” from the map.']);
+  });
+
+  it('says nothing where the page is open or nobody has the pin', () => {
+    expect(warn('open', ALL)).toEqual([]);
+    expect(warn('hidden', GM)).toEqual([]);
   });
 });

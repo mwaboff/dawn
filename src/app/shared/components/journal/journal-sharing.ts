@@ -3,11 +3,11 @@ import { Signal, computed, effect, inject, linkedSignal, signal, untracked } fro
 import { EMPTY, Observable, concat, defer, finalize, tap } from 'rxjs';
 
 import { AuthService } from '../../../core/services/auth.service';
-import { GmJournalIndex, GmJournalPage, JournalAudience, JournalAudienceChange, JournalAudienceState } from '../../models/journal-api.model';
+import { GmJournalIndex, GmJournalPage, JournalAudience, JournalAudienceChange, JournalAudienceState, JournalAudienceTarget } from '../../models/journal-api.model';
 import { JournalService } from '../../services/journal.service';
 import { SaveQueue } from '../../utils/save-queue';
 import { GM_ONLY, compareReaders, isFor, isSameAudience, onlyFor } from './audience/audience-changes';
-import { SharingContext, describeSharing, nameOnPage, readersOf, statesOn, withAudiences, withChange } from './audience/describe-sharing';
+import { SharingContext, describeSharing, nameOnPage, readersOf, statesOn, thingsOn, withAudiences, withChange } from './audience/describe-sharing';
 import { Unsure } from './audience/part-readers';
 import { JournalLive } from './journal-live.service';
 import { JournalPlace } from './journal-place';
@@ -72,7 +72,7 @@ interface Doubt {
 }
 
 /**
- * Gives pages and parts to players and takes them back, for one Journal view. Nothing on screen changes before
+ * Gives pages, parts and pins to players and takes them back, for one Journal view. Nothing on screen changes before
  * the server has answered: until then `unsure` says that who sees something is being saved, and after a failure
  * that it is not known, until the page has been loaded again. Make it in a field of the view.
  */
@@ -97,8 +97,8 @@ export class JournalSharing {
   readonly message = linkedSignal<unknown, SharingMessage | null>({ source: () => this.place.at(), computation: () => null });
   /** Another one after each step to another place or into the editor. What began before can't be undone from there. */
   private readonly moment = linkedSignal<unknown, object>({ source: () => this.place.at(), computation: () => ({}) });
-  /** The window that shows the message itself, because it lies in front of the view. */
-  readonly hasWindow = signal(false);
+  /** The windows that show the message themselves, because they lie in front of the view. Only the last one does. */
+  readonly windows = signal<readonly object[]>([]);
   private readonly context = computed<SharingContext>(() => ({ players: this.index()?.players ?? [], pages: this.index()?.pages ?? [] }));
 
   constructor(private readonly campaignId: Signal<number>, private readonly index: Signal<GmJournalIndex | null>, private readonly place: JournalPlace) {
@@ -131,7 +131,7 @@ export class JournalSharing {
     return !this.isInDoubt(pageId) && ticking !== undefined && this.underway().every(change => change === ticking || change.pageId !== pageId);
   }
 
-  /** @param opensPage whoever a part is for gets its page too, with nothing else on it */
+  /** @param opensPage whoever a part or pin is for gets its page too, with nothing else on it */
   choose(page: GmJournalPage, id: string, audience: JournalAudience, opensPage = false): void {
     if (this.isFree(page.id)) this.send(this.begin(page.id, [id]), page, id, audience, opensPage);
   }
@@ -323,7 +323,7 @@ export class JournalSharing {
   /** With the readers that the page on screen has, or those after what this change has done already. */
   private setAudience(change: Underway, page: GmJournalPage, id: string, audience: JournalAudience, openPage: boolean): Observable<JournalAudienceChange> {
     const { readers } = change.changes.reduce(withChange, page);
-    return this.journal.setAudience(this.campaignId(), { type: id === page.id ? 'PAGE' : 'PART', id, audience, openPage, readers });
+    return this.journal.setAudience(this.campaignId(), { type: typeOn(page, id), id, audience, openPage, readers });
   }
 
   /**
@@ -435,7 +435,12 @@ function isRefused(error: unknown): boolean {
 
 function audienceOf(page: GmJournalPage, id: string): JournalAudience {
   if (id === page.id) return page.audience;
-  return [...page.parts, ...page.lines].find(thing => thing.id === id)?.audience ?? { kind: 'GM' };
+  return thingsOn(page).find(thing => thing.id === id)?.audience ?? { kind: 'GM' };
+}
+
+function typeOn(page: GmJournalPage, id: string): JournalAudienceTarget {
+  if (id === page.id) return 'PAGE';
+  return page.pins.some(pin => pin.id === id) ? 'PIN' : 'PART';
 }
 
 /** Whether a thing is for exactly these, and players who are named have its page too. */
