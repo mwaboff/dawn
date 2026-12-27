@@ -155,7 +155,7 @@ describe('The pins of a GM', () => {
     it('is there with a tap on the spot, a word and “Done”, for the GM only, and nobody is shown the spot', async () => {
       await render();
       await press('Add a pin');
-      expect(title()).toMatch(/the spot for the pin/);
+      expect(title()).toMatch(/ the spot$/);
       await settle(500);
       await tap(200, 100);
       expect(title()).toBe('The harbor');

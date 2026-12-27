@@ -68,7 +68,7 @@ export class GmPage {
   readonly placingWords = computed(() => {
     const placing = this.pinWriting().placing();
     if (!placing) return null;
-    return `${hasMouse() ? 'Click' : 'Tap'} the ${placing.pin ? 'new spot' : 'spot for the pin'}`;
+    return `${hasMouse() ? 'Click' : 'Tap'} the ${placing.pin ? 'new spot' : 'spot'}`;
   });
   readonly readable = computed<ReadablePage>(() => {
     const loaded = this.loaded();
