@@ -1,7 +1,6 @@
 import { afterRenderEffect } from '@angular/core';
 
-/** Less than this nobody needs to read a line and decide. */
-const READ_MS = 1000;
+import { READING_MS } from '../readers-changed';
 
 /**
  * For a line that says why something was not saved, such as that others can see it now. Whatever sends it again has to be
@@ -18,5 +17,5 @@ export function readFirst(message: () => string | null | undefined): () => boole
     if (now && now !== known) shownAt = performance.now();
     known = now;
   });
-  return () => performance.now() - shownAt < READ_MS;
+  return () => performance.now() - shownAt < READING_MS;
 }
