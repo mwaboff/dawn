@@ -1,6 +1,8 @@
 import {
   CreateJournalPageRequest, GmJournalPage, JournalAudience, JournalPageKind, JournalSessionRequest, UpdateJournalPageRequest,
 } from '../../../models/journal-api.model';
+import { isSameAudience } from '../audience/audience-changes';
+import { PartSign } from '../audience/part-readers';
 import type { ReadablePage } from '../page-view/page-view';
 
 /** A part while it is written. */
@@ -88,9 +90,10 @@ export function toNewPage(form: PageForm): CreateJournalPageRequest {
 }
 
 /** The page as it would read if it were saved now. */
-export function previewOf(form: PageForm, stored: GmJournalPage | null): ReadablePage {
+export function previewOf(form: PageForm, stored: GmJournalPage | null, signOf: (part: PartForm) => PartSign | null): ReadablePage {
   const { kind, title, summary } = form;
-  const parts = sentParts(form).map(({ key, heading, text }) => ({ id: key, heading: heading.trim() || undefined, text }));
+  const parts = sentParts(form).map(part => (
+    { id: part.key, heading: part.heading.trim() || undefined, text: part.text, sign: signOf(part) ?? undefined }));
   return { ...stored, id: stored?.id ?? '', kind, title: title.trim(), summary: summary.trim() || undefined, mentionedIn: [], parts };
 }
 
@@ -127,6 +130,11 @@ export function asNewPage(form: PageForm): PageForm {
   return { ...form, parts: form.parts.map(part => (part.id || part.likePart ? hidden(part) : part)) };
 }
 
+/** Who the GM chose for the parts of `sent`, by the ids they have since it was saved. */
+export function chosenAudiences(sent: PageForm, saved: GmJournalPage): { id: string; audience: JournalAudience }[] {
+  return sentParts(sent).flatMap(({ audience }, i) => (audience && saved.parts[i] ? [{ id: saved.parts[i].id, audience }] : []));
+}
+
 /** `form` once the server has saved `sent`, an earlier state of it, as `saved`. */
 export function afterSaving(form: PageForm, sent: PageForm, saved: GmJournalPage): PageForm {
   const stored = new Map(sentParts(sent).map((part, i) => [part.key, { id: saved.parts[i]?.id, audience: part.audience }]));
@@ -135,9 +143,13 @@ export function afterSaving(form: PageForm, sent: PageForm, saved: GmJournalPage
     parts: form.parts.map(part => {
       const own = stored.get(part.key);
       if (!own) return part.id || isCutFromLost(part, saved) ? hidden(part) : part;
-      return { ...part, id: own.id, likePart: undefined, audience: part.audience === own.audience ? undefined : part.audience };
+      return { ...part, id: own.id, likePart: undefined, audience: isSameChoice(part.audience, own.audience) ? undefined : part.audience };
     }),
   };
+}
+
+function isSameChoice(one: JournalAudience | undefined, other: JournalAudience | undefined): boolean {
+  return one && other ? isSameAudience(one, other) : one === other;
 }
 
 /** Who saw the part that this one was cut from is not known any more. */

@@ -2,14 +2,15 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { WritableSignal, computed, signal } from '@angular/core';
 import { Observable, defer, forkJoin, map, of, switchMap } from 'rxjs';
 
-import { GmJournalPage } from '../../../models/journal-api.model';
+import { GmJournalPage, GmJournalSavedPage } from '../../../models/journal-api.model';
 import { JournalService } from '../../../services/journal.service';
 import { SaveQueue } from '../../../utils/save-queue';
 import { JournalDraft, JournalDrafts } from '../journal-drafts.service';
+import type { SavedAudiences } from '../journal-sharing';
 import { LineRange } from '../markdown/journal-textarea/markdown-edits';
 import { hideLines } from './hide-lines';
 import {
-  PageForm, PartForm, afterSaving, asNewPage, contentsOf, formOf, hasTextsOf, isBlank, isSameForm, mergeInto, newForm, newPart, toNewPage,
+  PageForm, PartForm, afterSaving, asNewPage, chosenAudiences, contentsOf, formOf, hasTextsOf, isBlank, isSameForm, mergeInto, newForm, newPart, toNewPage,
 } from './page-form';
 
 /**
@@ -26,7 +27,7 @@ export interface WritingTools {
   readonly journal: JournalService;
   readonly drafts: JournalDrafts;
   readonly saves: SaveQueue;
-  readonly onSaved: (written: WrittenPage, saved: GmJournalPage) => void;
+  readonly onSaved: (written: WrittenPage, saved: GmJournalPage, audiences: SavedAudiences) => void;
   /** The version from somewhere else, for a GM who wants to go on with that one. */
   readonly onOther: (written: WrittenPage, theirs: GmJournalPage) => void;
   readonly onDeleted: (written: WrittenPage) => void;
@@ -107,7 +108,7 @@ export class WrittenPage {
     this.write({ ...this.current(), ...values });
   }
 
-  changePart(key: string, values: Partial<Pick<PartForm, 'heading' | 'text'>>): void {
+  changePart(key: string, values: Partial<Pick<PartForm, 'heading' | 'text' | 'audience' | 'likePart'>>): void {
     this.writeParts(parts => parts.map(part => (part.key === key ? { ...part, ...values } : part)));
   }
 
@@ -171,9 +172,9 @@ export class WrittenPage {
     this.lastProblem.set(null);
     this.saving.set(true);
     this.tools.saves.add(defer(() => this.send())).subscribe({
-      next: saved => {
+      next: ({ page, audiences }) => {
         this.saving.set(false);
-        this.tools.onSaved(this, saved);
+        this.tools.onSaved(this, page, audiences);
       },
       error: (error: unknown) => {
         this.saving.set(false);
@@ -255,7 +256,7 @@ export class WrittenPage {
     this.write({ ...this.current(), parts: change(this.current().parts) });
   }
 
-  private send(): Observable<GmJournalPage> {
+  private send(): Observable<{ page: GmJournalPage; audiences: SavedAudiences }> {
     const isRepeat = this.unanswered !== null;
     const sent = this.unanswered ?? this.current();
     this.unanswered = sent;
@@ -263,11 +264,14 @@ export class WrittenPage {
     this.keep();
     return this.request(sent, isRepeat).pipe(switchMap(saved => {
       this.accept(sent, saved);
-      return isRepeat && this.isChanged() ? this.send() : of(saved);
+      const audiences: SavedAudiences = { chosen: chosenAudiences(sent, saved), changes: 'change' in saved ? [saved.change] : [], isRepeat };
+      return isRepeat && this.isChanged()
+        ? this.send().pipe(map(({ page, audiences: later }) => ({ page, audiences: joinAudiences(audiences, later) })))
+        : of({ page: saved, audiences });
     }));
   }
 
-  private request(form: PageForm, isRepeat: boolean): Observable<GmJournalPage> {
+  private request(form: PageForm, isRepeat: boolean): Observable<GmJournalPage | GmJournalSavedPage> {
     const { campaignId, journal } = this.tools;
     const pageId = this.id();
     if (pageId !== null) return journal.updatePage(campaignId, pageId, { version: this.version, ...contentsOf(form) });
@@ -342,6 +346,15 @@ export class WrittenPage {
       drafts.remove(this.draftKey);
     }
   }
+}
+
+function joinAudiences(first: SavedAudiences, then: SavedAudiences): SavedAudiences {
+  const chosenAgain = new Set(then.chosen.map(({ id }) => id));
+  return {
+    chosen: [...first.chosen.filter(({ id }) => !chosenAgain.has(id)), ...then.chosen],
+    changes: [...first.changes, ...then.changes],
+    isRepeat: true,
+  };
 }
 
 function fieldErrorsOf(error: unknown): Record<string, string> | undefined {

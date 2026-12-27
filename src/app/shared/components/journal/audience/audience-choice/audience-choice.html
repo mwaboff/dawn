@@ -1,0 +1,26 @@
+@for (option of options(); track option.id) {
+  <button type="button" class="choice" [attr.aria-pressed]="option.isChosen" (click)="choose($event, option.id)" (keydown)="ignoreHeldEnter($event)">
+    <app-journal-audience-mark class="sign" aria-hidden="true" [audience]="option.sign" />
+    <span class="words">
+      {{ option.label }}
+      @if (option.note) {
+        <span class="note">{{ option.note }}</span>
+      }
+    </span>
+    <span class="tick tick--round" aria-hidden="true"></span>
+  </button>
+}
+<hr />
+@if (players().length > 0) {
+  <div #list role="group" aria-label="Players">
+    @for (player of players(); track player.userId) {
+      <button type="button" class="choice" role="checkbox" [attr.aria-checked]="ticked().includes(player.userId)" [attr.aria-busy]="isOnItsWay(player.userId) || null"
+        (click)="toggle($event, player.userId)" (keydown)="ignoreHeldEnter($event)">
+        <app-journal-player-name [player]="player" />
+        <span class="tick" aria-hidden="true"></span>
+      </button>
+    }
+  </div>
+} @else {
+  <p class="nobody">Nobody has joined this campaign yet.</p>
+}

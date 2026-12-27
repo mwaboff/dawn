@@ -1,0 +1,59 @@
+import { ChangeDetectionStrategy, Component, booleanAttribute, computed, effect, inject, input, signal, untracked } from '@angular/core';
+
+import { DeliberateTaps } from '../audience/deliberate-taps';
+import { JournalSharing } from '../journal-sharing';
+
+const SHOWN_MS = 6000;
+/** For a message that is longer than one can read in that time. */
+const MS_PER_LETTER = 60;
+
+/** Says who can see something now, with "Undo". It goes by itself, but not from under the finger or the focus. */
+@Component({
+  selector: 'app-journal-sharing-message',
+  template: `
+    @if (shown(); as message) {
+      <div class="message journal-settles">
+        <p>{{ message.text }}</p>
+        @if (message.stays === 'notKnown') {
+          <button type="button" class="journal-link" (click)="sharing().check()">Try again</button>
+        } @else if (message.undo && canUndo()) {
+          <button type="button" class="journal-link" (click)="undo($event)">Undo</button>
+        }
+      </div>
+    }
+  `,
+  styleUrls: ['./sharing-message.css', '../journal-shared.css'],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  // Always there, so that what appears in it is read out.
+  host: {
+    role: 'status',
+    '[class.in-front]': 'isInFront()',
+    '(mouseenter)': 'isHeld.set(true)', '(mouseleave)': 'isHeld.set(false)', '(focusin)': 'isHeld.set(true)', '(focusout)': 'isHeld.set(false)',
+  },
+})
+export class SharingMessageLine {
+  private readonly taps = inject(DeliberateTaps);
+
+  readonly sharing = input.required<JournalSharing>();
+  /** Inside a small window, it lies over the screen. */
+  readonly isInFront = input(false, { transform: booleanAttribute });
+  /** Off while the GM writes. */
+  readonly canUndo = input(true);
+
+  readonly isHeld = signal(false);
+  /** An open window shows it, not the view behind that. */
+  readonly shown = computed(() => (this.isInFront() || !this.sharing().hasWindow() ? this.sharing().message() : null));
+
+  constructor() {
+    effect(onCleanup => {
+      const message = this.shown();
+      if (!message || message.stays || this.isHeld()) return;
+      const timer = setTimeout(() => untracked(() => this.sharing().message.set(null)), Math.max(SHOWN_MS, message.text.length * MS_PER_LETTER));
+      onCleanup(() => clearTimeout(timer));
+    });
+  }
+
+  undo(event: MouseEvent): void {
+    if (!this.taps.isHasty(event)) this.sharing().undo();
+  }
+}

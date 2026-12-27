@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 
-import { AnyJournalIndex, JournalEntry, JournalSectionId, entriesOf, sectionById } from '../journal-contents';
+import { AudienceMark } from '../audience/audience-mark';
+import { AnyJournalIndex, JournalEntry, JournalSectionId, entriesOf, playersOf, sectionById } from '../journal-contents';
 import { JournalDot } from '../journal-dot/journal-dot';
 import { LoadablePictures } from '../journal-pictures';
 import { JournalSpot } from '../journal-place';
@@ -8,7 +9,7 @@ import { JournalSpot } from '../journal-place';
 /** Everything in one section: cards as soon as one of its things has a picture, otherwise rows. Content inside the tag stands beside the title. */
 @Component({
   selector: 'app-journal-section-view',
-  imports: [JournalDot],
+  imports: [AudienceMark, JournalDot],
   templateUrl: './section-view.html',
   styleUrl: './section-view.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -17,10 +18,13 @@ export class SectionView {
   readonly campaignId = input.required<number>();
   readonly index = input.required<AnyJournalIndex>();
   readonly sectionId = input.required<JournalSectionId>();
+  /** Pages of which nobody can say who sees them. */
+  readonly doubtful = input<readonly string[]>([]);
   readonly go = output<JournalSpot>();
   readonly openSheet = output<number>();
 
   readonly pictures = new LoadablePictures(this.campaignId);
+  readonly players = computed(() => playersOf(this.index()));
   readonly section = computed(() => sectionById(this.sectionId()));
   readonly entries = computed(() => entriesOf(this.index(), this.section()));
   readonly hasCards = computed(() => this.section().cards !== undefined && this.entries().some(({ page }) => this.pictures.of(page)));

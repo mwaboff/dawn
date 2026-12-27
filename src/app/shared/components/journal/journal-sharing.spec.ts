@@ -1,0 +1,590 @@
+import { HttpErrorResponse } from '@angular/common/http';
+import { Component, computed, signal } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { throwError } from 'rxjs';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { AuthService } from '../../../core/services/auth.service';
+import { GmJournalPage, JournalAudience, JournalStatus } from '../../models/journal-api.model';
+import { JournalService } from '../../services/journal.service';
+import { clickOnce, clickTwice } from '../../testing/clicks';
+import { FakeJournalServer } from '../../testing/fake-journal-server';
+import { gmJournalPage } from '../../testing/journal-samples';
+import { JournalConnection, JournalLive } from './journal-live.service';
+import { JOURNAL_START, JournalWay } from './journal-place';
+import { JournalCovers, JournalView } from './journal-view/journal-view';
+
+const PHONE = 390;
+const LAPTOP = 1000;
+const GM: JournalAudience = { kind: 'GM' };
+const ALL: JournalAudience = { kind: 'ALL' };
+const some = (...userIds: number[]): JournalAudience => ({ kind: 'SOME', userIds });
+
+@Component({
+  imports: [JournalView],
+  template: `<app-journal-view [campaignId]="7" [source]="{ role: 'gm' }" [outside]="outside()" [(way)]="way" (covers)="covers = $event" />`,
+})
+class Host {
+  readonly outside = signal<string | null>(null);
+  readonly way = signal<JournalWay>(JOURNAL_START);
+  covers?: JournalCovers;
+}
+
+describe('Who sees what in the Journal', () => {
+  const status = signal<JournalStatus | null>(null);
+  const connection = signal<JournalConnection>('live');
+  let server: FakeJournalServer;
+  let fixture: ComponentFixture<Host>;
+  let host: HTMLElement;
+  let view: Host;
+  /** What the clock says that rows are compared with. Long ago, unless a test is about that. */
+  let now: number;
+
+  /** As a screen reader has it. */
+  const nameOf = (element: HTMLElement) => {
+    const heard = element.cloneNode(true) as HTMLElement;
+    heard.querySelectorAll('[aria-hidden=true]').forEach(hidden => hidden.remove());
+    return (element.getAttribute('aria-label') ?? heard.textContent!).replace(/\s+/g, ' ').trim();
+  };
+  const buttons = () => Array.from(document.querySelectorAll<HTMLElement>('button'));
+  const button = (text: string) => {
+    const found = buttons().find(element => nameOf(element) === text) ?? buttons().find(element => nameOf(element).startsWith(text));
+    if (!found) throw new Error(`No button: ${text}`);
+    return found;
+  };
+  const hasButton = (text: string) => buttons().some(element => nameOf(element).startsWith(text));
+  const signOf = (thing: string) => nameOf(button(`Who sees ${thing}: `)).slice(`Who sees ${thing}: `.length);
+  const pageSign = () => signOf('“The inn”');
+  const inPopover = () => document.querySelector<HTMLElement>('.popover');
+  const box = (player: string) => Array.from(document.querySelectorAll('[role=checkbox]')).find(row => row.textContent!.includes(player))!;
+  const isTicked = (player: string) => box(player).getAttribute('aria-checked') === 'true';
+  const message = () => Array.from(document.querySelectorAll('.message p'), element => element.textContent).join('|');
+  const stored = () => server.pages.get('inn')!;
+  const audienceOf = (id: string) => stored().parts.find(part => part.id === id)!.audience;
+
+  const settle = async () => (vi.isFakeTimers() ? void await vi.advanceTimersByTimeAsync(20) : void await fixture.whenStable());
+  async function tap(element: Element): Promise<void> {
+    clickOnce(element);
+    await settle();
+  }
+  const press = (text: string) => tap(button(text));
+  async function ask(thing: string): Promise<void> {
+    await press(`Who sees ${thing}`);
+  }
+
+  async function render(page: Partial<GmJournalPage> = {}, width = PHONE): Promise<void> {
+    server.pages.set('inn', gmJournalPage('inn', {
+      title: 'The inn', kind: 'PLACE',
+      parts: [{ id: 'cellar', heading: 'In the cellar', text: 'Barrels', audience: ALL }, { id: 'roof', heading: 'On the roof', text: 'Tiles', audience: ALL }],
+      ...page,
+    }));
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(width);
+    fixture = TestBed.createComponent(Host);
+    view = fixture.componentInstance;
+    view.way.set({ at: { kind: 'page', pageId: 'inn' }, trail: [] });
+    host = fixture.nativeElement;
+    document.body.append(host);
+    await settle();
+  }
+
+  async function changeElsewhere(change: () => void): Promise<void> {
+    change();
+    status.set({ role: 'GM', revision: `${status()?.revision}+`, hasNews: false });
+    await settle();
+  }
+
+  beforeEach(() => {
+    localStorage.clear();
+    now = -1e9;
+    vi.spyOn(performance, 'now').mockImplementation(() => now);
+    status.set(null);
+    connection.set('live');
+    server = new FakeJournalServer();
+    server.players = [
+      { userId: 7, name: 'sam', characterNames: ['Tam Reed'] },
+      { userId: 8, name: 'ada', characterNames: ['Nim Ashe'] },
+      { userId: 9, name: 'kim', characterNames: [] },
+    ];
+    server.pages.set('silas', gmJournalPage('silas', { title: 'Silas' }));
+    TestBed.configureTestingModule({
+      imports: [Host],
+      providers: [
+        provideRouter([]),
+        { provide: AuthService, useValue: { user: signal({ id: 3 }) } },
+        { provide: JournalService, useValue: server },
+        { provide: JournalLive, useValue: { status, revision: computed(() => status()?.revision ?? null), connection } },
+      ],
+    });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    fixture.destroy();
+    host.remove();
+    vi.restoreAllMocks();
+  });
+
+  describe('the signs', () => {
+    it('say it for the page, and for a part in words where it differs', async () => {
+      await render({
+        audience: ALL,
+        parts: [
+          { id: 'a', heading: 'Open', text: '', audience: ALL }, { id: 'b', heading: 'Secret', text: '', audience: GM },
+          { id: 'c', heading: 'Hers', text: '', audience: some(8) }, { id: 'd', text: 'No heading', audience: ALL }, { id: 'e', text: 'No heading', audience: GM },
+        ],
+      });
+
+      expect(pageSign()).toBe('Everyone');
+      expect([signOf('“Open”'), signOf('“Secret”'), signOf('“Hers”')]).toEqual(['Everyone', 'GM only', 'Nim Ashe']);
+      expect(Array.from(host.querySelectorAll('.part .who__words'), element => element.textContent)).toEqual(['GM only', 'Nim Ashe', 'GM only']);
+      expect(host.querySelectorAll('.part--hidden')).toHaveLength(2);
+      expect(host.querySelectorAll('.part--for-some')).toHaveLength(1);
+      expect(host.querySelectorAll('.part')[3].querySelector('button')).toBeNull();
+    });
+
+    it('stand in the lists too', async () => {
+      await render({ audience: some(7) }, LAPTOP);
+
+      expect(host.querySelector('.thing[aria-current] app-journal-audience-mark')!.textContent!.trim()).toBe('Tam Reed');
+      await press('Places');
+      expect(host.querySelector('app-journal-section-view app-journal-audience-mark')!.textContent!.trim()).toBe('Tam Reed');
+    });
+
+    it('are no buttons where nothing can be changed', async () => {
+      server.isEnded = true;
+      await render({ audience: ALL, parts: [{ id: 'b', heading: 'Secret', text: '', audience: GM }] });
+
+      expect(hasButton('Who sees')).toBe(false);
+      expect(Array.from(host.querySelectorAll('.who__words'), element => element.textContent)).toEqual(['Everyone', 'GM only']);
+    });
+  });
+
+  describe('giving', () => {
+    it('gives the page to everyone with two taps, closes the window and says so', async () => {
+      await render();
+      await ask('“The inn”');
+      await press('Everyone');
+
+      expect(stored().audience).toEqual(ALL);
+      expect(inPopover()).toBeNull();
+      expect(pageSign()).toBe('Everyone');
+      expect(message()).toBe('Everyone can see “The inn” now.');
+    });
+
+    it('gives a part to one player after the other, with the page and nothing else on it', async () => {
+      await render();
+      await ask('“In the cellar”');
+      await tap(box('Tam Reed'));
+      expect(message()).toBe('Tam Reed can see “In the cellar” now, and the name of its page.');
+      await tap(box('kim'));
+
+      expect(message()).toBe('kim can see “In the cellar” now, and the name of its page.');
+      expect(inPopover()).not.toBeNull();
+      expect([isTicked('Tam Reed'), isTicked('Nim Ashe'), isTicked('kim')]).toEqual([true, false, true]);
+      expect(stored().audience).toEqual(some(7, 9));
+      expect([pageSign(), signOf('“In the cellar”'), signOf('“On the roof”')]).toEqual(['Tam Reed, kim', 'Tam Reed, kim', 'GM only']);
+    });
+
+    it('shows nothing as given or hidden before the server has answered', async () => {
+      vi.useFakeTimers();
+      await render({ audience: ALL });
+      await ask('“In the cellar”');
+      server.next.push('slow');
+      clickOnce(box('Tam Reed'));
+      fixture.detectChanges();
+
+      expect(isTicked('Tam Reed')).toBe(true);
+      expect(box('Tam Reed').getAttribute('aria-busy')).toBe('true');
+      expect(signOf('“In the cellar”')).toBe('Saving');
+      expect(message()).toBe('');
+      await vi.advanceTimersByTimeAsync(1100);
+      expect(isTicked('Tam Reed')).toBe(false);
+      expect(signOf('“In the cellar”')).toBe('Nim Ashe, kim');
+      expect(message()).toBe('“In the cellar” is hidden from Tam Reed.');
+    });
+
+    it('sends the last of several quick ticks with all that came before', async () => {
+      vi.useFakeTimers();
+      await render({ audience: ALL, parts: [{ id: 'cellar', heading: 'In the cellar', text: '', audience: GM }] });
+      await ask('“In the cellar”');
+      server.next.push('slow');
+      ['Tam Reed', 'Nim Ashe', 'kim'].forEach(player => {
+        clickOnce(box(player));
+        fixture.detectChanges();
+      });
+      await vi.advanceTimersByTimeAsync(1100);
+
+      expect(audienceOf('cellar')).toEqual(some(7, 8, 9));
+      expect(button('Everyone').textContent).toContain('Also players who join later');
+      expect(button('Everyone').getAttribute('aria-pressed')).toBe('false');
+    });
+
+    it('tells a part that is always hidden from one that follows its hidden page', async () => {
+      await render();
+      await ask('“In the cellar”');
+      expect(button('Like the page').getAttribute('aria-pressed')).toBe('true');
+      await press('Always GM only');
+
+      expect(audienceOf('cellar')).toEqual(GM);
+      expect(signOf('“In the cellar”')).toBe('Always GM only');
+      await ask('“In the cellar”');
+      await press('Like the page');
+      expect(audienceOf('cellar')).toEqual(ALL);
+      expect(stored().audience).toEqual(GM);
+    });
+
+    it('says what stays hidden on the page, and what its links give away', async () => {
+      await render({
+        audience: ALL,
+        parts: [{ id: 'a', heading: 'Meaning', text: '', audience: GM }, { id: 'b', text: '', audience: GM }, { id: 'c', text: 'Ask [the old man](page:silas).', audience: ALL }],
+      });
+      await ask('“The inn”');
+
+      expect(inPopover()!.textContent).toContain('Stays GM only: “Meaning”, a part without a heading.');
+      expect(inPopover()!.textContent).toContain('Everyone can read “the old man” in it, but can’t open that page.');
+    });
+
+    it('works before anybody has joined', async () => {
+      server.players = [];
+      await render();
+      await ask('“The inn”');
+      expect(inPopover()!.textContent).toContain('Nobody has joined this campaign yet.');
+      expect(button('Everyone').textContent).toContain('Also players who join later');
+      await press('Everyone');
+
+      expect(message()).toBe('Everyone can see “The inn” now.');
+    });
+  });
+
+  describe('a tap that was not meant', () => {
+    /** When the last tap was. */
+    let at = 0;
+    const watch = (event: Event) => (at = event.timeStamp);
+    beforeEach(() => document.addEventListener('click', watch, { capture: true }));
+    afterEach(() => document.removeEventListener('click', watch, { capture: true }));
+
+    async function tapSoon(element: Element): Promise<void> {
+      const event = new MouseEvent('click', { bubbles: true, detail: 1 });
+      Object.defineProperty(event, 'timeStamp', { value: at + 150 });
+      element.dispatchEvent(event);
+      await settle();
+    }
+
+    it('shares nothing with the second tap of two on the button that opens the window', async () => {
+      await render();
+      await ask('“The inn”');
+      await tapSoon(button('Everyone'));
+      await tapSoon(box('Tam Reed'));
+      expect(server.setAudience).not.toHaveBeenCalled();
+
+      await press('Everyone');
+      expect(server.setAudience).toHaveBeenCalledOnce();
+    });
+
+    it('ticks a player once for a double tap, and the next one right after', async () => {
+      await render();
+      await ask('“The inn”');
+      clickTwice(box('Tam Reed'), 'finger');
+      await settle();
+      expect(stored().audience).toEqual(some(7));
+
+      await tap(box('Nim Ashe'));
+      await tapSoon(box('kim'));
+      expect(stored().audience).toEqual(some(7, 8, 9));
+    });
+
+    it('does nothing at a player who was changed on another device a moment ago', async () => {
+      await render({ audience: some(7) });
+      await ask('“The inn”');
+      // The next tap comes one second after the last one.
+      now = at + 800;
+      await changeElsewhere(() => server.pages.set('inn', { ...stored(), audience: GM }));
+      expect(isTicked('Tam Reed')).toBe(false);
+      await tap(box('Tam Reed'));
+      expect(stored().audience).toEqual(GM);
+
+      await tap(box('Tam Reed'));
+      expect(stored().audience).toEqual(some(7));
+    });
+
+    it('shares nothing when the window is closed', async () => {
+      await render();
+      await ask('“The inn”');
+      await press('Close');
+
+      expect(inPopover()).toBeNull();
+      expect(server.setAudience).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('undoing', () => {
+    it('puts back exactly what was before, and does not offer to give it again', async () => {
+      await render();
+      const before = stored();
+      await ask('“In the cellar”');
+      await tap(box('Tam Reed'));
+      await press('Undo');
+
+      expect(stored()).toEqual(before);
+      expect(message()).toBe('“In the cellar” is hidden from everyone.');
+      expect(hasButton('Undo')).toBe(false);
+    });
+
+    it('gives back what was taken, and can take that back again', async () => {
+      await render({ audience: some(7, 8) });
+      await ask('“The inn”');
+      await press('GM only');
+      expect(message()).toBe('“The inn” is hidden from everyone.');
+      await press('Undo');
+
+      expect(stored().audience).toEqual(some(7, 8));
+      expect(message()).toBe('Tam Reed and Nim Ashe can see “The inn” now.');
+      expect(hasButton('Undo')).toBe(true);
+    });
+
+    it('says so when the page was changed since, and shows what is true', async () => {
+      await render();
+      await ask('“The inn”');
+      await press('Everyone');
+      server.pages.set('inn', { ...stored(), audience: some(8) });
+      await press('Undo');
+
+      expect(message()).toBe('Not undone: this page was changed in the meantime.');
+      expect(pageSign()).toBe('Nim Ashe');
+    });
+
+    it('is no longer offered once the GM writes or goes elsewhere', async () => {
+      await render();
+      await ask('“The inn”');
+      await press('Everyone');
+      await press('Edit');
+      expect(hasButton('Undo')).toBe(false);
+      await press('Cancel');
+      expect(hasButton('Undo')).toBe(false);
+
+      await ask('“The inn”');
+      await press('GM only');
+      expect(hasButton('Undo')).toBe(true);
+      await press('Back to');
+      expect(hasButton('Undo')).toBe(false);
+    });
+
+    it('goes after some seconds, but not from under the pointer', async () => {
+      vi.useFakeTimers();
+      await render();
+      await ask('“The inn”');
+      await press('Everyone');
+      const line = host.querySelector('app-journal-sharing-message')!;
+      line.dispatchEvent(new Event('mouseenter'));
+      await vi.advanceTimersByTimeAsync(20_000);
+      expect(message()).not.toBe('');
+
+      line.dispatchEvent(new Event('mouseleave'));
+      await vi.advanceTimersByTimeAsync(6_500);
+      expect(message()).toBe('');
+    });
+  });
+
+  describe('without a good answer', () => {
+    it('says that nothing has changed if the server refused', async () => {
+      await render();
+      await ask('“The inn”');
+      server.next.push(400);
+      await press('Everyone');
+
+      expect(pageSign()).toBe('GM only');
+      expect(message()).toBe('Couldn’t save who sees “The inn”. Nothing has changed.');
+    });
+
+    it('finds out what happened when only the answer was lost', async () => {
+      await render({ audience: ALL });
+      await ask('“The inn”');
+      server.next.push('lost');
+      await press('GM only');
+      expect(pageSign()).toBe('GM only');
+      expect(message()).toBe('“The inn” is hidden from everyone.');
+
+      await ask('“The inn”');
+      server.next.push(0);
+      await press('Everyone');
+      expect(pageSign()).toBe('GM only');
+      expect(message()).toBe('Couldn’t save who sees “The inn”.');
+    });
+
+    it('claims nothing until the server can be reached again', async () => {
+      await render({ audience: ALL }, LAPTOP);
+      const getGmPage = server.getGmPage.getMockImplementation()!;
+      await ask('“In the cellar”');
+      server.next.push('lost');
+      server.getGmPage.mockImplementation(() => throwError(() => new HttpErrorResponse({ status: 0 })));
+      await press('GM only');
+
+      expect([pageSign(), signOf('“In the cellar”')]).toEqual(['Not known', 'Not known']);
+      expect(host.querySelector('.thing[aria-current] app-journal-audience-mark')!.textContent!.trim()).toBe('Not known');
+      expect(host.querySelector('.part--hidden')).toBeNull();
+      expect(message()).toBe('No answer. It isn’t known who sees “In the cellar” now.');
+      await ask('“In the cellar”');
+      expect(inPopover()!.querySelector('[role=checkbox]')).toBeNull();
+
+      server.getGmPage.mockImplementation(getGmPage);
+      await changeElsewhere(() => undefined);
+      expect([pageSign(), signOf('“In the cellar”')]).toEqual(['Everyone', 'GM only']);
+      expect(message()).toBe('“In the cellar” is hidden from everyone.');
+    });
+
+    it('follows a change from another device', async () => {
+      await render();
+      await changeElsewhere(() => server.pages.set('inn', { ...stored(), audience: some(8) }));
+
+      expect(pageSign()).toBe('Nim Ashe');
+    });
+  });
+
+  describe('in the editor', () => {
+    const save = () => press('Save');
+
+    it('gives a part to a player with the save, and its page after it', async () => {
+      await render();
+      await press('Edit');
+      await ask('In the cellar');
+      await tap(box('Tam Reed'));
+      expect(server.setAudience).not.toHaveBeenCalled();
+      expect(host.textContent).toContain('Tam Reed can see it once you save.');
+      await press('Close');
+      await save();
+
+      expect(stored().audience).toEqual(some(7));
+      expect([audienceOf('cellar'), audienceOf('roof')]).toEqual([some(7), GM]);
+      expect(message()).toBe('Tam Reed can see “In the cellar” now, and the name of its page.');
+      await press('Undo');
+      expect([stored().audience, audienceOf('cellar'), audienceOf('roof')]).toEqual([GM, ALL, ALL]);
+    });
+
+    it('gives several parts, each to its own', async () => {
+      await render();
+      await press('Edit');
+      await ask('In the cellar');
+      await tap(box('Tam Reed'));
+      await tap(box('Nim Ashe'));
+      await press('Close');
+      await ask('On the roof');
+      await tap(box('Tam Reed'));
+      await press('Close');
+      await save();
+
+      expect([audienceOf('cellar'), audienceOf('roof')]).toEqual([some(7, 8), some(7)]);
+      expect(message()).toBe('2 parts can be seen by more players now.');
+    });
+
+    it('sends no audience that was taken back before the save', async () => {
+      await render({ audience: ALL });
+      await press('Edit');
+      await ask('In the cellar');
+      await tap(box('Tam Reed'));
+      expect(host.textContent).toContain('Only Nim Ashe and kim can see it once you save.');
+      await tap(box('Tam Reed'));
+      expect(host.textContent).not.toContain('once you save');
+      await press('Close');
+      await save();
+
+      expect(server.updatePage).not.toHaveBeenCalled();
+    });
+
+    it('says nothing about a save that only hides, as the page shows it', async () => {
+      await render({ audience: ALL });
+      await press('Edit');
+      await ask('In the cellar');
+      await press('GM only');
+      expect(host.textContent).toContain('Hidden from players once you save.');
+      await save();
+
+      expect(audienceOf('cellar')).toEqual(GM);
+      expect(message()).toBe('');
+    });
+
+    it('says what a link gives away while it is written', async () => {
+      await render({ audience: ALL, parts: [{ id: 'cellar', heading: 'In the cellar', text: 'Ask [him](page:silas).', audience: some(7) }] });
+      await press('Edit');
+
+      expect(host.textContent).toContain('Tam Reed can read “him” here, but can’t open that page.');
+    });
+
+    it('says that the part was not given if only that failed', async () => {
+      await render();
+      await press('Edit');
+      await ask('In the cellar');
+      await tap(box('Tam Reed'));
+      await press('Close');
+      server.setAudience.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 0 })));
+      await save();
+
+      expect(stored().audience).toEqual(GM);
+      expect(signOf('“In the cellar”')).toBe('GM only');
+      expect(message()).toBe('The page is saved, but not who sees “In the cellar”.');
+    });
+  });
+
+  describe('as one of the players', () => {
+    it('shows only what that player is sent, and leads back with one tap', async () => {
+      await render({ audience: some(7), parts: [{ id: 'cellar', text: 'Barrels', audience: ALL }, { id: 'roof', text: 'A secret', audience: GM }] }, LAPTOP);
+      await press('More');
+      await press('Tam Reed');
+
+      expect(host.textContent).toContain('As Tam Reed sees it');
+      expect(host.textContent).toContain('Barrels');
+      expect(host.textContent).not.toContain('A secret');
+      expect(host.textContent).not.toContain('Silas');
+      expect(buttons().map(nameOf).filter(name => /Edit|New|Who sees|More/.test(name))).toEqual([]);
+
+      await press('Done');
+      expect(host.textContent).toContain('A secret');
+      expect(view.way().at).toMatchObject({ kind: 'page', pageId: 'inn' });
+    });
+
+    it('says that the player can’t see the page that is open', async () => {
+      await render({}, LAPTOP);
+      await press('More');
+      await press('kim');
+
+      expect(host.textContent).toContain('As kim sees it');
+      expect(host.textContent).toContain('kim can’t see “The inn”.');
+    });
+
+    it('covers the rows above on a phone, and keeps the place there', async () => {
+      await render();
+      await press('Back to');
+      await press('More');
+      await press('Nim Ashe');
+
+      expect(view.covers).toBe('top');
+      await press('Done');
+      expect(view.covers).toBe('none');
+      expect(hasButton('More')).toBe(true);
+    });
+
+    it('ends when the player leaves the campaign', async () => {
+      await render({ audience: ALL }, LAPTOP);
+      await press('More');
+      await press('Tam Reed');
+      await changeElsewhere(() => (server.players = server.players.slice(1)));
+
+      expect(host.textContent).not.toContain('As Tam Reed sees it');
+      expect(message()).toBe('Tam Reed isn’t a player in this campaign any more.');
+    });
+
+    it('keeps what is being written', async () => {
+      await render({}, LAPTOP);
+      await press('Edit');
+      const text = host.querySelector('textarea')!;
+      text.value = 'More barrels';
+      text.dispatchEvent(new Event('input'));
+      await press('More');
+      await press('Tam Reed');
+      expect(host.querySelector('textarea')).toBeNull();
+      await press('Done');
+
+      expect(host.querySelector('textarea')!.value).toBe('More barrels');
+    });
+  });
+});

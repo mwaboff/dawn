@@ -59,7 +59,7 @@
                 }
               </span>
               @if (row.hit.audience; as audience) {
-                <app-journal-audience-mark [audience]="audience" [players]="players()" />
+                <app-journal-audience-mark [audience]="doubtful().includes(row.hit.pageId) ? null : audience" [players]="players()" />
               }
             </button>
           </li>

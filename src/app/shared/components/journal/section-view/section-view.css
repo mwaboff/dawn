@@ -16,6 +16,7 @@ button { display: block; width: 100%; text-align: left; cursor: pointer; }
 .card { font-size: 1rem; }
 .card .name { align-items: start; margin-top: 7px; }
 .card app-journal-dot { margin-top: .4em; }
+.card app-journal-audience-mark { margin-top: .1em; }
 
 .card__picture {
   display: grid;

@@ -6,21 +6,26 @@
   </p>
 } @else {
   <div class="top">
-    @if (readers(); as readers) {
-      <span class="who" [class.is-shared]="readers.kind !== 'GM'">
-        <span class="sr-only">Seen by: </span>
-        <app-journal-audience-mark aria-hidden="true" [audience]="readers" />
-        <span class="who__words">{{ words() }}</span>
-      </span>
+    @if (sign(); as sign) {
+      <button #who type="button" class="who" aria-haspopup="dialog" [attr.aria-expanded]="isAsking()" [attr.aria-label]="'Who sees ' + (name() || 'this part') + ': ' + sign.words"
+        (click)="isAsking.set(!isAsking())" (keydown)="ignoreHeldEnter($event)">
+        <app-journal-audience-label [sign]="sign" />
+      </button>
+      @if (isAsking()) {
+        <app-popover [title]="'Who sees ' + (name() ? quoted(name()) : 'this part') + '?'" [origin]="who" [startAtTitle]="true" (closed)="isAsking.set(false)">
+          <app-journal-audience-choice [options]="options()" [players]="players()" [ticked]="ticked()" (chosen)="choose($event)" (toggled)="toggle($event)" />
+          <p class="counts">Counts when you save the page.</p>
+        </app-popover>
+      }
     }
     <button #more type="button" class="journal-icon" aria-haspopup="dialog" [attr.aria-expanded]="isMenuOpen()"
       [attr.aria-label]="'More for ' + (name() || 'this part')" (click)="isMenuOpen.set(!isMenuOpen())">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M5 10.4a1.6 1.6 0 1 0 .01 0zM12 10.4a1.6 1.6 0 1 0 .01 0zM19 10.4a1.6 1.6 0 1 0 .01 0z" /></svg>
     </button>
   </div>
-  @if (shown.audience?.kind === 'GM') {
+  @if (onceSaved(); as text) {
     <p #hiddenNote class="deleted" role="status">
-      <span>Hidden from players once you save.</span>
+      <span>{{ text }}</span>
       @if (canUndoHiding()) {
         <button type="button" class="journal-link" (click)="hidingUndone.emit()">Undo</button>
       }
@@ -30,6 +35,9 @@
     (input)="changed.emit({ heading: $any($event.target).value })" />
   <app-journal-textarea [value]="shown.text" [label]="name() ? 'Text of ' + name() : 'Text'" [pages]="pages()" (valueChange)="changed.emit({ text: $event })"
     (hideLines)="linesHidden.emit($event)" />
+  @for (warning of linkWarnings(); track warning) {
+    <p class="warning">{{ warning }}</p>
+  }
 
   @if (isMenuOpen()) {
     <app-popover [title]="name() || 'Part'" [origin]="more" (closed)="isMenuOpen.set(false)">

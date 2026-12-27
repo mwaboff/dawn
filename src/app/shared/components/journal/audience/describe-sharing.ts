@@ -1,0 +1,75 @@
+import { GmJournalPage, GmJournalPageSummary, JournalAudience, JournalAudienceState, JournalPlayer } from '../../../models/journal-api.model';
+import { quoted } from '../quoted';
+import { compareReaders } from './audience-changes';
+import { readersInSentence } from './audience-words';
+import { closedLinkWarnings } from './closed-links';
+import { partReaders } from './part-readers';
+
+/** Who may be named, and which pages a text can lead to. */
+export interface SharingContext {
+  readonly players: readonly JournalPlayer[];
+  readonly pages: readonly GmJournalPageSummary[];
+}
+
+/** Of several states of one thing the last one counts. */
+export function audienceIn(states: readonly JournalAudienceState[], id: string, otherwise: JournalAudience): JournalAudience {
+  return states.filter(state => state.id === id).at(-1)?.audience ?? otherwise;
+}
+
+export function withAudiences(page: GmJournalPage, states: readonly JournalAudienceState[]): GmJournalPage {
+  const audienceOf = (id: string, now: JournalAudience) => audienceIn(states, id, now);
+  return {
+    ...page,
+    audience: audienceOf(page.id, page.audience),
+    parts: page.parts.map(part => ({ ...part, audience: audienceOf(part.id, part.audience) })),
+    lines: page.lines.map(line => ({ ...line, audience: audienceOf(line.id, line.audience) })),
+  };
+}
+
+/** “In the cellar”, or "this part" if it has no heading. */
+export function nameOnPage(page: GmJournalPage, id: string): string {
+  if (id === page.id) return quoted(page.title);
+  if (page.lines.some(line => line.id === id)) return 'this line';
+  const heading = page.parts.find(part => part.id === id)?.heading;
+  return heading ? quoted(heading) : 'this part';
+}
+
+/** What the readers of a page, or of one thing on it, read. */
+export function textsOn(page: GmJournalPage, id: string): { text: string; readers: JournalAudience }[] {
+  return [...page.parts, ...page.lines]
+    .filter(thing => id === page.id || thing.id === id)
+    .map(({ text, audience }) => ({ text, readers: partReaders(page.audience, audience) }));
+}
+
+/** @returns null if nobody sees more or less of these things than before */
+export function describeSharing(
+  before: GmJournalPage, now: GmJournalPage, ids: readonly string[], { players, pages }: SharingContext,
+): { text: string; isWider: boolean } | null {
+  const changes = ids.map(id => ({ id, ...compareReaders(readersOf(before, id), readersOf(now, id), players) }));
+  const wider = changes.filter(({ gained }) => gained.kind !== 'GM');
+  const narrower = changes.filter(({ lost }) => lost.kind !== 'GM');
+
+  if (wider.length > 1) return { text: `${wider.length} parts can be seen by more players now.`, isWider: true };
+  if (wider.length === 0 && narrower.length > 1) return { text: `${narrower.length} parts can be seen by fewer players now.`, isWider: false };
+
+  if (wider.length === 1) {
+    const [{ id, gained, lost }] = wider;
+    const hasPageToo = id !== now.id && compareReaders(before.audience, now.audience, players).gained.kind !== 'GM';
+    const sentences = [`${readersInSentence(gained, players)} can see ${nameOnPage(now, id)} now${hasPageToo ? ', and the name of its page' : ''}.`];
+    if (lost.kind !== 'GM') sentences.push(`It is hidden from ${readersInSentence(lost, players)}.`);
+    return { text: [...sentences, ...closedLinkWarnings(textsOn(now, id), pages, players, 'in it')].join(' '), isWider: true };
+  }
+  if (narrower.length === 1) {
+    const [{ id, lost }] = narrower;
+    const name = nameOnPage(now, id);
+    const whom = lost.kind === 'ALL' ? 'everyone' : readersInSentence(lost, players);
+    return { text: `${name.charAt(0).toUpperCase()}${name.slice(1)} is hidden from ${whom}.`, isWider: false };
+  }
+  return null;
+}
+
+function readersOf(page: GmJournalPage, id: string): JournalAudience {
+  if (id === page.id) return page.audience;
+  const thing = [...page.parts, ...page.lines].find(other => other.id === id);
+  return thing ? partReaders(page.audience, thing.audience) : { kind: 'GM' };
+}

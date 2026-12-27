@@ -1,7 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed, input, linkedSignal, output } from '@angular/core';
 
+import { AudienceMark } from '../audience/audience-mark';
 import {
-  AnyJournalIndex, JOURNAL_SECTIONS, JournalEntry, JournalSectionId, entriesOf, findPage, runningSession, sectionOfKind,
+  AnyJournalIndex, JOURNAL_SECTIONS, JournalEntry, JournalSectionId, entriesOf, findPage, playersOf, runningSession, sectionOfKind,
 } from '../journal-contents';
 import { JournalDot } from '../journal-dot/journal-dot';
 import { JournalSpot } from '../journal-place';
@@ -10,7 +11,7 @@ import { JournalRow } from '../journal-row/journal-row';
 /** Everything in the Journal by section. Beside an open page the section it belongs to shows its things. */
 @Component({
   selector: 'app-journal-list',
-  imports: [JournalDot, JournalRow],
+  imports: [AudienceMark, JournalDot, JournalRow],
   templateUrl: './journal-list.html',
   styleUrl: './journal-list.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -24,10 +25,13 @@ export class JournalList {
   readonly notes = input<{ readonly mark?: string }>();
   /** Off where "Tonight" stands above the list already. */
   readonly hasTonight = input(true);
+  /** Pages of which nobody can say who sees them. */
+  readonly doubtful = input<readonly string[]>([]);
 
   readonly go = output<JournalSpot>();
   readonly openSheet = output<number>();
 
+  readonly players = computed(() => playersOf(this.index()));
   readonly tonight = computed(() => {
     const index = this.index();
     return index && this.hasTonight() ? runningSession(index) : undefined;

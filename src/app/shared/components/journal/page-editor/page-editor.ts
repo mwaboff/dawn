@@ -6,6 +6,8 @@ import {
 import { GmJournalIndex, GmJournalPage, JournalAudience, JournalNpc } from '../../../models/journal-api.model';
 import { ConfirmDialog } from '../../confirm-dialog/confirm-dialog';
 import { SaveProblem } from '../../save-problem/save-problem';
+import { EVERYONE, GM_ONLY, isSameAudience, onlyFor, playersIn } from '../audience/audience-changes';
+import { PartSign, signOnceSaved } from '../audience/part-readers';
 import { npcsWithoutPage } from '../journal-contents';
 import { JournalTextEditing } from '../markdown/journal-textarea/journal-text-editing';
 import { JournalTextareaBar } from '../markdown/journal-textarea/journal-textarea-bar';
@@ -17,9 +19,6 @@ import { PageDetails } from './page-details/page-details';
 import { PartForm, previewOf } from './page-form';
 import { PartEditor } from './part-editor/part-editor';
 import { WrittenPage } from './written-page';
-
-const GM_ONLY: JournalAudience = { kind: 'GM' };
-const LIKE_THE_PAGE: JournalAudience = { kind: 'ALL' };
 
 /** The whole of one page to write. It fills its box, and only the page itself scrolls. */
 @Component({
@@ -66,7 +65,7 @@ export class PageEditor {
   });
 
   /** The page as it would read now. Null while the text is on screen. */
-  readonly preview = computed(() => (this.isPreview() && this.isWide() ? previewOf(this.form(), this.stored()) : null));
+  readonly preview = computed(() => (this.isPreview() && this.isWide() ? previewOf(this.form(), this.stored(), part => this.signOf(part)) : null));
   /** Only as long as a new person has no name. */
   readonly npcChoices = computed(() => {
     const { kind, title } = this.form();
@@ -96,12 +95,28 @@ export class PageEditor {
     });
   }
 
+  private signOf(part: PartForm): PartSign | null {
+    const [page, stored] = [this.pageAudience(), this.storedAudienceOf(part)];
+    return page && stored && signOnceSaved(page, { part: stored, chosen: part.audience }, this.index().players);
+  }
+
   /** As the server has it, or as it would start: like the page while that is hidden, and hidden otherwise. */
-  audienceOf(part: PartForm): JournalAudience | null {
-    if (part.audience) return part.audience;
+  storedAudienceOf(part: PartForm): JournalAudience | null {
     const source = part.id ?? part.likePart;
     if (source) return this.stored()?.parts.find(({ id }) => id === source)?.audience ?? null;
-    return this.pageAudience()?.kind === 'GM' ? LIKE_THE_PAGE : GM_ONLY;
+    return this.pageAudience()?.kind === 'GM' ? EVERYONE : GM_ONLY;
+  }
+
+  /** What is as on the server anyway isn't sent, so that it can't undo a change from another device. */
+  chooseAudience(part: PartForm, audience: JournalAudience): void {
+    const [page, stored] = [this.pageAudience(), this.storedAudienceOf(part)];
+    if (!page || !stored) return;
+    const { players } = this.index();
+    // All of the page's readers ticked again one by one are its readers.
+    const isAsStored = isSameAudience(stored, audience)
+      || (stored.kind === 'ALL' && audience.kind === 'SOME' && isSameAudience(audience, onlyFor(playersIn(page, players))));
+    if (isAsStored) this.written().changePart(part.key, { audience: undefined });
+    else this.written().changePart(part.key, { audience, likePart: undefined });
   }
 
   hasPartBeside(at: number, by: -1 | 1): boolean {
@@ -132,7 +147,7 @@ export class PageEditor {
   }
 
   hideLines(part: PartForm, range: LineRange): void {
-    if (this.audienceOf(part)?.kind === 'GM') return;
+    if ((part.audience ?? this.storedAudienceOf(part))?.kind === 'GM') return;
     const hiddenKey = this.written().hideLines(part.key, range);
     // The lines are gone from where the GM looks, so what says so must be in sight, above the keyboard too.
     afterNextRender(() => {

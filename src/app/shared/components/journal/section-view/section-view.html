@@ -19,6 +19,9 @@
           @if (entry.page?.isNew) {
             <app-journal-dot />
           }
+          @if (entry.page?.audience; as audience) {
+            <app-journal-audience-mark [audience]="doubtful().includes(entry.page!.id) ? null : audience" [players]="players()" />
+          }
         </span>
         @if (!hasCards() && entry.line) {
           <span class="row__line">{{ entry.line }}</span>

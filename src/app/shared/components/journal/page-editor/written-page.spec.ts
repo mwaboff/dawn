@@ -55,7 +55,7 @@ describe('WrittenPage', () => {
     page.save();
     expect(textsOf(stored())).toEqual(['Changed']);
     expect(kept()).toEqual([]);
-    expect(onSaved).toHaveBeenCalledWith(page, stored());
+    expect(onSaved).toHaveBeenCalledWith(page, expect.objectContaining(stored()), expect.anything());
   });
 
   it('is no draft any more once a change is taken back', () => {
