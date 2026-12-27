@@ -255,6 +255,22 @@ describe('The pins of a GM', () => {
       expect(server.addPin).toHaveBeenCalledTimes(1);
     });
 
+    it('stays open until it is saved, whatever is pressed meanwhile', async () => {
+      await render();
+      await placeNew();
+      await write('Once');
+      server.next.push('slow');
+      await settle(1100);
+      click(button('Save'));
+      await settle(100);
+      click(button('Cancel', front()));
+      await settle(100);
+      expect(labelField()?.value).toBe('Once');
+      await settle(1500);
+      expect(windowTitle()).toBeUndefined();
+      expect(stored('Once')).toHaveLength(1);
+    });
+
     it('is looked for first after an answer that was lost, and takes what was written since', async () => {
       await render();
       await placeNew();

@@ -1,4 +1,4 @@
-import { DestroyRef, ElementRef, Signal, afterNextRender, inject, signal } from '@angular/core';
+import { DestroyRef, ElementRef, Injector, Signal, afterNextRender, inject, signal } from '@angular/core';
 
 /**
  * How wide the calling component is, in px, for a layout that follows its own width and not the window's.
@@ -8,13 +8,16 @@ import { DestroyRef, ElementRef, Signal, afterNextRender, inject, signal } from 
 export function hostWidth(): Signal<number> {
   const host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   const destroyRef = inject(DestroyRef);
+  const injector = inject(Injector);
   const width = signal(0);
   const measure = () => width.update(last => host.clientWidth || last);
 
   afterNextRender(() => {
     measure();
     if (typeof ResizeObserver === 'undefined') return;
-    const observer = new ResizeObserver(measure);
+    // Only after the page has taken in the same change. When a tablet is turned, there is the old layout in the new window
+    // for a moment, and the component would be too narrow in that.
+    const observer = new ResizeObserver(() => afterNextRender(measure, { injector }));
     observer.observe(host);
     destroyRef.onDestroy(() => observer.disconnect());
   });

@@ -130,13 +130,17 @@ export class PinForm {
     else this.writing().close();
   }
 
+  protected cancel(): void {
+    if (!this.written().isSaving()) this.writing().close();
+  }
+
   /** "Close", Escape and the browser's Back, which can all be an accident. */
   protected close(): void {
     const written = this.written();
     if (written.isSaving()) return;
     if (written.asking()) this.keep();
     else if (written.isChanged()) this.ask('discard');
-    else this.writing().close();
+    else this.cancel();
   }
 
   /** Looks at every frame, because nothing tells when a window that hangs at the bottom moves with the keyboard. */

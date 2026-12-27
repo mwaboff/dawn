@@ -127,6 +127,8 @@ export class JournalView {
   private readonly finderBox = viewChild<JournalSearch, ElementRef<HTMLElement>>(JournalSearch, { read: ElementRef });
   private readonly width = hostWidth();
   readonly isWide = computed(() => this.width() >= ROOM_FOR_LIST);
+  /** Not the opposite of `isWide` before the width is known. */
+  private readonly isNarrow = computed(() => this.width() > 0 && !this.isWide());
   readonly isGm = computed(() => this.source().role === 'gm');
   /** A GM looks at what a player is sent. */
   readonly isAsPlayer = computed(() => {
@@ -293,7 +295,7 @@ export class JournalView {
     });
     effect(() => {
       // Going somewhere would close what lies over the place: the editor, the window of a new picture, the view as a player.
-      if (!this.writing.page() && !this.writing.newPicture() && !this.seeAs.player()) this.keepOpen(this.isWide(), this.open());
+      if (!this.writing.page() && !this.writing.newPicture() && !this.seeAs.player()) this.keepOpen(this.isNarrow(), this.open());
     });
     effect(() => {
       if (this.isWide()) this.covers.emit('none');
@@ -386,11 +388,12 @@ export class JournalView {
   }
 
   /** What stood beside the list is the place once the list has made way. Unless the GM is searching, then it is the list. */
-  private keepOpen(isWide: boolean, open: JournalSpot): void {
+  private keepOpen(isNarrow: boolean, open: JournalSpot): void {
     untracked(() => {
       const at = this.place.at();
-      if (isWide || !isList(at) || isList(open)) return;
-      if (this.isInSearch()) this.open.set(at);
+      if (!isNarrow || isList(open)) return;
+      if (!isList(at)) this.place.comeFromList();
+      else if (this.isInSearch()) this.open.set(at);
       else this.place.go(open);
     });
   }

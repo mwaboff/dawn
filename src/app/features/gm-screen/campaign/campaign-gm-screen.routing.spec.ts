@@ -313,6 +313,21 @@ describe('CampaignGmScreen, going from one campaign to another', () => {
         expect(isKept()).toBe(true);
         await browser(-1);
         expect(address()).toBe('/campaign/1');
+
+        await browser(1);
+        expect(isKept()).toBe(true);
+        await browser(-1);
+        expect(address()).toBe('/campaign/1');
+      });
+
+      it('also if it was clicked before', async () => {
+        await click(name);
+        await resize(PHONE);
+        await browser(-1);
+        expect(address()).toBe('/campaign/1/gm-screen');
+        expect(find('app-journal-list')).not.toBeNull();
+        await browser(-1);
+        expect(address()).toBe('/campaign/1');
       });
 
       it('with one step, however often the width has changed', async () => {

@@ -78,6 +78,15 @@ export class JournalPlace {
     this.way.set({ at: spot, trail: isThere ? trail : [...trail, leftAt(left, this.view.scrolled())] });
   }
 
+  /**
+   * The list has made way for this place. It was pressed while it stood beside the list, so there is no step yet to go back.
+   * On a page of its own the Journal can begin at any place.
+   */
+  comeFromList(): void {
+    const { at, trail } = this.way();
+    if (trail.length === 0 && this.view.outside() === null) this.way.set({ at, trail: [{ kind: 'start' }] });
+  }
+
   back(): void {
     const to = this.backTo();
     if (to === null) return;

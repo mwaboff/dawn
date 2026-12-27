@@ -55,6 +55,20 @@ describe('JournalPlace', () => {
     expect(leave).toHaveBeenCalledOnce();
   });
 
+  it('leads back to the list from what was pressed beside it, once that has made way, but not from an address', () => {
+    beside = page('silas');
+    place.go(page('silas'));
+    expect(way()).toEqual({ at: page('silas'), trail: [] });
+    place.comeFromList();
+    place.comeFromList();
+    expect(way()).toEqual({ at: page('silas'), trail: [{ kind: 'start' }] });
+
+    outside.set('Campaign');
+    way.set({ at: page('silas'), trail: [] });
+    place.comeFromList();
+    expect(way().trail).toEqual([]);
+  });
+
   it('calls the list it leaves the search while there are words in the field, and goes back to it', () => {
     isSearching.set(true);
     scrolled = 320;
