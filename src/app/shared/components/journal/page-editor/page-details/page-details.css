@@ -1,10 +1,4 @@
 :host { display: block; margin-top: 6px; }
-summary { display: flex; align-items: center; gap: 8px; min-height: 44px; width: fit-content; color: var(--color-parchment-a85); cursor: pointer; }
-summary::-webkit-details-marker { display: none; }
-/* A small angle that points down once the details are open. */
-summary::before { content: ''; width: 7px; height: 7px; margin: 0 2px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(-45deg); }
-[open] summary::before { transform: translateY(-2px) rotate(45deg); }
-summary:hover { color: var(--color-accent-bright); }
 
 .journal-field { margin-top: 10px; }
 .form-input, .form-select { --control-min-h: 48px; display: block; width: 100%; margin-top: 4px; font-size: 1.0625rem; }
