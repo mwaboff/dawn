@@ -55,6 +55,6 @@ th, td { text-align: left; vertical-align: top; padding: .35em .75em .35em 0; bo
 th { font-weight: 600; color: var(--color-accent-bright); }
 
 /* The place is there before the picture, so nothing moves when it arrives. */
-app-journal-picture { --max-height: 32rem; }
+app-journal-picture { --max-height: var(--picture-max-height, 32rem); }
 .among-words { display: inline-block; --max-width: 12em; vertical-align: middle; }
 figcaption { margin-top: .4em; font-style: italic; font-size: .9375rem; line-height: 1.45; color: var(--color-parchment-a65); }

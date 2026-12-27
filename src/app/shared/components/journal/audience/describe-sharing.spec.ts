@@ -62,6 +62,13 @@ describe('describeSharing', () => {
 });
 
 describe('withAudiences', () => {
+  it('forgets the `readers` of a line that others have now, or whose page they have, and keeps the rest', () => {
+    const before = { ...page(ALL, GM), lines: ['a', 'b'].map(id => ({ id, text: id, audience: GM, at: '', live: false, step: 0, readers: 'old' })) };
+    const readersOf = (id: string) => withAudiences(before, [{ type: 'PART', id, audience: some(7) }]).lines.map(({ readers }) => readers);
+    expect(readersOf('a')).toEqual([undefined, 'old']);
+    expect(withAudiences(before, [{ type: 'PAGE', id: before.id, audience: some(7) }]).lines.map(({ readers }) => readers)).toEqual([undefined, undefined]);
+  });
+
   it('takes the last of several states of one thing', () => {
     const now = withAudiences(page(GM, GM), [{ type: 'PART', id: 'cellar', audience: some(7) }, { type: 'PART', id: 'cellar', audience: ALL }]);
 

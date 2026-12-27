@@ -154,7 +154,7 @@ describe('The pins of a GM', () => {
         { provide: JournalService, useValue: Object.assign(server, { sendPing }) },
         {
           provide: JournalLive,
-          useValue: { status, revision: computed(() => status()?.revision ?? null), connection: signal<JournalConnection>('live'), checkSoon: vi.fn(), pings: NEVER },
+          useValue: { typedLine: signal(null), status, revision: computed(() => status()?.revision ?? null), connection: signal<JournalConnection>('live'), checkSoon: vi.fn(), pings: NEVER },
         },
       ],
     });

@@ -12,12 +12,14 @@ import { JournalSharing } from '../journal-sharing';
 import { PinButton } from '../map/pin-button/pin-button';
 import { PinWriting } from '../map/pin-writing';
 import { PageView, ReadablePage } from '../page-view/page-view';
+import { GmLines } from '../session/gm-lines/gm-lines';
+import { JournalSession } from '../session/journal-session';
 import { ShowButton } from '../table/show-button/show-button';
 
 /** A page with what only a GM has on it: who sees it and each of its parts, "Show" and "Edit". */
 @Component({
   selector: 'app-journal-gm-page',
-  imports: [AudienceControl, AudienceLabel, PageView, PinButton, RouterLink, ShowButton],
+  imports: [AudienceControl, AudienceLabel, GmLines, PageView, PinButton, RouterLink, ShowButton],
   templateUrl: './gm-page.html',
   styles: `
     .actions { display: flex; gap: 8px; margin-top: 14px; }
@@ -48,6 +50,8 @@ export class GmPage {
   readonly index = input.required<GmJournalIndex>();
   readonly sharing = input.required<JournalSharing>();
   readonly pinWriting = input.required<PinWriting>();
+  /** Only for the page of a session. */
+  readonly session = input<JournalSession>();
   readonly canShare = input(false);
   readonly partId = input<string>();
   readonly isFailed = input(false);
@@ -58,6 +62,8 @@ export class GmPage {
 
   /** The page, if who sees it can be changed here. */
   readonly sharedPage = computed(() => (this.canShare() ? this.loaded() : null));
+  /** Who sees the page of a running session follows from its lines. */
+  readonly isRunning = computed(() => this.page().session?.running === true);
   readonly pageSign = computed<PartSign | null>(() => {
     const { id, audience } = this.page();
     if (!audience) return null;

@@ -26,7 +26,7 @@ import { TableContents } from '../table-contents';
     @if (contents().lines().length > 0) {
       <section>
         <h2>Tonight</h2>
-        <app-journal-last-lines [campaignId]="campaignId()" [lines]="contents().lines()" [pages]="known()" (go)="go.emit($event)" />
+        <app-journal-last-lines [campaignId]="campaignId()" [lines]="contents().lines()" [pictures]="contents().pictures()" [pages]="known()" (go)="go.emit($event)" />
       </section>
     }
     @if (contents().fear(); as fear) {

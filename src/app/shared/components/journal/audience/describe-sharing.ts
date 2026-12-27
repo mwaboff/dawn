@@ -37,7 +37,10 @@ export function withAudiences(page: GmJournalPage, states: readonly JournalAudie
     ...page,
     audience: audienceOf(page.id, page.audience),
     parts: page.parts.map(part => ({ ...part, audience: audienceOf(part.id, part.audience) })),
-    lines: page.lines.map(line => ({ ...line, audience: audienceOf(line.id, line.audience) })),
+    lines: page.lines.map(line => {
+      const audience = audienceOf(line.id, line.audience);
+      return { ...line, audience, readers: isPageSame && isSameAudience(audience, line.audience) ? line.readers : undefined };
+    }),
     pins: page.pins.map(pin => {
       const audience = audienceOf(pin.id, pin.audience);
       return { ...pin, audience, readers: isPageSame && isSameAudience(audience, pin.audience) ? pin.readers : undefined };

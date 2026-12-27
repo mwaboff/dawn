@@ -1,5 +1,5 @@
 import {
-  ChangeDetectionStrategy, ChangeDetectorRef, Component, ElementRef, Injector, afterNextRender, afterRenderEffect, computed, effect, inject, input, output,
+  ChangeDetectionStrategy, ChangeDetectorRef, Component, ElementRef, Injector, afterNextRender, computed, effect, inject, input, output,
   signal, viewChild, viewChildren,
 } from '@angular/core';
 
@@ -9,6 +9,7 @@ import { ConfirmDialog } from '../../confirm-dialog/confirm-dialog';
 import { SaveProblem } from '../../save-problem/save-problem';
 import { GM_ONLY } from '../audience/audience-changes';
 import { audienceWords } from '../audience/audience-words';
+import { readFirst } from '../audience/read-first';
 import { PartSign, Unsure, partReaders, partSign, signOnceSaved, signUnless } from '../audience/part-readers';
 import { isOnlyPicture, npcsWithoutPage } from '../journal-contents';
 import { JournalTextEditing } from '../markdown/journal-textarea/journal-text-editing';
@@ -17,7 +18,6 @@ import { bringIntoSight } from '../markdown/journal-textarea/keep-in-sight';
 import { LineRange } from '../markdown/journal-textarea/markdown-edits';
 import { InsertPicture } from '../picture/insert-picture';
 import { PageView } from '../page-view/page-view';
-import { READING_MS } from '../readers-changed';
 import { NpcChoice } from './npc-choice/npc-choice';
 import { PageDetails } from './page-details/page-details';
 import { PartForm, previewOf, storedAudience } from './page-form';
@@ -45,6 +45,8 @@ export class PageEditor {
   /** Why the stored page may not be right about who sees it. */
   readonly unsure = input<Unsure | null>(null);
   readonly isWide = input.required<boolean>();
+  /** It is the page of the running session, which ends with the save. */
+  readonly endsSession = input(false);
   readonly saved = output<void>();
   /** The GM is done here, and what was not saved is discarded. */
   readonly closed = output<void>();
@@ -54,8 +56,6 @@ export class PageEditor {
   private readonly scroller = viewChild<ElementRef<HTMLElement>>('scroller');
   private readonly bar = viewChild(JournalTextareaBar, { read: ElementRef<HTMLElement> });
   private leftAt = 0;
-  /** When the line about other readers came on screen, as in `performance.now()`. */
-  private readersChangedAt = -Infinity;
   readonly ignoreHeldEnter = ignoreHeldEnter;
   private readonly partEditors = viewChildren(PartEditor);
   /** What would discard the changes, while the GM is asked about it. */
@@ -95,11 +95,15 @@ export class PageEditor {
         ? 'This picture isn’t on the server any more. Choose another.'
         : 'The picture isn’t on the server any more. Your text is still here.';
       case 'changed': return 'This page was changed on another device.';
+      case 'notEnded': return 'Couldn’t end the session.';
       case 'readers': return 'Not saved: who can see this page has changed. Check it, then save again.';
       case 'deleted': return 'This page was deleted on another device. Your text is still here.';
       default: return null;
     }
   });
+
+  /** For every button that saves. */
+  readonly hasToRead = readFirst(() => (this.written().problem()?.kind === 'readers' ? this.problemText() : null));
 
   constructor() {
     // Reading a page doesn't need the phone's keyboard, naming a new one does.
@@ -109,14 +113,6 @@ export class PageEditor {
       this.isPreview.set(false);
       this.title()?.nativeElement.focus();
     });
-    afterRenderEffect(() => {
-      if (this.written().problem()?.kind === 'readers') this.readersChangedAt = performance.now();
-    });
-  }
-
-  /** For every button that saves: whether the tap began before the GM can have read that others see the page now. */
-  hasToRead({ timeStamp }: MouseEvent): boolean {
-    return timeStamp < this.readersChangedAt + READING_MS;
   }
 
   /**
@@ -209,7 +205,7 @@ export class PageEditor {
   }
 
   cancel(): void {
-    if (this.written().hasUnsaved()) this.asking.set('close');
+    if (this.written().hasTyped()) this.asking.set('close');
     else this.closed.emit();
   }
 

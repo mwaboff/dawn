@@ -25,6 +25,12 @@ export function keyboardHeight(): Signal<number> {
   return height.asReadonly();
 }
 
+/** How much of the foot of an element it covers. What lies below that, such as a tab bar, is covered first. */
+export function keyboardOver(element: HTMLElement): Signal<number> {
+  const height = keyboardHeight();
+  return computed(() => (height() === 0 ? 0 : Math.max(0, Math.round(height() - (window.innerHeight - element.getBoundingClientRect().bottom)))));
+}
+
 /**
  * Changes when a keyboard comes or goes, not with every px that a phone moves it. For whatever scrolls then:
  * otherwise it would pull the user back from where they have scrolled to.

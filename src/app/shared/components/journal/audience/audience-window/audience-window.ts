@@ -12,7 +12,7 @@ import { staysWith, textsOn, thingsOn, warningsAbout } from '../describe-sharing
 import { partReaders } from '../part-readers';
 
 /**
- * What the window "Who sees …?" holds for a page, or a part or pin on it, that the server has. Each tap counts at once. The
+ * What the window "Who sees …?" holds for a page, or a part, line or pin on it, that the server has. Each tap counts at once. The
  * choices that say it all close the window, the boxes don't. While who sees the page is not sure, its rows stay
  * where they are and wait.
  */
@@ -52,12 +52,13 @@ export class AudienceWindow implements OnInit {
   readonly sharing = input.required<JournalSharing>();
   readonly index = input.required<GmJournalIndex>();
   readonly page = input.required<GmJournalPage>();
-  /** The id of the page, or of a part or a pin on it. */
+  /** The id of the page, or of a part, a line or a pin on it. */
   readonly id = input.required<string>();
   readonly closed = output<void>();
 
   private readonly isPage = computed(() => this.id() === this.page().id);
   private readonly pin = computed(() => this.page().pins.find(({ id }) => id === this.id()));
+  private readonly isLine = computed(() => this.page().lines.some(({ id }) => id === this.id()));
   private readonly isNotKnown = computed(() => this.sharing().unsure(this.page().id) === 'notKnown');
   /** Who it is for by itself. */
   private readonly audience = computed<JournalAudience>(() =>
@@ -77,7 +78,7 @@ export class AudienceWindow implements OnInit {
   /** Always the same ones, whoever sees the page. */
   readonly options = computed<readonly AudienceOption[]>(() => {
     const [audience, readers] = this.isNotKnown() ? [] : [this.audience(), this.readers()];
-    return audienceOptions({ audience, readers, page: this.isPage() ? null : this.page(), players: this.index().players, hasLikePage: this.hasLikePage() });
+    return audienceOptions({ audience, readers, page: this.isPage() || this.isLine() ? null : this.page(), players: this.index().players, hasLikePage: this.hasLikePage() });
   });
   private readonly hasLikePage = likePageWhenOpened(() => this.page().audience);
 

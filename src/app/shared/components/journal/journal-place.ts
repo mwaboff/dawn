@@ -91,8 +91,8 @@ export class JournalPlace {
   }
 
   /** For something that takes the place's room for a while: afterwards the user finds their own line again. */
-  markScroll(): void {
-    this.way.update(({ at, trail }) => ({ at: leftAt(at, this.view.scrolled()), trail }));
+  markScroll(scroll = this.view.scrolled()): void {
+    this.way.update(({ at, trail }) => ({ at: leftAt(at, scroll), trail }));
   }
 
   /** For when the place the user is at is no longer there. */

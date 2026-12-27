@@ -1,13 +1,13 @@
-import { HttpErrorResponse } from '@angular/common/http';
 import { DestroyRef, Injectable, effect, inject, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Observable, Subscription, timeout } from 'rxjs';
 
-import { GmJournalPage, GmJournalPin, JournalAudienceChange } from '../../models/journal-api.model';
+import { GmJournalLine, GmJournalPage, GmJournalPin, JournalAudienceChange } from '../../models/journal-api.model';
 import { JournalService } from '../../services/journal.service';
 import { ANSWER_TIMEOUT_MS } from '../../utils/save-queue';
 import { audienceIn, withChange } from './audience/describe-sharing';
 import { AnyJournalIndex, AnyJournalPage, AnyJournalSearchHit, findPage, newsOf } from './journal-contents';
+import { isGone } from './journal-errors';
 import { JournalLive } from './journal-live.service';
 
 /** Whose Journal it is. A GM uses `as` to see exactly what that player is sent. */
@@ -112,6 +112,13 @@ export class JournalStore {
     this.reload();
   }
 
+  /** The session with this page was ended. Shown at once, and then all is loaded again. */
+  showEnded(pageId: string): void {
+    this.loadingPage?.unsubscribe();
+    this.openPage.update(page => (page?.id === pageId && page.session ? { ...page, session: { ...page.session, running: false } } : page));
+    this.reload();
+  }
+
   /** The server's answer about who sees what. It is shown at once, and then all is loaded again. */
   showAudiences(change: Pick<JournalAudienceChange, 'now' | 'readers'>): void {
     // An answer that is on its way may be from before.
@@ -131,6 +138,13 @@ export class JournalStore {
       const isKnown = page.pins.some(({ id }) => id === pinId);
       return { ...page, pins: pin && !isKnown ? [...page.pins, pin] : page.pins.flatMap(other => (other.id === pinId ? pin ?? [] : other)) };
     });
+    this.reload();
+  }
+
+  /** The server's answer about one line of a session, or null for one that is deleted. Shown at once, like a saved page. */
+  showLine(pageId: string, lineId: string, line: GmJournalLine | null): void {
+    this.loadingPage?.unsubscribe();
+    this.openPage.update(page => (page?.id === pageId && 'version' in page ? { ...page, lines: withLine(page.lines, lineId, line) } : page));
     this.reload();
   }
 
@@ -154,7 +168,7 @@ export class JournalStore {
       this.compare();
     }, error => {
       this.isLoadingLists = false;
-      if (isNotFound(error)) {
+      if (isGone(error)) {
         this.close();
       } else {
         this.onFailed('journal');
@@ -190,7 +204,7 @@ export class JournalStore {
       this.clearFailed('page');
       this.markSeen(id);
     }, error => {
-      if (!isNotFound(error)) {
+      if (!isGone(error)) {
         this.onFailed('page');
         return;
       }
@@ -255,6 +269,9 @@ export class JournalStore {
   }
 }
 
-function isNotFound(error: unknown): boolean {
-  return error instanceof HttpErrorResponse && error.status === 404;
+/** A new line is the last one. */
+function withLine(lines: readonly GmJournalLine[], lineId: string, line: GmJournalLine | null): GmJournalLine[] {
+  const isKnown = lines.some(({ id }) => id === lineId);
+  if (line && !isKnown) return [...lines, line];
+  return lines.flatMap(other => (other.id === lineId ? line ?? [] : other));
 }

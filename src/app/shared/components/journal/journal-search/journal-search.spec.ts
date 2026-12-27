@@ -165,7 +165,7 @@ describe('Journal search', () => {
         provideRouter([]),
         { provide: JournalService, useValue: journal },
         GameTable,
-        { provide: JournalLive, useValue: { status, revision, connection, checkSoon } },
+        { provide: JournalLive, useValue: { typedLine: signal(null), status, revision, connection, checkSoon } },
       ],
     });
   });

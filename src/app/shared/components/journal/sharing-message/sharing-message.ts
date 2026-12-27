@@ -27,7 +27,7 @@ const MS_PER_LETTER = 60;
   // Always there, so that what appears in it is read out.
   host: {
     role: 'status',
-    '[class.in-front]': 'isInFront()', '[class.on-map]': 'isOnMap()',
+    '[class.in-front]': 'isInFront()', '[class.on-map]': 'isOnMap()', '[class.in-field]': 'isInField()',
     '(mouseenter)': 'isHeld.set(true)', '(mouseleave)': 'isHeld.set(false)', '(focusin)': 'isHeld.set(true)', '(focusout)': 'isHeld.set(false)',
   },
 })
@@ -40,6 +40,8 @@ export class SharingMessageLine implements OnInit, OnDestroy {
   readonly isInFront = input(false, { transform: booleanAttribute });
   /** Among the other lines on the lower edge of a map, whose buttons stand below that. */
   readonly isOnMap = input(false, { transform: booleanAttribute });
+  /** In the flow, above a field that it must not cover. */
+  readonly isInField = input(false, { transform: booleanAttribute });
   /** Then the signs in the editor say what is not known, and the line would lie over its buttons. */
   readonly isWriting = input(false);
 
