@@ -1,5 +1,5 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { ChangeDetectionStrategy, Component, ElementRef, Injector, afterNextRender, computed, effect, inject, input, output, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, Injector, afterNextRender, afterRenderEffect, computed, effect, inject, input, output, viewChild } from '@angular/core';
 
 import { GmJournalIndex, GmJournalPage, JournalAudience } from '../../../../models/journal-api.model';
 import { AudienceControl } from '../../audience/audience-control/audience-control';
@@ -52,7 +52,14 @@ export class GmLines {
   protected readonly editedKey = computed(() => (this.canWrite() ? this.writing().edited()?.key : null));
 
   constructor() {
-    stayAtEnd(() => this.isRunning() && !this.editor());
+    const goToEnd = stayAtEnd(() => this.isRunning() && !this.editor());
+    let known: number | undefined;
+    afterRenderEffect(() => {
+      const written = this.writing().written();
+      // Whoever writes a line wants to see it stand there, also if they had scrolled up.
+      if (known !== undefined && written !== known) goToEnd();
+      known = written;
+    });
     effect(() => {
       this.session().keyboardLift();
       this.editor()?.bringIntoSight();

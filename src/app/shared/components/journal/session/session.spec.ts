@@ -195,6 +195,19 @@ describe('A session in the Journal of a GM', () => {
       expect(message()).toContain('This line is hidden from everyone.');
     });
 
+    it('is in sight once it is written, also if the GM had scrolled up', async () => {
+      const style = document.head.appendChild(document.createElement('style'));
+      style.textContent = '.main { overflow-y: auto !important; }';
+      await render(PHONE);
+      const scroller = host.querySelector<HTMLElement>('.main')!;
+      vi.spyOn(scroller, 'scrollHeight', 'get').mockReturnValue(900);
+      expect(scroller.scrollTop).toBe(0);
+      await type('Four notes');
+      await press('GM only');
+      expect(scroller.scrollTop).toBe(900);
+      style.remove();
+    });
+
     it('says that the page is open now as well, with the first one for everyone', async () => {
       server.pages.set('s6', { ...server.pages.get('s6')!, audience: { kind: 'GM' } });
       await render(PHONE);

@@ -8,17 +8,23 @@ const NEAR = 48;
  * scrolled up is left alone. Call it where `inject` works, in the component that grows.
  *
  * @param isOn asked each time
+ * @returns goes to the end from wherever the reader is
  */
-export function stayAtEnd(isOn: () => boolean): void {
+export function stayAtEnd(isOn: () => boolean): () => void {
   const host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   const destroyRef = inject(DestroyRef);
+  let goToEnd = (): void => undefined;
   afterNextRender(() => {
     const scroller = scrollerOf(host);
     if (!scroller) return;
     let isAtEnd = isNearEnd(scroller);
     const onScroll = () => (isAtEnd = isNearEnd(scroller));
+    goToEnd = () => {
+      isAtEnd = true;
+      scroller.scrollTop = scroller.scrollHeight;
+    };
     const observer = new ResizeObserver(() => {
-      if (isAtEnd && isOn()) scroller.scrollTop = scroller.scrollHeight;
+      if (isAtEnd && isOn()) goToEnd();
     });
     scroller.addEventListener('scroll', onScroll, { passive: true });
     observer.observe(host);
@@ -28,6 +34,7 @@ export function stayAtEnd(isOn: () => boolean): void {
       observer.disconnect();
     });
   }, { injector: inject(Injector) });
+  return () => goToEnd();
 }
 
 function isNearEnd({ scrollHeight, scrollTop, clientHeight }: HTMLElement): boolean {

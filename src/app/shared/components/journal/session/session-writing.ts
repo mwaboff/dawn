@@ -68,6 +68,8 @@ export class SessionWriting implements ChangeKeeper {
   /** The line that was live was deleted somewhere else, and its text is in the field. */
   readonly wasDeleted = signal(false);
   readonly edited = computed(() => this.drafts.edited(this.campaignId()));
+  /** How many lines were written here since the view was opened. */
+  readonly written = signal(0);
   /** New lines that no session takes, because none is running. */
   readonly leftOver = computed(() => (this.mayWrite() && this.index() && !this.runningId() ? this.lines.all().filter(({ lineId }) => !lineId) : []));
 
@@ -115,6 +117,7 @@ export class SessionWriting implements ChangeKeeper {
     // The field last: between the two the text stands twice on the device rather than nowhere.
     this.lines.add({ key: this.drafts.newKey(), pageId: session.id, at: Date.now(), text, audience, step: 1 });
     this.drafts.setField(this.campaignId(), '');
+    this.written.update(count => count + 1);
   }
 
   /** From now on everyone reads what is typed. Only from an empty field, so that nothing typed before goes out with it. */
@@ -144,6 +147,7 @@ export class SessionWriting implements ChangeKeeper {
     const problem = isDone || !line.hasEnded() ? undefined : this.liveState() === 'hidden' ? READERS_CHANGED : 'it is no longer live';
     this.liveLine.set(null);
     const rest = line.finish();
+    this.written.update(count => count + 1);
     if (rest) this.lines.add({ ...(line.hasEnded() ? this.asShown(rest) : rest), problem });
     else this.drafts.remove(this.campaignId(), line.key);
   }
