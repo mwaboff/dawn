@@ -66,6 +66,17 @@ describe('page form', () => {
       expect(afterSaving(sent, sent, saved).parts[1]).toEqual({ key: 'n1', id: 'x2', heading: '', text: 'Two', audience: undefined });
     });
 
+    it('sends a choice that was made or taken back while the save was on its way', () => {
+      const audiencesNow = (was: PartForm['audience'], is: PartForm['audience']) => {
+        const [before, now] = [was, is].map(audience => form([written('n1', 'One', { audience })]));
+        const page = gmJournalPage('silas', { parts: [{ id: 'x1', text: 'One', audience: was ?? { kind: 'ALL' } }] });
+        return contentsOf(afterSaving(now, before, page)).parts[0].audience;
+      };
+      expect(audiencesNow({ kind: 'GM' }, undefined)).toEqual({ kind: 'ALL' });
+      expect(audiencesNow(undefined, { kind: 'GM' })).toEqual({ kind: 'GM' });
+      expect(audiencesNow(undefined, undefined)).toBeUndefined();
+    });
+
     it('keeps what was typed since', () => {
       const now = form([sent.parts[0], { ...sent.parts[1], text: 'Two and more' }, written('n2', 'Three')]);
 

@@ -6,6 +6,7 @@ import { GmJournalPage, JournalCharacter, JournalPageKind } from '../../models/j
 import { JournalService } from '../../services/journal.service';
 import { ChangeKeeper, UnsavedChanges } from '../../services/unsaved-changes.service';
 import { SaveQueue } from '../../utils/save-queue';
+import { newFrame } from './frame-builder/frame-answers';
 import { findPage, sectionOfKind } from './journal-contents';
 import { JournalDrafts, StoredDraft } from './journal-drafts.service';
 import { JournalPlace, JournalStep, isList } from './journal-place';
@@ -51,7 +52,7 @@ export class JournalWriting implements ChangeKeeper {
 
   writeNew(kind: JournalPageKind, title = ''): void {
     this.markScroll();
-    this.page.set(WrittenPage.ofNew(this.tools(), { ...newForm(kind), title }));
+    this.page.set(WrittenPage.ofNew(this.tools(), kind === 'FRAME' ? newFrame(title) : { ...newForm(kind), title }));
   }
 
   /**

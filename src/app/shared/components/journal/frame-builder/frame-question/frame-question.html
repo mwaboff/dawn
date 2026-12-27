@@ -1,0 +1,35 @@
+@let asked = step();
+@if (asked.hasName) {
+  <label class="journal-field">
+    <span>Name</span>
+    <input #nameBox type="text" class="form-input" autocomplete="off" maxlength="200" [value]="name()" (input)="named.emit(nameBox.value)" />
+  </label>
+}
+
+@if (idea(); as idea) {
+  <div class="idea">
+    <p aria-live="polite">{{ idea }}</p>
+    <button type="button" class="journal-link" (click)="showNextIdea()">Another idea</button>
+  </div>
+}
+
+@if (asked.choices; as choices) {
+  @let part = asked.fields[0].part;
+  <div [class]="choices.kind" role="group" [attr.aria-label]="asked.question">
+    @for (text of choices.texts; track text) {
+      <label class="choice">
+        <input type="checkbox" [checked]="isChosen(part, text)" (change)="toggle(part, text)" />
+        <span>{{ text }}</span>
+      </label>
+    }
+  </div>
+}
+
+@for (field of asked.fields; track field.part) {
+  <div class="journal-field">
+    @if (field.label) {
+      <span aria-hidden="true">{{ field.label }}</span>
+    }
+    <app-journal-textarea [label]="field.label ? asked.question + ' ' + field.label : asked.question" [value]="answers().texts[field.part] ?? ''" (valueChange)="write(field.part, $event)" />
+  </div>
+}

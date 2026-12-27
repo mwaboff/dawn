@@ -1,0 +1,35 @@
+@let page = written();
+<header class="journal-settles">
+  <button type="button" class="journal-icon" aria-label="Close" [disabled]="page.isSaving()" (click)="closed.emit()">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+  </button>
+  <span class="what">Campaign frame</span>
+  <span class="count">{{ answers().step + 1 }} of {{ count }}</span>
+</header>
+
+@if (problemText(); as problem) {
+  <app-save-problem [message]="problem">
+    <button type="button" class="btn btn--secondary" (click)="create()">Try again</button>
+  </app-save-problem>
+}
+@if (!page.isKeptOnDevice()) {
+  <app-save-problem message="This device can’t keep a copy. Create the frame before you close this page." />
+}
+
+<div #scroller class="scroll">
+  <h1 #heading tabindex="-1">{{ title() }}</h1>
+  @if (question(); as question) {
+    <app-journal-frame-question [step]="question" [answers]="answers()" [name]="name()" (answered)="answer($event)" (named)="page.change({ title: $event })" />
+  } @else {
+    <app-journal-frame-review [campaignId]="campaignId()" [parts]="page.form().parts" [isSaving]="page.isSaving()" (switched)="switchReaders($event)" />
+  }
+</div>
+
+<footer class="journal-settles" [style.margin-bottom.px]="isWide() ? null : keyboard() || null">
+  @if (answers().step > 0) {
+    <button type="button" class="btn btn--secondary" [attr.aria-disabled]="page.isSaving()" (keydown)="ignoreHeldEnter($event)" (click)="back($event)">Back</button>
+  }
+  <button type="button" class="btn btn--primary" [attr.aria-disabled]="page.isSaving()" (keydown)="ignoreHeldEnter($event)" (click)="goOn($event)">
+    {{ question() ? 'Next' : page.isSaving() ? 'Saving' : 'Create the frame' }}
+  </button>
+</footer>

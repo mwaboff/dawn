@@ -1,6 +1,7 @@
 import {
   CreateJournalPageRequest, GmJournalPage, JournalAudience, JournalPageKind, JournalSessionRequest, UpdateJournalPageRequest,
 } from '../../../models/journal-api.model';
+import type { FrameAnswers } from '../frame-builder/frame-answers';
 import type { ReadablePage } from '../page-view/page-view';
 
 /** A part while it is written. */
@@ -28,6 +29,8 @@ export interface PageForm {
   readonly sheetId?: number;
   readonly session?: JournalSessionRequest;
   readonly parts: readonly PartForm[];
+  /** Only while a campaign frame is made step by step: what the parts are made of. Never sent. */
+  readonly answers?: FrameAnswers;
 }
 
 export function newPart(): PartForm {
@@ -129,13 +132,16 @@ export function asNewPage(form: PageForm): PageForm {
 
 /** `form` once the server has saved `sent`, an earlier state of it, as `saved`. */
 export function afterSaving(form: PageForm, sent: PageForm, saved: GmJournalPage): PageForm {
-  const stored = new Map(sentParts(sent).map((part, i) => [part.key, { id: saved.parts[i]?.id, audience: part.audience }]));
+  const stored = new Map(sentParts(sent).map((part, i) => [part.key, { id: saved.parts[i]?.id, audience: part.audience, isNew: !part.id }]));
   return {
     ...form,
     parts: form.parts.map(part => {
       const own = stored.get(part.key);
       if (!own) return part.id || isCutFromLost(part, saved) ? hidden(part) : part;
-      return { ...part, id: own.id, likePart: undefined, audience: part.audience === own.audience ? undefined : part.audience };
+      // Left out, it would now mean "as the server has it", and no longer "like the page".
+      const isLikePageAgain = own.isNew && own.audience !== undefined && part.audience === undefined;
+      const audience: JournalAudience | undefined = isLikePageAgain ? { kind: 'ALL' } : part.audience;
+      return { ...part, id: own.id, likePart: undefined, audience: audience === own.audience ? undefined : audience };
     }),
   };
 }
