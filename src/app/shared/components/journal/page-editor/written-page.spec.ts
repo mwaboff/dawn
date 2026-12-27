@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { EMPTY, tap, throwError } from 'rxjs';
+import { EMPTY, Subject, tap, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AuthService } from '../../../../core/services/auth.service';
@@ -372,6 +372,21 @@ describe('WrittenPage', () => {
       page.save();
       expect(textsOf(stored())).toEqual(['It was the duke.']);
       expect(kept()).toEqual([]);
+    });
+
+    it('is as it was with the tap, also if the save has to wait', () => {
+      const page = edit();
+      type(page, 'It was the duke.');
+      const before = new Subject<void>();
+      tools.saves.add(before).subscribe();
+      page.save();
+      server.pages.set('silas', { ...stored(), audience: ALL });
+      look();
+      before.complete();
+
+      expect(server.updatePage.mock.lastCall![2].readers).toBe('GM');
+      expect(page.problem()).toEqual({ kind: 'readers' });
+      expect(textsOf(stored())).toEqual(['Text of silas']);
     });
 
     it('is as it was last seen while the page of a draft is not loaded', () => {

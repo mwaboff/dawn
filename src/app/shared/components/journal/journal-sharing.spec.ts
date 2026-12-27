@@ -825,11 +825,59 @@ describe('Who sees what in the Journal', () => {
       await save();
       expect(stored().parts[0].text).toBe('Barrels');
       expect(signOf('In the cellar')).toBe('Everyone');
-      expect(host.textContent).toContain('Not saved: who can see this page has changed. Your text is still here.');
+      expect(host.textContent).toContain('Not saved: who can see this page has changed. Check it, then save again.');
       expect(host.querySelector('textarea')!.value).toBe('It was the duke.');
 
       await save();
       expect(stored().parts[0].text).toBe('It was the duke.');
+    });
+
+    describe('once others can see the page', () => {
+      const pass = async (ms: number) => void await vi.advanceTimersByTimeAsync(ms);
+
+      /** On one clock with what is on screen. */
+      function clickSave(): void {
+        const click = new MouseEvent('click', { bubbles: true, cancelable: true });
+        Object.defineProperty(click, 'timeStamp', { value: performance.now() });
+        button('Sav').dispatchEvent(click);
+      }
+
+      /** "Save" was tapped on a page that was given to everyone on another device. */
+      async function saveUnaware(answerMs: number): Promise<void> {
+        vi.useFakeTimers();
+        await render();
+        await press('Edit');
+        await type('It was the duke.', 0);
+        server.pages.set('inn', { ...stored(), audience: ALL });
+        const updatePage = server.updatePage.getMockImplementation()!;
+        server.updatePage.mockImplementation((...args) => timer(answerMs).pipe(switchMap(() => updatePage(...args))));
+        clickSave();
+      }
+
+      it.each([[120, 50], [250, 50], [400, 50], [700, 50], [700, 600], [1300, 1000]])('takes no second tap %i ms after the first, with an answer after %i ms', async (apart, answerMs) => {
+        await saveUnaware(answerMs);
+        await pass(apart);
+        clickSave();
+        await pass(1500);
+        expect(host.textContent).toContain('Not saved: who can see this page has changed.');
+        expect(stored().parts[0].text).toBe('Barrels');
+
+        clickSave();
+        await pass(1500);
+        expect(stored().parts[0].text).toBe('It was the duke.');
+      });
+
+      it('does not save while Enter is held down', async () => {
+        await saveUnaware(50);
+        for (let i = 0; i < 30; i++) {
+          await pass(100);
+          // The browser clicks a button with each of these that nobody stops.
+          if (button('Sav').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', repeat: true, bubbles: true, cancelable: true }))) clickSave();
+        }
+        await pass(1500);
+
+        expect(stored().parts[0].text).toBe('Barrels');
+      });
     });
 
     it('does the same after "Everyone" had no answer', async () => {

@@ -87,6 +87,7 @@ describe('A campaign frame, step by step', () => {
   beforeEach(() => {
     localStorage.clear();
     clock = 0;
+    vi.spyOn(performance, 'now').mockImplementation(() => clock);
     user.set({ id: 3 });
     server = new FakeJournalServer();
     server.pages.set('silas', gmJournalPage('silas', { title: 'Silas' }));

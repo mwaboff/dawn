@@ -1,9 +1,10 @@
 import {
-  ChangeDetectionStrategy, ChangeDetectorRef, Component, ElementRef, Injector, afterNextRender, computed, effect, inject, input, output, signal,
-  viewChild, viewChildren,
+  ChangeDetectionStrategy, ChangeDetectorRef, Component, ElementRef, Injector, afterNextRender, afterRenderEffect, computed, effect, inject, input, output,
+  signal, viewChild, viewChildren,
 } from '@angular/core';
 
 import { GmJournalIndex, GmJournalPage, JournalAudience, JournalNpc } from '../../../models/journal-api.model';
+import { ignoreHeldEnter } from '../../../utils/double-click.utils';
 import { ConfirmDialog } from '../../confirm-dialog/confirm-dialog';
 import { SaveProblem } from '../../save-problem/save-problem';
 import { GM_ONLY } from '../audience/audience-changes';
@@ -20,6 +21,9 @@ import { PageDetails } from './page-details/page-details';
 import { PartForm, previewOf, storedAudience } from './page-form';
 import { PartEditor } from './part-editor/part-editor';
 import { WrittenPage } from './written-page';
+
+/** Long enough to notice that others can see the page than the GM thought. */
+const READING_MS = 1000;
 
 /** The whole of one page to write. It fills its box, and only the page itself scrolls. */
 @Component({
@@ -51,6 +55,9 @@ export class PageEditor {
   private readonly scroller = viewChild<ElementRef<HTMLElement>>('scroller');
   private readonly bar = viewChild(JournalTextareaBar, { read: ElementRef<HTMLElement> });
   private leftAt = 0;
+  /** When the line about other readers came on screen, as in `performance.now()`. */
+  private readersChangedAt = -Infinity;
+  readonly ignoreHeldEnter = ignoreHeldEnter;
   private readonly partEditors = viewChildren(PartEditor);
   /** What would discard the changes, while the GM is asked about it. */
   readonly asking = signal<'close' | 'loadOther' | null>(null);
@@ -83,7 +90,7 @@ export class PageEditor {
       case 'notDeleted': return `Couldn’t delete this page${problem.because ? `: ${problem.because}` : ''}.`;
       case 'noSheet': return 'The sheet can’t be linked to this page any more. Your text is still here.';
       case 'changed': return 'This page was changed on another device.';
-      case 'readers': return 'Not saved: who can see this page has changed. Your text is still here.';
+      case 'readers': return 'Not saved: who can see this page has changed. Check it, then save again.';
       case 'deleted': return 'This page was deleted on another device. Your text is still here.';
       default: return null;
     }
@@ -97,6 +104,14 @@ export class PageEditor {
       this.isPreview.set(false);
       this.title()?.nativeElement.focus();
     });
+    afterRenderEffect(() => {
+      if (this.written().problem()?.kind === 'readers') this.readersChangedAt = performance.now();
+    });
+  }
+
+  /** For every button that saves: whether the tap began before the GM can have read that others see the page now. */
+  hasToRead({ timeStamp }: MouseEvent): boolean {
+    return timeStamp < this.readersChangedAt + READING_MS;
   }
 
   /**
