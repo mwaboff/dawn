@@ -4,28 +4,29 @@ import { TestBed } from '@angular/core/testing';
 import { Observable, Subject, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { JournalPing, JournalPoint } from '../../../models/journal-api.model';
+import { JournalPoint } from '../../../models/journal-api.model';
 import { JournalService } from '../../../services/journal.service';
+import { FakeJournalLive, fakeJournalLive } from '../../../testing/fake-journal-live';
 import { JournalLive } from '../journal-live.service';
 import { MapPings } from './map-pings';
 
 describe('MapPings', () => {
   const mapId = signal('harbor');
   const sendPing = vi.fn<(campaignId: number, mapId: string, point: JournalPoint) => Observable<void>>();
-  let arriving: Subject<JournalPing>;
+  let live: FakeJournalLive;
   let pings: MapPings;
 
-  const arrive = (name: string, x = .5, pageId = 'harbor') => arriving.next({ pageId, x, y: .5, name });
+  const arrive = (name: string, x = .5, pageId = 'harbor') => live.pings.next({ pageId, x, y: .5, name });
   const shown = () => pings.all().map(({ name, isSent }) => (isSent ? name : `${name}, waiting`));
   const sentPoint = () => sendPing.mock.lastCall![2];
 
   beforeEach(() => {
     vi.useFakeTimers();
     mapId.set('harbor');
-    arriving = new Subject();
+    live = fakeJournalLive();
     sendPing.mockReset().mockReturnValue(of(undefined));
     TestBed.configureTestingModule({
-      providers: [{ provide: JournalService, useValue: { sendPing } }, { provide: JournalLive, useValue: { pings: arriving } }],
+      providers: [{ provide: JournalService, useValue: { sendPing } }, { provide: JournalLive, useValue: live }],
     });
     pings = TestBed.runInInjectionContext(() => new MapPings(signal(7), mapId));
   });
@@ -92,14 +93,14 @@ describe('MapPings', () => {
       pings.send({ x: .5, y: .5 });
       expect(shown()).toEqual(['You, waiting']);
 
-      act(answer, () => arriving.next({ pageId: 'harbor', ...sentPoint(), name: 'Maren' }));
+      act(answer, () => live.pings.next({ pageId: 'harbor', ...sentPoint(), name: 'Maren' }));
       expect(shown()).toEqual(['You']);
     });
 
     it('doesn’t come again when it comes back late', () => {
       pings.send({ x: .5, y: .5 });
       vi.advanceTimersByTime(6_000);
-      arriving.next({ pageId: 'harbor', ...sentPoint(), name: 'Maren' });
+      live.pings.next({ pageId: 'harbor', ...sentPoint(), name: 'Maren' });
 
       expect(shown()).toEqual([]);
     });
@@ -133,7 +134,7 @@ describe('MapPings', () => {
       const answer = new Subject<void>();
       sendPing.mockReturnValue(answer);
       pings.send({ x: .5, y: .5 });
-      arriving.next({ pageId: 'harbor', ...sentPoint(), name: 'Maren' });
+      live.pings.next({ pageId: 'harbor', ...sentPoint(), name: 'Maren' });
       answer.error(new HttpErrorResponse({ status: 0 }));
 
       expect(shown()).toEqual(['You']);

@@ -12,7 +12,7 @@ import { Popover } from './popover';
     <button id="opener" #opener (click)="open.set(!open())">Open</button>
     <input id="elsewhere" />
     @if (open()) {
-      <app-popover title="Third Toll" [origin]="opener" [closeOnOutsideClick]="closeOnOutsideClick()" (closed)="open.set(false)">
+      <app-popover title="Third Toll" [origin]="opener" [closeOnOutsideClick]="closeOnOutsideClick()" [coversPage]="coversPage()" [canStandBeside]="canStandBeside()" [roomAbove]="roomAbove()" (closed)="open.set(false)">
         @if (withControls()) {
           <button id="first">Tick</button>
         }
@@ -23,6 +23,9 @@ import { Popover } from './popover';
 class Host {
   readonly open = signal(false);
   readonly closeOnOutsideClick = signal(true);
+  readonly coversPage = signal(false);
+  readonly roomAbove = signal(0);
+  readonly canStandBeside = signal(false);
   readonly withControls = signal(true);
 }
 
@@ -53,6 +56,7 @@ describe('Popover', () => {
   });
 
   afterEach(() => {
+    vi.restoreAllMocks();
     fixture.destroy();
     fixture.nativeElement.remove();
   });
@@ -181,6 +185,48 @@ describe('Popover', () => {
     await clickOn(element('opener'));
 
     expect(panel()).toBeNull();
+  });
+
+  describe('with a keyboard up', () => {
+    afterEach(() => vi.unstubAllGlobals());
+
+    async function openWithKeyboard(): Promise<void> {
+      vi.stubGlobal('visualViewport', Object.assign(new EventTarget(), { scale: 1, height: innerHeight - 300, offsetTop: 0 }));
+      await open();
+    }
+
+    it('knows how high that is, and how much is to stay in sight above', async () => {
+      host.roomAbove.set(180);
+      await openWithKeyboard();
+      expect(panel()!.style.getPropertyValue('--keyboard')).toBe('300px');
+      expect(panel()!.style.getPropertyValue('--room-above')).toBe('180px');
+      expect(panel()!.dataset['dock']).toBeUndefined();
+    });
+
+    it('stands on it if it covers the page, on the side where its button isn’t', async () => {
+      host.coversPage.set(true);
+      const box = vi.spyOn(element('opener'), 'getBoundingClientRect').mockReturnValue(new DOMRect(10, 0, 40, 40));
+      await openWithKeyboard();
+      expect(panel()!.dataset['dock']).toBe('right');
+
+      await clickOn(element('opener'));
+      box.mockReturnValue(new DOMRect(innerWidth - 50, 0, 40, 40));
+      await open();
+      expect(panel()!.dataset['dock']).toBe('left');
+    });
+  });
+
+  it('can stand beside its button where it fits neither below nor above, with nothing that would move a phone’s sheet', async () => {
+    host.canStandBeside.set(true);
+    vi.spyOn(document.documentElement, 'clientWidth', 'get').mockReturnValue(1000);
+    vi.spyOn(document.documentElement, 'clientHeight', 'get').mockReturnValue(600);
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      if (this.id === 'opener') return new DOMRect(300, 280, 40, 40);
+      return this.matches('.cdk-overlay-pane') ? new DOMRect(0, 0, 360, 460) : new DOMRect(0, 0, 1000, 600);
+    });
+    await open();
+    const pane = document.querySelector<HTMLElement>('.cdk-overlay-pane')!;
+    expect([pane.parentElement!.style.left, pane.style.transform]).toEqual(['340px', '']);
   });
 
   it('is gone together with its host', async () => {

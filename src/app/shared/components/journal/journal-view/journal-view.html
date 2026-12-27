@@ -85,7 +85,7 @@
             @case ('character') {
               @if (character(); as character) {
                 <app-journal-gm-page class="text" [campaignId]="campaignId()" [page]="{ id: '', kind: 'CHARACTER', title: character.name, character, parts: [] }"
-                  [index]="gmIndex()!" [sharing]="sharing" [hasEditButton]="isWide() && canEdit()" (go)="place.go($event)" (edit)="edit()" />
+                  [index]="gmIndex()!" [sharing]="sharing" [pinWriting]="pins" [hasEditButton]="isWide() && canEdit()" (go)="place.go($event)" (edit)="edit()" />
               }
             }
             @case ('page') {
@@ -94,7 +94,7 @@
                 @let isFailed = store.failed() !== null;
                 @if (isGm()) {
                   <app-journal-gm-page class="text" [class.text--map]="isMap()" [campaignId]="campaignId()" [page]="page" [loaded]="gmPage()?.id === page.id ? gmPage() : null" [index]="gmIndex()!"
-                    [sharing]="sharing" [session]="session" [canShare]="mayWrite()" [partId]="partId" [isFailed]="isFailed" [hasEditButton]="isWide() && canEdit()" (go)="place.go($event)" (edit)="edit()" />
+                    [sharing]="sharing" [session]="session" [pinWriting]="pins" [canShare]="mayWrite()" [partId]="partId" [isFailed]="isFailed" [hasEditButton]="isWide() && canEdit()" (go)="place.go($event)" (edit)="edit()" />
                 } @else {
                   <app-journal-page-view class="text" [class.text--map]="isMap()" [canPoint]="!isAsPlayer()" [campaignId]="campaignId()" [page]="page" [pages]="index.pages" [partId]="partId" [isFailed]="isFailed" [canOpenSheets]="canOpenSheets()" (go)="place.go($event)">
                     @if (readSession(); as page) {

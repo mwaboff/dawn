@@ -1,10 +1,10 @@
-import { HttpErrorResponse } from '@angular/common/http';
 import { DestroyRef, Signal, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { filter, fromEvent, timeout, timer } from 'rxjs';
 
 import { JournalPing, JournalPoint } from '../../../models/journal-api.model';
 import { JournalService } from '../../../services/journal.service';
+import { statusOf } from '../../../utils/http-error.utils';
 import { JournalLive } from '../journal-live.service';
 
 /** More at the same time say nothing any more. */
@@ -114,7 +114,7 @@ function marked({ x, y }: JournalPoint): JournalPoint {
 }
 
 function problemOf(error: unknown): string {
-  const status = error instanceof HttpErrorResponse ? error.status : 0;
+  const status = statusOf(error);
   if (status === 400) return 'This campaign has ended, so nobody sees where you point.';
   if (status === 404) return 'Not sent. This map isn’t open to you any more.';
   if (status === 401) return 'Not sent. You are signed out.';

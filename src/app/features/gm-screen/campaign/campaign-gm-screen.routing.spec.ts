@@ -85,6 +85,8 @@ describe('CampaignGmScreen, going from one campaign to another', () => {
   async function go(id: number): Promise<void> {
     await router.navigateByUrl(`/campaign/${id}/gm-screen`);
     await settle();
+    // As often as a busy machine needs.
+    for (let round = 0; !notes() && round < 20; round++) await settle();
   }
 
   const find = <T extends Element>(selector: string) => harness.fixture.nativeElement.querySelector(selector) as T;

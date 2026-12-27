@@ -1,17 +1,18 @@
-import { Component, computed, signal } from '@angular/core';
+import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { NEVER } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AuthService } from '../../../../core/services/auth.service';
-import { GmJournalLine, JournalStatus } from '../../../models/journal-api.model';
+import { GmJournalLine } from '../../../models/journal-api.model';
 import { JournalService } from '../../../services/journal.service';
+import { FakeJournalLive, fakeJournalLive } from '../../../testing/fake-journal-live';
 import { clickAgain, clickNow, clickOnce, clickTime, clickTwice, passTime } from '../../../testing/clicks';
 import { FakeJournalServer } from '../../../testing/fake-journal-server';
 import { gmJournalPage } from '../../../testing/journal-samples';
 import { installResizeObserverStub } from '../../../testing/resize-observer.stub';
-import { JournalConnection, JournalLive } from '../journal-live.service';
+import { JournalLive } from '../journal-live.service';
 import { JOURNAL_START, JournalWay } from '../journal-place';
 import { JournalView } from '../journal-view/journal-view';
 import { GameTable } from '../table/game-table.service';
@@ -31,12 +32,11 @@ class Host {
 }
 
 describe('A session in the Journal of a GM', () => {
-  const status = signal<JournalStatus | null>(null);
+  let live: FakeJournalLive;
   let observers: ReturnType<typeof installResizeObserverStub>;
   let server: FakeJournalServer;
   let fixture: ComponentFixture<Host>;
   let host: HTMLElement;
-  let checks = 0;
 
   const all = (selector: string) => Array.from(document.querySelectorAll<HTMLElement>(selector));
   const nameOf = (element: HTMLElement) => {
@@ -90,7 +90,7 @@ describe('A session in the Journal of a GM', () => {
   /** The server says that it is there, and maybe that something has changed. */
   async function hear(change: () => void = () => undefined): Promise<void> {
     change();
-    status.set({ role: 'GM', revision: `check${++checks}`, hasNews: false });
+    live.hear();
     await settle();
   }
 
@@ -124,7 +124,7 @@ describe('A session in the Journal of a GM', () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     vi.spyOn(performance, 'now').mockImplementation(clickTime);
     localStorage.clear();
-    status.set(null);
+    live = fakeJournalLive();
     observers = installResizeObserverStub();
     server = new FakeJournalServer();
     server.players = [{ userId: 11, name: 'Ana', characterNames: ['Tam Reed'] }, { userId: 12, name: 'Ben', characterNames: ['Nim Ashe'] }];
@@ -137,10 +137,7 @@ describe('A session in the Journal of a GM', () => {
         { provide: AuthService, useValue: { user: signal({ id: 3 }) } },
         { provide: JournalService, useValue: server },
         GameTable,
-        {
-          provide: JournalLive,
-          useValue: { typedLine: signal(null), status, revision: computed(() => status()?.revision ?? null), connection: signal<JournalConnection>('live'), checkSoon: vi.fn() },
-        },
+        { provide: JournalLive, useValue: live },
       ],
     });
   });

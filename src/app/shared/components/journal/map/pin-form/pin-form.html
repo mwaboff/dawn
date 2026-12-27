@@ -1,0 +1,70 @@
+@let pin = written();
+<app-popover [title]="pin.id() ? 'Edit the pin' : 'New pin'" [origin]="origin()" [closeOnOutsideClick]="pin.id() !== null && !pin.isChanged() && !pin.isSaving()" [coversPage]="true" [canStandBeside]="true" [startAtTitle]="pin.id() !== null" [roomAbove]="roomAbove()" (closed)="close()">
+  <div #body class="fields">
+    <label class="journal-field">
+      <span>Label</span>
+      <input #label type="text" class="form-input" autocomplete="off" enterkeyhint="done" maxlength="80" [value]="pin.label()" [readOnly]="pin.isSaving()"
+        (input)="pin.label.set(label.value)" (keydown.enter)="onEnter($event)" />
+    </label>
+
+    @if (pin.link(); as link) {
+      <div class="journal-field">
+        <span>Leads to</span>
+        <div class="link">
+          <span class="link__title">{{ link.title }}</span>
+          <button #unlinker type="button" class="journal-icon" (keydown)="ignoreHeldEnter($event)" [attr.aria-label]="'Don’t lead to ' + link.title" (click)="leadNowhere($event)">✕</button>
+        </div>
+      </div>
+    } @else {
+      <label class="journal-field">
+        <span>Leads to</span>
+        <input #finder type="text" class="form-input" placeholder="Find a page" autocomplete="off" [value]="wanted()" [readOnly]="pin.isSaving()"
+          (focus)="isFinding.set(true)" (blur)="isFinding.set(false)" (input)="find(finder.value)" (keydown.enter)="$event.preventDefault(); hits().length > 0 && leadTo(hits()[0])" />
+      </label>
+      @if (wanted().trim()) {
+        <div class="hits" role="group" aria-label="Pages">
+          @for (hit of hits(); track hit.id) {
+            <!-- Not the focus: without it the keyboard goes, and the button would be somewhere else before the tap is over. -->
+            <button type="button" class="btn btn--secondary" (pointerdown)="$event.preventDefault()" (mousedown)="$event.preventDefault()" (click)="leadTo(hit)">{{ hit.title }}</button>
+          } @empty {
+            <p>No page with “{{ wanted().trim() }}”.</p>
+          }
+        </div>
+      }
+    }
+
+    <fieldset class="signs">
+      <legend>Icon</legend>
+      @for (sign of signs; track sign.id) {
+        <label [title]="sign.name">
+          <input type="radio" name="journal-pin-sign" [attr.aria-label]="sign.name" [checked]="pin.sign() === sign.id" (change)="pin.sign.set(sign.id)" />
+          <app-journal-pin-sign [sign]="sign.id" />
+        </label>
+      }
+    </fieldset>
+  </div>
+
+  <div class="foot">
+    @if (pin.problem(); as problem) {
+      <p class="problem" role="alert">{{ problem }}</p>
+    }
+    @if (pin.isAsking()) {
+      <button type="button" class="journal-link" (keydown)="ignoreHeldEnter($event)" (click)="keep()">Keep it</button>
+      <p id="journal-pin-question" class="question">Delete this pin?</p>
+      <button #confirmer type="button" class="btn btn--danger" aria-describedby="journal-pin-question" [attr.aria-disabled]="pin.isSaving() || null" (keydown)="ignoreHeldEnter($event)" (click)="delete($event)">Delete</button>
+    } @else {
+      @if (pin.id()) {
+        <button #deleter type="button" class="journal-link delete" (keydown)="ignoreHeldEnter($event)" (click)="ask()">Delete</button>
+      } @else {
+        <button type="button" class="journal-link" (click)="close()">Cancel</button>
+      }
+      @if (this.pin(); as stored) {
+        <app-journal-pin-who class="who" [writing]="writing()" [pin]="stored" [hasNotes]="false" />
+      } @else if (!pin.id()) {
+        <app-journal-new-pin-readers class="who" [writing]="writing()" [written]="pin" />
+      }
+      <button type="button" class="btn btn--primary" [attr.aria-disabled]="!writing().canSave() || null" (keydown)="ignoreHeldEnter($event)" (click)="done($event)">{{ pin.isSaving() ? 'Saving' : 'Save' }}</button>
+    }
+  </div>
+  <app-journal-sharing-message isInFront [sharing]="writing().sharing" />
+</app-popover>

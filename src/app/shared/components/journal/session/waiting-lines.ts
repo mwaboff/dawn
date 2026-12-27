@@ -3,9 +3,9 @@ import { EMPTY, Observable, catchError, concat, concatMap, concatWith, defer, ig
 
 import { GmJournalLine, JournalAudienceChange } from '../../../models/journal-api.model';
 import { JournalService } from '../../../services/journal.service';
+import { isGone, isRefusedForGood } from '../../../utils/http-error.utils';
 import { ANSWER_TIMEOUT_MS, SaveQueue } from '../../../utils/save-queue';
 import { GM_ONLY, isSameAudience } from '../audience/audience-changes';
-import { isGone, isRefusedForGood } from '../journal-errors';
 import { JournalLive } from '../journal-live.service';
 import { READERS_OF_HIDDEN_PAGE, isReadersChanged } from '../readers-changed';
 import { LineDrafts, WaitingLine } from './line-drafts.service';

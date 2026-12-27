@@ -1,5 +1,5 @@
 import { partReaders } from '../components/journal/audience/part-readers';
-import { GmJournalPage, JournalIndex, JournalPage, JournalPageSummary } from '../models/journal-api.model';
+import { GmJournalPage, JournalAudience, JournalIndex, JournalPage, JournalPageSummary } from '../models/journal-api.model';
 
 export function journalEntry(id: string, overrides: Partial<JournalPageSummary> = {}): JournalPageSummary {
   return { id, kind: 'PERSON', title: `Title of ${id}`, ...overrides };
@@ -26,6 +26,12 @@ export function readersOf({ audience, parts }: Pick<GmJournalPage, 'audience' | 
   if (audience.kind === 'GM') return 'GM';
   const readers = parts.map(part => ({ id: part.id, audience: partReaders(audience, part.audience) })).filter(part => part.audience.kind !== 'GM');
   return JSON.stringify([audience, readers]);
+}
+
+/** As the server says it: who really reads one line or pin of a page. */
+export function thingReadersOf(page: Pick<GmJournalPage, 'audience'>, thing: { audience: JournalAudience }): string {
+  const readers = partReaders(page.audience, thing.audience);
+  return readers.kind === 'GM' ? 'GM' : JSON.stringify(readers);
 }
 
 export function gmJournalPage(id: string, overrides: Partial<GmJournalPage> = {}): GmJournalPage {

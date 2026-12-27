@@ -1,17 +1,17 @@
-import { ChangeDetectionStrategy, Component, OnDestroy, OnInit, computed, input, linkedSignal, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, computed, input, linkedSignal, output } from '@angular/core';
 
-import { GmJournalIndex, GmJournalPage, JournalAudience } from '../../../../models/journal-api.model';
+import { GmJournalIndex, GmJournalPage } from '../../../../models/journal-api.model';
 import { JournalSharing } from '../../journal-sharing';
 import { SharingMessageLine } from '../../sharing-message/sharing-message';
 import { AudienceChoice, AudienceOption, AudienceOptionId } from '../audience-choice/audience-choice';
+import { audienceOptions, likePageWhenOpened } from '../audience-options';
 import { EVERYONE, GM_ONLY, compareReaders, playersIn, withToggled } from '../audience-changes';
-import { audienceWords, readersInSentence } from '../audience-words';
-import { closedLinkWarnings, hasClosedLinks } from '../closed-links';
-import { staysWith, textsOn } from '../describe-sharing';
-import { partReaders } from '../part-readers';
+import { readersInSentence } from '../audience-words';
+import { OPENS_MAP, hasClosedLinks } from '../closed-links';
+import { audienceOf, readersOf, staysWith, textsOn, warningsAbout } from '../describe-sharing';
 
 /**
- * What the window "Who sees …?" holds for a page, or a part or line of it, that the server has. Each tap counts at once. The
+ * What the window "Who sees …?" holds for a page, or a part, line or pin on it, that the server has. Each tap counts at once. The
  * choices that say it all close the window, the boxes don't. While who sees the page is not sure, its rows stay
  * where they are and wait.
  */
@@ -47,21 +47,21 @@ import { partReaders } from '../part-readers';
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class AudienceWindow implements OnInit, OnDestroy {
+export class AudienceWindow implements OnInit {
   readonly sharing = input.required<JournalSharing>();
   readonly index = input.required<GmJournalIndex>();
   readonly page = input.required<GmJournalPage>();
-  /** The id of the page, or of a part or a line of it. */
+  /** The id of the page, or of a part, a line or a pin on it. */
   readonly id = input.required<string>();
   readonly closed = output<void>();
 
   private readonly isPage = computed(() => this.id() === this.page().id);
+  private readonly pin = computed(() => this.page().pins.find(({ id }) => id === this.id()));
   private readonly isLine = computed(() => this.page().lines.some(({ id }) => id === this.id()));
   private readonly isNotKnown = computed(() => this.sharing().unsure(this.page().id) === 'notKnown');
   /** Who it is for by itself. */
-  private readonly audience = computed<JournalAudience>(() =>
-    this.isPage() ? this.page().audience : [...this.page().parts, ...this.page().lines].find(({ id }) => id === this.id())?.audience ?? GM_ONLY);
-  private readonly readers = computed(() => (this.isPage() ? this.audience() : partReaders(this.page().audience, this.audience())));
+  private readonly audience = computed(() => audienceOf(this.page(), this.id()));
+  private readonly readers = computed(() => readersOf(this.page(), this.id()));
   readonly ticked = computed(() => (this.isNotKnown() ? [] : playersIn(this.readers(), this.index().players)));
   readonly wanted = computed(() => {
     const ticks = this.sharing().ticks(this.id());
@@ -76,42 +76,31 @@ export class AudienceWindow implements OnInit, OnDestroy {
   /** Always the same ones, whoever sees the page. */
   readonly options = computed<readonly AudienceOption[]>(() => {
     const [audience, readers] = this.isNotKnown() ? [] : [this.audience(), this.readers()];
-    const everyone: AudienceOption = {
-      id: 'everyone', label: 'Everyone', note: 'Also players who join later', sign: EVERYONE, isChosen: readers?.kind === 'ALL',
-    };
-    if (this.isPage() || this.isLine()) return [everyone, { id: 'gmOnly', label: 'GM only', sign: GM_ONLY, isChosen: audience?.kind === 'GM' }];
-    const page = this.page().audience;
-    return [
-      everyone,
-      { id: 'likePage', label: 'Like the page', note: audienceWords(page, this.index().players), sign: page, isChosen: audience?.kind === 'ALL' },
-      { id: 'gmOnly', label: 'Always GM only', sign: GM_ONLY, isChosen: audience?.kind === 'GM' },
-    ];
+    return audienceOptions({ audience, readers, page: this.isPage() ? null : this.page(), isLine: this.isLine(), players: this.index().players, hasLikePage: this.hasLikePage() });
   });
+  private readonly hasLikePage = likePageWhenOpened(() => this.page().audience);
 
   /** What the page doesn't open, whom the part waits for, and what its links give away. */
   readonly notes = computed(() => {
     const page = this.page();
-    const { pages, players } = this.index();
+    const { players } = this.index();
     if (this.isNotKnown()) return [];
-    const warnings = closedLinkWarnings(textsOn(page, this.id()), pages, players, 'in it');
+    const warnings = [...(this.opensMap() ? [OPENS_MAP] : []), ...warningsAbout(page, this.id(), this.index())];
     if (this.isPage()) return [...staysWith(page, players), ...warnings];
     const waiting = compareReaders(this.readers(), this.audience(), players).gained;
-    return [...(waiting.kind === 'SOME' ? [`${readersInSentence(waiting, players)} will see it once they have the page.`] : []), ...warnings];
+    return [...(waiting.kind === 'SOME' ? [`${readersInSentence(waiting, players)} will see it once they have the ${page.kind === 'MAP' ? 'map' : 'page'}.`] : []), ...warnings];
   });
+  /** Players who don't have the map get it with the pin. */
+  private readonly opensMap = computed(() => this.pin() !== undefined && this.page().audience.kind !== 'ALL');
   /** Whether there can be notes while the window is open. Their place doesn't come or go with them. */
   readonly hasNotes = linkedSignal<boolean, boolean>({
-    source: () => this.notes().length > 0 || hasClosedLinks(textsOn(this.page(), this.id()), this.index().pages),
+    source: () => this.notes().length > 0 || this.pin()?.link !== undefined || hasClosedLinks(textsOn(this.page(), this.id()), this.index().pages),
     computation: (isPossible, before) => isPossible || before?.value === true,
   });
 
   ngOnInit(): void {
-    this.sharing().hasWindow.set(true);
     // What it says is about something else by now.
     if (!this.sharing().message()?.stays) this.sharing().message.set(null);
-  }
-
-  ngOnDestroy(): void {
-    this.sharing().hasWindow.set(false);
   }
 
   choose(option: AudienceOptionId): void {

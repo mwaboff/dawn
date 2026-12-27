@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, input, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, input, output, signal, viewChild } from '@angular/core';
 
 import { JournalPoint } from '../../../../models/journal-api.model';
 import { ignoreHeldEnter } from '../../../../utils/double-click.utils';
@@ -19,7 +19,7 @@ const ARROWS: Record<string, readonly [number, number]> = { ArrowLeft: [-1, 0], 
 @Component({
   selector: 'app-journal-map-aim',
   template: `
-    <button type="button" [attr.aria-label]="canPoint() ? 'Point at the map' : 'Move the map'" aria-describedby="journal-map-keys" (focus)="start()" (keydown)="onKey($event)" (click)="point()">
+    <button #cross type="button" [attr.aria-label]="placing() ? 'Set the pin here' : canPoint() ? 'Point at the map' : 'Move the map'" aria-describedby="journal-map-keys" (focus)="start()" (keydown)="onKey($event)" (click)="point()">
       <svg viewBox="0 0 44 44" aria-hidden="true"><path d="M22 2v14M22 28v14M2 22h14M28 22h14" /><circle cx="22" cy="22" r="2" /></svg>
     </button>
   `,
@@ -35,17 +35,27 @@ const ARROWS: Record<string, readonly [number, number]> = { ArrowLeft: [-1, 0], 
 export class MapAim {
   readonly area = input.required<ZoomArea>();
   readonly canPoint = input.required<boolean>();
+  /** A spot is wanted for a pin: a new one, or the one that is moved. */
+  readonly placing = input<{ readonly pin: JournalPoint | null } | null>(null);
   readonly pointed = output<JournalPoint>();
 
   readonly at = signal<JournalPoint>({ x: .5, y: .5 });
 
-  /** Where the user looks, not where the cross was left. */
+  private readonly cross = viewChild.required<ElementRef<HTMLElement>>('cross');
+
+  focus(): void {
+    this.cross().nativeElement.focus();
+  }
+
+  /** Where the pin is that is moved, or where the user looks. Not where the cross was left. */
   protected start(): void {
-    this.at.set(inside(this.area().middle()));
+    const pin = this.placing()?.pin;
+    if (pin) this.area().bringIntoSight(pin, MARGIN_PX);
+    this.at.set(inside(pin ?? this.area().middle()));
   }
 
   protected point(): void {
-    if (this.canPoint()) this.pointed.emit(this.at());
+    if (this.canPoint() || this.placing()) this.pointed.emit(this.at());
   }
 
   protected onKey(event: KeyboardEvent): void {

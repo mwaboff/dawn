@@ -1,4 +1,4 @@
-import { Component, computed, signal } from '@angular/core';
+import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthService } from '../../../../core/services/auth.service';
 import { GmJournalPage } from '../../../models/journal-api.model';
 import { JournalService } from '../../../services/journal.service';
+import { fakeJournalLive } from '../../../testing/fake-journal-live';
 import { FakeJournalServer } from '../../../testing/fake-journal-server';
 import { gmJournalPage } from '../../../testing/journal-samples';
 import { JournalTextarea } from '../markdown/journal-textarea/journal-textarea';
@@ -99,7 +100,7 @@ describe('A campaign frame, step by step', () => {
         { provide: AuthService, useValue: { user } },
         { provide: JournalService, useValue: server },
         GameTable,
-        { provide: JournalLive, useValue: { typedLine: signal(null), status: signal(null), revision: computed(() => null), connection: signal('live') } },
+        { provide: JournalLive, useValue: fakeJournalLive() },
       ],
     });
   });

@@ -62,4 +62,13 @@ describe('zoom', () => {
     expect(moved(closer, { x: 9999, y: 9999 }, map, area)).toMatchObject({ x: 0, y: 0 });
     expect(moved(closer, { x: -9999, y: 0 }, map, area).x).toBeCloseTo(400 - map.width * closer.scale);
   });
+
+  it('can be moved up by as much as something else covers, and stays where it is until then', () => {
+    const half = { ...area, covered: 400 };
+    const filled = filledWith(map, area);
+    expect(filledWith(map, half)).toEqual(filled);
+    expect(moved(filled, { x: 0, y: -9999 }, map, half).y).toBe(-400);
+    expect(moved(whole, { x: 0, y: -9999 }, map, half).y).toBeCloseTo(whole.y - 400);
+    expect(moved(filled, { x: 0, y: 9999 }, map, half).y).toBe(0);
+  });
 });

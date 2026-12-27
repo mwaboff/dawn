@@ -5,24 +5,8 @@ img { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; 
 /* What it shows is read out, and not drawn while it loads. */
 .large { color: transparent; }
 
-/* Its button is larger than its sign, for a finger. */
-.pin { position: absolute; z-index: 1; display: grid; place-items: center; width: 44px; height: 44px; margin: -22px; cursor: pointer; }
-.pin:focus-visible { z-index: 3; }
-.sign { width: 32px; height: 32px; padding: 6px; border: 2px solid; border-radius: 50%; background: var(--color-bg-dark); color: var(--color-accent-bright); box-shadow: 0 2px 6px var(--shade); }
-.pin:is(:hover, :focus-visible) .sign { background: var(--color-wood); }
-.pin--hidden .sign { border-style: dashed; color: var(--color-parchment-a85); }
-/* There is no room for its sign until the map is closer. */
-.has-dot { z-index: 2; }
-.dot { width: 14px; height: 14px; border: 3px solid; border-radius: 50%; background: currentColor; color: var(--color-accent-bright); box-shadow: 0 0 0 2px var(--color-bg-dark); }
-.pin--hidden .dot { background: var(--color-bg-dark); color: var(--color-parchment-a85); }
-
-.label { position: absolute; width: max-content; max-width: 10.5rem; padding: 2px 8px; border-radius: 3px; background: var(--chip); font-size: .9375rem; font-weight: 500; line-height: 1.35; text-align: center; text-wrap: balance; overflow-wrap: anywhere; color: var(--color-parchment); }
-.pin--hidden .label { outline: 1px dashed var(--color-parchment-a70); outline-offset: -1px; }
-.label:not([data-side]) { visibility: hidden; }
-.label[data-side='below'] { top: 42px; left: 50%; translate: -50%; }
-.label[data-side='above'] { bottom: 42px; left: 50%; translate: -50%; }
-.label[data-side='right'] { left: 42px; top: 50%; translate: 0 -50%; }
-.label[data-side='left'] { right: 42px; top: 50%; translate: 0 -50%; }
+/* In a pin's window, beside "Point here". */
+.pin-action { --control-min-h: 48px; flex: 1 0 auto; padding-inline: 10px; font-size: 1rem; }
 
 .lister { position: absolute; z-index: 1; top: 12px; left: 12px; min-width: 44px; min-height: 44px; padding: 0 16px; border-radius: 6px; background: var(--color-bg-darker); color: var(--color-accent-bright); cursor: pointer; }
 .lister:not(:focus-visible, [aria-expanded='true']) { opacity: 0; pointer-events: none; }
@@ -43,10 +27,16 @@ img { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; 
 .zoom .round { display: none; }
 svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 
-.keys, .message { position: absolute; left: 12px; bottom: 12px; max-width: calc(100% - 80px); padding: 10px 14px; border: 1px solid var(--color-accent-a30); border-radius: 6px; background: var(--color-bg-dark); font-size: 1rem; line-height: 1.4; }
-app-journal-zoom-area:not(:has(app-journal-map-aim:focus-within)) ~ .keys { display: none; }
-/* Always there, or a screen reader would miss what it says. */
-.message.is-empty { opacity: 0; pointer-events: none; }
+.lines { position: absolute; z-index: 1; left: 12px; bottom: 12px; display: flex; flex-direction: column; align-items: start; gap: 8px; max-width: calc(100% - 80px); pointer-events: none; }
+.lines.is-over-button { bottom: 68px; }
+.lines > * { max-width: 100%; }
+/* Always there, or a screen reader would miss what they say. */
+.lines > :empty { position: absolute; }
+.keys, .message { padding: 10px 14px; border: 1px solid var(--color-accent-a30); border-radius: 6px; background: var(--color-bg-dark); font-size: 1rem; line-height: 1.4; }
+app-journal-zoom-area:not(:has(app-journal-map-aim:focus-within)) ~ .lines .keys { display: none; }
+app-journal-pin-notice { pointer-events: auto; }
+app-journal-pin-button { position: absolute; left: 12px; bottom: 12px; }
+.message.is-empty { position: absolute; opacity: 0; }
 .missing { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; pointer-events: none; }
 .missing button { pointer-events: auto; text-decoration: underline; }
 
@@ -54,4 +44,7 @@ app-journal-zoom-area:not(:has(app-journal-map-aim:focus-within)) ~ .keys { disp
 @container journal (max-width: 639px) {
   .zoom .round { display: grid; }
   .zoom .step { display: none; }
+  /* It stands below the map, beside who sees that. */
+  app-journal-pin-button { display: none; }
+  .lines.is-over-button { bottom: 12px; }
 }

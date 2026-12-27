@@ -3,9 +3,8 @@ import { ChangeDetectionStrategy, Component, afterNextRender, computed, inject, 
 import { GmJournalIndex, GmJournalPage } from '../../../../models/journal-api.model';
 import { ignoreHeldEnter, isSecondClick } from '../../../../utils/double-click.utils';
 import { EVERYONE } from '../../audience/audience-changes';
-import { closedLinkWarnings } from '../../audience/closed-links';
 import { DeliberateTaps, SETTLE_MS } from '../../audience/deliberate-taps';
-import { staysWith, textsOn } from '../../audience/describe-sharing';
+import { staysWith, warningsAbout } from '../../audience/describe-sharing';
 import { readFirst } from '../../audience/read-first';
 
 /** Before a page that not everyone has goes on the table: what everyone gets with it, and what not. */
@@ -41,9 +40,9 @@ export class ShowWindow {
 
   protected readonly ignoreHeldEnter = ignoreHeldEnter;
   protected readonly notes = computed(() => {
-    const { pages, players } = this.index();
+    const index = this.index();
     const shared: GmJournalPage = { ...this.page(), audience: EVERYONE };
-    return [...staysWith(shared, players), ...closedLinkWarnings(textsOn(shared, shared.id), pages, players, 'in it')];
+    return [...staysWith(shared, index.players), ...warningsAbout(shared, shared.id, index)];
   });
 
   /** The button moves when a line above it comes or goes. */

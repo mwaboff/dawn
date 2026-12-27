@@ -4,9 +4,10 @@ import { GmJournalPageSummary, JournalAudience, JournalPlayer } from '../../../.
 import { ignoreHeldEnter } from '../../../../utils/double-click.utils';
 import { Popover } from '../../../popover/popover';
 import { AudienceChoice, AudienceOption, AudienceOptionId } from '../../audience/audience-choice/audience-choice';
+import { audienceOptions, likePageWhenOpened } from '../../audience/audience-options';
 import { AudienceLabel } from '../../audience/audience-label/audience-label';
 import { EVERYONE, GM_ONLY, compareReaders, isFor, playersIn, withToggled } from '../../audience/audience-changes';
-import { audienceWords, readersInSentence } from '../../audience/audience-words';
+import { readersInSentence } from '../../audience/audience-words';
 import { closedLinkWarnings } from '../../audience/closed-links';
 import { PartSign, readersOnceSaved } from '../../audience/part-readers';
 import { JournalTextarea } from '../../markdown/journal-textarea/journal-textarea';
@@ -65,12 +66,12 @@ export class PartEditor {
   });
   readonly ticked = computed(() => playersIn(this.readers(), this.players()));
   readonly options = computed<readonly AudienceOption[]>(() => {
-    const [page, planned] = [this.pageAudience() ?? GM_ONLY, this.planned()];
-    return [
-      { id: 'likePage', label: 'Like the page', note: audienceWords(page, this.players()), sign: page, isChosen: planned?.kind === 'ALL' },
-      { id: 'gmOnly', label: 'Always GM only', sign: GM_ONLY, isChosen: planned?.kind === 'GM' },
-    ];
+    const [audience, hasLikePage] = [this.planned() ?? undefined, this.hasLikePage()];
+    const options = audienceOptions({ audience, readers: audience && this.readers(), page: { kind: 'PLACE', audience: this.pageAudience() ?? GM_ONLY }, players: this.players(), hasLikePage });
+    // It gives nobody the page, so it can't promise everyone.
+    return hasLikePage ? options.filter(({ id }) => id !== 'everyone') : options;
   });
+  private readonly hasLikePage = likePageWhenOpened(this.pageAudience, this.isAsking);
   /** What was chosen here and is not true yet, and whether somebody gets to see more with it. */
   readonly onceSaved = computed(() => {
     const [audience, sign, readers, players] = [this.part().audience, this.sign(), this.readers(), this.players()];

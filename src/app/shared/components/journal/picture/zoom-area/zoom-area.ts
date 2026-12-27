@@ -2,7 +2,7 @@ import {
   ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterNextRender, booleanAttribute, computed, inject, input, linkedSignal, output, signal,
 } from '@angular/core';
 
-import { Point, Size, Zoom, filledWith, isSameSize, isSameZoom, moved, resized, wholePicture, zoomedAt } from './zoom';
+import { Area, Point, Size, Zoom, filledWith, isSameArea, isSameSize, isSameZoom, moved, resized, wholePicture, zoomedAt } from './zoom';
 
 /** One step of a button or key. */
 const STEP = 1.6;
@@ -49,6 +49,7 @@ export interface Tap extends Point {
     '(pointermove)': 'onMove($event)',
     '(pointerup)': 'onUp($event)',
     '(pointercancel)': 'letGo($event.pointerId)',
+    '(click)': 'onClick()',
     '(wheel)': 'onWheel($event)',
     '(keydown)': 'onKey($event)',
     '(dragstart)': '$event.preventDefault()',
@@ -63,12 +64,17 @@ export class ZoomArea {
   readonly tapped = output<Tap>();
   /** Begins so close that the picture fills the box, instead of with all of it. */
   readonly fills = input(false, { transform: booleanAttribute });
+  /** Each tap counts at once, so two quick ones bring nothing closer. */
+  readonly tapsAtOnce = input(false);
+  /** So much of the foot of the box lies behind something else, in px. */
+  readonly covered = input(0);
+  private readonly box = signal<Size>({ width: 1, height: 1 }, { equal: isSameSize });
   /** The box itself. */
-  readonly area = signal<Size>({ width: 1, height: 1 }, { equal: isSameSize });
+  readonly area = computed<Area>(() => ({ ...this.box(), covered: this.covered() }), { equal: isSameArea });
   private readonly start = computed(() => (this.fills() ? filledWith : wholePicture)(this.size(), this.area()));
 
   /** Follows the box until the user has looked elsewhere. Then what they look at stays in the middle. */
-  readonly zoom = linkedSignal<{ size: Size; area: Size; start: Zoom }, Zoom>({
+  readonly zoom = linkedSignal<{ size: Size; area: Area; start: Zoom }, Zoom>({
     source: () => ({ size: this.size(), area: this.area(), start: this.start() }),
     computation: ({ size, area, start }, previous) => {
       const isUntouched = !previous || !isSameSize(previous.source.size, size) || isSameZoom(previous.value, previous.source.start);
@@ -97,11 +103,13 @@ export class ZoomArea {
   /** Waits, because it may be the first of two. */
   private lastTap: { readonly at: Point; readonly liftedAt: number; readonly tap: Tap } | null = null;
   private lastDoubleAt = -Infinity;
+  /** It counts with its click, because only then a phone lets a tap raise the keyboard. */
+  private tapToClick: Tap | null = null;
 
   constructor() {
     const destroyRef = inject(DestroyRef);
     destroyRef.onDestroy(() => this.forgetTap());
-    const measure = () => this.area.set({ width: this.host.clientWidth || 1, height: this.host.clientHeight || 1 });
+    const measure = () => this.box.set({ width: this.host.clientWidth || 1, height: this.host.clientHeight || 1 });
     afterNextRender(() => {
       measure();
       if (typeof ResizeObserver === 'undefined') return;
@@ -130,14 +138,14 @@ export class ZoomArea {
     else this.showWhole();
   }
 
-  /** Moves a spot of the picture, from 0 to 1 each way, to at least `margin` px from the edges. Without it, to the middle. */
+  /** Moves a spot of the picture, from 0 to 1 each way, to at least `margin` px from the edges and from what covers the foot. Without it, to the middle. */
   bringIntoSight(spot: Point, margin = Infinity): void {
     const [zoom, sheet, area] = [this.zoom(), this.sheet(), this.area()];
     const by = (at: number, room: number) => {
       const least = Math.min(margin, room / 2);
       return Math.min(Math.max(at, least), room - least) - at;
     };
-    this.moveBy({ x: by(zoom.x + spot.x * sheet.width, area.width), y: by(zoom.y + spot.y * sheet.height, area.height) });
+    this.moveBy({ x: by(zoom.x + spot.x * sheet.width, area.width), y: by(zoom.y + spot.y * sheet.height, area.height - this.covered()) });
   }
 
   /** Where on the picture the pointer is, from 0 to 1 each way. */
@@ -156,6 +164,7 @@ export class ZoomArea {
     this.fingers.set(event.pointerId, at);
     this.wentDown = this.fingers.size === 1 ? at : null;
     this.wentDownAt = event.timeStamp;
+    this.tapToClick = null;
     if (!this.wentDown) this.forgetTap();
     else if (this.lastTap && event.timeStamp - this.lastTap.liftedAt >= DOUBLE_TAP_MS) this.sayTapped();
     // Now it depends on what this finger does.
@@ -201,6 +210,11 @@ export class ZoomArea {
       return;
     }
     const at = this.pointOf(event);
+    if (this.tapsAtOnce()) {
+      this.forgetTap();
+      this.tapToClick = this.tapAt(at);
+      return;
+    }
     if (this.lastTap && distance(at, this.lastTap.at) < TAP_PX * 3) {
       this.forgetTap();
       this.lastDoubleAt = event.timeStamp;
@@ -211,7 +225,7 @@ export class ZoomArea {
       this.lastDoubleAt = event.timeStamp;
     } else {
       this.sayTapped();
-      this.lastTap = { at, liftedAt: event.timeStamp, tap: { ...this.placeOf(at), time: this.wentDownAt } };
+      this.lastTap = { at, liftedAt: event.timeStamp, tap: this.tapAt(at) };
       this.timer = setTimeout(() => this.sayTapped(), DOUBLE_TAP_MS);
     }
   }
@@ -221,6 +235,20 @@ export class ZoomArea {
     if (!this.lastTap) return;
     const { tap } = this.lastTap;
     this.forgetTap();
+    this.sayIfInside(tap);
+  }
+
+  protected onClick(): void {
+    const tap = this.tapToClick;
+    this.tapToClick = null;
+    if (tap) this.sayIfInside(tap);
+  }
+
+  private tapAt(at: Point): Tap {
+    return { ...this.placeOf(at), time: this.wentDownAt };
+  }
+
+  private sayIfInside(tap: Tap): void {
     if (tap.x >= 0 && tap.x <= 1 && tap.y >= 0 && tap.y <= 1) this.tapped.emit(tap);
   }
 

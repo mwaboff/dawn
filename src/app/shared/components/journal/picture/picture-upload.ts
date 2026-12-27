@@ -1,10 +1,10 @@
-import { HttpErrorResponse } from '@angular/common/http';
 import { DestroyRef, Signal, inject, signal } from '@angular/core';
 import { EMPTY, Observable, Subject, catchError, defer, from, switchMap, tap, timeout } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import { JournalPicture } from '../../../models/journal-api.model';
 import { JournalService } from '../../../services/journal.service';
+import { errorNameOf, statusOf } from '../../../utils/http-error.utils';
 import { onPageReturn } from '../../../utils/page-return.utils';
 import { RedrawnPicture, UnreadablePicture, UnreadableReason, redrawPicture } from './redraw-picture';
 
@@ -124,7 +124,5 @@ export class PictureUpload {
 }
 
 function problemOf(error: unknown): UploadProblem {
-  if (!(error instanceof HttpErrorResponse)) return LOST;
-  const word = (error.error as { error?: string } | null)?.error ?? '';
-  return REFUSED[word] ?? REFUSED[error.status] ?? LOST;
+  return REFUSED[errorNameOf(error) ?? ''] ?? REFUSED[statusOf(error)] ?? LOST;
 }

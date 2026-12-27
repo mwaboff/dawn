@@ -10,7 +10,7 @@
     @if (about(); as about) {
       <p class="about">{{ about }}</p>
     }
-    <h1>{{ shown.title }}</h1>
+    <h1>{{ heading() ?? shown.title }}</h1>
     @if (shown.summary) {
       <p class="summary">{{ shown.summary }}</p>
     }
@@ -25,7 +25,7 @@
 @if (shown.picture && isMap() && (shown.parts || isFailed())) {
   <!-- Not before all of the page is here, or the map would move when what stands below it arrives. -->
   @for (mapId of [shown.id]; track mapId) {
-    <app-journal-map-view [campaignId]="campaignId()" [mapId]="mapId" [title]="shown.title" [picture]="shown.picture" [pins]="shown.pins ?? []" [audience]="shown.audience" [canPoint]="canPoint()"
+    <app-journal-map-view [campaignId]="campaignId()" [mapId]="mapId" [title]="shown.title" [picture]="shown.picture" [pins]="shown.pins ?? []" [audience]="shown.audience" [canPoint]="canPoint()" [writing]="pinWriting()"
       (openPage)="go.emit({ kind: 'page', pageId: $event })" />
   }
 }

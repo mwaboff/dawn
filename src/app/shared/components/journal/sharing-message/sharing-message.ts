@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, ElementRef, booleanAttribute, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, OnDestroy, OnInit, booleanAttribute, computed, effect, inject, input, signal, untracked } from '@angular/core';
 
 import { DeliberateTaps } from '../audience/deliberate-taps';
 import { JournalSharing } from '../journal-sharing';
@@ -27,27 +27,30 @@ const MS_PER_LETTER = 60;
   // Always there, so that what appears in it is read out.
   host: {
     role: 'status',
-    '[class.in-front]': 'isInFront()', '[class.in-field]': 'isInField()',
+    '[class.in-front]': 'isInFront()', '[class.on-map]': 'isOnMap()', '[class.in-field]': 'isInField()',
     '(mouseenter)': 'isHeld.set(true)', '(mouseleave)': 'isHeld.set(false)', '(focusin)': 'isHeld.set(true)', '(focusout)': 'isHeld.set(false)',
   },
 })
-export class SharingMessageLine {
+export class SharingMessageLine implements OnInit, OnDestroy {
   private readonly taps = inject(DeliberateTaps);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
 
   readonly sharing = input.required<JournalSharing>();
   /** Inside a small window, it lies over the screen. */
   readonly isInFront = input(false, { transform: booleanAttribute });
+  /** Among the other lines on the lower edge of a map, whose buttons stand below that. */
+  readonly isOnMap = input(false, { transform: booleanAttribute });
   /** In the flow, above a field that it must not cover. */
   readonly isInField = input(false, { transform: booleanAttribute });
   /** Then the signs in the editor say what is not known, and the line would lie over its buttons. */
   readonly isWriting = input(false);
 
   readonly isHeld = signal(false);
-  /** An open window shows it, not the view behind that. */
+  private readonly isInView = computed(() => !this.isInFront() && !this.isOnMap());
+  /** The window in front shows it, not what lies behind that. */
   readonly shown = computed(() => {
     const message = this.sharing().message();
-    if (!this.isInFront() && this.sharing().hasWindow()) return null;
+    if ((this.sharing().windows().at(-1) ?? null) !== (this.isInView() ? null : this)) return null;
     return this.isWriting() && message?.stays === 'notKnown' ? null : message;
   });
   /** The window has a place of its own for the warnings. */
@@ -68,6 +71,14 @@ export class SharingMessageLine {
       const timer = setTimeout(() => untracked(() => this.sharing().message.set(null)), Math.max(SHOWN_MS, this.text()!.length * MS_PER_LETTER));
       onCleanup(() => clearTimeout(timer));
     });
+  }
+
+  ngOnInit(): void {
+    if (!this.isInView()) this.sharing().windows.update(windows => [...windows, this]);
+  }
+
+  ngOnDestroy(): void {
+    if (!this.isInView()) this.sharing().windows.update(windows => windows.filter(other => other !== this));
   }
 
   /** "Undo" must not come up over the players in the window, where the next tap goes. */

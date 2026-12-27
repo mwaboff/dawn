@@ -2,12 +2,12 @@ import { DestroyRef, Injectable, effect, inject, signal, untracked } from '@angu
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Observable, Subscription, timeout } from 'rxjs';
 
-import { GmJournalLine, GmJournalPage, JournalAudienceChange } from '../../models/journal-api.model';
+import { GmJournalLine, GmJournalPage, GmJournalPin, JournalAudienceChange } from '../../models/journal-api.model';
 import { JournalService } from '../../services/journal.service';
+import { isGone } from '../../utils/http-error.utils';
 import { ANSWER_TIMEOUT_MS } from '../../utils/save-queue';
 import { audienceIn, withChange } from './audience/describe-sharing';
 import { AnyJournalIndex, AnyJournalPage, AnyJournalSearchHit, findPage, newsOf } from './journal-contents';
-import { isGone } from './journal-errors';
 import { JournalLive } from './journal-live.service';
 
 /** Whose Journal it is. A GM uses `as` to see exactly what that player is sent. */
@@ -130,10 +130,17 @@ export class JournalStore {
     this.reload();
   }
 
+  /** The server's answer about one pin of a map, or null for one that is deleted. Shown at once, like a saved page. */
+  showPin(mapId: string, pinId: string, pin: GmJournalPin | null): void {
+    this.loadingPage?.unsubscribe();
+    this.openPage.update(page => (page?.id === mapId && 'version' in page ? { ...page, pins: withThing(page.pins, pinId, pin) } : page));
+    this.reload();
+  }
+
   /** The server's answer about one line of a session, or null for one that is deleted. Shown at once, like a saved page. */
   showLine(pageId: string, lineId: string, line: GmJournalLine | null): void {
     this.loadingPage?.unsubscribe();
-    this.openPage.update(page => (page?.id === pageId && 'version' in page ? { ...page, lines: withLine(page.lines, lineId, line) } : page));
+    this.openPage.update(page => (page?.id === pageId && 'version' in page ? { ...page, lines: withThing(page.lines, lineId, line) } : page));
     this.reload();
   }
 
@@ -258,9 +265,8 @@ export class JournalStore {
   }
 }
 
-/** A new line is the last one. */
-function withLine(lines: readonly GmJournalLine[], lineId: string, line: GmJournalLine | null): GmJournalLine[] {
-  const isKnown = lines.some(({ id }) => id === lineId);
-  if (line && !isKnown) return [...lines, line];
-  return lines.flatMap(other => (other.id === lineId ? line ?? [] : other));
+/** A line or a pin takes the place of the one with that ID, or of none: then it is the last one. */
+function withThing<T extends GmJournalLine | GmJournalPin>(things: readonly T[], id: string, thing: T | null): T[] {
+  if (thing && !things.some(other => other.id === id)) return [...things, thing];
+  return things.flatMap(other => (other.id === id ? thing ?? [] : other));
 }

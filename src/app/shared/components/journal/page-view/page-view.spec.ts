@@ -2,10 +2,11 @@ import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
-import { NEVER, of } from 'rxjs';
+import { of } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
 
 import { JournalService } from '../../../services/journal.service';
+import { fakeJournalLive } from '../../../testing/fake-journal-live';
 import { journalPage } from '../../../testing/journal-samples';
 import { JournalLive } from '../journal-live.service';
 import { MapView } from '../map/map-view/map-view';
@@ -37,7 +38,7 @@ describe('PageView', () => {
 
   it('gives a map its pins, their pages and who has it', async () => {
     const journal = { pictureUrl: (_: number, id: string) => id, sendPing: () => of(undefined) };
-    TestBed.configureTestingModule({ providers: [provideRouter([]), { provide: JournalService, useValue: journal }, { provide: JournalLive, useValue: { pings: NEVER } }] });
+    TestBed.configureTestingModule({ providers: [provideRouter([]), { provide: JournalService, useValue: journal }, { provide: JournalLive, useValue: fakeJournalLive() }] });
     const fixture = TestBed.createComponent(Host);
     const link = { id: 'inn', kind: 'PLACE' as const, title: 'The Long Table' };
     fixture.componentInstance.page.set({
@@ -60,7 +61,7 @@ describe('PageView', () => {
 
   it('begins anew with another map, but not when the same one has changed', async () => {
     const pictureUrl = (_: number, id: string) => id;
-    TestBed.configureTestingModule({ providers: [provideRouter([]), { provide: JournalService, useValue: { pictureUrl } }, { provide: JournalLive, useValue: { pings: NEVER } }] });
+    TestBed.configureTestingModule({ providers: [provideRouter([]), { provide: JournalService, useValue: { pictureUrl } }, { provide: JournalLive, useValue: fakeJournalLive() }] });
     const fixture = TestBed.createComponent(Host);
     const map = async (id: string, title: string) => {
       fixture.componentInstance.page.set(journalPage(id, { title, kind: 'MAP', picture: { id: 'picture', title: '', width: 400, height: 300 }, pins: [], parts: [] }));

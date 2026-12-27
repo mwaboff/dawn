@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { GmJournalPage, JournalAudience } from '../../../models/journal-api.model';
 import { gmJournalPage, journalEntry } from '../../../testing/journal-samples';
-import { describeSharing, withAudiences, withChange } from './describe-sharing';
+import { describeSharing, statesOn, staysWith, withAudiences, withChange } from './describe-sharing';
 
 const GM: JournalAudience = { kind: 'GM' };
 const ALL: JournalAudience = { kind: 'ALL' };
@@ -74,5 +74,49 @@ describe('withAudiences', () => {
 
     expect(now.parts.map(({ audience }) => audience)).toEqual([ALL, ALL]);
     expect(now.audience).toEqual(GM);
+  });
+});
+
+describe('a map with pins', () => {
+  const map = (audience: JournalAudience, bell: JournalAudience, inn: JournalAudience = GM) => gmJournalPage('harbor', {
+    kind: 'MAP', title: 'The harbor', audience, parts: [],
+    pins: [
+      { id: 'bell', x: .1, y: .1, sign: 'BELL', label: 'The bell', audience: bell, link: { id: 'hidden', kind: 'PLACE', title: 'Under the bell' }, readers: 'known' },
+      { id: 'inn', x: .2, y: .2, sign: 'INN', audience: inn, readers: 'known' },
+    ],
+  });
+  const say = (before: GmJournalPage, now: GmJournalPage, id: string) => describeSharing(before, now, [id], { players, pages });
+
+  it('names the pin, the map that comes with it, and what doesn’t open', () => {
+    expect(say(map(ALL, GM), map(ALL, ALL), 'bell')).toMatchObject({ text: 'Everyone can see “The bell” now.', warnings: ['Players can’t open “Under the bell” from the map.'] });
+    expect(say(map(GM, GM), map(some(7), GM, some(7)), 'inn')).toMatchObject({ text: 'Tam Reed can see this pin now, and its map.', warnings: [] });
+  });
+
+  it('says that the map stays with whoever loses its last pin', () => {
+    expect(say(map(some(7), some(7)), map(some(7), GM), 'bell')?.text).toContain('Tam Reed still has the map.');
+  });
+
+  it('has the lines of an evening among its things', () => {
+    const line = { id: 'line', text: '', audience: some(8), at: '', step: 0 };
+    expect(statesOn({ ...map(ALL, GM), pins: [], lines: [line] })).toEqual([{ type: 'PAGE', id: 'harbor', audience: ALL }, { type: 'PART', id: 'line', audience: some(8) }]);
+  });
+
+  it('says of each thing on it what it is', () => {
+    expect(statesOn(map(ALL, GM, some(7)))).toEqual([
+      { type: 'PAGE', id: 'harbor', audience: ALL }, { type: 'PIN', id: 'bell', audience: GM }, { type: 'PIN', id: 'inn', audience: some(7) },
+    ]);
+  });
+
+  it('says how many of its pins don’t open with it', () => {
+    expect(staysWith(map(GM, GM, some(7)), players)).toEqual(['Stays GM only: 1 pin.', 'Stays with Tam Reed: 1 pin.']);
+    expect(staysWith(map(ALL, GM, GM), players)).toEqual(['Stays GM only: 2 pins.']);
+    expect(staysWith(map(ALL, ALL, ALL), players)).toEqual([]);
+  });
+
+  it('forgets the readers of a pin that has others now, and keeps those of the rest', () => {
+    const readers = (states: Parameters<typeof withAudiences>[1]) => withAudiences(map(ALL, ALL), states).pins.map(pin => pin.readers);
+    expect(readers([{ type: 'PIN', id: 'bell', audience: GM }])).toEqual([undefined, 'known']);
+    expect(readers([{ type: 'PAGE', id: 'harbor', audience: some(7) }])).toEqual([undefined, undefined]);
+    expect(readers([])).toEqual(['known', 'known']);
   });
 });

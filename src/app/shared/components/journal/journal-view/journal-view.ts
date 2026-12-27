@@ -22,6 +22,7 @@ import { JournalSearchState } from '../journal-search/journal-search-state';
 import { JournalSharing } from '../journal-sharing';
 import { JournalSource, JournalStore } from '../journal-store.service';
 import { JournalWriting } from '../journal-writing';
+import { PinWriting } from '../map/pin-writing';
 import { MoreMenu } from '../more-menu/more-menu';
 import { NewPage, PageStart, WRITABLE_KINDS } from '../new-page/new-page';
 import { PageEditor } from '../page-editor/page-editor';
@@ -205,6 +206,7 @@ export class JournalView {
     return page && 'version' in page ? page : null;
   });
 
+  readonly pins = new PinWriting(this.campaignId, this.gmPage, this.gmIndex, this.mayWrite, this.place, this.sharing);
   /** The session that a player reads. */
   readonly readSession = computed(() => {
     const page = this.store.page();

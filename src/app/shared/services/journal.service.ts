@@ -33,8 +33,8 @@ import {
 } from '../models/journal-api.model';
 
 /**
- * Losing one of these loses nothing that somebody typed, so it is never counted as not saved. A page or a
- * line stays on the device until the server has it.
+ * These are never counted as not saved by themselves. Losing one loses nothing that somebody typed, or whoever sent it
+ * keeps that: a page or a line stays on the device until the server has it, and the open view names a pin that isn't saved.
  */
 const NOTHING_TO_LOSE = new HttpContext().set(IS_KEPT_ON_DEVICE, true);
 
@@ -199,12 +199,18 @@ export class JournalService {
   }
 
   addPin(campaignId: number, mapId: string, pin: JournalPinRequest): Observable<GmJournalPin> {
-    return this.post(this.url(campaignId, 'gm', 'pages', mapId, 'pins'), pin);
+    return this.http.post<GmJournalPin>(this.url(campaignId, 'gm', 'pages', mapId, 'pins'), pin, {
+      context: NOTHING_TO_LOSE,
+      withCredentials: true,
+    });
   }
 
   /** Replaces the whole pin: what is left out is cleared. */
   updatePin(campaignId: number, pinId: string, pin: JournalPinRequest): Observable<GmJournalPin> {
-    return this.put(this.url(campaignId, 'gm', 'pins', pinId), pin);
+    return this.http.put<GmJournalPin>(this.url(campaignId, 'gm', 'pins', pinId), pin, {
+      context: NOTHING_TO_LOSE,
+      withCredentials: true,
+    });
   }
 
   deletePin(campaignId: number, pinId: string): Observable<void> {

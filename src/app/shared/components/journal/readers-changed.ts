@@ -1,4 +1,4 @@
-import { HttpErrorResponse } from '@angular/common/http';
+import { errorNameOf, statusOf } from '../../utils/http-error.utils';
 
 /** The `readers` of a page, or of a line, that only GMs read. Known without asking, for a new one. */
 export const READERS_OF_HIDDEN_PAGE = 'GM';
@@ -8,5 +8,5 @@ export const READING_MS = 1000;
 
 /** The page has other readers than the screen showed. The server has saved nothing. */
 export function isReadersChanged(error: unknown): boolean {
-  return error instanceof HttpErrorResponse && error.status === 409 && (error.error as { error?: string } | null)?.error === 'Readers Changed';
+  return statusOf(error) === 409 && errorNameOf(error) === 'Readers Changed';
 }
