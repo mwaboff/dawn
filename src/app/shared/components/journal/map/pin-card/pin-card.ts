@@ -1,6 +1,9 @@
-import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, input, output } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { timer } from 'rxjs';
 
 import { Popover } from '../../../popover/popover';
+import { SETTLE_MS } from '../../audience/deliberate-taps';
 import { LoadablePictures } from '../../journal-pictures';
 import { ReadablePin, pinName } from '../map-pin';
 
@@ -24,7 +27,7 @@ import { ReadablePin, pinName } from '../map-pin';
           <button type="button" class="btn btn--primary" (click)="opened.emit(link.id)">{{ link.title === name() ? 'Open' : 'Open “' + link.title + '”' }}</button>
         }
         @if (canPoint()) {
-          <button type="button" class="btn btn--secondary" (click)="pointed.emit()">Point here</button>
+          <button type="button" class="btn btn--secondary" (click)="point()">Point here</button>
         }
       </div>
     </app-popover>
@@ -53,4 +56,14 @@ export class PinCard {
 
   protected readonly name = computed(() => pinName(this.pin()));
   protected readonly pictures = new LoadablePictures(this.campaignId);
+  private readonly destroyRef = inject(DestroyRef);
+  private hasPointed = false;
+
+  /** The window stays for a moment, so that the second tap of two isn't for whatever lies below it. */
+  protected point(): void {
+    if (this.hasPointed) return;
+    this.hasPointed = true;
+    this.pointed.emit();
+    timer(SETTLE_MS).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => this.closed.emit());
+  }
 }

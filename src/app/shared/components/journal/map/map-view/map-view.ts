@@ -1,6 +1,6 @@
 import { DOCUMENT, isPlatformBrowser } from '@angular/common';
 import {
-  ChangeDetectionStrategy, Component, DestroyRef, ElementRef, PLATFORM_ID, afterRenderEffect, computed, inject, input, linkedSignal, output, signal, viewChild,
+  ChangeDetectionStrategy, Component, DestroyRef, ElementRef, PLATFORM_ID, afterNextRender, afterRenderEffect, computed, inject, input, linkedSignal, output, signal, viewChild,
   viewChildren,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -11,8 +11,9 @@ import { JournalAudience, JournalPicture, JournalPoint } from '../../../../model
 import { JournalService } from '../../../../services/journal.service';
 import { createStoredIds } from '../../../../utils/stored-ids';
 import { Popover } from '../../../popover/popover';
+import { DeliberateTaps, isSoonAfter } from '../../audience/deliberate-taps';
 import { Size } from '../../picture/zoom-area/zoom';
-import { ZoomArea } from '../../picture/zoom-area/zoom-area';
+import { Tap, ZoomArea } from '../../picture/zoom-area/zoom-area';
 import { MapAim } from '../map-aim/map-aim';
 import { ReadablePin, closestPin, nextInStack, pinName } from '../map-pin';
 import { MapPings } from '../map-pings';
@@ -41,6 +42,7 @@ const MESSAGE_MS = 6_000;
 export class MapView {
   private readonly journal = inject(JournalService);
   private readonly document = inject(DOCUMENT);
+  private readonly taps = inject(DeliberateTaps);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
 
   readonly campaignId = input.required<number>();
@@ -103,13 +105,16 @@ export class MapView {
     const y = area.zoom().y + spot.y * area.sheet().height;
     return { x, y, shift: (-100 * x) / area.area().width, isBelow: y < 170 };
   });
-  private isDismissing = false;
+  private appearedAt = Infinity;
+  /** Taps that began until then were for something else. As in `event.timeStamp`. */
+  private ignoredUntil = -Infinity;
 
   private readonly notice = signal<string | null>(null);
   protected readonly message = computed(() => this.pings.problem() ?? this.notice());
 
   constructor() {
     const destroyRef = inject(DestroyRef);
+    afterNextRender(() => (this.appearedAt = performance.now()));
     void this.document.fonts?.ready.then(() => this.fonts.update(times => times + 1));
     afterRenderEffect({
       read: () => {
@@ -129,13 +134,19 @@ export class MapView {
   }
 
   /** A tap that closes a window is only for that. By the time it is known to be one tap, the window has gone. */
-  protected onDown(): void {
-    this.isDismissing = this.question() !== null || this.document.querySelector('.cdk-overlay-container [role="dialog"]') !== null;
+  protected onDown({ timeStamp }: PointerEvent): void {
+    if (this.question() !== null || this.document.querySelector('.cdk-overlay-container [role="dialog"]') !== null) this.ignoredUntil = timeStamp;
   }
 
-  protected onTap(spot: JournalPoint): void {
+  /** The second tap of two, where the first has opened the map, closed a window or pressed a button. */
+  protected onClick(event: MouseEvent): void {
+    const isNew = event.timeStamp < this.appearedAt || isSoonAfter(event.timeStamp, this.appearedAt);
+    if (isNew || this.taps.isHasty(event, event.currentTarget as Element)) this.ignoredUntil = event.timeStamp;
+  }
+
+  protected onTap(spot: Tap): void {
     this.question.set(null);
-    if (this.isDismissing || !this.canPoint()) return;
+    if (spot.time <= this.ignoredUntil || !this.canPoint()) return;
     if (this.pointed.ids()) this.point(spot);
     else this.question.set(spot);
   }
@@ -147,7 +158,6 @@ export class MapView {
 
   protected point(spot: JournalPoint): void {
     this.question.set(null);
-    this.openPinId.set(null);
     this.notice.set(this.audience()?.kind === 'GM' ? 'The players don’t have this map.' : null);
     this.pings.send(spot);
   }

@@ -37,12 +37,19 @@ describe('MapView', () => {
   const texts = (selector: string) => Array.from(document.querySelectorAll(selector), element => element.textContent!.trim());
   const area = () => one('app-journal-zoom-area')!;
 
+  /** Events of jsdom have the real time, and not that of the test. */
+  function now<T extends Event>(event: T): T {
+    return Object.defineProperty(event, 'timeStamp', { value: performance.now() });
+  }
   function finger(type: string, x: number, y: number, on: Element = area()): void {
-    on.dispatchEvent(Object.assign(new MouseEvent(type, { clientX: x, clientY: y, bubbles: true, buttons: 1 }), { pointerId: 1 }));
+    on.dispatchEvent(now(Object.assign(new MouseEvent(type, { clientX: x, clientY: y, bubbles: true, buttons: 1 }), { pointerId: 1 })));
+  }
+  /** What a browser makes of a quick touch. */
+  function touch(x: number, y: number, on: Element = area()): void {
+    for (const type of ['pointerdown', 'pointerup', 'click']) finger(type, x, y, on);
   }
   async function tap(x: number, y: number): Promise<void> {
-    finger('pointerdown', x, y);
-    finger('pointerup', x, y);
+    touch(x, y);
     await vi.advanceTimersByTimeAsync(300);
     await settle();
   }
@@ -52,10 +59,13 @@ describe('MapView', () => {
     fixture.detectChanges();
   }
   async function press(text: string): Promise<void> {
+    buttonOf(text).dispatchEvent(now(new MouseEvent('click', { bubbles: true, cancelable: true })));
+    await settle();
+  }
+  function buttonOf(text: string): HTMLElement {
     const button = Array.from(document.querySelectorAll<HTMLElement>('button')).find(element => (element.getAttribute('aria-label') ?? element.textContent!).trim().startsWith(text));
     if (!button) throw new Error(`Nothing to press: ${text}`);
-    button.click();
-    await settle();
+    return button;
   }
   async function key(name: string, shiftKey = false): Promise<void> {
     one('app-journal-map-aim button')!.dispatchEvent(new KeyboardEvent('keydown', { key: name, shiftKey, bubbles: true, cancelable: true }));
@@ -71,6 +81,7 @@ describe('MapView', () => {
     host = fixture.nativeElement;
     document.body.append(host);
     await settle();
+    await vi.advanceTimersByTimeAsync(400);
   }
 
   beforeEach(() => {
@@ -200,6 +211,8 @@ describe('MapView', () => {
       await press('Point here');
 
       expect(sendPing.mock.lastCall![2].x).toBeCloseTo(.75, 5);
+      await vi.advanceTimersByTimeAsync(400);
+      await settle();
       expect(one('.popover')).toBeNull();
       expect(texts('app-journal-ping-layer [role=status]')).toEqual(['You point near “The bell”.']);
     });
@@ -259,11 +272,7 @@ describe('MapView', () => {
       havePointed();
       await render();
       await press('The inn');
-      finger('pointerdown', 200, 100);
-      finger('pointerup', 200, 100);
-      area().click();
-      await vi.advanceTimersByTimeAsync(300);
-      await settle();
+      await tap(200, 100);
 
       expect(one('.popover')).toBeNull();
       expect(sendPing).not.toHaveBeenCalled();
@@ -275,6 +284,104 @@ describe('MapView', () => {
       await render(({ pins }) => pins.set([{ ...inn, forYou: undefined, audience: { kind: 'GM' } }, { ...bell, forYou: undefined, audience: { kind: 'ALL' } }]));
 
       expect(Array.from(document.querySelectorAll('.pin'), pin => pin.getAttribute('aria-label'))).toEqual(['The inn, GM only', 'The bell']);
+    });
+  });
+
+  describe('the second tap of two', () => {
+    /** On what lies under the finger after the first. */
+    async function secondTap(after: number): Promise<void> {
+      await vi.advanceTimersByTimeAsync(after - 20);
+      await tap(200, 100);
+    }
+
+    it.each([90, 160, 260])('points at nothing when the first has opened the map, %i ms before', async after => {
+      havePointed();
+      const name = document.createElement('button');
+      document.body.append(name);
+      const opening = new Promise<void>(resolve => name.addEventListener('click', () => {
+        fixture = TestBed.createComponent(Host);
+        host = fixture.nativeElement;
+        document.body.append(host);
+        name.remove();
+        resolve();
+      }));
+      touch(200, 100, name);
+      await opening;
+      await settle();
+      await secondTap(after);
+      expect(sendPing).not.toHaveBeenCalled();
+
+      await tap(200, 100);
+      expect(sendPing).toHaveBeenCalledTimes(1);
+    });
+
+    it('points at nothing when the map took long to open', async () => {
+      havePointed();
+      fixture = TestBed.createComponent(Host);
+      host = fixture.nativeElement;
+      document.body.append(host);
+      await settle();
+      await tap(200, 100);
+
+      expect(sendPing).not.toHaveBeenCalled();
+    });
+
+    it.each([80, 160, 250])('points at nothing after "Point here" in the question, %i ms before', async after => {
+      await render();
+      await tap(200, 300);
+      await press('Point here');
+      await secondTap(after);
+
+      expect(sendPing).toHaveBeenCalledTimes(1);
+      expect(sendPing.mock.lastCall![2].y).toBeCloseTo(.75, 4);
+    });
+
+    it.each([80, 160])('points at nothing after the "Close" of a pin, %i ms before', async after => {
+      havePointed();
+      await render();
+      await press('The inn');
+      one('.popover__close')!.dispatchEvent(now(new MouseEvent('click', { bubbles: true })));
+      await settle();
+      expect(one('.popover')).toBeNull();
+      await secondTap(after);
+      expect(sendPing).not.toHaveBeenCalled();
+
+      await tap(200, 100);
+      expect(sendPing).toHaveBeenCalledTimes(1);
+    });
+
+    it('finds the window of a pin still there after "Point here", and does nothing', async () => {
+      await render();
+      await press('The inn');
+      await press('Point here');
+      await vi.advanceTimersByTimeAsync(200);
+      await press('Point here');
+      expect(sendPing).toHaveBeenCalledTimes(1);
+
+      await vi.advanceTimersByTimeAsync(200);
+      await settle();
+      expect(one('.popover')).toBeNull();
+    });
+
+    it('is another tap, where the first was on the map too and elsewhere', async () => {
+      havePointed();
+      await render();
+      touch(200, 100);
+      await vi.advanceTimersByTimeAsync(120);
+      await tap(200, 300);
+
+      expect(sendPing.mock.calls.map(([, , { y }]) => Number(y.toFixed(3)))).toEqual([.25, .75]);
+    });
+
+    it('doesn’t make a tap count that closed a window right before', async () => {
+      havePointed();
+      await render();
+      await press('The inn');
+      touch(200, 100);
+      await vi.advanceTimersByTimeAsync(120);
+      await tap(200, 300);
+
+      expect(sendPing.mock.calls.map(([, , { y }]) => Number(y.toFixed(3)))).toEqual([.75]);
     });
   });
 

@@ -3,7 +3,7 @@
   <button #lister type="button" class="lister" aria-haspopup="dialog" [attr.aria-expanded]="isListOpen()" (click)="isListOpen.set(!isListOpen())">Pins</button>
 }
 
-<app-journal-zoom-area #area fills tabindex="-1" role="group" [attr.aria-label]="title() + ', map'" [size]="picture()" (pointerdown)="onDown()" (tapped)="onTap($event)">
+<app-journal-zoom-area #area fills tabindex="-1" role="group" [attr.aria-label]="title() + ', map'" [size]="picture()" (pointerdown)="onDown($event)" (click)="onClick($event)" (tapped)="onTap($event)">
   @if (!isMissing()) {
     @if (!isLoaded()) {
       <img [src]="smallUrl()" alt="" (error)="$any($event.target).hidden = true" />

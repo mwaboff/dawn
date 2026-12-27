@@ -2,7 +2,7 @@ import { DOCUMENT } from '@angular/common';
 import { DestroyRef, Injectable, inject } from '@angular/core';
 
 /** Longer than a finger needs for the second tap of two, or for a tap it had begun before the screen changed. */
-const SETTLE_MS = 400;
+export const SETTLE_MS = 400;
 
 interface Tap {
   readonly target: EventTarget | null;
