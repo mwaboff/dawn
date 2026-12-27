@@ -44,7 +44,7 @@ const SPOT_MARGIN_PX = 72;
   selector: 'app-journal-map-view',
   imports: [MapAim, PinButton, PinCard, PinDrag, PinForm, PingLayer, PinNoticeLine, PinSign, PinWho, Popover, ZoomArea],
   templateUrl: './map-view.html',
-  styleUrls: ['./map-view.css', '../../journal-shared.css'],
+  styleUrls: ['./map-view.css', './map-pins.css', '../../journal-shared.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class MapView {
