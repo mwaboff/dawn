@@ -129,7 +129,7 @@ describe('A campaign frame, step by step', () => {
       await next();
     }
     expect(one('.count')!.textContent).toBe('7 of 7');
-    await press('Create the frame');
+    await press('Create an empty page');
 
     expect(madePages()).toMatchObject([{ title: 'Campaign frame', parts: [] }]);
   });
@@ -156,12 +156,12 @@ describe('A campaign frame, step by step', () => {
     await fixture.whenStable();
     expect(heading()).toBe(FRAME_STEPS[1].question);
     await next(5);
-    clickAgain(button('Create the frame'), 'finger');
+    clickAgain(button('Create an empty page'), 'finger');
     await fixture.whenStable();
     expect(server.createPage).not.toHaveBeenCalled();
 
     server.next.push('silent');
-    await press('Create the frame');
+    await press('Create an empty page');
     await press('Saving');
     expect(server.createPage).toHaveBeenCalledTimes(1);
   });
@@ -323,7 +323,7 @@ describe('A campaign frame, step by step', () => {
     await render();
     await press('Build the campaign frame');
     await next(6);
-    await press('Create the frame');
+    await press('Create an empty page');
     await press('Back to');
     expect(one('h1')!.textContent).toBe('Campaign frame');
     await press('New');
@@ -334,7 +334,7 @@ describe('A campaign frame, step by step', () => {
   it('is edited like any other page afterwards', async () => {
     await begin();
     await next(6);
-    await press('Create the frame');
+    await press('Create an empty page');
     await press('Edit');
 
     expect(one('app-journal-page-editor')).not.toBeNull();

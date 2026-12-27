@@ -20,5 +20,6 @@ app-save-problem { --text-sm: 1rem; flex: none; max-width: 638px; margin: 8px 18
 :host(.is-docked) header { max-width: none; min-height: 52px; padding: 4px 16px 4px 4px; background: var(--color-bg-darker); border-bottom: 1px solid var(--journal-line); }
 :host(.is-docked) .scroll { flex: 1; max-width: none; padding: 20px var(--journal-pad) 32px; }
 :host(.is-docked) footer { max-width: none; padding: 10px var(--journal-pad); border-color: var(--color-accent-a30); background: var(--color-bg-darker); }
-:host(.is-docked) footer .btn { flex: 1; padding-inline: 8px; }
+/* As wide as each other, unless one has more to say. */
+:host(.is-docked) footer .btn { flex: 1 1 auto; min-width: 0; padding-inline: 8px; }
 :host(.is-docked) app-save-problem { max-width: none; margin-inline: var(--journal-pad); }

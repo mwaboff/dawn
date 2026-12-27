@@ -70,6 +70,12 @@ export function sectionOfKind(kind: JournalPageKind): JournalSectionId {
   return kindOf(kind).section.id;
 }
 
+/** The heading while a page is being begun: "New person". */
+export function headingOfNew(kind: JournalPageKind): string {
+  const { newLabel } = kindOf(kind);
+  return newLabel && kind !== 'OTHER' ? `New ${newLabel.toLowerCase()}` : 'New page';
+}
+
 export function isOnlyPicture(kind: JournalPageKind): boolean {
   return kindOf(kind).isOnlyPicture;
 }

@@ -22,6 +22,8 @@ export interface SharingMessage {
   readonly undo?: Sharing;
   /** Goes only when more is known: something is on its way, or it is not known whether it arrived. */
   readonly stays?: 'waiting' | 'notKnown';
+  /** The page that is on the table by these words. They go when it isn't any more, or may not be. */
+  readonly onTable?: string;
 }
 
 /** Something that was shared or hidden: the things it was about, and all that the server changed for it. */
@@ -114,6 +116,11 @@ export class JournalSharing {
       // Each answer is a new object: the server can be reached again.
       if (this.live.status()) untracked(() => this.check());
     });
+    effect(() => {
+      // "Stop" is also beside the tabs, and on the GM's other devices.
+      const shown = this.table.isStopping() ? null : this.table.shown()?.pageId;
+      untracked(() => this.message.update(message => (message?.onTable && message.onTable !== shown ? null : message)));
+    });
   }
 
   /** Why the last answer about who sees the page, or something on it, is not to be trusted now. */
@@ -181,13 +188,15 @@ export class JournalSharing {
       next: ({ change: answer }) => {
         if (change) this.end(change);
         this.onChanged({ page, ids: [page.id], changes: [answer] }, moment);
+        // With who can see it now there is enough to read.
+        if (!this.message()) this.tellShown(page, moment);
       },
       error: (error: unknown) => {
         if (change) this.end(change);
         // First, so that it is known by the time the page is here.
         const check$ = this.table.check(this.campaignId());
         if (!change && !isRefused(error)) {
-          this.tellIfShown(page, check$);
+          this.tellIfShown(page, check$, moment);
           return;
         }
         check$.subscribe({ error: () => undefined });
@@ -330,12 +339,18 @@ export class JournalSharing {
     });
   }
 
+  /** "Stop" is under the finger, so there is no "Undo". */
+  private tellShown({ id, title }: GmJournalPage, moment: object): void {
+    if (moment === this.moment()) this.message.set({ text: `${quoted(title)} is on the table. Everyone sees it now.`, onTable: id });
+  }
+
   /** Everyone has the page, so only the table is in doubt. */
-  private tellIfShown(page: GmJournalPage, check$: Observable<JournalTableNote | null>): void {
+  private tellIfShown(page: GmJournalPage, check$: Observable<JournalTableNote | null>, moment: object): void {
     const name = quoted(page.title);
     check$.subscribe({
       next: shown => {
-        if (shown?.pageId !== page.id) this.message.set({ text: `Couldn’t show ${name}.` });
+        if (shown?.pageId === page.id) this.tellShown(page, moment);
+        else this.message.set({ text: `Couldn’t show ${name}.` });
       },
       error: () => this.message.set({ text: `No answer. It isn’t known whether ${name} is on the table.` }),
     });
