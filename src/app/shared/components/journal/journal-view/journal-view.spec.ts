@@ -322,7 +322,7 @@ describe('JournalView', () => {
       expect(one('h1')!.textContent).toBe('The inn');
     });
 
-    it('puts an upright picture beside the title, a wide one above it, and does without one it cannot load', async () => {
+    it('puts an upright picture beside the title, a wide one above it, and keeps the place of one it cannot load', async () => {
       pages['silas'] = { picture: upright };
       pages['inn'] = { picture: { ...upright, height: 200 } };
       await render(LAPTOP, openSilas);
@@ -331,9 +331,17 @@ describe('JournalView', () => {
       await press('Places');
       await press('The inn');
       expect(one('.banner')).not.toBeNull();
-      one('.banner')!.dispatchEvent(new Event('error'));
+      one('.banner img')!.dispatchEvent(new Event('error'));
       await fixture.whenStable();
-      expect(one('app-journal-page-view img')).toBeNull();
+      expect(one('.banner')!.textContent).toContain('This picture is missing.');
+    });
+
+    it('shows all of a picture that is a page', async () => {
+      pages['inn'] = { kind: 'PICTURE', picture: upright };
+      await render(LAPTOP, host => host.way.set({ at: { kind: 'page', pageId: 'inn' }, trail: [] }));
+
+      expect(one('.whole')).not.toBeNull();
+      expect(one('.portrait')).toBeNull();
     });
 
     it('stands there with its title while it cannot be loaded, and tries again', async () => {

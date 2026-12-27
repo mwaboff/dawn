@@ -68,7 +68,7 @@
           @case ('section') {
             <app-journal-section-view class="text text--full" [campaignId]="campaignId()" [index]="index" [sectionId]="opened.section" (go)="place.go($event)" (openSheet)="openCharacter($event)">
               @if (kindToAdd(); as kind) {
-                <button type="button" class="journal-link" (click)="writing.writeNew(kind)"><span aria-hidden="true">+&nbsp;</span>New</button>
+                <button #add type="button" class="journal-link" (click)="writeNew({ kind, title: '', origin: add })"><span aria-hidden="true">+&nbsp;</span>New</button>
               }
             </app-journal-section-view>
           }
@@ -126,6 +126,11 @@
     </div>
   }
 </div>
+
+@if (newPicture(); as start) {
+  <app-journal-picture-window title="New picture" nameLabel="Title" [name]="start.title" [campaignId]="campaignId()" [origin]="start.origin"
+    (chosen)="addPicture($event)" (closed)="newPicture.set(null)" />
+}
 
 <!-- The search and what it stands above: beside the open page, or on a phone the screen itself. -->
 <ng-template #lists>

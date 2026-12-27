@@ -1,6 +1,15 @@
 @let page = form();
-<details class="journal-fold">
-  <summary>Details</summary>
+<details class="journal-fold" [open]="isPicture()">
+  <summary>Picture and details</summary>
+  <div class="picture">
+    @if (pictures.of(page); as picture) {
+      <img [src]="pictures.url(picture, 'small')" alt="The page’s picture" (error)="pictures.drop(picture)" />
+    }
+    <button #opener type="button" class="btn btn--secondary" aria-haspopup="dialog" (click)="isChoosing.set(true)">{{ page.picture ? 'Change picture' : 'Add a picture' }}</button>
+    @if (page.picture && !isPicture()) {
+      <button type="button" class="journal-link" (click)="removePicture()">Remove</button>
+    }
+  </div>
   <label class="journal-field">
     <span>In one line</span>
     <input #summary type="text" class="form-input" autocomplete="off" maxlength="300" [value]="page.summary" (input)="changed.emit({ summary: summary.value })" />
@@ -30,6 +39,10 @@
     <button type="button" class="journal-link delete" [disabled]="isSaving()" (click)="isAsking.set(true)">Delete this page</button>
   }
 </details>
+
+@if (isChoosing()) {
+  <app-journal-picture-window title="Picture" [campaignId]="campaignId()" [origin]="opener" (chosen)="changePicture($event)" (closed)="isChoosing.set(false)" />
+}
 
 @if (isAsking()) {
   <app-confirm-dialog title="Delete this page?" message="It is gone for everyone who sees it, and you can’t get it back." confirmLabel="Delete" surface="sheet"

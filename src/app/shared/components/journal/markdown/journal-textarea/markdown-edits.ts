@@ -321,9 +321,30 @@ export function openLink(value: string, at: number): { from: number; to: number;
 /** `[words](page:ID)`, the words being the selected ones, or else the page's title. */
 export function pageLink(page: { id: string; title: string }, words = ''): string {
   // A title is only a title: what Markdown would read in it is escaped.
-  const text = (words.trim() || page.title.replace(/[*_`]/g, '\\$&'))
+  const text = (words.trim() || asTyped(page.title))
     .replace(/\[((?:\\.|[^\]\\])*)\]\([^)]*\)/g, '$1')
-    .replace(/\s*\n\s*/g, ' ')
-    .replace(/(\\[^ ])|([[\]\\])/g, (_, escaped, single) => escaped ?? `\\${single}`);
-  return `[${text}](page:${page.id})`;
+    .replace(/\s*\n\s*/g, ' ');
+  return `[${inBrackets(text)}](page:${page.id})`;
+}
+
+/** `![words](picture:ID)` as a paragraph of its own: in place of an empty line, or below the one that ends the selection. */
+export function insertPicture(value: string, end: number, pictureId: string, words: string): TextEdit {
+  const line = lineRange(value, end, end);
+  const from = value.slice(line.start, line.end).trim() ? line.end : line.start;
+  const before = value.slice(0, from);
+  const after = value.slice(line.end);
+  const above = before.trim() ? '\n'.repeat(Math.max(0, 2 - /\n*$/.exec(before)![0].length)) : '';
+  const below = '\n'.repeat(Math.max(0, 2 - /^\n*/.exec(after)![0].length));
+  const text = `${above}![${inBrackets(asTyped(words))}](picture:${pictureId})${below}`;
+  // On the next line that can be written on.
+  const caret = from + text.length + (2 - below.length);
+  return { from, to: line.end, text, selectionStart: caret, selectionEnd: caret };
+}
+
+function asTyped(words: string): string {
+  return words.replace(/[*_`]/g, '\\$&');
+}
+
+function inBrackets(text: string): string {
+  return text.replace(/(\\[^ ])|([[\]\\])/g, (_, escaped, single) => escaped ?? `\\${single}`);
 }

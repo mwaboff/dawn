@@ -4,7 +4,9 @@ header { margin-bottom: 18px; }
 .has-portrait { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: end; gap: 0 24px; }
 .portrait { width: 140px; height: auto; aspect-ratio: 4 / 5; }
 .banner { width: 100%; height: auto; aspect-ratio: 2.6; margin-bottom: 18px; }
-.portrait, .banner { display: block; object-fit: cover; border: 1px solid var(--color-accent-a30); border-radius: 4px; }
+.portrait, .banner { --picture-fit: cover; }
+.portrait { --picture-position: 50% 20%; }
+.whole { max-height: 85dvh; margin-bottom: 18px; }
 
 h1 { font-size: var(--journal-title-size); line-height: 1.14; overflow-wrap: anywhere; text-wrap: balance; }
 .about { margin-bottom: 4px; font-size: .9375rem; color: var(--color-accent-bright); }
@@ -40,6 +42,6 @@ footer ul { display: flex; flex-wrap: wrap; gap: 0 20px; list-style: none; }
 @container journal (max-width: 639px) {
   header { margin-bottom: 14px; }
   .has-portrait { align-items: end; column-gap: 16px; }
-  .banner { width: calc(100% + 2 * var(--journal-pad)); max-width: none; aspect-ratio: 2.1; margin: -16px calc(-1 * var(--journal-pad)) 16px; border-width: 0 0 1px; border-radius: 0; }
+  .banner { width: calc(100% + 2 * var(--journal-pad)); aspect-ratio: 2.1; margin: -16px calc(-1 * var(--journal-pad)) 16px; border-width: 0 0 1px; border-radius: 0; }
   .part--for-you { margin-inline: -8px; padding-inline: 8px; }
 }

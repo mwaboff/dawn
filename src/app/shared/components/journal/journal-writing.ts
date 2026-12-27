@@ -13,6 +13,7 @@ import { JournalPlace, JournalStep, isList } from './journal-place';
 import { JournalStore } from './journal-store.service';
 import { newForm } from './page-editor/page-form';
 import { WritingTools, WrittenPage } from './page-editor/written-page';
+import { ChosenPicture } from './picture/picture-window/picture-window';
 
 /**
  * What the GM writes in one Journal view: opens the editor, and leads on when it closes. Going anywhere else
@@ -53,6 +54,13 @@ export class JournalWriting implements ChangeKeeper {
   writeNew(kind: JournalPageKind, title = ''): void {
     this.markScroll();
     this.page.set(WrittenPage.ofNew(this.tools(), kind === 'FRAME' ? newFrame(title) : { ...newForm(kind), title }));
+  }
+
+  /** A page that is its picture is complete with that, so it is saved at once. */
+  addPicture({ picture, name }: ChosenPicture): void {
+    this.markScroll();
+    this.page.set(WrittenPage.ofNew(this.tools(), newForm('PICTURE', { title: name, picture })));
+    this.save();
   }
 
   /**

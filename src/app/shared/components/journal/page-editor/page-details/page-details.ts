@@ -1,31 +1,39 @@
-import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, computed, input, output, signal, viewChild } from '@angular/core';
 
 import { GmJournalIndex, JournalPageKind } from '../../../../models/journal-api.model';
 import { ConfirmDialog } from '../../../confirm-dialog/confirm-dialog';
 import { npcsWithoutPage } from '../../journal-contents';
+import { LoadablePictures } from '../../journal-pictures';
 import { WRITABLE_KINDS } from '../../new-page/new-page';
+import { ChosenPicture, PictureWindow } from '../../picture/picture-window/picture-window';
 import { PageForm } from '../page-form';
 
 /** What is seldom changed about a page, folded away below its title. */
 @Component({
   selector: 'app-journal-page-details',
-  imports: [ConfirmDialog],
+  imports: [ConfirmDialog, PictureWindow],
   templateUrl: './page-details.html',
   styleUrls: ['./page-details.css', '../../journal-shared.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class PageDetails {
+  readonly campaignId = input.required<number>();
   readonly form = input.required<PageForm>();
   readonly index = input.required<GmJournalIndex>();
   /** Null for a page that the server doesn't have. */
   readonly pageId = input.required<string | null>();
   readonly isSaving = input(false);
-  readonly changed = output<Partial<Pick<PageForm, 'kind' | 'summary' | 'sheetId'>>>();
+  readonly changed = output<Partial<Pick<PageForm, 'kind' | 'summary' | 'picture' | 'sheetId'>>>();
   readonly deleted = output<void>();
 
   readonly isAsking = signal(false);
-  /** Nothing becomes a campaign frame, and a frame stays one. */
-  readonly kinds = WRITABLE_KINDS.filter(({ kind }) => kind !== 'FRAME');
+  readonly isChoosing = signal(false);
+  private readonly opener = viewChild.required<ElementRef<HTMLElement>>('opener');
+  readonly pictures = new LoadablePictures(this.campaignId);
+  /** The page is its picture, so it can't be without one. */
+  readonly isPicture = computed(() => this.form().kind === 'PICTURE');
+  /** Nothing becomes a campaign frame or a picture, and these stay what they are. */
+  readonly kinds = WRITABLE_KINDS.filter(({ kind }) => kind !== 'FRAME' && kind !== 'PICTURE');
   /** A session, for one, stays what it is. */
   readonly canChangeKind = computed(() => this.kinds.some(({ kind }) => kind === this.form().kind));
 
@@ -37,6 +45,17 @@ export class PageDetails {
     const name = this.index().npcs.find(npc => npc.sheetId === sheetId)?.name ?? 'Not in this campaign any more';
     return [{ sheetId, name }, ...free];
   });
+
+  changePicture({ picture }: ChosenPicture): void {
+    this.isChoosing.set(false);
+    this.changed.emit({ picture });
+  }
+
+  removePicture(): void {
+    this.changed.emit({ picture: undefined });
+    // Its own button is gone.
+    this.opener().nativeElement.focus();
+  }
 
   changeKind(value: string): void {
     this.changed.emit({ kind: value as JournalPageKind });

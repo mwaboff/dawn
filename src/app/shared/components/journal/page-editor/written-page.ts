@@ -10,15 +10,15 @@ import { toOrdinaryPage } from '../frame-builder/frame-answers';
 import { LineRange } from '../markdown/journal-textarea/markdown-edits';
 import { hideLines } from './hide-lines';
 import {
-  PageForm, PartForm, afterSaving, asNewPage, contentsOf, formOf, hasTextsOf, isBlank, isSameForm, mergeInto, newForm, newPart, toNewPage,
+  PageForm, PartForm, afterSaving, asNewPage, contentsOf, formOf, hasContentsOf, isBlank, isSameForm, mergeInto, newForm, newPart, toNewPage,
 } from './page-form';
 
 /**
  * Why the last save didn't work. `changed`: the page was saved somewhere else in the meantime. `deleted`: it is
- * gone. `noSheet`: its NPC or character can't be linked. `notDeleted`: it was to be deleted, and that failed.
+ * gone. `noSheet`: its NPC or character can't be linked. `noPicture`: its picture is gone. `notDeleted`: it was to be deleted, and that failed.
  */
 export type WritingProblem =
-  | { readonly kind: 'noTitle' | 'changed' | 'deleted' | 'noSheet' }
+  | { readonly kind: 'noTitle' | 'changed' | 'deleted' | 'noSheet' | 'noPicture' }
   | { readonly kind: 'failed' | 'notDeleted'; readonly because: string | null };
 
 /** What the writing needs from outside. */
@@ -105,6 +105,7 @@ export class WrittenPage {
   }
 
   change(values: Partial<PageForm>): void {
+    if ('picture' in values && this.lastProblem()?.kind === 'noPicture') this.lastProblem.set(null);
     this.write({ ...this.current(), ...values });
   }
 
@@ -218,6 +219,11 @@ export class WrittenPage {
     this.save();
   }
 
+  saveWithoutPicture(): void {
+    this.change({ picture: undefined });
+    this.save();
+  }
+
   /** Deletes the page itself, and with it what was not saved. */
   deletePage(): void {
     const pageId = this.id();
@@ -282,7 +288,7 @@ export class WrittenPage {
     return journal.getGmIndex(campaignId).pipe(
       map(index => index.pages.filter(({ kind, title }) => kind === form.kind && title === form.title.trim())),
       switchMap(pages => (pages.length > 0 ? forkJoin(pages.map(({ id }) => journal.getGmPage(campaignId, id))) : of([]))),
-      map(pages => pages.find(page => hasTextsOf(form, page))),
+      map(pages => pages.find(page => hasContentsOf(form, page))),
     );
   }
 
@@ -303,6 +309,7 @@ export class WrittenPage {
     if (status === 409) this.lastProblem.set({ kind: 'changed' });
     else if (status === 404 && this.id() !== null) this.lastProblem.set({ kind: 'deleted' });
     else if (this.current().sheetId !== undefined && fieldErrorsOf(error)?.['sheetId']) this.lastProblem.set({ kind: 'noSheet' });
+    else if (this.current().picture && fieldErrorsOf(error)?.['pictureId']) this.lastProblem.set({ kind: 'noPicture' });
     else this.lastProblem.set({ kind: 'failed', because: reasonOf(error) });
   }
 

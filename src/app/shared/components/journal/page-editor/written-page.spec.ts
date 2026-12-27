@@ -430,4 +430,58 @@ describe('WrittenPage', () => {
       expect(onDeleted).not.toHaveBeenCalled();
     });
   });
+
+  describe('a picture', () => {
+    const picture = { id: 'p4', title: '', width: 4, height: 3 };
+
+    it('is saved with the page, and stays with it', () => {
+      server.pictures = [picture];
+      const page = edit();
+      page.change({ picture });
+      page.save();
+      expect(stored().picture).toEqual(picture);
+
+      type(page, 'Changed');
+      page.save();
+      expect(stored().picture).toEqual(picture);
+    });
+
+    it('that has gone from the server costs no text', () => {
+      const page = edit();
+      type(page, 'Changed');
+      page.change({ picture });
+      page.save();
+      expect(page.problem()).toEqual({ kind: 'noPicture' });
+      expect(kept()).toHaveLength(1);
+
+      page.saveWithoutPicture();
+      expect(textsOf(stored())).toEqual(['Changed']);
+      expect(stored().picture).toBeUndefined();
+    });
+
+    it('is no problem any more once another one is chosen', () => {
+      const page = edit();
+      page.change({ picture });
+      page.save();
+      page.change({ title: 'Other' });
+      expect(page.problem()).toEqual({ kind: 'noPicture' });
+      page.change({ picture: { ...picture, id: 'p5' } });
+
+      expect(page.problem()).toBeNull();
+    });
+
+    it('tells two new pages of the same name apart after a lost answer', () => {
+      server.pictures = [picture, { ...picture, id: 'p5' }];
+      const add = (id: string) => {
+        const page = WrittenPage.ofNew(tools, newForm('PICTURE', { title: 'The harbor', picture: { ...picture, id } }));
+        page.save();
+        return page;
+      };
+      add('p4');
+      server.next.push(500);
+      add('p5').save();
+
+      expect([...server.pages.values()].filter(({ kind }) => kind === 'PICTURE').map(page => page.picture?.id)).toEqual(['p4', 'p5']);
+    });
+  });
 });

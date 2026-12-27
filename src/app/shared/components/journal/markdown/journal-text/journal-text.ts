@@ -1,20 +1,18 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 
-import { JournalService } from '../../../../services/journal.service';
+import { ShownPicture } from '../../picture/shown-picture';
 import { readText } from './journal-text.utils';
 
 /** Draws the text of a Journal part or line: Markdown, without ever making HTML of what was typed. */
 @Component({
   selector: 'app-journal-text',
-  imports: [NgTemplateOutlet],
+  imports: [NgTemplateOutlet, ShownPicture],
   templateUrl: './journal-text.html',
   styleUrl: './journal-text.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class JournalText {
-  private readonly journal = inject(JournalService);
-
   readonly text = input.required<string>();
   /** For the addresses of pictures. */
   readonly campaignId = input.required<number>();
@@ -24,8 +22,4 @@ export class JournalText {
 
   private readonly pageIds = computed(() => new Set(this.pages().map(page => page.id)));
   readonly nodes = computed(() => readText(this.text(), this.pageIds()));
-
-  pictureUrl(pictureId: string): string {
-    return this.journal.pictureUrl(this.campaignId(), pictureId);
-  }
 }

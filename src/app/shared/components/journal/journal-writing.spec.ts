@@ -12,6 +12,7 @@ import { UnsavedChanges } from '../../services/unsaved-changes.service';
 import { installResizeObserverStub } from '../../testing/resize-observer.stub';
 import { FakeJournalServer } from '../../testing/fake-journal-server';
 import { gmJournalPage } from '../../testing/journal-samples';
+import { drawn, stubDrawing } from '../../testing/picture-drawing';
 import { JournalConnection, JournalLive } from './journal-live.service';
 import { JOURNAL_START, JournalWay } from './journal-place';
 import { JournalCovers, JournalView } from './journal-view/journal-view';
@@ -589,6 +590,67 @@ describe('Writing in the Journal', () => {
       await changeElsewhere(() => (server.characters = []));
 
       expect(view.way()).toEqual(JOURNAL_START);
+    });
+  });
+
+  describe('a picture', () => {
+    afterEach(() => {
+      vi.unstubAllGlobals();
+      vi.restoreAllMocks();
+    });
+
+    async function choose(): Promise<void> {
+      const event = Object.assign(new Event('drop', { cancelable: true, bubbles: true }), { dataTransfer: { files: [new File(['a'], 'a.jpg')] } });
+      document.body.dispatchEvent(event);
+      await drawn();
+      await fixture.whenStable();
+    }
+
+    it('becomes a page of its own', async () => {
+      stubDrawing();
+      await render(PHONE);
+      await press('New page');
+      await press('Picture');
+      await choose();
+      const field = document.querySelector<HTMLInputElement>('.popover .form-input')!;
+      field.value = 'The harbor';
+      field.dispatchEvent(new Event('input'));
+      await press('Add');
+
+      expect(isWriting()).toBe(false);
+      expect(one('h1')!.textContent).toBe('The harbor');
+      expect([...server.pages.values()].at(-1)).toMatchObject({ kind: 'PICTURE', picture: { id: server.pictures[0].id }, parts: [] });
+    });
+
+    it('stays in the editor, without boxes for text, when the page can\'t be saved', async () => {
+      stubDrawing();
+      await render(PHONE);
+      await press('New page');
+      await press('Picture');
+      await choose();
+      await press('Add');
+
+      expect(isWriting()).toBe(true);
+      expect(one('app-journal-page-editor')!.textContent).toContain('The page needs a title.');
+      expect(one('textarea')).toBeNull();
+      expect(button('Add a part')).toBeUndefined();
+    });
+
+    it('goes into the text where the caret was', async () => {
+      stubDrawing();
+      await render(PHONE, 'silas');
+      await press('Edit');
+      const box = one<HTMLTextAreaElement>('textarea')!;
+      box.focus();
+      box.setSelectionRange(2, 2);
+      const before = box.value;
+      await fixture.whenStable();
+      await press('Picture');
+      await choose();
+      await press('Add');
+
+      expect(box.value.startsWith(`${before}\n\n![](picture:${server.pictures[0].id})`)).toBe(true);
+      expect(document.activeElement).toBe(box);
     });
   });
 });

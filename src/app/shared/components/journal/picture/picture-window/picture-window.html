@@ -1,0 +1,35 @@
+<app-popover [title]="title()" [origin]="origin()" [closeOnOutsideClick]="isUntouched()" (closed)="closed.emit()">
+  @if (upload.problem(); as problem) {
+    <div class="problem" role="alert">
+      <p>{{ problem.message }}</p>
+      @if (problem.remedy === 'again') {
+        <button type="button" class="btn btn--secondary" (click)="upload.send()">Try again</button>
+      } @else if (problem.remedy === 'another') {
+        <button type="button" class="btn btn--secondary" (click)="upload.reset()">Choose another</button>
+      }
+    </div>
+  } @else if (isUntouched()) {
+    <div class="choose">
+      <p class="drop">Drop a picture here, or choose one.</p>
+      <button type="button" class="btn btn--primary" (click)="files.click()">Choose a picture</button>
+      <button type="button" class="btn btn--secondary photo" (click)="camera.click()">Take a photo</button>
+    </div>
+  } @else {
+    <div class="chosen" tabindex="-1" cdkFocusInitial [class.is-busy]="upload.isBusy()">
+      @if (upload.preview(); as preview) {
+        <img [src]="preview" alt="" />
+      }
+      <p role="status">{{ upload.isBusy() ? 'Uploading' : '' }}</p>
+    </div>
+    @if (nameLabel(); as label) {
+      <label class="journal-field">
+        <span>{{ label }}</span>
+        <input #field type="text" class="form-input" autocomplete="off" maxlength="200" [value]="name()" (input)="name.set(field.value)" (keydown.enter)="add()" />
+      </label>
+      <button type="button" class="btn btn--primary add" [attr.aria-disabled]="!canAdd()" (click)="add()">Add</button>
+    }
+  }
+  <!-- A phone's own chooser no longer offers the camera everywhere, so it has a button of its own. -->
+  <input #files type="file" accept="image/*" hidden (change)="choose(files)" />
+  <input #camera type="file" accept="image/*" capture="environment" hidden (change)="choose(camera)" />
+</app-popover>

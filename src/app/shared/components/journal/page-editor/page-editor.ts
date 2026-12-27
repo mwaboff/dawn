@@ -11,6 +11,7 @@ import { JournalTextEditing } from '../markdown/journal-textarea/journal-text-ed
 import { JournalTextareaBar } from '../markdown/journal-textarea/journal-textarea-bar';
 import { bringIntoSight } from '../markdown/journal-textarea/keep-in-sight';
 import { LineRange } from '../markdown/journal-textarea/markdown-edits';
+import { InsertPicture } from '../picture/insert-picture';
 import { PageView } from '../page-view/page-view';
 import { NpcChoice } from './npc-choice/npc-choice';
 import { PageDetails } from './page-details/page-details';
@@ -24,7 +25,7 @@ const LIKE_THE_PAGE: JournalAudience = { kind: 'ALL' };
 /** The whole of one page to write. It fills its box, and only the page itself scrolls. */
 @Component({
   selector: 'app-journal-page-editor',
-  imports: [ConfirmDialog, JournalTextareaBar, NpcChoice, PageDetails, PageView, PartEditor, SaveProblem],
+  imports: [ConfirmDialog, InsertPicture, JournalTextareaBar, NpcChoice, PageDetails, PageView, PartEditor, SaveProblem],
   templateUrl: './page-editor.html',
   styleUrls: ['./page-editor.css', '../journal-shared.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -56,6 +57,9 @@ export class PageEditor {
 
   readonly form = computed(() => this.written().form());
   readonly isNew = computed(() => this.written().pageId() === null);
+  /** It has no text, only its title and the picture. */
+  readonly isPicture = computed(() => this.form().kind === 'PICTURE');
+  readonly parts = computed(() => (this.isPicture() ? [] : this.form().parts));
   readonly isCharacter = computed(() => this.form().kind === 'CHARACTER' && this.form().sheetId !== undefined);
   readonly lacksTitle = computed(() => this.written().problem()?.kind === 'noTitle' && !this.form().title.trim());
   readonly linkablePages = computed(() => this.index().pages.filter(({ id }) => id !== this.written().pageId()));
@@ -80,6 +84,9 @@ export class PageEditor {
       case 'failed': return `Couldn’t save this page${problem.because ? `: ${problem.because}` : ''}. Your text is still here.`;
       case 'notDeleted': return `Couldn’t delete this page${problem.because ? `: ${problem.because}` : ''}.`;
       case 'noSheet': return 'The sheet can’t be linked to this page any more. Your text is still here.';
+      case 'noPicture': return this.isPicture()
+        ? 'This picture isn’t on the server any more. Choose another.'
+        : 'The picture isn’t on the server any more. Your text is still here.';
       case 'changed': return 'This page was changed on another device.';
       case 'deleted': return 'This page was deleted on another device. Your text is still here.';
       default: return null;

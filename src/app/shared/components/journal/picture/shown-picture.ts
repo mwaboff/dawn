@@ -1,0 +1,61 @@
+import { ChangeDetectionStrategy, Component, computed, inject, input, linkedSignal, signal } from '@angular/core';
+
+import { JournalPicture } from '../../../models/journal-api.model';
+import { JournalService } from '../../../services/journal.service';
+import { PictureViewer } from './picture-viewer/picture-viewer';
+import { Size } from './zoom-area/zoom';
+
+/** What a text knows of a picture is only its ID. */
+type PictureRef = Pick<JournalPicture, 'id'> & Partial<Size>;
+
+/**
+ * A picture to read with: a tap shows it on the whole screen. It fills the box that its host gives it, which has
+ * a size of its own, so that nothing moves when the picture arrives or doesn't. `--picture-fit: cover` lets it be cut.
+ */
+@Component({
+  selector: 'app-journal-picture',
+  imports: [PictureViewer],
+  template: `
+    @if (isMissing()) {
+      <p class="missing">This picture is missing. <button type="button" class="again" (click)="isMissing.set(false)">Try again</button></p>
+    } @else {
+      <button type="button" class="open" aria-haspopup="dialog" (click)="isLarge.set(true)">
+        <img #image [src]="url()" [alt]="label() || 'Picture'" loading="lazy" (load)="onLoaded(image)" (error)="isMissing.set(true)" />
+      </button>
+    }
+    @if (isLarge()) {
+      <app-journal-picture-viewer [url]="url()" [label]="label()" [size]="size()" (closed)="isLarge.set(false)" />
+    }
+  `,
+  styles: `
+    :host { display: block; overflow: hidden; border: 1px solid var(--color-accent-a30); border-radius: 4px; background: var(--color-bg-darker); }
+    .open { display: block; width: 100%; height: 100%; cursor: zoom-in; }
+    .open:focus-visible { outline-offset: -4px; }
+    /* What it shows is read out, and not drawn while it loads. */
+    img { display: block; width: 100%; height: 100%; object-fit: var(--picture-fit, contain); object-position: var(--picture-position, 50% 50%); color: transparent; }
+    .missing { display: grid; place-content: center; justify-items: center; height: 100%; padding: 4px; font-size: .9375rem; line-height: 1.4; text-align: center; color: var(--color-parchment-a80); }
+    .again { min-width: 44px; min-height: 44px; color: var(--color-accent-bright); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+  `,
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class ShownPicture {
+  private readonly journal = inject(JournalService);
+
+  readonly campaignId = input.required<number>();
+  readonly picture = input.required<PictureRef>();
+  /** What it shows, if that is known. */
+  readonly label = input('');
+
+  readonly url = computed(() => this.journal.pictureUrl(this.campaignId(), this.picture().id));
+  /** Another picture has its own chance. */
+  readonly isMissing = linkedSignal({ source: this.url, computation: () => false });
+  readonly isLarge = signal(false);
+  readonly size = linkedSignal<Size | null>(() => {
+    const { width, height } = this.picture();
+    return width && height ? { width, height } : null;
+  });
+
+  onLoaded({ naturalWidth: width, naturalHeight: height }: HTMLImageElement): void {
+    this.size.set({ width, height });
+  }
+}

@@ -175,7 +175,7 @@ export class JournalService {
     return this.put(this.url(campaignId, 'gm', 'fear'), { shared });
   }
 
-  /** Both files are JPEGs made in the browser. */
+  /** Both files are JPEGs made in the browser. The one they were made from is never sent. */
   uploadPicture(
     campaignId: number,
     large: Blob,
@@ -186,7 +186,10 @@ export class JournalService {
     form.set('large', large, 'large.jpg');
     form.set('small', small, 'small.jpg');
     form.set('title', title);
-    return this.post(this.url(campaignId, 'gm', 'pictures'), form);
+    return this.http.post<JournalPicture>(this.url(campaignId, 'gm', 'pictures'), form, {
+      context: NOTHING_TO_LOSE,
+      withCredentials: true,
+    });
   }
 
   renamePicture(campaignId: number, pictureId: string, title: string): Observable<JournalPicture> {

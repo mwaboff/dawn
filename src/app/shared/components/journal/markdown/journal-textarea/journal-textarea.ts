@@ -6,7 +6,7 @@ import {
 import { JournalTextEditing, LinkablePage, PendingLink } from './journal-text-editing';
 import { Line } from './keep-in-sight';
 import {
-  LineFormat, LineRange, TextEdit, continueLine, lineRange, linkAround, openLink, pageLink, toggleLines,
+  LineFormat, LineRange, TextEdit, continueLine, insertPicture, lineRange, linkAround, openLink, pageLink, toggleLines,
   toggleWrap,
 } from './markdown-edits';
 
@@ -98,6 +98,12 @@ export class JournalTextarea {
     const text = pageLink(page, words);
     const caret = from + text.length;
     this.apply({ from, to, text, selectionStart: caret, selectionEnd: caret });
+  }
+
+  /** On a line of its own, below the one with the caret. */
+  writePicture(pictureId: string, words: string): void {
+    const { value, selectionEnd } = this.area().nativeElement;
+    this.apply(insertPicture(value, selectionEnd, pictureId, words));
   }
 
   hideSelected(): void {
