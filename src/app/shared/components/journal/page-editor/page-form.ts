@@ -1,9 +1,10 @@
 import {
   CreateJournalPageRequest, GmJournalPage, JournalAudience, JournalPageKind, JournalSessionRequest, UpdateJournalPageRequest,
 } from '../../../models/journal-api.model';
-import { isSameAudience } from '../audience/audience-changes';
+import { EVERYONE, GM_ONLY, isSameAudience } from '../audience/audience-changes';
 import { PartSign } from '../audience/part-readers';
 import type { FrameAnswers } from '../frame-builder/frame-answers';
+import type { ChosenAudience } from '../journal-sharing';
 import type { ReadablePage } from '../page-view/page-view';
 
 /** A part while it is written. */
@@ -16,9 +17,11 @@ export interface PartForm {
   readonly text: string;
   /**
    * Only if it was chosen here. It then stays until the server has confirmed this very choice. Without it the
-   * server keeps what it has, and hides a new part on a page that players have.
+   * server keeps what it has. A new part on a page that players have is for the GM only from the start.
    */
   readonly audience?: JournalAudience;
+  /** Of the players it is for, those who couldn't read it when they were ticked here. The page opens for them. */
+  readonly givenTo?: readonly number[];
   /** For a part cut from another one: the server's id of that one, whose readers it gets. */
   readonly likePart?: string;
   /** For lines that were hidden: the server's id of the part where they still stand until the page is saved. */
@@ -44,6 +47,11 @@ export function newPart(): PartForm {
   return { key: `new-${Math.random().toString(36).slice(2)}`, heading: '', text: '' };
 }
 
+/** @param page who the page is for. If that isn't known or anybody has it, the part is hidden */
+export function newPartOn(page: JournalAudience | null): PartForm {
+  return page?.kind === 'GM' ? newPart() : { ...newPart(), audience: GM_ONLY };
+}
+
 export function newForm(kind: JournalPageKind, values: Partial<Pick<PageForm, 'title' | 'sheetId'>> = {}): PageForm {
   return { kind, title: '', summary: '', parts: [newPart()], ...values };
 }
@@ -57,7 +65,7 @@ export function formOf(page: GmJournalPage): PageForm {
     pictureId: page.picture?.id,
     sheetId: page.character?.sheetId ?? page.npc?.sheetId,
     session: page.session && { number: page.session.number, date: page.session.date },
-    parts: parts.length > 0 ? parts : [newPart()],
+    parts: parts.length > 0 ? parts : [newPartOn(page.audience)],
   };
 }
 
@@ -68,6 +76,27 @@ export function isBlank(part: PartForm): boolean {
 /** The parts that a save sends. */
 function sentParts(form: PageForm): PartForm[] {
   return form.parts.filter(part => !part.isDeleted && !isBlank(part));
+}
+
+/**
+ * Who a part is for by itself, as the server has it, or as it would start: like the page while that is hidden,
+ * and hidden otherwise. Null if it isn't loaded.
+ */
+export function storedAudience({ id, likePart }: PartForm, page: JournalAudience | null, stored: GmJournalPage | null): JournalAudience | null {
+  const source = id ?? likePart;
+  if (source) return stored?.parts.find(part => part.id === source)?.audience ?? null;
+  return page?.kind === 'GM' ? EVERYONE : GM_ONLY;
+}
+
+/** Who will see a part that nobody chose readers for. In doubt, one that was hidden is hidden with the save. Null if not known. */
+export function plannedWithoutChoice(stored: JournalAudience | null, sign: PartSign | null): JournalAudience | null {
+  if (!sign?.unsure) return stored;
+  return sign.unsure === 'notKnown' && stored?.kind === 'GM' ? stored : null;
+}
+
+/** With the audience said for parts that the GM sees as hidden, so that they are hidden whatever the server has by now. */
+export function withHidden(form: PageForm, keys: ReadonlySet<string>): PageForm {
+  return { ...form, parts: form.parts.map(part => (keys.has(part.key) ? { ...part, likePart: undefined, audience: GM_ONLY } : part)) };
 }
 
 /** What a save sends, in the server's words. */
@@ -147,12 +176,13 @@ export function isSavedAs(form: PageForm, page: GmJournalPage): boolean {
 
 /** Whether a save of `form` says who sees a part, instead of leaving that to the server. */
 export function saysWhoSees(form: PageForm): boolean {
-  return sentParts(form).some(({ audience, likePart }) => audience || likePart);
+  const isNewAndHidden = ({ id, cutFrom, audience }: PartForm) => !id && !cutFrom && audience?.kind === 'GM';
+  return sentParts(form).some(part => (part.audience || part.likePart) && !isNewAndHidden(part));
 }
 
 /** Who the GM chose for the parts of `sent`, by the ids they have since it was saved. */
-export function chosenAudiences(sent: PageForm, saved: GmJournalPage): { id: string; audience: JournalAudience }[] {
-  return sentParts(sent).flatMap(({ audience }, i) => (audience && saved.parts[i] ? [{ id: saved.parts[i].id, audience }] : []));
+export function chosenAudiences(sent: PageForm, saved: GmJournalPage): ChosenAudience[] {
+  return sentParts(sent).flatMap(({ audience, givenTo = [] }, i) => (audience && saved.parts[i] ? [{ id: saved.parts[i].id, audience, givenTo }] : []));
 }
 
 /** `form` once the server has saved `sent`, an earlier state of it, as `saved`. */
@@ -163,7 +193,8 @@ export function afterSaving(form: PageForm, sent: PageForm, saved: GmJournalPage
     parts: form.parts.map(part => {
       const own = stored.get(part.key);
       if (!own) return part.id || isCutFromLost(part, saved) ? hidden(part) : part;
-      return { ...part, id: own.id, likePart: undefined, cutFrom: undefined, audience: isConfirmed(part.audience, own.audience) ? undefined : part.audience };
+      const choice = isConfirmed(part.audience, own.audience) ? { audience: undefined, givenTo: undefined } : {};
+      return { ...part, id: own.id, likePart: undefined, cutFrom: undefined, ...choice };
     }),
   };
 }

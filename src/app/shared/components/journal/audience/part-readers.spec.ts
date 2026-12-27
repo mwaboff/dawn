@@ -37,7 +37,8 @@ describe('partSign', () => {
   });
 
   it('counts the page in that a choice in the editor brings along', () => {
-    expect(readersOnceSaved(GM, some(7))).toEqual(some(7));
+    expect(readersOnceSaved(GM, some(7, 8), [7])).toEqual(some(7));
+    expect(readersOnceSaved(some(8), some(7, 8))).toEqual(some(8));
     expect(readersOnceSaved(some(8), ALL)).toEqual(some(8));
     expect(readersOnceSaved(ALL, GM)).toEqual(GM);
   });

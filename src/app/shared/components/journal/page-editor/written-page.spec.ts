@@ -42,7 +42,7 @@ describe('WrittenPage', () => {
     TestBed.configureTestingModule({ providers: [{ provide: AuthService, useValue: { user: signal({ id: 3 }) } }] });
     drafts = TestBed.inject(JournalDrafts);
     tools = {
-      campaignId: 7, journal: server as unknown as JournalService, drafts, saves: new SaveQueue(() => EMPTY), whileSharing: (_, save$) => save$, onSaved, onOther, onDeleted,
+      campaignId: 7, journal: server as unknown as JournalService, drafts, saves: new SaveQueue(() => EMPTY), whileSharing: (_, save$) => save$, isShownHidden: () => false, onSaved, onOther, onDeleted,
     };
   });
 
@@ -153,7 +153,7 @@ describe('WrittenPage', () => {
     it('does not take its own save for somebody else\'s', () => {
       const page = edit();
       type(page, 'First');
-      page.addPart();
+      page.addPart({ kind: 'GM' });
       page.changePart(page.form().parts[1].key, { text: 'New' });
       server.next.push('lost');
       page.save();
@@ -316,12 +316,13 @@ describe('WrittenPage', () => {
             server.pages.set('silas', gmJournalPage('silas', { title: 'Silas', audience: { kind: page }, parts: [{ id: 'old', text: 'Old', audience: GM }] }));
             server.updatePage.mockClear();
             const written = edit();
-            const key = isNew ? written.addPart() : written.form().parts[0].key;
+            const key = isNew ? written.addPart({ kind: 'GM' }) : written.form().parts[0].key;
             written.changePart(key, { text: 'A visitor came.' });
             written.chooseReaders(key, first);
             server.next.push(fate);
             written.save();
-            expect(written.isSharingOpen()).toBe(true);
+            // A new part that is hidden changes nothing about what anybody sees.
+            expect(written.isSharingOpen()).toBe(!isNew || first.kind !== 'GM');
 
             written.chooseReaders(key, then);
             written.changePart(key, { text: 'It was the duke.' });
@@ -339,7 +340,7 @@ describe('WrittenPage', () => {
     it('does not send the old contents again, in which the GM has hidden something since', () => {
       server.changeElsewhere('silas', { audience: ALL });
       const page = edit();
-      const key = page.addPart();
+      const key = page.addPart({ kind: 'GM' });
       page.changePart(key, { text: 'It was the duke.' });
       page.chooseReaders(key, ALL);
       server.next.push(0);
@@ -398,7 +399,7 @@ describe('WrittenPage', () => {
     });
 
     it('go at once if nothing is in them', () => {
-      page.deletePart(page.addPart());
+      page.deletePart(page.addPart({ kind: 'GM' }));
 
       expect(page.form().parts).toHaveLength(3);
     });

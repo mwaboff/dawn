@@ -11,8 +11,8 @@ import type { SavedAudiences } from '../journal-sharing';
 import { LineRange } from '../markdown/journal-textarea/markdown-edits';
 import { hideLines } from './hide-lines';
 import {
-  PageForm, PartForm, afterSaving, asNewPage, chosenAudiences, contentsOf, formOf, hasTextsOf, isBlank, isSameForm, isSavedAs, mergeInto, newForm, newPart,
-  saysWhoSees, toNewPage,
+  PageForm, PartForm, afterSaving, asNewPage, chosenAudiences, contentsOf, formOf, hasTextsOf, isBlank, isSameForm, isSavedAs, mergeInto, newForm, newPartOn,
+  saysWhoSees, toNewPage, withHidden,
 } from './page-form';
 
 /**
@@ -36,6 +36,8 @@ export interface WritingTools {
   readonly saves: SaveQueue;
   /** Around a save that says who sees parts of a page, so that nobody takes the old answer for true meanwhile. */
   readonly whileSharing: <T>(pageId: string, save$: Observable<T>) => Observable<T>;
+  /** Whether the editor says that a part is hidden by itself, or will be. */
+  readonly isShownHidden: (pageId: string, part: PartForm) => boolean;
   readonly onSaved: (written: WrittenPage, saved: GmJournalPage, audiences: SavedAudiences) => void;
   /** The version from somewhere else, for a GM who wants to go on with that one. */
   readonly onOther: (written: WrittenPage, theirs: GmJournalPage) => void;
@@ -126,15 +128,24 @@ export class WrittenPage {
     this.writeParts(parts => parts.map(part => (part.key === key ? { ...part, ...values } : part)));
   }
 
-  /** What was chosen once is sent with every save until the server has it. Another choice can only replace it. */
-  chooseReaders(key: string, audience: JournalAudience): void {
-    this.writeParts(parts => parts.map(part => (
-      part.key === key ? { ...part, audience, likePart: undefined, cutFrom: part.likePart ?? part.cutFrom } : part)));
+  /**
+   * What was chosen once is sent with every save until the server has it. Another choice can only replace it.
+   *
+   * @param givenTo a player who was ticked with it and couldn't read the part
+   */
+  chooseReaders(key: string, audience: JournalAudience, givenTo?: number): void {
+    const named = audience.kind === 'SOME' ? audience.userIds : [];
+    this.writeParts(parts => parts.map(part => (part.key === key ? {
+      ...part, audience, givenTo: named.filter(id => id === givenTo || part.givenTo?.includes(id)), likePart: undefined, cutFrom: part.likePart ?? part.cutFrom,
+    } : part)));
   }
 
-  /** @returns the key of the new part */
-  addPart(): string {
-    const part = newPart();
+  /**
+   * @param page who the page is for
+   * @returns the key of the new part
+   */
+  addPart(page: JournalAudience | null): string {
+    const part = newPartOn(page);
     this.writeParts(parts => [...parts, part]);
     return part.key;
   }
@@ -191,8 +202,11 @@ export class WrittenPage {
     }
     this.lastProblem.set(null);
     this.saving.set(true);
-    const save$ = this.tools.saves.add(defer(() => this.send()));
     const pageId = this.id();
+    // As the GM sees it with this tap.
+    const isShownHidden = (part: PartForm) => pageId !== null && !part.audience && this.tools.isShownHidden(pageId, part);
+    const hidden = new Set(this.current().parts.filter(isShownHidden).map(({ key }) => key));
+    const save$ = this.tools.saves.add(defer(() => this.send(hidden)));
     const isSharing = this.isSharingOpen() || saysWhoSees(this.current());
     (pageId !== null && isSharing ? this.tools.whileSharing(pageId, save$) : save$).subscribe({
       next: ({ page, audiences }) => {
@@ -279,20 +293,21 @@ export class WrittenPage {
     this.write({ ...this.current(), parts: change(this.current().parts) });
   }
 
-  private send(): Observable<SavedPage> {
+  /** @param hidden the parts that nobody chose readers for and that the GM sees as hidden, by their keys */
+  private send(hidden: ReadonlySet<string>): Observable<SavedPage> {
     const before = this.unanswered();
-    if (!before) return this.sendNow(false);
+    if (!before) return this.sendNow(false, hidden);
     return this.findArrived(before).pipe(switchMap(page => {
-      if (!page) return this.sendNow(true);
+      if (!page) return this.sendNow(true, hidden);
       const arrived = this.savedAs(before, page, true);
       return this.isChanged()
-        ? this.sendNow(true).pipe(map(({ page: latest, audiences }) => ({ page: latest, audiences: joinAudiences(arrived.audiences, audiences) })))
+        ? this.sendNow(true, hidden).pipe(map(({ page: latest, audiences }) => ({ page: latest, audiences: joinAudiences(arrived.audiences, audiences) })))
         : of(arrived);
     }));
   }
 
   /** @param isRepeat an earlier save wasn't answered */
-  private sendNow(isRepeat: boolean): Observable<SavedPage> {
+  private sendNow(isRepeat: boolean, hidden: ReadonlySet<string>): Observable<SavedPage> {
     const { campaignId, journal } = this.tools;
     const sent = toOrdinaryPage(this.current());
     this.unanswered.set(sent);
@@ -301,7 +316,7 @@ export class WrittenPage {
     const pageId = this.id();
     const answer$: Observable<GmJournalPage | GmJournalSavedPage> = pageId === null
       ? journal.createPage(campaignId, toNewPage(sent))
-      : journal.updatePage(campaignId, pageId, { version: this.version, ...contentsOf(sent) });
+      : journal.updatePage(campaignId, pageId, { version: this.version, ...contentsOf(withHidden(sent, hidden)) });
     return answer$.pipe(map(saved => this.savedAs(sent, saved, isRepeat)));
   }
 

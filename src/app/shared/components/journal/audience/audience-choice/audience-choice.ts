@@ -21,7 +21,7 @@ export interface AudienceOption {
 
 /**
  * The choices in a window about who sees something, and each player with a box. While it is open the rows stay
- * where they are: the options are always the same ones, and the players keep their order. A tap that was meant
+ * where they are: the options are always the same ones, and so are the players. A tap that was meant
  * for something else does nothing.
  */
 @Component({
@@ -48,14 +48,8 @@ export class AudienceChoice {
 
   readonly ignoreHeldEnter = ignoreHeldEnter;
   private readonly list = viewChild<ElementRef<HTMLElement>>('list');
-  /** Whoever joins meanwhile comes last. */
-  readonly rows = linkedSignal<readonly JournalPlayer[], readonly JournalPlayer[]>({
-    source: this.players,
-    computation: (players, before) => {
-      const known = (before?.value ?? []).flatMap(({ userId }) => players.find(player => player.userId === userId) ?? []);
-      return [...known, ...players.filter(({ userId }) => !known.some(player => player.userId === userId))];
-    },
-  });
+  /** As they were when the window opened. Whoever joins meanwhile is in the next one. */
+  readonly rows = linkedSignal<readonly JournalPlayer[], readonly JournalPlayer[]>({ source: this.players, computation: (players, before) => before?.value ?? players });
   readonly areBoxesOff = computed(() => this.waits() === 'all');
   private readonly moves = new RowMoves();
   /** Whose box changed when, also from another device. */
@@ -72,6 +66,11 @@ export class AudienceChoice {
     inject(DestroyRef).onDestroy(() => this.moves.stop());
   }
 
+  /** Whoever has left meanwhile can't be given anything. */
+  hasLeft(userId: number): boolean {
+    return !this.players().some(player => player.userId === userId);
+  }
+
   isOnItsWay(userId: number): boolean {
     const wanted = this.wanted();
     return wanted !== null && wanted.includes(userId) !== this.ticked().includes(userId);
@@ -85,7 +84,7 @@ export class AudienceChoice {
   /** Another player right after the first is meant. A row that has just changed or moved was tapped for what was there before. */
   toggle(event: MouseEvent, userId: number): void {
     const hasJustChanged = isSoonAfter(event.timeStamp, this.changedAt.get(userId) ?? -Infinity);
-    if (isSecondClick(event) || this.areBoxesOff() || this.taps.isHasty(event, this.list()?.nativeElement) || hasJustChanged || this.hasJustMoved(event)) return;
+    if (isSecondClick(event) || this.areBoxesOff() || this.hasLeft(userId) || this.taps.isHasty(event, this.list()?.nativeElement) || hasJustChanged || this.hasJustMoved(event)) return;
     this.toggled.emit(userId);
   }
 

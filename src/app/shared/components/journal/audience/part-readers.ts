@@ -1,5 +1,5 @@
 import { JournalAudience, JournalPlayer } from '../../../models/journal-api.model';
-import { isSameAudience } from './audience-changes';
+import { isFor, isSameAudience, onlyFor } from './audience-changes';
 import { audienceWords } from './audience-words';
 
 /** The last answer about who sees a thing may not be true any more: a change is on its way, or was not answered. */
@@ -33,7 +33,10 @@ export function partReaders(page: JournalAudience, part: JournalAudience): Journ
 
 /** A part for the GM only stays hidden when its hidden page is given to somebody, unlike the parts that follow the page. */
 export function partSign(page: JournalAudience, part: JournalAudience, players: readonly JournalPlayer[]): PartSign {
-  const readers = partReaders(page, part);
+  return signFor(page, part, partReaders(page, part), players);
+}
+
+function signFor(page: JournalAudience, part: JournalAudience, readers: JournalAudience, players: readonly JournalPlayer[]): PartSign {
   const staysHidden = page.kind === 'GM' && part.kind === 'GM';
   return {
     readers,
@@ -42,7 +45,12 @@ export function partSign(page: JournalAudience, part: JournalAudience, players: 
   };
 }
 
-/** Who will see a part that is saved with this choice. Single players get the page with it. */
-export function readersOnceSaved(page: JournalAudience, chosen: JournalAudience): JournalAudience {
-  return chosen.kind === 'SOME' ? chosen : partReaders(page, chosen);
+/** Who will see a part that is saved with this choice. Players who are given it get the page too, the others need to have it. */
+export function readersOnceSaved(page: JournalAudience, chosen: JournalAudience, givenTo: readonly number[] = []): JournalAudience {
+  return chosen.kind === 'SOME' ? onlyFor(chosen.userIds.filter(id => givenTo.includes(id) || isFor(page, id))) : partReaders(page, chosen);
+}
+
+/** The sign that a part will have once it is saved with this choice. */
+export function signOnceSaved(page: JournalAudience, chosen: JournalAudience, givenTo: readonly number[] | undefined, players: readonly JournalPlayer[]): PartSign {
+  return signFor(page, chosen, readersOnceSaved(page, chosen, givenTo), players);
 }

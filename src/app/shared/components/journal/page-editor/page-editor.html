@@ -76,7 +76,7 @@
         [canMoveDown]="hasPartBeside(i, 1)"
         [canUndoHiding]="page.justHidden() === part.key"
         (changed)="page.changePart(part.key, $event)"
-        (audienceChosen)="page.chooseReaders(part.key, $event)"
+        (audienceChosen)="page.chooseReaders(part.key, $event.audience, $event.givenTo)"
         (moved)="movePart(part.key, $event)"
         (deleted)="deletePart(part.key)"
         (restored)="restorePart(part.key)"

@@ -16,6 +16,13 @@ export function readersInSentence(audience: JournalAudience, players: readonly J
   return inWords(audience, players, joinNames);
 }
 
+/** "Tam Reed has", "Tam Reed and Nim Ashe have", "Everyone has", to begin a sentence with. */
+export function readersHave(audience: JournalAudience, players: readonly JournalPlayer[], between = ''): string {
+  const isOne = audience.kind === 'ALL' || (audience.kind === 'SOME'
+    && players.filter(({ userId }) => audience.userIds.includes(userId)).flatMap(namesOf).length === 1);
+  return `${readersInSentence(audience, players)} ${between}${isOne ? 'has' : 'have'}`;
+}
+
 function inWords(audience: JournalAudience, players: readonly JournalPlayer[], join: (names: string[]) => string): string {
   if (audience.kind === 'ALL') return 'Everyone';
   const userIds = audience.kind === 'SOME' ? audience.userIds : [];

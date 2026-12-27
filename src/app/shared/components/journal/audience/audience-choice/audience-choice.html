@@ -11,11 +11,11 @@
   </button>
 }
 <hr />
-@if (players().length > 0) {
+@if (rows().length > 0) {
   <div #list role="group" aria-label="Players">
     @for (player of rows(); track player.userId) {
       <button type="button" class="choice" role="checkbox" [attr.aria-checked]="ticked().includes(player.userId)" [attr.aria-busy]="isOnItsWay(player.userId) || null"
-        [attr.aria-disabled]="areBoxesOff() || null" (click)="toggle($event, player.userId)" (keydown)="ignoreHeldEnter($event)">
+        [attr.aria-disabled]="areBoxesOff() || hasLeft(player.userId) || null" (click)="toggle($event, player.userId)" (keydown)="ignoreHeldEnter($event)">
         <app-journal-player-name [player]="player" />
         <span class="tick" aria-hidden="true"></span>
       </button>

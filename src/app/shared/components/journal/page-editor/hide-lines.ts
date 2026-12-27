@@ -13,7 +13,7 @@ export function hideLines(form: PageForm, key: string, { start, end }: LineRange
   const part = form.parts[at];
   const before = withoutBlankEnds(part.text.slice(0, start));
   const after = withoutBlankEnds(part.text.slice(end));
-  if (!before && !after) return { form: withParts(form, at, [{ ...part, likePart: undefined, cutFrom: part.likePart ?? part.cutFrom, audience: GM_ONLY }]), hiddenKey: key };
+  if (!before && !after) return { form: withParts(form, at, [{ ...part, likePart: undefined, cutFrom: part.likePart ?? part.cutFrom, audience: GM_ONLY, givenTo: undefined }]), hiddenKey: key };
 
   const hidden: PartForm = { ...newPart(), text: withoutBlankEnds(part.text.slice(start, end)), audience: GM_ONLY, cutFrom: sourceOf(part) };
   const parts = !before ? [hidden, { ...part, text: after }]
@@ -23,7 +23,7 @@ export function hideLines(form: PageForm, key: string, { start, end }: LineRange
 }
 
 function sameReadersAs(part: PartForm): Partial<PartForm> {
-  return part.audience ? { audience: part.audience, cutFrom: sourceOf(part) } : { likePart: part.id ?? part.likePart };
+  return part.audience ? { audience: part.audience, givenTo: part.givenTo, cutFrom: sourceOf(part) } : { likePart: part.id ?? part.likePart };
 }
 
 /** The part on the server that still has the lines of this one. */

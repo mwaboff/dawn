@@ -6,8 +6,8 @@ import { AuthService } from '../../../core/services/auth.service';
 import { GmJournalIndex, GmJournalPage, JournalAudience, JournalAudienceChange, JournalAudienceState } from '../../models/journal-api.model';
 import { JournalService } from '../../services/journal.service';
 import { SaveQueue } from '../../utils/save-queue';
-import { isFor, isSameAudience } from './audience/audience-changes';
-import { SharingContext, describeSharing, nameOnPage, statesOn, withAudiences } from './audience/describe-sharing';
+import { GM_ONLY, compareReaders, isFor, isSameAudience, onlyFor } from './audience/audience-changes';
+import { SharingContext, describeSharing, nameOnPage, readersOf, statesOn, withAudiences } from './audience/describe-sharing';
 import { Unsure } from './audience/part-readers';
 import { JournalLive } from './journal-live.service';
 import { JournalPlace } from './journal-place';
@@ -31,10 +31,17 @@ interface Sharing {
   readonly changes: readonly JournalAudienceChange[];
 }
 
+export interface ChosenAudience {
+  readonly id: string;
+  readonly audience: JournalAudience;
+  /** Who couldn't read it when they were ticked. Only they get its page too. */
+  readonly givenTo: readonly number[];
+}
+
 /** What a save did to who sees what. */
 export interface SavedAudiences {
   /** The parts whose audience the GM chose in the editor, as they were sent. */
-  readonly chosen: readonly { readonly id: string; readonly audience: JournalAudience }[];
+  readonly chosen: readonly ChosenAudience[];
   readonly changes: readonly JournalAudienceChange[];
   /** An earlier save had no answer, so the changes may not be all there is. */
   readonly isRepeat: boolean;
@@ -43,10 +50,7 @@ export interface SavedAudiences {
 /** One thing the GM did, from the tap until all of it is answered. Only it takes itself out of the list. */
 class Underway {
   readonly changes: JournalAudienceChange[] = [];
-  /** Requests without an answer yet. */
-  open = 0;
-  error: unknown = null;
-  /** For boxes that are ticked one after the other: who they add up to. */
+  /** For boxes that are ticked one after the other: who they add up to. Only this is sent next. */
   readonly ticks = signal<JournalAudience | null>(null);
 
   /** @param ids what gets another audience. Null if it can be anything on the page */
@@ -132,16 +136,21 @@ export class JournalSharing {
   }
 
   /**
-   * For a box beside a player. It can follow another one that is still on its way.
+   * For a box beside a player. While another one is on its way it only counts as a wish: the last wish goes out
+   * with the answer, so that nobody gets something who was ticked and taken off again meanwhile.
    *
    * @param audience all who are ticked now
-   * @param isAdded one more than before. Only then the page of a part opens: taking away must not give
    */
-  tick(page: GmJournalPage, id: string, audience: JournalAudience, isAdded: boolean): void {
+  tick(page: GmJournalPage, id: string, audience: JournalAudience): void {
     if (!this.canTick(page.id, id)) return;
-    const change = this.ticking(id) ?? this.begin(page.id, [id]);
+    const ticking = this.ticking(id);
+    if (ticking) {
+      ticking.ticks.set(audience);
+      return;
+    }
+    const change = this.begin(page.id, [id]);
     change.ticks.set(audience);
-    this.send(change, page, id, audience, isAdded && id !== page.id);
+    this.sendTicks(change, page, id);
   }
 
   /** Runs a save from the editor that also says who sees parts of the page. Without an answer they are in doubt. */
@@ -158,8 +167,8 @@ export class JournalSharing {
   }
 
   /**
-   * Says who got something to see with a save. A save never opens the page, so parts for players who don't have
-   * it are given to them now.
+   * Says who got something to see with a save. A save never opens the page, so players who were given a part and
+   * don't have its page get that now. Whoever could read the part before and has lost the page since does not.
    *
    * @param isDone the GM has left the editor with it, so that "Undo" can't take away what they write next
    */
@@ -168,19 +177,27 @@ export class JournalSharing {
     this.doubts.update(doubts => doubts.filter(({ pageId }) => pageId !== page.id));
     const ids = chosen.map(({ id }) => id);
     const moment = isDone ? this.moment() : {};
-    const closed = chosen.filter(({ audience }) => audience.kind === 'SOME' && audience.userIds.some(id => !isFor(page.audience, id)));
+    const lacksPage = (userId: number) => !isFor(page.audience, userId);
+    const closed = chosen.filter(({ givenTo }) => givenTo.some(lacksPage));
     if (closed.length === 0) {
       if (ids.length > 0) this.onChanged({ page, ids, changes }, moment, { isRepeat, isSave: true });
       return;
     }
     const closedIds = closed.map(({ id }) => id);
-    this.inTurn(this.begin(page.id, closedIds), closed.map(({ id, audience }) =>
-      this.journal.setAudience(this.campaignId(), { type: 'PART', id, audience, openPage: true })), {
+    const opening = closed.flatMap(({ id, audience, givenTo }) => {
+      const open = (to: JournalAudience, openPage: boolean) => this.journal.setAudience(this.campaignId(), { type: 'PART', id, audience: to, openPage });
+      const named = audience.kind === 'SOME' ? audience.userIds : [];
+      const withPage = named.filter(userId => !lacksPage(userId) || givenTo.includes(userId));
+      // The page opens for all who are named with it, so the others are named afterwards.
+      return withPage.length === named.length ? [open(audience, true)] : [open(onlyFor(withPage), true), open(audience, false)];
+    });
+    this.inTurn(this.begin(page.id, closedIds), opening, {
       done: opened => this.onChanged({ page, ids, changes: [...changes, ...opened] }, moment, { isRepeat, isSave: true }),
       failed: error => this.onFailed(error, {
         page, ids: closedIds,
         failedText: `The page is saved, but not who sees ${closed.length > 1 ? 'its parts' : nameOnPage(page, closedIds[0])}.`,
-        hasArrived: now => closed.every(({ id, audience }) => hasAll(now, id, audience)),
+        hasArrived: now => closed.every(({ id, audience, givenTo }) => (
+          isSameAudience(audienceOf(now, id), audience) && givenTo.every(userId => isFor(now.audience, userId)))),
       }),
     });
   }
@@ -246,7 +263,7 @@ export class JournalSharing {
   }
 
   private ticking(id: string): Underway | undefined {
-    return this.underway().find(change => change.ticks() !== null && change.error === null && change.ids?.includes(id));
+    return this.underway().find(change => change.ticks() !== null && change.ids?.includes(id));
   }
 
   private begin(pageId: string, ids: readonly string[] | null): Underway {
@@ -260,27 +277,33 @@ export class JournalSharing {
     this.underway.update(changes => changes.filter(other => other !== change));
   }
 
+  /** Sends who is ticked now. The page opens with it if that gives a part to somebody, by the last answer. */
+  private sendTicks(change: Underway, page: GmJournalPage, id: string): void {
+    const audience = change.ticks() ?? GM_ONLY;
+    const known = withAudiences(page, change.changes.flatMap(({ now }) => now));
+    const isGiven = compareReaders(readersOf(known, id), audience, this.context().players).gained.kind !== 'GM';
+    this.send(change, page, id, audience, isGiven && id !== page.id);
+  }
+
   private send(change: Underway, page: GmJournalPage, id: string, audience: JournalAudience, openPage: boolean): void {
-    const settle = () => {
-      if (--change.open > 0) return;
-      this.end(change);
-      if (change.error === null) {
-        this.onChanged({ page, ids: [id], changes: change.changes }, change.moment);
-        return;
-      }
-      this.onFailed(change.error, { page, ids: [id], failedText: `Couldn’t save who sees ${nameOnPage(page, id)}.`, hasArrived: now => hasAll(now, id, audience) });
-    };
-    change.open++;
     this.saves.add(this.journal.setAudience(this.campaignId(), { type: id === page.id ? 'PAGE' : 'PART', id, audience, openPage })).subscribe({
       next: answer => {
         change.changes.push(answer);
         this.store.showAudiences(answer.now);
       },
       error: (error: unknown) => {
-        change.error ??= error;
-        settle();
+        this.end(change);
+        this.onFailed(error, { page, ids: [id], failedText: `Couldn’t save who sees ${nameOnPage(page, id)}.`, hasArrived: now => hasAll(now, id, audience) });
       },
-      complete: settle,
+      complete: () => {
+        const wish = change.ticks();
+        if (wish && !isSameAudience(wish, audience)) {
+          this.sendTicks(change, page, id);
+          return;
+        }
+        this.end(change);
+        this.onChanged({ page, ids: [id], changes: change.changes }, change.moment);
+      },
     });
   }
 

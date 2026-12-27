@@ -23,9 +23,9 @@
       <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M5 10.4a1.6 1.6 0 1 0 .01 0zM12 10.4a1.6 1.6 0 1 0 .01 0zM19 10.4a1.6 1.6 0 1 0 .01 0z" /></svg>
     </button>
   </div>
-  @if (onceSaved(); as text) {
-    <p #hiddenNote class="deleted" role="status">
-      <span>{{ text }}</span>
+  @if (onceSaved(); as note) {
+    <p #hiddenNote class="deleted" [class.is-given]="note.isGiven" role="status">
+      <span>{{ note.text }}</span>
       @if (canUndoHiding()) {
         <button type="button" class="journal-link" (click)="hidingUndone.emit()">Undo</button>
       }

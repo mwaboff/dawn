@@ -6,9 +6,9 @@ import {
 import { GmJournalIndex, GmJournalPage, JournalAudience, JournalNpc } from '../../../models/journal-api.model';
 import { ConfirmDialog } from '../../confirm-dialog/confirm-dialog';
 import { SaveProblem } from '../../save-problem/save-problem';
-import { EVERYONE, GM_ONLY } from '../audience/audience-changes';
+import { GM_ONLY } from '../audience/audience-changes';
 import { audienceWords } from '../audience/audience-words';
-import { PartSign, Unsure, partReaders, partSign, signUnless } from '../audience/part-readers';
+import { PartSign, Unsure, partReaders, partSign, signOnceSaved, signUnless } from '../audience/part-readers';
 import { npcsWithoutPage } from '../journal-contents';
 import { JournalTextEditing } from '../markdown/journal-textarea/journal-text-editing';
 import { JournalTextareaBar } from '../markdown/journal-textarea/journal-textarea-bar';
@@ -17,7 +17,7 @@ import { LineRange } from '../markdown/journal-textarea/markdown-edits';
 import { PageView } from '../page-view/page-view';
 import { NpcChoice } from './npc-choice/npc-choice';
 import { PageDetails } from './page-details/page-details';
-import { PartForm, previewOf } from './page-form';
+import { PartForm, plannedWithoutChoice, previewOf, storedAudience } from './page-form';
 import { PartEditor } from './part-editor/part-editor';
 import { WrittenPage } from './written-page';
 
@@ -67,8 +67,8 @@ export class PageEditor {
     return (this.stored() ?? this.index().pages.find(page => page.id === id))?.audience ?? null;
   });
 
-  /** The page as it would read now. Null while the text is on screen. */
-  readonly preview = computed(() => (this.isPreview() && this.isWide() ? previewOf(this.form(), this.stored(), part => this.signOf(part)) : null));
+  /** The page as it would read and who would see its parts if it were saved now. Null while the text is on screen. */
+  readonly preview = computed(() => (this.isPreview() && this.isWide() ? previewOf(this.form(), this.stored(), part => this.plannedSignOf(part)) : null));
   /** Only as long as a new person has no name. */
   readonly npcChoices = computed(() => {
     const { kind, title } = this.form();
@@ -113,11 +113,17 @@ export class PageEditor {
     return signUnless(unsure, { readers, words: audienceWords(readers, players), isOwn: false });
   }
 
-  /** As the server has it, or as it would start: like the page while that is hidden, and hidden otherwise. */
   storedAudienceOf(part: PartForm): JournalAudience | null {
-    const source = part.id ?? part.likePart;
-    if (source) return this.stored()?.parts.find(({ id }) => id === source)?.audience ?? null;
-    return this.pageAudience()?.kind === 'GM' ? EVERYONE : GM_ONLY;
+    return storedAudience(part, this.pageAudience(), this.stored());
+  }
+
+  /** The sign that a part will have once the page is saved. */
+  private plannedSignOf(part: PartForm): PartSign | null {
+    const [page, sign] = [this.pageAudience(), this.signOf(part)];
+    const planned = part.audience ?? plannedWithoutChoice(this.storedAudienceOf(part), sign);
+    // What follows the page is as unsure as that is.
+    if (!page || !sign || !planned || (sign.unsure && planned.kind === 'ALL')) return sign;
+    return signOnceSaved(page, planned, part.givenTo, this.index().players);
   }
 
   hasPartBeside(at: number, by: -1 | 1): boolean {
@@ -126,7 +132,7 @@ export class PageEditor {
   }
 
   addPart(): void {
-    const key = this.written().addPart();
+    const key = this.written().addPart(this.pageAudience());
     // Now, not after the next round: a phone only opens its keyboard for a focus made during the tap.
     this.changes.detectChanges();
     this.editorOf(key)?.focusText();

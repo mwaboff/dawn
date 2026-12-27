@@ -9,7 +9,7 @@ import { JournalDrafts, StoredDraft } from './journal-drafts.service';
 import { JournalPlace, JournalStep, isList } from './journal-place';
 import { JournalSharing, SavedAudiences } from './journal-sharing';
 import { JournalStore } from './journal-store.service';
-import { newForm } from './page-editor/page-form';
+import { newForm, storedAudience } from './page-editor/page-form';
 import { WritingTools, WrittenPage } from './page-editor/written-page';
 
 /**
@@ -126,6 +126,13 @@ export class JournalWriting implements ChangeKeeper {
       drafts: this.drafts,
       saves: this.sharing.saves,
       whileSharing: (pageId, save$) => this.sharing.whileSaving(pageId, save$),
+      isShownHidden: (pageId, part) => {
+        const [index, open] = [this.store.index(), this.store.page()];
+        const stored = open?.id === pageId && 'version' in open ? open : null;
+        const page = stored ?? (index && 'npcs' in index ? index.pages.find(({ id }) => id === pageId) : null);
+        // In doubt it is hidden. What is on its way is known soon, and the server has it before the save.
+        return this.sharing.unsure(pageId) !== 'saving' && storedAudience(part, page?.audience ?? null, stored)?.kind === 'GM';
+      },
       onSaved: (written, saved, audiences) => this.onSaved(written, saved, audiences),
       onDeleted: written => this.onDeleted(written),
       onOther: (written, theirs) => {

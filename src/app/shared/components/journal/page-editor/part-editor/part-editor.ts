@@ -5,14 +5,14 @@ import { ignoreHeldEnter } from '../../../../utils/double-click.utils';
 import { Popover } from '../../../popover/popover';
 import { AudienceChoice, AudienceOption, AudienceOptionId } from '../../audience/audience-choice/audience-choice';
 import { AudienceLabel } from '../../audience/audience-label/audience-label';
-import { EVERYONE, GM_ONLY, compareReaders, playersIn, withToggled } from '../../audience/audience-changes';
+import { EVERYONE, GM_ONLY, compareReaders, isFor, playersIn, withToggled } from '../../audience/audience-changes';
 import { audienceWords, readersInSentence } from '../../audience/audience-words';
 import { closedLinkWarnings } from '../../audience/closed-links';
-import { PartSign, partReaders, readersOnceSaved } from '../../audience/part-readers';
+import { PartSign, readersOnceSaved } from '../../audience/part-readers';
 import { JournalTextarea } from '../../markdown/journal-textarea/journal-textarea';
 import { LineRange } from '../../markdown/journal-textarea/markdown-edits';
 import { quoted } from '../../quoted';
-import { PartForm } from '../page-form';
+import { PartForm, plannedWithoutChoice } from '../page-form';
 
 /** One part of a page: who sees it, its heading and its text. What is chosen here counts with the next save. */
 @Component({
@@ -38,7 +38,8 @@ export class PartEditor {
   readonly canUndoHiding = input(false);
 
   readonly changed = output<Partial<Pick<PartForm, 'heading' | 'text'>>>();
-  readonly audienceChosen = output<JournalAudience>();
+  /** `givenTo` is a player who was ticked now and can't read it yet. */
+  readonly audienceChosen = output<{ audience: JournalAudience; givenTo?: number }>();
   readonly moved = output<-1 | 1>();
   readonly deleted = output<void>();
   readonly restored = output<void>();
@@ -56,11 +57,11 @@ export class PartEditor {
   readonly quoted = quoted;
 
   /** Who sees it once it is saved: as chosen here, or else as it is. Null if neither is known. */
-  private readonly planned = computed<JournalAudience | null>(() => this.part().audience ?? (this.sign()?.unsure ? null : this.storedAudience()));
+  private readonly planned = computed<JournalAudience | null>(() => this.part().audience ?? plannedWithoutChoice(this.storedAudience(), this.sign()));
   readonly readers = computed<JournalAudience>(() => {
     const [page, planned] = [this.pageAudience(), this.planned()];
     if (!planned || !page) return GM_ONLY;
-    return this.part().audience ? readersOnceSaved(page, planned) : partReaders(page, planned);
+    return readersOnceSaved(page, planned, this.part().givenTo);
   });
   readonly ticked = computed(() => playersIn(this.readers(), this.players()));
   readonly options = computed<readonly AudienceOption[]>(() => {
@@ -70,21 +71,18 @@ export class PartEditor {
       { id: 'gmOnly', label: 'Always GM only', sign: GM_ONLY, isChosen: planned?.kind === 'GM' },
     ];
   });
-  /** What was chosen here and is not true yet. */
+  /** What was chosen here and is not true yet, and whether somebody gets to see more with it. */
   readonly onceSaved = computed(() => {
-    const [{ id, audience, cutFrom }, sign, stored, readers] = [this.part(), this.sign(), this.storedAudience(), this.readers()];
-    if (!audience || !sign || !stored) return null;
-    const isPageHidden = this.pageAudience()?.kind === 'GM';
-    if (readers.kind !== 'ALL' && this.ticked().length === 0 && audience.kind !== 'ALL') {
-      if (cutFrom || this.canUndoHiding() || sign.unsure || sign.readers?.kind !== 'GM') return 'Hidden from players once you save.';
-      return isPageHidden && !(id && stored.kind === 'GM') ? 'Always GM only once you save.' : null;
-    }
-    if (audience.kind === 'ALL' && isPageHidden) return stored.kind === 'ALL' && !sign.unsure ? null : 'Like the page once you save.';
-    const who = readersInSentence(readers, this.players());
-    const { gained, lost } = compareReaders(sign.readers ?? EVERYONE, readers, this.players());
-    if (readers.kind === 'SOME' && (sign.unsure || lost.kind !== 'GM')) return `Only ${who} can see it once you save.`;
-    if (sign.unsure) return `${who} can see it once you save.`;
-    return gained.kind !== 'GM' ? `${who} can see it once you save.` : null;
+    const [sign, readers, players] = [this.sign(), this.readers(), this.players()];
+    const audience = this.part().audience ?? (sign?.unsure ? this.planned() : null);
+    if (!audience || !sign || !this.storedAudience()) return null;
+    const waiting = audience.kind === 'SOME' ? compareReaders(readers, audience, players).gained : GM_ONLY;
+    const sentences = [
+      this.changeOnceSaved(audience, sign),
+      waiting.kind === 'GM' ? null : `${readersInSentence(waiting, players)} will see it once they have the page.`,
+    ].filter(sentence => sentence !== null);
+    const isGiven = compareReaders((!sign.unsure && sign.readers) || GM_ONLY, readers, players).gained.kind !== 'GM';
+    return sentences.length > 0 ? { text: sentences.join(' '), isGiven } : null;
   });
   readonly linkWarnings = computed(() =>
     closedLinkWarnings([{ text: this.part().text, readers: this.readers() }], this.pages(), this.players(), 'here'));
@@ -92,11 +90,30 @@ export class PartEditor {
 
   choose(option: AudienceOptionId): void {
     this.isAsking.set(false);
-    this.audienceChosen.emit(option === 'gmOnly' ? GM_ONLY : EVERYONE);
+    this.audienceChosen.emit({ audience: option === 'gmOnly' ? GM_ONLY : EVERYONE });
   }
 
   toggle(userId: number): void {
-    this.audienceChosen.emit(withToggled(this.planned() ?? GM_ONLY, this.readers(), this.players(), userId));
+    const sign = this.sign();
+    const canRead = !sign?.unsure && sign?.readers && isFor(sign.readers, userId);
+    const isAdded = !this.ticked().includes(userId);
+    this.audienceChosen.emit({
+      audience: withToggled(this.planned() ?? GM_ONLY, this.readers(), this.players(), userId), givenTo: isAdded && !canRead ? userId : undefined,
+    });
+  }
+
+  private changeOnceSaved(audience: JournalAudience, sign: PartSign): string | null {
+    const [{ id, cutFrom }, stored, readers, players] = [this.part(), this.storedAudience(), this.readers(), this.players()];
+    const isPageHidden = this.pageAudience()?.kind === 'GM';
+    if (audience.kind !== 'ALL' && this.ticked().length === 0) {
+      if (cutFrom || this.canUndoHiding() || sign.unsure || sign.readers?.kind !== 'GM') return 'Hidden from players once you save.';
+      return audience.kind === 'GM' && isPageHidden && !(id && stored?.kind === 'GM') ? 'Always GM only once you save.' : null;
+    }
+    if (audience.kind === 'ALL' && isPageHidden) return stored?.kind === 'ALL' && !sign.unsure ? null : 'Like the page once you save.';
+    const who = readersInSentence(readers, players);
+    const { gained, lost } = compareReaders(sign.readers ?? EVERYONE, readers, players);
+    if (readers.kind === 'SOME' && (sign.unsure || lost.kind !== 'GM')) return `Only ${who} can see it once you save.`;
+    return sign.unsure || gained.kind !== 'GM' ? `${who} can see it once you save.` : null;
   }
 
   focusText(): void {

@@ -78,7 +78,7 @@ describe('PageEditor', () => {
     server.players = [{ userId: 7, name: 'sam', characterNames: ['Tam Reed'] }, { userId: 8, name: 'kim', characterNames: ['Nim Ashe'] }];
     TestBed.configureTestingModule({ imports: [Host], providers: [provideRouter([]), { provide: AuthService, useValue: { user: signal({ id: 3 }) } }] });
     tools = {
-      campaignId: 7, journal: server as unknown as JournalService, drafts: TestBed.inject(JournalDrafts), saves: new SaveQueue(() => EMPTY), whileSharing: (_, save$) => save$,
+      campaignId: 7, journal: server as unknown as JournalService, drafts: TestBed.inject(JournalDrafts), saves: new SaveQueue(() => EMPTY), whileSharing: (_, save$) => save$, isShownHidden: () => false,
       onSaved: vi.fn(), onOther: vi.fn(), onDeleted: vi.fn(),
     };
   });
@@ -218,6 +218,23 @@ describe('PageEditor', () => {
 
     await press('Save');
     expect([...server.pages.values()]).toMatchObject([{ npc: { sheetId: 44 } }]);
+  });
+
+  it('shows in the preview who will see each part once it is saved', async () => {
+    const page = pageWith({ kind: 'ALL' }, { kind: 'GM' }, { kind: 'ALL' }, { kind: 'ALL' });
+    await render(tools => {
+      const written = WrittenPage.of(tools, page);
+      written.chooseReaders(page.parts[0].id, { kind: 'ALL' });
+      written.chooseReaders(page.parts[1].id, { kind: 'GM' });
+      written.chooseReaders(page.parts[2].id, { kind: 'SOME', userIds: [7] }, 7);
+      return written;
+    }, page);
+    fixture.componentInstance.isWide.set(true);
+    await fixture.whenStable();
+    await press('Preview');
+
+    expect(all('.part').map(part => part.className.replace('part', '').trim())).toEqual(['', 'part--hidden', 'part--for-some']);
+    expect(signs()).toEqual(['GM only', 'Tam Reed']);
   });
 
   it('hides selected lines, says so, and takes it back', async () => {

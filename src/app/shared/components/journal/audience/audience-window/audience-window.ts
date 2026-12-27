@@ -123,7 +123,7 @@ export class AudienceWindow implements OnInit, OnDestroy {
     const { players } = this.index();
     const ticks = this.sharing().ticks(this.id());
     const [audience, readers] = ticks ? [ticks, ticks] : [this.audience(), this.readers()];
-    this.sharing().tick(this.page(), this.id(), withToggled(audience, readers, players, userId), !playersIn(readers, players).includes(userId));
+    this.sharing().tick(this.page(), this.id(), withToggled(audience, readers, players, userId));
   }
 
   /** "Stays GM only: “What it means”." */
