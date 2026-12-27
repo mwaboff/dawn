@@ -268,20 +268,58 @@ describe('JournalText', () => {
   });
 
   describe('very deep text', () => {
-    it('is shown as typed below twenty levels', () => {
-      draw(`${'>'.repeat(30)} bottom`);
+    it.each([30, 20000])('is shown as typed below twenty of its %i levels', levels => {
+      draw(`${'>'.repeat(levels)} bottom`);
 
       expect(all('blockquote').length).toBeLessThanOrEqual(20);
       expect(host.textContent).toContain('>>>');
       expect(host.textContent).toContain('bottom');
     });
+  });
 
-    it('is shown as typed when it is too deep to be read at all', () => {
-      const text = `${'>'.repeat(20000)} bottom`;
+  // Each of these keeps the reading busy for seconds, or ends it, without the limits.
+  describe('text that is costly to read', () => {
+    const LONGEST = 50_000;
+    const fill = (unit: string) => unit.repeat(Math.ceil(LONGEST / unit.length)).slice(0, LONGEST);
 
+    function drawQuickly(text: string): void {
+      const start = performance.now();
       draw(text);
+      expect(performance.now() - start).toBeLessThan(3000);
+    }
 
-      expect(host.textContent).toBe(text);
+    it.each([
+      ['marks that never close', fill('*a&')],
+      ['many levels of a list with a long last item', `${'- '.repeat(300)}a\n${fill('b\n')}`.slice(0, LONGEST)],
+      ['a wide table with many short rows', `${'|a'.repeat(3000)}|\n${'|-'.repeat(3000)}|\n${fill('x\n')}`.slice(0, LONGEST)],
+    ])('is drawn quickly: %s', (_, text) => drawQuickly(text));
+
+    it('shows a paragraph with very many marks as typed, line by line, and the rest as ever', () => {
+      const crowded = `${'**b** '.repeat(200)}\nnext`;
+
+      draw(`${crowded}\n\n**after**`);
+
+      expect(host.querySelector('p')?.textContent).toBe(crowded.replace('\n', ''));
+      expect(all('p br')).toHaveLength(1);
+      expect(all('strong').map(mark => mark.textContent)).toEqual(['after']);
+    });
+
+    it('keeps a long paragraph of ordinary writing formatted', () => {
+      const sentence = 'The **old** bridge is closed to carts until the [new one](https://example.test) opens again. ';
+
+      drawQuickly(sentence.repeat(110));
+
+      expect(all('strong')).toHaveLength(110);
+      expect(all('a')).toHaveLength(110);
+    });
+
+    it('shows a table with very many cells as typed', () => {
+      const table = `${'|a'.repeat(100)}|\n${'|-'.repeat(100)}|\n${'x\n'.repeat(60)}`;
+
+      draw(table);
+
+      expect(host.querySelector('table')).toBeNull();
+      expect(host.querySelector('.typed')?.textContent).toBe(table.trimEnd());
     });
   });
 });

@@ -185,8 +185,6 @@ export interface JournalStatus {
   revision: string;
   hasNews: boolean;
   table?: JournalTableNote;
-  /** The last line everyone has of the running session. */
-  tonight?: { pageId: string; lineId: string; text: string; live?: boolean };
 }
 
 export interface JournalTable {
@@ -307,9 +305,29 @@ export interface SetJournalAudienceRequest extends JournalAudienceState {
   openPage?: boolean;
 }
 
+/**
+ * The things whose audience a change has changed, as they are now and as they were. Both lists are empty
+ * if nothing changed. "Undo" sends it back as it came; the server refuses it (409) if anything in it is
+ * no longer as in `now`.
+ */
 export interface JournalAudienceChange {
   now: JournalAudienceState[];
   before: JournalAudienceState[];
+}
+
+/** A saved page, with the parts whose audience the save changed. */
+export interface GmJournalSavedPage extends GmJournalPage {
+  change: JournalAudienceChange;
+}
+
+export interface GmJournalAddedLine {
+  line: GmJournalLine;
+  change: JournalAudienceChange;
+}
+
+export interface GmJournalShown {
+  table: JournalTableNote;
+  change: JournalAudienceChange;
 }
 
 /**

@@ -8,14 +8,16 @@ import {
   AddJournalLineRequest,
   CreateJournalPageRequest,
   EditJournalLineRequest,
+  GmJournalAddedLine,
   GmJournalFear,
   GmJournalIndex,
   GmJournalLine,
   GmJournalPage,
   GmJournalPin,
+  GmJournalSavedPage,
   GmJournalSearchHit,
+  GmJournalShown,
   JournalAudienceChange,
-  JournalAudienceState,
   JournalIndex,
   JournalPage,
   JournalPicture,
@@ -25,7 +27,6 @@ import {
   JournalSessionRequest,
   JournalStatus,
   JournalTable,
-  JournalTableNote,
   SetJournalAudienceRequest,
   ShowOnTableRequest,
   UpdateJournalPageRequest,
@@ -105,7 +106,7 @@ export class JournalService {
     campaignId: number,
     pageId: string,
     request: UpdateJournalPageRequest,
-  ): Observable<GmJournalPage> {
+  ): Observable<GmJournalSavedPage> {
     return this.put(this.url(campaignId, 'gm', 'pages', pageId), request);
   }
 
@@ -120,12 +121,12 @@ export class JournalService {
     return this.put(this.url(campaignId, 'gm', 'audience'), request);
   }
 
-  /** Puts back exactly the `before` of an earlier change. */
+  /** Takes a change back, as the server gave it, if everything is still as it left it. */
   undoAudience(
     campaignId: number,
-    states: JournalAudienceState[],
+    change: JournalAudienceChange,
   ): Observable<JournalAudienceChange> {
-    return this.put(this.url(campaignId, 'gm', 'audience', 'undo'), { states });
+    return this.put(this.url(campaignId, 'gm', 'audience', 'undo'), change);
   }
 
   startSession(campaignId: number, request: JournalSessionRequest = {}): Observable<GmJournalPage> {
@@ -136,7 +137,7 @@ export class JournalService {
     return this.delete(this.url(campaignId, 'gm', 'sessions', 'running'));
   }
 
-  addLine(campaignId: number, request: AddJournalLineRequest): Observable<GmJournalLine> {
+  addLine(campaignId: number, request: AddJournalLineRequest): Observable<GmJournalAddedLine> {
     return this.post(this.url(campaignId, 'gm', 'lines'), request);
   }
 
@@ -153,7 +154,7 @@ export class JournalService {
     return this.delete(this.url(campaignId, 'gm', 'lines', lineId));
   }
 
-  showOnTable(campaignId: number, request: ShowOnTableRequest): Observable<JournalTableNote> {
+  showOnTable(campaignId: number, request: ShowOnTableRequest): Observable<GmJournalShown> {
     return this.put(this.url(campaignId, 'gm', 'table'), request);
   }
 

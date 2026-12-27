@@ -1,4 +1,6 @@
-import { Lexer, MarkedToken, Token, Tokens } from 'marked';
+import { MarkedToken, Token, Tokens } from 'marked';
+
+import { MAX_DEPTH, lex } from './journal-lexer';
 
 /**
  * What a Journal text is made of. Nothing typed ever becomes HTML: the text is read into these nodes,
@@ -29,9 +31,6 @@ export interface Cell {
   children: TextNode[];
 }
 
-/** Text nested deeper than this is shown as typed. */
-const MAX_DEPTH = 20;
-
 const PAGE_ADDRESS = 'page:';
 /** Letters and digits only: the id becomes part of an address that the browser loads by itself. */
 const PICTURE_ADDRESS = /^picture:([a-z0-9]+)$/;
@@ -40,11 +39,9 @@ const WEB_ADDRESS = /^(https|talespire):/i;
 /** @param pageIds the pages the reader has; a link to any other page is only its words. */
 export function readText(text: string, pageIds: ReadonlySet<string>): TextNode[] {
   try {
-    // A single line break counts: people write in a plain text box.
-    const tokens = new Lexer({ gfm: true, breaks: true }).lex(text);
-    return new Reader(pageIds).read(tokens, 0);
+    return new Reader(pageIds).read(lex(text), 0);
   } catch {
-    // A text nested thousands of levels deep overflows the reader.
+    // marked throws on what it can't get through.
     return [{ kind: 'typed', text }];
   }
 }

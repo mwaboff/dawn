@@ -32,6 +32,10 @@ li > ul, li > ol { margin: .3em 0 0; }
 
 blockquote { border-left: 2px solid var(--color-accent-a30); padding-left: 1em; color: var(--color-parchment-a80); }
 
+/* From the seventh level nothing moves further in, or a phone would have no room left for the words. */
+:is(ul, ol, blockquote) :is(ul, ol, blockquote) :is(ul, ol, blockquote) :is(ul, ol, blockquote)
+  :is(ul, ol, blockquote) :is(ul, ol, blockquote) :is(ul, ol, blockquote) { padding-left: 0; border-left: 0; }
+
 strong { font-weight: 600; }
 del { color: var(--color-parchment-a65); }
 hr { border: 0; border-top: 1px solid var(--color-accent-a30); margin: 1.4em 0; }

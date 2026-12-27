@@ -57,8 +57,15 @@ describe('JournalService', () => {
     [
       'PUT',
       '/gm/audience/undo',
-      { states: [{ type: 'PAGE', id: 'k3', audience: { kind: 'GM' } }] },
-      s => s.undoAudience(7, [{ type: 'PAGE', id: 'k3', audience: { kind: 'GM' } }]),
+      {
+        now: [{ type: 'PAGE', id: 'k3', audience: { kind: 'ALL' } }],
+        before: [{ type: 'PAGE', id: 'k3', audience: { kind: 'GM' } }],
+      },
+      s =>
+        s.undoAudience(7, {
+          now: [{ type: 'PAGE', id: 'k3', audience: { kind: 'ALL' } }],
+          before: [{ type: 'PAGE', id: 'k3', audience: { kind: 'GM' } }],
+        }),
     ],
     ['POST', '/gm/sessions', {}, s => s.startSession(7)],
     ['DELETE', '/gm/sessions/running', null, s => s.stopSession(7)],
