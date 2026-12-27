@@ -14,7 +14,7 @@ describe('A line that is written live', () => {
   let kept: WaitingLine | null;
   const onStarted = vi.fn();
   const onGone = vi.fn();
-  const onReadersChanged = vi.fn();
+  const onEnded = vi.fn();
   const stored = () => server.lines()[0];
   const textsSent = () => [...server.addLine.mock.calls.map(([, { text }]) => text), ...server.editLine.mock.calls.map(([, , { text }]) => text)];
 
@@ -25,7 +25,7 @@ describe('A line that is written live', () => {
     server.pages.set('s6', gmJournalPage('s6', { kind: 'SESSION', session: { number: 6, running: true } }));
     kept = null;
     line = new LiveLine('k1', 's6', {
-      campaignId: 7, journal: server as unknown as JournalService, saves: new SaveQueue(() => EMPTY), keep: now => (kept = now), onStarted, onGone, onReadersChanged,
+      campaignId: 7, journal: server as unknown as JournalService, saves: new SaveQueue(() => EMPTY), keep: now => (kept = now), onStarted, onGone, onEnded,
     });
   });
 
@@ -143,7 +143,10 @@ describe('A line that is written live', () => {
     line.type('The river runs');
     vi.advanceTimersByTime(1000);
     expect(line.hasEnded()).toBe(true);
-    expect(onReadersChanged).toHaveBeenCalledOnce();
+    expect(onEnded).toHaveBeenCalledOnce();
+    expect(line.whyEnded()).toBe('who can see it has changed');
+    // Whoever finds it on the device must not send it either.
+    expect(kept).toMatchObject({ text: 'The river runs', problem: 'who can see it has changed' });
 
     line.type('The river runs backwards');
     vi.advanceTimersByTime(20_000);
@@ -161,6 +164,18 @@ describe('A line that is written live', () => {
     line.type('The river runs');
     vi.advanceTimersByTime(20_000);
     expect(server.editLine).toHaveBeenCalledTimes(1);
+    expect(kept).toMatchObject({ text: 'The river runs', problem: 'it is no longer live' });
+  });
+
+  it('keeps with the reason what was typed while the end was found out', () => {
+    line.type('T');
+    server.setLine(stored().id, { live: false });
+    line.type('The river');
+    server.next.push('slow');
+    vi.advanceTimersByTime(400);
+    line.type('The river runs');
+    vi.advanceTimersByTime(20_000);
+    expect(kept).toMatchObject({ text: 'The river runs', problem: 'it is no longer live' });
   });
 
   it('says that it was deleted somewhere else', () => {

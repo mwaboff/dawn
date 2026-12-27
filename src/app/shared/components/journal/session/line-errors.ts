@@ -1,27 +1,15 @@
 import { HttpErrorResponse } from '@angular/common/http';
 
+import { fieldErrorsOf } from '../journal-errors';
 import { isReadersChanged } from '../readers-changed';
 
-/** To go on "Couldn't save a line: ..." */
+/** Why a line is not saved, to go on "Not saved: ..." */
 export const READERS_CHANGED = 'who can see it has changed';
+export const NO_LONGER_LIVE = 'it is no longer live';
 
-interface ErrorBody {
-  readonly message?: string;
-  readonly fieldErrors?: Record<string, string>;
-}
-
-/** The server has said no, and would again. Without a login it wasn't even asked. */
-export function isRefused(error: unknown): boolean {
-  return error instanceof HttpErrorResponse && error.status >= 400 && error.status < 500 && error.status !== 401;
-}
-
-export function isGone(error: unknown): boolean {
-  return error instanceof HttpErrorResponse && error.status === 404;
-}
-
-/** Why, in the server's words where it has any for a user. */
+/** In the server's words where it has any for a user. */
 export function refusalOf(error: unknown): string {
   if (isReadersChanged(error)) return READERS_CHANGED;
-  const { message, fieldErrors } = ((error as HttpErrorResponse).error ?? {}) as ErrorBody;
-  return Object.values(fieldErrors ?? {}).join('. ') || message || '';
+  const { message } = ((error as HttpErrorResponse).error ?? {}) as { message?: string };
+  return Object.values(fieldErrorsOf(error) ?? {}).join('. ') || message || 'the server doesn’t take it';
 }

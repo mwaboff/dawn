@@ -45,11 +45,15 @@ export class GmLines {
     ...line,
     // One that the server has not said anything about is for the GM alone as far as anybody knows.
     sign: line.stored && this.signOf(line),
+    meantFor: this.meantFor(line),
     isHidden: this.readersOf(line).kind === 'GM',
     isPerhapsShared: line.waiting !== null && isPerhapsShared(line.waiting),
-    canTap: this.canWrite() && (!line.waiting || line.isStuck),
+    canTap: this.canWrite() && !line.isInField && (!line.waiting || line.isStuck),
   })));
-  protected readonly editedKey = computed(() => (this.canWrite() ? this.writing().edited()?.key : null));
+  protected readonly editedKey = computed(() => {
+    const edited = this.canWrite() ? this.writing().edited() : null;
+    return edited?.pageId === this.page().id ? edited.key : null;
+  });
 
   constructor() {
     const goToEnd = stayAtEnd(() => this.isRunning() && !this.editor());
@@ -64,7 +68,7 @@ export class GmLines {
       this.session().keyboardLift();
       this.editor()?.bringIntoSight();
     });
-    let before: string | null | undefined;
+    let before: string | null = null;
     effect(() => {
       const key = this.editedKey();
       if (before && !key) this.focusLine(before);
@@ -87,12 +91,17 @@ export class GmLines {
     }, { injector: this.injector });
   }
 
+  /** A new line for everyone opens the page for them. */
   private readersOf({ waiting, stored }: GmLine): JournalAudience {
-    return partReaders(this.page().audience, stored?.audience ?? waiting!.audience);
+    return stored ? partReaders(this.page().audience, stored.audience) : waiting!.audience;
   }
 
-  private signOf({ stored }: GmLine): PartSign {
-    const readers = partReaders(this.page().audience, stored!.audience);
-    return signUnless(this.sharing().unsure(this.page().id, stored!.id), { readers, words: audienceWords(readers, this.index().players), isOwn: true });
+  private meantFor(line: GmLine): PartSign {
+    const readers = this.readersOf(line);
+    return { readers, words: audienceWords(readers, this.index().players), isOwn: true };
+  }
+
+  private signOf(line: GmLine): PartSign {
+    return signUnless(this.sharing().unsure(this.page().id, line.stored!.id), this.meantFor(line));
   }
 }

@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthService } from '../../../../core/services/auth.service';
 import { GmJournalLine, JournalStatus } from '../../../models/journal-api.model';
 import { JournalService } from '../../../services/journal.service';
-import { clickAgain, clickOnce, clickTwice } from '../../../testing/clicks';
+import { clickAgain, clickNow, clickOnce, clickTime, clickTwice, passTime } from '../../../testing/clicks';
 import { FakeJournalServer } from '../../../testing/fake-journal-server';
 import { gmJournalPage } from '../../../testing/journal-samples';
 import { installResizeObserverStub } from '../../../testing/resize-observer.stub';
@@ -15,6 +15,7 @@ import { JournalConnection, JournalLive } from '../journal-live.service';
 import { JOURNAL_START, JournalWay } from '../journal-place';
 import { JournalView } from '../journal-view/journal-view';
 import { GameTable } from '../table/game-table.service';
+import { LineDrafts } from './line-drafts.service';
 import { toDay } from './session-days';
 
 const PHONE = 390;
@@ -55,6 +56,7 @@ describe('A session in the Journal of a GM', () => {
   const audiences = () => server.lines().map(({ audience }) => audience.kind);
 
   async function settle(ms = 1): Promise<void> {
+    passTime(ms);
     await vi.advanceTimersByTimeAsync(ms);
     await fixture.whenStable();
   }
@@ -74,8 +76,15 @@ describe('A session in the Journal of a GM', () => {
   }
 
   async function key(name: string, init: KeyboardEventInit = {}): Promise<void> {
-    field().dispatchEvent(new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true, ...init }));
+    pressKey(field(), { key: name, ...init });
     await settle();
+  }
+
+  function pressKey(target: Element, init: KeyboardEventInit): KeyboardEvent {
+    const event = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true, ...init });
+    Object.defineProperty(event, 'timeStamp', { value: clickTime() });
+    target.dispatchEvent(event);
+    return event;
   }
 
   /** The server says that it is there, and maybe that something has changed. */
@@ -113,6 +122,7 @@ describe('A session in the Journal of a GM', () => {
 
   beforeEach(() => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.spyOn(performance, 'now').mockImplementation(clickTime);
     localStorage.clear();
     status.set(null);
     observers = installResizeObserverStub();
@@ -245,7 +255,7 @@ describe('A session in the Journal of a GM', () => {
       };
       await type('S');
       // The button has come under the finger just now.
-      await everyoneAt(performance.now() + 100);
+      await everyoneAt(clickTime() + 100);
       expect(texts()).toEqual([]);
       await type('Silas');
       clickOnce(host.querySelector('h1')!);
@@ -270,6 +280,22 @@ describe('A session in the Journal of a GM', () => {
       expect(says('No answer')).toBe(false);
     });
 
+    it('stands there once, and says who it is for, while it is not known whether it arrived', async () => {
+      await render(PHONE);
+      server.next.push('lost');
+      await type('Four notes');
+      await press('Everyone');
+      server.getGmPage.mockClear();
+      server.next.push('lost');
+      await hear();
+      expect(texts()).toEqual(['Four notes']);
+      expect(rows()).toEqual(['Four notes']);
+      server.next.push(0);
+      await type('Five notes');
+      await press('GM only');
+      expect(all('app-journal-gm-lines li').at(-1)!.textContent).toMatch(/Not saved\s*GM only/);
+    });
+
     it('is still there after the server was away and the app was closed, in its order', async () => {
       await render(PHONE);
       server.next.push(0, 0);
@@ -282,6 +308,7 @@ describe('A session in the Journal of a GM', () => {
       expect(says('Couldn’t save 2 lines. They are kept on this device.')).toBe(true);
 
       server.next.length = 0;
+
       await comeBack();
       expect(field().value).toBe('Thr');
       await hear();
@@ -353,8 +380,7 @@ describe('A session in the Journal of a GM', () => {
         expect(rows()[1]).toBe(secret);
         expect(all('app-journal-gm-lines li')[1].textContent).toMatch(/Not saved\s*Everyone/);
 
-        await settle(1000);
-        await tap(secret);
+        await press('Check it');
         expect(editor().value).toBe(secret);
         expect(says('Not saved: who can see it has changed.')).toBe(true);
         expect(host.querySelector('app-journal-line-editor app-journal-audience-label')!.textContent).toContain('Everyone');
@@ -363,21 +389,81 @@ describe('A session in the Journal of a GM', () => {
         expect(server.lines()[1]).toMatchObject({ text: secret, audience: { kind: 'ALL' } });
       });
 
-      it('takes the second tap of a double tap for none, on "Save" and on "Try again"', async () => {
+      it('takes no tap for an answer that comes before the GM can have read why', async () => {
         await render(PHONE);
         await tap('Silas lies.');
         shareElsewhere();
         await type(secret, editor());
         clickTwice(button('Save')!, 'finger');
         await settle();
-        clickOnce(button('Try again to save what you wrote')!);
-        await settle(500);
-        clickOnce(button('Not saved')!);
-        await settle();
-        clickOnce(button('Save')!);
+        await hear();
+        await press('Check it');
+        expect(says('Not saved: who can see it has changed.')).toBe(true);
+        await settle(800);
+        clickNow(button('Save')!);
         await settle();
         expect(texts()).toEqual(['Four notes', 'Silas lies.']);
-        expect(server.editLine).toHaveBeenCalledTimes(1);
+
+        await settle(300);
+        clickNow(button('Save')!);
+        await settle();
+        expect(texts()).toEqual(['Four notes', secret]);
+      });
+
+      it('sends only the others with "Try again", and says why for more than one as well', async () => {
+        tonight([line('a', 'Four notes', { audience: { kind: 'GM' } }), line('b', 'Silas lies.', { audience: { kind: 'GM' } }), line('c', 'The end', { audience: { kind: 'GM' } })]);
+        await render(PHONE);
+        for (const [before, after] of [['Four notes', 'Four secret notes'], ['Silas lies.', secret], ['The end', 'The bitter end']]) {
+          await tap(before);
+          await type(after, editor());
+          server.next.push(0, 0);
+          await press('Save');
+          server.next.splice(0);
+        }
+        expect(says('Couldn’t save 3 lines. They are kept on this device.')).toBe(true);
+        expect(button('Check it') ?? button('Check them')).toBeUndefined();
+        server.setLine('a', { audience: { kind: 'ALL' } });
+        shareElsewhere();
+        await hear();
+        await hear();
+        expect(texts()).toEqual(['Four notes', 'Silas lies.', 'The bitter end']);
+        expect(says('Couldn’t save 2 lines: who can see them has changed. They are kept on this device.')).toBe(true);
+        expect(button('Try again to save what you wrote')).toBeUndefined();
+
+        server.next.push(0);
+        await type('Rain');
+        await press('GM only');
+        expect(says('Couldn’t save 3 lines. Who can see 2 of them has changed. They are kept on this device.')).toBe(true);
+        await press('Try again to save what you wrote');
+        expect(texts()).toEqual(['Four notes', 'Silas lies.', 'The bitter end', 'Rain']);
+
+        await press('Check them');
+        expect(editor().value).toBe('Four secret notes');
+        await press('Save');
+        await press('Check it');
+        expect(editor().value).toBe(secret);
+        await press('Save');
+        expect(texts()).toEqual(['Four secret notes', secret, 'The bitter end', 'Rain']);
+        expect(host.querySelector('app-save-problem')).toBeNull();
+      });
+
+      it('leads to a line of an earlier session, and opens the lines that are folded there', async () => {
+        server.pages.set('s5', gmJournalPage('s5', {
+          kind: 'SESSION', title: 'Session 5', session: { number: 5, date: '2026-12-01', running: false }, audience: { kind: 'ALL' },
+          parts: [{ id: 'recap', text: 'It rained.', audience: { kind: 'ALL' } }], lines: [line('old', 'An old line', { audience: { kind: 'GM' } })],
+        }));
+        await render(PHONE, 's5');
+        await tap('An old line');
+        server.setLine('old', { audience: { kind: 'ALL' } });
+        await type('An old secret', editor());
+        await press('Save');
+        fixture.componentInstance.way.set({ at: { kind: 'page', pageId: 's6' }, trail: [] });
+        await settle();
+        await press('Check it');
+        await settle();
+        expect(host.querySelector('h1')!.textContent).toContain('Session 5');
+        expect(editor().value).toBe('An old secret');
+        expect(host.querySelector<HTMLDetailsElement>('app-journal-gm-lines details')!.open).toBe(true);
       });
 
       it('saves nothing either if the sign has changed while the GM was typing', async () => {
@@ -417,22 +503,6 @@ describe('A session in the Journal of a GM', () => {
         expect(says('who can see it has changed')).toBe(true);
       });
 
-      it('saves nothing with a tap that comes right after the true sign', async () => {
-        await render(PHONE);
-        await tap('Silas lies.');
-        shareElsewhere();
-        await type(secret, editor());
-        await press('Save');
-        await settle(5000);
-        await hear();
-        await press('Try again to save what you wrote');
-        expect(texts()).toEqual(['Four notes', 'Silas lies.']);
-
-        await settle(1000);
-        await press('Try again to save what you wrote');
-        expect(texts()).toEqual(['Four notes', secret]);
-      });
-
       it('knows a line for the GM only by its key, and does not write into it once everyone has it', async () => {
         await render(PHONE);
         server.next.push('lost');
@@ -453,7 +523,7 @@ describe('A session in the Journal of a GM', () => {
         shareElsewhere();
         await type(secret, editor());
         const hold = async (repeat: boolean) => {
-          document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', repeat, bubbles: true, cancelable: true }));
+          pressKey(document.activeElement!, { repeat });
           await settle(30);
         };
         await hold(false);
@@ -469,15 +539,22 @@ describe('A session in the Journal of a GM', () => {
         await type(secret, editor());
         await press('Save');
         await settle(2000);
-        const retry = button('Try again to save what you wrote')!;
-        const held = new KeyboardEvent('keydown', { key: 'Enter', repeat: true, bubbles: true, cancelable: true });
-        retry.dispatchEvent(held);
-        // The browser clicks the button only if nobody prevents that.
-        expect(held.defaultPrevented).toBe(true);
+        // The browser clicks a button only if nobody prevents that.
+        expect(pressKey(button('Check it')!, { repeat: true }).defaultPrevented).toBe(true);
         await tap(secret);
-        const heldToo = new KeyboardEvent('keydown', { key: 'Enter', repeat: true, bubbles: true, cancelable: true });
-        button('Save')!.dispatchEvent(heldToo);
-        expect(heldToo.defaultPrevented).toBe(true);
+        expect(pressKey(button('Save')!, { repeat: true }).defaultPrevented).toBe(true);
+      });
+
+      it('does not count that the GM has just given the line to everyone', async () => {
+        await render(PHONE);
+        await press('Who sees this line: GM only');
+        await press('Also players who join later');
+        server.getGmPage.mockImplementationOnce(() => NEVER);
+        await tap('Silas lies.');
+        await type('Silas lied.', editor());
+        await press('Save');
+        expect(server.lines()[1]).toMatchObject({ text: 'Silas lied.', audience: { kind: 'ALL' } });
+        expect(says('who can see it has changed')).toBe(false);
       });
 
       it('does not count the change that the GM has just made here', async () => {
@@ -523,7 +600,8 @@ describe('A session in the Journal of a GM', () => {
       expect(rows()).toEqual(['Silas lies.', 'Five notes']);
       expect(says('it was deleted on another device')).toBe(true);
 
-      await press('Try again to save what you wrote');
+      await press('Check it');
+      await press('GM only');
       expect(server.lines()[1]).toMatchObject({ text: 'Five notes', audience: { kind: 'GM' } });
     });
 
@@ -661,9 +739,9 @@ describe('A session in the Journal of a GM', () => {
       await type('Silas');
       await settle(400);
       expect(says('No longer live: the line is hidden.')).toBe(true);
-      await press('Done');
+      clickNow(button('Done')!);
+      await settle();
       expect(texts()).toEqual(['S']);
-      await settle(1000);
       await press('Done');
       expect(server.lines()[0]).toMatchObject({ text: 'Silas', audience: { kind: 'GM' }, live: false });
       expect(message()).toBe('');
@@ -682,6 +760,100 @@ describe('A session in the Journal of a GM', () => {
       await press('Tonight');
       expect(rows()).toEqual(['Silas']);
       expect(says('who can see it has changed')).toBe(true);
+    });
+
+    it('says that one player has the line now, before that player gets the rest', async () => {
+      await render(PHONE);
+      await goLive('The duke');
+      server.setLine(server.lines()[0].id, { audience: { kind: 'SOME', userIds: [12] }, live: false });
+      await type('The duke did it');
+      await settle(400);
+      expect(says('No longer live: only Nim Ashe can see this line. They get the rest with “Done”.')).toBe(true);
+      expect(texts()).toEqual(['The duke']);
+      await press('Done');
+      expect(server.lines()[0]).toMatchObject({ text: 'The duke did it', audience: { kind: 'SOME', userIds: [12] } });
+    });
+
+    it('says so too if the page of the session is not for everyone any more', async () => {
+      await render(PHONE);
+      await goLive('The duke');
+      server.changeElsewhere('s6', { audience: { kind: 'SOME', userIds: [11] } });
+      await type('The duke did it');
+      await settle(400);
+      expect(says('No longer live: only Tam Reed can see this line.')).toBe(true);
+    });
+
+    it('does not bring the rest to anybody while it is not known who that is', async () => {
+      await render(PHONE);
+      await goLive('The duke');
+      server.setLine(server.lines()[0].id, { audience: { kind: 'SOME', userIds: [12] }, live: false });
+      server.getGmPage.mockImplementationOnce(() => NEVER);
+      await type('The duke did it');
+      await settle(400);
+      expect(says('No longer live. Checking who sees this line now.')).toBe(true);
+      await press('Done');
+      expect(texts()).toEqual(['The duke']);
+      expect(says('Couldn’t save a line: who can see it has changed.')).toBe(true);
+    });
+
+    const leavePage = (type: 'pagehide' | 'pageshow') => window.dispatchEvent(new Event(type));
+
+    it('never sends what waits for "Done" because the page was closed', async () => {
+      await render(PHONE);
+      await goLive('The abbot');
+      server.setLine(server.lines()[0].id, { live: false });
+      await type('The abbot is');
+      await settle(400);
+      expect(says('No longer live. Everyone gets the rest with “Done”.')).toBe(true);
+      await type('The abbot is the murderer');
+      leavePage('pagehide');
+      await comeBack();
+      await hear();
+      await hear();
+      expect(texts()).toEqual(['The abbot is']);
+      expect(rows()).toEqual(['The abbot is the murderer']);
+      expect(says('Couldn’t save a line: it is no longer live.')).toBe(true);
+    });
+
+    it('goes on when the browser brings the page back as it was', async () => {
+      await render(PHONE);
+      await goLive('S');
+      await type('Some');
+      leavePage('pagehide');
+      leavePage('pageshow');
+      await hear();
+      await settle(400);
+      expect(server.lines()[0]).toMatchObject({ text: 'Some', live: true });
+      expect(says('Live: everyone sees what you type')).toBe(true);
+    });
+
+    it('sends the last words at once when the page goes out of sight', async () => {
+      await render(PHONE);
+      await goLive('S');
+      await type('Something climbs');
+      expect(texts()).toEqual(['S']);
+      vi.spyOn(document, 'hidden', 'get').mockReturnValue(true);
+      document.dispatchEvent(new Event('visibilitychange'));
+      await settle();
+      expect(texts()).toEqual(['Something climbs']);
+    });
+
+    it('still says "Live" while another line is being changed', async () => {
+      tonight([line('a', 'Four notes')]);
+      await render(PHONE);
+      await goLive('Something');
+      await hear();
+      clickOnce(all('app-journal-gm-lines app-journal-line-text')[0]);
+      await settle();
+      expect(field()).toBeNull();
+      expect(rows().at(-1)).toBe('LiveSomething');
+      // It has its own field, once that is back.
+      clickOnce(all('app-journal-gm-lines app-journal-line-text').at(-1)!);
+      await settle();
+      expect(host.querySelector<HTMLTextAreaElement>('app-journal-line-editor textarea')!.value).toBe('Four notes');
+      await press('Cancel');
+      expect(field().value).toBe('Something');
+      expect(rows()).toEqual(['Four notes']);
     });
 
     it('gives the text back if the line was deleted somewhere else', async () => {
@@ -739,6 +911,16 @@ describe('A session in the Journal of a GM', () => {
       expect(page()).toMatchObject({ session: { running: false }, parts: [{ text: 'Four notes', audience: { kind: 'GM' } }] });
       expect(field()).toBeNull();
       expect(says('Lines from the evening')).toBe(true);
+    });
+
+    it('takes the lines along that still wait, before the session ends', async () => {
+      await render(PHONE);
+      await press('Write the recap');
+      drafts.put(7, { key: 'late', pageId: 's6', at: Date.now(), text: 'The last word', audience: { kind: 'GM' }, step: 1 });
+      server.next.length = 0;
+      await press('Save and end session');
+      expect(server.lines().map(({ text }) => text)).toContain('The last word');
+      expect(server.stopSession).toHaveBeenCalledOnce();
     });
 
     it('can stay empty, which only ends the session', async () => {

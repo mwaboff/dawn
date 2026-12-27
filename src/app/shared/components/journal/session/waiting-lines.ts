@@ -5,10 +5,11 @@ import { GmJournalLine, JournalAudienceChange } from '../../../models/journal-ap
 import { JournalService } from '../../../services/journal.service';
 import { ANSWER_TIMEOUT_MS, SaveQueue } from '../../../utils/save-queue';
 import { GM_ONLY, isSameAudience } from '../audience/audience-changes';
+import { isGone, isRefusedForGood } from '../journal-errors';
 import { JournalLive } from '../journal-live.service';
 import { READERS_OF_HIDDEN_PAGE, isReadersChanged } from '../readers-changed';
 import { LineDrafts, WaitingLine } from './line-drafts.service';
-import { isGone, isRefused, refusalOf } from './line-errors';
+import { refusalOf } from './line-errors';
 import { isSameText, writeLine } from './live-line';
 
 /** After this long, only the GM says whether everyone still gets a line. */
@@ -29,8 +30,8 @@ export interface SettledLine {
  *
  * Repeating is safe. A new line is known by its key, so it isn't written twice, and one that everyone was given and that
  * was hidden since stays hidden. When a line that may have arrived is hidden or deleted, it goes out once more for the
- * GM only. That shows nobody anything, says which line it is, and if the first request is still on its way, that one
- * finds its key taken.
+ * GM only. That shows nobody anything and says which line it is. If the first request is still on its way, it finds its
+ * key taken, but only as long as the line is there: after the line is deleted the server doesn't know the key any more.
  */
 export class WaitingLines {
   private readonly journal = inject(JournalService);
@@ -73,15 +74,11 @@ export class WaitingLines {
     return this.failed().has(line.key) || !this.maySend(line);
   }
 
-  /**
-   * The GM wants all of them saved, also those that would have waited for that.
-   *
-   * @param withReaders gives a line the readers that the GM has agreed to
-   */
-  retry(withReaders: (line: WaitingLine) => WaitingLine): void {
+  /** Without an answer the same is sent again. What was refused waits for the GM to look at it. */
+  retry(): void {
     this.failed.set(new Set());
-    this.all().forEach(line => this.drafts.put(this.campaignId(), {
-      ...withReaders(line), at: Date.now(), pageId: line.lineId ? line.pageId : this.runningId() ?? line.pageId, isLive: undefined, problem: undefined,
+    this.all().filter(({ problem }) => !problem).forEach(line => this.drafts.put(this.campaignId(), {
+      ...line, at: Date.now(), pageId: line.lineId ? line.pageId : this.runningId() ?? line.pageId, isLive: undefined,
     }));
     this.send();
   }
@@ -115,7 +112,7 @@ export class WaitingLines {
         this.onSettled(line, settled);
       }),
       catchError((error: unknown) => {
-        if (!isRefused(error)) return throwError(() => error);
+        if (!isRefusedForGood(error)) return throwError(() => error);
         this.unmark(line.key);
         this.onRefused(line, error);
         return of(null);
@@ -162,7 +159,7 @@ export class WaitingLines {
     return hidden$.pipe(
       concatMap(hiding => written$.pipe(map(written => ({ line: written, changes: hiding })))),
       concatMap(({ line: written, changes }) => shared$.pipe(map(sharing => (
-        { line: isToShare ? { ...written, audience } : written, changes: [...changes, ...sharing] })))),
+        { line: isToShare ? { ...written, audience, readers: undefined } : written, changes: [...changes, ...sharing] })))),
     );
   }
 
@@ -192,7 +189,7 @@ export class WaitingLines {
     // Changed again meanwhile, so the GM hasn't heard of this yet. They have to, before that is sent.
     if (!line || (line.at !== at && !isReadersChanged(error))) return;
     if (!line.lineId || !isGone(error)) {
-      this.drafts.put(this.campaignId(), { ...line, problem: refusalOf(error) || 'the server doesn’t take it' });
+      this.drafts.put(this.campaignId(), { ...line, problem: refusalOf(error) });
       this.live.checkSoon();
       return;
     }

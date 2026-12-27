@@ -7,6 +7,15 @@ function click(target: Element, detail: number): void {
   target.dispatchEvent(event);
 }
 
+/** For a spec that mocks `performance.now` with it: the time of the last click, and what was let pass since. */
+export function clickTime(): number {
+  return now;
+}
+
+export function passTime(ms: number): void {
+  now += ms;
+}
+
 /** One click, long after the one before it. */
 export function clickOnce(target: Element): void {
   now += 1000;
@@ -17,6 +26,11 @@ export function clickOnce(target: Element): void {
 export function clickAgain(target: Element, by: 'mouse' | 'finger' = 'mouse'): void {
   now += by === 'mouse' ? 450 : 150;
   click(target, by === 'mouse' ? 2 : 1);
+}
+
+/** One click right now, on the clock of `clickTime`. */
+export function clickNow(target: Element): void {
+  click(target, 1);
 }
 
 /** Two clicks right after each other. */

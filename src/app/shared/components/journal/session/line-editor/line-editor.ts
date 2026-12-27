@@ -33,10 +33,10 @@ import { GmLine, SessionWriting } from '../session-writing';
         }
         <button type="button" class="journal-link cancel" (click)="writing().stopEditing()">Cancel</button>
         @if (sign()) {
-          <button type="button" class="btn btn--primary" [disabled]="isBlank()" (keydown)="ignoreHeldEnter($event)" (click)="save()">Save</button>
+          <button type="button" class="btn btn--primary" [disabled]="isBlank()" (keydown)="ignoreHeldEnter($event)" (click)="save($event)">Save</button>
         } @else {
           <span class="who">
-            <button type="button" class="btn btn--secondary" [disabled]="isBlank()" (keydown)="ignoreHeldEnter($event)" (click)="save('GM')">
+            <button type="button" class="btn btn--secondary" [disabled]="isBlank()" (keydown)="ignoreHeldEnter($event)" (click)="save($event, 'GM')">
               <app-journal-audience-mark aria-hidden="true" [audience]="gmOnly" />GM only
             </button>
             <button type="button" class="btn btn--secondary" [disabled]="isBlank()" (keydown)="ignoreHeldEnter($event)" (click)="share($event)">
@@ -79,7 +79,7 @@ export class LineEditor {
   protected readonly everyone = EVERYONE;
   protected readonly gmOnly = GM_ONLY;
 
-  private readonly isUnread = readFirst(() => this.line().waiting?.problem);
+  private readonly hasToRead = readFirst(() => this.line().waiting?.problem);
 
   constructor() {
     afterNextRender(() => {
@@ -97,11 +97,11 @@ export class LineEditor {
   }
 
   protected share(event: MouseEvent): void {
-    if (!isSecondClick(event) && !this.taps.isHasty(event)) this.save('ALL');
+    if (!isSecondClick(event) && !this.taps.isHasty(event)) this.save(event, 'ALL');
   }
 
-  protected save(to?: 'GM' | 'ALL'): void {
-    if (!this.isUnread()) this.writing().saveEdited(this.line(), to);
+  protected save(event: Event, to?: 'GM' | 'ALL'): void {
+    if (!this.hasToRead(event)) this.writing().saveEdited(this.line(), to);
   }
 
   protected onKey(event: KeyboardEvent): void {
@@ -112,7 +112,7 @@ export class LineEditor {
     } else if (event.key === 'Enter' && !event.shiftKey && this.isWide()) {
       event.preventDefault();
       // Who a new line is for is chosen with its buttons.
-      if (!event.repeat && this.sign()) this.save();
+      if (!event.repeat && this.sign()) this.save(event);
     }
   }
 }

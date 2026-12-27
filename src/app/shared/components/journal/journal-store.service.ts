@@ -1,4 +1,3 @@
-import { HttpErrorResponse } from '@angular/common/http';
 import { DestroyRef, Injectable, effect, inject, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Observable, Subscription, timeout } from 'rxjs';
@@ -8,6 +7,7 @@ import { JournalService } from '../../services/journal.service';
 import { ANSWER_TIMEOUT_MS } from '../../utils/save-queue';
 import { audienceIn, withChange } from './audience/describe-sharing';
 import { AnyJournalIndex, AnyJournalPage, AnyJournalSearchHit, findPage, newsOf } from './journal-contents';
+import { isGone } from './journal-errors';
 import { JournalLive } from './journal-live.service';
 
 /** Whose Journal it is. A GM uses `as` to see exactly what that player is sent. */
@@ -157,7 +157,7 @@ export class JournalStore {
       this.compare();
     }, error => {
       this.isLoadingLists = false;
-      if (isNotFound(error)) {
+      if (isGone(error)) {
         this.close();
       } else {
         this.onFailed('journal');
@@ -193,7 +193,7 @@ export class JournalStore {
       this.clearFailed('page');
       this.markSeen(id);
     }, error => {
-      if (!isNotFound(error)) {
+      if (!isGone(error)) {
         this.onFailed('page');
         return;
       }
@@ -263,8 +263,4 @@ function withLine(lines: readonly GmJournalLine[], lineId: string, line: GmJourn
   const isKnown = lines.some(({ id }) => id === lineId);
   if (line && !isKnown) return [...lines, line];
   return lines.flatMap(other => (other.id === lineId ? line ?? [] : other));
-}
-
-function isNotFound(error: unknown): boolean {
-  return error instanceof HttpErrorResponse && error.status === 404;
 }

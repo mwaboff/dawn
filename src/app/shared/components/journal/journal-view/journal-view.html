@@ -142,7 +142,7 @@
         }
       </div>
       @if (session.hasField()) {
-        <app-journal-line-field [session]="session" [sharing]="sharing" />
+        <app-journal-line-field [session]="session" [index]="gmIndex()!" [sharing]="sharing" />
       }
     }
     @if (hasTableRail()) {

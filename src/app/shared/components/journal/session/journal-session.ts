@@ -7,6 +7,7 @@ import { JournalPlace } from '../journal-place';
 import { JournalSharing } from '../journal-sharing';
 import { JournalWriting } from '../journal-writing';
 import { isForgotten } from './session-days';
+import { WaitingLine } from './line-drafts.service';
 import { SessionStart } from './session-start';
 import { SessionWriting } from './session-writing';
 
@@ -77,6 +78,13 @@ export class JournalSession {
     if (this.tonight()) this.lines.finish(latest => writing.writeRecap(latest));
     else if (this.lacksRecap()) writing.writeRecap(page);
     else writing.edit(page);
+  }
+
+  /** Opens a line that was refused, where the reason stands beside who sees it now. It may be of an earlier session. */
+  check(line: WaitingLine): void {
+    const pageId = line.lineId ? line.pageId : this.tonight()?.id ?? line.pageId;
+    if (this.view.page()?.id !== pageId) this.view.place.go({ kind: 'page', pageId });
+    this.lines.startEditing({ key: line.key, text: line.text, stored: null, waiting: line }, pageId);
   }
 
   /** Lines that still wait go first: once the session has ended it takes no more. */

@@ -1,6 +1,10 @@
 <app-journal-sharing-message isInField [sharing]="sharing()" />
 @if (problem(); as problem) {
-  <app-save-problem [message]="problem" retryLabel="Try again to save what you wrote" (retry)="retry()" (keydown)="ignoreHeldEnter($event)" />
+  <app-save-problem [message]="problem" [retryLabel]="canRetry() ? 'Try again to save what you wrote' : undefined" (retry)="writing().retry()" (keydown)="ignoreHeldEnter($event)">
+    @if (refused()[0]; as line) {
+      <button type="button" class="btn btn--secondary btn--sm check" (click)="session().check(line)">{{ refused().length > 1 ? 'Check them' : 'Check it' }}</button>
+    }
+  </app-save-problem>
 }
 <p class="sr-only" role="status">{{ writing().isLive() ? liveText() : '' }}</p>
 
@@ -19,7 +23,7 @@
 
 @if (writing().isLive()) {
   <div class="buttons">
-    <button type="button" class="btn btn--primary" (mousedown)="keepFocus($event)" (keydown)="ignoreHeldEnter($event)" (click)="endLive()">Done</button>
+    <button type="button" class="btn btn--primary" (mousedown)="keepFocus($event)" (keydown)="ignoreHeldEnter($event)" (click)="endLive($event)">Done</button>
   </div>
 } @else if (!isEmpty()) {
   <div class="buttons">

@@ -5,10 +5,11 @@ import { EditJournalLineRequest, GmJournalAddedLine, GmJournalLine, JournalAudie
 import { JournalService } from '../../../services/journal.service';
 import { SaveQueue } from '../../../utils/save-queue';
 import { EVERYONE } from '../audience/audience-changes';
+import { isGone, isRefusedForGood } from '../journal-errors';
 import { asStored } from '../page-editor/page-form';
 import { isReadersChanged } from '../readers-changed';
 import { WaitingLine } from './line-drafts.service';
-import { isGone, isRefused, refusalOf } from './line-errors';
+import { NO_LONGER_LIVE, READERS_CHANGED, refusalOf } from './line-errors';
 
 const PAUSE_MS = 400;
 /** Whoever types without a pause is read this often. */
@@ -22,8 +23,8 @@ export interface LiveLineTools {
   readonly saves: SaveQueue;
   /** Keeps on the device what the server doesn't have. Null once it has all of it. */
   readonly keep: (line: WaitingLine | null) => void;
-  /** Others can see it than the screen shows. */
-  readonly onReadersChanged: () => void;
+  /** Nothing more goes out from here. Others may see it now than the screen shows. */
+  readonly onEnded: (line: LiveLine) => void;
   /** The server has it now, and everyone sees it. This can come after the end. */
   readonly onStarted: (line: LiveLine) => void;
   /** It was deleted somewhere else. */
@@ -46,9 +47,10 @@ export class LiveLine {
   /** Why the last text didn't reach the server. Empty if there was no answer. */
   readonly problem = signal<string | null>(null);
   readonly id = computed(() => this.stored()?.id);
-  private readonly ended = signal(false);
-  /** It was hidden or ended somewhere else, or another line is live now. */
-  readonly hasEnded = this.ended.asReadonly();
+  private readonly ending = signal<string | null>(null);
+  /** Why it isn't live any more though the GM didn't end it: it was hidden or ended somewhere else, or another line is live now. */
+  readonly whyEnded = this.ending.asReadonly();
+  readonly hasEnded = computed(() => this.ending() !== null);
   /** What everyone was given with it, for "Undo". */
   change: JournalAudienceChange | null = null;
   /** The number of its last change. */
@@ -66,7 +68,7 @@ export class LiveLine {
   type(text: string): void {
     this.typed.set(text);
     this.unsentSince ??= Date.now();
-    this.tools.keep({ ...this.toWaiting(), isLive: true });
+    this.keep();
     this.sendSoon();
   }
 
@@ -79,16 +81,26 @@ export class LiveLine {
   finish(): WaitingLine | null {
     this.isOver = true;
     clearTimeout(this.timer);
-    if (this.typed().trim()) return this.toWaiting();
-    return this.sent === null ? null : { ...this.toWaiting(), text: this.sent, isDeleted: true };
+    return this.rest();
   }
 
-  private toWaiting(): WaitingLine {
-    const stored = this.stored();
-    return {
-      key: this.key, pageId: this.pageId, at: Date.now(), text: this.typed(), audience: stored?.audience ?? EVERYONE,
-      lineId: stored?.id, readers: stored?.readers, step: this.step + 1, sentTo: !stored && this.sent !== null ? 'ALL' : undefined,
+  private keep(): void {
+    const rest = this.rest();
+    this.tools.keep(rest && { ...rest, isLive: true });
+  }
+
+  /**
+   * All that is left of it once nobody writes it any more, on whatever way that happens. If it has ended before, everyone
+   * was only to get this with "Done", so it has a `problem` and never goes out by itself.
+   */
+  private rest(): WaitingLine | null {
+    const [stored, text] = [this.stored(), this.typed()];
+    const line = {
+      key: this.key, pageId: this.pageId, at: Date.now(), text, audience: stored?.audience ?? EVERYONE, problem: this.ending() ?? undefined,
+      lineId: stored?.id, readers: stored?.readers, step: this.step + 1, sentTo: !stored && this.sent !== null ? 'ALL' as const : undefined,
     };
+    if (text.trim()) return line;
+    return this.sent === null ? null : { ...line, text: this.sent, isDeleted: true, problem: undefined };
   }
 
   private sendSoon(): void {
@@ -101,7 +113,7 @@ export class LiveLine {
   }
 
   private canSend(): boolean {
-    return !this.isOver && !this.isSending && !this.ended();
+    return !this.isOver && !this.isSending && !this.hasEnded();
   }
 
   private send(): void {
@@ -118,6 +130,7 @@ export class LiveLine {
         this.problem.set(null);
         if (this.isOver) return;
         if (this.unsentSince === null) this.tools.keep(null);
+        else if (this.hasEnded()) this.keep();
         else this.sendSoon();
       },
     });
@@ -133,7 +146,7 @@ export class LiveLine {
     this.sent = text;
     if (stored) return writeLine(journal, campaignId, stored.id, { text, live: true, step: ++this.step, readers: stored.readers ?? '' }).pipe(tap(line => {
       this.onAnswer(line);
-      this.ended.set(!line.live);
+      if (!line.live) this.end(NO_LONGER_LIVE);
     }));
     return journal.addLine(campaignId, { text, audience: { kind: 'ALL' }, live: true, key: this.key }).pipe(tap(added => this.onAdded(added)));
   }
@@ -141,7 +154,7 @@ export class LiveLine {
   private onAdded({ line, change }: GmJournalAddedLine): void {
     this.change = change;
     this.onAnswer(line);
-    this.ended.set(line.audience.kind !== 'ALL');
+    if (line.audience.kind !== 'ALL') this.end(NO_LONGER_LIVE);
     // A request that had arrived before is answered with the text of then.
     if (!isSameText(line.text, this.sent ?? '')) this.unsentSince ??= Date.now();
     this.tools.onStarted(this);
@@ -150,6 +163,12 @@ export class LiveLine {
   private onAnswer(line: GmJournalLine): void {
     this.step = Math.max(this.step, line.step);
     this.stored.set(line);
+  }
+
+  private end(why: string): void {
+    if (this.isOver) return;
+    this.ending.set(why);
+    this.tools.onEnded(this);
   }
 
   private onFailed(error: unknown): void {
@@ -161,13 +180,13 @@ export class LiveLine {
     }
     // Nothing goes out any more before the GM has seen who gets it now.
     if (isReadersChanged(error)) {
-      this.ended.set(true);
-      this.tools.onReadersChanged();
+      this.end(READERS_CHANGED);
+      this.keep();
       return;
     }
-    this.problem.set(isRefused(error) ? refusalOf(error) : '');
+    this.problem.set(isRefusedForGood(error) ? refusalOf(error) : '');
     // What was refused would be refused again, until something else is typed.
-    if (!isRefused(error)) this.timer = setTimeout(() => this.send(), TRY_AGAIN_MS);
+    if (!isRefusedForGood(error)) this.timer = setTimeout(() => this.send(), TRY_AGAIN_MS);
   }
 }
 

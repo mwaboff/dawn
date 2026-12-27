@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, afterRenderEffect, computed, inject, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, afterNextRender, computed, inject, input, output } from '@angular/core';
 
 import { GmJournalIndex, GmJournalPage } from '../../../../models/journal-api.model';
 import { ignoreHeldEnter, isSecondClick } from '../../../../utils/double-click.utils';
@@ -6,7 +6,7 @@ import { EVERYONE } from '../../audience/audience-changes';
 import { closedLinkWarnings } from '../../audience/closed-links';
 import { DeliberateTaps, SETTLE_MS } from '../../audience/deliberate-taps';
 import { staysWith, textsOn } from '../../audience/describe-sharing';
-import { READING_MS } from '../../readers-changed';
+import { readFirst } from '../../audience/read-first';
 
 /** Before a page that not everyone has goes on the table: what everyone gets with it, and what not. */
 @Component({
@@ -48,22 +48,20 @@ export class ShowWindow {
 
   /** The button moves when a line above it comes or goes. */
   private readonly hasJustMoved = this.taps.watch(() => this.notes().join());
+  private readonly hasToRead = readFirst(() => (this.hasChanged() ? this.notes().join() : null));
   private shownAt = Infinity;
 
   constructor() {
-    afterRenderEffect(() => {
-      // Counts anew when it says that something has changed.
-      this.hasChanged();
-      this.shownAt = performance.now();
-    });
+    afterNextRender(() => (this.shownAt = performance.now()));
   }
 
   /** The window can come back by itself, under a finger that tapped twice. */
   private hasJustOpened({ timeStamp }: MouseEvent): boolean {
-    return timeStamp - this.shownAt < (this.hasChanged() ? READING_MS : SETTLE_MS);
+    return timeStamp - this.shownAt < SETTLE_MS;
   }
 
   protected confirm(event: MouseEvent, shown: GmJournalPage): void {
-    if (!isSecondClick(event) && !this.isWaiting() && !this.taps.isHasty(event) && !this.hasJustMoved(event) && !this.hasJustOpened(event)) this.confirmed.emit(shown);
+    if (isSecondClick(event) || this.isWaiting() || this.taps.isHasty(event)) return;
+    if (!this.hasJustMoved(event) && !this.hasJustOpened(event) && !this.hasToRead(event)) this.confirmed.emit(shown);
   }
 }

@@ -6,6 +6,7 @@ import { GmJournalPage, GmJournalSavedPage, JournalAudience } from '../../../mod
 import { JournalService } from '../../../services/journal.service';
 import { SaveQueue } from '../../../utils/save-queue';
 import { JournalDraft, JournalDrafts } from '../journal-drafts.service';
+import { fieldErrorsOf, isGone, isRefusedForGood } from '../journal-errors';
 import { toOrdinaryPage } from '../frame-builder/frame-answers';
 import type { SavedAudiences } from '../journal-sharing';
 import { READERS_OF_HIDDEN_PAGE, isReadersChanged } from '../readers-changed';
@@ -292,16 +293,16 @@ export class WrittenPage {
     if (pageId === null || this.saving()) return;
     this.lastProblem.set(null);
     this.saving.set(true);
-    const isGone = () => {
+    const onGone = () => {
       this.saving.set(false);
       this.discard();
       this.tools.onDeleted(this);
     };
     this.tools.saves.add(this.tools.journal.deletePage(this.tools.campaignId, pageId)).subscribe({
-      next: isGone,
+      next: onGone,
       error: (error: unknown) => {
-        if (error instanceof HttpErrorResponse && error.status === 404) {
-          isGone();
+        if (isGone(error)) {
+          onGone();
           return;
         }
         this.saving.set(false);
@@ -401,7 +402,7 @@ export class WrittenPage {
   private onFailed(error: unknown): void {
     const status = error instanceof HttpErrorResponse ? error.status : 0;
     // Refused, so the server has not taken it. Without a login it wasn't even asked.
-    if (status >= 400 && status < 500 && status !== 401) this.unanswered.set(null);
+    if (isRefusedForGood(error)) this.unanswered.set(null);
     this.keep();
     const pageId = this.id();
     if (pageId !== null && isReadersChanged(error)) {
@@ -426,7 +427,7 @@ export class WrittenPage {
       error: (error: unknown) => {
         this.saving.set(false);
         // Nothing is decided yet, so the question stays, unless there is no other version any more.
-        if (error instanceof HttpErrorResponse && error.status === 404) this.lastProblem.set({ kind: 'deleted' });
+        if (isGone(error)) this.lastProblem.set({ kind: 'deleted' });
       },
     });
   }
@@ -467,11 +468,6 @@ function joinAudiences(first: SavedAudiences, then: SavedAudiences): SavedAudien
     changes: [...first.changes, ...then.changes],
     isRepeat: true,
   };
-}
-
-function fieldErrorsOf(error: unknown): Record<string, string> | undefined {
-  if (!(error instanceof HttpErrorResponse) || error.status !== 400) return undefined;
-  return (error.error as { fieldErrors?: Record<string, string> } | null)?.fieldErrors;
 }
 
 /** In words that follow "Couldn’t save this page: ". */
