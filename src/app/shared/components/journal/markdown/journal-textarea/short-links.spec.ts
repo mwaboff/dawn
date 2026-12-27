@@ -189,7 +189,7 @@ describe('the short form of links in the text box', () => {
       expect(copied(marked)).toEqual([stored, taken]);
     });
 
-    it.each(['¦a¦ [[Salt]]', 'a [[¦Salt¦]]', '\\¦[[Salt]]¦', 'a ¦[[Nobody]]¦', '¦[her](page:od)¦'])('leaves the browser to copy %s', marked => {
+    it.each(['¦a¦ [[Salt]]', 'a [¦¦[Salt]]', 'a [[¦Salt¦]]', '\\¦[[Salt]]¦', 'a ¦[[Nobody]]¦', '¦[her](page:od)¦'])('leaves the browser to copy %s', marked => {
       expect(copied(marked)).toBeNull();
     });
   });

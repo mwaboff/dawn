@@ -85,7 +85,10 @@ describe('PageEditor', () => {
     };
   });
 
-  afterEach(() => host.remove());
+  afterEach(() => {
+    vi.useRealTimers();
+    host.remove();
+  });
 
   describe('who sees a part', () => {
     it('is said as things are, on a page that everyone has', async () => {
@@ -286,7 +289,7 @@ describe('PageEditor', () => {
   });
 
   it('says that brackets are no link, once nobody is writing there any more', async () => {
-    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     await edit(pageWith({ kind: 'GM' }, { kind: 'ALL' }));
     const box = all('textarea')[0] as HTMLTextAreaElement;
     box.focus();
@@ -294,10 +297,19 @@ describe('PageEditor', () => {
     expect(all('.warning')).toEqual([]);
 
     box.blur();
+    await vi.advanceTimersByTimeAsync(200);
+    await fixture.whenStable();
+    expect(all('.warning')).toEqual([]);
+
+    box.focus();
+    await vi.advanceTimersByTimeAsync(300);
+    await fixture.whenStable();
+    expect(all('.warning')).toEqual([]);
+
+    box.blur();
     await vi.advanceTimersByTimeAsync(300);
     await fixture.whenStable();
     expect(all('.warning').map(element => element.textContent)).toEqual(['“[[Nobody]]” isn’t a link: no page has that name.']);
-    vi.useRealTimers();
   });
 
   it('shows how the page reads, and goes back to the text', async () => {

@@ -4,8 +4,8 @@ import { TextEdit, pageLink, pageLinksIn, toggleWrap } from './markdown-edits';
  * A link to a page is stored as Markdown, `[Odile Marrow](page:4yy3)`, and that is the only form outside the
  * text box. The box shows it as `[[Odile Marrow]]`.
  *
- * Only a link whose words are exactly the page's title is shown short. With any other words the title would
- * come into a text that never had it, and one slip later the players could read the name of a hidden page.
+ * Only a link whose words are exactly the page's title is shown short, so that no title comes into a text that
+ * didn't have it.
  */
 
 export interface LinkablePage {
@@ -122,7 +122,7 @@ function withWholeLinks(boxText: string, start: number, end: number, names: Page
  * short form. Letters from within a name are only letters. `null` if it is just what is selected.
  */
 export function toClipboard(boxText: string, start: number, end: number, names: PageNames): { from: number; to: number; stored: string } | null {
-  if (bracketsIn(boxText, names).some(({ nameFrom, to }) => start >= nameFrom && end <= to - 2)) return null;
+  if (start === end || bracketsIn(boxText, names).some(({ nameFrom, to }) => start >= nameFrom && end <= to - 2)) return null;
   const { from, to } = withWholeLinks(boxText, start, end, names);
   const selected = boxText.slice(from, to);
   // Brackets that are only text keep their backslash. It says the same everywhere.
