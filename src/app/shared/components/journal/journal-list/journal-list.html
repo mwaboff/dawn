@@ -1,0 +1,42 @@
+<ul>
+  @if (tonight(); as session) {
+    <li>
+      <app-journal-row
+        label="Tonight"
+        [note]="'Session ' + session.session!.number"
+        [isCurrent]="openPageId() === session.id"
+        (chosen)="go.emit({ kind: 'page', pageId: session.id })"
+      />
+    </li>
+  }
+  @if (hasNotes()) {
+    <li><app-journal-row label="Session notes" [isCurrent]="beside()?.kind === 'notes'" (chosen)="go.emit({ kind: 'notes' })" /></li>
+  }
+
+  @for (section of sections(); track section.id) {
+    @let isOpen = openSection() === section.id;
+    <li [class.after-rule]="$first && (tonight() || hasNotes())">
+      <app-journal-row
+        [label]="section.title"
+        [isNew]="section.isNew && !isOpen"
+        [isOpen]="beside() ? isOpen : undefined"
+        [isCurrent]="beside()?.kind === 'section' && isOpen"
+        (chosen)="onSection(section.id)"
+      />
+      @if (isOpen) {
+        <ul class="things">
+          @for (entry of section.entries; track entry.page?.id ?? entry.character?.sheetId) {
+            <li>
+              <button type="button" class="thing" [attr.aria-current]="entry.page && entry.page.id === openPageId() ? 'page' : null" (click)="onEntry(entry)">
+                <span class="thing__title">{{ entry.title }}</span>
+                @if (entry.page?.isNew) {
+                  <app-journal-dot />
+                }
+              </button>
+            </li>
+          }
+        </ul>
+      }
+    </li>
+  }
+</ul>

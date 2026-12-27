@@ -1,0 +1,61 @@
+import { ChangeDetectionStrategy, Component, computed, input, linkedSignal, output } from '@angular/core';
+
+import {
+  AnyJournalIndex, JOURNAL_SECTIONS, JournalEntry, JournalSectionId, entriesOf, findPage, runningSession, sectionOfKind,
+} from '../journal-contents';
+import { JournalDot } from '../journal-dot/journal-dot';
+import { JournalSpot } from '../journal-place';
+import { JournalRow } from '../journal-row/journal-row';
+
+/** Everything in the Journal by section. Beside an open page the section it belongs to shows its things. */
+@Component({
+  selector: 'app-journal-list',
+  imports: [JournalDot, JournalRow],
+  templateUrl: './journal-list.html',
+  styleUrl: './journal-list.css',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class JournalList {
+  readonly index = input.required<AnyJournalIndex>();
+  /** What is open beside the list. Null where the list stands alone. */
+  readonly beside = input<JournalSpot | null>(null);
+  readonly hasNotes = input(false);
+  /** Off where "Tonight" stands above the list already. */
+  readonly hasTonight = input(true);
+
+  readonly go = output<JournalSpot>();
+  readonly openSheet = output<number>();
+
+  readonly tonight = computed(() => (this.hasTonight() ? runningSession(this.index()) : undefined));
+  readonly sections = computed(() => JOURNAL_SECTIONS
+    .map(section => ({ ...section, entries: entriesOf(this.index(), section) }))
+    .filter(({ entries }) => entries.length > 0)
+    .map(section => ({ ...section, isNew: section.entries.some(({ page }) => page?.isNew) })));
+
+  readonly openPageId = computed(() => {
+    const beside = this.beside();
+    return beside?.kind === 'page' ? beside.pageId : null;
+  });
+  private readonly sectionBeside = computed<JournalSectionId | null>(() => {
+    const beside = this.beside();
+    if (beside?.kind === 'section') return beside.section;
+    const page = beside?.kind === 'page' && findPage(this.index(), beside.pageId);
+    return page && !page.session?.running ? sectionOfKind(page.kind).id : null;
+  });
+  /** The section that shows its things. Another tap on it folds them away. */
+  readonly openSection = linkedSignal(() => this.sectionBeside());
+
+  onSection(section: JournalSectionId): void {
+    const beside = this.beside();
+    if (beside?.kind === 'section' && beside.section === section) {
+      this.openSection.update(open => (open === section ? null : section));
+    } else {
+      this.go.emit({ kind: 'section', section });
+    }
+  }
+
+  onEntry({ page, character }: JournalEntry): void {
+    if (page) this.go.emit({ kind: 'page', pageId: page.id });
+    else if (character) this.openSheet.emit(character.sheetId);
+  }
+}

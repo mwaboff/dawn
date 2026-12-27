@@ -6,7 +6,7 @@ import { DiceRollerService } from '../../../../../../../core/services/dice-rolle
 import { ResourceTracker } from '../../../../../../../shared/components/resource-tracker/resource-tracker';
 import { EscapeStack } from '../../../../../../../shared/services/escape-stack.service';
 import { ScreenLayout } from '../../../../../../../shared/services/screen-layout.service';
-import { characterSheetPath } from '../../../../../../character-sheet/character-sheet-routes';
+import { characterSheetPath } from '../../../../../../../shared/utils/character-routes.utils';
 import { injectNow } from '../../../../data-age';
 import { GmScreenContext } from '../../../../gm-screen-context.service';
 import { PartySheets } from '../../../../party-sheets.service';

@@ -1,0 +1,213 @@
+import { HttpErrorResponse } from '@angular/common/http';
+import { DestroyRef, Injectable, effect, inject, signal, untracked } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Observable, Subscription, timeout } from 'rxjs';
+
+import { JournalService } from '../../services/journal.service';
+import { ANSWER_TIMEOUT_MS } from '../../utils/save-queue';
+import { AnyJournalIndex, AnyJournalPage, findPage, newsOf } from './journal-contents';
+import { JournalLive } from './journal-live.service';
+
+/** Whose Journal it is. A GM uses `as` to see exactly what that player is sent. */
+export type JournalSource = { readonly role: 'player'; readonly as?: number } | { readonly role: 'gm' };
+
+/** The open page is not there, or not there any more. `wasThere`: this reader had it until now. */
+export interface MissingPage {
+  readonly wasThere: boolean;
+}
+
+/**
+ * What one Journal view shows: the lists and the open page. Of two loads of the same thing only the later
+ * one counts.
+ *
+ * Each answered check of {@link JournalLive} is compared once with what is on screen. If something has
+ * changed, or could not be loaded, all of it is loaded again. So after a lost answer nothing that was taken
+ * back stays longer than until the next check.
+ */
+@Injectable()
+export class JournalStore {
+  private readonly journal = inject(JournalService);
+  private readonly live = inject(JournalLive);
+  private readonly destroyRef = inject(DestroyRef);
+
+  private readonly lists = signal<AnyJournalIndex | null>(null);
+  private readonly openPage = signal<AnyJournalPage | null>(null);
+  private readonly missingPage = signal<MissingPage | null>(null);
+  private readonly failedLoad = signal<'journal' | 'page' | null>(null);
+  private readonly closed = signal(false);
+
+  readonly index = this.lists.asReadonly();
+  /** Null while it loads. */
+  readonly page = this.openPage.asReadonly();
+  readonly missing = this.missingPage.asReadonly();
+  readonly failed = this.failedLoad.asReadonly();
+  /** This user has no Journal here, or none any more. */
+  readonly isClosed = this.closed.asReadonly();
+
+  private campaignId = 0;
+  private source: JournalSource = { role: 'player' };
+  private pageId: string | null = null;
+  private loadingLists?: Subscription;
+  private loadingPage?: Subscription;
+
+  private isLoadingLists = false;
+  /** The page is to be loaded after the lists. Not if only "New" has changed. */
+  private isPageOld = false;
+  /** The revision of the lists on screen. */
+  private shownRevision: string | null = null;
+  /** A check was answered and is still to be compared with it. */
+  private hasNewCheck = false;
+
+  constructor() {
+    effect(() => {
+      // Each answer is a new object, also when its revision is the old one.
+      const status = this.live.status();
+      untracked(() => {
+        this.hasNewCheck = status !== null;
+        this.compare();
+      });
+    });
+    effect(() => {
+      if (this.live.connection() === 'gone') untracked(() => this.close());
+    });
+  }
+
+  use(campaignId: number, source: JournalSource): void {
+    this.campaignId = campaignId;
+    this.source = source;
+    this.lists.set(null);
+    this.openPage.set(null);
+    this.failedLoad.set(null);
+    this.closed.set(false);
+    this.reload();
+  }
+
+  open(pageId: string | null): void {
+    if (pageId === this.pageId) return;
+    this.pageId = pageId;
+    this.loadingPage?.unsubscribe();
+    this.openPage.set(null);
+    this.missingPage.set(null);
+    this.clearFailed('page');
+    if (this.lists() !== null) this.loadPage();
+  }
+
+  /** Loads the lists and then the open page. What is on screen stays until the answers are here. */
+  reload(): void {
+    this.isPageOld = true;
+    this.loadLists();
+  }
+
+  private loadLists(): void {
+    // As another player, the answer has that player's revision, which never equals the GM's own.
+    const revisionNow = this.live.revision();
+    const isOwn = this.source.role === 'gm' || this.source.as === undefined;
+
+    this.loadingLists?.unsubscribe();
+    this.isLoadingLists = true;
+    this.loadingLists = this.load(this.getLists(), index => {
+      this.isLoadingLists = false;
+      this.shownRevision = isOwn ? index.revision : revisionNow;
+      this.onLists(index);
+      this.compare();
+    }, error => {
+      this.isLoadingLists = false;
+      if (isNotFound(error)) {
+        this.close();
+      } else {
+        this.failedLoad.set('journal');
+        this.compare();
+      }
+    });
+  }
+
+  private compare(): void {
+    const isInUse = this.lists() !== null || this.failedLoad() !== null;
+    if (!this.hasNewCheck || !isInUse || this.isLoadingLists) return;
+    this.hasNewCheck = false;
+    if (this.failedLoad() !== null || this.live.revision() !== this.shownRevision) this.reload();
+  }
+
+  private onLists(index: AnyJournalIndex): void {
+    const before = this.lists();
+    this.lists.set(index);
+    this.clearFailed('journal');
+    if (this.pageId === null) return;
+    const wasThere = before !== null && findPage(before, this.pageId) !== undefined;
+    if (wasThere && !findPage(index, this.pageId)) this.lose({ wasThere });
+    else if (this.isPageOld) this.loadPage();
+  }
+
+  private loadPage(): void {
+    const id = this.pageId;
+    if (id === null) return;
+    this.isPageOld = false;
+    this.loadingPage?.unsubscribe();
+    this.loadingPage = this.load(this.getPage(id), page => {
+      this.openPage.set(page);
+      this.clearFailed('page');
+      this.markSeen(id);
+    }, error => {
+      if (!isNotFound(error)) {
+        this.failedLoad.set('page');
+        return;
+      }
+      const index = this.lists();
+      this.lose({ wasThere: this.openPage() !== null || (index !== null && findPage(index, id) !== undefined) });
+      this.loadLists();
+    });
+  }
+
+  private lose(page: MissingPage): void {
+    this.loadingPage?.unsubscribe();
+    this.openPage.set(null);
+    this.missingPage.set(page);
+  }
+
+  private close(): void {
+    this.loadingLists?.unsubscribe();
+    this.loadingPage?.unsubscribe();
+    this.lists.set(null);
+    this.openPage.set(null);
+    this.failedLoad.set(null);
+    this.closed.set(true);
+  }
+
+  private clearFailed(load: 'journal' | 'page'): void {
+    if (this.failedLoad() === load) this.failedLoad.set(null);
+  }
+
+  /** Nobody has to know if this fails: the page then stays new until it is opened again. */
+  private markSeen(pageId: string): void {
+    if (this.source.role === 'gm' || this.source.as !== undefined) return;
+    this.load(this.journal.markSeen(this.campaignId, pageId), () => {
+      if (this.isNew(pageId)) this.loadLists();
+    }, () => undefined);
+  }
+
+  private isNew(pageId: string): boolean {
+    const index = this.lists();
+    if (index === null) return false;
+    return findPage(index, pageId)?.isNew === true || newsOf(index).some(item => item.pageId === pageId);
+  }
+
+  private getLists(): Observable<AnyJournalIndex> {
+    return this.source.role === 'gm'
+      ? this.journal.getGmIndex(this.campaignId)
+      : this.journal.getIndex(this.campaignId, this.source.as);
+  }
+
+  private getPage(pageId: string): Observable<AnyJournalPage> {
+    return this.source.role === 'gm'
+      ? this.journal.getGmPage(this.campaignId, pageId)
+      : this.journal.getPage(this.campaignId, pageId, this.source.as);
+  }
+
+  private load<T>(request: Observable<T>, next: (answer: T) => void, error: (error: unknown) => void): Subscription {
+    return request.pipe(timeout(ANSWER_TIMEOUT_MS), takeUntilDestroyed(this.destroyRef)).subscribe({ next, error });
+  }
+}
+
+function isNotFound(error: unknown): boolean {
+  return error instanceof HttpErrorResponse && error.status === 404;
+}

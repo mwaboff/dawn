@@ -308,11 +308,13 @@ export interface SetJournalAudienceRequest extends JournalAudienceState {
 /**
  * The things whose audience a change has changed, as they are now and as they were. Both lists are empty
  * if nothing changed. "Undo" sends it back as it came; the server refuses it (409) if anything in it is
- * no longer as in `now`.
+ * no longer as in `now`, or if it would show somebody a page that has changed since.
  */
 export interface JournalAudienceChange {
   now: JournalAudienceState[];
   before: JournalAudienceState[];
+  /** The page as the change left it, for the server to compare. */
+  state: string;
 }
 
 /** A saved page, with the parts whose audience the save changed. */

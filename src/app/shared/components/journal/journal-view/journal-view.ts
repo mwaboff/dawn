@@ -1,0 +1,162 @@
+import { NgTemplateOutlet } from '@angular/common';
+import {
+  ChangeDetectionStrategy, Component, ElementRef, TemplateRef, afterRenderEffect, computed, effect, inject, input, model, output, untracked,
+  viewChild,
+} from '@angular/core';
+import { Router } from '@angular/router';
+
+import { characterSheetPath } from '../../../utils/character-routes.utils';
+import { hostWidth } from '../../../utils/host-width.utils';
+import { SaveProblem } from '../../save-problem/save-problem';
+import { GmPage } from '../gm-page/gm-page';
+import { entriesOf, findPage, runningSession, sectionById } from '../journal-contents';
+import { JournalList } from '../journal-list/journal-list';
+import { JournalLive } from '../journal-live.service';
+import { JOURNAL_START, JournalNotice, JournalPlace, JournalSpot, JournalStep, JournalWay } from '../journal-place';
+import { JournalSource, JournalStore } from '../journal-store.service';
+import { PageView, ReadablePage } from '../page-view/page-view';
+import { SectionView } from '../section-view/section-view';
+import { StartView } from '../start-view/start-view';
+
+/** From this width, in px, the list stands beside what is open. The style sheets ask for it as `journal`. */
+const ROOM_FOR_LIST = 640;
+
+const NOTICES: Record<JournalNotice, string> = {
+  takenBack: 'Your GM took this back.',
+  notInJournal: 'This page isn’t in your Journal.',
+  deleted: 'This page was deleted.',
+};
+
+/** What the Journal needs of a phone's screen: `top` the rows above it, `all` the tab bar as well. */
+export type JournalCovers = 'none' | 'top' | 'all';
+
+/**
+ * The Journal of a campaign: a list, and beside it one thing that is open. Without the room it is one or the
+ * other. It fills its host's box and scrolls inside.
+ *
+ * The host provides a {@link JournalLive} and starts it. The view has a {@link JournalStore} of its own, so a
+ * second one can show the same Journal as somebody else sees it.
+ */
+@Component({
+  selector: 'app-journal-view',
+  imports: [GmPage, JournalList, NgTemplateOutlet, PageView, SaveProblem, SectionView, StartView],
+  templateUrl: './journal-view.html',
+  styleUrls: ['./journal-view.css', '../journal-shared.css'],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  providers: [JournalStore],
+})
+export class JournalView {
+  readonly store = inject(JournalStore);
+  private readonly live = inject(JournalLive);
+  private readonly router = inject(Router);
+
+  readonly campaignId = input.required<number>();
+  readonly source = input.required<JournalSource>();
+  /** Where the user is. A host that has an address for it binds both ways, any other leaves it alone. */
+  readonly way = model<JournalWay>(JOURNAL_START);
+  /** The name of what lies before the Journal, if it is a page of its own. */
+  readonly outside = input<string | null>(null);
+  /** The GM's session notes. Without them the list has no row for them. */
+  readonly notes = input<TemplateRef<unknown>>();
+  /** The user goes back to what lies before the Journal. */
+  readonly left = output<void>();
+  readonly covers = output<JournalCovers>();
+
+  private readonly main = viewChild<ElementRef<HTMLElement>>('main');
+  private readonly width = hostWidth();
+  readonly isWide = computed(() => this.width() >= ROOM_FOR_LIST);
+  readonly isGm = computed(() => this.source().role === 'gm');
+  readonly isEmpty = computed(() => this.store.index()?.pages.length === 0);
+
+  readonly place = new JournalPlace(this.way, {
+    index: this.store.index,
+    outside: this.outside,
+    leave: () => this.left.emit(),
+    scrolled: () => this.main()?.nativeElement.scrollTop ?? 0,
+  });
+  /** What is open. Beside the list the GM's start is not a screen: it is what they most likely need. */
+  readonly open = computed<JournalSpot>(() => {
+    const at = this.place.at();
+    const index = this.store.index();
+    if (at.kind !== 'start' || !this.isGm() || !this.isWide() || !index) return at;
+    const tonight = runningSession(index);
+    if (tonight) return { kind: 'page', pageId: tonight.id };
+    return this.notes() && !this.isEmpty() ? { kind: 'notes' } : at;
+  });
+
+  /** The page that is open, or what the lists know of it until it is loaded. */
+  readonly page = computed<ReadablePage | undefined>(() => {
+    const open = this.open();
+    const index = this.store.index();
+    const loaded = this.store.page();
+    if (open.kind !== 'page' || !index) return undefined;
+    return loaded?.id === open.pageId ? loaded : findPage(index, open.pageId);
+  });
+
+  private readonly isInEmptySection = computed(() => {
+    const at = this.place.at();
+    const index = this.store.index();
+    return at.kind === 'section' && index !== null && entriesOf(index, sectionById(at.section)).length === 0;
+  });
+
+  readonly notice = computed(() => {
+    const notice = this.place.notice();
+    return notice && NOTICES[notice];
+  });
+  /** On the GM screen its own line says that there is no connection. */
+  readonly hasNoConnection = computed(() => this.outside() !== null && this.live.connection() === 'failing');
+
+  private arrivedAt: JournalStep | undefined;
+  private isSettled = false;
+
+  constructor() {
+    effect(() => {
+      const [campaignId, source] = [this.campaignId(), this.source()];
+      untracked(() => this.store.use(campaignId, source));
+    });
+    effect(() => {
+      const open = this.open();
+      untracked(() => this.store.open(open.kind === 'page' ? open.pageId : null));
+    });
+    effect(() => {
+      const missing = this.store.missing();
+      if (!missing) return;
+      untracked(() => {
+        if (this.isGm()) this.place.startOver('deleted');
+        else this.place.startOver(missing.wasThere ? 'takenBack' : 'notInJournal');
+      });
+    });
+    effect(() => {
+      const isNothingHere = this.store.isClosed() || this.isInEmptySection();
+      if (isNothingHere && this.place.at().kind !== 'start') untracked(() => this.place.startOver());
+    });
+    effect(() => this.covers.emit(this.isWide() || this.place.at().kind === 'start' ? 'none' : 'top'));
+    afterRenderEffect(() => {
+      const at = this.place.at();
+      const isThere = this.store.index() !== null && (this.open().kind !== 'page' || this.page()?.parts !== undefined);
+      untracked(() => this.arrive(at, isThere));
+    });
+  }
+
+  openSheet(sheetId: number): void {
+    void this.router.navigateByUrl(characterSheetPath(sheetId));
+  }
+
+  /** Takes the focus along at once, and finds the part or the old scroll place when the text is there. */
+  private arrive(at: JournalStep, isThere: boolean): void {
+    const main = this.main()?.nativeElement;
+    if (!main) return;
+    if (at !== this.arrivedAt) {
+      if (this.arrivedAt) main.focus({ preventScroll: true });
+      this.arrivedAt = at;
+      this.isSettled = false;
+      main.scrollTop = 0;
+    }
+    if (!isThere || this.isSettled) return;
+    this.isSettled = true;
+    const part = at.kind === 'page' && at.partId
+      && Array.from(main.querySelectorAll<HTMLElement>('[data-part]')).find(element => element.dataset['part'] === at.partId);
+    if (part) part.scrollIntoView({ block: 'nearest' });
+    else main.scrollTop = at.scroll ?? 0;
+  }
+}
