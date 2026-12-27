@@ -2,11 +2,7 @@ import { Injectable, computed, effect, inject, signal } from '@angular/core';
 
 import { EscapeStack } from '../../../../services/escape-stack.service';
 import type { JournalTextarea } from './journal-textarea';
-
-export interface LinkablePage {
-  readonly id: string;
-  readonly title: string;
-}
+import { LinkablePage } from './short-links';
 
 /** A link that is being written, while the pages to choose from are on screen. */
 export interface PendingLink {
@@ -55,6 +51,9 @@ export class JournalTextEditing {
   /** The choice that Enter takes. */
   readonly highlighted = signal(0);
   readonly listId = `journal-pages-${++editors}`;
+
+  /** Which page each name in a short link has meant since the editor opened. See `PageNames`. */
+  readonly usedNames = new Map<string, LinkablePage>();
 
   private readonly isLinking = computed(() => this.link() !== null);
   /** Where a `[[` stands whose list was closed with Escape. */

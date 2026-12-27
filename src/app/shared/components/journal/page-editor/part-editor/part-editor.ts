@@ -83,8 +83,10 @@ export class PartEditor {
     const isGiven = compareReaders((!sign.unsure && sign.readers) || GM_ONLY, readers, players).gained.kind !== 'GM';
     return sentences.length > 0 ? { text: sentences.join(' '), isGiven } : null;
   });
-  readonly linkWarnings = computed(() =>
-    closedLinkWarnings([{ text: this.part().text, readers: this.readers() }], this.pages(), this.players(), 'here'));
+  readonly warnings = computed(() => [
+    ...this.box()?.notLinks() ?? [],
+    ...closedLinkWarnings([{ text: this.part().text, readers: this.readers() }], this.pages(), this.players(), 'here'),
+  ]);
   readonly name = computed(() => this.part().heading.trim());
 
   choose(option: AudienceOptionId): void {

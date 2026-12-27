@@ -24,13 +24,13 @@ export function closedLinkWarnings(
 ): string[] {
   const wordsByReaders = new Map<string, Map<string, string>>();
   for (const { text, readers } of texts) {
-    for (const { words, pageId } of pageLinksIn(text)) {
+    for (const { plainWords, pageId } of pageLinksIn(text)) {
       const page = pages.find(({ id }) => id === pageId);
       const without = page ? readersWithout(page.audience, readers, players) : null;
       if (!without || without.kind === 'GM') continue;
       const who = readersInSentence(without, players);
       const known = wordsByReaders.get(who) ?? new Map<string, string>();
-      wordsByReaders.set(who, known.set(pageId, quoted(words.replace(/\\(.)/g, '$1').trim())));
+      wordsByReaders.set(who, known.set(pageId, quoted(plainWords.trim())));
     }
   }
   return [...wordsByReaders].map(([who, words]) => {
