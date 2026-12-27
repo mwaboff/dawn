@@ -15,7 +15,8 @@ import { JournalText } from '../../markdown/journal-text/journal-text';
     }
   `,
   styles: `
-    :host { display: block; min-width: 0; }
+    :host { display: block; min-width: 0; color: var(--color-parchment); }
+    app-journal-text { color: inherit; }
     /* As the text of the Journal, so that nothing moves at the end. */
     p { max-width: 33em; font-size: 1.0625rem; line-height: 1.65; white-space: pre-wrap; overflow-wrap: anywhere; }
     .live { margin-right: 8px; font-size: .9375rem; color: var(--color-accent-bright); }

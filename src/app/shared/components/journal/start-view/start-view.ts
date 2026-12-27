@@ -25,17 +25,21 @@ export class StartView {
   readonly pictures = new LoadablePictures(this.campaignId);
   readonly tonight = computed(() => {
     const page = this.isBesideList() ? undefined : runningSession(this.index());
-    return page && { id: page.id, ...rowOfRunning(page.session!) };
+    return page && { id: page.id, isNew: this.isNews(page.id), ...rowOfRunning(page.session!) };
   });
   readonly lastTime = computed(() => {
     const index = this.index();
     return 'lastTime' in index ? index.lastTime : undefined;
   });
-  /** Last time's session has its own place, and its dot is there. */
-  readonly news = computed(() => this.allNews().filter(({ pageId }) => pageId !== this.lastTime()?.id));
-  readonly isLastTimeNew = computed(() => this.allNews().some(({ pageId }) => pageId === this.lastTime()?.id));
+  /** Tonight's and last time's sessions have their own places, and their dots are there. */
+  readonly news = computed(() => this.allNews().filter(({ pageId }) => pageId !== this.lastTime()?.id && pageId !== this.tonight()?.id));
+  readonly isLastTimeNew = computed(() => this.isNews(this.lastTime()?.id));
 
   private readonly allNews = computed(() => newsOf(this.index()));
+
+  private isNews(id: string | undefined): boolean {
+    return this.allNews().some(({ pageId }) => pageId === id);
+  }
 
   open(pageId: string, partId?: string): void {
     this.go.emit({ kind: 'page', pageId, partId });

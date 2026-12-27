@@ -109,9 +109,7 @@ export class SessionWriting implements ChangeKeeper {
   add(to: 'GM' | 'ALL'): void {
     const [session, text] = [this.session(), this.text()];
     if (!session || this.isLive() || !text.trim()) return;
-    this.wasDeleted.set(false);
-    // It was about another line.
-    if (!this.sharing.message()?.stays) this.sharing.message.set(null);
+    this.beginLine();
     const audience = to === 'ALL' ? EVERYONE : GM_ONLY;
     // The field last: between the two the text stands twice on the device rather than nowhere.
     this.lines.add({ key: this.drafts.newKey(), pageId: session.id, at: Date.now(), text, audience, step: 1 });
@@ -122,7 +120,7 @@ export class SessionWriting implements ChangeKeeper {
   startLive(): void {
     const session = this.session();
     if (!session || this.isLive() || this.text().trim()) return;
-    this.wasDeleted.set(false);
+    this.beginLine();
     const [campaignId, key] = [this.campaignId(), this.drafts.newKey()];
     this.drafts.setField(campaignId, '');
     this.liveLine.set(new LiveLine(key, session.id, {
@@ -241,6 +239,12 @@ export class SessionWriting implements ChangeKeeper {
 
   unsavedText(): string {
     return this.mayWrite() && this.drafts.hasUnkept() ? 'what you wrote in tonight’s session' : '';
+  }
+
+  /** What was said about the line before could be taken for this one. */
+  private beginLine(): void {
+    this.wasDeleted.set(false);
+    if (!this.sharing.message()?.stays) this.sharing.message.set(null);
   }
 
   private onLiveStarted(line: LiveLine): void {
