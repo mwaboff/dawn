@@ -1,19 +1,20 @@
 import {
   ChangeDetectionStrategy, Component, DestroyRef, ElementRef, computed, effect, inject, input, model,
-  output, untracked, viewChild,
+  output, signal, untracked, viewChild,
 } from '@angular/core';
 
-import { JournalTextEditing, LinkablePage, PendingLink } from './journal-text-editing';
+import { JournalTextEditing, PendingLink } from './journal-text-editing';
 import { Line } from './keep-in-sight';
 import {
-  LineFormat, LineRange, TextEdit, continueLine, insertPicture, lineRange, linkAround, openLink, pageLink, toggleLines,
-  toggleWrap,
+  LineFormat, LineRange, TextEdit, continueLine, insertPicture, lineRange, openLink, pageLink, toggleLines,
 } from './markdown-edits';
+import { LinkablePage, PageNames, linkAround, shortened, toBoxText, toStored, toggleWrapAroundLinks } from './short-links';
 
 type TextFormat = 'bold' | 'italic' | LineFormat;
 
 /**
- * A box for Markdown that grows with its text. Its buttons are in `app-journal-textarea-bar`; see
+ * A box for Markdown that grows with its text. It shows links to pages in a short form, `[[Title]]`; its value,
+ * and whatever else goes in or out, has them as they are stored (see `short-links.ts`). Its buttons are in `app-journal-textarea-bar`; see
  * `JournalTextEditing` for how the two meet. Every change the buttons make can be taken back with Ctrl+Z.
  *
  * A host can set `--text-box-radius` and `--text-box-background`.
@@ -30,12 +31,18 @@ export class JournalTextarea {
   readonly label = input.required<string>();
   /** The pages a link can lead to. */
   readonly pages = input<readonly LinkablePage[]>([]);
-  /** "Hide the selected lines" was pressed: the whole lines of the selection, `end` not included. */
+  /** "Hide the selected lines" was pressed: the whole lines of the selection in `value`, `end` not included. */
   readonly hideLines = output<LineRange>();
 
   protected readonly editing = inject(JournalTextEditing);
   private readonly area = viewChild.required<ElementRef<HTMLTextAreaElement>>('area');
   private readonly copy = viewChild.required<ElementRef<HTMLElement>>('copy');
+
+  /** What stands in the box. */
+  protected readonly text = signal('');
+  private readonly names = computed(() => new PageNames(this.pages(), this.editing.usedNames));
+  /** The value that belongs to the text in the box. */
+  private shown: string | null = null;
 
   /** Whether the list of pages on screen belongs to this box. */
   protected readonly isListed = computed(
@@ -44,11 +51,8 @@ export class JournalTextarea {
 
   constructor() {
     effect(() => {
-      const area = this.area().nativeElement;
-      // Writing the value that is there already would cost the caret and Ctrl+Z.
-      if (area.value === this.value()) return;
-      area.value = this.value();
-      untracked(() => this.editing.forget(this));
+      const value = this.value();
+      untracked(() => this.show(value));
     });
     inject(DestroyRef).onDestroy(() => this.editing.left(this));
   }
@@ -77,25 +81,24 @@ export class JournalTextarea {
   /** What a new link would replace, and the words it would keep. */
   selection(): { from: number; to: number; words: string } {
     const { value, selectionStart: from, selectionEnd: to } = this.area().nativeElement;
-    const link = linkAround(value, from, to);
-    if (!link) return { from, to, words: value.slice(from, to) };
     // Inside a link, the whole of it is replaced. Words that were its page's title give way to the new one's.
-    const title = this.pages().find(page => page.id === link.pageId)?.title;
-    const isTitle = link.words.replace(/\\(.)/g, '$1') === title;
-    return { from: link.from, to: link.to, words: isTitle ? '' : link.words };
+    return linkAround(value, from, to, this.names()) ?? { from, to, words: value.slice(from, to) };
   }
 
   format(format: TextFormat): void {
     const { value, selectionStart: start, selectionEnd: end } = this.area().nativeElement;
     this.apply(
       format === 'bold' || format === 'italic'
-        ? toggleWrap(value, start, end, format === 'bold' ? '**' : '*')
+        ? toggleWrapAroundLinks(value, start, end, format === 'bold' ? '**' : '*', this.names())
         : toggleLines(value, start, end, format),
     );
   }
 
   writeLink({ from, to, words }: PendingLink, page: LinkablePage): void {
-    const text = pageLink(page, words);
+    const names = this.names();
+    // Right after a "!" it would be a picture.
+    const space = this.area().nativeElement.value[from - 1] === '!' ? ' ' : '';
+    const text = space + shortened(pageLink(page, toStored(words, names)), names);
     const caret = from + text.length;
     this.apply({ from, to, text, selectionStart: caret, selectionEnd: caret });
   }
@@ -108,19 +111,26 @@ export class JournalTextarea {
 
   hideSelected(): void {
     const { value, selectionStart, selectionEnd } = this.area().nativeElement;
-    const range = lineRange(value, selectionStart, selectionEnd);
+    const { start, end } = lineRange(value, selectionStart, selectionEnd);
     this.focus();
-    if (value.slice(range.start, range.end).trim()) this.hideLines.emit(range);
+    if (!value.slice(start, end).trim()) return;
+    this.report();
+    const storedLength = (until: number) => toStored(value.slice(0, until), this.names()).length;
+    this.hideLines.emit({ start: storedLength(start), end: storedLength(end) });
   }
 
   protected onInput(): void {
-    this.value.set(this.area().nativeElement.value);
-    this.lookForLink();
-  }
-
-  protected lookForLink(): void {
+    this.report();
     const { value, selectionStart, selectionEnd } = this.area().nativeElement;
     this.editing.typed(selectionStart === selectionEnd ? openLink(value, selectionStart) : null);
+  }
+
+  protected onCaretMoved(): void {
+    const { value, selectionStart: at, selectionEnd } = this.area().nativeElement;
+    const open = at === selectionEnd ? openLink(value, at) : null;
+    // In a link that is complete, the list is only there while its name is being changed.
+    const isAtRest = open !== null && open.from !== this.editing.link()?.from && linkAround(value, at, at, this.names()) !== null;
+    this.editing.typed(isAtRest ? null : open);
   }
 
   protected onBlur(): void {
@@ -143,6 +153,30 @@ export class JournalTextarea {
       event.preventDefault();
       this.apply(edit);
     }
+  }
+
+  private show(value: string): void {
+    // Writing what is there already would cost the caret and Ctrl+Z.
+    if (value === this.shown) return;
+    this.shown = value;
+    const area = this.area().nativeElement;
+    const text = toBoxText(value, this.names());
+    if (area.value === text) return;
+    area.value = text;
+    this.takeIn(text);
+    this.editing.forget(this);
+  }
+
+  private report(): void {
+    const text = this.area().nativeElement.value;
+    this.takeIn(text);
+    this.shown = toStored(text, this.names());
+    this.value.set(this.shown);
+  }
+
+  private takeIn(text: string): void {
+    this.text.set(text);
+    this.names().remember(text);
   }
 
   /** Through the browser's own editing, which is what keeps Ctrl+Z working. */

@@ -1,4 +1,4 @@
-<div class="box" [attr.data-value]="value()">
+<div class="box" [attr.data-value]="text()">
   <textarea
     #area
     rows="1"
@@ -9,7 +9,7 @@
     (blur)="onBlur()"
     (input)="onInput()"
     (keydown)="onKeydown($event)"
-    (keyup)="lookForLink()"
-    (click)="lookForLink()"></textarea>
+    (keyup)="onCaretMoved()"
+    (click)="onCaretMoved()"></textarea>
   <div class="copy" aria-hidden="true" #copy></div>
 </div>

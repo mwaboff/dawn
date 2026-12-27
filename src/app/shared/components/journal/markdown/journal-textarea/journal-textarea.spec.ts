@@ -20,12 +20,12 @@ const PAGES = [
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <app-journal-textarea-bar hides />
-    <app-journal-textarea label="First" [pages]="pages" [(value)]="first" (hideLines)="hidden.set($event)" />
+    <app-journal-textarea label="First" [pages]="pages()" [(value)]="first" (hideLines)="hidden.set($event)" />
     <app-journal-textarea label="Second" [(value)]="second" />
   `,
 })
 class Editor {
-  readonly pages = PAGES;
+  readonly pages = signal(PAGES);
   readonly first = signal('the inn\nburns');
   readonly second = signal('');
   readonly hidden = signal<LineRange | null>(null);
@@ -141,7 +141,8 @@ describe('the Journal text box and its buttons', () => {
     await keydown(box('First'), 'ArrowDown');
     await keydown(box('First'), 'Enter');
 
-    expect(box('First').value).toBe('see [The Bell House](page:c)');
+    expect(box('First').value).toBe('see [[The Bell House]]');
+    expect(fixture.componentInstance.first()).toBe('see [The Bell House](page:c)');
     expect(choices()).toEqual([]);
   });
 
@@ -164,7 +165,8 @@ describe('the Journal text box and its buttons', () => {
     await fixture.whenStable();
     await keydown(find, 'Enter');
 
-    expect(box('First').value).toBe('the [inn](page:b)\nburns');
+    expect(box('First').value).toBe('the [[Zoë Marr|inn]]\nburns');
+    expect(fixture.componentInstance.first()).toBe('the [inn](page:b)\nburns');
     expect(document.activeElement).toBe(box('First'));
   });
 
@@ -190,7 +192,7 @@ describe('the Journal text box and its buttons', () => {
     await press('Link to a page');
     await keydown(element.querySelector('input')!, 'Enter');
 
-    expect(box('First').value).toBe('see [Silas](page:a)');
+    expect(box('First').value).toBe('see [[Silas]]');
   });
 
   it('leaves an Enter of an input method in the search alone', async () => {
@@ -221,7 +223,84 @@ describe('the Journal text box and its buttons', () => {
     await fixture.whenStable();
     await keydown(find, 'Enter');
 
-    expect(box('First').value).toBe('by [Zoë Marr](page:b) now');
+    expect(box('First').value).toBe('by [[Zoë Marr]] now');
+  });
+
+  describe('links', () => {
+    const show = async (value: string) => {
+      fixture.componentInstance.first.set(value);
+      await fixture.whenStable();
+    };
+    const value = () => fixture.componentInstance.first();
+
+    it('are short in the box, and stored in full', async () => {
+      await show('by [Silas](page:a), [him](page:a)');
+      expect(box('First').value).toBe('by [[Silas]], [[Silas|him]]');
+
+      await type('First', `${box('First').value} now`);
+      expect(value()).toBe('by [Silas](page:a), [him](page:a) now');
+    });
+
+    it('leave the text and the caret alone when the page around the box passes the value back', async () => {
+      await type('First', 'by [[silas]] now');
+      box('First').setSelectionRange(4, 4);
+      await fixture.whenStable();
+
+      expect(value()).toBe('by [Silas](page:a) now');
+      expect(box('First').value).toBe('by [[silas]] now');
+      expect(box('First').selectionStart).toBe(4);
+    });
+
+    it('go on meaning the same page when it is renamed elsewhere, also when copied to another box', async () => {
+      await show('by [Silas](page:a)');
+      fixture.componentInstance.pages.set([{ id: 'a', title: 'The traitor' }, { id: 'z', title: 'Silas' }]);
+      await fixture.whenStable();
+      await type('First', 'by [[Silas]] now');
+      await type('Second', '[[Silas]]');
+
+      expect(value()).toBe('by [Silas](page:a) now');
+      expect(fixture.componentInstance.second()).toBe('[Silas](page:a)');
+    });
+
+    it('do not open the list when the caret only passes through', async () => {
+      await show('by [Silas](page:a)');
+      await select('First', 6);
+      box('First').click();
+      await fixture.whenStable();
+
+      expect(choices()).toEqual([]);
+    });
+
+    it('open the list again when the name is changed, and are replaced as a whole', async () => {
+      await show('by [him](page:a) now');
+      const text = box('First');
+      text.focus();
+      text.value = 'by [[S|him]] now';
+      text.setSelectionRange(6, 6);
+      text.dispatchEvent(new Event('input'));
+      text.dispatchEvent(new KeyboardEvent('keyup', { key: 's' }));
+      await fixture.whenStable();
+      expect(choices()[0]).toBe('Silas');
+
+      await keydown(text, 'Enter');
+      expect(text.value).toBe('by [[Silas|him]] now');
+    });
+
+    it('get a space after an exclamation mark, or they would be a picture', async () => {
+      await type('First', 'Run![[sil');
+      await keydown(box('First'), 'Enter');
+
+      expect(value()).toBe('Run! [Silas](page:a)');
+    });
+
+    it('do not shift the lines that are hidden', async () => {
+      await show('by [Silas](page:a)\nto [him](page:a)\nend');
+      await select('First', box('First').value.indexOf('to'));
+      await press('Hide the selected lines from players');
+
+      const { start, end } = fixture.componentInstance.hidden()!;
+      expect(value().slice(start, end)).toBe('to [him](page:a)');
+    });
   });
 
   it('says when there are more pages than the list shows', async () => {

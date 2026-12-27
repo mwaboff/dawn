@@ -296,26 +296,38 @@ export function continueLine(value: string, at: number): TextEdit | null {
   return { from: at, to: at, text, selectionStart: at + text.length, selectionEnd: at + text.length };
 }
 
-/** The link to a page that the selection lies inside of. */
-export function linkAround(
-  value: string,
-  start: number,
-  end: number,
-): { from: number; to: number; words: string; pageId: string } | null {
-  return pageLinksIn(value).find(link => start > link.from && end < link.to) ?? null;
+/** A link to a page in Markdown. */
+export interface StoredLink {
+  readonly from: number;
+  readonly to: number;
+  readonly pageId: string;
+  /** As they are written, so with `\[` for a bracket. */
+  readonly words: string;
+  /** Without those backslashes. */
+  readonly plainWords: string;
 }
 
-/** Every link to a page, with its words as they are written, so with `\[` for a bracket. */
-export function pageLinksIn(value: string): { from: number; to: number; words: string; pageId: string }[] {
-  return Array.from(value.matchAll(/(?<!!)\[((?:\\.|[^\]\\\n])*)\]\(page:([^)\s]*)[^)\n]*\)/g), match => (
-    { from: match.index, to: match.index + match[0].length, words: match[1], pageId: match[2] }));
+export function pageLinksIn(value: string): StoredLink[] {
+  return Array.from(value.matchAll(/(?<!!)\[((?:\\.|[^[\]\\\n])*)\]\(page:([^)\s]*)[^)\n]*\)/g), ({ index: from, 0: link, 1: words, 2: pageId }) => (
+    { from, to: from + link.length, pageId, words, plainWords: words.replace(/\\(.)/g, '$1') }));
 }
 
-/** A `[[` that is still open before the caret, and what was typed after it. */
-export function openLink(value: string, at: number): { from: number; to: number; query: string } | null {
-  const match = /\[\[([^[\]\n]{0,60})$/.exec(value.slice(0, at));
-  if (!match) return null;
-  return { from: match.index, to: value.startsWith(']]', at) ? at + 2 : at, query: match[1] };
+/** What a page that is chosen now would replace, with the words it would keep. */
+export interface OpenLink {
+  readonly from: number;
+  readonly to: number;
+  readonly query: string;
+  /** Empty: the page's title. */
+  readonly words: string;
+}
+
+/** The `[[` before the caret with a name that is being typed. If it has its `]]` already, all of that belongs to it. */
+export function openLink(value: string, at: number): OpenLink | null {
+  // A backslash would make the new link plain text.
+  const before = /\\?\[\[([^[\]|\n]{0,60})$/.exec(value.slice(0, at));
+  if (!before) return null;
+  const after = /^[^[\]|\n]*(?:\|([^[\]|\n]*))?\]\]/.exec(value.slice(at));
+  return { from: before.index, to: at + (after?.[0].length ?? 0), query: before[1], words: after?.[1] ?? '' };
 }
 
 /** `[words](page:ID)`, the words being the selected ones, or else the page's title. */
