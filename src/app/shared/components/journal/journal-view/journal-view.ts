@@ -267,6 +267,11 @@ export class JournalView {
       // What was said about a page that went gives way to what is being looked for.
       if (this.search.words()) untracked(() => this.place.notice.set(null));
     });
+    // Before the next one, which would load a page anew that is only kept.
+    effect(() => {
+      // Going somewhere would close the editor, and end the view as a player.
+      if (!this.writing.page() && !this.seeAs.player()) this.keepOpen(this.isWide(), this.open());
+    });
     effect(() => {
       const open = this.open();
       untracked(() => this.store.open(open.kind === 'page' ? open.pageId : null));
@@ -283,10 +288,6 @@ export class JournalView {
     effect(() => {
       const isNothingHere = (this.store.isClosed() && this.place.at().kind !== 'notes') || this.isPlaceGone();
       if (isNothingHere && !this.writing.page() && !isList(this.place.at())) untracked(() => this.place.startOver());
-    });
-    effect(() => {
-      // Going somewhere would close the editor.
-      if (!this.writing.page()) this.keepOpen(this.isWide(), this.open());
     });
     effect(() => {
       if (this.isWide()) this.covers.emit('none');
@@ -357,11 +358,16 @@ export class JournalView {
     void this.router.navigateByUrl(characterSheetPath(sheetId));
   }
 
-  /** When the list has to make way, as when a tablet is turned, what stood beside it stays. */
+  /** When the list has to make way, as when a tablet is turned, what stood beside it stays. Unless the GM is searching in the list. */
   private keepOpen(isWide: boolean, open: JournalSpot): void {
     const isAtList = isList(untracked(this.place.at));
     const kept = isWide ? null : this.stoodBeside;
     this.stoodBeside = isWide && isAtList && !isList(open) ? open : null;
-    if (kept && isAtList) untracked(() => this.place.go(kept));
+    if (kept && isAtList && !untracked(() => this.isInSearch())) untracked(() => this.place.go(kept));
+  }
+
+  /** There are words in the field, and nothing is being written beside it. */
+  private isInSearch(): boolean {
+    return this.search.words() !== '' && !this.main()?.nativeElement.contains(document.activeElement);
   }
 }
