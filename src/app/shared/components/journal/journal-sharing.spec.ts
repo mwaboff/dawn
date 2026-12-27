@@ -234,6 +234,14 @@ describe('Who sees what in the Journal', () => {
       expect(stored().audience).toEqual(GM);
     });
 
+    it('says whom a part waits for that names somebody without the page', async () => {
+      await render({ parts: [{ id: 'cellar', heading: 'In the cellar', text: '', audience: some(7) }] });
+      await ask('“In the cellar”');
+
+      expect([isTicked('Tam Reed'), button('Like the page').getAttribute('aria-pressed'), button('Always GM only').getAttribute('aria-pressed')]).toEqual([false, 'false', 'false']);
+      expect(inPopover()!.textContent).toContain('Tam Reed will see it once they have the page.');
+    });
+
     it('says what stays hidden on the page, and what its links give away', async () => {
       await render({
         audience: ALL,

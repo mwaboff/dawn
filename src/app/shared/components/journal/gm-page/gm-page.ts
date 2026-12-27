@@ -23,6 +23,7 @@ import { PageView, ReadablePage } from '../page-view/page-view';
     .btn { --control-min-h: 44px; font-size: .9375rem; }
     /* Its sign stands in line with the edge of the text, as a frame around it does. */
     .part-control { flex: 0 1 auto; max-width: 62%; margin-right: -9px; }
+    .part-control--sign { margin-right: -13px; }
   `,
   styleUrl: '../journal-shared.css',
   changeDetection: ChangeDetectionStrategy.OnPush,

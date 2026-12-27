@@ -148,10 +148,8 @@
       @if (mayWrite() && !isEmpty()) {
         <app-journal-new-page tools (chosen)="writeNew($event)" />
       }
-      @if (gmIndex()?.players; as players) {
-        @if (players.length > 0) {
-          <app-journal-see-as-menu tools [players]="players" (chosen)="lookAs($event)" />
-        }
+      @if (isGm() && gmIndex()?.players?.length && !search.words()) {
+        <app-journal-see-as-menu tools [players]="gmIndex()!.players" (chosen)="lookAs($event)" />
       }
       @if (!isWide() && !isGm() && !search.isOpen()) {
         <app-journal-start-view [campaignId]="campaignId()" [index]="index" (go)="place.go($event)" />

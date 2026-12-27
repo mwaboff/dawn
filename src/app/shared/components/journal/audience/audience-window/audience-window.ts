@@ -4,7 +4,8 @@ import { GmJournalIndex, GmJournalPage, JournalAudience } from '../../../../mode
 import { JournalSharing } from '../../journal-sharing';
 import { SharingMessageLine } from '../../sharing-message/sharing-message';
 import { AudienceChoice, AudienceOption, AudienceOptionId } from '../audience-choice/audience-choice';
-import { EVERYONE, GM_ONLY, playersIn, withToggled } from '../audience-changes';
+import { EVERYONE, GM_ONLY, compareReaders, playersIn, withToggled } from '../audience-changes';
+import { readersInSentence } from '../audience-words';
 import { closedLinkWarnings } from '../closed-links';
 import { nameOnPage, textsOn } from '../describe-sharing';
 import { partReaders } from '../part-readers';
@@ -71,20 +72,21 @@ export class AudienceWindow implements OnInit, OnDestroy {
     if (this.isPage() || !this.isPageHidden()) {
       return [everyone, { id: 'gmOnly', label: 'GM only', sign: GM_ONLY, isChosen: readers.kind === 'GM' }];
     }
-    const staysHidden = this.audience().kind === 'GM';
     return [
       everyone,
-      { id: 'likePage', label: 'Like the page', note: 'GM only', sign: GM_ONLY, isChosen: !staysHidden },
-      { id: 'gmOnly', label: 'Always GM only', sign: GM_ONLY, isChosen: staysHidden },
+      { id: 'likePage', label: 'Like the page', note: 'GM only', sign: GM_ONLY, isChosen: this.audience().kind === 'ALL' },
+      { id: 'gmOnly', label: 'Always GM only', sign: GM_ONLY, isChosen: this.audience().kind === 'GM' },
     ];
   });
 
-  /** What the choice doesn't open, and what it gives away. */
+  /** What the page doesn't open, whom the part waits for, and what its links give away. */
   readonly notes = computed(() => {
     const page = this.page();
     const { pages, players } = this.index();
     const hidden = this.isPage() ? page.parts.filter(({ audience }) => audience.kind === 'GM').map(({ id, heading }) => (heading ? nameOnPage(page, id) : 'a part without a heading')) : [];
+    const waiting = this.isPage() ? GM_ONLY : compareReaders(this.readers(), this.audience(), players).gained;
     return [
+      ...(waiting.kind === 'SOME' ? [`${readersInSentence(waiting, players)} will see it once they have the page.`] : []),
       ...(hidden.length > 0 ? [`Stays GM only: ${[...new Set(hidden)].join(', ')}.`] : []),
       ...closedLinkWarnings(textsOn(page, this.id()), pages, players, 'in it'),
     ];
@@ -92,6 +94,8 @@ export class AudienceWindow implements OnInit, OnDestroy {
 
   ngOnInit(): void {
     this.sharing().hasWindow.set(true);
+    // What it says is about something else by now.
+    if (!this.sharing().message()?.stays) this.sharing().message.set(null);
   }
 
   ngOnDestroy(): void {

@@ -27,4 +27,4 @@ app-journal-textarea { --text-box-radius: 0 0 4px 4px; }
 :host { --text-box-background: color-mix(in srgb, var(--color-text-darker) 45%, var(--color-bg-dark)); }
 :host(.is-hidden) { --text-box-background: color-mix(in srgb, var(--color-text-darker) 78%, var(--color-bg-dark)); }
 
-.deleted { display: flex; align-items: center; justify-content: space-between; gap: 12px; color: var(--color-parchment-a70); overflow-wrap: anywhere; }
+.deleted { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-bottom: 8px; line-height: 1.4; color: var(--color-parchment-a70); overflow-wrap: anywhere; }

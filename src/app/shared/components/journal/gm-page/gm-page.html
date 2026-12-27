@@ -18,7 +18,7 @@
 <ng-template #partControl let-part>
   @if (sharedPage(); as page) {
     @if (part.heading || part.sign.isOwn) {
-      <app-journal-audience-control class="part-control" [sharing]="sharing()" [index]="index()" [page]="page" [id]="part.id" [sign]="part.sign" [hasWords]="part.sign.isOwn" />
+      <app-journal-audience-control class="part-control" [class.part-control--sign]="!part.sign.isOwn" [sharing]="sharing()" [index]="index()" [page]="page" [id]="part.id" [sign]="part.sign" [hasWords]="part.sign.isOwn" />
     }
   }
 </ng-template>

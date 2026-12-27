@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, booleanAttribute, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, booleanAttribute, computed, effect, inject, input, signal, untracked } from '@angular/core';
 
 import { DeliberateTaps } from '../audience/deliberate-taps';
 import { JournalSharing } from '../journal-sharing';
@@ -33,6 +33,7 @@ const MS_PER_LETTER = 60;
 })
 export class SharingMessageLine {
   private readonly taps = inject(DeliberateTaps);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
 
   readonly sharing = input.required<JournalSharing>();
   /** Inside a small window, it lies over the screen. */
@@ -45,12 +46,24 @@ export class SharingMessageLine {
   readonly shown = computed(() => (this.isInFront() || !this.sharing().hasWindow() ? this.sharing().message() : null));
 
   constructor() {
+    effect(() => {
+      if (this.shown() && this.isInFront()) this.keepBesideWindow();
+    });
     effect(onCleanup => {
       const message = this.shown();
       if (!message || message.stays || this.isHeld()) return;
       const timer = setTimeout(() => untracked(() => this.sharing().message.set(null)), Math.max(SHOWN_MS, message.text.length * MS_PER_LETTER));
       onCleanup(() => clearTimeout(timer));
     });
+  }
+
+  /** "Undo" must not come up over the players in the window, where the next tap goes. */
+  private keepBesideWindow(): void {
+    const around = this.host.closest('.popover')?.getBoundingClientRect();
+    if (!around) return;
+    const isRoomierBefore = around.left > innerWidth - around.right;
+    this.host.style.setProperty('--before', isRoomierBefore ? '12px' : `${around.right + 12}px`);
+    this.host.style.setProperty('--after', isRoomierBefore ? `${innerWidth - around.left + 12}px` : '12px');
   }
 
   undo(event: MouseEvent): void {
