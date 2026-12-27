@@ -1,0 +1,15 @@
+<div class="box" [attr.data-value]="value()">
+  <textarea
+    #area
+    rows="1"
+    [attr.aria-label]="label()"
+    [attr.aria-controls]="isListed() ? editing.listId : null"
+    [attr.aria-activedescendant]="isListed() ? editing.listId + '-' + editing.highlighted() : null"
+    (focus)="editing.focused(this)"
+    (blur)="onBlur()"
+    (input)="onInput()"
+    (keydown)="onKeydown($event)"
+    (keyup)="lookForLink()"
+    (click)="lookForLink()"></textarea>
+  <div class="copy" aria-hidden="true" #copy></div>
+</div>
