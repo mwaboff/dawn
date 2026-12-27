@@ -6,10 +6,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AuthService } from '../../../../core/services/auth.service';
 import { JournalService } from '../../../services/journal.service';
-import { fakeJournalLive } from '../../../testing/fake-journal-live';
+import { FakeJournalLive, fakeJournalLive } from '../../../testing/fake-journal-live';
 import { FakeJournalServer } from '../../../testing/fake-journal-server';
 import { ALL, gmJournalPage } from '../../../testing/journal-samples';
 import { LAPTOP, PHONE, button } from '../../../testing/journal-screen';
+import { stubDrawing } from '../../../testing/picture-drawing';
 import { installResizeObserverStub } from '../../../testing/resize-observer.stub';
 import { JournalLive } from '../journal-live.service';
 import { JOURNAL_START, JournalWay } from '../journal-place';
@@ -31,6 +32,7 @@ class Host {
 /** As when a tablet is turned, or a window is made smaller. */
 describe('A Journal that gets another width', () => {
   let server: FakeJournalServer;
+  let live: FakeJournalLive;
   let fixture: ComponentFixture<Host>;
   let host: HTMLElement;
   let width: number;
@@ -88,6 +90,7 @@ describe('A Journal that gets another width', () => {
     observers = installResizeObserverStub();
     vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(() => width);
     server = new FakeJournalServer();
+    live = fakeJournalLive();
     server.players = [{ userId: 7, name: 'sam', characterNames: ['Tam Reed'] }];
     server.pages.set('silas', gmJournalPage('silas', { title: 'Silas', audience: ALL }));
     const getGmPage = server.getGmPage.getMockImplementation()!;
@@ -99,7 +102,7 @@ describe('A Journal that gets another width', () => {
         { provide: AuthService, useValue: { user: signal({ id: 3 }) } },
         { provide: JournalService, useValue: server },
         GameTable,
-        { provide: JournalLive, useValue: fakeJournalLive() },
+        { provide: JournalLive, useValue: live },
       ],
     });
   });
@@ -110,6 +113,7 @@ describe('A Journal that gets another width', () => {
     observers.restore();
     vi.useRealTimers();
     vi.restoreAllMocks();
+    vi.unstubAllGlobals();
   });
 
   /** From each width to the other and back again. */
@@ -172,6 +176,87 @@ describe('A Journal that gets another width', () => {
         expect(box.value).toBe('The bridge is gone.');
       });
     });
+  });
+
+  describe('beside tonight’s session', () => {
+    const field = () => one<HTMLTextAreaElement>('app-journal-line-field textarea')!;
+    const search = () => type(one('input[type=search]')!, 'Silas');
+
+    beforeEach(async () => {
+      beginSession();
+      await render(LAPTOP);
+    });
+
+    async function writeLive(): Promise<void> {
+      field().focus();
+      await settle();
+      await press('Write live for everyone');
+      await type(field(), 'The ferryman turns round');
+      await settle(1000);
+      expect(server.lines()[0]).toMatchObject({ text: 'The ferryman turns round', live: true });
+    }
+
+    it.each([['with the cursor in it', false], ['also while the GM searches for something', true]])('goes on with a line that everyone reads along, %s', async (_, isSearching) => {
+      await writeLive();
+      if (isSearching) await search();
+      const saves = server.editLine.mock.calls.length;
+      for (const to of [PHONE, LAPTOP, PHONE]) {
+        await resize(to, () => expect(says('Live: everyone sees what you type')).toBe(true));
+      }
+      expect(server.editLine).toHaveBeenCalledTimes(saves);
+
+      await type(field(), 'The ferryman turns round and takes off his mask');
+      await settle(1000);
+      expect(server.lines()).toMatchObject([{ text: 'The ferryman turns round and takes off his mask', live: true }]);
+    });
+
+    it('is not led to if it was deleted while the GM looked as a player', async () => {
+      await press('More');
+      await press('Tam Reed');
+      await resize(PHONE, () => expect(says('As Tam Reed sees it')).toBe(true));
+      server.pages.delete('s6');
+      live.hear();
+      await settle();
+
+      expect(says('This page was deleted.')).toBe(true);
+      expect(one('app-journal-list')).not.toBeNull();
+    });
+
+    it('keeps the line that is being written, also if there are words in the search', async () => {
+      await search();
+      const box = field();
+      await type(box, 'Half a li');
+      await resize(PHONE, () => expect(document.activeElement).toBe(box));
+    });
+
+    it('keeps an open window, also if there are words in the search', async () => {
+      await type(field(), 'The bridge is gone.');
+      await press('GM only', one('app-journal-line-field')!);
+      await search();
+      await press('Who sees this line');
+      const inWindow = document.activeElement;
+      expect(document.querySelector('.popover')!.contains(inWindow)).toBe(true);
+      await resize(PHONE, () => expect(document.activeElement).toBe(inWindow));
+    });
+  });
+
+  it('keeps the window of a new map with what was typed and chosen', async () => {
+    stubDrawing();
+    await render(LAPTOP);
+    await press('New page');
+    await press('Map');
+    document.body.dispatchEvent(Object.assign(new Event('drop', { cancelable: true, bubbles: true }), { dataTransfer: { files: [new File(['a'], 'a.jpg')] } }));
+    await settle();
+    const [popover, title] = [document.querySelector('.popover')!, document.querySelector<HTMLInputElement>('.popover input[type=text]')!];
+    await type(title, 'Highwater');
+    for (const to of [PHONE, LAPTOP, PHONE]) {
+      await resize(to, () => expect(document.querySelector('.popover')).toBe(popover));
+    }
+    expect(title.value).toBe('Highwater');
+    expect(popover.querySelector('img')).not.toBeNull();
+    await press('Close', popover);
+
+    expect(says('own notes')).toBe(true);
   });
 
   it('leads back from the view as a player to what stood beside the list', async () => {
