@@ -120,8 +120,16 @@
 .dashboard-empty__text { font-family: var(--font-body); font-size: 0.95rem; font-style: italic; color: var(--color-parchment-a55); margin: 0; }
 
 @media (max-width: 860px) {
-  .dashboard__columns { grid-template-columns: 1fr; }
-  .dashboard__wide .roster-list { grid-template-columns: 1fr; }
+  /* No wider than the screen, however long a name is. */
+  .dashboard__columns,
+  .dashboard__wide .roster-list { grid-template-columns: minmax(0, 1fr); }
   .dashboard__wide .roster-entry--add { max-width: none; }
   .dashboard__header { flex-direction: column; align-items: flex-start; }
+}
+
+/* On a phone the button beside it leaves too little room for a name on one line. */
+@media (max-width: 640px) {
+  .dashboard-row--saga { padding-right: 7.75rem; }
+  .dashboard-saga-gm-link { right: .75rem; }
+  .dashboard-row--saga .roster-character-name { white-space: normal; overflow-wrap: break-word; }
 }
