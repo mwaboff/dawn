@@ -5,7 +5,7 @@ import {
 } from '@angular/core';
 
 import { ignoreHeldEnter, isSecondClick } from '../../../../utils/double-click.utils';
-import { keyboardHeight } from '../../../../utils/keyboard-height.utils';
+import { keyboardHeight, keyboardStep } from '../../../../utils/keyboard-height.utils';
 import { JournalTextEditing } from './journal-text-editing';
 import { hangList, revealLine, showChoice } from './keep-in-sight';
 
@@ -41,8 +41,7 @@ export class JournalTextareaBar {
 
   private readonly keyboard = keyboardHeight();
   protected readonly lift = computed(() => (this.docked() ? this.keyboard() : 0));
-  /** Changes when a keyboard comes or goes, not with every px that a phone moves it. */
-  private readonly keyboardStep = computed(() => Math.ceil(this.lift() / 80));
+  private readonly liftStep = keyboardStep(this.lift);
   /** How far the part above was scrolled to keep the line in sight, to be given back. */
   private scrolled = 0;
 
@@ -56,7 +55,7 @@ export class JournalTextareaBar {
     afterRenderEffect(() => {
       this.editing.link();
       this.editing.choices();
-      this.keyboardStep();
+      this.liftStep();
       untracked(() => (this.docked() ? this.keepLineInSight() : this.placeList()));
     });
     afterRenderEffect(() => {

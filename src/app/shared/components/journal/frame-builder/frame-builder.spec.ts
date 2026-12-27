@@ -8,6 +8,7 @@ import { GmJournalPage } from '../../../models/journal-api.model';
 import { JournalService } from '../../../services/journal.service';
 import { FakeJournalServer } from '../../../testing/fake-journal-server';
 import { gmJournalPage } from '../../../testing/journal-samples';
+import { JournalTextarea } from '../markdown/journal-textarea/journal-textarea';
 import { JournalLive } from '../journal-live.service';
 import { JOURNAL_START, JournalWay } from '../journal-place';
 import { JournalCovers, JournalView } from '../journal-view/journal-view';
@@ -103,6 +104,7 @@ describe('A campaign frame, step by step', () => {
   afterEach(() => {
     host.remove();
     vi.restoreAllMocks();
+    vi.unstubAllGlobals();
   });
 
   it.each([PHONE, LAPTOP])('makes one ordinary page of the answers and opens it, at %i px', async width => {
@@ -150,8 +152,10 @@ describe('A campaign frame, step by step', () => {
     fixture.destroy();
     host.remove();
     await begin(LAPTOP);
-    await next(2);
-
+    expect(document.activeElement).toBe(one('input[type=text]'));
+    await next();
+    expect(document.activeElement).toBe(one('input[type=checkbox]'));
+    await next();
     expect(document.activeElement?.tagName).toBe('TEXTAREA');
   });
 
@@ -236,6 +240,55 @@ describe('A campaign frame, step by step', () => {
     await press('Create the frame');
 
     expect((madePages()[0] as GmJournalPage).parts.map(({ audience }) => audience.kind)).toEqual(['GM', 'ALL']);
+  });
+
+  it('makes the page as the GM wants it last, also if an earlier one arrived without an answer', async () => {
+    await begin();
+    await type('Salt', 1);
+    await next(4);
+    await type('A knock');
+    await next(2);
+    server.next.push('lost');
+    await press('Create the frame');
+    await press('For players, What it is about');
+    await press('Always GM only, First scene');
+    await press('Create the frame');
+
+    expect(madePages()).toHaveLength(1);
+    expect(madePages()[0].parts.map(({ audience }) => audience.kind)).toEqual(['GM', 'ALL']);
+    expect(one('.main h1')!.textContent).toBe('Campaign frame');
+  });
+
+  it('stays without a name if it could not be made, and says so only at the end', async () => {
+    await begin();
+    await type('Salt', 1);
+    await next(6);
+    server.next.push(500);
+    await press('Create the frame');
+    expect(one('app-save-problem')).not.toBeNull();
+    await press('Back');
+    expect(one('app-save-problem')).toBeNull();
+    await press('Close');
+
+    expect(one('.journal-notice')!.textContent).toContain('Your campaign frame isn’t finished.');
+  });
+
+  it('brings the line being written into sight when a keyboard comes, not when it moves a little', async () => {
+    const view = Object.assign(new EventTarget(), { scale: 1, height: innerHeight, offsetTop: 0 });
+    vi.stubGlobal('visualViewport', view);
+    const caretLine = vi.spyOn(JournalTextarea.prototype, 'caretLine');
+    const raise = async (height: number) => {
+      view.height = innerHeight - height;
+      view.dispatchEvent(new Event('resize'));
+      await fixture.whenStable();
+    };
+    await begin();
+    one('textarea')!.focus();
+    await raise(300);
+    expect(caretLine).toHaveBeenCalledTimes(1);
+    await raise(302);
+
+    expect(caretLine).toHaveBeenCalledTimes(1);
   });
 
   it('has more than one idea', async () => {

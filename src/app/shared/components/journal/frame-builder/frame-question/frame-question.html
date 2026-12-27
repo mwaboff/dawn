@@ -30,6 +30,6 @@
     @if (field.label) {
       <span aria-hidden="true">{{ field.label }}</span>
     }
-    <app-journal-textarea [label]="field.label ?? asked.question" [value]="answers().texts[field.part] ?? ''" (valueChange)="write(field.part, $event)" />
+    <app-journal-textarea [label]="field.label ? asked.question + ' ' + field.label : asked.question" [value]="answers().texts[field.part] ?? ''" (valueChange)="write(field.part, $event)" />
   </div>
 }

@@ -23,6 +23,11 @@ export function withAnswers(answers: FrameAnswers): Required<Pick<PageForm, 'ans
   return { answers, parts: FRAME_PARTS.map(part => toPart(part, answers)).filter(({ text }) => text) };
 }
 
+/** Once the server has it, a frame is a page like any other, and it needs a name for that. */
+export function toOrdinaryPage(form: PageForm): PageForm {
+  return form.answers ? { ...form, title: form.title.trim() || UNNAMED_FRAME, answers: undefined } : form;
+}
+
 /** From "for players" to "for the GM alone", or back. */
 export function switchReaders(answers: FrameAnswers, id: FramePartId): FrameAnswers {
   const part = FRAME_PARTS.find(other => other.id === id)!;

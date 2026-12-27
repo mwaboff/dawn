@@ -3,7 +3,7 @@ import {
 } from '@angular/core';
 
 import { ignoreHeldEnter, isSecondClick } from '../../../utils/double-click.utils';
-import { keyboardHeight } from '../../../utils/keyboard-height.utils';
+import { keyboardHeight, keyboardStep } from '../../../utils/keyboard-height.utils';
 import { SaveProblem } from '../../save-problem/save-problem';
 import { JournalTextEditing } from '../markdown/journal-textarea/journal-text-editing';
 import { revealLine } from '../markdown/journal-textarea/keep-in-sight';
@@ -43,15 +43,17 @@ export class FrameBuilder {
 
   readonly ignoreHeldEnter = ignoreHeldEnter;
   readonly keyboard = keyboardHeight();
+  private readonly keyboardStep = keyboardStep(this.keyboard);
   readonly count = FRAME_STEPS.length + 1;
   readonly answers = computed(() => this.written().form().answers!);
   /** Undefined at the end, where the whole is shown. */
   readonly question = computed(() => FRAME_STEPS.at(this.answers().step));
   readonly name = computed(() => this.written().form().title);
   readonly title = computed(() => this.question()?.question ?? (this.name().trim() || UNNAMED_FRAME));
+  /** Only at the end: a frame is not made without a look at the whole. */
   readonly problemText = computed(() => {
     const problem = this.written().problem();
-    if (!problem) return null;
+    if (!problem || this.question()) return null;
     const because = 'because' in problem && problem.because;
     return `Couldn’t create the frame${because ? `: ${because}` : ''}. Your answers are still here.`;
   });
@@ -59,7 +61,7 @@ export class FrameBuilder {
   constructor() {
     this.arrive();
     afterRenderEffect(() => {
-      if (this.keyboard() > 0) untracked(() => this.keepLineInSight());
+      if (this.keyboardStep() > 0) untracked(() => this.keepLineInSight());
     });
   }
 
@@ -83,10 +85,7 @@ export class FrameBuilder {
   }
 
   create(): void {
-    const page = this.written();
-    if (page.isSaving()) return;
-    if (!this.name().trim()) page.change({ title: UNNAMED_FRAME });
-    this.saved.emit();
+    if (!this.written().isSaving()) this.saved.emit();
   }
 
   private go(by: 1 | -1): void {

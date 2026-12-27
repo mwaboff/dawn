@@ -6,6 +6,7 @@ import { GmJournalPage } from '../../../models/journal-api.model';
 import { JournalService } from '../../../services/journal.service';
 import { SaveQueue } from '../../../utils/save-queue';
 import { JournalDraft, JournalDrafts } from '../journal-drafts.service';
+import { toOrdinaryPage } from '../frame-builder/frame-answers';
 import { LineRange } from '../markdown/journal-textarea/markdown-edits';
 import { hideLines } from './hide-lines';
 import {
@@ -164,7 +165,7 @@ export class WrittenPage {
 
   save(): void {
     if (this.saving()) return;
-    if (!this.current().title.trim()) {
+    if (!toOrdinaryPage(this.current()).title.trim()) {
       this.lastProblem.set({ kind: 'noTitle' });
       return;
     }
@@ -257,7 +258,7 @@ export class WrittenPage {
 
   private send(): Observable<GmJournalPage> {
     const isRepeat = this.unanswered !== null;
-    const sent = this.unanswered ?? this.current();
+    const sent = this.unanswered ?? toOrdinaryPage(this.current());
     this.unanswered = sent;
     this.lastHiding.set(null);
     this.keep();
@@ -290,7 +291,7 @@ export class WrittenPage {
     this.id.set(saved.id);
     this.version = saved.version;
     this.start.set(afterSaving(sent, sent, saved));
-    this.current.set(afterSaving(this.current(), sent, saved));
+    this.current.set(afterSaving(toOrdinaryPage(this.current()), sent, saved));
     this.keep();
   }
 

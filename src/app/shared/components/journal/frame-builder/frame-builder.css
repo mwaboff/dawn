@@ -4,8 +4,8 @@ header { flex: none; display: grid; grid-template-columns: minmax(44px, 1fr) aut
 .what { font-family: var(--font-display); font-weight: 600; }
 .count { justify-self: end; font-size: .9375rem; color: var(--color-parchment-a70); }
 
-/* No taller than what is in it, so that the buttons follow it. */
-.scroll { flex: 0 1 auto; min-height: 0; max-width: 674px; padding: 14px 18px 18px; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--color-accent-a30) transparent; }
+/* As tall for every question, so that the buttons stay where they are. */
+.scroll { flex: 0 1 40rem; min-height: 0; max-width: 674px; padding: 14px 18px 18px; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--color-accent-a30) transparent; }
 h1 { font-size: 1.625rem; line-height: 1.2; overflow-wrap: anywhere; text-wrap: balance; }
 h1:focus { outline: none; }
 
@@ -20,5 +20,5 @@ app-save-problem { --text-sm: 1rem; flex: none; max-width: 638px; margin: 8px 18
 :host(.is-docked) header { max-width: none; min-height: 52px; padding: 4px 16px 4px 4px; background: var(--color-bg-darker); border-bottom: 1px solid var(--journal-line); }
 :host(.is-docked) .scroll { flex: 1; max-width: none; padding: 20px var(--journal-pad) 32px; }
 :host(.is-docked) footer { max-width: none; padding: 10px var(--journal-pad); border-color: var(--color-accent-a30); background: var(--color-bg-darker); }
-:host(.is-docked) footer .btn { flex: 1; }
+:host(.is-docked) footer .btn { flex: 1; padding-inline: 8px; }
 :host(.is-docked) app-save-problem { max-width: none; margin-inline: var(--journal-pad); }

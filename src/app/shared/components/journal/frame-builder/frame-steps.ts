@@ -39,7 +39,7 @@ export const FRAME_STEPS: readonly FrameStep[] = [
   {
     question: 'What is it about?',
     hasName: true,
-    fields: [{ part: 'about', label: 'Two or three sentences you’d say to a friend' }],
+    fields: [{ part: 'about', label: 'Two or three sentences to make your players curious' }],
     ideas: [
       'Start with a place, and what is wrong with it.',
       'What could the party do here that they couldn’t do anywhere else?',
@@ -67,7 +67,6 @@ export const FRAME_STEPS: readonly FrameStep[] = [
     question: 'Does it need rules of its own?',
     fields: [{ part: 'rules' }],
     ideas: [
-      'Most don’t. If nothing comes to mind, go on.',
       'Is there something the party can run out of here?',
       'What is easier here than it should be, and what is harder?',
     ],
@@ -76,12 +75,7 @@ export const FRAME_STEPS: readonly FrameStep[] = [
     question: 'How does it begin?',
     fields: [
       { part: 'scene', label: 'Who asks the party for help, and with what?' },
-      { part: 'untold', label: 'What aren’t they told?' },
-    ],
-    ideas: [
-      'Where is everyone when it starts, and who is late?',
-      'What can’t wait until tomorrow?',
-      'What does the one who asks leave out?',
+      { part: 'untold', label: 'What does nobody tell the party?' },
     ],
   },
   {

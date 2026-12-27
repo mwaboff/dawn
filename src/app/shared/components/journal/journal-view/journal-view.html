@@ -36,7 +36,7 @@
     </nav>
   }
 
-  @if (written && written.form().answers && written.pageId() === null) {
+  @if (written && written.form().answers) {
     @for (page of [written]; track page) {
       <app-journal-frame-builder [campaignId]="campaignId()" [written]="page" [isWide]="isWide()" (saved)="writing.save()" (closed)="writing.close()" />
     }

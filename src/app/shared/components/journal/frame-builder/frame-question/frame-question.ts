@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, ElementRef, computed, input, linkedSignal, output, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, computed, inject, input, linkedSignal, output } from '@angular/core';
 
 import { JournalTextarea } from '../../markdown/journal-textarea/journal-textarea';
 import { FrameAnswers } from '../frame-answers';
@@ -13,14 +13,14 @@ import { FramePartId, FrameStep } from '../frame-steps';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class FrameQuestion {
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+
   readonly step = input.required<FrameStep>();
   readonly answers = input.required<FrameAnswers>();
   readonly name = input.required<string>();
   readonly answered = output<FrameAnswers>();
   readonly named = output<string>();
 
-  private readonly nameBox = viewChild<ElementRef<HTMLInputElement>>('nameBox');
-  private readonly textBox = viewChild(JournalTextarea);
   private readonly ideasSeen = linkedSignal({ source: this.step, computation: () => 0 });
 
   readonly idea = computed(() => {
@@ -28,8 +28,9 @@ export class FrameQuestion {
     return ideas?.[this.ideasSeen() % ideas.length];
   });
 
+  /** At the first thing to pick or to fill in. */
   focus(): void {
-    (this.nameBox()?.nativeElement ?? this.textBox())?.focus();
+    this.host.querySelector<HTMLElement>('input, textarea')?.focus();
   }
 
   isChosen(part: FramePartId, text: string): boolean {
