@@ -125,7 +125,8 @@ describe('Who sees what in the Journal', () => {
       expect(onTable()).toBe('inn');
       expect(server.showOnTable).toHaveBeenCalledWith(7, { pageId: 'inn', share: false });
       expect(nameOf(show)).toBe('Stop showing “The inn”');
-      expect(message()).toBe('');
+      expect(message()).toBe('“The inn” is on the table. Everyone sees it now.');
+      expect(hasButton('Undo')).toBe(false);
       await tap(show);
       expect(onTable()).toBeNull();
       expect(stored().audience).toEqual(ALL);
@@ -397,8 +398,39 @@ describe('Who sees what in the Journal', () => {
       expect(message()).toBe('Couldn’t show “The inn”.');
       server.next.push('lost');
       await press('Show “The inn”');
-      expect(message()).toBe('');
+      expect(message()).toBe('“The inn” is on the table. Everyone sees it now.');
       expect(hasButton('Stop showing')).toBe(true);
+    });
+
+    it('no longer says that a page is there once it was taken off beside the tabs', async () => {
+      await render({ audience: ALL });
+      await press('Show “The inn”');
+      TestBed.inject(GameTable).stop(7);
+      await settle();
+
+      expect(message()).toBe('');
+    });
+
+    it('no longer says that everyone sees a page as soon as "Stop" beside the tabs is on its way', async () => {
+      await render({ audience: ALL });
+      await press('Show “The inn”');
+      server.next.push('silent');
+      TestBed.inject(GameTable).stop(7);
+      await settle();
+
+      expect(message()).toBe('');
+    });
+
+    it('says nothing about a page that the GM has left before the answer came', async () => {
+      vi.useFakeTimers();
+      await render({ audience: ALL });
+      server.next.push('slow');
+      await press('Show “The inn”');
+      view.way.set({ at: { kind: 'page', pageId: 'silas' }, trail: [] });
+      await vi.advanceTimersByTimeAsync(1100);
+
+      expect(onTable()).toBe('inn');
+      expect(message()).toBe('');
     });
 
     it('is not offered in an ended campaign', async () => {
@@ -482,6 +514,12 @@ describe('Who sees what in the Journal', () => {
   });
 
   describe('the signs', () => {
+    it('names the players in the tip of the sign as well', async () => {
+      await render({ audience: some(7) });
+
+      expect(button('Who sees “The inn”').querySelector('app-journal-audience-mark')!.getAttribute('title')).toBe('Tam Reed');
+    });
+
     it('say it for the page, and for a part in words where it differs', async () => {
       await render({
         audience: ALL,

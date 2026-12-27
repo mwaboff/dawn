@@ -11,7 +11,7 @@ import { GM_ONLY } from '../audience/audience-changes';
 import { audienceWords } from '../audience/audience-words';
 import { readFirst } from '../audience/read-first';
 import { PartSign, Unsure, partReaders, partSign, signOnceSaved, signUnless } from '../audience/part-readers';
-import { isOnlyPicture, npcsWithoutPage } from '../journal-contents';
+import { headingOfNew, isOnlyPicture, npcsWithoutPage } from '../journal-contents';
 import { JournalTextEditing } from '../markdown/journal-textarea/journal-text-editing';
 import { JournalTextareaBar } from '../markdown/journal-textarea/journal-textarea-bar';
 import { bringIntoSight } from '../markdown/journal-textarea/keep-in-sight';
@@ -57,6 +57,7 @@ export class PageEditor {
   private readonly bar = viewChild(JournalTextareaBar, { read: ElementRef<HTMLElement> });
   private leftAt = 0;
   readonly ignoreHeldEnter = ignoreHeldEnter;
+  readonly headingOfNew = headingOfNew;
   private readonly partEditors = viewChildren(PartEditor);
   /** What would discard the changes, while the GM is asked about it. */
   readonly asking = signal<'close' | 'loadOther' | null>(null);
