@@ -2,12 +2,16 @@
   @if (tonight(); as session) {
     <li>
       <app-journal-row
-        label="Tonight"
-        [note]="'Session ' + session.session!.number"
+        [label]="session.label"
+        [note]="session.note"
+        [isNew]="session.isNew === true"
         [isCurrent]="openPageId() === session.id"
         (chosen)="go.emit({ kind: 'page', pageId: session.id })"
       />
     </li>
+  }
+  @if (nextSession(); as number) {
+    <li><app-journal-row [label]="'Start session ' + number" (chosen)="started.emit()" /></li>
   }
   @if (notes(); as notes) {
     <li><app-journal-row label="Session notes" [note]="notes.mark" [isCurrent]="beside()?.kind === 'notes'" (chosen)="go.emit({ kind: 'notes' })" /></li>
@@ -15,7 +19,7 @@
 
   @for (section of sections(); track section.id) {
     @let isOpen = openSection() === section.id;
-    <li [class.after-rule]="$first && (tonight() || notes())">
+    <li [class.after-rule]="$first && (tonight() || nextSession() || notes())">
       <app-journal-row
         [label]="section.title"
         [isNew]="section.isNew && !isOpen"

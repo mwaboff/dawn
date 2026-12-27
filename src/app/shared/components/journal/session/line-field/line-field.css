@@ -1,0 +1,25 @@
+:host {
+  --control-min-h: 44px;
+  display: block;
+  min-width: 0;
+  max-width: 674px;
+  padding: 8px 18px 14px;
+  border-top: 1px solid var(--journal-line);
+}
+:host(.is-live) { border-top: 2px solid var(--color-accent); }
+
+.start { gap: 8px; font-size: 1rem; }
+.state { display: flex; align-items: center; min-height: 44px; padding-block: 4px 8px; color: var(--color-accent-bright); }
+.is-trouble { color: var(--color-error-text-on-dark); }
+
+.buttons { display: flex; gap: 10px; margin-top: 8px; }
+.btn { display: inline-flex; min-width: 136px; align-items: center; justify-content: center; gap: 8px; font-size: 1rem; }
+
+app-save-problem { --text-sm: 1rem; margin-bottom: 8px; }
+
+@media print { :host { display: none; } }
+
+@container journal (max-width: 639px) {
+  :host { max-width: none; padding: 6px var(--journal-pad) 10px; }
+  .btn { flex: 1; }
+}

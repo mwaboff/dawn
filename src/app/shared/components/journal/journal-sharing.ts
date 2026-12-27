@@ -7,6 +7,7 @@ import { JournalService } from '../../services/journal.service';
 import { GM_ONLY, compareReaders, isFor, isSameAudience, onlyFor } from './audience/audience-changes';
 import { SharingContext, describeSharing, nameOnPage, readersOf, statesOn, withAudiences, withChange } from './audience/describe-sharing';
 import { Unsure } from './audience/part-readers';
+import { isGone, isRefused } from './journal-errors';
 import { JournalLive } from './journal-live.service';
 import { JournalPlace } from './journal-place';
 import { JournalStore } from './journal-store.service';
@@ -254,6 +255,11 @@ export class JournalSharing {
     });
   }
 
+  /** Says that everyone can read a new line now, with "Undo". The page on screen has the line. */
+  onLineShared(page: GmJournalPage, lineId: string, changes: readonly JournalAudienceChange[]): void {
+    this.onChanged({ page, ids: [lineId], changes }, this.moment());
+  }
+
   undo(): void {
     const undo = this.message()?.undo;
     if (!undo || !this.isFree(undo.page.id)) return;
@@ -302,7 +308,7 @@ export class JournalSharing {
         },
         error: (error: unknown) => {
           this.checking.delete(pageId);
-          if (!(error instanceof HttpErrorResponse) || error.status !== 404) {
+          if (!isGone(error)) {
             this.message.set({ text: `No answer. It isn’t known who sees ${this.nameInDoubt(pageId)} now.`, stays: 'notKnown' });
             this.live.checkSoon();
             return;
@@ -496,11 +502,6 @@ export class JournalSharing {
     const open = this.store.page();
     return open?.id === page.id && 'version' in open ? open : page;
   }
-}
-
-/** The server has said no, so it has not made the change. Without a login it wasn't even asked. */
-function isRefused(error: unknown): boolean {
-  return error instanceof HttpErrorResponse && error.status >= 400 && error.status < 500;
 }
 
 function audienceOf(page: GmJournalPage, id: string): JournalAudience {

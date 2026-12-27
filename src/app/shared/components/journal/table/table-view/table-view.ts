@@ -18,7 +18,7 @@ import { TableContents } from '../table-contents';
     <p class="sr-only" role="status">{{ shown() ? 'On the table: ' + shown()!.title : 'Nothing is on the table.' }}</p>
     @for (page of pages(); track page.id) {
       @if (page.ownPicture; as picture) {
-        <app-journal-picture class="picture" [class.is-whole]="page.kind === 'PICTURE'" [campaignId]="campaignId()" [picture]="picture" [label]="page.title" />
+        <app-journal-picture class="picture" [class.is-whole]="page.kind === 'PICTURE'" [class.has-line]="hasTonight() && lines().length > 0" [campaignId]="campaignId()" [picture]="picture" [label]="page.title" />
       }
       <app-journal-page-view [campaignId]="campaignId()" [page]="page.toRead" [pages]="known()" [canOpenSheets]="canOpenSheets()" [canPoint]="canPoint()" (go)="go.emit($event)">
         <!-- Inside, because a map leaves room for what belongs to its page, and takes every drag. -->
@@ -38,8 +38,8 @@ import { TableContents } from '../table-contents';
 
     <ng-template #tonight>
       @if (hasTonight()) {
-        @if (contents().lines().length > 0) {
-          <app-journal-last-lines [campaignId]="campaignId()" [lines]="contents().lines()" [pages]="known()" (go)="go.emit($event)" />
+        @if (lines().length > 0) {
+          <app-journal-last-lines [class.is-newest]="hasOnlyNewest()" [campaignId]="campaignId()" [lines]="lines()" [pictures]="contents().pictures()" [pages]="known()" (go)="go.emit($event)" />
         }
         @if (contents().fear(); as fear) {
           <app-journal-player-fear [fear]="fear" />
@@ -51,8 +51,12 @@ import { TableContents } from '../table-contents';
     .picture { margin-bottom: 18px; }
     .picture:not(.is-whole) { --max-height: 54dvh; --picture-fit: cover; --picture-position: 50% 20%; width: 100%; }
     .is-whole { --max-height: 72dvh; }
+    /* So that the newest line has room below it. */
+    .is-whole.has-line { --max-height: max(40dvh, 100dvh - 400px); }
     .nothing { padding-block: 8px; color: var(--color-parchment-a70); }
     app-journal-last-lines, app-journal-player-fear { grid-column: 1 / -1; margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--journal-line); }
+    /* A long one keeps its place and is read from its end, where the GM writes. */
+    .is-newest { --picture-max-height: min(88px, 9.5cqh); display: flex; flex-direction: column-reverse; max-height: max(8rem, 40cqh - 110px); overflow: hidden auto; }
     /* A map has no space around it. */
     .is-map :is(app-journal-last-lines, app-journal-player-fear) { margin: 0; padding: 10px 16px; }
     /* In sight also below a map, which fills all there is. */
@@ -78,6 +82,9 @@ export class TableView {
   readonly go = output<JournalSpot>();
 
   protected readonly shown = inject(GameTable).shown;
+  /** Below a map or a picture there is room for one. */
+  protected readonly hasOnlyNewest = computed(() => ['MAP', 'PICTURE'].includes(this.shown()?.kind ?? ''));
+  protected readonly lines = computed(() => this.contents().lines().slice(this.hasOnlyNewest() ? -1 : 0));
   /** One at most. Another page is built anew. */
   protected readonly pages = computed(() => {
     const page = this.contents().page();

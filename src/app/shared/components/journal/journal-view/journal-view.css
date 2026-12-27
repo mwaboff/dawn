@@ -16,7 +16,12 @@
 
 .as-player { flex: 1; height: auto; }
 
-.journal { flex: 1; display: grid; grid-template: minmax(0, 1fr) / 236px minmax(0, 1fr); gap: 0 12px; min-height: 0; }
+.journal { flex: 1; display: grid; grid-template: minmax(0, 1fr) auto / 236px minmax(0, 1fr); gap: 0 12px; min-height: 0; }
+/* The field for a line stands below the page, not below what is beside it. */
+nav, app-journal-table-rail { grid-row: 1 / -1; }
+nav { grid-column: 1; }
+app-journal-table-rail { grid-column: 3; }
+app-journal-line-field { grid-row: 2; grid-column: -2; }
 
 .has-rail { --rail: clamp(220px, 26%, 300px); grid-template-columns: 220px minmax(0, 1fr) var(--rail); }
 
@@ -40,6 +45,7 @@ nav .journal-link { align-self: flex-start; padding-left: 6px; }
 .journal.has-map { --map-bar-start: 52px; grid-template-columns: minmax(0, 1fr); }
 .journal.has-map.has-rail { grid-template-columns: minmax(0, 1fr) var(--rail); }
 .has-map nav { display: none; }
+.has-map app-journal-table-rail { grid-column: 2; }
 .is-map { container-type: size; background: var(--color-bg-darker); }
 /* Below the line with the way back. */
 .is-map app-journal-unsaved-drafts:not(:empty) { display: block; padding-block: 52px 8px; }

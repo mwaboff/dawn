@@ -1,6 +1,6 @@
 import { GmJournalPage, GmJournalPageSummary, JournalAudience, JournalAudienceChange, JournalAudienceState, JournalPlayer } from '../../../models/journal-api.model';
 import { quoted } from '../quoted';
-import { EVERYONE, compareReaders, isFor, onlyFor, playersIn } from './audience-changes';
+import { EVERYONE, compareReaders, isFor, isSameAudience, onlyFor, playersIn } from './audience-changes';
 import { readersHave, readersInSentence } from './audience-words';
 import { closedLinkWarnings } from './closed-links';
 import { partReaders } from './part-readers';
@@ -23,11 +23,15 @@ export function statesOn({ id, audience, parts }: GmJournalPage): JournalAudienc
 
 export function withAudiences(page: GmJournalPage, states: readonly JournalAudienceState[]): GmJournalPage {
   const audienceOf = (id: string, now: JournalAudience) => audienceIn(states, id, now);
+  const isPageSame = isSameAudience(audienceOf(page.id, page.audience), page.audience);
   return {
     ...page,
     audience: audienceOf(page.id, page.audience),
     parts: page.parts.map(part => ({ ...part, audience: audienceOf(part.id, part.audience) })),
-    lines: page.lines.map(line => ({ ...line, audience: audienceOf(line.id, line.audience) })),
+    lines: page.lines.map(line => {
+      const audience = audienceOf(line.id, line.audience);
+      return { ...line, audience, readers: isPageSame && isSameAudience(audience, line.audience) ? line.readers : undefined };
+    }),
   };
 }
 

@@ -1,0 +1,15 @@
+import { HttpErrorResponse } from '@angular/common/http';
+
+import { fieldErrorsOf } from '../journal-errors';
+import { isReadersChanged } from '../readers-changed';
+
+/** Why a line is not saved, to go on "Not saved: ..." */
+export const READERS_CHANGED = 'who can see it has changed';
+export const NO_LONGER_LIVE = 'it is no longer live';
+
+/** In the server's words where it has any for a user. */
+export function refusalOf(error: unknown): string {
+  if (isReadersChanged(error)) return READERS_CHANGED;
+  const { message } = ((error as HttpErrorResponse).error ?? {}) as { message?: string };
+  return Object.values(fieldErrorsOf(error) ?? {}).join('. ') || message || 'the server doesn’t take it';
+}

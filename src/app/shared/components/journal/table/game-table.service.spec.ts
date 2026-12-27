@@ -32,7 +32,7 @@ describe('GameTable', () => {
         GameTable,
         { provide: AuthService, useValue: { user } },
         { provide: JournalService, useValue: journal },
-        { provide: JournalLive, useValue: { status, revision: () => status()?.revision ?? null, checkSoon } },
+        { provide: JournalLive, useValue: { typedLine: signal(null), status, revision: () => status()?.revision ?? null, checkSoon } },
       ],
     });
     table = TestBed.inject(GameTable);

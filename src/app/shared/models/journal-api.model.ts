@@ -212,6 +212,8 @@ export interface JournalPing {
 export interface JournalTable {
   page?: Omit<JournalPage, 'mentionedIn'>;
   lines: JournalLine[];
+  /** Those in the texts of the lines. The page has its own. */
+  pictures?: JournalPicture[];
   fear?: JournalFear;
 }
 
@@ -246,7 +248,13 @@ export interface GmJournalIndex {
 
 export type GmJournalPart = Omit<JournalPart, 'forYou'> & { audience: JournalAudience };
 
-export type GmJournalLine = Omit<JournalLine, 'forYou'> & { audience: JournalAudience };
+export type GmJournalLine = Omit<JournalLine, 'forYou'> & {
+  audience: JournalAudience;
+  /** The number of its last change. */
+  step: number;
+  /** Stands for who really reads it now. Goes back with a new text, for the server to compare. After a change here it is missing until the page is loaded again. */
+  readers?: string;
+};
 
 export type GmJournalPin = Omit<JournalPin, 'forYou' | 'link'> & {
   audience: JournalAudience;
@@ -329,8 +337,8 @@ export interface JournalAudienceState {
 
 export interface SetJournalAudienceRequest extends JournalAudienceState {
   openPage?: boolean;
-  /** As for {@link UpdateJournalPageRequest}. */
-  readers: string;
+  /** As for {@link UpdateJournalPageRequest}. Only left out for a line whose author has just said who gets it, whoever has the page. */
+  readers?: string;
 }
 
 /**
@@ -370,11 +378,18 @@ export interface AddJournalLineRequest {
   text: string;
   audience: { kind: 'GM' | 'ALL' };
   live: boolean;
+  /** A new one for each line. The answer to a repeat is the line as it is stored, and nothing is written. */
+  key: string;
 }
 
 export interface EditJournalLineRequest {
   text: string;
+  /** Keeps a live line live. It doesn't make one so. */
   live: boolean;
+  /** Counts up. If the line had a higher one or the same, nothing is written and the answer is the line as it is stored. */
+  step: number;
+  /** Those of the line as the screen shows it. If it has others by now, the server refuses a new text with a 409, "Readers Changed". */
+  readers: string;
 }
 
 export interface ShowOnTableRequest {

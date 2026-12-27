@@ -6,6 +6,7 @@ import { GmJournalPage, GmJournalSavedPage, JournalAudience } from '../../../mod
 import { JournalService } from '../../../services/journal.service';
 import { SaveQueue } from '../../../utils/save-queue';
 import { JournalDraft, JournalDrafts } from '../journal-drafts.service';
+import { fieldErrorsOf, isGone, isRefusedForGood } from '../journal-errors';
 import { toOrdinaryPage } from '../frame-builder/frame-answers';
 import type { SavedAudiences } from '../journal-sharing';
 import { READERS_OF_HIDDEN_PAGE, isReadersChanged } from '../readers-changed';
@@ -19,9 +20,10 @@ import {
 /**
  * Why the last save didn't work. `changed`: the page was saved somewhere else in the meantime. `deleted`: it is
  * gone. `readers`: other players can see it than the screen showed. `noSheet`: its NPC or character can't be linked. `noPicture`: its picture is gone. `notDeleted`: it was to be deleted, and that failed.
+ * `notEnded`: it is saved, but its session still runs.
  */
 export type WritingProblem =
-  | { readonly kind: 'noTitle' | 'changed' | 'deleted' | 'readers' | 'noSheet' | 'noPicture' }
+  | { readonly kind: 'noTitle' | 'changed' | 'deleted' | 'readers' | 'noSheet' | 'noPicture' | 'notEnded' }
   | { readonly kind: 'failed' | 'notDeleted'; readonly because: string | null };
 
 interface SavedPage {
@@ -101,7 +103,8 @@ export class WrittenPage {
   private readers: string;
   private wasKept = false;
 
-  private constructor(private readonly tools: WritingTools, draft: JournalDraft) {
+  /** @param offered what the editor opens with, if that is not what the page has. Nobody has typed it, so leaving it loses nothing */
+  private constructor(private readonly tools: WritingTools, draft: JournalDraft, private readonly offered: PageForm | null = null) {
     this.draftKey = tools.drafts.newKey(tools.campaignId);
     this.current = signal(draft.form);
     this.start = signal(draft.start);
@@ -120,6 +123,11 @@ export class WrittenPage {
     return new WrittenPage(tools, { pageId: page.id, version: page.version, readers: page.readers, start: form, form, unanswered: null });
   }
 
+  /** @param form the page with a recap to begin from */
+  static ofRecap(tools: WritingTools, page: GmJournalPage, form: PageForm): WrittenPage {
+    return new WrittenPage(tools, { pageId: page.id, version: page.version, readers: page.readers, start: formOf(page), form, unanswered: null }, form);
+  }
+
   /** Goes on with what was written before. */
   static from(tools: WritingTools, draft: JournalDraft, draftKey: string): WrittenPage {
     const written = new WrittenPage(tools, draft);
@@ -130,6 +138,11 @@ export class WrittenPage {
 
   hasUnsaved(): boolean {
     return this.isChanged() || this.unanswered() !== null;
+  }
+
+  /** Whether anything would be lost without a save. */
+  hasTyped(): boolean {
+    return this.hasUnsaved() && this.current() !== this.offered;
   }
 
   change(values: Partial<PageForm>): void {
@@ -280,21 +293,41 @@ export class WrittenPage {
     if (pageId === null || this.saving()) return;
     this.lastProblem.set(null);
     this.saving.set(true);
-    const isGone = () => {
+    const onGone = () => {
       this.saving.set(false);
       this.discard();
       this.tools.onDeleted(this);
     };
     this.tools.saves.add(this.tools.journal.deletePage(this.tools.campaignId, pageId)).subscribe({
-      next: isGone,
+      next: onGone,
       error: (error: unknown) => {
-        if (error instanceof HttpErrorResponse && error.status === 404) {
-          isGone();
+        if (isGone(error)) {
+          onGone();
           return;
         }
         this.saving.set(false);
         this.lastProblem.set({ kind: 'notDeleted', because: reasonOf(error) });
       },
+    });
+  }
+
+  /**
+   * Ends the session whose page this is.
+   *
+   * @param answered also if it failed, which `problem` says then
+   */
+  endSession(answered: () => void): void {
+    if (this.saving()) return;
+    this.lastProblem.set(null);
+    this.saving.set(true);
+    const onAnswer = (problem: WritingProblem | null) => {
+      this.saving.set(false);
+      this.lastProblem.set(problem);
+      answered();
+    };
+    this.tools.saves.add(this.tools.journal.stopSession(this.tools.campaignId)).subscribe({
+      error: () => onAnswer({ kind: 'notEnded' }),
+      complete: () => onAnswer(null),
     });
   }
 
@@ -369,7 +402,7 @@ export class WrittenPage {
   private onFailed(error: unknown): void {
     const status = error instanceof HttpErrorResponse ? error.status : 0;
     // Refused, so the server has not taken it. Without a login it wasn't even asked.
-    if (status >= 400 && status < 500 && status !== 401) this.unanswered.set(null);
+    if (isRefusedForGood(error)) this.unanswered.set(null);
     this.keep();
     const pageId = this.id();
     if (pageId !== null && isReadersChanged(error)) {
@@ -394,7 +427,7 @@ export class WrittenPage {
       error: (error: unknown) => {
         this.saving.set(false);
         // Nothing is decided yet, so the question stays, unless there is no other version any more.
-        if (error instanceof HttpErrorResponse && error.status === 404) this.lastProblem.set({ kind: 'deleted' });
+        if (isGone(error)) this.lastProblem.set({ kind: 'deleted' });
       },
     });
   }
@@ -435,11 +468,6 @@ function joinAudiences(first: SavedAudiences, then: SavedAudiences): SavedAudien
     changes: [...first.changes, ...then.changes],
     isRepeat: true,
   };
-}
-
-function fieldErrorsOf(error: unknown): Record<string, string> | undefined {
-  if (!(error instanceof HttpErrorResponse) || error.status !== 400) return undefined;
-  return (error.error as { fieldErrors?: Record<string, string> } | null)?.fieldErrors;
 }
 
 /** In words that follow "Couldn’t save this page: ". */

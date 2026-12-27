@@ -32,7 +32,7 @@ describe('FearSharing', () => {
       providers: [
         FearSharing, GameTable,
         { provide: JournalService, useValue: { getGmIndex } },
-        { provide: JournalLive, useValue: { status, revision: () => status()?.revision ?? null, checkSoon } },
+        { provide: JournalLive, useValue: { typedLine: signal(null), status, revision: () => status()?.revision ?? null, checkSoon } },
       ],
     });
     sharing = TestBed.inject(FearSharing);

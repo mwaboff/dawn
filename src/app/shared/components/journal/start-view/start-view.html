@@ -2,7 +2,7 @@
   <p class="quiet">Your GM hasn’t shared anything yet.</p>
 } @else {
   @if (tonight(); as session) {
-    <app-journal-row label="Tonight" [note]="'Session ' + session.session!.number" (chosen)="open(session.id)" />
+    <app-journal-row [label]="session.label" [note]="session.note" [isNew]="session.isNew" (chosen)="open(session.id)" />
   }
 
   @if (news().length > 0) {

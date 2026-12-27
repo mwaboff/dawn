@@ -11,7 +11,7 @@ import { staysWith, textsOn } from '../describe-sharing';
 import { partReaders } from '../part-readers';
 
 /**
- * What the window "Who sees …?" holds for a page or a part that the server has. Each tap counts at once. The
+ * What the window "Who sees …?" holds for a page, or a part or line of it, that the server has. Each tap counts at once. The
  * choices that say it all close the window, the boxes don't. While who sees the page is not sure, its rows stay
  * where they are and wait.
  */
@@ -51,15 +51,16 @@ export class AudienceWindow implements OnInit, OnDestroy {
   readonly sharing = input.required<JournalSharing>();
   readonly index = input.required<GmJournalIndex>();
   readonly page = input.required<GmJournalPage>();
-  /** The id of the page, or of a part of it. */
+  /** The id of the page, or of a part or a line of it. */
   readonly id = input.required<string>();
   readonly closed = output<void>();
 
   private readonly isPage = computed(() => this.id() === this.page().id);
+  private readonly isLine = computed(() => this.page().lines.some(({ id }) => id === this.id()));
   private readonly isNotKnown = computed(() => this.sharing().unsure(this.page().id) === 'notKnown');
   /** Who it is for by itself. */
   private readonly audience = computed<JournalAudience>(() =>
-    this.isPage() ? this.page().audience : this.page().parts.find(({ id }) => id === this.id())?.audience ?? GM_ONLY);
+    this.isPage() ? this.page().audience : [...this.page().parts, ...this.page().lines].find(({ id }) => id === this.id())?.audience ?? GM_ONLY);
   private readonly readers = computed(() => (this.isPage() ? this.audience() : partReaders(this.page().audience, this.audience())));
   readonly ticked = computed(() => (this.isNotKnown() ? [] : playersIn(this.readers(), this.index().players)));
   readonly wanted = computed(() => {
@@ -78,7 +79,7 @@ export class AudienceWindow implements OnInit, OnDestroy {
     const everyone: AudienceOption = {
       id: 'everyone', label: 'Everyone', note: 'Also players who join later', sign: EVERYONE, isChosen: readers?.kind === 'ALL',
     };
-    if (this.isPage()) return [everyone, { id: 'gmOnly', label: 'GM only', sign: GM_ONLY, isChosen: audience?.kind === 'GM' }];
+    if (this.isPage() || this.isLine()) return [everyone, { id: 'gmOnly', label: 'GM only', sign: GM_ONLY, isChosen: audience?.kind === 'GM' }];
     const page = this.page().audience;
     return [
       everyone,

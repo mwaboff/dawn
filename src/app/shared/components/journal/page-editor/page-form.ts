@@ -41,6 +41,8 @@ export interface PageForm {
   readonly parts: readonly PartForm[];
   /** Only while a campaign frame is made step by step: what the parts are made of. Never sent. */
   readonly answers?: FrameAnswers;
+  /** Only for the recap of a session: the part it is written in, and the lines and pages it was made from so far. Never sent. */
+  readonly recap?: { readonly part: string; readonly ids: readonly string[] };
 }
 
 export function newPart(): PartForm {
@@ -137,7 +139,7 @@ export function isSameForm(one: PageForm, other: PageForm): boolean {
 }
 
 /** The server stores texts without control characters. */
-function asStored(text: string): string {
+export function asStored(text: string): string {
   // eslint-disable-next-line no-control-regex
   return text.replace(/\r\n?/g, '\n').replace(/[\u0000-\u0008\u000b-\u001f\u007f-\u009f]/g, '').trimEnd();
 }

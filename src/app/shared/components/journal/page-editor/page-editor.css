@@ -6,7 +6,7 @@ h1:focus { outline: none; }
 .cancel:disabled { opacity: .5; cursor: default; }
 .preview { padding-inline: 14px; font-size: .9375rem; }
 /* As wide while it says "Saving". */
-.save { min-width: 96px; }
+.save { min-width: 96px; margin-left: auto; }
 .save[aria-disabled='true'] { opacity: .6; cursor: default; }
 
 .scroll { flex: 1; min-height: 0; padding: 0 18px 56px; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--color-accent-a30) transparent; }

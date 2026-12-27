@@ -33,8 +33,8 @@ import {
 } from '../models/journal-api.model';
 
 /**
- * Losing one of these loses nothing that somebody typed, so it is never counted as not saved. A page stays on
- * the device until the server has it.
+ * Losing one of these loses nothing that somebody typed, so it is never counted as not saved. A page or a
+ * line stays on the device until the server has it.
  */
 const NOTHING_TO_LOSE = new HttpContext().set(IS_KEPT_ON_DEVICE, true);
 
@@ -143,7 +143,10 @@ export class JournalService {
   }
 
   addLine(campaignId: number, request: AddJournalLineRequest): Observable<GmJournalAddedLine> {
-    return this.post(this.url(campaignId, 'gm', 'lines'), request);
+    return this.http.post<GmJournalAddedLine>(this.url(campaignId, 'gm', 'lines'), request, {
+      context: NOTHING_TO_LOSE,
+      withCredentials: true,
+    });
   }
 
   /** Sends the whole text. */
@@ -152,7 +155,10 @@ export class JournalService {
     lineId: string,
     request: EditJournalLineRequest,
   ): Observable<GmJournalLine> {
-    return this.put(this.url(campaignId, 'gm', 'lines', lineId), request);
+    return this.http.put<GmJournalLine>(this.url(campaignId, 'gm', 'lines', lineId), request, {
+      context: NOTHING_TO_LOSE,
+      withCredentials: true,
+    });
   }
 
   deleteLine(campaignId: number, lineId: string): Observable<void> {

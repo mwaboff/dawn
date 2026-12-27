@@ -1,0 +1,37 @@
+<app-journal-sharing-message isInField [sharing]="sharing()" />
+@if (problem(); as problem) {
+  <app-save-problem [message]="problem" [retryLabel]="canRetry() ? 'Try again to save what you wrote' : undefined" (retry)="writing().retry()" (keydown)="ignoreHeldEnter($event)">
+    @if (refused()[0]; as line) {
+      <button type="button" class="btn btn--secondary btn--sm check" (click)="session().check(line)">{{ refused().length > 1 ? 'Check them' : 'Check it' }}</button>
+    }
+  </app-save-problem>
+}
+<p class="sr-only" role="status">{{ writing().isLive() ? liveText() : '' }}</p>
+
+@if (writing().isLive()) {
+  <p class="state" [class.is-trouble]="writing().liveState() !== 'live'" aria-hidden="true">{{ liveText() }}</p>
+} @else if (writing().wasDeleted()) {
+  <p class="state is-trouble" role="status">No longer live: the line was deleted. Your text is still here.</p>
+} @else if (isEmpty() && isInUse()) {
+  <button type="button" class="journal-link start" (mousedown)="keepFocus($event)" (click)="startLive($event)" (keydown)="ignoreHeldEnter($event)">
+    <app-journal-audience-mark aria-hidden="true" [audience]="everyone" />Write live for everyone
+  </button>
+}
+
+<app-journal-line-box [class.is-live]="writing().isLive()" [value]="writing().text()" [label]="writing().isLive() ? 'Write live for everyone' : 'Write a line'"
+  [placeholder]="writing().isLive() ? 'Everyone reads along' : 'Write a line'" (typed)="writing().type($event)" (keydown)="onKey($event)" />
+
+@if (writing().isLive()) {
+  <div class="buttons">
+    <button type="button" class="btn btn--primary" (mousedown)="keepFocus($event)" (keydown)="ignoreHeldEnter($event)" (click)="endLive($event)">Done</button>
+  </div>
+} @else if (!isEmpty()) {
+  <div class="buttons">
+    <button type="button" class="btn btn--secondary" (mousedown)="keepFocus($event)" (keydown)="ignoreHeldEnter($event)" (click)="add('GM', $event)">
+      <app-journal-audience-mark aria-hidden="true" [audience]="gmOnly" />GM only
+    </button>
+    <button type="button" class="btn btn--secondary" (mousedown)="keepFocus($event)" (keydown)="ignoreHeldEnter($event)" (click)="add('ALL', $event)">
+      <app-journal-audience-mark aria-hidden="true" [audience]="everyone" />Everyone
+    </button>
+  </div>
+}

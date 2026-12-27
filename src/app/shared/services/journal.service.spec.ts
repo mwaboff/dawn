@@ -76,14 +76,14 @@ describe('JournalService', () => {
     [
       'POST',
       '/gm/lines',
-      { text: 'Bells', audience: { kind: 'ALL' }, live: true },
-      s => s.addLine(7, { text: 'Bells', audience: { kind: 'ALL' }, live: true }),
+      { text: 'Bells', audience: { kind: 'ALL' }, live: true, key: 'k1' },
+      s => s.addLine(7, { text: 'Bells', audience: { kind: 'ALL' }, live: true, key: 'k1' }),
     ],
     [
       'PUT',
       '/gm/lines/l1',
-      { text: 'Bells', live: false },
-      s => s.editLine(7, 'l1', { text: 'Bells', live: false }),
+      { text: 'Bells', live: false, step: 2, readers: 'r' },
+      s => s.editLine(7, 'l1', { text: 'Bells', live: false, step: 2, readers: 'r' }),
     ],
     ['DELETE', '/gm/lines/l1', null, s => s.deleteLine(7, 'l1')],
     ['PUT', '/gm/table', { pageId: 'k3', share: true }, s => s.showOnTable(7, { pageId: 'k3', share: true })],
