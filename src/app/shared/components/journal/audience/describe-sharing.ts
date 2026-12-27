@@ -54,14 +54,15 @@ export function withChange(page: GmJournalPage, { now, readers }: Pick<JournalAu
   return isAbout ? { ...withAudiences(page, now), readers } : page;
 }
 
-/** “In the cellar”, or "this part" if it has no heading. */
+/** “In the cellar”, or "this part" if it has no heading. The only part of a session is its recap. */
 export function nameOnPage(page: GmJournalPage, id: string): string {
   if (id === page.id) return quoted(page.title);
   if (page.lines.some(line => line.id === id)) return 'this line';
   const pin = page.pins.find(other => other.id === id);
   if (pin) return pin.label ? quoted(pin.label) : 'this pin';
   const heading = page.parts.find(part => part.id === id)?.heading;
-  return heading ? quoted(heading) : 'this part';
+  if (heading) return quoted(heading);
+  return page.kind === 'SESSION' && page.parts.length === 1 ? 'the recap' : 'this part';
 }
 
 /** What the readers of a page, or of one thing on it, read. */

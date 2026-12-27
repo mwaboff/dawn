@@ -205,7 +205,7 @@ describe('CampaignGmScreen, going from one campaign to another', () => {
     expect(notes()).toBeNull();
     await click('Rules');
     await click('Journal');
-    await click('Session notes');
+    await click('GM notes');
 
     expect(notes().value).toBe('typed in 1');
     await vi.waitFor(() => expect(sent(NOTES).request.body.gmNotes).toBe('typed in 1'), { timeout: 2000 });

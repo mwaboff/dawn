@@ -4,7 +4,7 @@ import { Observable, concat, defer, finalize, tap } from 'rxjs';
 import { GmJournalIndex, GmJournalPage, JournalAudience, JournalAudienceChange, JournalAudienceState, JournalTableNote } from '../../models/journal-api.model';
 import { JournalService } from '../../services/journal.service';
 import { isGone, isRefused, statusOf } from '../../utils/http-error.utils';
-import { GM_ONLY, compareReaders, isFor, isSameAudience, onlyFor } from './audience/audience-changes';
+import { EVERYONE, GM_ONLY, compareReaders, isFor, isSameAudience, onlyFor } from './audience/audience-changes';
 import { SharingContext, audienceOf, describeSharing, nameOnPage, readersOf, statesOn, typeOn, withAudiences, withChange } from './audience/describe-sharing';
 import { Unsure } from './audience/part-readers';
 import { JournalLive } from './journal-live.service';
@@ -20,6 +20,8 @@ export interface SharingMessage {
   /** What links give away. An open window says that itself. */
   readonly warnings?: readonly string[];
   readonly undo?: Sharing;
+  /** What nobody but the GM sees yet, for a button that gives it to everyone. */
+  readonly offer?: { readonly page: GmJournalPage; readonly id: string };
   /** Goes only when more is known: something is on its way, or it is not known whether it arrived. */
   readonly stays?: 'waiting' | 'notKnown';
 }
@@ -113,6 +115,11 @@ export class JournalSharing {
     effect(() => {
       // Each answer is a new object: the server can be reached again.
       if (this.live.status()) untracked(() => this.check());
+    });
+    effect(() => {
+      // Given to somebody on another device, so "Only you see" is not true any more.
+      const [offer, page] = [this.message()?.offer, this.store.gmPage()];
+      if (offer && page?.id === offer.page.id && readersOf(page, offer.id).kind !== 'GM') untracked(() => this.message.set(null));
     });
   }
 
@@ -266,6 +273,18 @@ export class JournalSharing {
   /** Says that everyone can read a new line now, with "Undo". The page on screen has the line. */
   onLineShared(page: GmJournalPage, lineId: string, changes: readonly JournalAudienceChange[]): void {
     this.onChanged({ page, ids: [lineId], changes }, this.moment());
+  }
+
+  /** Says that only the GM sees the recap they have just saved, if that is so and nothing else is to be said. */
+  tellOfRecap(page: GmJournalPage, id: string): void {
+    if (this.message() || !this.isFree(page.id) || readersOf(page, id).kind !== 'GM') return;
+    this.message.set({ text: 'Only you see the recap.', offer: { page, id } });
+  }
+
+  /** As "Everyone" in its window. The page is the one that the message was about, so the server refuses if others see it by now. */
+  shareOffered(): void {
+    const offer = this.message()?.offer;
+    if (offer) this.choose(offer.page, offer.id, EVERYONE, true);
   }
 
   undo(): void {

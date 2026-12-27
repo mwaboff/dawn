@@ -26,15 +26,15 @@
           }
           @if (row.isStuck) {
             <div class="stuck">
-              <button type="button" (click)="edit(row, $event)">{{ row.isPerhapsShared ? 'Not known' : 'Not saved' }}</button>
-              <app-journal-audience-label [sign]="row.sign ?? row.meantFor" />
+              <button type="button" (click)="edit(row, $event)">{{ row.isPerhapsShared ? 'Not sure it arrived' : 'Not saved' }}</button>
+              <app-journal-audience-label [sign]="row.sign ?? row.meantFor" [hasWords]="hasWords(row.sign ?? row.meantFor)" />
             </div>
           } @else if (row.waiting) {
             <app-journal-audience-label class="saving" [sign]="saving" />
           } @else if (canWrite()) {
-            <app-journal-audience-control [sharing]="sharing()" [index]="index()" [page]="page()" [id]="row.stored!.id" [sign]="row.sign!" [hasWords]="row.sign!.unsure !== undefined || row.sign!.readers?.kind !== 'ALL'" />
+            <app-journal-audience-control [sharing]="sharing()" [index]="index()" [page]="page()" [id]="row.stored!.id" [sign]="row.sign!" [hasWords]="hasWordsInButton(row.sign!)" />
           } @else {
-            <app-journal-audience-label [sign]="row.sign!" />
+            <app-journal-audience-label [sign]="row.sign!" [hasWords]="hasWords(row.sign!)" />
           }
         }
       </li>

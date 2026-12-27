@@ -217,6 +217,19 @@ describe('JournalView', () => {
       expect(one('app-journal-table-view')!.textContent).not.toContain('The bell rang');
     });
 
+    it('has no lines in the column beside the session that they are from', async () => {
+      index = journalIndex([tonight, silas]);
+      pages['s6'] = { ...tonight, lines: [{ id: 'l1', text: 'The bell rang', live: false }] } as Partial<JournalPage>;
+      await render(LAPTOP);
+      await says(onTable('silas'), { ...shows('silas'), lines: [{ id: 'l1', text: 'The bell rang', live: false }] as JournalTable['lines'] });
+      expect(one('app-journal-table-rail h2 + *, app-journal-table-rail')!.textContent).toContain('The bell rang');
+
+      await press('Tonight', one('app-journal-list')!);
+      expect(one('app-journal-table-rail')!.textContent).toContain('Title of silas');
+      expect(one('app-journal-table-rail')!.textContent).not.toContain('The bell rang');
+      expect(main().textContent).toContain('The bell rang');
+    });
+
     describe('with the last lines', () => {
       const lines = ['It rained', 'The bell rang', 'The gate stood open'].map((text, i) => ({ id: `l${i}`, text, live: false })) as JournalTable['lines'];
       const shown = () => words('app-journal-last-lines app-journal-line-text');
@@ -686,9 +699,9 @@ describe('JournalView', () => {
       await render(PHONE, asGm);
 
       expect(one('header')).toBeNull();
-      expect(words('app-journal-row .label')).toEqual(['Tonight', 'Session notes', 'People']);
+      expect(words('app-journal-row .label')).toEqual(['Tonight', 'GM notes', 'People']);
       expect(words('app-journal-row .note')).toEqual(['Session 6', 'Not saved']);
-      await press('Session notes');
+      await press('GM notes');
       expect(main().textContent).toContain('The GM\'s own notes');
     });
 
@@ -775,10 +788,10 @@ describe('JournalView', () => {
     it.each([[500, 'Couldn’t load the Journal.'], [404, '']])('has the notes also when the Journal answers %i', async (code, says) => {
       journal.getGmIndex.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: code })));
       await render(PHONE, asGm);
-      expect(words('app-journal-row .label')).toEqual(['Session notes']);
+      expect(words('app-journal-row .label')).toEqual(['GM notes']);
       expect(one('app-save-problem')?.textContent ?? '').toContain(says);
 
-      await press('Session notes');
+      await press('GM notes');
       expect(main().textContent).toContain('The GM\'s own notes');
       expect(one('app-journal-list')).toBeNull();
     });

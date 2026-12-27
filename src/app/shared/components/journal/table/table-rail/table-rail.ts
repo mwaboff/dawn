@@ -23,7 +23,7 @@ import { TableContents } from '../table-contents';
         </button>
       </section>
     }
-    @if (contents().lines().length > 0) {
+    @if (hasTonight() && contents().lines().length > 0) {
       <section>
         <h2>Tonight</h2>
         <app-journal-last-lines [campaignId]="campaignId()" [lines]="contents().lines()" [pictures]="contents().pictures()" [pages]="known()" (go)="go.emit($event)" />
@@ -52,6 +52,8 @@ export class TableRail {
   readonly known = input.required<readonly { id: string }[]>();
   /** Off while the table itself is open. */
   readonly hasTable = input(true);
+  /** Off while the running session, with all its lines, is open. */
+  readonly hasTonight = input(true);
   readonly go = output<JournalSpot>();
 
   protected readonly shown = inject(GameTable).shown;

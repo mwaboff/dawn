@@ -2,16 +2,16 @@
 @if (problem(); as problem) {
   <app-save-problem [message]="problem" [retryLabel]="canRetry() ? 'Try again to save what you wrote' : undefined" (retry)="writing().retry()" (keydown)="ignoreHeldEnter($event)">
     @if (refused()[0]; as line) {
-      <button type="button" class="btn btn--secondary btn--sm check" (click)="session().check(line)">{{ refused().length > 1 ? 'Check them' : 'Check it' }}</button>
+      <button type="button" class="btn btn--secondary btn--sm" (click)="session().check(line)">{{ refused().length > 1 ? 'Look at them' : 'Look at it' }}</button>
     }
   </app-save-problem>
 }
 <p class="sr-only" role="status">{{ writing().isLive() ? liveText() : '' }}</p>
 
 @if (writing().isLive()) {
-  <p class="state" [class.is-trouble]="writing().liveState() !== 'live'" aria-hidden="true">{{ liveText() }}</p>
+  <p class="state" [class.is-trouble]="writing().liveState() === 'notSent'" aria-hidden="true">{{ liveText() }}</p>
 } @else if (writing().wasDeleted()) {
-  <p class="state is-trouble" role="status">No longer live: the line was deleted. Your text is still here.</p>
+  <p class="state" role="status">Players no longer see you type, and this line was deleted. Your text is still here.</p>
 } @else if (isEmpty() && isInUse()) {
   <button type="button" class="journal-link start" (mousedown)="keepFocus($event)" (click)="startLive($event)" (keydown)="ignoreHeldEnter($event)">
     <app-journal-audience-mark aria-hidden="true" [audience]="everyone" />Write live for everyone
@@ -19,7 +19,7 @@
 }
 
 <app-journal-line-box [class.is-live]="writing().isLive()" [value]="writing().text()" [label]="writing().isLive() ? 'Write live for everyone' : 'Write a line'"
-  [placeholder]="writing().isLive() ? 'Everyone reads along' : 'Write a line'" (typed)="writing().type($event)" (keydown)="onKey($event)" />
+  [placeholder]="writing().isLive() ? '' : 'Write a line'" (typed)="writing().type($event)" (keydown)="onKey($event)" (focusin)="isInUse.set(true)" />
 
 @if (writing().isLive()) {
   <div class="buttons">

@@ -7,12 +7,12 @@ import { PageForm, formOf, newPart } from '../page-editor/page-form';
 
 /**
  * The page of a session with a recap to begin from: the lines that everyone has, and what was on the table, as far as
- * everyone still has it. It is for the GM only until they say otherwise. One that has a recap already stays as it is.
+ * everyone still has it. It is for the GM only until they say otherwise. One that has a recap already, as its first part, stays as it is.
  */
 export function recapForm(page: GmJournalPage, index: GmJournalIndex): PageForm {
   const form = formOf(page);
-  if (page.parts.length > 0) return form;
   const { text, ids } = recapOf(page, index, []);
+  if (page.parts.length > 0) return { ...form, recap: { part: form.parts[0].key, ids } };
   const part = { ...newPart(), text, audience: GM_ONLY };
   return { ...form, parts: [part], recap: { part: part.key, ids } };
 }

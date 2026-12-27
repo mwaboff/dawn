@@ -108,12 +108,15 @@
               <app-journal-table-view class="text" [class.text--map]="isMap()" [canPoint]="!isAsPlayer()" [campaignId]="campaignId()" [contents]="tableLayout.contents" [known]="index.pages" [canOpenSheets]="canOpenSheets()" [hasTonight]="!tableLayout.hasRail()" (go)="place.go($event)" />
             }
             @default {
-              @if (isGm() && isEmpty()) {
+              @if (isBeginning()) {
                 <div class="text">
                   <p>The Journal is empty. What you add is for you alone until you share it.</p>
                   @if (mayWrite()) {
                     <button type="button" class="btn btn--primary first" (click)="writing.writeNew('FRAME')">Build the campaign frame</button>
                     <app-journal-new-page class="first" hasWords (chosen)="writeNew($event)" />
+                  }
+                  @if (session.nextNumber(); as number) {
+                    <button type="button" class="btn btn--secondary first" (click)="session.start.start()">Start session {{ number }}</button>
                   }
                 </div>
               } @else if (!isGm() && isWide()) {
@@ -146,7 +149,7 @@
       }
     }
     @if (tableLayout.hasRail()) {
-      <app-journal-table-rail [campaignId]="campaignId()" [contents]="tableLayout.contents" [known]="index!.pages" [hasTable]="!isTableOpen()" (go)="place.go($event)" />
+      <app-journal-table-rail [campaignId]="campaignId()" [contents]="tableLayout.contents" [known]="index!.pages" [hasTable]="!isTableOpen()" [hasTonight]="!isTonightOpen()" (go)="place.go($event)" />
     }
   </div>
 
@@ -212,7 +215,7 @@
     [hasTonight]="isWide() || isGm()"
     [unsure]="sharing.unsurePages()"
     [canOpenSheets]="canOpenSheets()"
-    [nextSession]="session.nextNumber()"
+    [nextSession]="isBeginning() ? null : session.nextNumber()"
     (go)="place.go($event)"
     (openSheet)="openCharacter($event)"
     (started)="session.start.start()"

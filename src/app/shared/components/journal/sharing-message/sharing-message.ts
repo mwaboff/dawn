@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, ElementRef, OnDestroy, OnInit, booleanAttribute, computed, effect, inject, input, signal, untracked } from '@angular/core';
 
 import { DeliberateTaps } from '../../../services/deliberate-taps.service';
+import { ignoreHeldEnter } from '../../../utils/double-click.utils';
 import { JournalSharing } from '../journal-sharing';
 
 const SHOWN_MS = 6000;
@@ -18,6 +19,8 @@ const MS_PER_LETTER = 60;
           <button type="button" class="journal-link" (click)="sharing().check()">Try again</button>
         } @else if (message.undo) {
           <button type="button" class="journal-link" (click)="undo($event)">Undo</button>
+        } @else if (message.offer) {
+          <button type="button" class="journal-link" (keydown)="ignoreHeldEnter($event)" (click)="share($event)">Share with everyone</button>
         }
       </div>
     }
@@ -45,6 +48,7 @@ export class SharingMessageLine implements OnInit, OnDestroy {
   /** Then the signs in the editor say what is not known, and the line would lie over its buttons. */
   readonly isWriting = input(false);
 
+  protected readonly ignoreHeldEnter = ignoreHeldEnter;
   readonly isHeld = signal(false);
   private readonly isInView = computed(() => !this.isInFront() && !this.isOnMap());
   /** The window in front shows it, not what lies behind that. */
@@ -58,6 +62,9 @@ export class SharingMessageLine implements OnInit, OnDestroy {
     const message = this.shown();
     return message && [message.text, ...(this.isInFront() ? [] : message.warnings ?? [])].join(' ');
   });
+
+  /** The button has come up where a tap was meant for something else. */
+  private readonly hasJustCome = this.taps.watch(() => this.shown()?.offer);
 
   constructor() {
     effect(() => {
@@ -92,5 +99,9 @@ export class SharingMessageLine implements OnInit, OnDestroy {
 
   undo(event: MouseEvent): void {
     if (this.taps.isMeant(event)) this.sharing().undo();
+  }
+
+  share(event: MouseEvent): void {
+    if (this.taps.isMeant(event) && !this.hasJustCome(event)) this.sharing().shareOffered();
   }
 }

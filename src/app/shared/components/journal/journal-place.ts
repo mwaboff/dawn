@@ -108,7 +108,7 @@ export class JournalPlace {
       case 'start': return 'Journal';
       case 'search': return this.view.isSearching() ? 'Search' : null;
       case 'table': return 'On the table';
-      case 'notes': return 'Session notes';
+      case 'notes': return 'GM notes';
       case 'page': return (index && findPage(index, spot.pageId)?.title) ?? null;
       case 'character': return index?.characters.find(({ sheetId }) => sheetId === spot.sheetId)?.name ?? null;
       case 'section': {

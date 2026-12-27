@@ -57,12 +57,16 @@ export class JournalSession {
   /** How much of the view a phone's keyboard covers, while something is written into the page itself. */
   readonly keyboardLift = computed(() => (this.view.page()?.session ? this.keyboard() : 0));
 
-  /** A session is written up once it is over, from its lines. */
+  /** A session can be written up later, too, from its lines. */
   private readonly lacksRecap = computed(() => {
     const page = this.view.page();
-    return page?.session !== undefined && (page.session.running || page.parts.length === 0);
+    return page?.session !== undefined && page.parts.length === 0;
   });
-  readonly editLabel = computed(() => (this.lacksRecap() ? 'Write the recap' : 'Edit'));
+  /** What "Edit" does on this page. A session ends with its recap. */
+  readonly editLabel = computed(() => {
+    if (this.tonight()) return 'End session';
+    return this.lacksRecap() ? 'Write the recap' : 'Edit';
+  });
 
   /** The line to be opened as soon as its page is there. */
   private readonly toCheck = signal<{ readonly line: WaitingLine; readonly pageId: string } | null>(null);

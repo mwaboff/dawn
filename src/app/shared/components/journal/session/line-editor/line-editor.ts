@@ -8,6 +8,7 @@ import { AudienceMark } from '../../audience/audience-mark';
 import { PartSign } from '../../audience/part-readers';
 import { readFirst } from '../../audience/read-first';
 import { LineBox } from '../line-box/line-box';
+import { isPerhapsShared } from '../line-drafts.service';
 import { GmLine, SessionWriting } from '../session-writing';
 
 /** One line of a session while the GM changes it. A new one that couldn't be saved can still get other readers. */
@@ -18,6 +19,8 @@ import { GmLine, SessionWriting } from '../session-writing';
     <app-journal-line-box label="Change this line" [value]="writing().edited()?.text ?? ''" (typed)="writing().typeEdited($event)" (keydown)="onKey($event)" />
     @if (line().waiting?.problem; as problem) {
       <p class="problem">Not saved: {{ problem }}.</p>
+    } @else if (isPerhapsShared()) {
+      <p class="note">Everyone may have this line already.</p>
     }
     @if (isAsking()) {
       <div class="buttons" role="group" aria-label="Delete this line?">
@@ -57,7 +60,8 @@ import { GmLine, SessionWriting } from '../session-writing';
     .who { display: flex; flex: 1 0 100%; gap: 10px; }
     .who .btn { flex: 1; }
     .question { flex: 1; text-align: right; }
-    .problem { margin-top: 8px; color: var(--color-error-text-on-dark); }
+    .problem, .note { margin-top: 8px; }
+    .problem { color: var(--color-error-text-on-dark); }
   `,
   styleUrl: '../../journal-shared.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -76,6 +80,11 @@ export class LineEditor {
   private readonly box = viewChild.required(LineBox);
   protected readonly isAsking = signal(false);
   protected readonly isBlank = computed(() => !this.writing().edited()?.text.trim());
+  /** Whoever wants to take it back has to know. */
+  protected readonly isPerhapsShared = computed(() => {
+    const { waiting } = this.line();
+    return waiting !== null && isPerhapsShared(waiting);
+  });
   protected readonly everyone = EVERYONE;
   protected readonly gmOnly = GM_ONLY;
 

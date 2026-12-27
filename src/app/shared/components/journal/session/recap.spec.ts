@@ -41,7 +41,9 @@ describe('A recap to begin from', () => {
 
   it('leaves a recap alone that is there already', () => {
     const page = session({ parts: [{ id: 'p', text: 'Mine', audience: { kind: 'ALL' } }] });
-    expect(recapForm(page, index({})).parts.map(({ text }) => text)).toEqual(['Mine']);
+    const form = recapForm(page, index({}));
+    expect(form.parts.map(({ text }) => text)).toEqual(['Mine']);
+    expect(withNewLines(form, page, index({}))).toBe(form);
   });
 
   it('adds only what is new to one that was begun earlier', () => {

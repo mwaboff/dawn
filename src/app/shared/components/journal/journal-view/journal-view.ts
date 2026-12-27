@@ -61,7 +61,7 @@ const NOTICES: Record<JournalNotice, string> = {
 /** What the Journal needs of a phone's screen: `top` the rows above it, `all` the tab bar as well. */
 export type JournalCovers = 'none' | 'top' | 'all';
 
-/** The GM's session notes. They belong to the host, and are there even if the Journal can't be loaded. */
+/** The GM's own notes. They belong to the host, and are there even if the Journal can't be loaded. */
 export interface JournalNotes {
   readonly content: TemplateRef<unknown>;
   readonly isEmpty: boolean;
@@ -231,9 +231,13 @@ export class JournalView {
   /** The list, with or without a search in it. */
   readonly isListOpen = computed(() => isList(this.open()));
   readonly isTableOpen = computed(() => this.open().kind === 'table');
+  /** The running session is what is open. */
+  readonly isTonightOpen = computed(() => this.page()?.session?.running === true);
+  /** Nothing is in the Journal of this GM yet, and where to begin stands in its middle. */
+  readonly isBeginning = computed(() => this.isGm() && this.isEmpty() && this.isListOpen());
   readonly tableLayout = new TableLayout({
     campaignId: this.campaignId, source: this.source, place: this.place, width: this.width, mayWrite: this.mayWrite,
-    isListOpen: this.isListOpen, isTableOpen: this.isTableOpen, hasTonight: () => this.session.tonight() !== null, main: this.main,
+    isListOpen: this.isListOpen, isTableOpen: this.isTableOpen, isTonightOpen: this.isTonightOpen, main: this.main,
   });
   /** A player's own screen on a phone has the field behind a button in its header. */
   readonly hasSearchButton = computed(() =>
@@ -302,7 +306,7 @@ export class JournalView {
       at: this.place.at,
       isThere: () => this.store.index() !== null && (this.open().kind !== 'page' || this.page()?.parts !== undefined),
       // What was written last stands there.
-      beginsAtEnd: () => this.page()?.session?.running === true && this.session.forgotten() === null,
+      beginsAtEnd: () => this.isTonightOpen() && this.session.forgotten() === null,
     });
   }
 

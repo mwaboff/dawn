@@ -27,7 +27,6 @@ import { READERS_CHANGED } from '../line-errors';
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
     '[class.is-live]': 'writing().isLive()',
-    '(focusin)': 'isInUse.set(true)',
     '(focusout)': 'onFocusOut($event)',
   },
 })
@@ -41,6 +40,7 @@ export class LineField {
   protected readonly writing = computed(() => this.session().lines);
 
   private readonly box = viewChild.required(LineBox);
+  /** From the box on, not from any button here: what comes with it would push that away under the finger. */
   protected readonly isInUse = signal(false);
   protected readonly isEmpty = computed(() => !this.writing().text().trim());
   protected readonly liveText = computed(() => {
@@ -54,10 +54,10 @@ export class LineField {
   private readonly endedText = computed(() => {
     const readers = this.writing().leftWith();
     switch (readers?.kind) {
-      case undefined: return 'No longer live. Checking who sees this line now.';
-      case 'GM': return 'No longer live: the line is hidden. Your text is still here.';
-      case 'ALL': return 'No longer live. Everyone gets the rest with “Done”.';
-      case 'SOME': return `No longer live: only ${readersInSentence(readers, this.index().players)} can see this line. They get the rest with “Done”.`;
+      case undefined: return 'Players no longer see you type.';
+      case 'GM': return 'Players no longer see you type, and this line is hidden. Your text is still here.';
+      case 'ALL': return 'Players no longer see you type. “Done” sends them the rest.';
+      case 'SOME': return `Players no longer see you type. “Done” sends the rest to ${readersInSentence(readers, this.index().players)} only.`;
     }
   });
   protected readonly refused = computed(() => this.writing().stuck().filter(({ problem }) => problem));
@@ -67,11 +67,13 @@ export class LineField {
     if (stuck.length === 0) return null;
     const changed = stuck.filter(({ problem }) => problem === READERS_CHANGED).length;
     if (stuck.length > 1) {
-      const why = changed === 0 ? '.' : changed === stuck.length ? ': who can see them has changed.' : `. Who can see ${changed} of them has changed.`;
-      return `Couldn’t save ${stuck.length} lines${why} They are kept on this device.`;
+      if (changed === stuck.length) return `Not saved: who would see these ${changed} lines has changed.`;
+      const why = changed > 0 ? ` Who would see ${changed} of them has changed.` : '';
+      return `Couldn’t save ${stuck.length} lines.${why} They are kept on this device.`;
     }
     const [line] = stuck;
-    if (isPerhapsShared(line)) return 'No answer for a line. Everyone may have it already. It is kept on this device.';
+    if (isPerhapsShared(line)) return 'One line may not have arrived. It is safe on this device.';
+    if (changed) return `Not saved: ${READERS_CHANGED}.`;
     return `Couldn’t save a line${line.problem ? `: ${line.problem}` : ''}. It is kept on this device.`;
   });
   /** Who gets the rest is not what the GM thought, and they have to know that before it goes out. */

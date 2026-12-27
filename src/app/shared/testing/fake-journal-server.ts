@@ -214,6 +214,7 @@ export class FakeJournalServer {
 
   readonly stopSession = vi.fn(() => this.save(() => {
     this.endSession();
+    this.table = null;
     return of(undefined);
   }));
 

@@ -1,5 +1,5 @@
 <div class="notes__head no-print" [class.notes__head--newer]="notes.newer()" [class.notes__head--problem]="notes.tooLongBy() || notes.status() === 'failed' || notes.status() === 'changed'">
-  <label class="notes__label" for="gm-notes-textarea">Session notes <span class="notes__private">Only game masters see them</span></label>
+  <label class="notes__label" for="gm-notes-textarea">GM notes</label>
 
   @if (notes.tooLongBy(); as extra) {
     <p class="notes__alert" role="alert">Too long to save. Take out at least {{ extra }} characters.</p>

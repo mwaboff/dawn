@@ -75,6 +75,11 @@ export class GameTable {
     });
   }
 
+  /** The session has ended, and with it what was on the table. */
+  onSessionEnded(): void {
+    this.onChanged(null);
+  }
+
   /** Asks what is on the table after a change without an answer. If that fails too, the next status says it. */
   check(campaignId: number): Observable<JournalTableNote | null> {
     return this.saves.add(this.journal.getStatus(campaignId)).pipe(

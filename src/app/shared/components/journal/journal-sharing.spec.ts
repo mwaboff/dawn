@@ -486,6 +486,8 @@ describe('Who sees what in the Journal', () => {
       expect(host.querySelector('.thing[aria-current] app-journal-audience-mark')!.textContent!.trim()).toBe('Tam Reed');
       await press('Places');
       expect(host.querySelector('app-journal-section-view app-journal-audience-mark')!.textContent!.trim()).toBe('Tam Reed');
+      // Not twice beside each other.
+      expect(host.querySelector('app-journal-list .thing')!.textContent!.trim()).toBe('The inn');
     });
 
     it('are no buttons where nothing can be changed', async () => {

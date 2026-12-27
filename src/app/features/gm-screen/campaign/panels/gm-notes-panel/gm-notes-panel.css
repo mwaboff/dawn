@@ -40,12 +40,6 @@
   color: var(--color-parchment);
 }
 
-.notes__private {
-  margin-left: .5rem;
-  font-size: var(--text-sm);
-  color: var(--color-parchment-a70);
-}
-
 /* Below a desktop, "Show" and the line about a problem stay within the row, so that the text doesn't move
    under the cursor. In a narrow column the label makes room for them. */
 @media (max-width: 1099px) {

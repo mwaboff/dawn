@@ -123,9 +123,17 @@ export class JournalWriting implements ChangeKeeper {
 
   save(): void {
     const page = this.page();
-    if (!page?.pageId() || page.hasUnsaved()) page?.save();
-    else if (this.endsSession()) this.endSession(page, () => this.page.set(page.problem() ? page : null));
-    else this.close();
+    if (!page?.pageId() || page.hasUnsaved()) {
+      page?.save();
+      return;
+    }
+    const close = () => {
+      this.close();
+      this.tellOfRecap(page);
+    };
+    // Its session can have ended already, with a request that had no answer.
+    if (this.endsSession()) this.endSession(page, () => (page.problem() ? this.page.set(page) : close()));
+    else close();
   }
 
   /** Without what is not saved, which stays as a draft. */
@@ -202,6 +210,15 @@ export class JournalWriting implements ChangeKeeper {
       this.page.set(written.isChanged() || written.problem() ? written : null);
     }
     this.sharing.afterSave(saved, audiences, this.page() === null);
+    this.tellOfRecap(written);
+  }
+
+  /** Who has the recap now, with the way to give it to everyone. Not while the GM still writes, or if they are elsewhere. */
+  private tellOfRecap(written: WrittenPage): void {
+    const { recap, parts } = written.form();
+    const id = recap && parts.find(({ key }) => key === recap.part)?.id;
+    const page = this.store.gmPage();
+    if (id && page && page.id === written.pageId() && this.page() === null) this.sharing.tellOfRecap(page, id);
   }
 
   /** In the editor, or a picture on its way to becoming a page. */
@@ -213,6 +230,7 @@ export class JournalWriting implements ChangeKeeper {
     written.endSession(() => {
       if (!written.problem()) {
         this.store.showEnded(written.pageId()!);
+        this.sharing.table.onSessionEnded();
         // The lines that the GM looked at are folded away, and the recap begins at the top.
         if (this.page() === written) this.place.markScroll(0);
       }

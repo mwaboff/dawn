@@ -57,7 +57,7 @@ import { TableContents } from '../table-contents';
     .nothing { padding-block: 8px; color: var(--color-parchment-a70); }
     app-journal-last-lines, app-journal-player-fear { grid-column: 1 / -1; margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--journal-line); }
     /* A long one keeps its place and is read from its end, where the GM writes. */
-    .is-newest { --picture-max-height: min(88px, 9.5cqh); display: flex; flex-direction: column-reverse; max-height: max(8rem, 40cqh - 110px); overflow: hidden auto; }
+    .is-newest { --picture-max-height: min(88px, 9.5cqh); display: flex; flex-direction: column-reverse; max-height: max(min(8rem, 40cqh - 52px), 40cqh - 110px); overflow: hidden auto; }
     /* A map has no space around it. */
     .is-map :is(app-journal-last-lines, app-journal-player-fear) { margin: 0; padding: 10px 16px; }
     /* In sight also below a map, which fills all there is. */
