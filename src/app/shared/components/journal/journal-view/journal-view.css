@@ -46,7 +46,7 @@ header h1 { font-size: 1.0625rem; }
 /* It stands still while the list below it scrolls, so that it can't be missed. */
 nav app-journal-unsaved-drafts { --notice-margin: 0 0 12px; flex: none; max-height: 40%; overflow: hidden auto; font-size: .9375rem; }
 nav app-journal-unsaved-drafts:has([open]) { max-height: 60%; }
-.first { display: block; margin-top: 18px; }
+.first { --control-min-h: 44px; display: block; margin-top: 12px; font-size: .9375rem; }
 
 
 /* Over the end of the text, which can be scrolled clear of it. */

@@ -5,6 +5,7 @@ import {
 
 import { SaveProblem } from '../../save-problem/save-problem';
 import { AudienceMark } from '../audience/audience-mark';
+import { Unsure } from '../audience/part-readers';
 import { AnyJournalIndex, AnyJournalSearchHit, playersOf } from '../journal-contents';
 import { LoadablePictures } from '../journal-pictures';
 import { JournalSpot } from '../journal-place';
@@ -36,8 +37,8 @@ export class JournalSearch {
   readonly openPageId = input<string | null>(null);
   /** Offers to make a page of what was searched for. */
   readonly canCreate = input(false);
-  /** Pages of which nobody can say who sees them. */
-  readonly doubtful = input<readonly string[]>([]);
+  /** The pages of which it isn't sure who sees them. */
+  readonly unsure = input<ReadonlyMap<string, Unsure>>(new Map());
   readonly go = output<JournalSpot>();
   /** The GM wants a page with the title they searched for. */
   readonly newPage = output<string>();

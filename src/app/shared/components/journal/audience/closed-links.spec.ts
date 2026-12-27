@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { JournalAudience } from '../../../models/journal-api.model';
 import { journalEntry } from '../../../testing/journal-samples';
+import { pageLink } from '../markdown/journal-textarea/markdown-edits';
 import { closedLinkWarnings } from './closed-links';
 
 const GM: JournalAudience = { kind: 'GM' };
@@ -37,6 +38,13 @@ describe('closedLinkWarnings', () => {
 
     expect(closedLinkWarnings([{ text, readers: ALL }], many, players, 'here'))
       .toEqual(['Everyone can read “link a”, “link b”, “link c” and 2 more here, but can’t open those pages.']);
+  });
+
+  it('finds a link whose words have brackets', () => {
+    const link = pageLink({ id: 'hidden', title: 'Silas [dead]' });
+
+    expect(link).toContain('\\[');
+    expect(warn(link, ALL)).toEqual(['Everyone can read “Silas [dead]” in it, but can’t open that page.']);
   });
 
   it('names a page once, however often it is linked', () => {

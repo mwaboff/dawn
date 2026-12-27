@@ -3,6 +3,7 @@ import {
 } from '../../../models/journal-api.model';
 import { isSameAudience } from '../audience/audience-changes';
 import { PartSign } from '../audience/part-readers';
+import type { FrameAnswers } from '../frame-builder/frame-answers';
 import type { ReadablePage } from '../page-view/page-view';
 
 /** A part while it is written. */
@@ -13,10 +14,15 @@ export interface PartForm {
   readonly id?: string;
   readonly heading: string;
   readonly text: string;
-  /** Only if it was chosen here. Without it the server keeps what it has. */
+  /**
+   * Only if it was chosen here. It then stays until the server has confirmed this very choice. Without it the
+   * server keeps what it has, and hides a new part on a page that players have.
+   */
   readonly audience?: JournalAudience;
   /** For a part cut from another one: the server's id of that one, whose readers it gets. */
   readonly likePart?: string;
+  /** For lines that were hidden: the server's id of the part where they still stand until the page is saved. */
+  readonly cutFrom?: string;
   /** It goes with the next save. Until then it can be taken back. */
   readonly isDeleted?: boolean;
 }
@@ -30,6 +36,8 @@ export interface PageForm {
   readonly sheetId?: number;
   readonly session?: JournalSessionRequest;
   readonly parts: readonly PartForm[];
+  /** Only while a campaign frame is made step by step: what the parts are made of. Never sent. */
+  readonly answers?: FrameAnswers;
 }
 
 export function newPart(): PartForm {
@@ -130,6 +138,18 @@ export function asNewPage(form: PageForm): PageForm {
   return { ...form, parts: form.parts.map(part => (part.id || part.likePart ? hidden(part) : part)) };
 }
 
+/** Whether a page is what a save of `form` leaves, whoever may see its parts. */
+export function isSavedAs(form: PageForm, page: GmJournalPage): boolean {
+  const details = ({ kind, pictureId, sheetId, session }: PageForm) =>
+    JSON.stringify([pictureId, canHaveSheet(kind) ? sheetId : null, session?.number, session?.date].map(value => value ?? null));
+  return hasTextsOf(form, page) && details(form) === details(formOf(page)) && sentParts(form).every(({ id }, i) => !id || id === page.parts[i].id);
+}
+
+/** Whether a save of `form` says who sees a part, instead of leaving that to the server. */
+export function saysWhoSees(form: PageForm): boolean {
+  return sentParts(form).some(({ audience, likePart }) => audience || likePart);
+}
+
 /** Who the GM chose for the parts of `sent`, by the ids they have since it was saved. */
 export function chosenAudiences(sent: PageForm, saved: GmJournalPage): { id: string; audience: JournalAudience }[] {
   return sentParts(sent).flatMap(({ audience }, i) => (audience && saved.parts[i] ? [{ id: saved.parts[i].id, audience }] : []));
@@ -143,13 +163,14 @@ export function afterSaving(form: PageForm, sent: PageForm, saved: GmJournalPage
     parts: form.parts.map(part => {
       const own = stored.get(part.key);
       if (!own) return part.id || isCutFromLost(part, saved) ? hidden(part) : part;
-      return { ...part, id: own.id, likePart: undefined, audience: isSameChoice(part.audience, own.audience) ? undefined : part.audience };
+      return { ...part, id: own.id, likePart: undefined, cutFrom: undefined, audience: isConfirmed(part.audience, own.audience) ? undefined : part.audience };
     }),
   };
 }
 
-function isSameChoice(one: JournalAudience | undefined, other: JournalAudience | undefined): boolean {
-  return one && other ? isSameAudience(one, other) : one === other;
+/** A choice is never taken back without another one, so without one there was none before either. */
+function isConfirmed(choice: JournalAudience | undefined, sent: JournalAudience | undefined): boolean {
+  return choice !== undefined && sent !== undefined && isSameAudience(choice, sent);
 }
 
 /** Who saw the part that this one was cut from is not known any more. */

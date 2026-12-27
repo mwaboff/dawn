@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 
 import { AudienceMark } from '../audience/audience-mark';
+import { Unsure } from '../audience/part-readers';
 import { AnyJournalIndex, JournalEntry, JournalSectionId, entriesOf, playersOf, sectionById } from '../journal-contents';
 import { JournalDot } from '../journal-dot/journal-dot';
 import { LoadablePictures } from '../journal-pictures';
@@ -18,8 +19,10 @@ export class SectionView {
   readonly campaignId = input.required<number>();
   readonly index = input.required<AnyJournalIndex>();
   readonly sectionId = input.required<JournalSectionId>();
-  /** Pages of which nobody can say who sees them. */
-  readonly doubtful = input<readonly string[]>([]);
+  /** The pages of which it isn't sure who sees them. */
+  readonly unsure = input<ReadonlyMap<string, Unsure>>(new Map());
+  /** Without it a character that has no page is only a name. */
+  readonly canOpenSheets = input(true);
   readonly go = output<JournalSpot>();
   readonly openSheet = output<number>();
 

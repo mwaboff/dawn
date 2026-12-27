@@ -13,10 +13,10 @@ const MS_PER_LETTER = 60;
   template: `
     @if (shown(); as message) {
       <div class="message journal-settles">
-        <p>{{ message.text }}</p>
+        <p>{{ text() }}</p>
         @if (message.stays === 'notKnown') {
           <button type="button" class="journal-link" (click)="sharing().check()">Try again</button>
-        } @else if (message.undo && canUndo()) {
+        } @else if (message.undo) {
           <button type="button" class="journal-link" (click)="undo($event)">Undo</button>
         }
       </div>
@@ -38,12 +38,21 @@ export class SharingMessageLine {
   readonly sharing = input.required<JournalSharing>();
   /** Inside a small window, it lies over the screen. */
   readonly isInFront = input(false, { transform: booleanAttribute });
-  /** Off while the GM writes. */
-  readonly canUndo = input(true);
+  /** Then the signs in the editor say what is not known, and the line would lie over its buttons. */
+  readonly isWriting = input(false);
 
   readonly isHeld = signal(false);
   /** An open window shows it, not the view behind that. */
-  readonly shown = computed(() => (this.isInFront() || !this.sharing().hasWindow() ? this.sharing().message() : null));
+  readonly shown = computed(() => {
+    const message = this.sharing().message();
+    if (!this.isInFront() && this.sharing().hasWindow()) return null;
+    return this.isWriting() && message?.stays === 'notKnown' ? null : message;
+  });
+  /** The window has a place of its own for the warnings. */
+  readonly text = computed(() => {
+    const message = this.shown();
+    return message && [message.text, ...(this.isInFront() ? [] : message.warnings ?? [])].join(' ');
+  });
 
   constructor() {
     effect(() => {
@@ -52,7 +61,7 @@ export class SharingMessageLine {
     effect(onCleanup => {
       const message = this.shown();
       if (!message || message.stays || this.isHeld()) return;
-      const timer = setTimeout(() => untracked(() => this.sharing().message.set(null)), Math.max(SHOWN_MS, message.text.length * MS_PER_LETTER));
+      const timer = setTimeout(() => untracked(() => this.sharing().message.set(null)), Math.max(SHOWN_MS, this.text()!.length * MS_PER_LETTER));
       onCleanup(() => clearTimeout(timer));
     });
   }

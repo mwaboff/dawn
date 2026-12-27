@@ -16,6 +16,11 @@ export function audienceIn(states: readonly JournalAudienceState[], id: string, 
   return states.filter(state => state.id === id).at(-1)?.audience ?? otherwise;
 }
 
+/** Who sees a page and each thing on it. */
+export function statesOn({ id, audience, parts }: GmJournalPage): JournalAudienceState[] {
+  return [{ type: 'PAGE', id, audience }, ...parts.map((part): JournalAudienceState => ({ type: 'PART', id: part.id, audience: part.audience }))];
+}
+
 export function withAudiences(page: GmJournalPage, states: readonly JournalAudienceState[]): GmJournalPage {
   const audienceOf = (id: string, now: JournalAudience) => audienceIn(states, id, now);
   return {
@@ -44,26 +49,26 @@ export function textsOn(page: GmJournalPage, id: string): { text: string; reader
 /** @returns null if nobody sees more or less of these things than before */
 export function describeSharing(
   before: GmJournalPage, now: GmJournalPage, ids: readonly string[], { players, pages }: SharingContext,
-): { text: string; isWider: boolean } | null {
+): { text: string; warnings: readonly string[]; isWider: boolean } | null {
   const changes = ids.map(id => ({ id, ...compareReaders(readersOf(before, id), readersOf(now, id), players) }));
   const wider = changes.filter(({ gained }) => gained.kind !== 'GM');
   const narrower = changes.filter(({ lost }) => lost.kind !== 'GM');
 
-  if (wider.length > 1) return { text: `${wider.length} parts can be seen by more players now.`, isWider: true };
-  if (wider.length === 0 && narrower.length > 1) return { text: `${narrower.length} parts can be seen by fewer players now.`, isWider: false };
+  if (wider.length > 1) return { text: `${wider.length} parts can be seen by more players now.`, warnings: [], isWider: true };
+  if (wider.length === 0 && narrower.length > 1) return { text: `${narrower.length} parts can be seen by fewer players now.`, warnings: [], isWider: false };
 
   if (wider.length === 1) {
     const [{ id, gained, lost }] = wider;
     const hasPageToo = id !== now.id && compareReaders(before.audience, now.audience, players).gained.kind !== 'GM';
     const sentences = [`${readersInSentence(gained, players)} can see ${nameOnPage(now, id)} now${hasPageToo ? ', and the name of its page' : ''}.`];
     if (lost.kind !== 'GM') sentences.push(`It is hidden from ${readersInSentence(lost, players)}.`);
-    return { text: [...sentences, ...closedLinkWarnings(textsOn(now, id), pages, players, 'in it')].join(' '), isWider: true };
+    return { text: sentences.join(' '), warnings: closedLinkWarnings(textsOn(now, id), pages, players, 'in it'), isWider: true };
   }
   if (narrower.length === 1) {
     const [{ id, lost }] = narrower;
     const name = nameOnPage(now, id);
     const whom = lost.kind === 'ALL' ? 'everyone' : readersInSentence(lost, players);
-    return { text: `${name.charAt(0).toUpperCase()}${name.slice(1)} is hidden from ${whom}.`, isWider: false };
+    return { text: `${name.charAt(0).toUpperCase()}${name.slice(1)} is hidden from ${whom}.`, warnings: [], isWider: false };
   }
   return null;
 }

@@ -6,7 +6,7 @@ import { characterSheetPath } from '../../../utils/character-routes.utils';
 import { AudienceControl } from '../audience/audience-control/audience-control';
 import { AudienceLabel } from '../audience/audience-label/audience-label';
 import { audienceWords } from '../audience/audience-words';
-import { NOT_KNOWN, PartSign, partSign } from '../audience/part-readers';
+import { PartSign, partSign, signUnless } from '../audience/part-readers';
 import { JournalSpot } from '../journal-place';
 import { JournalSharing } from '../journal-sharing';
 import { PageView, ReadablePage } from '../page-view/page-view';
@@ -49,15 +49,16 @@ export class GmPage {
   readonly pageSign = computed<PartSign | null>(() => {
     const { id, audience } = this.page();
     if (!audience) return null;
-    return this.sharing().isInDoubt(id) ? NOT_KNOWN : { readers: audience, words: audienceWords(audience, this.index().players), isOwn: true };
+    return signUnless(this.sharing().unsure(id), { readers: audience, words: audienceWords(audience, this.index().players), isOwn: true });
   });
   readonly readable = computed<ReadablePage>(() => {
     const loaded = this.loaded();
     if (!loaded) return this.page();
-    const isInDoubt = this.sharing().isInDoubt(loaded.id);
     return {
       ...loaded,
-      parts: loaded.parts.map(part => ({ ...part, sign: isInDoubt ? NOT_KNOWN : partSign(loaded.audience, part.audience, this.index().players) })),
+      parts: loaded.parts.map(part => ({
+        ...part, sign: signUnless(this.sharing().unsure(loaded.id, part.id), partSign(loaded.audience, part.audience, this.index().players)),
+      })),
     };
   });
 

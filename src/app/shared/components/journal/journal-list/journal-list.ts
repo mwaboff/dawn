@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, input, linkedSignal, output } from '@angular/core';
 
 import { AudienceMark } from '../audience/audience-mark';
+import { Unsure } from '../audience/part-readers';
 import {
   AnyJournalIndex, JOURNAL_SECTIONS, JournalEntry, JournalSectionId, entriesOf, findPage, playersOf, runningSession, sectionOfKind,
 } from '../journal-contents';
@@ -25,8 +26,11 @@ export class JournalList {
   readonly notes = input<{ readonly mark?: string }>();
   /** Off where "Tonight" stands above the list already. */
   readonly hasTonight = input(true);
-  /** Pages of which nobody can say who sees them. */
-  readonly doubtful = input<readonly string[]>([]);
+  /** The pages of which it isn't sure who sees them. */
+  readonly unsure = input<ReadonlyMap<string, Unsure>>(new Map());
+
+  /** Without it a character that has no page is only a name. */
+  readonly canOpenSheets = input(true);
 
   readonly go = output<JournalSpot>();
   readonly openSheet = output<number>();

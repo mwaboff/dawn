@@ -8,8 +8,8 @@ import { PartSign } from '../part-readers';
   selector: 'app-journal-audience-label',
   imports: [AudienceMark],
   template: `
-    @if (isSaving()) {
-      <span class="saving">Saving</span>
+    @if (sign().unsure === 'saving') {
+      <span class="saving">{{ sign().words }}</span>
     } @else {
       <app-journal-audience-mark [attr.aria-hidden]="hasWords() || null" [audience]="sign().readers" />
       @if (hasWords()) {
@@ -26,11 +26,9 @@ import { PartSign } from '../part-readers';
     @keyframes wait { from { opacity: 0; } }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { '[class.is-shared]': '!isSaving() && sign().readers !== null && sign().readers!.kind !== "GM"' },
+  host: { '[class.is-shared]': '!sign().unsure && sign().readers?.kind !== "GM"' },
 })
 export class AudienceLabel {
-  readonly sign = input.required<Pick<PartSign, 'readers' | 'words'>>();
+  readonly sign = input.required<Pick<PartSign, 'readers' | 'words' | 'unsure'>>();
   readonly hasWords = input(true);
-  /** On its way to the server, so that neither the old nor the new is sure. */
-  readonly isSaving = input(false);
 }

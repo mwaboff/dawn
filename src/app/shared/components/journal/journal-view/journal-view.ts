@@ -9,6 +9,7 @@ import { GmJournalIndex, JournalPlayer } from '../../../models/journal-api.model
 import { characterSheetPath } from '../../../utils/character-routes.utils';
 import { hostWidth } from '../../../utils/host-width.utils';
 import { SaveProblem } from '../../save-problem/save-problem';
+import { FrameBuilder } from '../frame-builder/frame-builder';
 import { GmPage } from '../gm-page/gm-page';
 import { entriesOf, findPage, runningSession, sectionById } from '../journal-contents';
 import { JournalList } from '../journal-list/journal-list';
@@ -62,7 +63,7 @@ export interface JournalNotes {
 @Component({
   selector: 'app-journal-view',
   imports: [
-    GmPage, JournalList, JournalSearch, NewPage, NgTemplateOutlet, PageEditor, PageView, SaveProblem, SectionView, SeeAsBar, SeeAsMenu,
+    FrameBuilder, GmPage, JournalList, JournalSearch, NewPage, NgTemplateOutlet, PageEditor, PageView, SaveProblem, SectionView, SeeAsBar, SeeAsMenu,
     SharingMessageLine, StartView, UnsavedDrafts,
   ],
   templateUrl: './journal-view.html',
@@ -98,6 +99,11 @@ export class JournalView {
   private readonly width = hostWidth();
   readonly isWide = computed(() => this.width() >= ROOM_FOR_LIST);
   readonly isGm = computed(() => this.source().role === 'gm');
+  /** The sheet would be the GM's own view of it, away from what the player sees. */
+  readonly canOpenSheets = computed(() => {
+    const source = this.source();
+    return source.role === 'gm' || source.as === undefined;
+  });
   readonly isEmpty = computed(() => this.store.index()?.pages.length === 0);
   /** What a GM was sent last. It outlives a Journal that closes, because the editor does. */
   readonly gmIndex = linkedSignal<GmJournalIndex | null, GmJournalIndex | null>({
@@ -192,6 +198,8 @@ export class JournalView {
   });
   /** On the GM screen its own line says so, unless the Journal covers that. */
   readonly hasNoConnection = computed(() => {
+    // The line about who sees the page says as much.
+    if (this.sharing.message()?.stays === 'notKnown') return false;
     const isSaidAbove = this.isGm() && this.outside() === null && (this.isWide() || this.isListOpen());
     return !isSaidAbove && this.live.connection() === 'failing';
   });

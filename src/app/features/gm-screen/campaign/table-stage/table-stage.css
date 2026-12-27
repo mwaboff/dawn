@@ -78,6 +78,9 @@
 :host(.is-phone.is-without-tabs) .stage__panels { grid-row-end: -1; }
 :host(.is-phone.is-without-tabs) app-stage-tabs { display: none; }
 
+/* Takes the second tap of a double tap, which was not for what has come back. */
+:host(.is-phone.is-uncovering)::after { content: ''; position: fixed; inset: 0; z-index: 40; }
+
 :host(.is-phone) :is(#stage-panel-rules, .stage__journal) { padding: 0; }
 :host(.is-phone) .stage__notes { padding: .5rem var(--journal-pad, var(--table-pad)); }
 :host(.is-phone) .stage__beside { padding-inline: var(--table-pad); }

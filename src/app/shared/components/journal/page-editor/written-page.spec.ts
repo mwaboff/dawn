@@ -5,7 +5,7 @@ import { EMPTY, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AuthService } from '../../../../core/services/auth.service';
-import { GmJournalPage } from '../../../models/journal-api.model';
+import { GmJournalPage, JournalAudience } from '../../../models/journal-api.model';
 import { JournalService } from '../../../services/journal.service';
 import { FakeJournalServer } from '../../../testing/fake-journal-server';
 import { gmJournalPage } from '../../../testing/journal-samples';
@@ -41,7 +41,9 @@ describe('WrittenPage', () => {
     server.pages.set('silas', gmJournalPage('silas', { title: 'Silas' }));
     TestBed.configureTestingModule({ providers: [{ provide: AuthService, useValue: { user: signal({ id: 3 }) } }] });
     drafts = TestBed.inject(JournalDrafts);
-    tools = { campaignId: 7, journal: server as unknown as JournalService, drafts, saves: new SaveQueue(() => EMPTY), onSaved, onOther, onDeleted };
+    tools = {
+      campaignId: 7, journal: server as unknown as JournalService, drafts, saves: new SaveQueue(() => EMPTY), whileSharing: (_, save$) => save$, onSaved, onOther, onDeleted,
+    };
   });
 
   afterEach(() => vi.useRealTimers());
@@ -247,7 +249,7 @@ describe('WrittenPage', () => {
       type(later, 'Changed again');
       later.save();
 
-      expect(sentPictures()).toEqual(['pic1', 'pic1', 'pic1']);
+      expect(sentPictures()).toEqual(['pic1', 'pic1']);
       expect(stored()).toMatchObject({ picture, parts: [{ text: 'Changed again' }] });
     });
 
@@ -294,10 +296,72 @@ describe('WrittenPage', () => {
     const later = WrittenPage.from(tools, draft, draft.key);
     type(later, 'Second');
 
-    server.next.push(0);
+    server.getGmPage.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 0 })));
     page.save();
     expect(page.problem()?.kind).toBe('failed');
     expect(kept()).toMatchObject([{ form: { parts: [{ text: 'Second' }] } }]);
+  });
+
+  describe('who sees a part, after a save without an answer', () => {
+    const GM: JournalAudience = { kind: 'GM' };
+    const ALL: JournalAudience = { kind: 'ALL' };
+    const SAM: JournalAudience = { kind: 'SOME', userIds: [7] };
+    /** Everything that was ever on the server for a part with this text or its beginning. */
+    const sentFor = () => server.updatePage.mock.calls.map(([, , { parts }]) => parts.at(-1)!);
+
+    it.each(['ALL', 'GM'] as const)('is what the GM chose last, on a page for %s, for new and old parts and whether it arrived or not', page => {
+      for (const isNew of [true, false]) {
+        for (const fate of ['lost', 0] as const) {
+          for (const [first, then] of [[ALL, GM], [SAM, GM], [GM, ALL], [GM, SAM], [ALL, SAM], [SAM, ALL]]) {
+            server.pages.set('silas', gmJournalPage('silas', { title: 'Silas', audience: { kind: page }, parts: [{ id: 'old', text: 'Old', audience: GM }] }));
+            server.updatePage.mockClear();
+            const written = edit();
+            const key = isNew ? written.addPart() : written.form().parts[0].key;
+            written.changePart(key, { text: 'A visitor came.' });
+            written.chooseReaders(key, first);
+            server.next.push(fate);
+            written.save();
+            expect(written.isSharingOpen()).toBe(true);
+
+            written.chooseReaders(key, then);
+            written.changePart(key, { text: 'It was the duke.' });
+            written.save();
+
+            expect(stored().parts.at(-1)).toMatchObject({ text: 'It was the duke.', audience: then });
+            expect(stored().parts).toHaveLength(isNew ? 2 : 1);
+            expect(sentFor().map(({ text, audience }) => [text, audience])).toEqual([['A visitor came.', first], ['It was the duke.', then]]);
+            expect(written.isSharingOpen()).toBe(false);
+          }
+        }
+      }
+    });
+
+    it('does not send the old contents again, in which the GM has hidden something since', () => {
+      server.changeElsewhere('silas', { audience: ALL });
+      const page = edit();
+      const key = page.addPart();
+      page.changePart(key, { text: 'It was the duke.' });
+      page.chooseReaders(key, ALL);
+      server.next.push(0);
+      page.save();
+      page.chooseReaders(key, GM);
+      page.save();
+
+      expect(sentFor().map(({ audience }) => audience)).toEqual([ALL, GM]);
+      expect(onSaved.mock.lastCall![2]).toMatchObject({ isRepeat: true, chosen: [{ audience: GM }] });
+    });
+
+    it('asks when somebody else has changed the page meanwhile', () => {
+      const page = edit();
+      type(page, 'Mine');
+      server.next.push(0);
+      page.save();
+      server.changeElsewhere('silas', { title: 'Old Silas' });
+      page.save();
+
+      expect(page.problem()).toEqual({ kind: 'changed' });
+      expect(stored().title).toBe('Old Silas');
+    });
   });
 
   describe('its parts', () => {

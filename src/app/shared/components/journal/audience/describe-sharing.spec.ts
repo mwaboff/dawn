@@ -39,8 +39,9 @@ describe('describeSharing', () => {
   });
 
   it('adds what a link in it gives away', () => {
-    expect(say(page(ALL, GM, GM), page(ALL, GM, some(7)), 'roof'))
-      .toBe('Tam Reed can see this part now. Tam Reed can read “Silas” in it, but can’t open that page.');
+    expect(describeSharing(page(ALL, GM, GM), page(ALL, GM, some(7)), ['roof'], { players, pages })).toMatchObject({
+      text: 'Tam Reed can see this part now.', warnings: ['Tam Reed can read “Silas” in it, but can’t open that page.'],
+    });
   });
 
   it('counts several parts', () => {

@@ -8,7 +8,7 @@ import { AudienceLabel } from '../../audience/audience-label/audience-label';
 import { EVERYONE, GM_ONLY, compareReaders, playersIn, withToggled } from '../../audience/audience-changes';
 import { audienceWords, readersInSentence } from '../../audience/audience-words';
 import { closedLinkWarnings } from '../../audience/closed-links';
-import { partReaders, signOnceSaved } from '../../audience/part-readers';
+import { PartSign, partReaders, readersOnceSaved } from '../../audience/part-readers';
 import { JournalTextarea } from '../../markdown/journal-textarea/journal-textarea';
 import { LineRange } from '../../markdown/journal-textarea/markdown-edits';
 import { quoted } from '../../quoted';
@@ -25,7 +25,9 @@ import { PartForm } from '../page-form';
 })
 export class PartEditor {
   readonly part = input.required<PartForm>();
-  /** Who the page is for, and the part by itself, as the server has it. Null while that is not known. */
+  /** Who sees it now. Null while that isn't loaded. */
+  readonly sign = input.required<PartSign | null>();
+  /** Who the page is for, and the part by itself, as the server has it. Null while that isn't loaded. */
   readonly pageAudience = input.required<JournalAudience | null>();
   readonly storedAudience = input.required<JournalAudience | null>();
   readonly players = input.required<readonly JournalPlayer[]>();
@@ -53,31 +55,35 @@ export class PartEditor {
   readonly ignoreHeldEnter = ignoreHeldEnter;
   readonly quoted = quoted;
 
-  /** Who sees it, or will once the page is saved. */
-  readonly sign = computed(() => {
-    const [page, part] = [this.pageAudience(), this.storedAudience()];
-    return page && part && signOnceSaved(page, { part, chosen: this.part().audience }, this.players());
+  /** Who sees it once it is saved: as chosen here, or else as it is. Null if neither is known. */
+  private readonly planned = computed<JournalAudience | null>(() => this.part().audience ?? (this.sign()?.unsure ? null : this.storedAudience()));
+  readonly readers = computed<JournalAudience>(() => {
+    const [page, planned] = [this.pageAudience(), this.planned()];
+    if (!planned || !page) return GM_ONLY;
+    return this.part().audience ? readersOnceSaved(page, planned) : partReaders(page, planned);
   });
-  private readonly audience = computed(() => this.part().audience ?? this.storedAudience() ?? GM_ONLY);
-  readonly readers = computed(() => this.sign()?.readers ?? GM_ONLY);
   readonly ticked = computed(() => playersIn(this.readers(), this.players()));
   readonly options = computed<readonly AudienceOption[]>(() => {
-    const [page, part] = [this.pageAudience() ?? GM_ONLY, this.audience()];
+    const [page, planned] = [this.pageAudience() ?? GM_ONLY, this.planned()];
     return [
-      { id: 'likePage', label: 'Like the page', note: audienceWords(page, this.players()), sign: page, isChosen: part.kind === 'ALL' },
-      { id: 'gmOnly', label: page.kind === 'GM' ? 'Always GM only' : 'GM only', sign: GM_ONLY, isChosen: part.kind === 'GM' },
+      { id: 'likePage', label: 'Like the page', note: audienceWords(page, this.players()), sign: page, isChosen: planned?.kind === 'ALL' },
+      { id: 'gmOnly', label: 'Always GM only', sign: GM_ONLY, isChosen: planned?.kind === 'GM' },
     ];
   });
-  /** What the sign above says too early, as long as the server has it otherwise. */
+  /** What was chosen here and is not true yet. */
   readonly onceSaved = computed(() => {
-    const [page, stored, readers] = [this.pageAudience(), this.storedAudience(), this.readers()];
-    if (!this.part().audience || !page || !stored) return null;
-    // Lines that were cut out are still where they were, for everybody who sees them there.
-    const isCutOut = !this.part().id;
-    const { gained, lost } = compareReaders(partReaders(page, stored), readers, this.players());
-    if (readers.kind === 'GM') return isCutOut || lost.kind !== 'GM' ? 'Hidden from players once you save.' : null;
+    const [{ id, audience, cutFrom }, sign, stored, readers] = [this.part(), this.sign(), this.storedAudience(), this.readers()];
+    if (!audience || !sign || !stored) return null;
+    const isPageHidden = this.pageAudience()?.kind === 'GM';
+    if (readers.kind !== 'ALL' && this.ticked().length === 0 && audience.kind !== 'ALL') {
+      if (cutFrom || this.canUndoHiding() || sign.unsure || sign.readers?.kind !== 'GM') return 'Hidden from players once you save.';
+      return isPageHidden && !(id && stored.kind === 'GM') ? 'Always GM only once you save.' : null;
+    }
+    if (audience.kind === 'ALL' && isPageHidden) return stored.kind === 'ALL' && !sign.unsure ? null : 'Like the page once you save.';
     const who = readersInSentence(readers, this.players());
-    if (lost.kind !== 'GM') return `Only ${who} can see it once you save.`;
+    const { gained, lost } = compareReaders(sign.readers ?? EVERYONE, readers, this.players());
+    if (readers.kind === 'SOME' && (sign.unsure || lost.kind !== 'GM')) return `Only ${who} can see it once you save.`;
+    if (sign.unsure) return `${who} can see it once you save.`;
     return gained.kind !== 'GM' ? `${who} can see it once you save.` : null;
   });
   readonly linkWarnings = computed(() =>
@@ -90,7 +96,7 @@ export class PartEditor {
   }
 
   toggle(userId: number): void {
-    this.audienceChosen.emit(withToggled(this.audience(), this.readers(), this.players(), userId));
+    this.audienceChosen.emit(withToggled(this.planned() ?? GM_ONLY, this.readers(), this.players(), userId));
   }
 
   focusText(): void {

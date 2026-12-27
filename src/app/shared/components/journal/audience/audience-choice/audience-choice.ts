@@ -1,10 +1,11 @@
-import { ChangeDetectionStrategy, Component, ElementRef, effect, inject, input, output, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterNextRender, computed, effect, inject, input, linkedSignal, output, viewChild } from '@angular/core';
 
 import { JournalAudience, JournalPlayer } from '../../../../models/journal-api.model';
 import { ignoreHeldEnter, isSecondClick } from '../../../../utils/double-click.utils';
 import { AudienceMark } from '../audience-mark';
 import { DeliberateTaps, isSoonAfter } from '../deliberate-taps';
 import { PlayerName } from '../player-name/player-name';
+import { RowMoves } from '../row-moves';
 
 /** `everyone`, `likePage` and `gmOnly` say all there is to say, unlike a tick at one player. */
 export type AudienceOptionId = 'everyone' | 'likePage' | 'gmOnly';
@@ -12,12 +13,17 @@ export type AudienceOptionId = 'everyone' | 'likePage' | 'gmOnly';
 export interface AudienceOption {
   readonly id: AudienceOptionId;
   readonly label: string;
+  /** One line. It may change, but must not come or go. */
   readonly note?: string;
   readonly sign: JournalAudience;
   readonly isChosen: boolean;
 }
 
-/** The choices in a window about who sees something, and each player with a box. A tap that was meant for something else does nothing. */
+/**
+ * The choices in a window about who sees something, and each player with a box. While it is open the rows stay
+ * where they are: the options are always the same ones, and the players keep their order. A tap that was meant
+ * for something else does nothing.
+ */
 @Component({
   selector: 'app-journal-audience-choice',
   imports: [AudienceMark, PlayerName],
@@ -27,6 +33,7 @@ export interface AudienceOption {
 })
 export class AudienceChoice {
   private readonly taps = inject(DeliberateTaps);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
 
   readonly options = input.required<readonly AudienceOption[]>();
   readonly players = input.required<readonly JournalPlayer[]>();
@@ -34,24 +41,35 @@ export class AudienceChoice {
   readonly ticked = input.required<readonly number[]>();
   /** As `ticked` will be once the server has answered. */
   readonly wanted = input<readonly number[] | null>(null);
+  /** Nothing can be chosen now, or only another box ticked. */
+  readonly waits = input<'all' | 'options' | null>(null);
   readonly chosen = output<AudienceOptionId>();
   readonly toggled = output<number>();
 
   readonly ignoreHeldEnter = ignoreHeldEnter;
   private readonly list = viewChild<ElementRef<HTMLElement>>('list');
-  /** The rows as they last were, and when they changed. */
-  private shown: { order: string; ticked: readonly number[] } | null = null;
+  /** Whoever joins meanwhile comes last. */
+  readonly rows = linkedSignal<readonly JournalPlayer[], readonly JournalPlayer[]>({
+    source: this.players,
+    computation: (players, before) => {
+      const known = (before?.value ?? []).flatMap(({ userId }) => players.find(player => player.userId === userId) ?? []);
+      return [...known, ...players.filter(({ userId }) => !known.some(player => player.userId === userId))];
+    },
+  });
+  readonly areBoxesOff = computed(() => this.waits() === 'all');
+  private readonly moves = new RowMoves();
+  /** Whose box changed when, also from another device. */
   private readonly changedAt = new Map<number, number>();
 
   constructor() {
+    let before: readonly number[] | null = null;
     effect(() => {
-      const rows = this.players().map(({ userId }) => userId);
-      const [before, now] = [this.shown, { order: rows.join(), ticked: this.ticked() }];
-      this.shown = now;
-      if (!before) return;
-      rows.filter(id => before.order !== now.order || before.ticked.includes(id) !== now.ticked.includes(id))
-        .forEach(id => this.changedAt.set(id, performance.now()));
+      const ticked = this.ticked();
+      if (before) this.rows().map(({ userId }) => userId).filter(id => before!.includes(id) !== ticked.includes(id)).forEach(id => this.changedAt.set(id, performance.now()));
+      before = ticked;
     });
+    afterNextRender(() => this.moves.watch(() => this.host.querySelectorAll('.choice')));
+    inject(DestroyRef).onDestroy(() => this.moves.stop());
   }
 
   isOnItsWay(userId: number): boolean {
@@ -60,13 +78,18 @@ export class AudienceChoice {
   }
 
   choose(event: MouseEvent, option: AudienceOptionId): void {
-    if (!isSecondClick(event) && !this.taps.isHasty(event)) this.chosen.emit(option);
+    if (this.waits() || isSecondClick(event) || this.taps.isHasty(event) || this.hasJustMoved(event)) return;
+    this.chosen.emit(option);
   }
 
-  /** Another player right after the first is meant. A row that has just changed or moved was tapped for what it was before. */
+  /** Another player right after the first is meant. A row that has just changed or moved was tapped for what was there before. */
   toggle(event: MouseEvent, userId: number): void {
     const hasJustChanged = isSoonAfter(event.timeStamp, this.changedAt.get(userId) ?? -Infinity);
-    if (isSecondClick(event) || this.taps.isHasty(event, this.list()?.nativeElement) || hasJustChanged) return;
+    if (isSecondClick(event) || this.areBoxesOff() || this.taps.isHasty(event, this.list()?.nativeElement) || hasJustChanged || this.hasJustMoved(event)) return;
     this.toggled.emit(userId);
+  }
+
+  private hasJustMoved({ currentTarget, timeStamp }: MouseEvent): boolean {
+    return isSoonAfter(timeStamp, this.moves.lastMoveOf(currentTarget as Element));
   }
 }

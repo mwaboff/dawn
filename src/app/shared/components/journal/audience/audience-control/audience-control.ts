@@ -16,8 +16,8 @@ import { PartSign } from '../part-readers';
   imports: [AudienceLabel, AudienceWindow, Popover],
   template: `
     <button #opener type="button" class="who" [class.who--box]="isBox()" aria-haspopup="dialog" [attr.aria-expanded]="isOpen()"
-      [attr.aria-label]="'Who sees ' + name() + ': ' + (isSaving() ? 'Saving' : sign().words)" (click)="isOpen.set(!isOpen())" (keydown)="ignoreHeldEnter($event)">
-      <app-journal-audience-label [sign]="sign()" [hasWords]="hasWords()" [isSaving]="isSaving()" />
+      [attr.aria-label]="'Who sees ' + name() + ': ' + sign().words" (click)="isOpen.set(!isOpen())" (keydown)="ignoreHeldEnter($event)">
+      <app-journal-audience-label [sign]="sign()" [hasWords]="hasWords()" />
     </button>
     @if (isOpen()) {
       <app-popover [title]="'Who sees ' + name() + '?'" [origin]="opener" [startAtTitle]="true" (closed)="isOpen.set(false)">
@@ -41,7 +41,6 @@ export class AudienceControl {
 
   readonly isOpen = signal(false);
   readonly name = computed(() => nameOnPage(this.page(), this.id()));
-  readonly isSaving = computed(() => this.sharing().isSaving(this.id(), this.page().id));
   readonly ignoreHeldEnter = ignoreHeldEnter;
 
   constructor() {

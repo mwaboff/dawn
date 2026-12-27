@@ -2,16 +2,25 @@ import { JournalAudience, JournalPlayer } from '../../../models/journal-api.mode
 import { isSameAudience } from './audience-changes';
 import { audienceWords } from './audience-words';
 
-/** What a GM is told about who sees a part of a page. */
+/** The last answer about who sees a thing may not be true any more: a change is on its way, or was not answered. */
+export type Unsure = 'saving' | 'notKnown';
+export const UNSURE_WORDS: Record<Unsure, string> = { saving: 'Saving', notKnown: 'Not known' };
+
+/** What a GM is told about who sees a page or a part of it. */
 export interface PartSign {
-  /** Null while it is not known. */
+  /** Null if it is not known. */
   readonly readers: JournalAudience | null;
   readonly words: string;
   /** Others see it than see its page. */
   readonly isOwn: boolean;
+  readonly unsure?: Unsure;
 }
 
-export const NOT_KNOWN: PartSign = { readers: null, words: 'Not known', isOwn: false };
+/** A sign says who sees a thing only as long as that is sure. While it is saved the frame around a part stays. */
+export function signUnless(unsure: Unsure | null, sign: PartSign): PartSign {
+  if (!unsure) return sign;
+  return { ...(unsure === 'saving' ? sign : { readers: null, isOwn: false }), words: UNSURE_WORDS[unsure], unsure };
+}
 
 /** Who sees a part of a page now: `ALL` on a part is everyone who has the page. */
 export function partReaders(page: JournalAudience, part: JournalAudience): JournalAudience {
@@ -33,10 +42,7 @@ export function partSign(page: JournalAudience, part: JournalAudience, players: 
   };
 }
 
-/** The same for a part in the editor. Single players whom the GM chose there get the page with it. */
-export function signOnceSaved(
-  page: JournalAudience, { part, chosen }: { part: JournalAudience; chosen?: JournalAudience }, players: readonly JournalPlayer[],
-): PartSign {
-  if (chosen?.kind !== 'SOME') return partSign(page, chosen ?? part, players);
-  return { readers: chosen, words: audienceWords(chosen, players), isOwn: !isSameAudience(chosen, page) };
+/** Who will see a part that is saved with this choice. Single players get the page with it. */
+export function readersOnceSaved(page: JournalAudience, chosen: JournalAudience): JournalAudience {
+  return chosen.kind === 'SOME' ? chosen : partReaders(page, chosen);
 }

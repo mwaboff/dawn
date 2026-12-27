@@ -1,10 +1,10 @@
 import { GmJournalPageSummary, JournalAudience, JournalPlayer } from '../../../models/journal-api.model';
 import { joinNames } from '../../../utils/text.utils';
+import { pageLinksIn } from '../markdown/journal-textarea/markdown-edits';
 import { quoted } from '../quoted';
 import { EVERYONE, isFor, onlyFor, playersIn } from './audience-changes';
 import { readersInSentence } from './audience-words';
 
-const PAGE_LINK = /\[([^\]\n]+)\]\(page:([a-z0-9]+)[^)\n]*\)/g;
 /** The rest is counted. */
 const MAX_NAMED = 3;
 
@@ -24,13 +24,13 @@ export function closedLinkWarnings(
 ): string[] {
   const wordsByReaders = new Map<string, Map<string, string>>();
   for (const { text, readers } of texts) {
-    for (const [, words, pageId] of text.matchAll(PAGE_LINK)) {
+    for (const { words, pageId } of pageLinksIn(text)) {
       const page = pages.find(({ id }) => id === pageId);
       const without = page ? readersWithout(page.audience, readers, players) : null;
       if (!without || without.kind === 'GM') continue;
       const who = readersInSentence(without, players);
       const known = wordsByReaders.get(who) ?? new Map<string, string>();
-      wordsByReaders.set(who, known.set(pageId, quoted(words.trim())));
+      wordsByReaders.set(who, known.set(pageId, quoted(words.replace(/\\(.)/g, '$1').trim())));
     }
   }
   return [...wordsByReaders].map(([who, words]) => {
@@ -38,6 +38,11 @@ export function closedLinkWarnings(
     const named = all.length > MAX_NAMED ? [...all.slice(0, MAX_NAMED), `${all.length - MAX_NAMED} more`] : all;
     return `${who} can read ${joinNames(named)} ${where}, but can’t open ${all.length > 1 ? 'those pages' : 'that page'}.`;
   });
+}
+
+/** Whether a text has a link that somebody who reads it might not be able to follow. */
+export function hasClosedLinks(texts: readonly ReadText[], pages: readonly GmJournalPageSummary[]): boolean {
+  return texts.some(({ text }) => pageLinksIn(text).some(({ pageId }) => pages.some(({ id, audience }) => id === pageId && audience.kind !== 'ALL')));
 }
 
 /** Those of the readers who don't have a page. */

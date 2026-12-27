@@ -3,6 +3,7 @@ import { Signal, computed, inject, linkedSignal, untracked } from '@angular/core
 import { GmJournalPage, JournalCharacter, JournalPageKind } from '../../models/journal-api.model';
 import { JournalService } from '../../services/journal.service';
 import { ChangeKeeper, UnsavedChanges } from '../../services/unsaved-changes.service';
+import { newFrame } from './frame-builder/frame-answers';
 import { findPage, sectionOfKind } from './journal-contents';
 import { JournalDrafts, StoredDraft } from './journal-drafts.service';
 import { JournalPlace, JournalStep, isList } from './journal-place';
@@ -46,7 +47,7 @@ export class JournalWriting implements ChangeKeeper {
 
   writeNew(kind: JournalPageKind, title = ''): void {
     this.markScroll();
-    this.open(WrittenPage.ofNew(this.tools(), { ...newForm(kind), title }));
+    this.open(WrittenPage.ofNew(this.tools(), kind === 'FRAME' ? newFrame(title) : { ...newForm(kind), title }));
   }
 
   /**
@@ -109,7 +110,7 @@ export class JournalWriting implements ChangeKeeper {
 
   /** "Undo" goes first: it could show players a part that the GM is about to write a secret into. */
   private open(written: WrittenPage): void {
-    this.sharing.message.set(null);
+    this.sharing.forgetUndo();
     this.page.set(written);
   }
 
@@ -124,6 +125,7 @@ export class JournalWriting implements ChangeKeeper {
       journal: this.journal,
       drafts: this.drafts,
       saves: this.sharing.saves,
+      whileSharing: (pageId, save$) => this.sharing.whileSaving(pageId, save$),
       onSaved: (written, saved, audiences) => this.onSaved(written, saved, audiences),
       onDeleted: written => this.onDeleted(written),
       onOther: (written, theirs) => {
@@ -142,7 +144,7 @@ export class JournalWriting implements ChangeKeeper {
       // Typed while the save was on its way: the GM goes on writing.
       this.page.set(written.isChanged() ? written : null);
     }
-    this.sharing.afterSave(saved, audiences);
+    this.sharing.afterSave(saved, audiences, this.page() === null);
   }
 
   private onDeleted(written: WrittenPage): void {

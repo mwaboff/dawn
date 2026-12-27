@@ -67,6 +67,7 @@
     @for (part of form().parts; track part.key; let i = $index) {
       <app-journal-part-editor
         [part]="part"
+        [sign]="signOf(part)"
         [pageAudience]="pageAudience()"
         [storedAudience]="storedAudienceOf(part)"
         [players]="index().players"
@@ -75,7 +76,7 @@
         [canMoveDown]="hasPartBeside(i, 1)"
         [canUndoHiding]="page.justHidden() === part.key"
         (changed)="page.changePart(part.key, $event)"
-        (audienceChosen)="chooseAudience(part, $event)"
+        (audienceChosen)="page.chooseReaders(part.key, $event)"
         (moved)="movePart(part.key, $event)"
         (deleted)="deletePart(part.key)"
         (restored)="restorePart(part.key)"

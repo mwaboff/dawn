@@ -38,6 +38,7 @@ export class PageView {
   /** The part that the reader was led to. It lights up once. */
   readonly partId = input<string>();
   readonly isFailed = input(false);
+  readonly canOpenSheets = input(true);
   /** Stands at the right of each part's heading, in place of its sign, and is given the part. */
   readonly partControl = input<TemplateRef<{ $implicit: ReadablePart }>>();
   readonly go = output<JournalSpot>();
@@ -56,6 +57,6 @@ export class PageView {
   });
   readonly sheetPath = computed(() => {
     const character = this.page().character;
-    return character && characterSheetPath(character.sheetId);
+    return character && this.canOpenSheets() && characterSheetPath(character.sheetId);
   });
 }

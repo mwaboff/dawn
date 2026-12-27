@@ -78,7 +78,7 @@ describe('PageEditor', () => {
     server.players = [{ userId: 7, name: 'sam', characterNames: ['Tam Reed'] }, { userId: 8, name: 'kim', characterNames: ['Nim Ashe'] }];
     TestBed.configureTestingModule({ imports: [Host], providers: [provideRouter([]), { provide: AuthService, useValue: { user: signal({ id: 3 }) } }] });
     tools = {
-      campaignId: 7, journal: server as unknown as JournalService, drafts: TestBed.inject(JournalDrafts), saves: new SaveQueue(() => EMPTY),
+      campaignId: 7, journal: server as unknown as JournalService, drafts: TestBed.inject(JournalDrafts), saves: new SaveQueue(() => EMPTY), whileSharing: (_, save$) => save$,
       onSaved: vi.fn(), onOther: vi.fn(), onDeleted: vi.fn(),
     };
   });
@@ -230,7 +230,8 @@ describe('PageEditor', () => {
     await press('Hide the selected lines');
     button('Hide the selected lines')!.click();
     await fixture.whenStable();
-    expect(signs()).toEqual(['Tam Reed', 'GM only', 'Tam Reed']);
+    // The lines still stand in the part they were cut from.
+    expect(signs()).toEqual(['Tam Reed', 'Tam Reed', 'Tam Reed']);
     expect(host.querySelector('[role=status]')!.textContent).toContain('Hidden from players once you save.');
 
     await press('Undo');

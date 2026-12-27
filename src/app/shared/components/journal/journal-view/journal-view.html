@@ -41,10 +41,15 @@
       </nav>
     }
 
-    @if (written) {
+    @if (written && written.form().answers) {
+      @for (page of [written]; track page) {
+        <app-journal-frame-builder [campaignId]="campaignId()" [written]="page" [isWide]="isWide()" (saved)="writing.save()" (closed)="writing.close()" />
+      }
+    } @else if (written) {
       @if (gmIndex(); as gmIndex) {
         @for (page of [written]; track page) {
           <app-journal-page-editor [campaignId]="campaignId()" [written]="page" [index]="gmIndex" [stored]="gmPage()?.id === page.pageId() ? gmPage() : null" [isWide]="isWide()"
+            [unsure]="page.pageId() ? sharing.unsure(page.pageId()!) : null"
             (saved)="writing.save()" (closed)="writing.close()" />
         }
       }
@@ -67,7 +72,7 @@
         } @else if (index) {
           @switch (opened.kind) {
             @case ('section') {
-              <app-journal-section-view class="text text--full" [campaignId]="campaignId()" [index]="index" [sectionId]="opened.section" [doubtful]="sharing.doubtful()" (go)="place.go($event)" (openSheet)="openCharacter($event)">
+              <app-journal-section-view class="text text--full" [campaignId]="campaignId()" [index]="index" [sectionId]="opened.section" [unsure]="sharing.unsurePages()" [canOpenSheets]="canOpenSheets()" (go)="place.go($event)" (openSheet)="openCharacter($event)">
                 @if (kindToAdd(); as kind) {
                   <button type="button" class="journal-link" (click)="writing.writeNew(kind)"><span aria-hidden="true">+&nbsp;</span>New</button>
                 }
@@ -87,7 +92,7 @@
                   <app-journal-gm-page class="text" [campaignId]="campaignId()" [page]="page" [loaded]="gmPage()?.id === page.id ? gmPage() : null" [index]="gmIndex()!"
                     [sharing]="sharing" [canShare]="mayWrite()" [partId]="partId" [isFailed]="isFailed" [hasEditButton]="isWide() && canEdit()" (go)="place.go($event)" (edit)="edit()" />
                 } @else {
-                  <app-journal-page-view class="text" [campaignId]="campaignId()" [page]="page" [pages]="index.pages" [partId]="partId" [isFailed]="isFailed" (go)="place.go($event)" />
+                  <app-journal-page-view class="text" [campaignId]="campaignId()" [page]="page" [pages]="index.pages" [partId]="partId" [isFailed]="isFailed" [canOpenSheets]="canOpenSheets()" (go)="place.go($event)" />
                 }
               }
             }
@@ -96,6 +101,7 @@
                 <div class="text">
                   <p>The Journal is empty. What you add is for you alone until you share it.</p>
                   @if (mayWrite()) {
+                    <button type="button" class="btn btn--primary first" (click)="writing.writeNew('FRAME')">Build the campaign frame</button>
                     <app-journal-new-page class="first" hasWords (chosen)="writeNew($event)" />
                   }
                 </div>
@@ -128,7 +134,7 @@
   </div>
 
   @if (isGm()) {
-    <app-journal-sharing-message [sharing]="sharing" [canUndo]="!written" />
+    <app-journal-sharing-message [sharing]="sharing" [isWriting]="!!written" />
   }
 }
 
@@ -141,7 +147,7 @@
       [isBehindButton]="hasSearchButton()"
       [openPageId]="opened.kind === 'page' ? opened.pageId : null"
       [canCreate]="mayWrite()"
-      [doubtful]="sharing.doubtful()"
+      [unsure]="sharing.unsurePages()"
       (go)="place.go($event)"
       (newPage)="askForKind($event)"
     >
@@ -168,7 +174,8 @@
     [beside]="isWide() ? opened : null"
     [notes]="notes()"
     [hasTonight]="isWide() || isGm()"
-    [doubtful]="sharing.doubtful()"
+    [unsure]="sharing.unsurePages()"
+    [canOpenSheets]="canOpenSheets()"
     (go)="place.go($event)"
     (openSheet)="openCharacter($event)"
   />

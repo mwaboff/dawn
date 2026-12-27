@@ -6,8 +6,9 @@ import {
 import { GmJournalIndex, GmJournalPage, JournalAudience, JournalNpc } from '../../../models/journal-api.model';
 import { ConfirmDialog } from '../../confirm-dialog/confirm-dialog';
 import { SaveProblem } from '../../save-problem/save-problem';
-import { EVERYONE, GM_ONLY, isSameAudience, onlyFor, playersIn } from '../audience/audience-changes';
-import { PartSign, signOnceSaved } from '../audience/part-readers';
+import { EVERYONE, GM_ONLY } from '../audience/audience-changes';
+import { audienceWords } from '../audience/audience-words';
+import { PartSign, Unsure, partReaders, partSign, signUnless } from '../audience/part-readers';
 import { npcsWithoutPage } from '../journal-contents';
 import { JournalTextEditing } from '../markdown/journal-textarea/journal-text-editing';
 import { JournalTextareaBar } from '../markdown/journal-textarea/journal-textarea-bar';
@@ -38,6 +39,8 @@ export class PageEditor {
   readonly index = input.required<GmJournalIndex>();
   /** The page as the server has it now, for who sees what. Null while it isn't loaded. */
   readonly stored = input.required<GmJournalPage | null>();
+  /** Why the stored page may not be right about who sees it. */
+  readonly unsure = input<Unsure | null>(null);
   readonly isWide = input.required<boolean>();
   readonly saved = output<void>();
   /** The GM is done here, and what was not saved is discarded. */
@@ -95,9 +98,19 @@ export class PageEditor {
     });
   }
 
-  private signOf(part: PartForm): PartSign | null {
-    const [page, stored] = [this.pageAudience(), this.storedAudienceOf(part)];
-    return page && stored && signOnceSaved(page, { part: stored, chosen: part.audience }, this.index().players);
+  /**
+   * Who sees a part now, in the server's last words. What was chosen here is not in it: the note below says
+   * that, until it is saved. Null while the part isn't loaded.
+   */
+  signOf(part: PartForm): PartSign | null {
+    const [page, stored, { players }] = [this.pageAudience(), this.storedAudienceOf(part), this.index()];
+    if (!page || !stored) return null;
+    const unsure = this.written().isSharingOpen() ? (this.written().isSaving() ? 'saving' : 'notKnown') : this.unsure();
+    if (part.id) return signUnless(unsure, partSign(page, stored, players));
+    // The server doesn't have the part, but its lines can still stand in the one they were cut from.
+    const source = this.stored()?.parts.find(({ id }) => id === (part.likePart ?? part.cutFrom));
+    const readers = source ? partReaders(page, source.audience) : GM_ONLY;
+    return signUnless(unsure, { readers, words: audienceWords(readers, players), isOwn: false });
   }
 
   /** As the server has it, or as it would start: like the page while that is hidden, and hidden otherwise. */
@@ -105,18 +118,6 @@ export class PageEditor {
     const source = part.id ?? part.likePart;
     if (source) return this.stored()?.parts.find(({ id }) => id === source)?.audience ?? null;
     return this.pageAudience()?.kind === 'GM' ? EVERYONE : GM_ONLY;
-  }
-
-  /** What is as on the server anyway isn't sent, so that it can't undo a change from another device. */
-  chooseAudience(part: PartForm, audience: JournalAudience): void {
-    const [page, stored] = [this.pageAudience(), this.storedAudienceOf(part)];
-    if (!page || !stored) return;
-    const { players } = this.index();
-    // All of the page's readers ticked again one by one are its readers.
-    const isAsStored = isSameAudience(stored, audience)
-      || (stored.kind === 'ALL' && audience.kind === 'SOME' && isSameAudience(audience, onlyFor(playersIn(page, players))));
-    if (isAsStored) this.written().changePart(part.key, { audience: undefined });
-    else this.written().changePart(part.key, { audience, likePart: undefined });
   }
 
   hasPartBeside(at: number, by: -1 | 1): boolean {
@@ -147,7 +148,8 @@ export class PageEditor {
   }
 
   hideLines(part: PartForm, range: LineRange): void {
-    if ((part.audience ?? this.storedAudienceOf(part))?.kind === 'GM') return;
+    const isHidden = part.audience ? part.audience.kind === 'GM' : !this.signOf(part)?.unsure && this.storedAudienceOf(part)?.kind === 'GM';
+    if (isHidden) return;
     const hiddenKey = this.written().hideLines(part.key, range);
     // The lines are gone from where the GM looks, so what says so must be in sight, above the keyboard too.
     afterNextRender(() => {

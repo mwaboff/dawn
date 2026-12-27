@@ -1,6 +1,6 @@
 import { NgTemplateOutlet, isPlatformBrowser } from '@angular/common';
 import {
-  ChangeDetectionStrategy, Component, OnInit, PLATFORM_ID, computed, effect, inject, input, linkedSignal, output, signal, untracked,
+  ChangeDetectionStrategy, Component, DestroyRef, OnInit, PLATFORM_ID, computed, effect, inject, input, linkedSignal, output, signal, untracked,
   viewChild, viewChildren,
 } from '@angular/core';
 
@@ -23,6 +23,11 @@ import { PHONE_TABS, STAGE_TABS, StageTabId, StageTabMark, StageTabMarks } from 
 import { StageTabs } from './stage-tabs/stage-tabs';
 import { createTabOrder } from './tab-order';
 
+/** Longer than between the two taps of a double tap. */
+const SETTLE_MS = 400;
+
+const COVERED: readonly JournalCovers[] = ['none', 'top', 'all'];
+
 /**
  * The large area of the GM screen, one tab at a time. A tab loads when it is first opened. After that it
  * stays on the page, out of sight, with everything typed in it and its place.
@@ -43,6 +48,7 @@ import { createTabOrder } from './tab-order';
     '[class.is-phone]': 'isPhone()',
     '[class.is-covering]': "covers() !== 'none'",
     '[class.is-without-tabs]': "covers() === 'all'",
+    '[class.is-uncovering]': 'isUncovering()',
     '(document:keydown)': 'onKeydown($event)',
   },
 })
@@ -81,6 +87,9 @@ export class TableStage implements OnInit {
   protected readonly campaignId = this.context.campaignId;
   protected readonly journalSource: JournalSource = { role: 'gm' };
   protected readonly journalCovers = signal<JournalCovers>('none');
+  /** The Journal has just given back rows or tabs, which came under the finger that closed something. */
+  protected readonly isUncovering = signal(false);
+  private uncovering: ReturnType<typeof setTimeout> | undefined;
   /** What the open tab needs of a phone's screen besides its own place. */
   readonly covers = computed<JournalCovers>(() => {
     if (!this.isPhone()) return 'none';
@@ -116,6 +125,7 @@ export class TableStage implements OnInit {
   });
 
   constructor() {
+    inject(DestroyRef).onDestroy(() => clearTimeout(this.uncovering));
     // The page opens again on the tab the GM was on last.
     effect(() => {
       const tab = this.active();
@@ -148,6 +158,15 @@ export class TableStage implements OnInit {
   openTopic(topicId: string): void {
     this.lookingUp.emit();
     this.rules.openTopic(topicId);
+  }
+
+  protected onJournalCovers(covers: JournalCovers): void {
+    const isLess = COVERED.indexOf(covers) < COVERED.indexOf(this.journalCovers());
+    this.journalCovers.set(covers);
+    if (!isLess) return;
+    clearTimeout(this.uncovering);
+    this.isUncovering.set(true);
+    this.uncovering = setTimeout(() => this.isUncovering.set(false), SETTLE_MS);
   }
 
   protected onKeydown(event: KeyboardEvent): void {

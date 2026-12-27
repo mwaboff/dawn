@@ -365,6 +365,31 @@ describe('TableStage', () => {
       expect(covered()).toEqual([false, false]);
     });
 
+    it('keeps a second tap from what comes back, for a moment', async () => {
+      const isUncovering = () => element.classList.contains('is-uncovering');
+      open(2);
+      await fixture.whenStable();
+      vi.useFakeTimers();
+      try {
+        journal().covers.emit('all');
+        fixture.detectChanges();
+        expect(isUncovering()).toBe(false);
+        journal().covers.emit('top');
+        fixture.detectChanges();
+        expect(isUncovering()).toBe(true);
+        vi.advanceTimersByTime(300);
+        journal().covers.emit('none');
+        vi.advanceTimersByTime(300);
+        fixture.detectChanges();
+        expect(isUncovering()).toBe(true);
+        vi.advanceTimersByTime(100);
+        fixture.detectChanges();
+        expect(isUncovering()).toBe(false);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
     it('has the party and the countdowns as tabs too, and no panel of its own for them', () => {
       expect(labels()).toEqual(['Party', 'Rules', 'Journal', 'Countdowns', 'Fight']);
       expect(selected()).toBe('Party');

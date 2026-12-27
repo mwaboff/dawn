@@ -27,15 +27,19 @@
         <ul class="things">
           @for (entry of section.entries; track entry.page?.id ?? entry.character?.sheetId) {
             <li>
-              <button type="button" class="thing" [attr.aria-current]="isOpenBeside(entry) ? 'page' : null" (click)="onEntry(entry)">
-                <span class="thing__title">{{ entry.title }}</span>
-                @if (entry.page?.isNew) {
-                  <app-journal-dot />
-                }
-                @if (entry.page?.audience; as audience) {
-                  <app-journal-audience-mark [audience]="doubtful().includes(entry.page!.id) ? null : audience" [players]="players()" />
-                }
-              </button>
+              @if (!entry.page && !canOpenSheets()) {
+                <p class="thing thing--plain">{{ entry.title }}</p>
+              } @else {
+                <button type="button" class="thing" [attr.aria-current]="isOpenBeside(entry) ? 'page' : null" (click)="onEntry(entry)">
+                  <span class="thing__title">{{ entry.title }}</span>
+                  @if (entry.page?.isNew) {
+                    <app-journal-dot />
+                  }
+                  @if (entry.page?.audience; as audience) {
+                    <app-journal-audience-mark [audience]="audience" [players]="players()" [unsure]="unsure().get(entry.page!.id)" />
+                  }
+                </button>
+              }
             </li>
           }
         </ul>

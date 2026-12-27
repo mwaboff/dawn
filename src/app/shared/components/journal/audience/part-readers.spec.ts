@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { JournalAudience } from '../../../models/journal-api.model';
-import { partReaders, partSign, signOnceSaved } from './part-readers';
+import { partReaders, partSign, readersOnceSaved, signUnless } from './part-readers';
 
 const GM: JournalAudience = { kind: 'GM' };
 const ALL: JournalAudience = { kind: 'ALL' };
@@ -37,8 +37,16 @@ describe('partSign', () => {
   });
 
   it('counts the page in that a choice in the editor brings along', () => {
-    expect(signOnceSaved(GM, { part: ALL, chosen: some(7) }, players)).toEqual({ readers: some(7), words: 'Tam Reed', isOwn: true });
-    expect(signOnceSaved(GM, { part: ALL, chosen: GM }, players).words).toBe('Always GM only');
-    expect(signOnceSaved(ALL, { part: GM }, players).words).toBe('GM only');
+    expect(readersOnceSaved(GM, some(7))).toEqual(some(7));
+    expect(readersOnceSaved(some(8), ALL)).toEqual(some(8));
+    expect(readersOnceSaved(ALL, GM)).toEqual(GM);
+  });
+
+  it('claims nothing while that is not sure', () => {
+    const sign = partSign(ALL, GM, players);
+
+    expect(signUnless(null, sign)).toBe(sign);
+    expect(signUnless('saving', sign)).toMatchObject({ words: 'Saving', isOwn: true });
+    expect(signUnless('notKnown', sign)).toMatchObject({ words: 'Not known', readers: null, isOwn: false });
   });
 });

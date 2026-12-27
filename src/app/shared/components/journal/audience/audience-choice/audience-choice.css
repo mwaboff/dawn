@@ -17,7 +17,8 @@
 
 .sign { justify-content: center; width: 34px; color: var(--color-accent); }
 .words { flex: 1; min-width: 0; }
-.note { display: block; font-size: .875rem; color: var(--color-parchment-a70); }
+/* Always one line, or the rows below it would move. */
+.note { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .875rem; color: var(--color-parchment-a70); }
 
 .tick { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border: 1.5px solid var(--color-parchment-a50); border-radius: 4px; }
 .tick--round { border-radius: 50%; }
@@ -33,6 +34,9 @@
 /* Neither on nor off until the server has answered. */
 [aria-busy] > .tick { border-color: var(--color-accent); border-style: dashed; background: none; }
 [aria-busy] > .tick::after { display: none; }
+
+/* Most answers are here before anybody could see it. */
+.choice[aria-disabled] { cursor: default; opacity: .5; transition: opacity 0s .4s; }
 
 hr { margin: 6px 0; border: 0; border-top: 1px solid var(--color-accent-a30); }
 .nobody { padding: 10px 0 2px; font-size: 1rem; color: var(--color-parchment-a85); }
