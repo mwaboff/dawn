@@ -2,10 +2,11 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
-import { of, throwError } from 'rxjs';
+import { NEVER, Observable, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { GmJournalPage, JournalIndex, JournalPage, JournalPageSummary, JournalStatus } from '../../../models/journal-api.model';
+import { AuthService } from '../../../../core/services/auth.service';
+import { GmJournalPage, JournalIndex, JournalPage, JournalPageSummary, JournalStatus, JournalTable, JournalTableNote } from '../../../models/journal-api.model';
 import { JournalService } from '../../../services/journal.service';
 import { journalEntry, journalIndex, journalPage } from '../../../testing/journal-samples';
 import { installResizeObserverStub } from '../../../testing/resize-observer.stub';
@@ -13,6 +14,7 @@ import { JournalConnection, JournalLive } from '../journal-live.service';
 import { JOURNAL_START, JournalWay } from '../journal-place';
 import { JournalSource } from '../journal-store.service';
 import { JournalCovers, JournalView } from './journal-view';
+import { GameTable } from '../table/game-table.service';
 
 const PHONE = 390;
 const LAPTOP = 1000;
@@ -48,6 +50,7 @@ describe('JournalView', () => {
   const getPage = (_: number, id: string) => (pages[id] ? of(journalPage(id, pages[id] as Partial<JournalPage>)) : notFound());
   const journal = {
     getIndex: vi.fn(() => of(index)),
+    getTable: vi.fn((): Observable<JournalTable> => of({ lines: [] })),
     getGmIndex: vi.fn(() => of({ isEnded: true, npcs: [], players: [], nextSessionNumber: 1, ...index })),
     getPage: vi.fn(getPage),
     getGmPage: vi.fn(getPage),
@@ -97,7 +100,9 @@ describe('JournalView', () => {
       imports: [Host],
       providers: [
         provideRouter([]),
+        { provide: AuthService, useValue: { user: signal({ id: 3 }) } },
         { provide: JournalService, useValue: journal },
+        GameTable,
         { provide: JournalLive, useValue: { status, revision, connection, checkSoon: vi.fn() } },
       ],
     });
@@ -108,6 +113,154 @@ describe('JournalView', () => {
     // jsdom has none, so there is nothing to restore.
     Reflect.deleteProperty(Element.prototype, 'scrollIntoView');
     vi.restoreAllMocks();
+  });
+
+  describe('what is on the table', () => {
+    const onTable = (pageId: string, since = '1'): JournalTableNote => ({ pageId, kind: 'PERSON', title: `Title of ${pageId}`, since });
+    let contents: JournalTable;
+    const says = async (table?: JournalTableNote, loads: JournalTable = contents) => {
+      contents = loads;
+      status.set({ role: 'PLAYER', revision: `${revision()}+`, hasNews: false, table });
+      await fixture.whenStable();
+    };
+    const shows = (pageId: string): JournalTable => ({ ...contents, page: journalPage(pageId) });
+    const atTable = (host: Host) => host.way.set({ at: { kind: 'table' }, trail: [] });
+
+    beforeEach(() => {
+      localStorage.clear();
+      contents = { lines: [], fear: { value: 7, max: 12 } };
+      journal.getTable.mockReset().mockImplementation(() => of(contents));
+    });
+
+    it('is a line at the foot of a phone, which opens it, and nothing is loaded for it before', async () => {
+      await render(PHONE);
+      await says(onTable('silas'), shows('silas'));
+      expect(one('.foot')!.textContent).toContain('Title of silas');
+      expect(journal.getTable).not.toHaveBeenCalled();
+      await press('On the table');
+
+      expect(one('app-journal-table-view')!.textContent).toContain('Text of silas');
+      expect(one('app-journal-table-view')!.textContent).toContain('Fear 7');
+      expect(one('.foot')).toBeNull();
+      await press('Journal');
+      expect(one('.foot')).not.toBeNull();
+    });
+
+    it('draws a big picture over a page, but leaves a map to the page itself, with all that belongs there', async () => {
+      await render(PHONE, atTable);
+      await says(onTable('silas'), { ...contents, page: journalPage('silas', { picture: upright }) });
+      const view = () => one('app-journal-table-view')!;
+      expect(view().querySelectorAll('img')).toHaveLength(1);
+      expect(view().querySelector('app-journal-page-view img')).toBeNull();
+      expect(view().querySelector('app-journal-page-view app-journal-player-fear')).not.toBeNull();
+
+      await says(onTable('map', '2'), { ...contents, page: journalPage('map', { kind: 'MAP', picture: upright }) });
+      expect(view().querySelector('.picture')).toBeNull();
+      expect(view().querySelector('app-journal-page-view img')).not.toBeNull();
+      expect(view().querySelector('app-journal-page-view app-journal-player-fear')).not.toBeNull();
+    });
+
+    it('is a column where there is room, with the last lines and the Fear', async () => {
+      await render(LAPTOP);
+      await says(onTable('silas'), { ...shows('silas'), lines: [{ id: 'l1', text: 'The bell rang', live: false }] as JournalTable['lines'] });
+
+      expect(one('.foot')).toBeNull();
+      expect(one('app-journal-table-rail')!.textContent).toContain('Title of silas');
+      expect(one('app-journal-table-rail')!.textContent).toContain('The bell rang');
+      await press('Title of silas');
+      expect(one('app-journal-table-view')!.textContent).toContain('Text of silas');
+      expect(one('app-journal-table-view')!.textContent).not.toContain('The bell rang');
+    });
+
+    it('has no column while there is nothing for it', async () => {
+      await render(LAPTOP);
+      await says(undefined, { lines: [] });
+
+      expect(one('app-journal-table-rail')).toBeNull();
+    });
+
+    it('pulls nobody away from what they read', async () => {
+      await render(PHONE);
+      await press('People');
+      await press('Silas');
+      await says(onTable('inn'), shows('inn'));
+
+      expect(main().textContent).toContain('Text of silas');
+    });
+
+    it('goes to the next page by itself, from its top, and is empty at once when that is taken back', async () => {
+      await render(PHONE, atTable);
+      await says(onTable('silas'), shows('silas'));
+      main().scrollTo = vi.fn() as never;
+      await says(onTable('inn', '2'), shows('inn'));
+      expect(main().textContent).toContain('Text of inn');
+      expect(main().textContent).not.toContain('Text of silas');
+      expect(main().scrollTo).toHaveBeenCalledWith({ top: 0 });
+
+      journal.getTable.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 0 })));
+      await says();
+      expect(main().textContent).not.toContain('Text of inn');
+      expect(main().textContent).toContain('Nothing is on the table.');
+    });
+
+    it('is loaded again when it changes, and with each answer after it could not be loaded', async () => {
+      await render(PHONE, atTable);
+      journal.getTable.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 0 })));
+      await says(onTable('silas'), shows('silas'));
+      expect(main().textContent).toContain('Couldn’t load the table.');
+
+      status.set({ ...status()! });
+      await fixture.whenStable();
+      expect(main().textContent).toContain('Text of silas');
+      expect(main().textContent).not.toContain('Couldn’t load the table.');
+      status.set({ ...status()! });
+      await fixture.whenStable();
+      expect(journal.getTable).toHaveBeenCalledTimes(2);
+    });
+
+    it('has nothing left of what was there when somebody comes back, until the answer is here', async () => {
+      await render(PHONE);
+      await says(onTable('silas'), shows('silas'));
+      await press('On the table');
+      expect(main().textContent).toContain('Text of silas');
+      await press('Journal');
+      journal.getTable.mockReturnValue(NEVER);
+      await press('On the table');
+
+      expect(main().textContent).not.toContain('Text of silas');
+      expect(main().textContent).toContain('Loading');
+    });
+
+    it('is known once it was looked at, so that the sheets don\'t say it again', async () => {
+      await render(PHONE);
+      await says(onTable('silas', 'today'), shows('silas'));
+      expect(localStorage.getItem('oh-sheet:journal-table:3:7')).toBeNull();
+      await press('On the table');
+
+      expect(localStorage.getItem('oh-sheet:journal-table:3:7')).toContain('today');
+    });
+
+    it('leaves the Fear at the foot of a phone when nothing is shown', async () => {
+      index = { ...index, fear: { value: 4, max: 12 } };
+      await render(PHONE);
+
+      expect(one('.foot')!.textContent).toContain('Fear 4');
+      index = { ...index, fear: undefined };
+      await says();
+      expect(one('.foot')).toBeNull();
+    });
+
+    it('is nothing for a GM to look at, who has the page', async () => {
+      await render(PHONE, host => {
+        host.source.set({ role: 'gm' });
+        atTable(host);
+      });
+      await says(onTable('silas'));
+
+      expect(one('app-journal-table-view')).toBeNull();
+      expect(one('app-journal-list')).not.toBeNull();
+      expect(journal.getTable).not.toHaveBeenCalled();
+    });
   });
 
   describe('on a phone', () => {

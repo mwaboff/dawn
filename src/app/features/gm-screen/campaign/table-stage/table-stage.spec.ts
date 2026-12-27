@@ -1,13 +1,17 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { Component, computed, input, output, signal } from '@angular/core';
+import { Component, computed, input, model, output, signal } from '@angular/core';
 import { ComponentFixture, DeferBlockState, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { DiceRollerService } from '../../../../core/services/dice-roller.service';
+import { JOURNAL_START, JournalWay } from '../../../../shared/components/journal/journal-place';
 import { JournalCovers, JournalNotes, JournalView } from '../../../../shared/components/journal/journal-view/journal-view';
+import { GameTable } from '../../../../shared/components/journal/table/game-table.service';
+import { JournalTableNote } from '../../../../shared/models/journal-api.model';
 import { EncounterRunResponse } from '../../../../shared/models/encounter-run-api.model';
 import { ScreenKind, ScreenLayout } from '../../../../shared/services/screen-layout.service';
+import { clickOnce } from '../../../../shared/testing/clicks';
 import { installResizeObserverStub } from '../../../../shared/testing/resize-observer.stub';
 import { CampaignCountdowns } from '../campaign-countdowns.service';
 import { LastFight } from '../../../../shared/services/last-fight.service';
@@ -28,6 +32,7 @@ class JournalStub {
   readonly source = input<unknown>();
   readonly notes = input.required<JournalNotes>();
   readonly covers = output<JournalCovers>();
+  readonly way = model<JournalWay>(JOURNAL_START);
 }
 
 @Component({ selector: 'app-gm-fight-panel', template: '<input />' })
@@ -44,6 +49,8 @@ describe('TableStage', () => {
   const text = signal('');
   const failures = signal(new Map<number, string>());
   const askedFor = signal<number | null>(null);
+  const shown = signal<JournalTableNote | null>(null);
+  const stopTable = vi.fn();
 
   const tabs = () => Array.from(element.querySelectorAll<HTMLElement>('[role="tab"]'));
   const labels = () => tabs().map(tab => tab.textContent);
@@ -71,6 +78,8 @@ describe('TableStage', () => {
     screen.set('desktop');
     failures.set(new Map());
     askedFor.set(null);
+    shown.set(null);
+    stopTable.mockReset();
     TestBed.configureTestingModule({
       imports: [TableStage],
       providers: [
@@ -78,6 +87,7 @@ describe('TableStage', () => {
         { provide: CampaignCountdowns, useValue: { failures } },
         { provide: ScreenLayout, useValue: { isPhone: computed(() => screen() === 'phone') } },
         { provide: GmNotes, useValue: { status: notesStatus, tooLongBy, text } },
+        { provide: GameTable, useValue: { shown, stop: stopTable, isStopping: signal(false), stopProblem: signal(null) } },
         { provide: GmScreenContext, useValue: { campaignId: signal(7) } },
         // The campaign that a fight was asked for on, if any.
         { provide: LastFight, useValue: { requested: (campaignId: number) => campaignId === askedFor() ? 42 : null } },
@@ -142,6 +152,47 @@ describe('TableStage', () => {
 
     expect(labels()).toEqual(['Rules', 'Journal', 'Fight']);
     expect(selected()).toBe('Journal');
+  });
+
+  describe('what is on the table', () => {
+    const strip = () => element.querySelector('app-journal-table-strip .strip');
+    beforeEach(() => {
+      // Long before any click here.
+      vi.spyOn(performance, 'now').mockReturnValue(-1e9);
+      shown.set({ pageId: 'silas', kind: 'PERSON', title: 'Silas', since: '1' });
+      fixture.detectChanges();
+    });
+
+    it('stands beside the tabs, whichever is open, and can be stopped', () => {
+      open(2);
+      expect(strip()!.textContent).toContain('Silas');
+      clickOnce(element.querySelector('.stop')!);
+
+      expect(stopTable).toHaveBeenCalledWith(7);
+    });
+
+    it('opens in the Journal, from where the GM gets back', () => {
+      open(2);
+      element.querySelector<HTMLElement>('app-journal-table-strip .open')!.click();
+      fixture.detectChanges();
+
+      expect(selected()).toBe('Journal');
+      expect(journal().way()).toEqual({ at: { kind: 'page', pageId: 'silas' }, trail: [{ kind: 'start' }] });
+      element.querySelector<HTMLElement>('app-journal-table-strip .open')!.click();
+      expect(journal().way().trail).toHaveLength(1);
+    });
+
+    it('is only a mark on a phone, after a problem', () => {
+      screen.set('phone');
+      fixture.detectChanges();
+      const tab = () => tabs().find(({ textContent }) => textContent!.includes('Journal'))!.textContent;
+      expect(strip()).toBeNull();
+      expect(tab()).toContain('on the table');
+
+      notesStatus.set('failed');
+      fixture.detectChanges();
+      expect(tab()).not.toContain('on the table');
+    });
   });
 
   it('tells the Journal about the notes that are its host\'s', () => {

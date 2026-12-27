@@ -9,6 +9,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { DiceRollerService } from '../../../../core/services/dice-roller.service';
 import { CampaignResponse } from '../../../../shared/models/campaign-api.model';
 import { CountdownResponse } from '../../../../shared/models/countdown-api.model';
+import { FearSharing } from '../../../../shared/components/journal/table/fear-sharing';
 import { ScreenKind, ScreenLayout } from '../../../../shared/services/screen-layout.service';
 import { CampaignCountdowns } from '../campaign-countdowns.service';
 import { CampaignFights } from '../campaign-fights.service';
@@ -34,6 +35,7 @@ describe('TableTop', () => {
       providers: [
         provideRouter([]), provideHttpClient(), provideHttpClientTesting(), GmScreenContext, CampaignCountdowns, CampaignFights,
         { provide: ScreenLayout, useValue: { kind: screen, isPhone: computed(() => screen() === 'phone') } },
+        { provide: FearSharing, useValue: { isShared: signal(false), isNotKnown: signal(false) } },
         { provide: CampaignLive, useValue: { connection, lastChecked: signal(0), checkingNow: signal(false), checkNow: vi.fn() } },
       ],
     });

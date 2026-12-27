@@ -1,12 +1,13 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { NEVER, Observable, defer, of, switchMap, throwError, timer } from 'rxjs';
+import { NEVER, Observable, defer, of, switchMap, tap, throwError, timer } from 'rxjs';
 import { vi } from 'vitest';
 
 import { isFor, isSameAudience } from '../components/journal/audience/audience-changes';
 import { readersOf } from './journal-samples';
 import {
-  CreateJournalPageRequest, GmJournalIndex, GmJournalPage, GmJournalPart, GmJournalSavedPage, GmJournalSearchHit, JournalAudience, JournalAudienceChange,
-  JournalAudienceState, JournalCharacterEntry, JournalIndex, JournalNpc, JournalPage, JournalPlayer, SetJournalAudienceRequest, UpdateJournalPageRequest,
+  CreateJournalPageRequest, GmJournalFear, GmJournalIndex, GmJournalPage, GmJournalPart, GmJournalSavedPage, GmJournalSearchHit, GmJournalShown, JournalAudience,
+  JournalAudienceChange, JournalAudienceState, JournalCharacterEntry, JournalIndex, JournalNpc, JournalPage, JournalPlayer, JournalStatus, JournalTableNote,
+  SetJournalAudienceRequest, ShowOnTableRequest, UpdateJournalPageRequest,
 } from '../models/journal-api.model';
 
 /**
@@ -19,6 +20,8 @@ export class FakeJournalServer {
   npcs: JournalNpc[] = [];
   characters: JournalCharacterEntry[] = [];
   isEnded = false;
+  table: JournalTableNote | null = null;
+  fear: GmJournalFear = { value: 3, max: 12, shared: false };
   /** What happens to the next saves, one each. `lost`: it arrives, but its answer doesn't. `slow`: it takes a second. */
   readonly next: ('lost' | 'silent' | 'slow' | number | HttpErrorResponse)[] = [];
   private ids = 0;
@@ -35,6 +38,8 @@ export class FakeJournalServer {
     npcs: this.npcs,
     players: this.players,
     nextSessionNumber: 1,
+    table: this.table ?? undefined,
+    fear: { ...this.fear },
   })));
 
   readonly getGmPage = vi.fn((_: number, id: string) => defer(() => this.read(id)));
@@ -130,6 +135,29 @@ export class FakeJournalServer {
     return of(this.changeFrom(page));
   }));
 
+  readonly showOnTable = vi.fn((_: number, { pageId, share, readers }: ShowOnTableRequest) => this.save((): Observable<GmJournalShown> => {
+    const page = this.pages.get(pageId);
+    if (!page) return refuse(404);
+    if (page.audience.kind !== 'ALL' && !share) return refuse(409, 'Edit Conflict');
+    if (page.audience.kind !== 'ALL' && readers !== readersOf(page)) return refuse(409, 'Readers Changed');
+    this.pages.set(pageId, { ...page, audience: { kind: 'ALL' } });
+    if (this.table?.pageId !== pageId) this.table = { pageId, kind: page.kind, title: page.title, since: `shown${++this.ids}` };
+    return of({ table: this.table, change: this.changeFrom(page) });
+  }));
+
+  readonly clearTable = vi.fn(() => this.save(() => {
+    this.table = null;
+    return of(undefined);
+  }));
+
+  readonly shareFear = vi.fn((_: number, shared: boolean) => this.save(() => {
+    this.fear = { ...this.fear, shared };
+    return of(this.fear);
+  }));
+
+  readonly getStatus = vi.fn((): Observable<JournalStatus> => this.save(() => of(
+    { role: 'GM' as const, revision: `r${this.ids}`, hasNews: false, table: this.table ?? undefined })));
+
   readonly deletePage = vi.fn((_: number, id: string) => this.save(() => (this.pages.delete(id) ? of(undefined) : refuse(404))));
 
   /** Somebody else saves the page. */
@@ -154,14 +182,20 @@ export class FakeJournalServer {
     return page ? of({ ...page, readers: readersOf(page) }) : refuse(404);
   }
 
+  /** Only what everyone has lies on the table. */
+  private clean(): void {
+    if (this.table && this.pages.get(this.table.pageId)?.audience.kind !== 'ALL') this.table = null;
+  }
+
   private save<T>(apply: () => Observable<T>): Observable<T> {
     return defer(() => {
       const fate = this.next.shift();
       if (fate === 'silent') return NEVER;
       if (fate instanceof HttpErrorResponse) return throwError(() => fate);
       if (typeof fate === 'number') return refuse(fate);
-      if (fate === 'slow') return timer(1000).pipe(switchMap(apply));
+      if (fate === 'slow') return timer(1000).pipe(switchMap(apply), tap(() => this.clean()));
       const answer = apply();
+      this.clean();
       return fate === 'lost' ? refuse(0) : answer;
     });
   }

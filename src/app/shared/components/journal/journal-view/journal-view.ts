@@ -6,6 +6,7 @@ import {
 import { Router } from '@angular/router';
 
 import { GmJournalIndex, JournalPlayer } from '../../../models/journal-api.model';
+import { ScreenLayout } from '../../../services/screen-layout.service';
 import { characterSheetPath } from '../../../utils/character-routes.utils';
 import { hostWidth } from '../../../utils/host-width.utils';
 import { SaveProblem } from '../../save-problem/save-problem';
@@ -20,19 +21,30 @@ import { JournalSearchState } from '../journal-search/journal-search-state';
 import { JournalSharing } from '../journal-sharing';
 import { JournalSource, JournalStore } from '../journal-store.service';
 import { JournalWriting } from '../journal-writing';
+import { MoreMenu } from '../more-menu/more-menu';
 import { NewPage, PageStart, WRITABLE_KINDS } from '../new-page/new-page';
 import { PageEditor } from '../page-editor/page-editor';
 import { PageView, ReadablePage } from '../page-view/page-view';
 import { JournalSeeAs } from '../see-as/journal-see-as';
 import { SeeAsBar } from '../see-as/see-as-bar';
-import { SeeAsMenu } from '../see-as/see-as-menu';
 import { SectionView } from '../section-view/section-view';
 import { SharingMessageLine } from '../sharing-message/sharing-message';
 import { StartView } from '../start-view/start-view';
+import { FearSharing } from '../table/fear-sharing';
+import { GameTable } from '../table/game-table.service';
+import { KnownTable } from '../table/known-table';
+import { PlayerFear } from '../table/player-fear/player-fear';
+import { TableContents } from '../table/table-contents';
+import { TableLabel } from '../table/table-label/table-label';
+import { TableRail } from '../table/table-rail/table-rail';
+import { TableStrip } from '../table/table-strip/table-strip';
+import { TableView } from '../table/table-view/table-view';
 import { UnsavedDrafts } from '../unsaved-drafts/unsaved-drafts';
 
 /** From this width, in px, the list stands beside what is open. The style sheets ask for it as `journal`. */
 const ROOM_FOR_LIST = 640;
+/** From this width there is room for the table on the other side as well. */
+const ROOM_FOR_TABLE = 860;
 
 const NOTES: JournalSpot = { kind: 'notes' };
 
@@ -57,14 +69,14 @@ export interface JournalNotes {
  * The Journal of a campaign: a list, and beside it one thing that is open. Without the room it is one or the
  * other. It fills its host's box and scrolls inside.
  *
- * The host provides a {@link JournalLive} and starts it. The view has a {@link JournalStore} and a search of its
+ * The host provides a {@link JournalLive}, which it starts, and a {@link GameTable}. The view has a {@link JournalStore} and a search of its
  * own, so a second one can show the same Journal as somebody else sees it.
  */
 @Component({
   selector: 'app-journal-view',
   imports: [
-    FrameBuilder, GmPage, JournalList, JournalSearch, NewPage, NgTemplateOutlet, PageEditor, PageView, SaveProblem, SectionView, SeeAsBar, SeeAsMenu,
-    SharingMessageLine, StartView, UnsavedDrafts,
+    FrameBuilder, GmPage, JournalList, JournalSearch, MoreMenu, NewPage, NgTemplateOutlet, PageEditor, PageView, PlayerFear, SaveProblem, SectionView, SeeAsBar,
+    SharingMessageLine, StartView, TableLabel, TableRail, TableStrip, TableView, UnsavedDrafts,
   ],
   templateUrl: './journal-view.html',
   styleUrls: ['./journal-view.css', '../journal-shared.css'],
@@ -76,6 +88,8 @@ export class JournalView {
   readonly search = inject(JournalSearchState);
   private readonly changes = inject(ChangeDetectorRef);
   private readonly live = inject(JournalLive);
+  readonly table = inject(GameTable);
+  private readonly isPhone = inject(ScreenLayout).isPhone;
   private readonly router = inject(Router);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
 
@@ -126,6 +140,16 @@ export class JournalView {
   readonly sharing = new JournalSharing(this.campaignId, this.gmIndex, this.place);
   readonly writing = new JournalWriting(this.campaignId, this.mayWrite, this.isWide, this.place, this.sharing);
   readonly seeAs = new JournalSeeAs(this.gmIndex, this.place, this.sharing);
+  /** Not where a GM only reads. */
+  readonly fearSharing = inject(FearSharing, { optional: true });
+  /** The player themselves, not a GM who looks as they do and has the table in view elsewhere. */
+  readonly isPlayer = computed(() => {
+    const source = this.source();
+    return source.role === 'player' && source.as === undefined;
+  });
+  private readonly hasRoomForTable = computed(() => this.isPlayer() && this.width() >= ROOM_FOR_TABLE);
+  readonly tableContents = new TableContents(this.campaignId, this.source, computed(() => !this.isGm() && (this.hasRoomForTable() || this.place.at().kind === 'table')));
+  private readonly knownTable = new KnownTable(this.campaignId);
   /** The one that is open without a page. */
   readonly character = computed(() => {
     const at = this.place.at();
@@ -182,12 +206,30 @@ export class JournalView {
   private readonly isPlaceGone = computed(() => {
     const at = this.place.at();
     const index = this.store.index();
+    // A GM has the page that is shown, with all that is on it.
+    if (at.kind === 'table') return this.isGm();
     if (at.kind === 'character') return index !== null && (this.character() === null || !this.mayWrite());
     return at.kind === 'section' && index !== null && entriesOf(index, sectionById(at.section)).length === 0;
   });
 
   /** The list, with or without a search in it. */
   readonly isListOpen = computed(() => isList(this.open()));
+  readonly isTableOpen = computed(() => this.open().kind === 'table');
+  /** On larger screens the GM has it beside the tabs. */
+  readonly hasTableStrip = computed(() => this.mayWrite() && this.isPhone() && this.isListOpen());
+  /** The column with what goes on at the table. */
+  readonly hasTableRail = computed(() => {
+    const { lines, fear } = this.tableContents;
+    const hasAny = (this.table.shown() !== null && !this.isTableOpen()) || lines().length > 0 || fear() !== undefined;
+    return this.hasRoomForTable() && this.store.index() !== null && hasAny;
+  });
+  /** The same as one line at the foot, where the table is not open anyway. */
+  readonly hasTableFoot = computed(() => this.isPlayer() && !this.hasRoomForTable() && !this.isTableOpen() && this.store.index() !== null);
+  /** Without anything on the table there would be no way to the Fear. */
+  readonly footFear = computed(() => {
+    const index = this.store.index();
+    return index && this.table.shown() === null ? index.fear : undefined;
+  });
   /** A player's own screen on a phone has the field behind a button in its header. */
   readonly hasSearchButton = computed(() =>
     !this.isWide() && !this.isGm() && this.isListOpen() && this.place.backLabel() !== null && this.isEmpty() === false);
@@ -248,6 +290,21 @@ export class JournalView {
       else if (this.seeAs.player()) this.covers.emit('top');
       else if (this.writing.page()) this.covers.emit('all');
       else this.covers.emit(this.isListOpen() ? 'none' : 'top');
+    });
+    effect(() => {
+      if (this.isGm()) untracked(() => this.fearSharing?.follow(this.store));
+    });
+    effect(() => {
+      const shown = this.table.shown();
+      if (!shown || !this.isTableOpen() || !this.isPlayer()) return;
+      untracked(() => this.knownTable.add(shown));
+    });
+    let shownBefore = this.table.shown()?.since;
+    effect(() => {
+      // Something else is on the table, so whoever is looking begins at its top.
+      const since = this.table.shown()?.since;
+      if (since !== shownBefore && untracked(this.isTableOpen)) this.main()?.nativeElement.scrollTo?.({ top: 0 });
+      shownBefore = since;
     });
     afterRenderEffect(() => {
       const at = this.place.at();

@@ -45,6 +45,13 @@ describe('JournalLink', () => {
     expect(link.querySelector('a')!.getAttribute('href')).toBe('/campaign/8/journal');
   });
 
+  it('has what is on the table with it', () => {
+    const table = { pageId: 'silas', kind: 'PERSON', title: 'Silas', since: '1' } as const;
+    const bar = render(of<JournalStatus>({ role: 'PLAYER', revision: 'r1', hasNews: false, table })).querySelector('app-journal-table-bar a')!;
+
+    expect(bar.getAttribute('href')).toBe('/campaign/7/journal?view=table');
+  });
+
   it.each([404, 500])('is not there without an answer: %i', code => {
     expect(render(throwError(() => new HttpErrorResponse({ status: code }))).querySelector('a')).toBeNull();
   });

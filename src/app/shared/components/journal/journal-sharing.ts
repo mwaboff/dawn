@@ -1,18 +1,18 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Signal, computed, effect, inject, linkedSignal, signal, untracked } from '@angular/core';
-import { EMPTY, Observable, concat, defer, finalize, tap } from 'rxjs';
+import { Observable, concat, defer, finalize, tap } from 'rxjs';
 
-import { AuthService } from '../../../core/services/auth.service';
-import { GmJournalIndex, GmJournalPage, JournalAudience, JournalAudienceChange, JournalAudienceState } from '../../models/journal-api.model';
+import { GmJournalIndex, GmJournalPage, JournalAudience, JournalAudienceChange, JournalAudienceState, JournalTableNote } from '../../models/journal-api.model';
 import { JournalService } from '../../services/journal.service';
-import { SaveQueue } from '../../utils/save-queue';
 import { GM_ONLY, compareReaders, isFor, isSameAudience, onlyFor } from './audience/audience-changes';
 import { SharingContext, describeSharing, nameOnPage, readersOf, statesOn, withAudiences, withChange } from './audience/describe-sharing';
 import { Unsure } from './audience/part-readers';
 import { JournalLive } from './journal-live.service';
 import { JournalPlace } from './journal-place';
 import { JournalStore } from './journal-store.service';
+import { quoted } from './quoted';
 import { isReadersChanged } from './readers-changed';
+import { GameTable } from './table/game-table.service';
 
 /** A line about who sees what now. */
 export interface SharingMessage {
@@ -80,10 +80,9 @@ export class JournalSharing {
   private readonly store = inject(JournalStore);
   private readonly journal = inject(JournalService);
   private readonly live = inject(JournalLive);
-  private readonly authService = inject(AuthService);
-  private readonly userId = this.authService.user()?.id;
+  readonly table = inject(GameTable);
   /** All changes of this Journal, in the order they were made. */
-  readonly saves = new SaveQueue(() => EMPTY, () => this.authService.user()?.id === this.userId);
+  readonly saves = this.table.saves;
 
   private readonly underway = signal<readonly Underway[]>([]);
   private readonly doubts = signal<readonly Doubt[]>([]);
@@ -154,6 +153,57 @@ export class JournalSharing {
     this.sendTicks(change, page, id);
   }
 
+  /**
+   * Puts a page on the table, where everyone sees it.
+   *
+   * @param page as it was on the screen when the GM chose this
+   * @param shares the GM was asked and gives it to everyone with that. Without it the server refuses a page
+   *   that not everyone has
+   * @param askAgain when what the GM was told is not true any more. Gets the page as it is now, and returns
+   *   whether it has asked
+   */
+  show(page: GmJournalPage, shares: boolean, askAgain?: (now: GmJournalPage) => boolean): void {
+    if (!this.isFree(page.id)) return;
+    const moment = this.moment();
+    // Otherwise who sees the page is as sure as before.
+    const change = shares ? this.begin(page.id, [page.id]) : null;
+    if (!this.message()?.stays) this.message.set(null);
+    this.table.show(this.campaignId(), { pageId: page.id, share: shares, readers: shares ? page.readers : undefined }).subscribe({
+      next: ({ change: answer }) => {
+        if (change) this.end(change);
+        this.onChanged({ page, ids: [page.id], changes: [answer] }, moment);
+      },
+      error: (error: unknown) => {
+        if (change) this.end(change);
+        // First, so that it is known by the time the page is here.
+        const check$ = this.table.check(this.campaignId());
+        if (!change && !isRefused(error)) {
+          this.tellIfShown(page, check$);
+          return;
+        }
+        check$.subscribe({ error: () => undefined });
+        this.onFailed(error, {
+          page, ids: [page.id], failedText: `Couldn’t show ${quoted(page.title)}.`, hasArrived: () => this.table.shown()?.pageId === page.id, askAgain,
+        });
+      },
+    });
+  }
+
+  /** Takes what is shown off the table. That takes it from nobody, which is easily misunderstood, so it is said. */
+  stop(): void {
+    const title = this.table.shown()?.title;
+    if (!title || this.table.isStopping()) return;
+    const moment = this.moment();
+    this.table.stop(this.campaignId(), isStopped => {
+      const message = this.message();
+      // One that offers "Undo" says who has the page, and is what the GM may be after now.
+      if (moment !== this.moment() || message?.stays || (isStopped && message?.undo)) return;
+      const name = quoted(title);
+      if (isStopped === null) this.message.set({ text: `No answer. It isn’t known whether ${name} is still on the table.` });
+      else this.message.set({ text: isStopped ? `${name} is off the table. Everyone still has it.` : `Couldn’t take ${name} off the table.` });
+    });
+  }
+
   /** Runs a save from the editor that also says who sees parts of the page. Without an answer they are in doubt. */
   whileSaving<T>(pageId: string, save$: Observable<T>): Observable<T> {
     return defer(() => {
@@ -214,7 +264,7 @@ export class JournalSharing {
       done: undone => this.onChanged({ page, ids, changes: undone }, change.moment, { isUndo: true }),
       failed: (error, undone) => {
         if (error instanceof HttpErrorResponse && error.status === 409) {
-          undone.forEach(done => this.store.showAudiences(done));
+          undone.forEach(done => this.showAudiences(done));
           this.store.reload();
           const what = undone.length > 0 ? 'Only a part of this was undone' : 'Not undone';
           this.message.set({ text: `${what}: this page was changed in the meantime.` });
@@ -266,6 +316,17 @@ export class JournalSharing {
     });
   }
 
+  /** Everyone has the page, so only the table is in doubt. */
+  private tellIfShown(page: GmJournalPage, check$: Observable<JournalTableNote | null>): void {
+    const name = quoted(page.title);
+    check$.subscribe({
+      next: shown => {
+        if (shown?.pageId !== page.id) this.message.set({ text: `Couldn’t show ${name}.` });
+      },
+      error: () => this.message.set({ text: `No answer. It isn’t known whether ${name} is on the table.` }),
+    });
+  }
+
   private isInDoubt(pageId: string): boolean {
     return this.doubts().some(doubt => doubt.pageId === pageId);
   }
@@ -297,7 +358,7 @@ export class JournalSharing {
     this.saves.add(this.setAudience(change, page, id, audience, openPage)).subscribe({
       next: answer => {
         change.changes.push(answer);
-        this.store.showAudiences(answer);
+        this.showAudiences(answer);
       },
       error: (error: unknown) => {
         this.end(change);
@@ -348,7 +409,7 @@ export class JournalSharing {
     const before = isRepeat
       ? withAudiences(known, ids.map((id): JournalAudienceState => ({ type: 'PART', id, audience: { kind: 'GM' } })))
       : withAudiences(known, [...changes].reverse().flatMap(change => change.before));
-    changes.forEach(change => this.store.showAudiences(change));
+    changes.forEach(change => this.showAudiences(change));
 
     const told = describeSharing(before, now, ids, this.context());
     // A save says by itself what it hid. And "Undo" twice in a row must not give back what was just taken.
@@ -359,17 +420,21 @@ export class JournalSharing {
 
   private onFailed(
     error: unknown,
-    { page, ids, failedText, hasArrived, goOn }: {
+    { page, ids, failedText, hasArrived, goOn, askAgain }: {
       page: GmJournalPage; ids: readonly string[]; failedText: string; hasArrived: (now: GmJournalPage) => boolean;
       /** What is left to do. If it does something, that is told instead. */
       goOn?: (now: GmJournalPage) => boolean;
+      /** For a change that the GM was asked about, after `Readers Changed`. If it asks, nothing else is told. */
+      askAgain?: (now: GmJournalPage) => boolean;
     },
   ): void {
     this.doubt({
       pageId: page.id,
       name: ids.length === 1 ? nameOnPage(page, ids[0]) : 'this page',
       settle: now => {
-        if (isReadersChanged(error)) return { text: `${failedText} Who can see the page has changed in the meantime.` };
+        if (isReadersChanged(error)) {
+          return askAgain?.(now) ? null : { text: `${failedText} Who can see the page has changed in the meantime.` };
+        }
         if (!isRefused(error) && goOn?.(now)) return null;
         if (hasArrived(now)) {
           const told = describeSharing(page, now, ids, this.context());
@@ -390,7 +455,7 @@ export class JournalSharing {
     const doubts = this.doubts().filter(({ pageId }) => pageId === now.id);
     if (doubts.length === 0) return;
     this.doubts.update(all => all.filter(doubt => !doubts.includes(doubt)));
-    this.store.showAudiences({ now: statesOn(now), readers: now.readers });
+    this.showAudiences({ now: statesOn(now), readers: now.readers });
     this.store.showSaved(now, false);
     this.message.set(null);
     const message = doubts.map(({ settle }) => settle(now)).at(-1);
@@ -419,6 +484,11 @@ export class JournalSharing {
         failed(error, change.changes);
       },
     });
+  }
+
+  private showAudiences(change: Pick<JournalAudienceChange, 'now' | 'readers'>): void {
+    this.store.showAudiences(change);
+    this.table.onAudiences(change.now);
   }
 
   /** The page as it is on screen, if it is still open. */
