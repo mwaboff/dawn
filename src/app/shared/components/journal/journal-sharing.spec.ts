@@ -1148,6 +1148,19 @@ describe('Who sees what in the Journal', () => {
       expect(audienceOf('cellar')).toEqual(ALL);
     });
 
+    it('offers “Everyone” for a part in the editor only once everyone has the page, and moves no row while the window is open', async () => {
+      await render({ audience: some(7) });
+      await press('Edit');
+      await ask('In the cellar');
+      const both = () => [hasButton('Everyone'), hasButton('Like the page')];
+      expect(both()).toEqual([false, true]);
+      await changeElsewhere(() => server.changeElsewhere('inn', { audience: ALL }));
+      expect(both()).toEqual([false, true]);
+      await press('Close');
+      await ask('In the cellar');
+      expect(both()).toEqual([true, false]);
+    });
+
     it('says nothing about a save that only hides, as the page shows it', async () => {
       await render({ audience: ALL });
       await press('Edit');
