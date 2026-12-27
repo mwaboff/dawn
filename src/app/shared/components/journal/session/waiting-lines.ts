@@ -6,7 +6,7 @@ import { JournalService } from '../../../services/journal.service';
 import { ANSWER_TIMEOUT_MS, SaveQueue } from '../../../utils/save-queue';
 import { GM_ONLY, isSameAudience } from '../audience/audience-changes';
 import { JournalLive } from '../journal-live.service';
-import { isReadersChanged } from '../readers-changed';
+import { READERS_OF_HIDDEN_PAGE, isReadersChanged } from '../readers-changed';
 import { LineDrafts, WaitingLine } from './line-drafts.service';
 import { isGone, isRefused, refusalOf } from './line-errors';
 import { isSameText, writeLine } from './live-line';
@@ -76,12 +76,12 @@ export class WaitingLines {
   /**
    * The GM wants all of them saved, also those that would have waited for that.
    *
-   * @param asShown gives a line the readers that the screen shows for it now
+   * @param withReaders gives a line the readers that the GM has agreed to
    */
-  retry(asShown: (line: WaitingLine) => WaitingLine): void {
+  retry(withReaders: (line: WaitingLine) => WaitingLine): void {
     this.failed.set(new Set());
     this.all().forEach(line => this.drafts.put(this.campaignId(), {
-      ...asShown(line), at: Date.now(), pageId: line.lineId ? line.pageId : this.runningId() ?? line.pageId, isLive: undefined, problem: undefined,
+      ...withReaders(line), at: Date.now(), pageId: line.lineId ? line.pageId : this.runningId() ?? line.pageId, isLive: undefined, problem: undefined,
     }));
     this.send();
   }
@@ -155,7 +155,7 @@ export class WaitingLines {
 
     const give = (openPage: boolean) => this.journal.setAudience(campaignId, { type: 'PART', id, audience, openPage });
     const hidden$: Observable<JournalAudienceChange[]> = isToHide ? give(false).pipe(map(change => [change])) : of([]);
-    const written$ = isWritten ? of(stored) : this.readersOf(line, isToHide ? null : stored).pipe(
+    const written$ = isWritten ? of(stored) : this.readersOf(line, stored).pipe(
       switchMap(readers => writeLine(this.journal, campaignId, id, { text, live: false, step, readers })),
     );
     const shared$: Observable<JournalAudienceChange[]> = isToShare ? give(true).pipe(map(change => [change])) : of([]);
@@ -167,12 +167,13 @@ export class WaitingLines {
   }
 
   /**
-   * Who the screen showed as its readers. Right after a change of them here that isn't known: then it is asked for, and
-   * has to be the same as was shown.
+   * Those that the GM thinks a line has, for the server to compare. Right after they changed them here that value isn't
+   * known: then it is asked for, and the line has to be for the same players as on screen.
    *
    * @param stored the line as the server has just sent it
    */
   private readersOf({ lineId, pageId, audience, readers }: WaitingLine, stored: GmJournalLine | null): Observable<string> {
+    if (audience.kind === 'GM') return of(READERS_OF_HIDDEN_PAGE);
     const known = stored?.readers ?? readers;
     if (known !== undefined) return of(known);
     return this.journal.getGmPage(this.campaignId(), pageId).pipe(map(({ lines }) => {

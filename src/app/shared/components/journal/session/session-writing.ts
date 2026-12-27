@@ -158,6 +158,12 @@ export class SessionWriting implements ChangeKeeper {
     return this.lines.all().filter(line => line.key !== live && line.key !== edited && this.lines.isStuck(line));
   });
 
+  /** Who reads those of them of which that has changed, by what is loaded. Another value each time that changes. */
+  readonly stuckReaders = computed(() => {
+    const changed = this.stuck().filter(({ problem }) => problem === READERS_CHANGED);
+    return changed.length === 0 ? null : changed.map(({ key, lineId }) => `${key}:${this.shownLine(lineId)?.readers}`).join();
+  });
+
   /** The lines of a session in their order, with everything that the server doesn't have yet. Tracked like a signal. */
   linesOf(page: GmJournalPage): GmLine[] {
     const live = this.liveLine();
@@ -174,7 +180,7 @@ export class SessionWriting implements ChangeKeeper {
   }
 
   retry(): void {
-    this.lines.retry(line => this.asShown(line));
+    this.lines.retry(line => this.withReaders(line));
   }
 
   /** What waits goes out before whatever is saved next. */
@@ -187,9 +193,11 @@ export class SessionWriting implements ChangeKeeper {
   }
 
   /** "Undo" goes first: it could show players a line that the GM is about to write a secret into. */
-  startEditing({ key, text }: GmLine, pageId: string): void {
+  startEditing({ key, text, stored, waiting }: GmLine, pageId: string): void {
     this.sharing.forgetUndo();
-    this.drafts.setEdited(this.campaignId(), { key, pageId, text, before: text });
+    // Who has it now is what the GM writes for. If that changes meanwhile, they hear of it before the text goes out.
+    const { audience, readers } = waiting ? this.withReaders(waiting) : stored!;
+    this.drafts.setEdited(this.campaignId(), { key, pageId, text, before: text, audience, readers });
   }
 
   typeEdited(text: string): void {
@@ -207,9 +215,9 @@ export class SessionWriting implements ChangeKeeper {
     const edited = this.edited();
     if (!edited?.text.trim()) return;
     const isSame = edited.text === edited.before && !to && !waiting;
-    const line = waiting ? this.asShown(waiting) : toWaiting(stored!, edited.pageId);
-    const audience: JournalAudience = to ? { kind: to } : line.audience;
-    if (!isSame) this.lines.add({ ...line, at: Date.now(), text: edited.text, audience, step: line.step + 1, problem: undefined, isDeleted: undefined });
+    const line = waiting ? this.withReaders(waiting) : toWaiting(stored!, edited.pageId);
+    const audience: JournalAudience = to ? { kind: to } : edited.audience;
+    if (!isSame) this.lines.add({ ...line, at: Date.now(), text: edited.text, audience, readers: edited.readers, step: line.step + 1, problem: undefined, isDeleted: undefined });
     this.stopEditing();
   }
 
@@ -292,10 +300,14 @@ export class SessionWriting implements ChangeKeeper {
     else changes.forEach(change => this.store.showAudiences(change));
   }
 
-  /** The readers that the GM sees now, for a line that they save again. One that isn't loaded keeps those of before. */
+  /** Once the GM has been told that others can see a line, whoever is shown for it now is meant. Until then those of before. */
+  private withReaders(line: WaitingLine): WaitingLine {
+    return line.problem === READERS_CHANGED ? this.asShown(line) : line;
+  }
+
+  /** For whom the screen shows the line now. One that isn't loaded stays as it was. */
   private asShown(line: WaitingLine): WaitingLine {
-    // One that everyone was to get and that has no answer yet is as the GM wants it, not as the page has it.
-    const shown = line.sentTo && line.problem !== READERS_CHANGED ? undefined : this.shownLine(line.lineId);
+    const shown = this.shownLine(line.lineId);
     return shown ? { ...line, audience: shown.audience, readers: shown.readers, sentTo: undefined, step: Math.max(line.step, shown.step + 1) } : line;
   }
 

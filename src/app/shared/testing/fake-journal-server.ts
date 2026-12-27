@@ -312,7 +312,11 @@ function some(userIds: number[]): JournalAudience {
 
 /** As the server sends it: with those who really read the page, and each line. */
 function withReaders(page: GmJournalPage): GmJournalPage {
-  return { ...page, readers: readersOf(page), lines: page.lines.map(line => ({ ...line, readers: JSON.stringify(partReaders(page.audience, line.audience)) })) };
+  const ofLine = (audience: JournalAudience) => {
+    const readers = partReaders(page.audience, audience);
+    return readers.kind === 'GM' ? 'GM' : JSON.stringify(readers);
+  };
+  return { ...page, readers: readersOf(page), lines: page.lines.map(line => ({ ...line, readers: ofLine(line.audience) })) };
 }
 
 function refuse(status: number, error?: string): Observable<never> {

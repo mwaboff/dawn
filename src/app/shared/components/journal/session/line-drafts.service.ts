@@ -30,7 +30,7 @@ export interface WaitingLine {
 }
 
 /** A line, or a new one that couldn't be saved, while the GM changes it. */
-export interface EditedLine {
+export interface EditedLine extends Pick<WaitingLine, 'audience' | 'readers'> {
   /** That of the waiting line, or else its id. */
   readonly key: string;
   readonly pageId: string;

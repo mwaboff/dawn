@@ -380,6 +380,73 @@ describe('A session in the Journal of a GM', () => {
         expect(server.editLine).toHaveBeenCalledTimes(1);
       });
 
+      it('saves nothing either if the sign has changed while the GM was typing', async () => {
+        await render(PHONE);
+        await tap('Silas lies.');
+        await type(secret, editor());
+        await hear(shareElsewhere);
+        await press('Save');
+        expect(texts()).toEqual(['Four notes', 'Silas lies.']);
+        expect(says('Couldn’t save a line: who can see it has changed.')).toBe(true);
+      });
+
+      it('keeps what was meant for one player from the others', async () => {
+        server.setLine('b', { audience: { kind: 'SOME', userIds: [11] } });
+        await render(PHONE);
+        await tap('Silas lies.');
+        await type(secret, editor());
+        await hear(shareElsewhere);
+        await press('Save');
+        expect(texts()).toEqual(['Four notes', 'Silas lies.']);
+        expect(says('who can see it has changed')).toBe(true);
+      });
+
+      it('keeps it from them also when the server was away meanwhile', async () => {
+        server.setLine('b', { audience: { kind: 'SOME', userIds: [11] } });
+        await render(PHONE);
+        await tap('Silas lies.');
+        await type(secret, editor());
+        server.next.push(0);
+        await press('Save');
+        expect(says('Couldn’t save a line. It is kept on this device.')).toBe(true);
+        shareElsewhere();
+        server.next.push(0);
+        await hear();
+        await press('Try again to save what you wrote');
+        expect(texts()).toEqual(['Four notes', 'Silas lies.']);
+        expect(says('who can see it has changed')).toBe(true);
+      });
+
+      it('saves nothing with a tap that comes right after the true sign', async () => {
+        await render(PHONE);
+        await tap('Silas lies.');
+        shareElsewhere();
+        await type(secret, editor());
+        await press('Save');
+        await settle(5000);
+        await hear();
+        await press('Try again to save what you wrote');
+        expect(texts()).toEqual(['Four notes', 'Silas lies.']);
+
+        await settle(1000);
+        await press('Try again to save what you wrote');
+        expect(texts()).toEqual(['Four notes', secret]);
+      });
+
+      it('knows a line for the GM only by its key, and does not write into it once everyone has it', async () => {
+        await render(PHONE);
+        server.next.push('lost');
+        await type('Nim is here');
+        await press('GM only');
+        server.setLine(server.lines().at(-1)!.id, { audience: { kind: 'ALL' } });
+        await press('Not saved');
+        await type('Nim is the traitor', editor());
+        await press('GM only');
+        await hear();
+        expect(texts()).toEqual(['Four notes', 'Silas lies.', 'Nim is here']);
+        expect(says('who can see it has changed')).toBe(true);
+      });
+
       it('sends nothing for an Enter that is held down', async () => {
         await render(LAPTOP);
         await tap('Silas lies.');

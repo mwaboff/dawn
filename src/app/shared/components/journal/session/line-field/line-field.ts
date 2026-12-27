@@ -11,7 +11,6 @@ import { SharingMessageLine } from '../../sharing-message/sharing-message';
 import { JournalSession } from '../journal-session';
 import { LineBox } from '../line-box/line-box';
 import { isPerhapsShared } from '../line-drafts.service';
-import { READERS_CHANGED } from '../line-errors';
 
 /**
  * Where the GM writes the next line of the running session. "Write live for everyone" is there only while the field is
@@ -59,9 +58,9 @@ export class LineField {
   });
   /** Who gets the text is not what the GM thought, and they have to know that before it goes out. */
   private readonly isUnread = readFirst(() => {
-    const [writing, isEnded] = [this.writing(), ['hidden', 'ended'].includes(this.writing().liveState())];
-    if (writing.isLive() && isEnded) return this.liveText();
-    return writing.stuck().some(({ problem }) => problem === READERS_CHANGED) ? this.problem() : null;
+    const writing = this.writing();
+    if (!writing.isLive()) return writing.stuckReaders();
+    return ['hidden', 'ended'].includes(writing.liveState()) ? this.liveText() : null;
   });
   /** What the buttons do has changed right before a tap that was meant for the others. */
   private readonly hasJustChanged = this.taps.watch(() => [this.writing().isLive(), this.isEmpty()].join());

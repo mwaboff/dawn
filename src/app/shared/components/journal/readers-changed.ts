@@ -1,6 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 
-/** The `readers` of a page that only GMs read, whatever stands on it. Known without asking, for a new page. */
+/** The `readers` of a page, or of a line, that only GMs read. Known without asking, for a new one. */
 export const READERS_OF_HIDDEN_PAGE = 'GM';
 
 /** Long enough to notice, in ms, that others can see the page than the GM thought. So long nothing on the screen gives it to anybody. */
