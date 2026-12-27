@@ -461,7 +461,7 @@ describe('A session in the Journal of a GM', () => {
         expect(host.querySelector('app-save-problem')).toBeNull();
       });
 
-      it('leads to a line of an earlier session, and opens the lines that are folded there', async () => {
+      it('leads to a line of an earlier session, opens the lines that are folded there, and saves it at once', async () => {
         server.pages.set('s5', gmJournalPage('s5', {
           kind: 'SESSION', title: 'Session 5', session: { number: 5, date: '2026-12-01', running: false }, audience: { kind: 'ALL' },
           parts: [{ id: 'recap', text: 'It rained.', audience: { kind: 'ALL' } }], lines: [line('old', 'An old line', { audience: { kind: 'GM' } })],
@@ -478,6 +478,12 @@ describe('A session in the Journal of a GM', () => {
         expect(host.querySelector('h1')!.textContent).toContain('Session 5');
         expect(editor().value).toBe('An old secret');
         expect(host.querySelector<HTMLDetailsElement>('app-journal-gm-lines details')!.open).toBe(true);
+        expect(host.querySelector('app-journal-line-editor app-journal-audience-label')!.textContent).toContain('Everyone');
+
+        await settle(1000);
+        await press('Save');
+        expect(server.pages.get('s5')!.lines[0]).toMatchObject({ text: 'An old secret', audience: { kind: 'ALL' } });
+        expect(says('Not saved')).toBe(false);
       });
 
       it('saves nothing either if the sign has changed while the GM was typing', async () => {
@@ -845,6 +851,27 @@ describe('A session in the Journal of a GM', () => {
       await hear();
       expect(texts()).toEqual(['The abbot is']);
       expect(rows()).toEqual(['The abbot is the murderer']);
+      expect(says('Couldn’t save a line: it is no longer live.')).toBe(true);
+    });
+
+    it('sends with "Try again" what had no answer, and leaves what is no longer live to the GM', async () => {
+      await render(PHONE);
+      await goLive('The abbot');
+      server.setLine(server.lines().at(-1)!.id, { live: false });
+      await type('The abbot is');
+      await settle(400);
+      await type('The abbot is the murderer');
+      leavePage('pagehide');
+      await comeBack();
+      await hear();
+      server.next.push(0);
+      await type('Rain');
+      await press('Everyone');
+      await press('Try again to save what you wrote');
+      await hear();
+
+      expect(texts()).toEqual(['The abbot is', 'Rain']);
+      expect(rows()).toContain('The abbot is the murderer');
       expect(says('Couldn’t save a line: it is no longer live.')).toBe(true);
     });
 

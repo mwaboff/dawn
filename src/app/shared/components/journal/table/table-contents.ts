@@ -32,6 +32,8 @@ export class TableContents {
   });
   private readonly read = readAlong(computed(() => this.loaded()?.lines ?? []), this.live.typedLine);
   readonly lines = computed(() => this.read().slice(-LAST_LINES));
+  /** Those in the texts of the lines, for their size. */
+  readonly pictures = computed(() => this.loaded()?.pictures ?? []);
   readonly fear = computed(() => this.loaded()?.fear);
   /** Something is on the table, and it is not here yet. */
   readonly isLoading = computed(() => this.table.shown() !== null && this.page() === null && !this.hasFailed());

@@ -6,7 +6,7 @@ import { NEVER, Observable, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AuthService } from '../../../../core/services/auth.service';
-import { GmJournalPage, JournalIndex, JournalPage, JournalPageSummary, JournalStatus, JournalTable, JournalTableNote } from '../../../models/journal-api.model';
+import { GmJournalPage, JournalIndex, JournalPage, JournalPageKind, JournalPageSummary, JournalStatus, JournalTable, JournalTableNote } from '../../../models/journal-api.model';
 import { JournalService } from '../../../services/journal.service';
 import { journalEntry, journalIndex, journalPage } from '../../../testing/journal-samples';
 import { installResizeObserverStub } from '../../../testing/resize-observer.stub';
@@ -221,6 +221,36 @@ describe('JournalView', () => {
       await press('Title of silas');
       expect(one('app-journal-table-view')!.textContent).toContain('Text of silas');
       expect(one('app-journal-table-view')!.textContent).not.toContain('The bell rang');
+    });
+
+    describe('with the last lines', () => {
+      const lines = ['It rained', 'The bell rang', 'The gate stood open'].map((text, i) => ({ id: `l${i}`, text, live: false })) as JournalTable['lines'];
+      const shown = () => words('app-journal-last-lines app-journal-line-text');
+
+      it.each([
+        ['PERSON', ['It rained', 'The bell rang', 'The gate stood open']],
+        ['MAP', ['The gate stood open']],
+        ['PICTURE', ['The gate stood open']],
+      ] as [JournalPageKind, string[]][])('has all of them below a page, and only the newest below a map or a picture: %s', async (kind, expected) => {
+        await render(PHONE, atTable);
+        await says({ ...onTable('silas'), kind }, { ...contents, page: journalPage('silas', { kind, picture: upright }), lines });
+
+        expect(shown()).toEqual(expected);
+      });
+
+      it('has all of them in the column, also beside a map', async () => {
+        await render(LAPTOP, atTable);
+        await says({ ...onTable('silas'), kind: 'MAP' }, { ...contents, page: journalPage('silas', { kind: 'MAP', picture: upright }), lines });
+
+        expect(shown()).toEqual(['It rained', 'The bell rang', 'The gate stood open']);
+      });
+
+      it.each([['on the table', PHONE], ['in the column', LAPTOP]])('gives a picture in a line its own shape %s', async (_, width) => {
+        await render(width, atTable);
+        await says(onTable('silas'), { ...shows('silas'), lines: [{ ...lines[0], text: '![A face](picture:face)' }], pictures: [upright] });
+
+        expect(one('app-journal-last-lines app-journal-picture')!.style.getPropertyValue('--shape')).toBe('0.8');
+      });
     });
 
     it('has no column while there is nothing for it', async () => {
