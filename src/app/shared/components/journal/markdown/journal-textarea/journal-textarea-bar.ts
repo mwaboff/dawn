@@ -80,7 +80,13 @@ export class JournalTextareaBar {
 
   // Not called from the template directly: a listener that yields `false` cancels the key.
   protected onFindKey(event: KeyboardEvent): void {
-    this.editing.onListKey(event);
+    // Ctrl+K again closes the list, as in the box, and goes no further.
+    if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === 'k') {
+      event.preventDefault();
+      this.editing.toggleSearch();
+    } else {
+      this.editing.onListKey(event);
+    }
   }
 
   /** A press must leave the focus and the selection where they are, and the keyboard open. */

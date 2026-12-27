@@ -130,6 +130,10 @@ export class JournalView {
       });
     });
     effect(() => {
+      // What was said about a page that went gives way to what is being looked for.
+      if (this.search.words()) untracked(() => this.place.notice.set(null));
+    });
+    effect(() => {
       const open = this.open();
       untracked(() => this.store.open(open.kind === 'page' ? open.pageId : null));
     });
@@ -148,8 +152,7 @@ export class JournalView {
     effect(() => this.covers.emit(this.isWide() || this.isListOpen() ? 'none' : 'top'));
     afterRenderEffect(() => {
       const at = this.place.at();
-      const isThere = this.store.index() !== null && (this.open().kind !== 'page' || this.page()?.parts !== undefined)
-        && (at.kind !== 'search' || this.search.hits() !== null);
+      const isThere = this.store.index() !== null && (this.open().kind !== 'page' || this.page()?.parts !== undefined);
       untracked(() => this.arrive(at, isThere));
     });
   }

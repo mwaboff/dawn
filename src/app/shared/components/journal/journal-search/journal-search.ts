@@ -1,6 +1,6 @@
 import { DOCUMENT } from '@angular/common';
 import {
-  ChangeDetectionStrategy, Component, ElementRef, computed, inject, input, linkedSignal, output, viewChild,
+  ChangeDetectionStrategy, Component, ElementRef, afterRenderEffect, computed, inject, input, linkedSignal, output, viewChild,
 } from '@angular/core';
 
 import { SaveProblem } from '../../save-problem/save-problem';
@@ -9,7 +9,7 @@ import { AnyJournalIndex, AnyJournalSearchHit } from '../journal-contents';
 import { LoadablePictures } from '../journal-pictures';
 import { JournalSpot } from '../journal-place';
 import { JournalSearchState } from './journal-search-state';
-import { markWords, startNearMatch } from './mark-words';
+import { markMatches, startNearMatch } from './mark-matches';
 
 /** Longer words are cut where they are quoted back. */
 const MAX_QUOTED = 42;
@@ -41,6 +41,9 @@ export class JournalSearch {
   readonly newPage = output<string>();
 
   private readonly field = viewChild<ElementRef<HTMLInputElement>>('field');
+  /** The hits and what is said about them, above "New page". */
+  private readonly above = viewChild<ElementRef<HTMLElement>>('above');
+  private heldFor: string | undefined;
 
   readonly pictures = new LoadablePictures(this.campaignId);
   private readonly hasPages = computed(() => this.index().pages.length > 0);
@@ -57,15 +60,34 @@ export class JournalSearch {
 
   readonly rows = computed(() => (this.search.hits() ?? []).map(hit => ({
     hit,
-    title: markWords(hit.title, this.search.query()),
-    snippet: hit.snippet ? startNearMatch(markWords(hit.snippet, this.search.query())) : null,
+    title: markMatches(hit.title, this.search.query()),
+    snippet: hit.snippet ? startNearMatch(markMatches(hit.snippet, this.search.query())) : null,
   })));
+  /** The page chosen with the arrows, for as long as the hits are for the same words. */
+  private readonly chosen = linkedSignal<string | undefined, string | null>({
+    source: () => this.search.answered(),
+    computation: () => null,
+  });
   /** The hit that Enter opens. */
-  readonly active = linkedSignal({ source: () => this.search.hits(), computation: () => 0 });
+  readonly active = computed(() => Math.max(0, this.rows().findIndex(row => row.hit.pageId === this.chosen())));
   readonly quoted = computed(() => {
     const query = this.search.query();
     return query.length > MAX_QUOTED ? `“${query.slice(0, MAX_QUOTED - 2).trim()}…”` : `“${query}”`;
   });
+
+  constructor() {
+    // While the words are the same, "New page" never moves up: a finger that was on a hit must not land on it.
+    afterRenderEffect(() => {
+      const above = this.above()?.nativeElement;
+      const words = this.search.answered();
+      this.rows();
+      this.search.isFailed();
+      if (!above) return;
+      if (words !== this.heldFor) above.style.minHeight = '';
+      this.heldFor = words;
+      above.style.minHeight = `${above.offsetHeight}px`;
+    });
+  }
 
   focus(): void {
     this.field()?.nativeElement.focus();
@@ -115,8 +137,8 @@ export class JournalSearch {
     const last = this.rows().length - 1;
     if (last < 0) return;
     event.preventDefault();
-    this.active.update(at => Math.min(last, Math.max(0, at + step)));
-    const id = `journal-hit-${this.rows()[this.active()].hit.pageId}`;
-    this.document.getElementById(id)?.scrollIntoView?.({ block: 'nearest' });
+    const { pageId } = this.rows()[Math.min(last, Math.max(0, this.active() + step))].hit;
+    this.chosen.set(pageId);
+    this.document.getElementById(`journal-hit-${pageId}`)?.scrollIntoView?.({ block: 'nearest' });
   }
 }

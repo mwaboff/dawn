@@ -1,5 +1,7 @@
 :host { display: block; }
 ul { list-style: none; }
+/* It is given a height to keep, so the margins inside it count. */
+.above { display: flow-root; }
 
 .bar { display: flex; flex: none; align-items: center; gap: 2px; padding: 0 0 6px 6px; }
 
@@ -44,7 +46,8 @@ input:focus { outline: none; border-color: var(--color-accent); box-shadow: 0 0 
   color: var(--color-accent);
 }
 
-.hit__words { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+/* A press lands on the hit, which stays, not on a piece of its text, which the next answer may replace. */
+.hit__words { flex: 1; min-width: 0; overflow-wrap: anywhere; pointer-events: none; }
 .hit__title { display: block; font-family: var(--font-display); font-size: 1rem; font-weight: 600; line-height: 1.25; }
 .hit__snippet { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; margin-top: 2px; font-size: .9375rem; line-height: 1.35; color: var(--color-parchment-a70); }
 mark { background: none; color: var(--color-accent-bright); font-weight: 700; }

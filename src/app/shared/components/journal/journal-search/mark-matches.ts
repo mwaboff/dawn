@@ -8,7 +8,7 @@ const MAX_LEAD = 24;
 const KEPT_LEAD = 16;
 
 /** Splits a text where the words stand, found as `core` finds them: also inside a word, case and accents aside. */
-export function markWords(text: string, query: string): MarkedText[] {
+export function markMatches(text: string, query: string): MarkedText[] {
   const composed = text.normalize('NFC');
   const haystack = comparable(composed);
   const isMatch = new Array<boolean>(composed.length).fill(false);

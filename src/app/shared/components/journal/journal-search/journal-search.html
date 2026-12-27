@@ -32,59 +32,62 @@
 }
 
 <div class="below">
-  @if (isSearching()) {
-    <ul id="journal-hits" role="listbox" aria-label="Pages found">
-      @for (row of found; track row.hit.pageId) {
-        <li role="presentation">
-          <button
-            type="button"
-            role="option"
-            class="hit"
-            tabindex="-1"
-            [id]="'journal-hit-' + row.hit.pageId"
-            [attr.aria-selected]="$index === active()"
-            [attr.aria-current]="row.hit.pageId === openPageId() ? 'page' : null"
-            (click)="open(row.hit)"
-          >
-            @if (pictures.of(row.hit); as picture) {
-              <img class="hit__picture" [src]="pictures.url(picture, 'small')" alt="" (error)="pictures.drop(picture)" />
-            } @else {
-              <span class="hit__picture" aria-hidden="true">{{ row.hit.title.charAt(0) }}</span>
-            }
-            <span class="hit__words">
-              <span class="hit__title">@for (part of row.title; track $index) {@if (part.isMatch) {<mark>{{ part.text }}</mark>} @else {<span>{{ part.text }}</span>}}</span>
-              @if (row.snippet) {
-                <span class="hit__snippet">@for (part of row.snippet; track $index) {@if (part.isMatch) {<mark>{{ part.text }}</mark>} @else {<span>{{ part.text }}</span>}}</span>
-              }
-            </span>
-            @if (row.hit.audience; as audience) {
-              <app-journal-audience-mark [audience]="audience" [players]="players()" />
-            }
-          </button>
-        </li>
-      }
-    </ul>
-  }
-
-  <!-- Always there, so that what appears in it is read out. -->
-  <div role="status">
+  <div #above class="above">
     @if (isSearching()) {
-      @if (search.hits(); as hits) {
-        @if (hits.length > 0) {
-          <p class="sr-only">{{ hits.length }} found</p>
-        } @else if (search.isAnswered()) {
-          <p class="note">Nothing with {{ quoted() }}.</p>
+      <ul id="journal-hits" role="listbox" aria-label="Pages found">
+        @for (row of found; track row.hit.pageId) {
+          <li role="presentation">
+            <button
+              type="button"
+              role="option"
+              class="hit"
+              tabindex="-1"
+              [id]="'journal-hit-' + row.hit.pageId"
+              [attr.aria-selected]="$index === active()"
+              [attr.aria-current]="row.hit.pageId === openPageId() ? 'page' : null"
+              (click)="open(row.hit)"
+            >
+              @if (pictures.of(row.hit); as picture) {
+                <img class="hit__picture" [src]="pictures.url(picture, 'small')" alt="" (error)="pictures.drop(picture)" />
+              } @else {
+                <span class="hit__picture" aria-hidden="true">{{ row.hit.title.charAt(0) }}</span>
+              }
+              <span class="hit__words">
+                <span class="hit__title">@for (part of row.title; track $index) {@if (part.isMatch) {<mark>{{ part.text }}</mark>} @else {<span>{{ part.text }}</span>}}</span>
+                @if (row.snippet) {
+                  <span class="hit__snippet">@for (part of row.snippet; track $index) {@if (part.isMatch) {<mark>{{ part.text }}</mark>} @else {<span>{{ part.text }}</span>}}</span>
+                }
+              </span>
+              @if (row.hit.audience; as audience) {
+                <app-journal-audience-mark [audience]="audience" [players]="players()" />
+              }
+            </button>
+          </li>
         }
-      } @else if (!search.isFailed()) {
-        <p class="note journal-loading">Loading</p>
+      </ul>
+    }
+
+    <!-- Always there, so that what appears in it is read out. -->
+    <div role="status">
+      @if (isSearching()) {
+        @if (search.hits(); as hits) {
+          @if (hits.length > 0) {
+            <p class="sr-only">{{ hits.length }} found</p>
+          } @else if (search.isAnswered()) {
+            <p class="note">Nothing with {{ quoted() }}.</p>
+          }
+        } @else if (!search.isFailed()) {
+          <p class="note journal-loading">Loading</p>
+        }
       }
+    </div>
+
+    @if (isSearching() && search.isFailed()) {
+      <app-save-problem message="Couldn’t search." retryLabel="Try again to search" (retry)="search.retry()" />
     }
   </div>
 
   @if (isSearching()) {
-    @if (search.isFailed()) {
-      <app-save-problem message="Couldn’t search." retryLabel="Try again to search" (retry)="search.retry()" />
-    }
     @if (canCreate()) {
       <button type="button" class="new" (click)="newPage.emit(search.query())">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>

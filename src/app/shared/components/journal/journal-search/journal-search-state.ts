@@ -12,14 +12,18 @@ const MIN_LETTERS = 2;
 /** So that a word typed in one go is asked for once. */
 export const TYPING_PAUSE_MS = 150;
 
-/** One request: the words, and the state of the Journal they are asked for. */
+/** One request. */
 interface Asked {
   readonly query: string;
-  readonly revision: string;
+  /** Counts the taps on "Try again". */
   readonly attempt: number;
+  /** Counts the times the same is asked again on its own. */
+  readonly round: number;
 }
 
 interface Answer extends Asked {
+  /** The state of the Journal when it was asked. */
+  readonly revision: string | undefined;
   /** Null if it could not be loaded. */
   readonly hits: readonly AnyJournalSearchHit[] | null;
 }
@@ -42,36 +46,53 @@ export class JournalSearchState {
   readonly isSearching = computed(() => this.query().length >= MIN_LETTERS);
 
   private readonly attempt = signal(0);
-  private readonly asked = computed<Asked | null>(() => {
-    const revision = this.store.index()?.revision;
-    return this.isSearching() && revision !== undefined ? { query: this.query(), revision, attempt: this.attempt() } : null;
-  }, { equal: (a, b) => a?.query === b?.query && a?.revision === b?.revision && a?.attempt === b?.attempt });
+  private readonly round = signal(0);
+  private readonly asked = computed<Asked | null>(() => (this.isSearching() && this.store.index()
+    ? { query: this.query(), attempt: this.attempt(), round: this.round() }
+    : null
+  ), { equal: (a, b) => a?.query === b?.query && a?.attempt === b?.attempt && a?.round === b?.round });
 
   /** Only the latest request is listened to, so a late answer to an earlier one changes nothing. */
   private readonly answer = toSignal(toObservable(this.asked).pipe(
-    switchMap(asked => (asked === null ? of(null) : timer(TYPING_PAUSE_MS).pipe(
-      switchMap(() => this.store.search(asked.query).pipe(timeout(ANSWER_TIMEOUT_MS))),
-      map((hits): Answer => ({ ...asked, hits })),
-      catchError(() => of<Answer>({ ...asked, hits: null })),
-    ))),
+    switchMap(asked => (asked === null ? of(null) : timer(TYPING_PAUSE_MS).pipe(switchMap(() => {
+      const revision = this.store.index()?.revision;
+      return this.store.search(asked.query).pipe(
+        timeout(ANSWER_TIMEOUT_MS),
+        map((hits): Answer => ({ ...asked, revision, hits })),
+        catchError(() => of<Answer>({ ...asked, revision, hits: null })),
+      );
+    })))),
   ), { initialValue: null });
 
-  /** An answer from before the Journal changed doesn't hold: something in it may have been taken back. */
-  private readonly latest = computed(() => {
-    const answer = this.answer();
-    return this.isSearching() && answer?.revision === this.store.index()?.revision ? answer : null;
-  });
+  /** The last answer, which may be to words typed a moment ago or from before the Journal changed. */
+  private readonly latest = computed(() => (this.isSearching() ? this.answer() : null));
+  /** The words that `hits` are for. */
+  readonly answered = computed(() => this.latest()?.query);
   /** `hits` are those of the words in the field. */
-  readonly isAnswered = computed(() => this.latest()?.query === this.query() && this.latest()?.attempt === this.attempt());
-  /** Null while there is nothing to show. The hits for what was typed before stay until the next ones are here. */
-  readonly hits = computed(() => this.latest()?.hits ?? null);
+  readonly isAnswered = computed(() => this.answered() === this.query() && this.latest()?.attempt === this.attempt());
+  /** No request is on its way. */
+  private readonly isSettled = computed(() => this.isAnswered() && this.latest()?.round === this.round());
+  /**
+   * Null while there is nothing to show. They stay until the next answer is here, so that nothing moves under a
+   * finger, except those whose page is no longer in the lists.
+   */
+  readonly hits = computed(() => {
+    const hits = this.latest()?.hits;
+    if (!hits) return null;
+    const listed = new Set(this.store.index()?.pages.map(page => page.id));
+    return hits.filter(hit => listed.has(hit.pageId));
+  });
   readonly isFailed = computed(() => this.isAnswered() && this.hits() === null);
 
   constructor() {
-    // A search that failed is sent again once the server answers again.
+    // The Journal changed since this was asked. One request at a time, or a slow one would never be answered.
+    effect(() => {
+      if (this.isSettled() && this.latest()?.revision !== this.store.index()?.revision) untracked(() => this.askAgain());
+    });
+    // A search that failed is sent again once the server answers again. It still says so meanwhile.
     effect(() => {
       if (this.live.status()) untracked(() => {
-        if (this.isFailed()) this.retry();
+        if (this.isSettled() && this.isFailed()) this.askAgain();
       });
     });
   }
@@ -83,5 +104,9 @@ export class JournalSearchState {
   close(): void {
     this.words.set('');
     this.isOpen.set(false);
+  }
+
+  private askAgain(): void {
+    this.round.update(round => round + 1);
   }
 }
