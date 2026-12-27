@@ -302,13 +302,13 @@ export function linkAround(
   start: number,
   end: number,
 ): { from: number; to: number; words: string; pageId: string } | null {
-  for (const match of value.matchAll(/(?<!!)\[((?:\\.|[^\]\\\n])*)\]\(page:([^)\s]*)[^)\n]*\)/g)) {
-    const to = match.index + match[0].length;
-    if (start > match.index && end < to) {
-      return { from: match.index, to, words: match[1], pageId: match[2] };
-    }
-  }
-  return null;
+  return pageLinksIn(value).find(link => start > link.from && end < link.to) ?? null;
+}
+
+/** Every link to a page, with its words as they are written, so with `\[` for a bracket. */
+export function pageLinksIn(value: string): { from: number; to: number; words: string; pageId: string }[] {
+  return Array.from(value.matchAll(/(?<!!)\[((?:\\.|[^\]\\\n])*)\]\(page:([^)\s]*)[^)\n]*\)/g), match => (
+    { from: match.index, to: match.index + match[0].length, words: match[1], pageId: match[2] }));
 }
 
 /** A `[[` that is still open before the caret, and what was typed after it. */

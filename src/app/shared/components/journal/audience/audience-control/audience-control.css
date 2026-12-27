@@ -1,0 +1,27 @@
+:host { display: inline-flex; min-width: 0; }
+
+.who {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  max-width: 100%;
+  min-height: 44px;
+  padding: 0 8px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.who:hover, .who[aria-expanded='true'] { border-color: var(--color-accent-a30); background: color-mix(in srgb, var(--color-accent) 8%, transparent); }
+
+.who--box { padding-inline: 12px; border-color: var(--color-accent-a30); }
+.who--box::after {
+  content: '';
+  flex: none;
+  width: 7px;
+  height: 7px;
+  margin-left: 9px;
+  border: solid var(--color-parchment-a70);
+  border-width: 0 1.5px 1.5px 0;
+  transform: translateY(-2px) rotate(45deg);
+}

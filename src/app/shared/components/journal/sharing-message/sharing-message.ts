@@ -1,0 +1,83 @@
+import { ChangeDetectionStrategy, Component, ElementRef, booleanAttribute, computed, effect, inject, input, signal, untracked } from '@angular/core';
+
+import { DeliberateTaps } from '../audience/deliberate-taps';
+import { JournalSharing } from '../journal-sharing';
+
+const SHOWN_MS = 6000;
+/** For a message that is longer than one can read in that time. */
+const MS_PER_LETTER = 60;
+
+/** Says who can see something now, with "Undo". It goes by itself, but not from under the finger or the focus. */
+@Component({
+  selector: 'app-journal-sharing-message',
+  template: `
+    @if (shown(); as message) {
+      <div class="message journal-settles">
+        <p>{{ text() }}</p>
+        @if (message.stays === 'notKnown') {
+          <button type="button" class="journal-link" (click)="sharing().check()">Try again</button>
+        } @else if (message.undo) {
+          <button type="button" class="journal-link" (click)="undo($event)">Undo</button>
+        }
+      </div>
+    }
+  `,
+  styleUrls: ['./sharing-message.css', '../journal-shared.css'],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  // Always there, so that what appears in it is read out.
+  host: {
+    role: 'status',
+    '[class.in-front]': 'isInFront()',
+    '(mouseenter)': 'isHeld.set(true)', '(mouseleave)': 'isHeld.set(false)', '(focusin)': 'isHeld.set(true)', '(focusout)': 'isHeld.set(false)',
+  },
+})
+export class SharingMessageLine {
+  private readonly taps = inject(DeliberateTaps);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+
+  readonly sharing = input.required<JournalSharing>();
+  /** Inside a small window, it lies over the screen. */
+  readonly isInFront = input(false, { transform: booleanAttribute });
+  /** Then the signs in the editor say what is not known, and the line would lie over its buttons. */
+  readonly isWriting = input(false);
+
+  readonly isHeld = signal(false);
+  /** An open window shows it, not the view behind that. */
+  readonly shown = computed(() => {
+    const message = this.sharing().message();
+    if (!this.isInFront() && this.sharing().hasWindow()) return null;
+    return this.isWriting() && message?.stays === 'notKnown' ? null : message;
+  });
+  /** The window has a place of its own for the warnings. */
+  readonly text = computed(() => {
+    const message = this.shown();
+    return message && [message.text, ...(this.isInFront() ? [] : message.warnings ?? [])].join(' ');
+  });
+
+  constructor() {
+    effect(() => {
+      if (this.shown() && this.isInFront()) this.keepBesideWindow();
+    });
+    effect(onCleanup => {
+      const message = this.shown();
+      if (!message || message.stays || this.isHeld()) return;
+      // The warnings may lie below what the window shows of itself. They come up here once it is closed.
+      if (this.isInFront() && message.warnings?.length) return;
+      const timer = setTimeout(() => untracked(() => this.sharing().message.set(null)), Math.max(SHOWN_MS, this.text()!.length * MS_PER_LETTER));
+      onCleanup(() => clearTimeout(timer));
+    });
+  }
+
+  /** "Undo" must not come up over the players in the window, where the next tap goes. */
+  private keepBesideWindow(): void {
+    const around = this.host.closest('.popover')?.getBoundingClientRect();
+    if (!around) return;
+    const isRoomierBefore = around.left > innerWidth - around.right;
+    this.host.style.setProperty('--before', isRoomierBefore ? '12px' : `${around.right + 12}px`);
+    this.host.style.setProperty('--after', isRoomierBefore ? `${innerWidth - around.left + 12}px` : '12px');
+  }
+
+  undo(event: MouseEvent): void {
+    if (!this.taps.isHasty(event)) this.sharing().undo();
+  }
+}

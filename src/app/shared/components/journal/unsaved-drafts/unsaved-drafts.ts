@@ -3,9 +3,7 @@ import { ChangeDetectionStrategy, Component, input, output, signal } from '@angu
 
 import { ConfirmDialog } from '../../confirm-dialog/confirm-dialog';
 import { StoredDraft } from '../journal-drafts.service';
-
-/** Longer titles are cut: beside the list there is little room. */
-const MAX_TITLE = 42;
+import { quoted } from '../quoted';
 
 /** Says what was written on this device and not saved, and leads back to it. Several are folded into one line. */
 @Component({
@@ -65,8 +63,4 @@ export class UnsavedDrafts {
     const name = title && ` ${quoted(title)}`;
     return form.answers ? `Your campaign frame${name} isn’t finished.` : `Your new page${name} isn’t saved.`;
   }
-}
-
-function quoted(title: string): string {
-  return title.length > MAX_TITLE ? `“${title.slice(0, MAX_TITLE - 2).trim()}…”` : `“${title}”`;
 }

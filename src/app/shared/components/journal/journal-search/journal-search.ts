@@ -5,14 +5,13 @@ import {
 
 import { SaveProblem } from '../../save-problem/save-problem';
 import { AudienceMark } from '../audience/audience-mark';
-import { AnyJournalIndex, AnyJournalSearchHit } from '../journal-contents';
+import { Unsure } from '../audience/part-readers';
+import { AnyJournalIndex, AnyJournalSearchHit, playersOf } from '../journal-contents';
 import { LoadablePictures } from '../journal-pictures';
 import { JournalSpot } from '../journal-place';
+import { quoted } from '../quoted';
 import { JournalSearchState } from './journal-search-state';
 import { markMatches, startNearMatch } from './mark-matches';
-
-/** Longer words are cut where they are quoted back. */
-const MAX_QUOTED = 42;
 
 /**
  * The search field of a Journal view and, from two letters on, the hits in place of what is projected. What
@@ -38,6 +37,8 @@ export class JournalSearch {
   readonly openPageId = input<string | null>(null);
   /** Offers to make a page of what was searched for. */
   readonly canCreate = input(false);
+  /** The pages of which it isn't sure who sees them. */
+  readonly unsure = input<ReadonlyMap<string, Unsure>>(new Map());
   readonly go = output<JournalSpot>();
   /** The GM wants a page with the title they searched for. */
   readonly newPage = output<string>();
@@ -51,10 +52,7 @@ export class JournalSearch {
   private readonly hasPages = computed(() => this.index().pages.length > 0);
   readonly hasField = computed(() => this.hasPages() && (!this.isBehindButton() || this.search.isOpen() || this.search.words() !== ''));
   readonly isSearching = computed(() => this.hasPages() && this.search.isSearching());
-  readonly players = computed(() => {
-    const index = this.index();
-    return 'players' in index ? index.players : [];
-  });
+  readonly players = computed(() => playersOf(this.index()));
 
   readonly rows = computed(() => (this.search.hits() ?? []).map(hit => ({
     hit,
@@ -68,10 +66,7 @@ export class JournalSearch {
   });
   /** The hit that Enter opens. */
   readonly active = computed(() => Math.max(0, this.rows().findIndex(row => row.hit.pageId === this.chosen())));
-  readonly quoted = computed(() => {
-    const query = this.search.query();
-    return query.length > MAX_QUOTED ? `“${query.slice(0, MAX_QUOTED - 2).trim()}…”` : `“${query}”`;
-  });
+  readonly quoted = computed(() => quoted(this.search.query()));
 
   constructor() {
     // While the words are the same, "New page" never moves up: a finger that was on a hit must not land on it.

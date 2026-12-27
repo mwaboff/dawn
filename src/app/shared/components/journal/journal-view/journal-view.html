@@ -2,130 +2,141 @@
 @let opened = open();
 @let written = writing.page();
 
-@if ((!isWide() || isMap()) && !written && place.backLabel(); as back) {
-  <header class="journal-settles" [class.is-over-map]="isMap()">
-    <button type="button" class="back" (click)="place.back()">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 5.5L8 12l6.5 6.5" /></svg>
-      <span class="sr-only">Back to </span><span class="back__label">{{ back }}</span>
-    </button>
-    @if (isListOpen()) {
-      <h1>Journal</h1>
-    }
-    @if (canEdit() && !isWide()) {
-      <button type="button" class="journal-link edit" (click)="edit()">Edit</button>
-    }
-    @if (hasSearchButton()) {
-      @let isSearchOpen = search.isOpen() || search.words() !== '';
-      <button type="button" class="find-button" [attr.aria-label]="isSearchOpen ? 'Close the search' : 'Search'" (click)="toggleSearch()">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
-          <path [attr.d]="isSearchOpen ? 'M6 6l12 12M18 6L6 18' : 'M4.5 10.5a6 6 0 1 0 12 0a6 6 0 1 0-12 0M15 15l5 5'" />
-        </svg>
+@if (seeAs.player(); as player) {
+  <app-journal-see-as-bar [name]="player.name" (done)="seeAs.stop()" />
+  <!-- Another Journal with a store of its own, so nothing of the GM's is in it. -->
+  <app-journal-view class="as-player" [campaignId]="campaignId()" [source]="player.source" [notInJournal]="player.notInJournal" [(way)]="seeAs.way" />
+} @else {
+  @if ((!isWide() || isMap()) && !written && place.backLabel(); as back) {
+    <header class="journal-settles" [class.is-over-map]="isMap()">
+      <button type="button" class="back" (click)="place.back()">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 5.5L8 12l6.5 6.5" /></svg>
+        <span class="sr-only">Back to </span><span class="back__label">{{ back }}</span>
       </button>
-    }
-  </header>
-}
-
-<div class="journal" [class.has-map]="isMap() && !written">
-  @if (isWide()) {
-    <nav aria-label="Journal">
-      @if (outside(); as outside) {
-        <button type="button" class="journal-link" (click)="left.emit()"><span aria-hidden="true">‹&nbsp;</span>{{ outside }}</button>
+      @if (isListOpen()) {
+        <h1>Journal</h1>
       }
-      <app-journal-unsaved-drafts [drafts]="writing.unsaved()" (goOn)="writing.goOn($event)" (discard)="writing.discard($event)" />
-      <ng-container [ngTemplateOutlet]="lists" />
-    </nav>
+      @if (canEdit() && !isWide()) {
+        <button type="button" class="journal-link edit" (click)="edit()">Edit</button>
+      }
+      @if (hasSearchButton()) {
+        @let isSearchOpen = search.isOpen() || search.words() !== '';
+        <button type="button" class="find-button" [attr.aria-label]="isSearchOpen ? 'Close the search' : 'Search'" (click)="toggleSearch()">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+            <path [attr.d]="isSearchOpen ? 'M6 6l12 12M18 6L6 18' : 'M4.5 10.5a6 6 0 1 0 12 0a6 6 0 1 0-12 0M15 15l5 5'" />
+          </svg>
+        </button>
+      }
+    </header>
   }
 
-  @if (written && written.form().answers) {
-    @for (page of [written]; track page) {
-      <app-journal-frame-builder [campaignId]="campaignId()" [written]="page" [isWide]="isWide()" (saved)="writing.save()" (closed)="writing.close()" />
-    }
-  } @else if (written) {
-    @if (gmIndex(); as gmIndex) {
-      @for (page of [written]; track page) {
-        <app-journal-page-editor [campaignId]="campaignId()" [written]="page" [index]="gmIndex" [stored]="gmPage()?.id === page.pageId() ? gmPage() : null" [isWide]="isWide()"
-          (saved)="writing.save()" (closed)="writing.close()" />
-      }
-    }
-  } @else {
-    <div #main class="main" tabindex="-1" [class.is-list]="!isWide() && isListOpen()" [class.is-notes]="opened.kind === 'notes'" [class.is-map]="isMap()">
-      @if (notice(); as notice) {
-        <p class="journal-notice" role="status">{{ notice }}</p>
-      }
-      @if (!isWide()) {
-        <app-journal-unsaved-drafts [drafts]="writing.unsaved()" [pageId]="opened.kind === 'page' ? opened.pageId : null"
-          (goOn)="writing.goOn($event)" (discard)="writing.discard($event)" />
-      }
-
-      @if (opened.kind === 'notes') {
-        <ng-container [ngTemplateOutlet]="notes()?.content ?? null" />
-      } @else if (store.isClosed()) {
-        @if (!notes()) {
-          <p class="text">This Journal isn’t open to you any more.</p>
+  <div class="journal" [class.has-map]="isMap() && !written">
+    @if (isWide()) {
+      <nav aria-label="Journal">
+        @if (outside(); as outside) {
+          <button type="button" class="journal-link" (click)="left.emit()"><span aria-hidden="true">‹&nbsp;</span>{{ outside }}</button>
         }
-      } @else if (index) {
-        @switch (opened.kind) {
-          @case ('section') {
-            <app-journal-section-view class="text text--full" [campaignId]="campaignId()" [index]="index" [sectionId]="opened.section" (go)="place.go($event)" (openSheet)="openCharacter($event)">
-              @if (kindToAdd(); as kind) {
-                <button #add type="button" class="journal-link" (click)="writeNew({ kind, title: '', origin: add })"><span aria-hidden="true">+&nbsp;</span>New</button>
-              }
-            </app-journal-section-view>
-          }
-          @case ('character') {
-            @if (character(); as character) {
-              <app-journal-gm-page class="text" [campaignId]="campaignId()" [page]="{ id: '', kind: 'CHARACTER', title: character.name, character, parts: [] }"
-                [pages]="index.pages" [hasEditButton]="isWide() && canEdit()" (go)="place.go($event)" (edit)="edit()" />
-            }
-          }
-          @case ('page') {
-            @if (page(); as page) {
-              @let partId = opened.partId;
-              @let isFailed = store.failed() !== null;
-              @if (isGm()) {
-                <app-journal-gm-page class="text" [class.text--map]="isMap()" [campaignId]="campaignId()" [page]="page" [pages]="index.pages" [partId]="partId" [isFailed]="isFailed"
-                  [hasEditButton]="isWide() && canEdit()" (go)="place.go($event)" (edit)="edit()" />
-              } @else {
-                <app-journal-page-view class="text" [class.text--map]="isMap()" [canPoint]="!isAsPlayer()" [campaignId]="campaignId()" [page]="page" [pages]="index.pages" [partId]="partId" [isFailed]="isFailed" (go)="place.go($event)" />
-              }
-            }
-          }
-          @default {
-            @if (isGm() && isEmpty()) {
-              <div class="text">
-                <p>The Journal is empty. What you add is for you alone until you share it.</p>
-                @if (mayWrite()) {
-                  <button type="button" class="btn btn--primary first" (click)="writing.writeNew('FRAME')">Build the campaign frame</button>
-                  <app-journal-new-page class="first" hasWords (chosen)="writeNew($event)" />
-                }
-              </div>
-            } @else if (!isGm() && isWide()) {
-              <app-journal-start-view class="text" [campaignId]="campaignId()" [index]="index" [isBesideList]="true" (go)="place.go($event)" />
-            }
-          }
-        }
-      }
-
-      @if (!isWide() && isListOpen()) {
+        <app-journal-unsaved-drafts [drafts]="writing.unsaved()" (goOn)="writing.goOn($event)" (discard)="writing.discard($event)" />
         <ng-container [ngTemplateOutlet]="lists" />
-      }
+      </nav>
+    }
 
-      @if (!index && !store.failed() && !store.isClosed() && opened.kind !== 'notes') {
-        <p class="text journal-loading" role="status">Loading</p>
+    @if (written && written.form().answers) {
+      @for (page of [written]; track page) {
+        <app-journal-frame-builder [campaignId]="campaignId()" [written]="page" [isWide]="isWide()" (saved)="writing.save()" (closed)="writing.close()" />
       }
+    } @else if (written) {
+      @if (gmIndex(); as gmIndex) {
+        @for (page of [written]; track page) {
+          <app-journal-page-editor [campaignId]="campaignId()" [written]="page" [index]="gmIndex" [stored]="gmPage()?.id === page.pageId() ? gmPage() : null" [isWide]="isWide()"
+            [unsure]="page.pageId() ? sharing.unsure(page.pageId()!) : null"
+            (saved)="writing.save()" (closed)="writing.close()" />
+        }
+      }
+    } @else {
+      <div #main class="main" tabindex="-1" [class.is-list]="!isWide() && isListOpen()" [class.is-notes]="opened.kind === 'notes'" [class.is-map]="isMap()">
+        @if (notice(); as notice) {
+          <p class="journal-notice" role="status">{{ notice }}</p>
+        }
+        @if (!isWide()) {
+          <app-journal-unsaved-drafts [drafts]="writing.unsaved()" [pageId]="opened.kind === 'page' ? opened.pageId : null"
+            (goOn)="writing.goOn($event)" (discard)="writing.discard($event)" />
+        }
 
-      @if (store.failed(); as failed) {
-        <app-save-problem
-          [message]="failed === 'page' ? 'Couldn’t load this page.' : 'Couldn’t load the Journal.'"
-          [retryLabel]="failed === 'page' ? 'Try again to load this page' : 'Try again to load the Journal'"
-          (retry)="store.reload()"
-        />
-      } @else if (hasNoConnection()) {
-        <app-save-problem message="No connection. Trying again." />
-      }
-    </div>
+        @if (opened.kind === 'notes') {
+          <ng-container [ngTemplateOutlet]="notes()?.content ?? null" />
+        } @else if (store.isClosed()) {
+          @if (!notes()) {
+            <p class="text">This Journal isn’t open to you any more.</p>
+          }
+        } @else if (index) {
+          @switch (opened.kind) {
+            @case ('section') {
+              <app-journal-section-view class="text text--full" [campaignId]="campaignId()" [index]="index" [sectionId]="opened.section" [unsure]="sharing.unsurePages()" [canOpenSheets]="canOpenSheets()" (go)="place.go($event)" (openSheet)="openCharacter($event)">
+                @if (kindToAdd(); as kind) {
+                  <button #add type="button" class="journal-link" (click)="writeNew({ kind, title: '', origin: add })"><span aria-hidden="true">+&nbsp;</span>New</button>
+                }
+              </app-journal-section-view>
+            }
+            @case ('character') {
+              @if (character(); as character) {
+                <app-journal-gm-page class="text" [campaignId]="campaignId()" [page]="{ id: '', kind: 'CHARACTER', title: character.name, character, parts: [] }"
+                  [index]="gmIndex()!" [sharing]="sharing" [hasEditButton]="isWide() && canEdit()" (go)="place.go($event)" (edit)="edit()" />
+              }
+            }
+            @case ('page') {
+              @if (page(); as page) {
+                @let partId = opened.partId;
+                @let isFailed = store.failed() !== null;
+                @if (isGm()) {
+                  <app-journal-gm-page class="text" [class.text--map]="isMap()" [campaignId]="campaignId()" [page]="page" [loaded]="gmPage()?.id === page.id ? gmPage() : null" [index]="gmIndex()!"
+                    [sharing]="sharing" [canShare]="mayWrite()" [partId]="partId" [isFailed]="isFailed" [hasEditButton]="isWide() && canEdit()" (go)="place.go($event)" (edit)="edit()" />
+                } @else {
+                  <app-journal-page-view class="text" [class.text--map]="isMap()" [canPoint]="!isAsPlayer()" [campaignId]="campaignId()" [page]="page" [pages]="index.pages" [partId]="partId" [isFailed]="isFailed" [canOpenSheets]="canOpenSheets()" (go)="place.go($event)" />
+                }
+              }
+            }
+            @default {
+              @if (isGm() && isEmpty()) {
+                <div class="text">
+                  <p>The Journal is empty. What you add is for you alone until you share it.</p>
+                  @if (mayWrite()) {
+                    <button type="button" class="btn btn--primary first" (click)="writing.writeNew('FRAME')">Build the campaign frame</button>
+                    <app-journal-new-page class="first" hasWords (chosen)="writeNew($event)" />
+                  }
+                </div>
+              } @else if (!isGm() && isWide()) {
+                <app-journal-start-view class="text" [campaignId]="campaignId()" [index]="index" [isBesideList]="true" (go)="place.go($event)" />
+              }
+            }
+          }
+        }
+
+        @if (!isWide() && isListOpen()) {
+          <ng-container [ngTemplateOutlet]="lists" />
+        }
+
+        @if (!index && !store.failed() && !store.isClosed() && opened.kind !== 'notes') {
+          <p class="text journal-loading" role="status">Loading</p>
+        }
+
+        @if (store.failed(); as failed) {
+          <app-save-problem
+            [message]="failed === 'page' ? 'Couldn’t load this page.' : 'Couldn’t load the Journal.'"
+            [retryLabel]="failed === 'page' ? 'Try again to load this page' : 'Try again to load the Journal'"
+            (retry)="store.reload()"
+          />
+        } @else if (hasNoConnection()) {
+          <app-save-problem message="No connection. Trying again." />
+        }
+      </div>
+    }
+  </div>
+
+  @if (isGm()) {
+    <app-journal-sharing-message [sharing]="sharing" [isWriting]="!!written" />
   }
-</div>
+}
 
 @if (writing.newPicture(); as start) {
   <app-journal-picture-window [title]="start.kind === 'MAP' ? 'New map' : 'New picture'" nameLabel="Title" needsName [isAdding]="writing.adding() !== null" [name]="start.title" [campaignId]="campaignId()" [origin]="start.origin"
@@ -141,11 +152,15 @@
       [isBehindButton]="hasSearchButton()"
       [openPageId]="opened.kind === 'page' ? opened.pageId : null"
       [canCreate]="mayWrite()"
+      [unsure]="sharing.unsurePages()"
       (go)="place.go($event)"
       (newPage)="askForKind($event)"
     >
       @if (mayWrite() && !isEmpty()) {
         <app-journal-new-page tools (chosen)="writeNew($event)" />
+      }
+      @if (isGm() && gmIndex()?.players?.length && !search.words()) {
+        <app-journal-see-as-menu tools [players]="gmIndex()!.players" (chosen)="lookAs($event)" />
       }
       @if (!isWide() && !isGm() && !search.isOpen()) {
         <app-journal-start-view [campaignId]="campaignId()" [index]="index" (go)="place.go($event)" />
@@ -164,6 +179,8 @@
     [beside]="isWide() ? opened : null"
     [notes]="notes()"
     [hasTonight]="isWide() || isGm()"
+    [unsure]="sharing.unsurePages()"
+    [canOpenSheets]="canOpenSheets()"
     (go)="place.go($event)"
     (openSheet)="openCharacter($event)"
   />

@@ -14,6 +14,8 @@
   color: var(--color-parchment);
 }
 
+.as-player { flex: 1; height: auto; }
+
 .journal { flex: 1; display: grid; grid-template: minmax(0, 1fr) / 236px minmax(0, 1fr); gap: 0 12px; min-height: 0; }
 
 nav, .main { min-width: 0; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--color-accent-a30) transparent; }

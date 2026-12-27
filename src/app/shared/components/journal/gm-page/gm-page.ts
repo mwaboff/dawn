@@ -1,36 +1,69 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
-import { JournalNpc } from '../../../models/journal-api.model';
+import { GmJournalIndex, GmJournalPage, JournalAudience, JournalNpc } from '../../../models/journal-api.model';
 import { characterSheetPath } from '../../../utils/character-routes.utils';
+import { AudienceControl } from '../audience/audience-control/audience-control';
+import { AudienceLabel } from '../audience/audience-label/audience-label';
+import { audienceWords } from '../audience/audience-words';
+import { PartSign, partSign, signUnless } from '../audience/part-readers';
 import { JournalSpot } from '../journal-place';
+import { JournalSharing } from '../journal-sharing';
 import { PageView, ReadablePage } from '../page-view/page-view';
 
-/** A page with what only a GM has on it. */
+/** A page with what only a GM has on it: who sees it and each of its parts, and "Edit". */
 @Component({
   selector: 'app-journal-gm-page',
-  imports: [PageView, RouterLink],
+  imports: [AudienceControl, AudienceLabel, PageView, RouterLink],
   templateUrl: './gm-page.html',
   styles: `
     .actions { display: flex; gap: 8px; margin-top: 14px; }
+    .actions:empty { display: none; }
+    .actions app-journal-audience-label { min-height: 44px; }
     /* Below a map, or beside its title. */
     .actions--map { grid-column: 1 / -1; margin: 0; padding: 8px 16px; }
     @container journal (min-width: 640px) { .actions--map { grid-area: 1 / 2; padding: 4px 12px; } }
     .btn { --control-min-h: 44px; font-size: .9375rem; }
+    /* Its sign stands in line with the edge of the text, as a frame around it does. */
+    .part-control { flex: 0 1 auto; max-width: 62%; margin-right: -9px; }
+    .part-control--sign { margin-right: -13px; }
   `,
   styleUrl: '../journal-shared.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class GmPage {
   readonly campaignId = input.required<number>();
-  readonly page = input.required<ReadablePage & { readonly npc?: JournalNpc }>();
-  readonly pages = input.required<readonly { id: string }[]>();
+  /** The page, or what the lists know of it until it is loaded. A character without one has nobody to see it. */
+  readonly page = input.required<ReadablePage & { readonly npc?: JournalNpc; readonly audience?: JournalAudience }>();
+  /** The same with all that belongs to it, once it is loaded. */
+  readonly loaded = input<GmJournalPage | null>(null);
+  readonly index = input.required<GmJournalIndex>();
+  readonly sharing = input.required<JournalSharing>();
+  readonly canShare = input(false);
   readonly partId = input<string>();
   readonly isFailed = input(false);
   /** Where there is a header, "Edit" stands in it instead. */
   readonly hasEditButton = input(false);
   readonly go = output<JournalSpot>();
   readonly edit = output<void>();
+
+  /** The page, if who sees it can be changed here. */
+  readonly sharedPage = computed(() => (this.canShare() ? this.loaded() : null));
+  readonly pageSign = computed<PartSign | null>(() => {
+    const { id, audience } = this.page();
+    if (!audience) return null;
+    return signUnless(this.sharing().unsure(id), { readers: audience, words: audienceWords(audience, this.index().players), isOwn: true });
+  });
+  readonly readable = computed<ReadablePage>(() => {
+    const loaded = this.loaded();
+    if (!loaded) return this.page();
+    return {
+      ...loaded,
+      parts: loaded.parts.map(part => ({
+        ...part, sign: signUnless(this.sharing().unsure(loaded.id, part.id), partSign(loaded.audience, part.audience, this.index().players)),
+      })),
+    };
+  });
 
   readonly npcPath = computed(() => {
     const npc = this.page().npc;

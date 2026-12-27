@@ -6,12 +6,13 @@ import { DOUBLE_CLICK_MS } from '../../../utils/double-click.utils';
 import { PictureViewer } from './picture-viewer/picture-viewer';
 import { Size } from './zoom-area/zoom';
 
-/** What a text knows of a picture is only its ID. */
-type PictureRef = Pick<JournalPicture, 'id'> & Partial<Size>;
+/** Of a picture in a text the size may not be known. */
+export type PictureRef = Pick<JournalPicture, 'id'> & Partial<Size>;
 
 /**
  * A picture to read with: a tap shows it on the whole screen. It fills the box that its host gives it, which has
- * a size of its own, so that nothing moves when the picture arrives or doesn't. `--picture-fit: cover` lets it be cut.
+ * a size of its own, so that nothing moves when the picture arrives or doesn't. By itself it has the shape of the
+ * picture, or one that suits most, and is no larger than that. `--max-width` and `--max-height` make it smaller. `--picture-fit: cover` lets it be cut.
  */
 @Component({
   selector: 'app-journal-picture',
@@ -32,7 +33,14 @@ type PictureRef = Pick<JournalPicture, 'id'> & Partial<Size>;
     }
   `,
   styles: `
-    :host { display: block; overflow: hidden; border: 1px solid var(--color-accent-a30); border-radius: 4px; background: var(--color-bg-darker); }
+    :host {
+      display: block;
+      /* Not too small for a finger. */
+      width: min(100%, max(44px, min(var(--max-width, 100%), var(--width, 100%), var(--max-height, 100vh) * var(--shape, 1.5))));
+      max-height: var(--max-height, none);
+      aspect-ratio: var(--shape, 1.5);
+      overflow: hidden; border: 1px solid var(--color-accent-a30); border-radius: 4px; background: var(--color-bg-darker);
+    }
     .open { display: block; width: 100%; height: 100%; cursor: zoom-in; }
     .open:focus-visible { outline-offset: -4px; }
     /* What it shows is read out, and not drawn while it loads. */
@@ -42,6 +50,7 @@ type PictureRef = Pick<JournalPicture, 'id'> & Partial<Size>;
     .shield { position: fixed; inset: 0; z-index: 1200; }
     .again { min-width: 44px; min-height: 44px; color: var(--color-accent-bright); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
   `,
+  host: { '[style.--shape]': 'shape()', '[style.--width.px]': 'picture().width' },
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ShownPicture {
@@ -55,6 +64,11 @@ export class ShownPicture {
   /** For a small place, where the small file is as sharp. */
   readonly isSmall = input(false, { transform: booleanAttribute });
 
+  /** Only what is known from the start, because the frame must not change any more. */
+  readonly shape = computed(() => {
+    const { width, height } = this.picture();
+    return width && height ? width / height : null;
+  });
   readonly largeUrl = computed(() => this.journal.pictureUrl(this.campaignId(), this.picture().id));
   readonly url = computed(() => (this.isSmall() ? this.journal.pictureUrl(this.campaignId(), this.picture().id, 'small') : this.largeUrl()));
   /** Another picture has its own chance. */

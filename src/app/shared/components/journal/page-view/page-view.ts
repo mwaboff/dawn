@@ -4,6 +4,8 @@ import { RouterLink } from '@angular/router';
 
 import { JournalAudience, JournalPage, JournalPageRef, JournalPart } from '../../../models/journal-api.model';
 import { characterSheetPath } from '../../../utils/character-routes.utils';
+import { AudienceLabel } from '../audience/audience-label/audience-label';
+import { PartSign } from '../audience/part-readers';
 import { describeCharacter, describeSession } from '../journal-contents';
 import { JournalSpot } from '../journal-place';
 import { ReadablePin } from '../map/map-pin';
@@ -11,8 +13,8 @@ import { MapView } from '../map/map-view/map-view';
 import { JournalText } from '../markdown/journal-text/journal-text';
 import { ShownPicture } from '../picture/shown-picture';
 
-/** `audience` only for a GM, `forYou` only for a player. */
-export type ReadablePart = Omit<JournalPart, 'forYou'> & { readonly forYou?: boolean; readonly audience?: JournalAudience };
+/** `sign` only for a GM, `forYou` only for a player. */
+export type ReadablePart = Omit<JournalPart, 'forYou'> & { readonly forYou?: boolean; readonly sign?: PartSign };
 
 /**
  * What a reader's page, a GM's page and an entry of the lists have in common. An entry has no `parts`: it
@@ -25,7 +27,7 @@ export type ReadablePage = JournalPageRef
 /** One page to read. Content inside the tag stands at its end, above "Mentioned in"; `page-actions` under the title. */
 @Component({
   selector: 'app-journal-page-view',
-  imports: [JournalText, MapView, NgTemplateOutlet, RouterLink, ShownPicture],
+  imports: [AudienceLabel, JournalText, MapView, NgTemplateOutlet, RouterLink, ShownPicture],
   templateUrl: './page-view.html',
   styleUrls: ['./page-view.css', '../journal-shared.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -39,7 +41,8 @@ export class PageView {
   /** The part that the reader was led to. It lights up once. */
   readonly partId = input<string>();
   readonly isFailed = input(false);
-  /** Stands at the right of each part's heading, and is given the part. */
+  readonly canOpenSheets = input(true);
+  /** Stands at the right of each part's heading, in place of its sign, and is given the part. */
   readonly partControl = input<TemplateRef<{ $implicit: ReadablePart }>>();
   /** On a map. Off where a GM sees the page as somebody else does. */
   readonly canPoint = input(true);
@@ -60,6 +63,6 @@ export class PageView {
   });
   readonly sheetPath = computed(() => {
     const character = this.page().character;
-    return character && characterSheetPath(character.sheetId);
+    return character && this.canOpenSheets() && characterSheetPath(character.sheetId);
   });
 }

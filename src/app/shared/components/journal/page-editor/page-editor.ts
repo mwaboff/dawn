@@ -1,11 +1,15 @@
 import {
-  ChangeDetectionStrategy, ChangeDetectorRef, Component, ElementRef, Injector, afterNextRender, computed, effect, inject, input, output, signal,
-  viewChild, viewChildren,
+  ChangeDetectionStrategy, ChangeDetectorRef, Component, ElementRef, Injector, afterNextRender, afterRenderEffect, computed, effect, inject, input, output,
+  signal, viewChild, viewChildren,
 } from '@angular/core';
 
 import { GmJournalIndex, GmJournalPage, JournalAudience, JournalNpc } from '../../../models/journal-api.model';
+import { ignoreHeldEnter } from '../../../utils/double-click.utils';
 import { ConfirmDialog } from '../../confirm-dialog/confirm-dialog';
 import { SaveProblem } from '../../save-problem/save-problem';
+import { GM_ONLY } from '../audience/audience-changes';
+import { audienceWords } from '../audience/audience-words';
+import { PartSign, Unsure, partReaders, partSign, signOnceSaved, signUnless } from '../audience/part-readers';
 import { isOnlyPicture, npcsWithoutPage } from '../journal-contents';
 import { JournalTextEditing } from '../markdown/journal-textarea/journal-text-editing';
 import { JournalTextareaBar } from '../markdown/journal-textarea/journal-textarea-bar';
@@ -15,12 +19,12 @@ import { InsertPicture } from '../picture/insert-picture';
 import { PageView } from '../page-view/page-view';
 import { NpcChoice } from './npc-choice/npc-choice';
 import { PageDetails } from './page-details/page-details';
-import { PartForm, previewOf } from './page-form';
+import { PartForm, previewOf, storedAudience } from './page-form';
 import { PartEditor } from './part-editor/part-editor';
 import { WrittenPage } from './written-page';
 
-const GM_ONLY: JournalAudience = { kind: 'GM' };
-const LIKE_THE_PAGE: JournalAudience = { kind: 'ALL' };
+/** Long enough to notice that others can see the page than the GM thought. */
+const READING_MS = 1000;
 
 /** The whole of one page to write. It fills its box, and only the page itself scrolls. */
 @Component({
@@ -40,6 +44,8 @@ export class PageEditor {
   readonly index = input.required<GmJournalIndex>();
   /** The page as the server has it now, for who sees what. Null while it isn't loaded. */
   readonly stored = input.required<GmJournalPage | null>();
+  /** Why the stored page may not be right about who sees it. */
+  readonly unsure = input<Unsure | null>(null);
   readonly isWide = input.required<boolean>();
   readonly saved = output<void>();
   /** The GM is done here, and what was not saved is discarded. */
@@ -50,6 +56,9 @@ export class PageEditor {
   private readonly scroller = viewChild<ElementRef<HTMLElement>>('scroller');
   private readonly bar = viewChild(JournalTextareaBar, { read: ElementRef<HTMLElement> });
   private leftAt = 0;
+  /** When the line about other readers came on screen, as in `performance.now()`. */
+  private readersChangedAt = -Infinity;
+  readonly ignoreHeldEnter = ignoreHeldEnter;
   private readonly partEditors = viewChildren(PartEditor);
   /** What would discard the changes, while the GM is asked about it. */
   readonly asking = signal<'close' | 'loadOther' | null>(null);
@@ -69,8 +78,8 @@ export class PageEditor {
     return (this.stored() ?? this.index().pages.find(page => page.id === id))?.audience ?? null;
   });
 
-  /** The page as it would read now. Null while the text is on screen. */
-  readonly preview = computed(() => (this.isPreview() && this.isWide() ? previewOf(this.form(), this.stored()) : null));
+  /** The page as it would read and who would see its parts if it were saved now. Null while the text is on screen. */
+  readonly preview = computed(() => (this.isPreview() && this.isWide() ? previewOf(this.form(), this.stored(), part => this.plannedSignOf(part)) : null));
   /** Only as long as a new person has no name. */
   readonly npcChoices = computed(() => {
     const { kind, title } = this.form();
@@ -88,6 +97,7 @@ export class PageEditor {
         ? 'This picture isn’t on the server any more. Choose another.'
         : 'The picture isn’t on the server any more. Your text is still here.';
       case 'changed': return 'This page was changed on another device.';
+      case 'readers': return 'Not saved: who can see this page has changed. Check it, then save again.';
       case 'deleted': return 'This page was deleted on another device. Your text is still here.';
       default: return null;
     }
@@ -101,14 +111,42 @@ export class PageEditor {
       this.isPreview.set(false);
       this.title()?.nativeElement.focus();
     });
+    afterRenderEffect(() => {
+      if (this.written().problem()?.kind === 'readers') this.readersChangedAt = performance.now();
+    });
   }
 
-  /** As the server has it, or as it would start: like the page while that is hidden, and hidden otherwise. */
-  audienceOf(part: PartForm): JournalAudience | null {
-    if (part.audience) return part.audience;
-    const source = part.id ?? part.likePart;
-    if (source) return this.stored()?.parts.find(({ id }) => id === source)?.audience ?? null;
-    return this.pageAudience()?.kind === 'GM' ? LIKE_THE_PAGE : GM_ONLY;
+  /** For every button that saves: whether the tap began before the GM can have read that others see the page now. */
+  hasToRead({ timeStamp }: MouseEvent): boolean {
+    return timeStamp < this.readersChangedAt + READING_MS;
+  }
+
+  /**
+   * Who sees a part now, in the server's last words. What was chosen here is not in it: the note below says
+   * that, until it is saved. Null while the part isn't loaded.
+   */
+  signOf(part: PartForm): PartSign | null {
+    const [page, stored, { players }] = [this.pageAudience(), this.storedAudienceOf(part), this.index()];
+    if (!page || !stored) return null;
+    const unsure = this.written().isSharingOpen() ? (this.written().isSaving() ? 'saving' : 'notKnown') : this.unsure();
+    if (part.id) return signUnless(unsure, partSign(page, stored, players));
+    // The server doesn't have the part, but its lines can still stand in the one they were cut from.
+    const source = this.stored()?.parts.find(({ id }) => id === (part.likePart ?? part.cutFrom));
+    const readers = source ? partReaders(page, source.audience) : GM_ONLY;
+    return signUnless(unsure, { readers, words: audienceWords(readers, players), isOwn: false });
+  }
+
+  storedAudienceOf(part: PartForm): JournalAudience | null {
+    return storedAudience(part, this.pageAudience(), this.stored());
+  }
+
+  /** The sign that a part will have once the page is saved. */
+  private plannedSignOf(part: PartForm): PartSign | null {
+    const [page, sign] = [this.pageAudience(), this.signOf(part)];
+    const planned = part.audience ?? (sign?.unsure ? null : this.storedAudienceOf(part));
+    // What follows the page is as unsure as that is.
+    if (!page || !sign || !planned || (sign.unsure && planned.kind === 'ALL')) return sign;
+    return signOnceSaved(page, planned, part.givenTo, this.index().players);
   }
 
   hasPartBeside(at: number, by: -1 | 1): boolean {
@@ -117,7 +155,7 @@ export class PageEditor {
   }
 
   addPart(): void {
-    const key = this.written().addPart();
+    const key = this.written().addPart(this.pageAudience());
     // Now, not after the next round: a phone only opens its keyboard for a focus made during the tap.
     this.changes.detectChanges();
     this.editorOf(key)?.focusText();
@@ -139,7 +177,8 @@ export class PageEditor {
   }
 
   hideLines(part: PartForm, range: LineRange): void {
-    if (this.audienceOf(part)?.kind === 'GM') return;
+    const isHidden = part.audience ? part.audience.kind === 'GM' : !this.signOf(part)?.unsure && this.storedAudienceOf(part)?.kind === 'GM';
+    if (isHidden) return;
     const hiddenKey = this.written().hideLines(part.key, range);
     // The lines are gone from where the GM looks, so what says so must be in sight, above the keyboard too.
     afterNextRender(() => {
