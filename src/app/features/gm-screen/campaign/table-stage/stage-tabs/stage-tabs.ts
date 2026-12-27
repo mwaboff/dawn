@@ -2,7 +2,7 @@ import { CdkDrag, CdkDragDrop, CdkDragHandle, CdkDragMove, CdkDragStart, CdkDrop
 import { DOCUMENT } from '@angular/common';
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, Injector, afterNextRender, computed, effect, inject, input, model, output, signal, viewChild, viewChildren } from '@angular/core';
 
-import { DeliberateTaps } from '../../../../../shared/components/journal/audience/deliberate-taps';
+import { DeliberateTaps } from '../../../../../shared/services/deliberate-taps.service';
 import { EscapeStack } from '../../../../../shared/services/escape-stack.service';
 import { focusAfterRender } from '../../../../../shared/utils/focus.utils';
 import { isRovingTabKey, nextRovingTabIndex } from '../../../../../shared/utils/roving-tabindex.utils';

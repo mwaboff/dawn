@@ -1,8 +1,8 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, booleanAttribute, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
 
 import { JournalTableNote } from '../../../../models/journal-api.model';
+import { DeliberateTaps, SETTLE_MS } from '../../../../services/deliberate-taps.service';
 import { ignoreHeldEnter } from '../../../../utils/double-click.utils';
-import { DeliberateTaps, SETTLE_MS } from '../../audience/deliberate-taps';
 import { GameTable } from '../game-table.service';
 import { TableLabel } from '../table-label/table-label';
 
@@ -87,7 +87,7 @@ export class TableStrip {
   }
 
   protected stop(event: MouseEvent): void {
-    if (this.taps.isHasty(event) || this.isJustReplaced(event)) return;
+    if (!this.taps.isMeant(event) || this.isJustReplaced(event)) return;
     this.isStoppedHere = true;
     this.stopped.emit();
   }

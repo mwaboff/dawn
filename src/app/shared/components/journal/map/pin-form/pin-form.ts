@@ -1,12 +1,13 @@
 import { ChangeDetectionStrategy, Component, ElementRef, Injector, afterNextRender, computed, inject, input, output, signal, viewChild } from '@angular/core';
 
 import { JournalPageRef, JournalPinSign } from '../../../../models/journal-api.model';
-import { ignoreHeldEnter, isSecondClick } from '../../../../utils/double-click.utils';
+import { DeliberateTaps } from '../../../../services/deliberate-taps.service';
+import { ignoreHeldEnter } from '../../../../utils/double-click.utils';
 import { focusAfterRender } from '../../../../utils/focus.utils';
 import { Popover } from '../../../popover/popover';
-import { DeliberateTaps } from '../../audience/deliberate-taps';
 import { readFirst } from '../../audience/read-first';
 import { findPages } from '../../markdown/journal-textarea/journal-text-editing';
+import { quoted } from '../../quoted';
 import { SharingMessageLine } from '../../sharing-message/sharing-message';
 import { NewPinReaders } from '../new-pin-readers/new-pin-readers';
 import { PIN_SIGNS, PinSign } from '../pin-sign/pin-sign';
@@ -41,6 +42,7 @@ export class PinForm {
   readonly topChanged = output<number | null>();
 
   protected readonly ignoreHeldEnter = ignoreHeldEnter;
+  protected readonly quoted = quoted;
   protected readonly signs = Object.entries(PIN_SIGNS).map(([id, { name }]) => ({ id: id as JournalPinSign, name }));
   private readonly label = viewChild.required<ElementRef<HTMLInputElement>>('label');
   private readonly body = viewChild.required<ElementRef<HTMLElement>>('body');
@@ -88,16 +90,15 @@ export class PinForm {
   }
 
   protected leadNowhere(event: MouseEvent): void {
-    if (this.taps.isHasty(event)) return;
+    if (!this.taps.isMeant(event)) return;
     this.written().link.set(null);
     // A finger would get a keyboard that it didn't ask for.
     if ((event as PointerEvent).pointerType !== 'touch') focusAfterRender(this.finder, this.injector);
   }
 
   protected done(event: Event): void {
-    if (!this.writing().canSave() || this.hasToRead(event)) return;
-    if (event instanceof MouseEvent && (isSecondClick(event) || this.taps.isHasty(event))) return;
-    this.writing().save();
+    if (event instanceof MouseEvent && !this.taps.isMeant(event)) return;
+    if (this.writing().canSave() && !this.hasToRead(event)) this.writing().save();
   }
 
   protected onEnter(event: Event): void {
@@ -117,7 +118,7 @@ export class PinForm {
   }
 
   protected delete(event: MouseEvent): void {
-    if (!isSecondClick(event) && !this.taps.isHasty(event)) this.writing().delete();
+    if (this.taps.isMeant(event)) this.writing().delete();
   }
 
   protected close(): void {

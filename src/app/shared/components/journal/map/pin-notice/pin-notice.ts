@@ -1,7 +1,6 @@
 import { ChangeDetectionStrategy, Component, effect, inject, input, output } from '@angular/core';
 
-import { isSecondClick } from '../../../../utils/double-click.utils';
-import { DeliberateTaps } from '../../audience/deliberate-taps';
+import { DeliberateTaps } from '../../../../services/deliberate-taps.service';
 import { readFirst } from '../../audience/read-first';
 import { PinWriting } from '../pin-writing';
 
@@ -51,13 +50,13 @@ export class PinNoticeLine {
   }
 
   protected undo(event: MouseEvent): void {
-    if (isSecondClick(event) || this.taps.isHasty(event)) return;
+    if (!this.taps.isMeant(event)) return;
     this.writing().moves.undo();
     this.answered.emit();
   }
 
   protected retry(event: MouseEvent): void {
-    if (isSecondClick(event) || this.taps.isHasty(event) || this.writing().isLooking() || this.hasToRead(event)) return;
+    if (!this.taps.isMeant(event) || this.writing().isLooking() || this.hasToRead(event)) return;
     this.writing().moves.retry();
     this.answered.emit();
   }

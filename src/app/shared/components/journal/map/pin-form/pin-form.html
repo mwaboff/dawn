@@ -27,7 +27,7 @@
             <!-- Not the focus: without it the keyboard goes, and the button would be somewhere else before the tap is over. -->
             <button type="button" class="btn btn--secondary" (pointerdown)="$event.preventDefault()" (mousedown)="$event.preventDefault()" (click)="leadTo(hit)">{{ hit.title }}</button>
           } @empty {
-            <p>No page with “{{ wanted().trim() }}”.</p>
+            <p>No page with {{ quoted(wanted().trim()) }}.</p>
           }
         </div>
       }

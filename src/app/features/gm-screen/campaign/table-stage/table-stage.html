@@ -20,7 +20,7 @@
   <section id="stage-panel-journal" class="stage__panel stage__journal" [class.print-this]="active() === 'journal'" role="tabpanel" aria-labelledby="stage-tab-journal" [class.makes-room]="rules.makesRoom('journal')" [class.is-closed]="active() !== 'journal'" [attr.inert]="active() === 'journal' && !rules.isOver('journal') ? null : ''">
     @defer (when opened().has('journal')) {
       @if (campaignId(); as campaignId) {
-        <app-journal-view [campaignId]="campaignId" [source]="journalSource" [notes]="{ content: notesPanel, isEmpty: !notes.text(), mark: areNotesUnsaved() ? 'Not saved' : undefined }" [(way)]="journalWay" (covers)="onJournalCovers($event)" />
+        <app-journal-view #journal [campaignId]="campaignId" [source]="journalSource" [notes]="{ content: notesPanel, isEmpty: !notes.text(), mark: areNotesUnsaved() ? 'Not saved' : undefined }" [(way)]="journalWay" (covers)="onJournalCovers($event)" />
       }
     } @error {
       <!-- The notes don't depend on the Journal, whose code didn't load. -->

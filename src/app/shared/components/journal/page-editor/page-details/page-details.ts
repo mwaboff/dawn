@@ -2,9 +2,8 @@ import { ChangeDetectionStrategy, Component, ElementRef, computed, input, output
 
 import { GmJournalIndex, JournalPageKind } from '../../../../models/journal-api.model';
 import { ConfirmDialog } from '../../../confirm-dialog/confirm-dialog';
-import { isOnlyPicture, npcsWithoutPage } from '../../journal-contents';
+import { WRITABLE_KINDS, isOnlyPicture, npcsWithoutPage } from '../../journal-contents';
 import { LoadablePictures } from '../../journal-pictures';
-import { WRITABLE_KINDS } from '../../new-page/new-page';
 import { ChosenPicture, PictureWindow } from '../../picture/picture-window/picture-window';
 import { PageForm } from '../page-form';
 

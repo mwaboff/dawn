@@ -4,6 +4,7 @@ import {
 import { EVERYONE, GM_ONLY, isSameAudience } from '../audience/audience-changes';
 import { PartSign } from '../audience/part-readers';
 import type { FrameAnswers } from '../frame-builder/frame-answers';
+import { hasSheet } from '../journal-contents';
 import type { ChosenAudience } from '../journal-sharing';
 import type { ReadablePage } from '../page-view/page-view';
 
@@ -106,17 +107,13 @@ export function contentsOf(form: PageForm): Omit<UpdateJournalPageRequest, 'vers
     title: form.title.trim(),
     summary: form.summary.trim() || null,
     pictureId: form.picture?.id ?? null,
-    sheetId: canHaveSheet(form.kind) ? form.sheetId ?? null : null,
+    sheetId: hasSheet(form.kind) ? form.sheetId ?? null : null,
     session: form.session ?? null,
     parts: sentParts(form).map(({ id, heading, text, audience, likePart }) => {
       const written = { heading: heading.trim() || null, text };
       return likePart ? { ...written, likePart } : { ...written, id, audience };
     }),
   };
-}
-
-function canHaveSheet(kind: JournalPageKind): boolean {
-  return kind === 'PERSON' || kind === 'CHARACTER';
 }
 
 export function toNewPage(form: PageForm): CreateJournalPageRequest {
@@ -170,7 +167,7 @@ export function asNewPage(form: PageForm): PageForm {
 /** Whether a page is what a save of `form` leaves, whoever may see its parts. */
 export function isSavedAs(form: PageForm, page: GmJournalPage): boolean {
   const details = ({ kind, sheetId, session }: PageForm) =>
-    JSON.stringify([canHaveSheet(kind) ? sheetId : null, session?.number, session?.date].map(value => value ?? null));
+    JSON.stringify([hasSheet(kind) ? sheetId : null, session?.number, session?.date].map(value => value ?? null));
   return hasContentsOf(form, page) && details(form) === details(formOf(page)) && sentParts(form).every(({ id }, i) => !id || id === page.parts[i].id);
 }
 

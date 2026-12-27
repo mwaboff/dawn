@@ -1,7 +1,7 @@
 @let shown = part();
 @if (shown.isDeleted) {
   <p class="deleted">
-    <span>{{ name() ? '“' + name() + '” is deleted.' : 'This part is deleted.' }}</span>
+    <span>{{ name() ? quoted(name()) : 'This part' }} is deleted.</span>
     <button #undo type="button" class="journal-link" (click)="restored.emit()">Undo</button>
   </p>
 } @else {

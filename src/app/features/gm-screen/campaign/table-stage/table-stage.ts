@@ -11,6 +11,7 @@ import { TableStrip } from '../../../../shared/components/journal/table/table-st
 // On a line of its own, as one that names anything else would load the Journal with the GM screen.
 import { JournalView } from '../../../../shared/components/journal/journal-view/journal-view';
 import type { JournalCovers } from '../../../../shared/components/journal/journal-view/journal-view';
+import { SETTLE_MS } from '../../../../shared/services/deliberate-taps.service';
 import { LastFight } from '../../../../shared/services/last-fight.service';
 import { ScreenLayout } from '../../../../shared/services/screen-layout.service';
 import { isLookUpKey } from '../../components/rules-reference/is-look-up-key';
@@ -25,9 +26,6 @@ import { RulesLookUp } from './rules-look-up';
 import { PHONE_TABS, STAGE_TABS, StageTabId, StageTabMark, StageTabMarks } from './stage-tab.model';
 import { StageTabs } from './stage-tabs/stage-tabs';
 import { createTabOrder } from './tab-order';
-
-/** Longer than between the two taps of a double tap. */
-const SETTLE_MS = 400;
 
 const COVERED: readonly JournalCovers[] = ['none', 'top', 'all'];
 
@@ -90,7 +88,7 @@ export class TableStage implements OnInit {
   });
   protected readonly campaignId = this.context.campaignId;
   protected readonly journalSource: JournalSource = { role: 'gm' };
-  /** Where the GM is in the Journal. */
+  /** Where the GM is in the Journal. Starts as `JOURNAL_START`, written out because that would load code of the Journal with the GM screen. */
   protected readonly journalWay = signal<JournalWay>({ at: { kind: 'start' }, trail: [] });
   protected readonly journalCovers = signal<JournalCovers>('none');
   /** The Journal has just given back rows or tabs, which came under the finger that closed something. */
@@ -121,6 +119,8 @@ export class TableStage implements OnInit {
   });
 
   private readonly tabRow = viewChild(StageTabs);
+  /** By its name on the page: the class itself would load the Journal with the GM screen. */
+  private readonly journal = viewChild<JournalView>('journal');
   private readonly rulesTab = viewChild<RulesReference>('rulesTab');
   private readonly rulesBeside = viewChildren<RulesReference>('rulesBeside');
   readonly isReordering = computed(() => this.tabRow()?.isReordering() ?? false);
@@ -171,10 +171,10 @@ export class TableStage implements OnInit {
   /** Shows the GM what lies on the table. */
   protected openInJournal(pageId: string): void {
     this.active.set('journal');
-    this.journalWay.update(way => {
-      const { at, trail } = way;
-      return at.kind === 'page' && at.pageId === pageId ? way : { at: { kind: 'page', pageId }, trail: [...trail, at] };
-    });
+    const journal = this.journal();
+    if (journal) journal.openPage(pageId);
+    // It opens there as soon as its code is here.
+    else this.journalWay.set({ at: { kind: 'page', pageId }, trail: [{ kind: 'start' }] });
   }
 
   protected onJournalCovers(covers: JournalCovers): void {

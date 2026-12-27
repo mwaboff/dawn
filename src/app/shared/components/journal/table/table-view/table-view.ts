@@ -2,6 +2,7 @@ import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 
 import { SaveProblem } from '../../../save-problem/save-problem';
+import { isOnlyPicture } from '../../journal-contents';
 import { JournalSpot } from '../../journal-place';
 import { PageView } from '../../page-view/page-view';
 import { ShownPicture } from '../../picture/shown-picture';
@@ -83,7 +84,7 @@ export class TableView {
 
   protected readonly shown = inject(GameTable).shown;
   /** Below a map or a picture there is room for one. */
-  protected readonly hasOnlyNewest = computed(() => ['MAP', 'PICTURE'].includes(this.shown()?.kind ?? ''));
+  protected readonly hasOnlyNewest = computed(() => isOnlyPicture(this.shown()?.kind ?? 'OTHER'));
   protected readonly lines = computed(() => this.contents().lines().slice(this.hasOnlyNewest() ? -1 : 0));
   /** One at most. Another page is built anew. */
   protected readonly pages = computed(() => {

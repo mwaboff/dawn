@@ -89,7 +89,6 @@ describe('JournalService', () => {
     ['PUT', '/gm/table', { pageId: 'k3', share: true }, s => s.showOnTable(7, { pageId: 'k3', share: true })],
     ['DELETE', '/gm/table', null, s => s.clearTable(7)],
     ['PUT', '/gm/fear', { shared: true }, s => s.shareFear(7, true)],
-    ['PUT', '/gm/pictures/p4', { title: 'The harbor' }, s => s.renamePicture(7, 'p4', 'The harbor')],
     ['POST', '/gm/pages/m1/pins', { x: 0.1, y: 0.2 }, s => s.addPin(7, 'm1', { x: 0.1, y: 0.2 })],
     ['PUT', '/gm/pins/n1', { x: 0.1, y: 0.2 }, s => s.updatePin(7, 'n1', { x: 0.1, y: 0.2 })],
     ['DELETE', '/gm/pins/n1', null, s => s.deletePin(7, 'n1')],

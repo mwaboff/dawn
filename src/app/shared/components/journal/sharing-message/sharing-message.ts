@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, ElementRef, OnDestroy, OnInit, booleanAttribute, computed, effect, inject, input, signal, untracked } from '@angular/core';
 
-import { DeliberateTaps } from '../audience/deliberate-taps';
+import { DeliberateTaps } from '../../../services/deliberate-taps.service';
 import { JournalSharing } from '../journal-sharing';
 
 const SHOWN_MS = 6000;
@@ -91,6 +91,6 @@ export class SharingMessageLine implements OnInit, OnDestroy {
   }
 
   undo(event: MouseEvent): void {
-    if (!this.taps.isHasty(event)) this.sharing().undo();
+    if (this.taps.isMeant(event)) this.sharing().undo();
   }
 }

@@ -1,9 +1,9 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, input, signal } from '@angular/core';
 
 import { GmJournalIndex, GmJournalPage } from '../../../../models/journal-api.model';
-import { ignoreHeldEnter, isSecondClick } from '../../../../utils/double-click.utils';
+import { DeliberateTaps } from '../../../../services/deliberate-taps.service';
+import { ignoreHeldEnter } from '../../../../utils/double-click.utils';
 import { Popover } from '../../../popover/popover';
-import { DeliberateTaps } from '../../audience/deliberate-taps';
 import { nameOnPage } from '../../audience/describe-sharing';
 import { JournalSharing } from '../../journal-sharing';
 import { ShowWindow } from '../show-window/show-window';
@@ -52,7 +52,7 @@ export class ShowButton {
   private readonly hasJustChanged = this.taps.watch(() => this.isShown());
 
   protected press(event: MouseEvent): void {
-    if (isSecondClick(event) || this.isWaiting() || this.taps.isHasty(event) || this.hasJustChanged(event)) return;
+    if (!this.taps.isMeant(event) || this.isWaiting() || this.hasJustChanged(event)) return;
     if (this.isShown()) this.sharing().stop();
     else if (this.page().audience.kind === 'ALL') this.sharing().show(this.page(), false);
     else {

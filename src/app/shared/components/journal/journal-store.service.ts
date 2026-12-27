@@ -1,4 +1,4 @@
-import { DestroyRef, Injectable, effect, inject, signal, untracked } from '@angular/core';
+import { DestroyRef, Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Observable, Subscription, timeout } from 'rxjs';
 
@@ -7,7 +7,7 @@ import { JournalService } from '../../services/journal.service';
 import { isGone } from '../../utils/http-error.utils';
 import { ANSWER_TIMEOUT_MS } from '../../utils/save-queue';
 import { audienceIn, withChange } from './audience/describe-sharing';
-import { AnyJournalIndex, AnyJournalPage, AnyJournalSearchHit, findPage, newsOf } from './journal-contents';
+import { AnyJournalIndex, AnyJournalPage, AnyJournalSearchHit, findPage, isGmIndex, isGmPage, newsOf } from './journal-contents';
 import { JournalLive } from './journal-live.service';
 
 /** Whose Journal it is. A GM uses `as` to see exactly what that player is sent. */
@@ -41,6 +41,11 @@ export class JournalStore {
   readonly index = this.lists.asReadonly();
   /** Null while it loads. */
   readonly page = this.openPage.asReadonly();
+  /** The same with all that only a GM is sent, or null for a player. */
+  readonly gmPage = computed(() => {
+    const page = this.openPage();
+    return isGmPage(page) ? page : null;
+  });
   readonly missing = this.missingPage.asReadonly();
   readonly failed = this.failedLoad.asReadonly();
   /** This user has no Journal here, or none any more. */
@@ -123,8 +128,8 @@ export class JournalStore {
   showAudiences(change: Pick<JournalAudienceChange, 'now' | 'readers'>): void {
     // An answer that is on its way may be from before.
     this.loadingPage?.unsubscribe();
-    this.openPage.update(page => (page && 'version' in page ? withChange(page, change) : page));
-    this.lists.update(index => (index && 'players' in index
+    this.openPage.update(page => (isGmPage(page) ? withChange(page, change) : page));
+    this.lists.update(index => (isGmIndex(index)
       ? { ...index, pages: index.pages.map(page => ({ ...page, audience: audienceIn(change.now, page.id, page.audience) })) }
       : index));
     this.reload();
@@ -133,14 +138,14 @@ export class JournalStore {
   /** The server's answer about one pin of a map, or null for one that is deleted. Shown at once, like a saved page. */
   showPin(mapId: string, pinId: string, pin: GmJournalPin | null): void {
     this.loadingPage?.unsubscribe();
-    this.openPage.update(page => (page?.id === mapId && 'version' in page ? { ...page, pins: withThing(page.pins, pinId, pin) } : page));
+    this.openPage.update(page => (isGmPage(page) && page.id === mapId ? { ...page, pins: withThing(page.pins, pinId, pin) } : page));
     this.reload();
   }
 
   /** The server's answer about one line of a session, or null for one that is deleted. Shown at once, like a saved page. */
   showLine(pageId: string, lineId: string, line: GmJournalLine | null): void {
     this.loadingPage?.unsubscribe();
-    this.openPage.update(page => (page?.id === pageId && 'version' in page ? { ...page, lines: withThing(page.lines, lineId, line) } : page));
+    this.openPage.update(page => (isGmPage(page) && page.id === pageId ? { ...page, lines: withThing(page.lines, lineId, line) } : page));
     this.reload();
   }
 

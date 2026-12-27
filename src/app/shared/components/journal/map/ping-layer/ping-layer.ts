@@ -4,6 +4,7 @@ import { timer } from 'rxjs';
 
 import { Size } from '../../picture/zoom-area/zoom';
 import { ZoomArea } from '../../picture/zoom-area/zoom-area';
+import { quoted } from '../../quoted';
 import { ReadablePin, closestPin, pinName } from '../map-pin';
 import { MapPing, MapPings } from '../map-pings';
 import { NamePlaces, NameToPlace, nameShift, placeNames } from './name-places';
@@ -56,7 +57,7 @@ export class PingLayer {
     if (!ping) return '';
     const size = this.area().size();
     const pin = closestPin(this.pins(), ping, size, Math.max(size.width, size.height) * NEAR);
-    return `${ping.isMine ? 'You point' : `${ping.name} points`} ${pin ? `near “${pinName(pin)}”` : 'at the map'}.`;
+    return `${ping.isMine ? 'You point' : `${ping.name} points`} ${pin ? `near ${quoted(pinName(pin))}` : 'at the map'}.`;
   });
 
   private readonly destroyRef = inject(DestroyRef);

@@ -4,7 +4,7 @@ import { GmJournalPage, JournalCharacter, JournalPageKind } from '../../models/j
 import { JournalService } from '../../services/journal.service';
 import { ChangeKeeper, UnsavedChanges } from '../../services/unsaved-changes.service';
 import { newFrame } from './frame-builder/frame-answers';
-import { findPage, runningSession, sectionOfKind } from './journal-contents';
+import { findPage, isGmIndex, runningSession, sectionOfKind } from './journal-contents';
 import { JournalDrafts, StoredDraft } from './journal-drafts.service';
 import { JournalPlace, JournalStep, isList } from './journal-place';
 import { JournalSharing, SavedAudiences } from './journal-sharing';
@@ -13,6 +13,7 @@ import { PageStart } from './new-page/new-page';
 import { newForm } from './page-editor/page-form';
 import { WritingTools, WrittenPage } from './page-editor/written-page';
 import { ChosenPicture } from './picture/picture-window/picture-window';
+import { quoted } from './quoted';
 import { recapForm, withNewLines } from './session/recap';
 
 /**
@@ -112,7 +113,7 @@ export class JournalWriting implements ChangeKeeper {
   /** The page of a session that has no recap yet. Saving it ends the session, if that still runs. */
   writeRecap(page: GmJournalPage): void {
     const index = this.store.index();
-    if (!index || !('npcs' in index)) return;
+    if (!isGmIndex(index)) return;
     this.goOnOrBegin(
       ({ pageId, version }) => pageId === page.id && version === page.version,
       () => WrittenPage.ofRecap(this.tools(), page, recapForm(page, index)),
@@ -138,7 +139,7 @@ export class JournalWriting implements ChangeKeeper {
 
   /** Normally empty: drafts are there when the GM signs in again. */
   unsavedText(): string {
-    return this.drafts.unkeptTitles().map(title => `the Journal page “${title}”`).join(', ');
+    return this.drafts.unkeptTitles().map(title => `the Journal page ${quoted(title)}`).join(', ');
   }
 
   private goOnOrBegin(isIts: (draft: StoredDraft) => boolean, begin: () => WrittenPage, bringUpToDate = (draft: StoredDraft) => draft): void {
@@ -170,8 +171,8 @@ export class JournalWriting implements ChangeKeeper {
       saves: this.sharing.saves,
       whileSharing: (pageId, save$) => this.sharing.whileSaving(pageId, save$),
       shownPage: pageId => {
-        const page = this.store.page();
-        return page?.id === pageId && 'version' in page ? page : null;
+        const page = this.store.gmPage();
+        return page?.id === pageId ? page : null;
       },
       onReadersChanged: (written, pageId) => {
         // A new page that had arrived after all is not open yet.
@@ -229,7 +230,7 @@ export class JournalWriting implements ChangeKeeper {
   private showPageOf(written: WrittenPage, pageId: string): void {
     const at = this.place.at();
     if (at.kind === 'page' && at.pageId === pageId) return;
-    this.place.goToNew(pageId, sectionOfKind(written.form().kind).id);
+    this.place.goToNew(pageId, sectionOfKind(written.form().kind));
     this.page.set(written);
   }
 

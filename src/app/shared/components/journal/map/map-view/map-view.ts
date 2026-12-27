@@ -8,10 +8,10 @@ import { timer } from 'rxjs';
 
 import { AuthService } from '../../../../../core/services/auth.service';
 import { JournalAudience, JournalPicture, JournalPoint } from '../../../../models/journal-api.model';
+import { DeliberateTaps, SETTLE_MS, isSoonAfter } from '../../../../services/deliberate-taps.service';
 import { JournalService } from '../../../../services/journal.service';
 import { createStoredIds } from '../../../../utils/stored-ids';
 import { Popover } from '../../../popover/popover';
-import { DeliberateTaps, SETTLE_MS, isSoonAfter } from '../../audience/deliberate-taps';
 import { Size } from '../../picture/zoom-area/zoom';
 import { Tap, ZoomArea } from '../../picture/zoom-area/zoom-area';
 import { SharingMessageLine } from '../../sharing-message/sharing-message';

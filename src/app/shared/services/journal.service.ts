@@ -67,17 +67,11 @@ export class JournalService {
   }
 
   markSeen(campaignId: number, pageId: string): Observable<void> {
-    return this.http.put<void>(this.url(campaignId, 'pages', pageId, 'seen'), null, {
-      context: NOTHING_TO_LOSE,
-      withCredentials: true,
-    });
+    return this.put(this.url(campaignId, 'pages', pageId, 'seen'), null, NOTHING_TO_LOSE);
   }
 
   sendPing(campaignId: number, mapId: string, point: JournalPoint): Observable<void> {
-    return this.http.post<void>(this.url(campaignId, 'pages', mapId, 'pings'), point, {
-      context: NOTHING_TO_LOSE,
-      withCredentials: true,
-    });
+    return this.post(this.url(campaignId, 'pages', mapId, 'pings'), point, NOTHING_TO_LOSE);
   }
 
   pictureUrl(campaignId: number, pictureId: string, size?: 'small'): string {
@@ -98,10 +92,7 @@ export class JournalService {
   }
 
   createPage(campaignId: number, request: CreateJournalPageRequest): Observable<GmJournalPage> {
-    return this.http.post<GmJournalPage>(this.url(campaignId, 'gm', 'pages'), request, {
-      context: NOTHING_TO_LOSE,
-      withCredentials: true,
-    });
+    return this.post(this.url(campaignId, 'gm', 'pages'), request, NOTHING_TO_LOSE);
   }
 
   updatePage(
@@ -109,10 +100,7 @@ export class JournalService {
     pageId: string,
     request: UpdateJournalPageRequest,
   ): Observable<GmJournalSavedPage> {
-    return this.http.put<GmJournalSavedPage>(this.url(campaignId, 'gm', 'pages', pageId), request, {
-      context: NOTHING_TO_LOSE,
-      withCredentials: true,
-    });
+    return this.put(this.url(campaignId, 'gm', 'pages', pageId), request, NOTHING_TO_LOSE);
   }
 
   deletePage(campaignId: number, pageId: string): Observable<void> {
@@ -143,10 +131,7 @@ export class JournalService {
   }
 
   addLine(campaignId: number, request: AddJournalLineRequest): Observable<GmJournalAddedLine> {
-    return this.http.post<GmJournalAddedLine>(this.url(campaignId, 'gm', 'lines'), request, {
-      context: NOTHING_TO_LOSE,
-      withCredentials: true,
-    });
+    return this.post(this.url(campaignId, 'gm', 'lines'), request, NOTHING_TO_LOSE);
   }
 
   /** Sends the whole text. */
@@ -155,10 +140,7 @@ export class JournalService {
     lineId: string,
     request: EditJournalLineRequest,
   ): Observable<GmJournalLine> {
-    return this.http.put<GmJournalLine>(this.url(campaignId, 'gm', 'lines', lineId), request, {
-      context: NOTHING_TO_LOSE,
-      withCredentials: true,
-    });
+    return this.put(this.url(campaignId, 'gm', 'lines', lineId), request, NOTHING_TO_LOSE);
   }
 
   deleteLine(campaignId: number, lineId: string): Observable<void> {
@@ -188,29 +170,16 @@ export class JournalService {
     form.set('large', large, 'large.jpg');
     form.set('small', small, 'small.jpg');
     form.set('title', title);
-    return this.http.post<JournalPicture>(this.url(campaignId, 'gm', 'pictures'), form, {
-      context: NOTHING_TO_LOSE,
-      withCredentials: true,
-    });
-  }
-
-  renamePicture(campaignId: number, pictureId: string, title: string): Observable<JournalPicture> {
-    return this.put(this.url(campaignId, 'gm', 'pictures', pictureId), { title });
+    return this.post(this.url(campaignId, 'gm', 'pictures'), form, NOTHING_TO_LOSE);
   }
 
   addPin(campaignId: number, mapId: string, pin: JournalPinRequest): Observable<GmJournalPin> {
-    return this.http.post<GmJournalPin>(this.url(campaignId, 'gm', 'pages', mapId, 'pins'), pin, {
-      context: NOTHING_TO_LOSE,
-      withCredentials: true,
-    });
+    return this.post(this.url(campaignId, 'gm', 'pages', mapId, 'pins'), pin, NOTHING_TO_LOSE);
   }
 
   /** Replaces the whole pin: what is left out is cleared. */
   updatePin(campaignId: number, pinId: string, pin: JournalPinRequest): Observable<GmJournalPin> {
-    return this.http.put<GmJournalPin>(this.url(campaignId, 'gm', 'pins', pinId), pin, {
-      context: NOTHING_TO_LOSE,
-      withCredentials: true,
-    });
+    return this.put(this.url(campaignId, 'gm', 'pins', pinId), pin, NOTHING_TO_LOSE);
   }
 
   deletePin(campaignId: number, pinId: string): Observable<void> {
@@ -226,12 +195,12 @@ export class JournalService {
     return this.http.get<T>(url, { params, withCredentials: true });
   }
 
-  private post<T>(url: string, body: unknown): Observable<T> {
-    return this.http.post<T>(url, body, { withCredentials: true });
+  private post<T>(url: string, body: unknown, context?: HttpContext): Observable<T> {
+    return this.http.post<T>(url, body, { context, withCredentials: true });
   }
 
-  private put<T>(url: string, body: unknown): Observable<T> {
-    return this.http.put<T>(url, body, { withCredentials: true });
+  private put<T>(url: string, body: unknown, context?: HttpContext): Observable<T> {
+    return this.http.put<T>(url, body, { context, withCredentials: true });
   }
 
   private delete<T>(url: string): Observable<T> {

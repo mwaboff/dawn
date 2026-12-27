@@ -607,6 +607,17 @@ describe('JournalView', () => {
   describe('when something is not there', () => {
     const openAt = (pageId: string) => (host: Host) => host.way.set({ at: { kind: 'page', pageId }, trail: [] });
 
+    it('has a page of a kind that only a newer version knows among the others', async () => {
+      const rumour = journalEntry('rumour', { title: 'The rumour', kind: 'RUMOUR' as JournalPageKind });
+      index = journalIndex([silas, rumour]);
+      pages['rumour'] = { ...rumour };
+      await render(LAPTOP, openAt('rumour'));
+
+      expect(main().textContent).toContain('Text of rumour');
+      expect(words('app-journal-list app-journal-row')).toEqual(['People', 'Other']);
+      expect(one('.thing[aria-current]')!.textContent).toContain('The rumour');
+    });
+
     it('goes back to the start when the GM takes the open page back, and says so', async () => {
       await render(PHONE, openAt('silas'));
       await change(() => {
