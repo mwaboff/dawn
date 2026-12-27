@@ -42,13 +42,16 @@ export class Person {
     return this.page.context().request;
   }
 
-  /** Taps something, or the button with this name, no faster than a person would. Every click in a test goes through here. */
-  async tap(what: string | RegExp | Locator): Promise<void> {
+  /**
+   * Taps something, or the button with this name, no faster than a person would. Every click in a test goes through here.
+   * @param position from its upper left corner, if not in the middle
+   */
+  async tap(what: string | RegExp | Locator, position?: { x: number; y: number }): Promise<void> {
     const isName = typeof what === 'string' || what instanceof RegExp;
     const target = isName ? this.page.getByRole('button', { name: what, exact: true }) : what;
     await target.waitFor();
     await this.page.waitForTimeout(LOOKS_FIRST_MS);
-    await target.click();
+    await target.click({ position });
   }
 
   /** A test that makes something go wrong says what the browser will complain about. */
