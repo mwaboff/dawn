@@ -34,6 +34,16 @@ module.exports = defineConfig([
     },
   },
   {
+    files: ["e2e/**/*.ts"],
+    languageOptions: {
+      parserOptions: { project: "e2e/tsconfig.json" },
+    },
+    rules: {
+      // A forgotten "await" is the usual reason for a test that fails now and then.
+      "@typescript-eslint/no-floating-promises": "error",
+    },
+  },
+  {
     files: ["**/*.html"],
     extends: [
       angular.configs.templateRecommended,
