@@ -1,0 +1,89 @@
+name: End to end
+# Called by ci.yml here, and later by the one in core, each with its own new commit. What it may stop: .agents/rules/e2e.md.
+on:
+  workflow_call:
+    inputs:
+      core-ref:
+        description: Commit of core. Left out, the branch that fits.
+        type: string
+        default: ''
+      dawn-ref:
+        description: Commit of dawn. Left out, the branch that fits.
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # For a release that can't wait: set the repository variable E2E_MAY_FAIL to true, and take it away again.
+    continue-on-error: ${{ vars.E2E_MAY_FAIL == 'true' }}
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: heartandfear_e2e
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: password
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd pg_isready --health-interval 10s
+          --health-timeout 5s --health-retries 5
+    steps:
+      # A feature in both repositories has a branch of the same name in each. Everything else runs with main, which is live.
+      - name: Choose the branch of the other repository
+        id: refs
+        env:
+          CORE: ${{ inputs.core-ref }}
+          DAWN: ${{ inputs.dawn-ref }}
+          TARGET: ${{ github.base_ref || github.ref_name }}
+        run: |
+          branch_of() {
+            found=$(git ls-remote --heads "https://github.com/mwaboff/$1" "refs/heads/$TARGET") || exit 1
+            if [ -n "$found" ]; then echo "$TARGET"; else echo main; fi
+          }
+          core=${CORE:-$(branch_of core)}
+          dawn=${DAWN:-$(branch_of dawn)}
+          echo "core $core, dawn $dawn"
+          echo "core=$core" >> "$GITHUB_OUTPUT"
+          echo "dawn=$dawn" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v7
+        with:
+          repository: mwaboff/core
+          ref: ${{ steps.refs.outputs.core }}
+          path: core
+      - uses: actions/checkout@v7
+        with:
+          repository: mwaboff/dawn
+          ref: ${{ steps.refs.outputs.dawn }}
+          path: dawn
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+          cache-dependency-path: core/pom.xml
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: dawn/package-lock.json
+      - run: npm ci
+        working-directory: dawn
+      - run: npm run e2e
+        working-directory: dawn
+      # Everybody in it is made up, and nobody outside this run can sign in with what it holds.
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: e2e-report
+          path: |
+            dawn/e2e-report
+            core/target/e2e.log
+          if-no-files-found: ignore
+          retention-days: 7
+          # When only this job is run again.
+          overwrite: true

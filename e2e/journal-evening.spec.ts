@@ -1,0 +1,125 @@
+import { EVERYONE, GM_ONLY, SECRET, expect, test } from './support/evening';
+
+const GM_PAGES = '**/api/dh/campaigns/*/journal/gm/pages/*';
+
+test('what a GM has typed survives a server that is away, and a closed page', async ({ evening }) => {
+  const { gm } = evening;
+  const { id } = await evening.addPage({ kind: 'PLACE', title: 'Highwater', parts: [{ text: 'A dry harbor.' }] });
+  await evening.openGmPage('Places', 'Highwater');
+  await gm.tap('Edit');
+  await gm.page.getByRole('textbox', { name: 'Text', exact: true }).fill('The tide came back.');
+
+  await gm.page.route(GM_PAGES, route => route.abort());
+  gm.expectFaults(/ERR_FAILED/);
+  await gm.tap('Save');
+  await expect(gm.page.getByText('Couldn’t save this page')).toBeVisible();
+  await gm.page.unroute(GM_PAGES);
+
+  // The browser asks whether to leave.
+  gm.page.once('dialog', dialog => dialog.accept());
+  await gm.page.goto('/campaigns');
+  await evening.openGmJournal();
+  await expect(gm.page.getByText('Your changes to “Highwater” aren’t saved.')).toBeVisible();
+  await gm.tap('Continue');
+  await gm.tap('Save');
+  await expect(gm.page.getByRole('button', { name: 'Edit', exact: true })).toBeVisible();
+  expect(textsOf((await evening.gmPage(id)).parts)).toEqual(['The tide came back.']);
+});
+
+test('a save stops when the page has other readers than the GM saw, and nothing gets out', async ({ evening }) => {
+  const { gm, nora } = evening;
+  const { id, readers } = await evening.addPage({ kind: 'PERSON', title: 'Silas', parts: [{ text: 'A host.' }] });
+  await evening.openGmPage('People', 'Silas');
+  await gm.tap('Edit');
+  await gm.page.getByRole('textbox', { name: 'Text', exact: true }).fill(`${SECRET}: he is the traitor.`);
+
+  // From now on this screen loads nothing new, so it doesn't know that the GM gives the page to everyone on their phone.
+  await gm.page.route('**/journal/**', async route => {
+    if (route.request().method() !== 'GET') await route.continue();
+  });
+  await evening.give(id, EVERYONE, readers);
+  gm.expectFaults(/\b409\b/);
+  await gm.tap('Save');
+  await expect(gm.page.getByText('Not saved: who can see this page has changed.')).toBeVisible();
+
+  await evening.openJournal(nora, id);
+  await expect(nora.page.getByText('A host.')).toBeVisible();
+});
+
+test('a page on the table comes to everyone and goes again', async ({ evening }) => {
+  const { gm, players } = evening;
+  await evening.addPage({ kind: 'PERSON', title: 'Silas', parts: [{ text: 'A host.' }, { heading: SECRET, text: SECRET, audience: GM_ONLY }] });
+  for (const player of players) await evening.openJournal(player);
+  await evening.openGmPage('People', 'Silas');
+  await gm.tap('Show “Silas” on the table');
+  await gm.tap('Share with everyone and show');
+
+  for (const player of players) {
+    await player.tap(/On the table Silas/);
+    await expect(player.page.getByText('A host.')).toBeVisible();
+  }
+  await gm.tap(gm.page.getByRole('button', { name: 'Stop showing Silas', exact: true }).first());
+  for (const player of players) await expect(player.page.getByText('A host.')).toBeHidden();
+});
+
+test('a page that is taken back goes from the screen, also when one answer is lost on the way', async ({ evening }) => {
+  const { nora } = evening;
+  const { id, readers: atFirst } = await evening.addPage({ kind: 'PERSON', title: 'Silas', parts: [{ text: 'A host.' }] });
+  const { readers } = await evening.give(id, EVERYONE, atFirst);
+  await evening.openJournal(nora, id);
+  await expect(nora.page.getByText('A host.')).toBeVisible();
+
+  // Once the page isn't news any more, nothing else asks for the lists.
+  await expect.poll(async () => (await (await nora.api.get(`${evening.api}/journal/status`)).json()).hasNews).toBe(false);
+  await nora.page.reload();
+  await expect(nora.page.getByText('A host.')).toBeVisible();
+
+  let requests = 0;
+  nora.expectFaults(/ERR_FAILED/);
+  await nora.page.route(`**${evening.api}/journal`, route => (++requests === 1 ? route.abort() : route.continue()));
+  await evening.give(id, GM_ONLY, readers);
+  // After the lost answer it asks again within ten seconds.
+  await expect(nora.page.getByText('A host.')).toBeHidden({ timeout: 15_000 });
+  expect(requests).toBeGreaterThan(1);
+});
+
+test('an evening: lines, a note that the players read while it is written, and the recap', async ({ evening }) => {
+  const { gm, nora } = evening;
+  await evening.openJournal(nora);
+  await evening.openGmJournal();
+  await gm.tap('Start session 1');
+  const line = gm.page.getByRole('textbox', { name: 'Write a line' });
+  await line.fill(`${SECRET}: the ferryman lies.`);
+  await gm.tap('GM only');
+  await line.fill('The river runs backwards.');
+  await gm.tap('Everyone');
+  await evening.tapPage(nora, 'Session 1');
+  await expect(nora.page.getByText('The river runs backwards.')).toBeVisible();
+
+  await line.focus();
+  await gm.tap('Write live for everyone');
+  const liveNote = gm.page.getByRole('textbox', { name: 'Write live for everyone' });
+  await liveNote.pressSequentially('Three bells', { delay: 60 });
+  await expect(nora.page.getByText('Three bells')).toBeVisible();
+  await liveNote.pressSequentially(' in the fog', { delay: 60 });
+  await expect(nora.page.getByText('Three bells in the fog')).toBeVisible();
+  await gm.tap('Done');
+  await gm.tap('Undo');
+  await expect(nora.page.getByText('Three bells')).toBeHidden();
+
+  await gm.tap('Write the recap');
+  await gm.tap('Who sees this part: GM only');
+  await gm.tap(/^Like the page/);
+  await gm.page.getByRole('textbox', { name: 'Text', exact: true }).fill('You crossed the river.');
+  await gm.tap('Save and end session');
+  await expect(nora.page.getByText('You crossed the river.')).toBeVisible();
+
+  const { pages } = await evening.gmIndex();
+  const { session, lines } = await evening.gmPage(pages[0].id);
+  expect(session.running).toBeFalsy();
+  expect(textsOf(lines)).toEqual([`${SECRET}: the ferryman lies.`, 'The river runs backwards.', 'Three bells in the fog']);
+});
+
+function textsOf(parts: { text: string }[]): string[] {
+  return parts.map(({ text }) => text);
+}
