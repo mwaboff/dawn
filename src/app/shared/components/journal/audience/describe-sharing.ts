@@ -54,7 +54,7 @@ export function withChange(page: GmJournalPage, { now, readers }: Pick<JournalAu
   return isAbout ? { ...withAudiences(page, now), readers } : page;
 }
 
-/** “In the cellar”, or "this part" if it has no heading. The only part of a session is its recap. */
+/** “In the cellar”, or "this part" if it has no heading. The first one of a session is its recap. */
 export function nameOnPage(page: GmJournalPage, id: string): string {
   if (id === page.id) return quoted(page.title);
   if (page.lines.some(line => line.id === id)) return 'this line';
@@ -62,7 +62,13 @@ export function nameOnPage(page: GmJournalPage, id: string): string {
   if (pin) return pin.label ? quoted(pin.label) : 'this pin';
   const heading = page.parts.find(part => part.id === id)?.heading;
   if (heading) return quoted(heading);
-  return page.kind === 'SESSION' && page.parts.length === 1 ? 'the recap' : 'this part';
+  return page.kind === 'SESSION' && page.parts[0]?.id === id ? 'the recap' : 'this part';
+}
+
+/** The same for the beginning of a sentence. */
+export function nameAtStart(page: GmJournalPage, id: string): string {
+  const name = nameOnPage(page, id);
+  return name.charAt(0).toUpperCase() + name.slice(1);
 }
 
 /** What the readers of a page, or of one thing on it, read. */
@@ -102,9 +108,8 @@ export function describeSharing(
   }
   if (narrower.length === 1) {
     const [{ id, lost }] = narrower;
-    const name = nameOnPage(now, id);
     const whom = lost.kind === 'ALL' ? 'everyone' : readersInSentence(lost, players);
-    return { text: [`${name.charAt(0).toUpperCase()}${name.slice(1)} is hidden from ${whom}.`, ...names].join(' '), warnings: [], isWider: false };
+    return { text: [`${nameAtStart(now, id)} is hidden from ${whom}.`, ...names].join(' '), warnings: [], isWider: false };
   }
   return names.length > 0 ? { text: names[0], warnings: [], isWider: false } : null;
 }

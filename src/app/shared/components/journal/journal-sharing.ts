@@ -5,7 +5,7 @@ import { GmJournalIndex, GmJournalPage, JournalAudience, JournalAudienceChange, 
 import { JournalService } from '../../services/journal.service';
 import { isGone, isRefused, statusOf } from '../../utils/http-error.utils';
 import { EVERYONE, GM_ONLY, compareReaders, isFor, isSameAudience, onlyFor } from './audience/audience-changes';
-import { SharingContext, audienceOf, describeSharing, nameOnPage, readersOf, statesOn, typeOn, withAudiences, withChange } from './audience/describe-sharing';
+import { SharingContext, audienceOf, describeSharing, nameAtStart, nameOnPage, readersOf, statesOn, thingsOn, typeOn, withAudiences, withChange } from './audience/describe-sharing';
 import { Unsure } from './audience/part-readers';
 import { JournalLive } from './journal-live.service';
 import { JournalPlace } from './journal-place';
@@ -20,7 +20,7 @@ export interface SharingMessage {
   /** What links give away. An open window says that itself. */
   readonly warnings?: readonly string[];
   readonly undo?: Sharing;
-  /** What nobody but the GM sees yet, for a button that gives it to everyone. */
+  /** What nobody but the GM sees yet, for a button that gives it to everyone. Stays until they do something. */
   readonly offer?: { readonly page: GmJournalPage; readonly id: string };
   /** Goes only when more is known: something is on its way, or it is not known whether it arrived. */
   readonly stays?: 'waiting' | 'notKnown';
@@ -57,6 +57,8 @@ class Underway {
   readonly changes: JournalAudienceChange[] = [];
   /** For boxes that are ticked one after the other: who they add up to. Only this is sent next. */
   readonly ticks = signal<JournalAudience | null>(null);
+  /** Chosen in a message that offers it. If it fails, that offers it again. */
+  isOffered = false;
 
   /** @param ids what gets another audience. Null if it can be anything on the page */
   constructor(readonly pageId: string, readonly ids: readonly string[] | null, readonly moment: object) {}
@@ -124,9 +126,9 @@ export class JournalSharing {
       untracked(() => this.message.update(message => (message?.onTable && message.onTable !== shown ? null : message)));
     });
     effect(() => {
-      // Given to somebody on another device, so "Only you see" is not true any more.
+      // Given to somebody on another device, or deleted there.
       const [offer, page] = [this.message()?.offer, this.store.gmPage()];
-      if (offer && page?.id === offer.page.id && readersOf(page, offer.id).kind !== 'GM') untracked(() => this.message.set(null));
+      if (offer && page?.id === offer.page.id && !offerOf(page, offer.id)) untracked(() => this.message.set(null));
     });
   }
 
@@ -153,9 +155,15 @@ export class JournalSharing {
     return !this.isInDoubt(pageId) && ticking !== undefined && this.underway().every(change => change === ticking || change.pageId !== pageId);
   }
 
-  /** @param opensPage whoever a part or pin is for gets its page too, with nothing else on it */
-  choose(page: GmJournalPage, id: string, audience: JournalAudience, opensPage = false): void {
-    if (this.isFree(page.id)) this.send(this.begin(page.id, [id]), page, id, audience, opensPage);
+  /**
+   * @param opensPage whoever a part or pin is for gets its page too, with nothing else on it
+   * @param isOffered it was chosen in a message
+   */
+  choose(page: GmJournalPage, id: string, audience: JournalAudience, opensPage = false, isOffered = false): void {
+    if (!this.isFree(page.id)) return;
+    const change = this.begin(page.id, [id]);
+    change.isOffered = isOffered;
+    this.send(change, page, id, audience, opensPage);
   }
 
   /**
@@ -286,14 +294,14 @@ export class JournalSharing {
 
   /** Says that only the GM sees the recap they have just saved, if that is so and nothing else is to be said. */
   tellOfRecap(page: GmJournalPage, id: string): void {
-    if (this.message() || !this.isFree(page.id) || readersOf(page, id).kind !== 'GM') return;
-    this.message.set({ text: 'Only you see the recap.', offer: { page, id } });
+    const offer = offerOf(page, id);
+    if (offer && !this.message() && this.isFree(page.id)) this.message.set({ text: `${nameAtStart(page, id)} is GM only.`, offer });
   }
 
   /** As "Everyone" in its window. The page is the one that the message was about, so the server refuses if others see it by now. */
   shareOffered(): void {
     const offer = this.message()?.offer;
-    if (offer) this.choose(offer.page, offer.id, EVERYONE, true);
+    if (offer) this.choose(offer.page, offer.id, EVERYONE, true, true);
   }
 
   undo(): void {
@@ -413,7 +421,7 @@ export class JournalSharing {
         const wish = change.ticks();
         const wasBefore = audienceOf(withAudiences(page, change.changes.flatMap(({ now }) => now)), id);
         this.onFailed(error, {
-          page, ids: [id], failedText: `Couldn’t save who sees ${nameOnPage(page, id)}.`, hasArrived: now => hasAll(now, id, audience),
+          page, ids: [id], failedText: `Couldn’t ${change.isOffered ? 'share' : 'save who sees'} ${nameOnPage(page, id)}.`, hasArrived: now => hasAll(now, id, audience), isOffered: change.isOffered,
           goOn: now => wish !== null && [audience, wasBefore].some(known => isSameAudience(known, audienceOf(now, id))) && this.takeAway(now, id, wish),
         });
       },
@@ -468,8 +476,8 @@ export class JournalSharing {
 
   private onFailed(
     error: unknown,
-    { page, ids, failedText, hasArrived, goOn, askAgain }: {
-      page: GmJournalPage; ids: readonly string[]; failedText: string; hasArrived: (now: GmJournalPage) => boolean;
+    { page, ids, failedText, hasArrived, isOffered, goOn, askAgain }: {
+      page: GmJournalPage; ids: readonly string[]; failedText: string; hasArrived: (now: GmJournalPage) => boolean; isOffered?: boolean;
       /** What is left to do. If it does something, that is told instead. */
       goOn?: (now: GmJournalPage) => boolean;
       /** For a change that the GM was asked about, after `Readers Changed`. If it asks, nothing else is told. */
@@ -480,8 +488,10 @@ export class JournalSharing {
       pageId: page.id,
       name: ids.length === 1 ? nameOnPage(page, ids[0]) : 'this page',
       settle: now => {
+        const offer = isOffered ? offerOf(now, ids[0]) : undefined;
         if (isReadersChanged(error)) {
-          return askAgain?.(now) ? null : { text: `${failedText} Who can see the page has changed in the meantime.` };
+          const why = offer ? 'The page has other readers now.' : 'Who can see the page has changed in the meantime.';
+          return askAgain?.(now) ? null : { text: `${failedText} ${why}`, offer };
         }
         if (!isRefused(error) && goOn?.(now)) return null;
         if (hasArrived(now)) {
@@ -489,7 +499,8 @@ export class JournalSharing {
           return told && { text: told.text, warnings: told.warnings };
         }
         const isAsBefore = ids.every(id => isSameAudience(audienceOf(now, id), audienceOf(page, id)));
-        return { text: isRefused(error) && isAsBefore ? `${failedText} Nothing has changed.` : failedText };
+        // That it is offered again says it too.
+        return { text: isRefused(error) && isAsBefore && !offer ? `${failedText} Nothing has changed.` : failedText, offer };
       },
     });
   }
@@ -544,6 +555,11 @@ export class JournalSharing {
     const open = this.store.gmPage();
     return open?.id === page.id ? open : page;
   }
+}
+
+/** What a message can offer to everyone: something that is there, and that only the GM sees. */
+function offerOf(page: GmJournalPage, id: string): SharingMessage['offer'] {
+  return thingsOn(page).some(thing => thing.id === id) && readersOf(page, id).kind === 'GM' ? { page, id } : undefined;
 }
 
 /** Whether a thing is for exactly these, and players who are named have its page too. */

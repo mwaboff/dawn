@@ -144,9 +144,9 @@ describe('A line that is written live', () => {
     vi.advanceTimersByTime(1000);
     expect(line.hasEnded()).toBe(true);
     expect(onEnded).toHaveBeenCalledOnce();
-    expect(line.whyEnded()).toBe('who would see this line has changed');
+    expect(line.whyEnded()).toBe('this line has other readers now');
     // Whoever finds it on the device must not send it either.
-    expect(kept).toMatchObject({ text: 'The river runs', problem: 'who would see this line has changed' });
+    expect(kept).toMatchObject({ text: 'The river runs', problem: 'this line has other readers now' });
 
     line.type('The river runs backwards');
     vi.advanceTimersByTime(20_000);
@@ -164,7 +164,7 @@ describe('A line that is written live', () => {
     line.type('The river runs');
     vi.advanceTimersByTime(20_000);
     expect(server.editLine).toHaveBeenCalledTimes(1);
-    expect(kept).toMatchObject({ text: 'The river runs', problem: 'players no longer saw you type it' });
+    expect(kept).toMatchObject({ text: 'The river runs', problem: 'its end wasn’t sent' });
   });
 
   it('keeps with the reason what was typed while the end was found out', () => {
@@ -175,7 +175,7 @@ describe('A line that is written live', () => {
     vi.advanceTimersByTime(400);
     line.type('The river runs');
     vi.advanceTimersByTime(20_000);
-    expect(kept).toMatchObject({ text: 'The river runs', problem: 'players no longer saw you type it' });
+    expect(kept).toMatchObject({ text: 'The river runs', problem: 'its end wasn’t sent' });
   });
 
   it('says that it was deleted somewhere else', () => {

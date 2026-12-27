@@ -100,10 +100,12 @@ export class JournalSession {
     const [asked, at, page] = [this.toCheck(), this.view.place.at(), this.view.page()];
     if (!asked) return;
     const { line, pageId } = asked;
-    const isStillThere = at.kind === 'page' && at.pageId === pageId;
-    if (isStillThere && page?.id !== pageId) return;
+    const isThere = page?.id === pageId;
+    const isOnItsWay = !isThere && at.kind === 'page' && at.pageId === pageId;
+    if (isOnItsWay) return;
     this.toCheck.set(null);
-    if (isStillThere) untracked(() => this.lines.startEditing({ key: line.key, text: line.text, stored: null, waiting: line }, pageId));
+    // Tonight can stand beside the list by itself, wherever the GM is.
+    if (isThere) untracked(() => this.lines.startEditing({ key: line.key, text: line.text, stored: null, waiting: line }, pageId));
   }
 
   /** Lines that still wait go first: once the session has ended it takes no more. */

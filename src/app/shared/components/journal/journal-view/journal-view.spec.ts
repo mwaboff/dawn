@@ -222,12 +222,15 @@ describe('JournalView', () => {
       pages['s6'] = { ...tonight, lines: [{ id: 'l1', text: 'The bell rang', live: false }] } as Partial<JournalPage>;
       await render(LAPTOP);
       await says(onTable('silas'), { ...shows('silas'), lines: [{ id: 'l1', text: 'The bell rang', live: false }] as JournalTable['lines'] });
-      expect(one('app-journal-table-rail h2 + *, app-journal-table-rail')!.textContent).toContain('The bell rang');
+      expect(one('app-journal-table-rail')!.textContent).toContain('The bell rang');
 
       await press('Tonight', one('app-journal-list')!);
       expect(one('app-journal-table-rail')!.textContent).toContain('Title of silas');
       expect(one('app-journal-table-rail')!.textContent).not.toContain('The bell rang');
       expect(main().textContent).toContain('The bell rang');
+
+      await says(undefined, { lines: contents.lines });
+      expect(one('app-journal-table-rail')).toBeNull();
     });
 
     describe('with the last lines', () => {

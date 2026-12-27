@@ -30,7 +30,7 @@
     </header>
   }
 
-  <div class="journal" [class.has-map]="isMap() && !written" [class.has-rail]="tableLayout.hasRail()" [style.padding-bottom.px]="session.keyboardLift() || null">
+  <div class="journal" [class.has-map]="isMap() && !written" [class.has-rail]="tableLayout.hasRail()" [class.has-offer]="sharing.message()?.offer" [style.padding-bottom.px]="session.keyboardLift() || null">
     @if (isWide()) {
       <nav aria-label="Journal">
         @if (outside(); as outside) {
@@ -54,7 +54,7 @@
         }
       }
     } @else {
-      <div #main class="main" tabindex="-1" [class.is-list]="!isWide() && isListOpen()" [class.is-notes]="opened.kind === 'notes'" [class.is-map]="isMap()">
+      <div #main class="main" tabindex="-1" [class.is-list]="!isWide() && isListOpen()" [class.is-notes]="opened.kind === 'notes'" [class.is-map]="isMap()" [class.is-tonight]="isGm() && isTonightOpen()">
         @if (tableLayout.hasStrip()) {
           <app-journal-table-strip [campaignId]="campaignId()" (opened)="place.go({ kind: 'page', pageId: $event })" (stopped)="sharing.stop()" />
         }

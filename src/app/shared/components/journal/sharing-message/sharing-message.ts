@@ -8,7 +8,7 @@ const SHOWN_MS = 6000;
 /** For a message that is longer than one can read in that time. */
 const MS_PER_LETTER = 60;
 
-/** Says who can see something now, with "Undo". It goes by itself, but not from under the finger or the focus. */
+/** Says who can see something now, with "Undo". It goes by itself, but not from under the finger or the focus, and not if it offers something. */
 @Component({
   selector: 'app-journal-sharing-message',
   template: `
@@ -51,11 +51,12 @@ export class SharingMessageLine implements OnInit, OnDestroy {
   protected readonly ignoreHeldEnter = ignoreHeldEnter;
   readonly isHeld = signal(false);
   private readonly isInView = computed(() => !this.isInFront() && !this.isOnMap());
-  /** The window in front shows it, not what lies behind that. */
+  /** The window in front shows it, not what lies behind that. What a message offers can be chosen in the window itself. */
   readonly shown = computed(() => {
     const message = this.sharing().message();
     if ((this.sharing().windows().at(-1) ?? null) !== (this.isInView() ? null : this)) return null;
-    return this.isWriting() && message?.stays === 'notKnown' ? null : message;
+    const isSaidThere = (this.isWriting() && message?.stays === 'notKnown') || (this.isInFront() && message?.offer);
+    return isSaidThere ? null : message;
   });
   /** The window has a place of its own for the warnings. */
   readonly text = computed(() => {
@@ -72,7 +73,7 @@ export class SharingMessageLine implements OnInit, OnDestroy {
     });
     effect(onCleanup => {
       const message = this.shown();
-      if (!message || message.stays || this.isHeld()) return;
+      if (!message || message.stays || message.offer || this.isHeld()) return;
       // The warnings may lie below what the window shows of itself. They come up here once it is closed.
       if (this.isInFront() && message.warnings?.length) return;
       const timer = setTimeout(() => untracked(() => this.sharing().message.set(null)), Math.max(SHOWN_MS, this.text()!.length * MS_PER_LETTER));

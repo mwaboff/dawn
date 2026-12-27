@@ -99,8 +99,9 @@ export class AudienceWindow implements OnInit {
   });
 
   ngOnInit(): void {
-    // What it says is about something else by now.
-    if (!this.sharing().message()?.stays) this.sharing().message.set(null);
+    // What it says is about something else by now. An offer waits behind the window.
+    const { message } = this.sharing();
+    if (!message()?.stays && !message()?.offer) message.set(null);
   }
 
   choose(option: AudienceOptionId): void {

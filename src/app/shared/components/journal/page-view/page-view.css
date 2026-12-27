@@ -47,6 +47,17 @@ footer { margin-top: 28px; padding-top: 12px; border-top: 1px solid var(--journa
 footer h2 { font-size: .9375rem; color: var(--color-parchment-a70); }
 footer ul { display: flex; flex-wrap: wrap; gap: 0 20px; list-style: none; }
 
+/* A running session where the GM writes: its title is one line that stays, so that "End session" is in reach below however many lines. */
+@container journal (min-width: 640px) {
+  :host(.is-running) header { display: flex; align-items: center; gap: 14px; min-height: 60px; margin: -22px -18px 0; padding: 0 18px; border-bottom: 1px solid var(--journal-line); background: var(--color-bg-dark); }
+  :host(.is-running) .head { flex: 1; display: flex; align-items: baseline; gap: 14px; min-width: 0; }
+  :host(.is-running) h1 { font-size: 1.1875rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  :host(.is-running) .about { order: 1; flex: none; margin: 0; }
+  :host(.is-running) :is(.summary, .portrait, .banner) { display: none; }
+  /* Not on a phone held sideways, where only two lines have room. */
+  @media (min-height: 501px) { :host(.is-running) header { position: sticky; z-index: 1; top: 0; } }
+}
+
 @container journal (max-width: 859px) {
   .has-portrait { align-items: start; }
   /* What can be done with the page has a row of its own below both. */

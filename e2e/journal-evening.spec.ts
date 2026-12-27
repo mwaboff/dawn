@@ -115,7 +115,7 @@ test('an evening: lines, a note that the players read while it is written, and t
   await gm.tap('End session');
   await gm.page.getByRole('textbox', { name: 'Text', exact: true }).fill('You crossed the river.');
   await gm.tap('Save and end session');
-  await expect(gm.page.getByText('Only you see the recap.')).toBeVisible();
+  await expect(gm.page.getByText('The recap is GM only.')).toBeVisible();
   await expect(nora.page.getByText('Lines from the evening')).toBeVisible();
   await expect(nora.page.getByText('You crossed the river.')).toBeHidden();
   await gm.tap('Share with everyone');

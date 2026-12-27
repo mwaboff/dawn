@@ -114,6 +114,8 @@ export class JournalWriting implements ChangeKeeper {
   writeRecap(page: GmJournalPage): void {
     const index = this.store.index();
     if (!isGmIndex(index)) return;
+    // Tonight can stand beside the list by itself, but only while it runs.
+    if (this.place.at().kind !== 'page') this.place.go({ kind: 'page', pageId: page.id });
     this.goOnOrBegin(
       ({ pageId, version }) => pageId === page.id && version === page.version,
       () => WrittenPage.ofRecap(this.tools(), page, recapForm(page, index)),

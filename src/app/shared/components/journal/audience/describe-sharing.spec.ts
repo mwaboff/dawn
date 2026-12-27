@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { GmJournalPage, JournalAudience } from '../../../models/journal-api.model';
 import { ALL, GM, gmJournalPage, journalEntry, some } from '../../../testing/journal-samples';
-import { describeSharing, statesOn, staysWith, withAudiences, withChange } from './describe-sharing';
+import { describeSharing, nameAtStart, nameOnPage, statesOn, staysWith, withAudiences, withChange } from './describe-sharing';
 
 const players = [
   { userId: 7, name: 'sam', characterNames: ['Tam Reed'] },
@@ -26,6 +26,17 @@ describe('withChange', () => {
     expect(withChange(before, { now, readers: 'new' })).toMatchObject({ readers: 'new', parts: [{}, { audience: ALL }] });
     expect(withChange(before, { now: [], readers: 'new' })).toBe(before);
     expect(withChange(before, { now: [{ ...now[0], id: 'elsewhere' }], readers: 'new' })).toBe(before);
+  });
+});
+
+describe('nameOnPage', () => {
+  it('knows the recap of a session, which stands first, unless it has a heading', () => {
+    const session = { ...page(ALL, GM), kind: 'SESSION' as const };
+    const named = { ...session, parts: [{ ...session.parts[0], heading: undefined }, session.parts[1]] };
+    expect(named.parts.map(({ id }) => nameOnPage(named, id))).toEqual(['the recap', 'this part']);
+    expect(nameAtStart(named, 'cellar')).toBe('The recap');
+    expect(nameOnPage(session, 'cellar')).toBe('“In the cellar”');
+    expect(nameOnPage({ ...named, kind: 'PLACE' }, 'cellar')).toBe('this part');
   });
 });
 

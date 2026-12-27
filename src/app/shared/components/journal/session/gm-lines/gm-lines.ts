@@ -96,14 +96,10 @@ export class GmLines {
     return stored ? partReaders(this.page().audience, stored.audience) : waiting!.audience;
   }
 
-  /** On a phone "GM only" would take the room of the line, and its lock says the same. */
-  protected hasWords({ readers, unsure }: PartSign): boolean {
-    return unsure !== undefined || readers?.kind !== 'GM' || this.session().isWide();
-  }
-
-  /** There the eye alone says "Everyone", as for most lines. */
-  protected hasWordsInButton(sign: PartSign): boolean {
-    return sign.unsure !== undefined || (sign.readers?.kind !== 'ALL' && this.hasWords(sign));
+  /** On a phone "GM only" would take the room of the line, and its lock says the same. On a button the eye does so for "Everyone", as for most lines. */
+  protected hasWords({ readers }: PartSign, isButton = false): boolean {
+    if (readers?.kind === 'GM') return this.session().isWide();
+    return !isButton || readers?.kind !== 'ALL';
   }
 
   private meantFor(line: GmLine): PartSign {

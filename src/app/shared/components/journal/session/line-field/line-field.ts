@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, ElementRef, afterNextRender, computed, inject, input, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterNextRender, computed, inject, input, signal, viewChild } from '@angular/core';
 
 import { GmJournalIndex } from '../../../../models/journal-api.model';
 import { DeliberateTaps } from '../../../../services/deliberate-taps.service';
@@ -28,6 +28,7 @@ import { READERS_CHANGED } from '../line-errors';
   host: {
     '[class.is-live]': 'writing().isLive()',
     '(focusout)': 'onFocusOut($event)',
+    '(document:pointerdown)': 'isPressed = true', '(document:pointerup)': 'onReleased()', '(document:pointercancel)': 'onReleased()',
   },
 })
 export class LineField {
@@ -42,6 +43,8 @@ export class LineField {
   private readonly box = viewChild.required(LineBox);
   /** From the box on, not from any button here: what comes with it would push that away under the finger. */
   protected readonly isInUse = signal(false);
+  protected isPressed = false;
+  private afterClick?: ReturnType<typeof setTimeout>;
   protected readonly isEmpty = computed(() => !this.writing().text().trim());
   protected readonly liveText = computed(() => {
     const writing = this.writing();
@@ -67,8 +70,9 @@ export class LineField {
     if (stuck.length === 0) return null;
     const changed = stuck.filter(({ problem }) => problem === READERS_CHANGED).length;
     if (stuck.length > 1) {
-      if (changed === stuck.length) return `Not saved: who would see these ${changed} lines has changed.`;
-      const why = changed > 0 ? ` Who would see ${changed} of them has changed.` : '';
+      if (changed === stuck.length) return `Not saved: these ${changed} lines have other readers now.`;
+      const why = changed > 0 ? ` ${changed} of them ${changed > 1 ? 'have' : 'has'} other readers now.` : '';
+      if (stuck.some(isPerhapsShared)) return `${stuck.length} lines may not have arrived.${why} They are safe on this device.`;
       return `Couldn’t save ${stuck.length} lines.${why} They are kept on this device.`;
     }
     const [line] = stuck;
@@ -91,6 +95,7 @@ export class LineField {
       if (start.isJustStarted) this.box().focus();
       start.isJustStarted = false;
     });
+    inject(DestroyRef).onDestroy(() => clearTimeout(this.afterClick));
   }
 
   protected startLive(event: MouseEvent): void {
@@ -121,7 +126,16 @@ export class LineField {
   }
 
   protected onFocusOut({ relatedTarget }: FocusEvent): void {
-    if (!this.host.contains(relatedTarget as Node | null)) this.isInUse.set(false);
+    if (!this.isPressed && !this.host.contains(relatedTarget as Node | null)) this.isInUse.set(false);
+  }
+
+  /** With the button above the field the lines move, so it goes only after the click that took the cursor away, which comes right after this. */
+  protected onReleased(): void {
+    this.isPressed = false;
+    clearTimeout(this.afterClick);
+    this.afterClick = setTimeout(() => {
+      if (!this.host.contains(document.activeElement)) this.isInUse.set(false);
+    });
   }
 
   /** For what shows players something. */
