@@ -115,7 +115,10 @@ export class JournalWriting implements ChangeKeeper {
       drafts: this.drafts,
       saves: this.saves,
       onSaved: (written, saved) => this.onSaved(written, saved),
-      onOther: theirs => this.page.set(WrittenPage.of(this.tools(), theirs)),
+      onOther: (written, theirs) => {
+        // The GM may have gone elsewhere while it was loaded.
+        if (this.page() === written) this.page.set(WrittenPage.of(this.tools(), theirs));
+      },
     };
   }
 

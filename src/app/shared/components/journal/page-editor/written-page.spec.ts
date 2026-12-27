@@ -207,9 +207,10 @@ describe('WrittenPage', () => {
     });
 
     it('hands over the other version, and gives up the GM\'s own', () => {
-      meetOther().loadOther();
+      const page = meetOther();
+      page.loadOther();
 
-      expect(onOther).toHaveBeenCalledWith(stored());
+      expect(onOther).toHaveBeenCalledWith(page, stored());
       expect(kept()).toEqual([]);
     });
 

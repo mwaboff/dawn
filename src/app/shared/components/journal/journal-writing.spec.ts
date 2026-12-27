@@ -6,7 +6,7 @@ import { Subject, switchMap } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AuthService } from '../../../core/services/auth.service';
-import { JournalStatus } from '../../models/journal-api.model';
+import { GmJournalPage, JournalStatus } from '../../models/journal-api.model';
 import { JournalService } from '../../services/journal.service';
 import { UnsavedChanges } from '../../services/unsaved-changes.service';
 import { FakeJournalServer } from '../../testing/fake-journal-server';
@@ -207,6 +207,25 @@ describe('Writing in the Journal', () => {
       expect(one('.journal-notice')).toBeNull();
     });
 
+    it('is folded into one line if there are several', async () => {
+      await render(LAPTOP);
+      for (const [title, next] of [['The mill', 'People'], ['The bell', 'Places']]) {
+        await press('New page');
+        await press('Place');
+        await type('label input', title);
+        await press(next);
+      }
+      expect(one('nav summary')!.textContent).toBe('2 unsaved pages');
+      expect(Array.from(host.querySelectorAll('nav li p')).map(({ textContent }) => textContent)).toEqual([
+        'Your new page “The mill” isn’t saved.', 'Your new page “The bell” isn’t saved.',
+      ]);
+
+      await press('Continue');
+      expect(one<HTMLInputElement>('label input')!.value).toBe('The mill');
+      expect(one('nav summary')).toBeNull();
+      expect(one('nav .journal-notice')!.textContent).toContain('The bell');
+    });
+
     it('is offered beside the list if a save fails after the GM went on', async () => {
       const answer = new Subject<never>();
       server.updatePage.mockReturnValueOnce(answer);
@@ -309,6 +328,24 @@ describe('Writing in the Journal', () => {
     expect(one<HTMLTextAreaElement>('textarea')!.value).toBe('Theirs, and this evening');
   });
 
+  it('stays where the GM went while the other version was loaded', async () => {
+    await render(LAPTOP, 'silas');
+    await press('Edit');
+    await type('textarea', 'Mine');
+    server.changeElsewhere('silas', { title: 'Old Silas' });
+    await press('Save');
+    const answer = new Subject<GmJournalPage>();
+    server.getGmPage.mockReturnValueOnce(answer);
+    await press('Load the other version');
+    await confirm();
+    await press('Places');
+    answer.next(server.pages.get('silas')!);
+    await fixture.whenStable();
+
+    expect(isWriting()).toBe(false);
+    expect(one('.main h1')!.textContent).toBe('Places');
+  });
+
   it.each([PHONE, LAPTOP])('stays open for what is typed while the save runs, at %i px', async width => {
     const answer = new Subject<void>();
     const { createPage } = server;
@@ -337,6 +374,7 @@ describe('Writing in the Journal', () => {
     await render(LAPTOP, 'silas');
     await press('Edit');
     await type('textarea', 'Changed');
+    await press('Add a part');
     await press('Places');
     await changeElsewhere(() => server.pages.delete('silas'));
     await press('The inn');
