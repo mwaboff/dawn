@@ -1,4 +1,7 @@
-<h1>{{ section().title }}</h1>
+<header>
+  <h1>{{ section().title }}</h1>
+  <ng-content />
+</header>
 
 <ul [class.cards]="hasCards()" [class.cards--wide]="hasCards() && section().cards === 'wide'">
   @for (entry of entries(); track entry.page?.id ?? entry.character?.sheetId) {

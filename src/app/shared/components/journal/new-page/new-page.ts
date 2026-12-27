@@ -3,7 +3,8 @@ import { ChangeDetectionStrategy, Component, booleanAttribute, input, output, si
 import { JournalPageKind } from '../../../models/journal-api.model';
 import { Popover } from '../../popover/popover';
 
-const KINDS: readonly { readonly kind: JournalPageKind; readonly label: string }[] = [
+/** What a GM can begin from "New". */
+export const WRITABLE_KINDS: readonly { readonly kind: JournalPageKind; readonly label: string }[] = [
   { kind: 'PERSON', label: 'Person' },
   { kind: 'PLACE', label: 'Place' },
   { kind: 'QUEST', label: 'Quest' },
@@ -41,7 +42,7 @@ export class NewPage {
   readonly hasWords = input(false, { transform: booleanAttribute });
   readonly chosen = output<JournalPageKind>();
   readonly isOpen = signal(false);
-  readonly kinds = KINDS;
+  readonly kinds = WRITABLE_KINDS;
 
   choose(kind: JournalPageKind): void {
     this.isOpen.set(false);

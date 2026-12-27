@@ -2,7 +2,7 @@ import { Signal, computed, inject, linkedSignal, untracked } from '@angular/core
 import { EMPTY } from 'rxjs';
 
 import { AuthService } from '../../../core/services/auth.service';
-import { GmJournalPage, JournalPageKind } from '../../models/journal-api.model';
+import { GmJournalPage, JournalCharacter, JournalPageKind } from '../../models/journal-api.model';
 import { JournalService } from '../../services/journal.service';
 import { ChangeKeeper, UnsavedChanges } from '../../services/unsaved-changes.service';
 import { SaveQueue } from '../../utils/save-queue';
@@ -31,8 +31,14 @@ export class JournalWriting implements ChangeKeeper {
   /** Written before and not saved: on a page what belongs to it, on the start everything. */
   readonly unsaved = computed<readonly StoredDraft[]>(() => {
     const at = this.place.at();
-    if (!this.mayWrite() || (at.kind !== 'page' && at.kind !== 'start')) return [];
-    return this.drafts.of(this.campaignId()).filter(draft => at.kind === 'start' || draft.pageId === at.pageId);
+    if (!this.mayWrite()) return [];
+    const drafts = this.drafts.of(this.campaignId());
+    switch (at.kind) {
+      case 'start': return drafts;
+      case 'page': return drafts.filter(({ pageId }) => pageId === at.pageId);
+      case 'character': return drafts.filter(draft => isPageOf(at.sheetId, draft));
+      default: return [];
+    }
   });
 
   constructor(
@@ -50,13 +56,12 @@ export class JournalWriting implements ChangeKeeper {
 
   /** Goes on with what was written on the page before, if it was not saved. */
   edit(page: GmJournalPage): void {
-    const draft = this.drafts.of(this.campaignId()).filter(({ pageId }) => pageId === page.id).at(-1);
-    if (draft) {
-      this.goOn(draft);
-      return;
-    }
-    this.markScroll();
-    this.page.set(WrittenPage.of(this.tools(), page));
+    this.goOnOrBegin(({ pageId }) => pageId === page.id, () => WrittenPage.of(this.tools(), page));
+  }
+
+  /** The first page of a character. */
+  writeAbout({ sheetId, name }: JournalCharacter): void {
+    this.goOnOrBegin(draft => isPageOf(sheetId, draft), () => WrittenPage.ofNew(this.tools(), newForm('CHARACTER', { title: name, sheetId })));
   }
 
   goOn(draft: StoredDraft): void {
@@ -94,6 +99,16 @@ export class JournalWriting implements ChangeKeeper {
     return this.drafts.unkeptTitles().map(title => `the Journal page “${title}”`).join(', ');
   }
 
+  private goOnOrBegin(isIts: (draft: StoredDraft) => boolean, begin: () => WrittenPage): void {
+    const draft = this.drafts.of(this.campaignId()).filter(isIts).at(-1);
+    if (draft) {
+      this.goOn(draft);
+      return;
+    }
+    this.markScroll();
+    this.page.set(begin());
+  }
+
   /** Only when leaving what is read: from an editor there is nothing to come back to. */
   private markScroll(): void {
     if (!this.page()) this.place.markScroll();
@@ -106,6 +121,7 @@ export class JournalWriting implements ChangeKeeper {
       drafts: this.drafts,
       saves: this.saves,
       onSaved: (written, saved) => this.onSaved(written, saved),
+      onDeleted: written => this.onDeleted(written),
       onOther: theirs => this.page.set(WrittenPage.of(this.tools(), theirs)),
     };
   }
@@ -120,4 +136,14 @@ export class JournalWriting implements ChangeKeeper {
     if (at.kind === 'page' && at.pageId === saved.id) this.close();
     else this.place.goToNew(saved.id, sectionOfKind(saved.kind).id);
   }
+
+  private onDeleted(written: WrittenPage): void {
+    if (this.page() === written) this.place.back();
+    this.store.reload();
+  }
+}
+
+/** A character has at most one page, so another draft without a page is not about them. */
+function isPageOf(sheetId: number, { pageId, form }: StoredDraft): boolean {
+  return pageId === null && form.kind === 'CHARACTER' && form.sheetId === sheetId;
 }

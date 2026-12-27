@@ -274,4 +274,82 @@ describe('Writing in the Journal', () => {
     expect(button('Edit')).toBeUndefined();
     expect(button('New page')).toBeUndefined();
   });
+
+  it('makes a page for the open section', async () => {
+    await render(PHONE);
+    await press('Places');
+    await press('+');
+    await type('label input', 'The mill');
+    await press('Save');
+
+    expect([...server.pages.values()].at(-1)).toMatchObject({ kind: 'PLACE', title: 'The mill' });
+  });
+
+  it('deletes a page, and leads back', async () => {
+    await render(PHONE);
+    await press('People');
+    server.pages.set('pell', gmJournalPage('pell', { title: 'Pell' }));
+    await press('Silas');
+    await press('Edit');
+    await press('Delete this page');
+    one<HTMLElement>('.dialog-btn--confirm')!.click();
+    await fixture.whenStable();
+
+    expect(server.pages.has('silas')).toBe(false);
+    expect(isWriting()).toBe(false);
+    expect(one('.notice')).toBeNull();
+    expect(one('h1')!.textContent).toBe('People');
+  });
+
+  describe('about a character without a page', () => {
+    const tam = { sheetId: 12, name: 'Tam Reed', className: 'Ranger', level: 3 };
+    beforeEach(() => (server.characters = [tam]));
+
+    async function openTam(): Promise<void> {
+      await render(PHONE);
+      await press('Characters');
+      await press('Tam Reed');
+    }
+
+    it('opens an empty page, and makes it when it is saved', async () => {
+      await openTam();
+      expect(main().textContent).toContain('Ranger, level 3');
+      expect(one('a[href="/character/12"]')).not.toBeNull();
+      await press('Edit');
+      await type('textarea', 'Afraid of water');
+      await press('Save');
+
+      expect([...server.pages.values()].at(-1)).toMatchObject({ kind: 'CHARACTER', character: { sheetId: 12 } });
+      expect(main().textContent).toContain('Afraid of water');
+      await press('Back to');
+      expect(one('h1')!.textContent).toBe('Characters');
+    });
+
+    it('offers there what was not saved', async () => {
+      await openTam();
+      await press('Edit');
+      await type('textarea', 'Afraid');
+      await comeBack(PHONE);
+      await press('Characters');
+      await press('Tam Reed');
+      expect(one('.journal-notice')!.textContent).toContain('isn’t saved');
+
+      await press('Edit');
+      expect(one<HTMLTextAreaElement>('textarea')!.value).toBe('Afraid');
+    });
+
+    it('shows the page that somebody else has made meanwhile', async () => {
+      await openTam();
+      await changeElsewhere(() => server.pages.set('tam', gmJournalPage('tam', { kind: 'CHARACTER', title: 'Tam Reed', character: tam })));
+
+      expect(main().textContent).toContain('Text of tam');
+    });
+
+    it('goes back to the start if they leave the campaign', async () => {
+      await openTam();
+      await changeElsewhere(() => (server.characters = []));
+
+      expect(view.way()).toEqual(JOURNAL_START);
+    });
+  });
 });

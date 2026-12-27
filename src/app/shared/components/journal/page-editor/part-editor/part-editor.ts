@@ -7,6 +7,7 @@ import { audienceWords } from '../../audience/audience-words';
 import { partReaders } from '../../audience/part-readers';
 import { LinkablePage } from '../../markdown/journal-textarea/journal-text-editing';
 import { JournalTextarea } from '../../markdown/journal-textarea/journal-textarea';
+import { LineRange } from '../../markdown/journal-textarea/markdown-edits';
 import { PartForm } from '../page-form';
 
 /** One part of a page: who sees it now, its heading and its text. */
@@ -27,11 +28,15 @@ export class PartEditor {
   readonly pages = input.required<readonly LinkablePage[]>();
   readonly canMoveUp = input(false);
   readonly canMoveDown = input(false);
+  /** It has the lines that were hidden just now, which can be taken back. */
+  readonly isJustHidden = input(false);
 
   readonly changed = output<Partial<Pick<PartForm, 'heading' | 'text'>>>();
   readonly moved = output<-1 | 1>();
   readonly deleted = output<void>();
   readonly restored = output<void>();
+  readonly linesHidden = output<LineRange>();
+  readonly hidingUndone = output<void>();
 
   private readonly box = viewChild(JournalTextarea);
   private readonly more = viewChild<ElementRef<HTMLElement>>('more');

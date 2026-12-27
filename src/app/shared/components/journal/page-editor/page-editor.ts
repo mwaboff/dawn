@@ -3,12 +3,16 @@ import {
   viewChild, viewChildren,
 } from '@angular/core';
 
-import { GmJournalIndex, GmJournalPage, JournalAudience } from '../../../models/journal-api.model';
+import { GmJournalIndex, GmJournalPage, JournalAudience, JournalNpc } from '../../../models/journal-api.model';
 import { ConfirmDialog } from '../../confirm-dialog/confirm-dialog';
 import { SaveProblem } from '../../save-problem/save-problem';
+import { npcsWithoutPage } from '../journal-contents';
 import { JournalTextEditing } from '../markdown/journal-textarea/journal-text-editing';
 import { JournalTextareaBar } from '../markdown/journal-textarea/journal-textarea-bar';
-import { PartForm } from './page-form';
+import { PageView } from '../page-view/page-view';
+import { NpcChoice } from './npc-choice/npc-choice';
+import { PageDetails } from './page-details/page-details';
+import { PartForm, previewOf } from './page-form';
 import { PartEditor } from './part-editor/part-editor';
 import { WrittenPage } from './written-page';
 
@@ -18,7 +22,7 @@ const LIKE_THE_PAGE: JournalAudience = { kind: 'ALL' };
 /** The whole of one page to write. It fills its box, and only the page itself scrolls. */
 @Component({
   selector: 'app-journal-page-editor',
-  imports: [ConfirmDialog, JournalTextareaBar, PartEditor, SaveProblem],
+  imports: [ConfirmDialog, JournalTextareaBar, NpcChoice, PageDetails, PageView, PartEditor, SaveProblem],
   templateUrl: './page-editor.html',
   styleUrls: ['./page-editor.css', '../journal-shared.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -28,6 +32,7 @@ export class PageEditor {
   private readonly injector = inject(Injector);
   private readonly changes = inject(ChangeDetectorRef);
 
+  readonly campaignId = input.required<number>();
   readonly written = input.required<WrittenPage>();
   readonly index = input.required<GmJournalIndex>();
   /** The page as the server has it now, for who sees what. Null while it isn't loaded. */
@@ -38,9 +43,10 @@ export class PageEditor {
   readonly closed = output<void>();
 
   private readonly heading = viewChild.required<ElementRef<HTMLElement>>('heading');
-  private readonly title = viewChild.required<ElementRef<HTMLInputElement>>('title');
+  private readonly title = viewChild<ElementRef<HTMLInputElement>>('title');
   private readonly partEditors = viewChildren(PartEditor);
   readonly isAsking = signal(false);
+  readonly isPreview = signal(false);
 
   readonly form = computed(() => this.written().form());
   readonly isNew = computed(() => this.written().pageId() === null);
@@ -53,10 +59,21 @@ export class PageEditor {
     return (this.stored() ?? this.index().pages.find(page => page.id === id))?.audience ?? null;
   });
 
+  /** The page as it would read now. Null while the text is on screen. */
+  readonly preview = computed(() => (this.isPreview() && this.isWide() ? previewOf(this.form(), this.stored()) : null));
+  /** Only as long as a new person has no name. */
+  readonly npcChoices = computed(() => {
+    const { kind, title } = this.form();
+    const npcs = this.isNew() && kind === 'PERSON' && !title.trim() ? npcsWithoutPage(this.index()) : [];
+    return npcs.length > 0 ? npcs : null;
+  });
+
   readonly problemText = computed(() => {
     const problem = this.written().problem();
     switch (problem?.kind) {
       case 'failed': return `Couldn’t save this page${problem.because ? `: ${problem.because}` : ''}. Your text is still here.`;
+      case 'notDeleted': return `Couldn’t delete this page${problem.because ? `: ${problem.because}` : ''}.`;
+      case 'noSheet': return 'The sheet can’t be linked to this page any more. Your text is still here.';
       case 'changed': return 'This page was changed on another device.';
       case 'deleted': return 'This page was deleted on another device. Your text is still here.';
       default: return null;
@@ -65,16 +82,19 @@ export class PageEditor {
 
   constructor() {
     // Reading a page doesn't need the phone's keyboard, naming a new one does.
-    afterNextRender(() => (this.isNew() && !this.form().title ? this.title() : this.heading()).nativeElement.focus({ preventScroll: true }));
+    afterNextRender(() => (this.isNew() && !this.form().title ? this.title() ?? this.heading() : this.heading()).nativeElement.focus({ preventScroll: true }));
     effect(() => {
-      if (this.written().problem()?.kind === 'noTitle') this.title().nativeElement.focus();
+      if (this.written().problem()?.kind !== 'noTitle') return;
+      this.isPreview.set(false);
+      this.title()?.nativeElement.focus();
     });
   }
 
   /** As the server has it, or as it would start: like the page while that is hidden, and hidden otherwise. */
   audienceOf(part: PartForm): JournalAudience | null {
     if (part.audience) return part.audience;
-    if (part.id) return this.stored()?.parts.find(({ id }) => id === part.id)?.audience ?? null;
+    const source = part.id ?? part.likePart;
+    if (source) return this.stored()?.parts.find(({ id }) => id === source)?.audience ?? null;
     return this.pageAudience()?.kind === 'GM' ? LIKE_THE_PAGE : GM_ONLY;
   }
 
@@ -103,6 +123,17 @@ export class PageEditor {
   restorePart(key: string): void {
     this.written().restorePart(key);
     this.focusAfterwards(key);
+  }
+
+  undoHiding(key: string): void {
+    this.written().undoHiding();
+    this.focusAfterwards(key);
+  }
+
+  chooseNpc({ sheetId, name }: JournalNpc): void {
+    this.written().change({ title: name, sheetId });
+    this.changes.detectChanges();
+    this.partEditors()[0]?.focusText();
   }
 
   cancel(): void {

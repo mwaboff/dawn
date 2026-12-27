@@ -1,0 +1,37 @@
+@let page = form();
+<details>
+  <summary>Details</summary>
+  <label>
+    <span>In one line</span>
+    <input #summary type="text" autocomplete="off" maxlength="300" [value]="page.summary" (input)="changed.emit({ summary: summary.value })" />
+  </label>
+  @if (canChangeKind()) {
+    <label>
+      <span>Section</span>
+      <select #kind (change)="changeKind(kind.value)">
+        @for (choice of kinds; track choice.kind) {
+          <option [value]="choice.kind" [selected]="choice.kind === page.kind">{{ choice.label }}</option>
+        }
+      </select>
+    </label>
+  }
+  @if (page.kind === 'PERSON' && npcs().length > 0) {
+    <label>
+      <span>NPC sheet</span>
+      <select #sheet (change)="changeSheet(sheet.value)">
+        <option value="" [selected]="page.sheetId === undefined">None</option>
+        @for (npc of npcs(); track npc.sheetId) {
+          <option [value]="npc.sheetId" [selected]="npc.sheetId === page.sheetId">{{ npc.name }}</option>
+        }
+      </select>
+    </label>
+  }
+  @if (canDelete()) {
+    <button type="button" class="journal-link delete" (click)="isAsking.set(true)">Delete this page</button>
+  }
+</details>
+
+@if (isAsking()) {
+  <app-confirm-dialog title="Delete this page?" message="It is gone for everyone who sees it, and you can’t get it back." confirmLabel="Delete" surface="sheet"
+    (confirmed)="isAsking.set(false); deleted.emit()" (cancelled)="isAsking.set(false)" />
+}

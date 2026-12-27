@@ -8,6 +8,8 @@ export type JournalSpot =
   | { readonly kind: 'section'; readonly section: JournalSectionId }
   /** With `partId` it opens at that part. */
   | { readonly kind: 'page'; readonly pageId: string; readonly partId?: string }
+  /** A character without a page, for a GM who may write one. */
+  | { readonly kind: 'character'; readonly sheetId: number }
   | { readonly kind: 'search'; readonly words: string }
   | { readonly kind: 'table' }
   | { readonly kind: 'notes' };
@@ -102,6 +104,7 @@ export class JournalPlace {
       case 'table': return 'On the table';
       case 'notes': return 'Session notes';
       case 'page': return (index && findPage(index, spot.pageId)?.title) ?? null;
+      case 'character': return index?.characters.find(({ sheetId }) => sheetId === spot.sheetId)?.name ?? null;
       case 'section': {
         const section = sectionById(spot.section);
         return index && entriesOf(index, section).length > 0 ? section.title : null;
@@ -119,6 +122,7 @@ function leftAt(step: JournalStep, scroll: number): JournalStep {
 export function isSamePlace(a: JournalSpot, b: JournalSpot): boolean {
   if (a.kind === 'page' && b.kind === 'page') return a.pageId === b.pageId;
   if (a.kind === 'section' && b.kind === 'section') return a.section === b.section;
+  if (a.kind === 'character' && b.kind === 'character') return a.sheetId === b.sheetId;
   return a.kind === b.kind;
 }
 

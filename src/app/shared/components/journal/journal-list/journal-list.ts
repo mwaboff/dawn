@@ -36,14 +36,23 @@ export class JournalList {
     const beside = this.beside();
     return beside?.kind === 'page' ? beside.pageId : null;
   });
+  readonly openSheetId = computed(() => {
+    const beside = this.beside();
+    return beside?.kind === 'character' ? beside.sheetId : null;
+  });
   private readonly sectionBeside = computed<JournalSectionId | null>(() => {
     const beside = this.beside();
     if (beside?.kind === 'section') return beside.section;
+    if (beside?.kind === 'character') return 'characters';
     const page = beside?.kind === 'page' && findPage(this.index(), beside.pageId);
     return page && !page.session?.running ? sectionOfKind(page.kind).id : null;
   });
   /** The section that shows its things. Another tap on it folds them away. */
   readonly openSection = linkedSignal(() => this.sectionBeside());
+
+  isOpenBeside({ page, character }: JournalEntry): boolean {
+    return page ? page.id === this.openPageId() : character?.sheetId === this.openSheetId();
+  }
 
   onSection(section: JournalSectionId): void {
     const beside = this.beside();

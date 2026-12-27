@@ -4,6 +4,7 @@ header { flex: none; display: flex; align-items: center; gap: 8px; max-width: 67
 h1 { flex: 1; font-size: 1.0625rem; text-align: center; }
 h1:focus { outline: none; }
 .cancel:disabled { opacity: .5; cursor: default; }
+.preview { padding-inline: 14px; font-size: .9375rem; }
 /* As wide while it says "Saving". */
 .save { min-width: 96px; }
 .save[aria-disabled='true'] { opacity: .6; cursor: default; }
@@ -11,6 +12,7 @@ h1:focus { outline: none; }
 .scroll { flex: 1; min-height: 0; padding: 0 18px 56px; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--color-accent-a30) transparent; }
 .scroll > * { max-width: 638px; }
 .scroll > app-journal-textarea-bar { margin-bottom: 16px; }
+.scroll > app-journal-page-view { padding-top: 8px; }
 
 label { display: block; }
 label span { font-size: .9375rem; color: var(--color-parchment-a70); }
@@ -29,7 +31,8 @@ label input {
   color: var(--color-parchment);
 }
 label input:focus { outline: none; border-color: var(--color-accent); }
-label input:read-only { border-color: transparent; background: none; padding-inline: 0; }
+/* The name comes from the sheet. */
+.character { font-family: var(--font-display); font-size: 1.375rem; font-weight: 700; line-height: 1.25; overflow-wrap: anywhere; }
 .title-problem { margin-top: 6px; font-size: .9375rem; color: var(--color-error-text-on-dark); }
 
 .add { margin-top: 14px; }

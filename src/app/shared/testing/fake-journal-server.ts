@@ -3,7 +3,7 @@ import { NEVER, Observable, defer, of, switchMap, throwError, timer } from 'rxjs
 import { vi } from 'vitest';
 
 import {
-  CreateJournalPageRequest, GmJournalIndex, GmJournalPage, GmJournalPart, JournalNpc, JournalPlayer, UpdateJournalPageRequest,
+  CreateJournalPageRequest, GmJournalIndex, GmJournalPage, GmJournalPart, JournalCharacterEntry, JournalNpc, JournalPlayer, UpdateJournalPageRequest,
 } from '../models/journal-api.model';
 
 /**
@@ -14,6 +14,7 @@ export class FakeJournalServer {
   readonly pages = new Map<string, GmJournalPage>();
   players: JournalPlayer[] = [];
   npcs: JournalNpc[] = [];
+  characters: JournalCharacterEntry[] = [];
   isEnded = false;
   /** What happens to the next saves, one each. `lost`: it arrives, but its answer doesn't. `slow`: it takes a second. */
   readonly next: ('lost' | 'silent' | 'slow' | number | HttpErrorResponse)[] = [];
@@ -23,8 +24,10 @@ export class FakeJournalServer {
     campaignName: 'The Long Road',
     revision: `r${this.ids}`,
     isEnded: this.isEnded,
-    pages: [...this.pages.values()].map(({ id, kind, title, summary, audience }) => ({ id, kind, title, summary, audience })),
-    characters: [],
+    pages: [...this.pages.values()].map(({ id, kind, title, summary, audience, npc }) => ({ id, kind, title, summary, audience, npc })),
+    characters: this.characters.map(character => ({
+      ...character, pageId: [...this.pages.values()].find(page => page.character?.sheetId === character.sheetId)?.id,
+    })),
     npcs: this.npcs,
     players: this.players,
     nextSessionNumber: 1,
@@ -34,9 +37,10 @@ export class FakeJournalServer {
 
   readonly createPage = vi.fn((_: number, request: CreateJournalPageRequest) => this.save(() => {
     const id = `page${++this.ids}`;
-    const { kind, title = '', summary, parts = [] } = request;
+    const { kind, title = '', summary, sheetId, parts = [] } = request;
     const page: GmJournalPage = {
-      id, kind, title, summary: summary ?? undefined, version: 0, audience: { kind: 'GM' }, lines: [], pins: [], mentionedIn: [],
+      id, kind, title, summary: summary ?? undefined, npc: this.npcs.find(npc => npc.sheetId === sheetId),
+      character: this.characters.find(character => character.sheetId === sheetId), version: 0, audience: { kind: 'GM' }, lines: [], pins: [], mentionedIn: [],
       parts: parts.map(({ heading, text, audience }) => (
         { id: `part${++this.ids}`, heading: heading ?? undefined, text, audience: audience ?? { kind: 'ALL' } })),
     };

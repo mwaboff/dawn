@@ -16,7 +16,7 @@ import { JournalLive } from '../journal-live.service';
 import { JOURNAL_START, JournalNotice, JournalPlace, JournalSpot, JournalStep, JournalWay } from '../journal-place';
 import { JournalSource, JournalStore } from '../journal-store.service';
 import { JournalWriting } from '../journal-writing';
-import { NewPage } from '../new-page/new-page';
+import { NewPage, WRITABLE_KINDS } from '../new-page/new-page';
 import { PageEditor } from '../page-editor/page-editor';
 import { PageView, ReadablePage } from '../page-view/page-view';
 import { SectionView } from '../section-view/section-view';
@@ -90,10 +90,18 @@ export class JournalView {
     scrolled: () => this.main()?.nativeElement.scrollTop ?? 0,
   });
   readonly writing = new JournalWriting(this.campaignId, this.mayWrite, this.place);
+  /** The one that is open without a page. */
+  readonly character = computed(() => {
+    const at = this.place.at();
+    return at.kind === 'character' ? this.store.index()?.characters.find(({ sheetId }) => sheetId === at.sheetId) ?? null : null;
+  });
   /** What is open. Beside the list the GM's start is not a screen: it is what they most likely need. */
   readonly open = computed<JournalSpot>(() => {
     const at = this.place.at();
     const index = this.store.index();
+    // It has a page by now.
+    const pageId = this.character()?.pageId;
+    if (pageId) return { kind: 'page', pageId };
     if (at.kind !== 'start' || !this.isGm() || !this.isWide() || !index) return at;
     const tonight = runningSession(index);
     if (tonight) return { kind: 'page', pageId: tonight.id };
@@ -115,9 +123,19 @@ export class JournalView {
     return page && 'version' in page ? page : null;
   });
 
-  private readonly isInEmptySection = computed(() => {
+  readonly canEdit = computed(() => this.mayWrite() && (this.open().kind === 'character' ? this.character() !== null : this.gmPage() !== null));
+  /** What "New" in the open section makes. */
+  readonly kindToAdd = computed(() => {
+    const open = this.open();
+    if (!this.mayWrite() || open.kind !== 'section') return null;
+    const { kind } = sectionById(open.section);
+    return WRITABLE_KINDS.some(writable => writable.kind === kind) ? kind : null;
+  });
+
+  private readonly isPlaceGone = computed(() => {
     const at = this.place.at();
     const index = this.store.index();
+    if (at.kind === 'character') return index !== null && (this.character() === null || !this.mayWrite());
     return at.kind === 'section' && index !== null && entriesOf(index, sectionById(at.section)).length === 0;
   });
 
@@ -151,7 +169,7 @@ export class JournalView {
       });
     });
     effect(() => {
-      const isNothingHere = this.store.isClosed() || this.isInEmptySection();
+      const isNothingHere = this.store.isClosed() || this.isPlaceGone();
       if (isNothingHere && !this.writing.page() && this.place.at().kind !== 'start') untracked(() => this.place.startOver());
     });
     effect(() => {
@@ -167,7 +185,19 @@ export class JournalView {
     });
   }
 
-  openSheet(sheetId: number): void {
+  /** Its sheet, or for a GM who may write the page that it doesn't have yet. */
+  openCharacter(sheetId: number): void {
+    if (this.mayWrite()) this.place.go({ kind: 'character', sheetId });
+    else this.openSheet(sheetId);
+  }
+
+  edit(): void {
+    const [character, page] = [this.character(), this.gmPage()];
+    if (this.open().kind === 'character' && character) this.writing.writeAbout(character);
+    else if (page) this.writing.edit(page);
+  }
+
+  private openSheet(sheetId: number): void {
     void this.router.navigateByUrl(characterSheetPath(sheetId));
   }
 

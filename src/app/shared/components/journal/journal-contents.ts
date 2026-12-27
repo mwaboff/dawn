@@ -1,5 +1,5 @@
 import {
-  GmJournalIndex, GmJournalPage, JournalCharacter, JournalCharacterEntry, JournalIndex, JournalNewsItem, JournalPage, JournalPageKind,
+  GmJournalIndex, GmJournalPage, JournalCharacter, JournalCharacterEntry, JournalIndex, JournalNewsItem, JournalNpc, JournalPage, JournalPageKind,
   JournalPageSummary, JournalSession,
 } from '../../models/journal-api.model';
 
@@ -50,6 +50,12 @@ export function sectionOfKind(kind: JournalPageKind): JournalSection {
 
 export function findPage(index: AnyJournalIndex, pageId: string): JournalPageSummary | undefined {
   return index.pages.find(page => page.id === pageId);
+}
+
+/** The NPCs that a page can be linked to: no other page has them. */
+export function npcsWithoutPage(index: GmJournalIndex, pageId: string | null = null): JournalNpc[] {
+  const taken = new Set(index.pages.filter(page => page.id !== pageId).map(page => page.npc?.sheetId));
+  return index.npcs.filter(npc => !taken.has(npc.sheetId));
 }
 
 /** Only a player has news. */
