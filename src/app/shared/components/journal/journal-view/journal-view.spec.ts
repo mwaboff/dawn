@@ -62,7 +62,7 @@ describe('JournalView', () => {
   const inn = journalEntry('inn', { title: 'The inn', kind: 'PLACE' });
   const flood = journalEntry('flood', { title: 'The flood', kind: 'SESSION', session: { number: 5, date: '2026-12-01', running: false } });
   const tonight = journalEntry('s6', { title: 'Session 6', kind: 'SESSION', session: { number: 6, running: true } });
-  const upright = { id: 'face', title: 'Silas', width: 400, height: 500 };
+  const upright = { id: 'face', width: 400, height: 500 };
 
   const all = (selector: string) => Array.from(host.querySelectorAll<HTMLElement>(selector));
   const one = (selector: string) => host.querySelector<HTMLElement>(selector);
@@ -481,7 +481,7 @@ describe('JournalView', () => {
       expect(one('h1')!.textContent).toBe('The inn');
     });
 
-    it('puts an upright picture beside the title, a wide one above it, and does without one it cannot load', async () => {
+    it('puts an upright picture beside the title, a wide one above it, and keeps the place of one it cannot load', async () => {
       pages['silas'] = { picture: upright };
       pages['inn'] = { picture: { ...upright, height: 200 } };
       await render(LAPTOP, openSilas);
@@ -490,9 +490,27 @@ describe('JournalView', () => {
       await press('Places');
       await press('The inn');
       expect(one('.banner')).not.toBeNull();
-      one('.banner')!.dispatchEvent(new Event('error'));
+      one('.banner img')!.dispatchEvent(new Event('error'));
       await fixture.whenStable();
-      expect(one('app-journal-page-view img')).toBeNull();
+      expect(one('.banner')!.textContent).toContain('This picture is missing.');
+    });
+
+    it('shows all of a picture that is a page', async () => {
+      pages['inn'] = { kind: 'PICTURE', picture: upright };
+      await render(LAPTOP, host => host.way.set({ at: { kind: 'page', pageId: 'inn' }, trail: [] }));
+
+      expect(one('.whole')).not.toBeNull();
+      expect(one('.portrait')).toBeNull();
+    });
+
+    it('has the pictures in its texts in their own shape, and the title of the page for its own picture', async () => {
+      pages['silas'] = { picture: upright, pictures: [{ id: 'map', width: 300, height: 100 }], parts: [{ id: 'a', text: '![](picture:map)', forYou: false }] };
+      await render(LAPTOP, openSilas);
+
+      expect(one('.portrait img')!.getAttribute('alt')).toBe('Title of silas');
+      expect(one('app-journal-text app-journal-picture')!.style.getPropertyValue('--shape')).toBe('3');
+      expect(one('app-journal-text app-journal-picture')!.style.getPropertyValue('--width')).toBe('300px');
+      expect(one('app-journal-text img')!.getAttribute('alt')).toBe('Picture');
     });
 
     it('stands there with its title while it cannot be loaded, and tries again', async () => {

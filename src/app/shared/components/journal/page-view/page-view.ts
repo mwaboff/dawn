@@ -7,9 +7,9 @@ import { characterSheetPath } from '../../../utils/character-routes.utils';
 import { AudienceLabel } from '../audience/audience-label/audience-label';
 import { PartSign } from '../audience/part-readers';
 import { describeCharacter, describeSession } from '../journal-contents';
-import { LoadablePictures } from '../journal-pictures';
 import { JournalSpot } from '../journal-place';
 import { JournalText } from '../markdown/journal-text/journal-text';
+import { ShownPicture } from '../picture/shown-picture';
 
 /** `sign` only for a GM, `forYou` only for a player. */
 export type ReadablePart = Omit<JournalPart, 'forYou'> & { readonly forYou?: boolean; readonly sign?: PartSign };
@@ -19,13 +19,13 @@ export type ReadablePart = Omit<JournalPart, 'forYou'> & { readonly forYou?: boo
  * stands in, with its title, while the page loads.
  */
 export type ReadablePage = JournalPageRef
-  & Partial<Pick<JournalPage, 'summary' | 'picture' | 'session' | 'character' | 'forYou' | 'mentionedIn'>>
+  & Partial<Pick<JournalPage, 'summary' | 'picture' | 'pictures' | 'session' | 'character' | 'forYou' | 'mentionedIn'>>
   & { readonly parts?: readonly ReadablePart[] };
 
 /** One page to read. Content inside the tag stands at its end, above "Mentioned in"; `page-actions` under the title. */
 @Component({
   selector: 'app-journal-page-view',
-  imports: [AudienceLabel, JournalText, NgTemplateOutlet, RouterLink],
+  imports: [AudienceLabel, JournalText, NgTemplateOutlet, RouterLink, ShownPicture],
   templateUrl: './page-view.html',
   styleUrls: ['./page-view.css', '../journal-shared.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -43,12 +43,12 @@ export class PageView {
   readonly partControl = input<TemplateRef<{ $implicit: ReadablePart }>>();
   readonly go = output<JournalSpot>();
 
-  readonly pictures = new LoadablePictures(this.campaignId);
-  readonly picture = computed(() => this.pictures.of(this.page()));
+  /** The page is a picture and nothing else, so all of it is shown. */
+  readonly isPicture = computed(() => this.page().kind === 'PICTURE');
   /** An upright picture stands beside the title, a wide one above it. */
   readonly isPortrait = computed(() => {
-    const picture = this.picture();
-    return picture !== undefined && picture.height > picture.width;
+    const { picture } = this.page();
+    return picture !== undefined && picture.height > picture.width && !this.isPicture();
   });
   readonly about = computed(() => {
     const { title, character, session } = this.page();

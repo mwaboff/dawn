@@ -12,17 +12,17 @@ import { READERS_OF_HIDDEN_PAGE, isReadersChanged } from '../readers-changed';
 import { LineRange } from '../markdown/journal-textarea/markdown-edits';
 import { hideLines } from './hide-lines';
 import {
-  PageForm, PartForm, afterSaving, asNewPage, chosenAudiences, contentsOf, formOf, hasTextsOf, isBlank, isSameForm, isSavedAs, mergeInto, newForm, newPartOn,
+  PageForm, PartForm, afterSaving, asNewPage, chosenAudiences, contentsOf, formOf, hasContentsOf, isBlank, isSameForm, isSavedAs, mergeInto, newForm, newPartOn,
   saysWhoSees, toNewPage, withHidden,
 } from './page-form';
 
 /**
  * Why the last save didn't work. `changed`: the page was saved somewhere else in the meantime. `deleted`: it is
- * gone. `readers`: other players can see it than the screen showed. `noSheet`: its NPC or character can't be linked. `notDeleted`: it was to be deleted, and that failed.
+ * gone. `readers`: other players can see it than the screen showed. `noSheet`: its NPC or character can't be linked. `noPicture`: its picture is gone. `notDeleted`: it was to be deleted, and that failed.
  * `notEnded`: it is saved, but its session still runs.
  */
 export type WritingProblem =
-  | { readonly kind: 'noTitle' | 'changed' | 'deleted' | 'readers' | 'noSheet' | 'notEnded' }
+  | { readonly kind: 'noTitle' | 'changed' | 'deleted' | 'readers' | 'noSheet' | 'noPicture' | 'notEnded' }
   | { readonly kind: 'failed' | 'notDeleted'; readonly because: string | null };
 
 interface SavedPage {
@@ -145,6 +145,7 @@ export class WrittenPage {
   }
 
   change(values: Partial<PageForm>): void {
+    if ('picture' in values && this.lastProblem()?.kind === 'noPicture') this.lastProblem.set(null);
     this.write({ ...this.current(), ...values });
   }
 
@@ -280,6 +281,11 @@ export class WrittenPage {
     this.save();
   }
 
+  saveWithoutPicture(): void {
+    this.change({ picture: undefined });
+    this.save();
+  }
+
   /** Deletes the page itself, and with it what was not saved. */
   deletePage(): void {
     const pageId = this.id();
@@ -379,7 +385,7 @@ export class WrittenPage {
     return journal.getGmIndex(campaignId).pipe(
       map(index => index.pages.filter(({ kind, title }) => kind === form.kind && title === form.title.trim())),
       switchMap(pages => (pages.length > 0 ? forkJoin(pages.map(({ id }) => journal.getGmPage(campaignId, id))) : of([]))),
-      map(pages => pages.find(page => hasTextsOf(form, page))),
+      map(pages => pages.find(page => hasContentsOf(form, page))),
     );
   }
 
@@ -404,6 +410,7 @@ export class WrittenPage {
     } else if (status === 409) this.lastProblem.set({ kind: 'changed' });
     else if (status === 404 && pageId !== null) this.lastProblem.set({ kind: 'deleted' });
     else if (this.current().sheetId !== undefined && fieldErrorsOf(error)?.['sheetId']) this.lastProblem.set({ kind: 'noSheet' });
+    else if (this.current().picture && fieldErrorsOf(error)?.['pictureId']) this.lastProblem.set({ kind: 'noPicture' });
     else this.lastProblem.set({ kind: 'failed', because: reasonOf(error) });
   }
 

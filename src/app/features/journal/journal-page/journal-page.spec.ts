@@ -219,4 +219,27 @@ describe('JournalPage', () => {
 
     expect(main().textContent!.trim()).toBe('This Journal isn’t open to you any more.');
   });
+
+  it('is back at the start, and not further, when a page goes whose picture fills the screen', async () => {
+    const picture = { id: 'p4', title: '', width: 4, height: 3 };
+    index = journalIndex([journalEntry('Silas', { title: 'Silas', picture })]);
+    journal.getPage.mockImplementationOnce((_, id) => of(journalPage(id, { title: id, picture })));
+    await open('/campaign/7/journal');
+    await press('People');
+    await press('Silas');
+    page().querySelector<HTMLElement>('app-journal-picture .open')!.click();
+    await settle();
+    expect(page().querySelector('[role="dialog"]')).not.toBeNull();
+
+    index = journalIndex([]);
+    status = { ...status, revision: 'r2' };
+    // Coming back to the page asks at once.
+    window.dispatchEvent(new Event('blur'));
+    window.dispatchEvent(new Event('focus'));
+    await vi.waitFor(() => expect(location.path()).toBe('/campaign/7/journal'), 3000);
+    await settle();
+
+    expect(page().querySelector('[role="dialog"]')).toBeNull();
+    expect(page().textContent).toContain('Your GM took this back.');
+  });
 });

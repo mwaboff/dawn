@@ -114,6 +114,14 @@ describe('JournalText', () => {
       expect(host.querySelector('figure')).toBeNull();
     });
 
+    it('has the place in the shape of the picture before it is there', () => {
+      fixture.componentRef.setInput('pictures', [{ id: 'aa', width: 1000, height: 2000 }]);
+      draw('![one](picture:aa)\n\n![two](picture:bb)\n\nSee ![three](picture:aa) here');
+
+      const shapes = all('app-journal-picture').map(place => (place as HTMLElement).style.getPropertyValue('--shape'));
+      expect(shapes).toEqual(['0.5', '', '0.5']);
+    });
+
     it('gives two pictures on two lines a figure each', () => {
       draw('![one](picture:aa)\n![two](picture:bb)');
 

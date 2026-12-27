@@ -44,6 +44,9 @@ export class Popover {
   /** Turn off while it holds a form, so that a click beside it doesn't drop what was typed. */
   readonly closeOnOutsideClick = input(true);
 
+  /** The page behind is dimmed and can't be used, not only on phones: for a window with something in it that a click there would lose. */
+  readonly coversPage = input(false);
+
   /** The user wants it gone: Escape, "Close" or a click elsewhere, which comes with what was clicked. */
   readonly closed = output<EventTarget | void>();
 

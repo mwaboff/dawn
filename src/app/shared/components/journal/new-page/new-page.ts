@@ -9,6 +9,7 @@ export const WRITABLE_KINDS: readonly { readonly kind: JournalPageKind; readonly
   { kind: 'PLACE', label: 'Place' },
   { kind: 'QUEST', label: 'Quest' },
   { kind: 'HISTORY', label: 'History' },
+  { kind: 'PICTURE', label: 'Picture' },
   { kind: 'FRAME', label: 'Campaign frame' },
   { kind: 'OTHER', label: 'Other' },
 ];
@@ -16,6 +17,8 @@ export const WRITABLE_KINDS: readonly { readonly kind: JournalPageKind; readonly
 export interface PageStart {
   readonly kind: JournalPageKind;
   readonly title: string;
+  /** The button it was begun with. */
+  readonly origin: HTMLElement;
 }
 
 /** The button for a new page, and the window that asks what it is about. */
@@ -34,7 +37,7 @@ export interface PageStart {
     @if (isOpen()) {
       <app-popover title="New" [origin]="opener" (closed)="isOpen.set(false)">
         @for (choice of kinds; track choice.kind) {
-          <button type="button" class="journal-option" (click)="choose(choice.kind)">{{ choice.label }}</button>
+          <button type="button" class="journal-option" (click)="choose(choice.kind, opener)">{{ choice.label }}</button>
         }
       </app-popover>
     }
@@ -57,8 +60,8 @@ export class NewPage {
     this.isOpen.set(true);
   }
 
-  choose(kind: JournalPageKind): void {
+  choose(kind: JournalPageKind, origin: HTMLElement): void {
     this.isOpen.set(false);
-    this.chosen.emit({ kind, title: this.title });
+    this.chosen.emit({ kind, title: this.title, origin });
   }
 }

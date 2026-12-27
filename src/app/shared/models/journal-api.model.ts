@@ -41,7 +41,8 @@ export type JournalAudience = { kind: 'GM' | 'ALL' } | { kind: 'SOME'; userIds: 
 
 export interface JournalPicture {
   id: string;
-  title: string;
+  /** The GM's name for it. Players don't get it. */
+  title?: string;
   width: number;
   height: number;
 }
@@ -168,6 +169,8 @@ export interface JournalPage {
   parts: JournalPart[];
   lines: JournalLine[];
   pins: JournalPin[];
+  /** Those in the texts that this reader is sent. An older server leaves them out. */
+  pictures?: JournalPicture[];
   mentionedIn: JournalPageRef[];
 }
 

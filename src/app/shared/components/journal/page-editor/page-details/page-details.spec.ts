@@ -2,6 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { GmJournalIndex } from '../../../../models/journal-api.model';
+import { JournalService } from '../../../../services/journal.service';
 import { FakeJournalServer } from '../../../../testing/fake-journal-server';
 import { gmJournalPage } from '../../../../testing/journal-samples';
 import { PageForm, newForm } from '../page-form';
@@ -23,7 +24,9 @@ describe('PageDetails', () => {
     server.pages.set('silas', gmJournalPage('silas', { npc: { sheetId: 1, name: 'Silas' } }));
     let index!: GmJournalIndex;
     server.getGmIndex().subscribe(answer => (index = answer));
+    TestBed.resetTestingModule().configureTestingModule({ providers: [{ provide: JournalService, useValue: server }] });
     fixture = TestBed.createComponent(PageDetails);
+    fixture.componentRef.setInput('campaignId', 7);
     fixture.componentRef.setInput('form', { ...newForm('PERSON'), ...form });
     fixture.componentRef.setInput('index', index);
     fixture.componentRef.setInput('pageId', pageId);
@@ -85,5 +88,36 @@ describe('PageDetails', () => {
     await fixture.whenStable();
 
     expect(deleteButton()).toHaveProperty('disabled', true);
+  });
+
+  describe('the picture', () => {
+    const picture = { id: 'p4', title: '', width: 4, height: 3 };
+    const button = (text: string) => Array.from(host().querySelectorAll('button')).find(element => element.textContent!.trim() === text);
+
+    it('is shown small, and can be changed or removed', async () => {
+      await render({ picture });
+      expect(host().querySelector('img')!.src).toContain('/pictures/p4-small');
+      expect(button('Change picture')).toBeDefined();
+      button('Remove')!.click();
+
+      expect(changed).toHaveBeenCalledWith({ picture: undefined });
+    });
+
+    it('is asked for where there is none', async () => {
+      await render({});
+      expect(button('Remove')).toBeUndefined();
+      button('Add a picture')!.click();
+      await fixture.whenStable();
+
+      expect(document.querySelector('.popover__title')!.textContent).toBe('Picture');
+    });
+
+    it('can\'t be removed from a page that is its picture', async () => {
+      await render({ kind: 'PICTURE', picture }, 'harbor');
+
+      expect(host().querySelector('details')!.open).toBe(true);
+      expect(button('Remove')).toBeUndefined();
+      expect(labels()).toEqual(['In one line']);
+    });
   });
 });

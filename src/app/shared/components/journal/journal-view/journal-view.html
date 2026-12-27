@@ -78,7 +78,7 @@
             @case ('section') {
               <app-journal-section-view class="text text--full" [campaignId]="campaignId()" [index]="index" [sectionId]="opened.section" [unsure]="sharing.unsurePages()" [canOpenSheets]="canOpenSheets()" (go)="place.go($event)" (openSheet)="openCharacter($event)">
                 @if (kindToAdd(); as kind) {
-                  <button type="button" class="journal-link" (click)="writing.writeNew(kind)"><span aria-hidden="true">+&nbsp;</span>New</button>
+                  <button #add type="button" class="journal-link" (click)="writeNew({ kind, title: '', origin: add })"><span aria-hidden="true">+&nbsp;</span>New</button>
                 }
               </app-journal-section-view>
             }
@@ -167,6 +167,11 @@
   @if (isGm() && !session.hasField()) {
     <app-journal-sharing-message [sharing]="sharing" [isWriting]="!!written" />
   }
+}
+
+@if (writing.newPicture(); as start) {
+  <app-journal-picture-window title="New picture" nameLabel="Title" needsName [isAdding]="writing.adding() !== null" [name]="start.title" [campaignId]="campaignId()" [origin]="start.origin"
+    (chosen)="writing.addPicture($event)" (closed)="writing.newPicture.set(null)" />
 }
 
 <!-- The search and what it stands above: beside the open page, or on a phone the screen itself. -->
