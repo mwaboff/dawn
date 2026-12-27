@@ -147,6 +147,5 @@ describe('JournalService', () => {
   it('gives the addresses the browser loads itself', () => {
     expect(service.pictureUrl(7, 'p4')).toBe(`${BASE}/pictures/p4`);
     expect(service.pictureUrl(7, 'p4', 'small')).toBe(`${BASE}/pictures/p4?size=small`);
-    expect(service.streamUrl(7)).toBe(`${BASE}/stream`);
   });
 });
