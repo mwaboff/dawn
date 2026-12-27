@@ -1,0 +1,32 @@
+:host { display: block; }
+
+/* The box is as tall as a copy of its text that lies unseen beneath it. */
+.box { display: grid; grid-template-columns: minmax(0, 1fr); }
+
+.box::after,
+textarea {
+  grid-area: 1 / 1;
+  min-width: 0;
+  padding: .75rem .8125rem;
+  border: 1px solid transparent;
+  font-family: var(--font-body);
+  font-size: 1.0625rem;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.box::after { content: attr(data-value) ' '; visibility: hidden; }
+
+textarea {
+  width: 100%;
+  min-height: 8.125rem;
+  overflow: hidden;
+  resize: none;
+  color: var(--color-parchment);
+  background: var(--text-box-background, color-mix(in srgb, var(--color-text-darker) 45%, var(--color-bg-dark)));
+  border-color: var(--color-accent-a30);
+  border-radius: var(--text-box-radius, 4px);
+}
+
+textarea:focus { outline: none; border-color: var(--color-accent); }

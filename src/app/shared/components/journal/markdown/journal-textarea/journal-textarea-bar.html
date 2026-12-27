@@ -1,0 +1,76 @@
+@if (editing.link(); as link) {
+  <div class="pages">
+    @if (link.isSearch) {
+      <input
+        #find
+        type="text"
+        role="combobox"
+        aria-expanded="true"
+        autocomplete="off"
+        placeholder="Find a page"
+        aria-label="Find a page"
+        [attr.aria-controls]="editing.choices().length ? editing.listId : null"
+        [attr.aria-activedescendant]="
+          editing.choices().length ? editing.listId + '-' + editing.highlighted() : null
+        "
+        [value]="link.query"
+        (input)="editing.search(find.value)"
+        (keydown)="onFindKey($event)" />
+    }
+    @if (editing.choices().length > 0) {
+      <div class="list" role="listbox" aria-label="Pages to link to" [id]="editing.listId">
+        @for (page of editing.choices(); track page.id; let i = $index) {
+          <button
+            type="button"
+            role="option"
+            tabindex="-1"
+            [id]="editing.listId + '-' + i"
+            [attr.aria-selected]="i === editing.highlighted()"
+            (click)="editing.choose(page)">
+            {{ page.title }}
+          </button>
+        }
+      </div>
+    } @else {
+      <p role="status">{{ emptyText() }}</p>
+    }
+  </div>
+}
+
+<div class="row" role="group" aria-label="Formatting">
+  <button type="button" class="tool tool--bold" title="Bold" aria-label="Bold"
+    [disabled]="!editing.box()" (click)="editing.box()?.format('bold')">B</button>
+  <button type="button" class="tool tool--italic" title="Italic" aria-label="Italic"
+    [disabled]="!editing.box()" (click)="editing.box()?.format('italic')">I</button>
+  <button type="button" class="tool tool--bold" title="Heading" aria-label="Heading"
+    [disabled]="!editing.box()" (click)="editing.box()?.format('heading')">H</button>
+  <button type="button" class="tool" title="List" aria-label="List"
+    [disabled]="!editing.box()" (click)="editing.box()?.format('list')">
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M9 6.5h11M9 12h11M9 17.5h11M4.5 6.5h.01M4.5 12h.01M4.5 17.5h.01" />
+    </svg>
+  </button>
+  <button type="button" class="tool" title="Quote" aria-label="Quote"
+    [disabled]="!editing.box()" (click)="editing.box()?.format('quote')">
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M5 6v12M9.5 8.5H20M9.5 12H20M9.5 15.5h6" />
+    </svg>
+  </button>
+  <button type="button" class="tool" title="Link to a page" aria-label="Link to a page"
+    [attr.aria-expanded]="!!editing.link()?.isSearch" [disabled]="!editing.box()" (click)="toggleSearch()">
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M10 14a4 4 0 0 0 5.7 0l3-3A4 4 0 0 0 13 5.3l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3A4 4 0 0 0 11 18.7l1-1" />
+    </svg>
+  </button>
+  <ng-content />
+  @if (hides()) {
+    <button type="button" class="tool" title="Hide the selected lines from players"
+      aria-label="Hide the selected lines from players"
+      [disabled]="!editing.box()" (click)="editing.box()?.hideSelected()">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <rect x="5" y="10.5" width="14" height="9.5" rx="1.5" />
+        <path d="M8 10.5V7.8a4 4 0 0 1 8 0v2.7" />
+      </svg>
+    </button>
+  }
+</div>

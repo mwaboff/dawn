@@ -1,0 +1,123 @@
+/* At the top of the part that scrolls. */
+:host {
+  display: block;
+  position: sticky;
+  top: 0;
+  z-index: 12;
+  border: 1px solid var(--color-accent-a30);
+  border-radius: 4px;
+  background: var(--bar-background);
+  --bar-background: color-mix(in srgb, var(--color-parchment) 4%, var(--color-bg-dark));
+}
+
+/* At the foot of the window. */
+:host(.is-docked) {
+  position: relative;
+  flex: none;
+  border-width: 1px 0 0;
+  border-radius: 0;
+}
+
+.row { display: flex; padding: .125rem; }
+
+/* The buttons put inside the tag look like these: give them the class `tool`. */
+.row ::ng-deep .tool {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  min-width: 2.75rem;
+  height: 2.75rem;
+  padding: 0;
+  border: 0;
+  border-radius: 3px;
+  background: none;
+  color: var(--color-parchment-a85);
+  font-family: var(--font-body);
+  font-size: 1.0625rem;
+  cursor: pointer;
+}
+
+/* On a phone they share the width. */
+:host(.is-docked) .row ::ng-deep .tool { flex: 1; min-width: 2.5rem; height: 3rem; }
+
+.row ::ng-deep .tool:hover:enabled { background: color-mix(in srgb, var(--color-accent) 14%, transparent); color: var(--color-accent-bright); }
+.row ::ng-deep .tool:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: -2px; }
+.row ::ng-deep .tool:disabled { opacity: .4; cursor: default; }
+.row ::ng-deep .tool svg {
+  width: 1.25rem;
+  height: 1.25rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.row .tool--bold { font-weight: 700; }
+.row .tool--italic { font-style: italic; font-size: 1.125rem; }
+
+/* Below the row, over the text; above it when docked, where it takes room of its own. */
+.pages {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  width: min(100%, 22rem);
+  padding: .25rem;
+  border: 1px solid var(--color-accent-a30);
+  border-radius: 4px;
+  background: var(--bar-background);
+  box-shadow: 0 10px 24px color-mix(in srgb, var(--color-text-darker) 60%, transparent);
+}
+
+:host(.is-docked) .pages {
+  position: static;
+  width: auto;
+  border-width: 0 0 1px;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+input {
+  width: 100%;
+  height: 2.75rem;
+  margin-bottom: .25rem;
+  padding: 0 .75rem;
+  border: 1px solid var(--color-accent-a30);
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--color-text-darker) 60%, var(--color-bg-dark));
+  color: var(--color-parchment);
+  font-family: var(--font-body);
+  font-size: 1rem;
+}
+input:focus { outline: none; border-color: var(--color-accent); }
+
+/* Three rows and a bit, so that it shows that there are more. */
+.list {
+  max-height: 9.75rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-accent-a30) transparent;
+}
+
+.list button {
+  display: block;
+  width: 100%;
+  min-height: 2.75rem;
+  padding: .25rem .75rem;
+  overflow: hidden;
+  border: 0;
+  border-radius: 3px;
+  background: none;
+  color: var(--color-parchment);
+  font-family: var(--font-body);
+  font-size: 1rem;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.list button:hover,
+.list button[aria-selected='true'] { background: color-mix(in srgb, var(--color-accent) 18%, transparent); }
+
+p { margin: 0; padding: .625rem .75rem; color: var(--color-parchment-a80); font-size: .9375rem; }
