@@ -8,7 +8,7 @@ import { newForm } from './page-editor/page-form';
 
 const draft = (title: string, pageId: string | null = null): JournalDraft => {
   const start = newForm('PERSON');
-  return { pageId, version: 1, start, form: { ...start, title }, unanswered: null };
+  return { pageId, version: 1, readers: 'GM', start, form: { ...start, title }, unanswered: null };
 };
 
 describe('JournalDrafts', () => {

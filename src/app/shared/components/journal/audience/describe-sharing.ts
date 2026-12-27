@@ -1,4 +1,4 @@
-import { GmJournalPage, GmJournalPageSummary, JournalAudience, JournalAudienceState, JournalPlayer } from '../../../models/journal-api.model';
+import { GmJournalPage, GmJournalPageSummary, JournalAudience, JournalAudienceChange, JournalAudienceState, JournalPlayer } from '../../../models/journal-api.model';
 import { quoted } from '../quoted';
 import { EVERYONE, compareReaders, isFor, onlyFor, playersIn } from './audience-changes';
 import { readersHave, readersInSentence } from './audience-words';
@@ -29,6 +29,12 @@ export function withAudiences(page: GmJournalPage, states: readonly JournalAudie
     parts: page.parts.map(part => ({ ...part, audience: audienceOf(part.id, part.audience) })),
     lines: page.lines.map(line => ({ ...line, audience: audienceOf(line.id, line.audience) })),
   };
+}
+
+/** The page after a change, if it was about this one. What changed nothing doesn't say either that the page is as it is here. */
+export function withChange(page: GmJournalPage, { now, readers }: Pick<JournalAudienceChange, 'now' | 'readers'>): GmJournalPage {
+  const isAbout = now.some(({ id }) => id === page.id || [...page.parts, ...page.lines, ...page.pins].some(thing => thing.id === id));
+  return isAbout ? { ...withAudiences(page, now), readers } : page;
 }
 
 /** “In the cellar”, or "this part" if it has no heading. */

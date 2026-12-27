@@ -78,7 +78,8 @@ describe('PageEditor', () => {
     server.players = [{ userId: 7, name: 'sam', characterNames: ['Tam Reed'] }, { userId: 8, name: 'kim', characterNames: ['Nim Ashe'] }];
     TestBed.configureTestingModule({ imports: [Host], providers: [provideRouter([]), { provide: AuthService, useValue: { user: signal({ id: 3 }) } }] });
     tools = {
-      campaignId: 7, journal: server as unknown as JournalService, drafts: TestBed.inject(JournalDrafts), saves: new SaveQueue(() => EMPTY), whileSharing: (_, save$) => save$, isShownHidden: () => false,
+      campaignId: 7, journal: server as unknown as JournalService, drafts: TestBed.inject(JournalDrafts), saves: new SaveQueue(() => EMPTY),
+      whileSharing: (_, save$) => save$, shownPage: () => null, onReadersChanged: vi.fn(),
       onSaved: vi.fn(), onOther: vi.fn(), onDeleted: vi.fn(),
     };
   });

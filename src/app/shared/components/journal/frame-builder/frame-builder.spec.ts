@@ -88,6 +88,7 @@ describe('A campaign frame, step by step', () => {
   beforeEach(() => {
     localStorage.clear();
     clock = 0;
+    vi.spyOn(performance, 'now').mockImplementation(() => clock);
     user.set({ id: 3 });
     server = new FakeJournalServer();
     server.pages.set('silas', gmJournalPage('silas', { title: 'Silas' }));
@@ -228,6 +229,29 @@ describe('A campaign frame, step by step', () => {
 
     expect(madePages()).toHaveLength(1);
     expect(one('.main h1')!.textContent).toBe('The Salt Road');
+  });
+
+  it('goes on in the page editor, which says who can see it, if everyone was given an earlier one meanwhile', async () => {
+    await begin();
+    await type('The Salt Road');
+    await type('Salt', 1);
+    await next(6);
+    server.next.push('lost');
+    await press('Create the frame');
+    const page = madePages()[0] as GmJournalPage;
+    server.pages.set(page.id, { ...page, audience: { kind: 'ALL' } });
+    await press('Back');
+    await press('Back');
+    await type('A knock');
+    await next(2);
+    await press('Create the frame');
+
+    expect(server.pages.get(page.id)!.parts).toHaveLength(1);
+    expect(one('app-journal-frame-builder')).toBeNull();
+    expect(one('app-save-problem')!.textContent).toContain('Not saved: who can see this page has changed.');
+    expect(one('app-journal-part-editor button.who')!.textContent).toContain('Everyone');
+    await press('Save');
+    expect(server.pages.get(page.id)!.parts.map(({ text, audience }) => [text, audience.kind])).toEqual([['Salt', 'ALL'], ['A knock', 'GM']]);
   });
 
   it('shows at the end who each part is meant for, and lets the GM change it', async () => {

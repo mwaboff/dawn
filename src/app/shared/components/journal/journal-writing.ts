@@ -9,7 +9,7 @@ import { JournalDrafts, StoredDraft } from './journal-drafts.service';
 import { JournalPlace, JournalStep, isList } from './journal-place';
 import { JournalSharing, SavedAudiences } from './journal-sharing';
 import { JournalStore } from './journal-store.service';
-import { newForm, storedAudience } from './page-editor/page-form';
+import { newForm } from './page-editor/page-form';
 import { WritingTools, WrittenPage } from './page-editor/written-page';
 
 /**
@@ -126,12 +126,14 @@ export class JournalWriting implements ChangeKeeper {
       drafts: this.drafts,
       saves: this.sharing.saves,
       whileSharing: (pageId, save$) => this.sharing.whileSaving(pageId, save$),
-      isShownHidden: (pageId, part) => {
-        const [index, open] = [this.store.index(), this.store.page()];
-        const stored = open?.id === pageId && 'version' in open ? open : null;
-        const page = stored ?? (index && 'npcs' in index ? index.pages.find(({ id }) => id === pageId) : null);
-        // In doubt it is hidden. What is on its way is known soon, and the server has it before the save.
-        return this.sharing.unsure(pageId) !== 'saving' && storedAudience(part, page?.audience ?? null, stored)?.kind === 'GM';
+      shownPage: pageId => {
+        const page = this.store.page();
+        return page?.id === pageId && 'version' in page ? page : null;
+      },
+      onReadersChanged: (written, pageId) => {
+        // A new page that had arrived after all is not open yet.
+        if (this.page() === written) this.showPageOf(written, pageId);
+        this.sharing.lookAgain(pageId);
       },
       onSaved: (written, saved, audiences) => this.onSaved(written, saved, audiences),
       onDeleted: written => this.onDeleted(written),
@@ -146,12 +148,19 @@ export class JournalWriting implements ChangeKeeper {
     const isOpen = this.page() === written;
     this.store.showSaved(saved, isOpen);
     if (isOpen) {
-      const at = this.place.at();
-      if (at.kind !== 'page' || at.pageId !== saved.id) this.place.goToNew(saved.id, sectionOfKind(saved.kind).id);
+      this.showPageOf(written, saved.id);
       // Typed while the save was on its way: the GM goes on writing.
       this.page.set(written.isChanged() ? written : null);
     }
     this.sharing.afterSave(saved, audiences, this.page() === null);
+  }
+
+  /** The place of a page that was new a moment ago. The editor stays open. */
+  private showPageOf(written: WrittenPage, pageId: string): void {
+    const at = this.place.at();
+    if (at.kind === 'page' && at.pageId === pageId) return;
+    this.place.goToNew(pageId, sectionOfKind(written.form().kind).id);
+    this.page.set(written);
   }
 
   private onDeleted(written: WrittenPage): void {

@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { EMPTY, throwError } from 'rxjs';
+import { EMPTY, Subject, tap, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AuthService } from '../../../../core/services/auth.service';
@@ -21,13 +21,17 @@ describe('WrittenPage', () => {
   const onSaved = vi.fn<WritingTools['onSaved']>();
   const onOther = vi.fn<WritingTools['onOther']>();
   const onDeleted = vi.fn<WritingTools['onDeleted']>();
+  /** What the signs in the editor go by. */
+  let shown: GmJournalPage | null;
 
   const stored = (id = 'silas') => server.pages.get(id)!;
   const textsOf = (page: GmJournalPage) => page.parts.map(({ text }) => text);
   const kept = () => drafts.of(7);
+  /** As the view does it after a save whose answer is missing or says that the readers have changed. */
+  const look = () => (shown = stored() && gmJournalPage('silas', stored()));
 
   function edit(): WrittenPage {
-    return WrittenPage.of(tools, stored());
+    return WrittenPage.of(tools, look());
   }
 
   function type(page: WrittenPage, text: string): void {
@@ -37,12 +41,15 @@ describe('WrittenPage', () => {
   beforeEach(() => {
     localStorage.clear();
     vi.clearAllMocks();
+    shown = null;
     server = new FakeJournalServer();
     server.pages.set('silas', gmJournalPage('silas', { title: 'Silas' }));
     TestBed.configureTestingModule({ providers: [{ provide: AuthService, useValue: { user: signal({ id: 3 }) } }] });
     drafts = TestBed.inject(JournalDrafts);
     tools = {
-      campaignId: 7, journal: server as unknown as JournalService, drafts, saves: new SaveQueue(() => EMPTY), whileSharing: (_, save$) => save$, isShownHidden: () => false, onSaved, onOther, onDeleted,
+      campaignId: 7, journal: server as unknown as JournalService, drafts, saves: new SaveQueue(() => EMPTY),
+      whileSharing: (_, save$) => save$.pipe(tap({ error: look })),
+      shownPage: id => (shown?.id === id ? shown : null), onReadersChanged: look, onSaved, onOther, onDeleted,
     };
   });
 
@@ -350,6 +357,76 @@ describe('WrittenPage', () => {
 
       expect(sentFor().map(({ audience }) => audience)).toEqual([ALL, GM]);
       expect(onSaved.mock.lastCall![2]).toMatchObject({ isRepeat: true, chosen: [{ audience: GM }] });
+    });
+
+    it('is not for a page that somebody was given meanwhile', () => {
+      const page = edit();
+      type(page, 'It was the duke.');
+      server.changeElsewhere('silas', { audience: ALL, version: 0 });
+      server.pages.set('silas', { ...stored(), version: 1 });
+      page.save();
+      expect(page.problem()).toEqual({ kind: 'readers' });
+      expect(textsOf(stored())).toEqual(['Text of silas']);
+      expect(kept()).toMatchObject([{ form: { parts: [{ text: 'It was the duke.' }] } }]);
+
+      page.save();
+      expect(textsOf(stored())).toEqual(['It was the duke.']);
+      expect(kept()).toEqual([]);
+    });
+
+    it('is as it was with the tap, also if the save has to wait', () => {
+      const page = edit();
+      type(page, 'It was the duke.');
+      const before = new Subject<void>();
+      tools.saves.add(before).subscribe();
+      page.save();
+      server.pages.set('silas', { ...stored(), audience: ALL });
+      look();
+      before.complete();
+
+      expect(server.updatePage.mock.lastCall![2].readers).toBe('GM');
+      expect(page.problem()).toEqual({ kind: 'readers' });
+      expect(textsOf(stored())).toEqual(['Text of silas']);
+    });
+
+    it('is as it was last seen while the page of a draft is not loaded', () => {
+      type(edit(), 'It was the duke.');
+      const [draft] = kept();
+      shown = null;
+      server.pages.set('silas', { ...stored(), audience: ALL });
+      const later = WrittenPage.from(tools, draft, draft.key);
+      later.save();
+
+      expect(later.problem()).toEqual({ kind: 'readers' });
+      expect(textsOf(stored())).toEqual(['Text of silas']);
+    });
+
+    it('is looked at again before "Keep mine" goes to others', () => {
+      const page = edit();
+      type(page, 'It was the duke.');
+      server.changeElsewhere('silas', { title: 'Old Silas', audience: ALL });
+      page.save();
+      expect(page.problem()).toEqual({ kind: 'changed' });
+      page.keepMine();
+
+      expect(page.problem()).toEqual({ kind: 'readers' });
+      expect(textsOf(stored())).toEqual(['Text of silas']);
+    });
+
+    it('is not for a new page that had arrived and was given to somebody since', () => {
+      const page = WrittenPage.ofNew(tools, { ...newForm('PLACE'), title: 'The mill' });
+      type(page, 'It is empty.');
+      server.next.push('lost');
+      page.save();
+      const [, arrived] = [...server.pages.values()];
+      server.pages.set(arrived.id, { ...arrived, audience: ALL });
+      type(page, 'Silas did it.');
+      page.save();
+
+      expect(page.problem()).toEqual({ kind: 'readers' });
+      expect(page.pageId()).toBe(arrived.id);
+      expect(textsOf(stored(arrived.id))).toEqual(['It is empty.']);
+      expect(kept()).toMatchObject([{ pageId: arrived.id, readers: 'GM', form: { parts: [{ text: 'Silas did it.' }] } }]);
     });
 
     it('asks when somebody else has changed the page meanwhile', () => {
