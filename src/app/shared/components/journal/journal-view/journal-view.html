@@ -170,7 +170,7 @@
 }
 
 @if (writing.newPicture(); as start) {
-  <app-journal-picture-window [title]="start.kind === 'MAP' ? 'New map' : 'New picture'" nameLabel="Title" needsName [isAdding]="writing.adding() !== null" [name]="start.title" [campaignId]="campaignId()" [origin]="start.origin"
+  <app-journal-picture-window [title]="headingOfNew(start.kind)" nameLabel="Title" needsName [isAdding]="writing.adding() !== null" [name]="start.title" [campaignId]="campaignId()" [origin]="start.origin"
     (chosen)="writing.addPicture($event)" (closed)="writing.newPicture.set(null)" />
 }
 

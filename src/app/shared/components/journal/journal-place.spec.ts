@@ -30,7 +30,7 @@ describe('JournalPlace', () => {
     scrolled = 0;
     beside = null;
     leave.mockClear();
-    place = new JournalPlace(way, { index, outside, isSearching, leave, open: () => beside ?? way().at, scrolled: () => scrolled });
+    place = new JournalPlace(way, { index, outside, isSearching, leave, beside: () => beside, scrolled: () => scrolled });
   });
 
   it.each<[JournalSpot, string]>([

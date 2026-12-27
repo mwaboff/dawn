@@ -11,7 +11,7 @@ import { PartSign } from '../part-readers';
     @if (sign().unsure === 'saving') {
       <span class="saving">{{ sign().words }}</span>
     } @else {
-      <app-journal-audience-mark [attr.aria-hidden]="hasWords() || null" [audience]="sign().readers" />
+      <app-journal-audience-mark [attr.aria-hidden]="hasWords() || null" [audience]="sign().readers" [label]="sign().words" />
       @if (hasWords()) {
         <span class="who__words">{{ sign().words }}</span>
       }

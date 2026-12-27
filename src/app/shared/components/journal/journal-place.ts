@@ -37,8 +37,8 @@ export interface ViewForPlace {
   /** There are words in the search field. */
   readonly isSearching: Signal<boolean>;
   readonly leave: () => void;
-  /** What is on the screen. Beside the list something can be open without the user having gone there. */
-  readonly open: () => JournalSpot;
+  /** What stands beside the list, also without the user having gone there. Null where there is no room for both. */
+  readonly beside: () => JournalSpot | null;
   readonly scrolled: () => number;
 }
 
@@ -73,7 +73,8 @@ export class JournalPlace {
     const { at, trail } = this.way();
     // What is left of the list is the search if there is one, so that Back leads to the hits and says so.
     const left: JournalStep = isList(at) ? { kind: this.view.isSearching() ? 'search' : 'start' } : at;
-    const isThere = isSamePlace(spot, left) || isSamePlace(spot, this.view.open());
+    const beside = this.view.beside();
+    const isThere = isSamePlace(spot, left) || (beside !== null && isSamePlace(spot, beside));
     this.way.set({ at: spot, trail: isThere ? trail : [...trail, leftAt(left, this.view.scrolled())] });
   }
 

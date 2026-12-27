@@ -11,7 +11,8 @@ import { AuthService } from '../../../core/services/auth.service';
 import { CampaignResponse } from '../../../shared/models/campaign-api.model';
 import { clickOnce } from '../../../shared/testing/clicks';
 import { GM, gmJournalPage, journalEntry, journalIndex } from '../../../shared/testing/journal-samples';
-import { button } from '../../../shared/testing/journal-screen';
+import { LAPTOP, PHONE, button } from '../../../shared/testing/journal-screen';
+import { installResizeObserverStub } from '../../../shared/testing/resize-observer.stub';
 
 const NOTES = /campaigns\/(\d+)\/gm-notes$/;
 const FEAR = /campaigns\/(\d+)\/fear$/;
@@ -32,6 +33,9 @@ describe('CampaignGmScreen, going from one campaign to another', () => {
   let harness: RouterTestingHarness;
   let httpMock: HttpTestingController;
   let router: Router;
+  let observers: ReturnType<typeof installResizeObserverStub>;
+  let width: number;
+  let hasSession: boolean;
 
   // The page loads it when its tab opens. Here that must not depend on how busy the machine is.
   beforeAll(() => import('../../../shared/components/journal/journal-view/journal-view'));
@@ -39,7 +43,10 @@ describe('CampaignGmScreen, going from one campaign to another', () => {
   beforeEach(async () => {
     localStorage.clear();
     // Room for the Journal's list, so that the notes are open beside it.
-    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(700);
+    width = LAPTOP;
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(() => width);
+    observers = installResizeObserverStub();
+    hasSession = false;
     TestBed.configureTestingModule({ providers: [...appConfig.providers, provideHttpClientTesting()] });
     const auth = TestBed.inject(AuthService);
     vi.spyOn(auth, 'checkSession').mockReturnValue(of(null));
@@ -54,6 +61,7 @@ describe('CampaignGmScreen, going from one campaign to another', () => {
   afterEach(() => {
     vi.restoreAllMocks();
     harness.fixture.destroy();
+    observers.restore();
     localStorage.clear();
   });
 
@@ -70,14 +78,19 @@ describe('CampaignGmScreen, going from one campaign to another', () => {
   }
 
   function answerJournal(): void {
+    const tonight = { title: 'Session 6', kind: 'SESSION', session: { number: 6, running: true } } as const;
+    const pages = [
+      journalEntry('silas', { title: 'Silas' }), journalEntry('harbor', { title: 'The harbor', kind: 'MAP' }), ...(hasSession ? [journalEntry('s6', tonight)] : []),
+    ];
     const answer = (url: RegExp, body: object) =>
       httpMock.match(r => url.test(r.url)).filter(r => !r.cancelled).forEach(r => r.flush(body));
     answer(/journal\/status$/, { role: 'GM', revision: 'r1', hasNews: false });
     answer(/journal\/gm$/, {
       ...journalIndex([]), isEnded: false, npcs: [], nextSessionNumber: 1, players: [{ userId: 2, name: 'nora', characterNames: ['Brenna'] }],
-      pages: [journalEntry('silas', { title: 'Silas' }), journalEntry('harbor', { title: 'The harbor', kind: 'MAP' })].map(page => ({ ...page, audience: GM })),
+      pages: pages.map(page => ({ ...page, audience: GM })),
     });
     answer(/journal\/gm\/pages\/silas$/, gmJournalPage('silas', { title: 'Silas' }));
+    answer(/journal\/gm\/pages\/s6$/, gmJournalPage('s6', { ...tonight, parts: [], lines: [], shown: [] }));
     answer(/journal\/gm\/pages\/harbor$/, gmJournalPage('harbor', { title: 'The harbor', kind: 'MAP', parts: [], picture: { id: 'pic', title: '', width: 400, height: 400 } }));
   }
 
@@ -264,6 +277,51 @@ describe('CampaignGmScreen, going from one campaign to another', () => {
 
       await browser(-1);
       expect(address()).toBe('/campaign/1');
+    });
+
+    describe.each([['the notes', 'Session notes', false], ['tonight’s session', 'Tonight', true]])('leads to the list from %s, which stood beside it', (_, name, isRunning) => {
+      const isKept = () => (isRunning ? title() === 'Session 6' : notes() !== null);
+
+      async function resize(to: number): Promise<void> {
+        width = to;
+        observers.instances.filter(({ observed }) => observed.has(find('app-journal-view'))).forEach(observer => observer.fire());
+        await settle();
+        expect(isKept()).toBe(true);
+      }
+
+      beforeEach(async () => {
+        await router.navigateByUrl('/campaign/1');
+        hasSession = isRunning;
+        await router.navigateByUrl('/campaign/1/gm-screen');
+        await settle();
+        expect(isKept()).toBe(true);
+      });
+
+      it('once the Journal is narrower, and Forward leads there again', async () => {
+        await resize(PHONE);
+        expect(find('app-journal-list')).toBeNull();
+        await browser(-1);
+        expect([address(), isKept()]).toEqual(['/campaign/1/gm-screen', false]);
+        expect(find('app-journal-list')).not.toBeNull();
+
+        await browser(1);
+        expect(isKept()).toBe(true);
+      });
+
+      it('without a step for a click on it while it stands there', async () => {
+        await click(name);
+        expect(isKept()).toBe(true);
+        await browser(-1);
+        expect(address()).toBe('/campaign/1');
+      });
+
+      it('with one step, however often the width has changed', async () => {
+        for (const to of [PHONE, LAPTOP, PHONE, LAPTOP, PHONE]) await resize(to);
+        await browser(-1);
+        expect(find('app-journal-list')).not.toBeNull();
+        await browser(-1);
+        expect(address()).toBe('/campaign/1');
+      });
     });
 
     it('closes a window first, also where only the way out is left', async () => {

@@ -40,13 +40,16 @@ export class AudienceMark {
   /** The players of the campaign, for the names. */
   readonly players = input<readonly JournalPlayer[]>([]);
   readonly unsure = input<Unsure | null>();
+  /** Its words, where they are known already. */
+  readonly label = input<string>();
 
   readonly sign = computed(() => {
     const [audience, unsure] = [this.audience(), this.unsure()];
     return unsure || !audience ? UNSURE_SIGNS[unsure ?? 'notKnown'] : SIGNS[audience.kind];
   });
   readonly words = computed(() => {
-    const [audience, unsure] = [this.audience(), this.unsure()];
+    const [audience, unsure, label] = [this.audience(), this.unsure(), this.label()];
+    if (label !== undefined) return label;
     return unsure || !audience ? UNSURE_WORDS[unsure ?? 'notKnown'] : audienceWords(audience, this.players());
   });
 }

@@ -14,8 +14,8 @@
     @if (shown.summary) {
       <p class="summary">{{ shown.summary }}</p>
     }
-    <ng-content select="[page-actions]" />
   </div>
+  <ng-content select="[page-actions]" />
 </header>
 
 @if (shown.picture && isPicture()) {

@@ -24,10 +24,12 @@ import { ShowButton } from '../table/show-button/show-button';
   styles: `
     .actions { display: flex; gap: 8px; margin-top: 14px; }
     .actions:empty { display: none; }
+    /* Below a portrait and the title, or beside the portrait where there is room for that. */
+    @container journal (max-width: 859px) { .actions { grid-column: 1 / -1; } }
     @container journal (max-width: 639px) { .actions app-journal-show-button { flex: 1; } }
     .actions app-journal-audience-label { min-height: 44px; }
     /* Below a map, or beside its title. */
-    .actions--map { grid-column: 1 / -1; margin: 0; padding: 8px 16px; }
+    .actions--map { margin: 0; padding: 8px 16px; }
     @container journal (min-width: 640px) {
       .actions--map { grid-area: 1 / 2; padding: 4px 12px; }
       /* It stands on the map. */

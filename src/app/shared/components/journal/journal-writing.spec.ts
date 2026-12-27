@@ -116,6 +116,7 @@ describe('Writing in the Journal', () => {
     await press('New page');
     await press('Quest');
     expect(view.covers).toBe('all');
+    expect(one('app-journal-page-editor h1')!.textContent).toBe('New quest');
     await type('label input', 'The bell');
     await type('textarea', 'Find it');
     await press('Save');
