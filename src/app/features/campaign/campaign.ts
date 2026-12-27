@@ -21,7 +21,9 @@ import { CampaignNpcList } from './components/campaign-npc-list/campaign-npc-lis
 import { CampaignEncounters } from './components/campaign-encounters/campaign-encounters';
 import { ENCOUNTER_NEW_PATH } from '../encounters/encounter-routes';
 import { CampaignSheetPicker } from './components/campaign-sheet-picker/campaign-sheet-picker';
+import { comingFrom } from '../../shared/components/journal/journal-link/journal-origin';
 import { isCampaignGameMaster } from '../../shared/utils/campaign-access.utils';
+import { campaignGmScreenPath, campaignJournalPath } from '../../shared/utils/campaign-routes.utils';
 
 @Component({
   selector: 'app-campaign',
@@ -49,6 +51,7 @@ export class Campaign implements OnInit {
   private readonly transformationCardService = inject(TransformationCardService);
 
   readonly newEncounterPath = ENCOUNTER_NEW_PATH;
+  readonly fromCampaign = comingFrom('Campaign');
   readonly campaign = signal<CampaignResponse | null>(null);
   readonly loading = signal(true);
   readonly errorStatus = signal<number | null>(null);
@@ -65,6 +68,9 @@ export class Campaign implements OnInit {
   private readonly transformationCatalogLoaded = signal(false);
   readonly openCompanionId = signal<number | null>(null);
   readonly savingCompanionId = signal<number | null>(null);
+
+  readonly gmScreenPath = computed(() => campaignGmScreenPath(this.campaign()!.id));
+  readonly journalPath = computed(() => campaignJournalPath(this.campaign()!.id));
 
   readonly isGameMaster = computed(() =>
     isCampaignGameMaster(this.campaign(), this.authService.user()?.id),

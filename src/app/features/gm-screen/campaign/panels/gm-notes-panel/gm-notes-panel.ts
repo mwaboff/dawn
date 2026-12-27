@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, ElementRef, Injector, computed, effect, inject, untracked, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, Injector, afterNextRender, computed, effect, inject, untracked, viewChild } from '@angular/core';
 
 import { SaveProblem } from '../../../../../shared/components/save-problem/save-problem';
 import { focusAfterRender } from '../../../../../shared/utils/focus.utils';
@@ -39,6 +39,10 @@ export class GmNotesPanel {
   });
 
   constructor() {
+    afterNextRender(() => {
+      const input = this.input()?.nativeElement;
+      if (input) input.scrollTop = this.notes.scrollTop;
+    });
     keepTextInView(this.input);
     // Every check offers newer notes again, so they appear soon after the GM leaves the box.
     effect(() => {

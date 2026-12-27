@@ -24,6 +24,9 @@ nav .journal-link { align-self: flex-start; padding-left: 6px; }
 .main { position: relative; }
 .main:focus-visible { outline-offset: -2px; }
 
+/* A line about a problem stands below the notes, not over them. */
+.is-notes { display: flex; flex-direction: column; }
+
 .text { display: block; max-width: 674px; padding: 22px 18px 56px; }
 .text--full { max-width: none; }
 
@@ -44,6 +47,12 @@ nav app-journal-unsaved-drafts { --notice-margin: 0 0 12px; flex: none; max-heig
 
 /* Over the end of the text, which can be scrolled clear of it. */
 app-save-problem { --control-min-h: 44px; position: sticky; bottom: 12px; min-height: 48px; margin: 12px 18px; }
+
+@media print {
+  :host { container-type: normal; }
+  nav, header { display: none; }
+  .journal { display: block; }
+}
 
 @container journal (max-width: 759px) {
   .journal { grid-template-columns: 206px minmax(0, 1fr); gap: 0 4px; }

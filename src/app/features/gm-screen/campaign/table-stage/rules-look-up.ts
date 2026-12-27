@@ -13,8 +13,6 @@ import { STAGE_TABS, StageTabId } from './stage-tab.model';
 /** From this width, in px, the rules fit beside another tab. */
 const ROOM_FOR_RULES = 720;
 
-const RULES_BESIDE_AT_FIRST: readonly string[] = ['notes'];
-
 /** Where the GM was before going to the rules. */
 interface CameFrom {
   readonly element: HTMLElement;
@@ -63,7 +61,7 @@ export class RulesLookUp {
 
   /** The opened tabs that the GM wants the rules beside. */
   private readonly wanted = computed<readonly StageTabId[]>(() => {
-    const saved = this.savedTabs.ids() ?? RULES_BESIDE_AT_FIRST;
+    const saved = this.savedTabs.ids() ?? [];
     return STAGE_TABS.map(({ id }) => id).filter(id => id !== 'rules' && saved.includes(id) && this.stage.opened().has(id));
   });
   /** The tabs that have rules of their own on the page. None are made where there is no room. */
@@ -181,7 +179,7 @@ export class RulesLookUp {
 
   private setBeside(tab: StageTabId, isBeside: boolean): void {
     this.savedTabs.update(saved => {
-      const others = (saved ?? RULES_BESIDE_AT_FIRST).filter(id => id !== tab);
+      const others = (saved ?? []).filter(id => id !== tab);
       return isBeside ? [...others, tab] : others;
     });
   }

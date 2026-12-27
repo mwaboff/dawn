@@ -38,6 +38,11 @@ export const SIGN_IN = {
     heading: 'Sign in to open your GM screen',
     text: 'Keep an eye on everyone’s Hit Points, Stress and Hope while you run the game.',
   },
+  journal: {
+    heading: 'Sign in to open the Journal',
+    text: 'The people, places and secrets your GM has shared with you.',
+    isForOpenPage: true,
+  },
   encounters: {
     heading: 'Sign in to see your encounters',
     text: 'Plan your fights ahead and have them ready on game night.',

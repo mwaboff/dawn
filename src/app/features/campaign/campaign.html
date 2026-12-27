@@ -24,13 +24,16 @@
   } @else if (campaign(); as c) {
     <app-campaign-summary [campaign]="c" [canManage]="canManage()" (updated)="campaign.set($event)" />
 
-    @if (canManage() && !c.isEnded) {
-      <div class="campaign-action-row">
-        <a class="campaign-action-btn" [routerLink]="['/campaign', c.id, 'gm-screen']">
-          GM Screen
-        </a>
-      </div>
-    }
+    <div class="campaign-action-row">
+      @if (canManage() && !c.isEnded) {
+        <a class="campaign-action-btn" [routerLink]="gmScreenPath()">GM Screen</a>
+      }
+      @if (isGameMaster() && !c.isEnded) {
+        <a class="campaign-action-btn" [routerLink]="gmScreenPath()" [queryParams]="{ tab: 'journal' }">Journal</a>
+      } @else if (isGameMaster() || isPlayer()) {
+        <a class="campaign-action-btn" [routerLink]="journalPath()" [state]="fromCampaign">Journal</a>
+      }
+    </div>
 
     @if (canManage() && hasPending()) {
       <div class="campaign-divider">

@@ -18,7 +18,7 @@ import { StageTabs } from './stage-tabs';
 })
 class Host {
   readonly order = createTabOrder({ tabs: STAGE_TABS, name: 'test', isBrowser: true });
-  readonly active = signal<StageTabId>('notes');
+  readonly active = signal<StageTabId>('journal');
   readonly marks = signal<StageTabMarks>({});
   readonly isBar = signal(false);
   readonly finished = vi.fn();
@@ -81,11 +81,11 @@ describe('StageTabs', () => {
     await click('Reorder tabs');
 
     expect(all('[data-move]').map(each => each.getAttribute('aria-label'))).toEqual([
-      'Move Notes earlier', 'Move Notes later',
+      'Move Journal earlier', 'Move Journal later',
       'Move Rules earlier', 'Move Rules later',
       'Move Fight earlier', 'Move Fight later',
     ]);
-    expect(document.activeElement).toBe(button('Move Notes later'));
+    expect(document.activeElement).toBe(button('Move Journal later'));
     expect(element.querySelector('[role="tab"]')).toBeNull();
   });
 
@@ -97,29 +97,29 @@ describe('StageTabs', () => {
 
   it('moves a tab, keeps the focus on it and says where it is now', async () => {
     await click('Reorder tabs');
-    await click('Move Notes later');
+    await click('Move Journal later');
 
-    expect(labels()).toEqual(['Rules', 'Notes', 'Fight']);
-    expect(document.activeElement).toBe(button('Move Notes later'));
-    expect(said()).toBe('Notes is now tab 2 of 3');
+    expect(labels()).toEqual(['Rules', 'Journal', 'Fight']);
+    expect(document.activeElement).toBe(button('Move Journal later'));
+    expect(said()).toBe('Journal is now tab 2 of 3');
 
-    await click('Move Notes later');
-    expect(labels()).toEqual(['Rules', 'Fight', 'Notes']);
-    expect(said()).toBe('Notes is now tab 3 of 3');
+    await click('Move Journal later');
+    expect(labels()).toEqual(['Rules', 'Fight', 'Journal']);
+    expect(said()).toBe('Journal is now tab 3 of 3');
 
-    await click('Move Notes earlier');
-    expect(labels()).toEqual(['Rules', 'Notes', 'Fight']);
-    expect(document.activeElement).toBe(button('Move Notes earlier'));
+    await click('Move Journal earlier');
+    expect(labels()).toEqual(['Rules', 'Journal', 'Fight']);
+    expect(document.activeElement).toBe(button('Move Journal earlier'));
   });
 
   it('leaves the ends of the row where they are, without losing the focus', async () => {
     await click('Reorder tabs');
-    expect(button('Move Notes earlier').getAttribute('aria-disabled')).toBe('true');
+    expect(button('Move Journal earlier').getAttribute('aria-disabled')).toBe('true');
     expect(button('Move Fight later').getAttribute('aria-disabled')).toBe('true');
 
-    await click('Move Notes earlier');
-    expect(labels()).toEqual(['Notes', 'Rules', 'Fight']);
-    expect(document.activeElement).toBe(button('Move Notes earlier'));
+    await click('Move Journal earlier');
+    expect(labels()).toEqual(['Journal', 'Rules', 'Fight']);
+    expect(document.activeElement).toBe(button('Move Journal earlier'));
   });
 
   it('goes back to the first order, and says so', async () => {
@@ -127,8 +127,8 @@ describe('StageTabs', () => {
     await click('Move Fight earlier');
     await click('Reset order');
 
-    expect(labels()).toEqual(['Notes', 'Rules', 'Fight']);
-    expect(said()).toBe('Order reset: Notes, Rules, Fight');
+    expect(labels()).toEqual(['Journal', 'Rules', 'Fight']);
+    expect(said()).toBe('Order reset: Journal, Rules, Fight');
     expect(isReordering()).toBe(true);
   });
 
@@ -220,7 +220,7 @@ describe('StageTabs', () => {
     button('Fight').focus();
 
     press('ArrowRight');
-    expect(document.activeElement).toBe(button('Notes'));
+    expect(document.activeElement).toBe(button('Journal'));
     press('End');
     expect(document.activeElement).toBe(button('Rules'));
     press('Home');
@@ -231,7 +231,7 @@ describe('StageTabs', () => {
     fixture.componentInstance.marks.set({ fight: { text: '1 in progress', isProblem: false } });
     await dragTab(2, 0);
 
-    expect(labels()).toEqual(['Fight, 1 in progress', 'Notes', 'Rules']);
+    expect(labels()).toEqual(['Fight, 1 in progress', 'Journal', 'Rules']);
   });
 
   it('leaves the button for the order to the page when it is a bar, and says when the GM is done', async () => {
@@ -242,7 +242,7 @@ describe('StageTabs', () => {
 
     fixture.debugElement.query(By.directive(StageTabs)).componentInstance.startReordering();
     await fixture.whenStable();
-    expect(document.activeElement).toBe(button('Move Notes later'));
+    expect(document.activeElement).toBe(button('Move Journal later'));
 
     await click('Done');
     expect(host.finished).toHaveBeenCalledOnce();
@@ -253,7 +253,7 @@ describe('StageTabs', () => {
     it('moves a tab and says where it is now', async () => {
       await dragTab(2, 0);
 
-      expect(labels()).toEqual(['Fight', 'Notes', 'Rules']);
+      expect(labels()).toEqual(['Fight', 'Journal', 'Rules']);
       expect(said()).toBe('Fight is now tab 1 of 3');
       expect(document.activeElement).toBe(button('Fight'));
     });
@@ -286,7 +286,7 @@ describe('StageTabs', () => {
     it('does not open the tab it lets go of', async () => {
       await dragTab(1, 2);
       button('Rules').click();
-      expect(fixture.componentInstance.active()).toBe('notes');
+      expect(fixture.componentInstance.active()).toBe('journal');
 
       await click('Rules');
       expect(fixture.componentInstance.active()).toBe('rules');
