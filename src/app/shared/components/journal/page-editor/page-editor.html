@@ -5,7 +5,7 @@
   @if (isWide()) {
     <button type="button" class="btn btn--secondary preview" (click)="togglePreview()">{{ isPreview() ? 'Back to the text' : 'Preview' }}</button>
   }
-  <button type="button" class="btn btn--primary save" [attr.aria-disabled]="page.isSaving()" (click)="saved.emit()">
+  <button type="button" class="btn btn--primary save" [attr.aria-disabled]="page.isSaving()" (keydown)="ignoreHeldEnter($event)" (click)="hasToRead($event) || saved.emit()">
     {{ page.isSaving() ? 'Saving' : endsSession() ? 'Save and end session' : 'Save' }}
   </button>
 </header>
@@ -14,20 +14,20 @@
   <app-save-problem [message]="problem">
     @switch (page.problem()?.kind) {
       @case ('notEnded') {
-        <button type="button" class="btn btn--secondary" (click)="saved.emit()">Try again</button>
+        <button type="button" class="btn btn--secondary" (keydown)="ignoreHeldEnter($event)" (click)="saved.emit()">Try again</button>
       }
       @case ('failed') {
-        <button type="button" class="btn btn--secondary" (click)="saved.emit()">Try again</button>
+        <button type="button" class="btn btn--secondary" (keydown)="ignoreHeldEnter($event)" (click)="hasToRead($event) || saved.emit()">Try again</button>
       }
       @case ('changed') {
         <button type="button" class="btn btn--secondary" (click)="asking.set('loadOther')">Load the other version</button>
-        <button type="button" class="btn btn--secondary" (click)="page.keepMine()">Keep mine</button>
+        <button type="button" class="btn btn--secondary" (keydown)="ignoreHeldEnter($event)" (click)="hasToRead($event) || page.keepMine()">Keep mine</button>
       }
       @case ('notDeleted') {
         <button type="button" class="btn btn--secondary" (click)="page.deletePage()">Try again</button>
       }
       @case ('noSheet') {
-        <button type="button" class="btn btn--secondary" (click)="page.saveWithoutSheet()">Save without it</button>
+        <button type="button" class="btn btn--secondary" (keydown)="ignoreHeldEnter($event)" (click)="hasToRead($event) || page.saveWithoutSheet()">Save without it</button>
       }
       @case ('deleted') {
         <button type="button" class="btn btn--secondary" (click)="page.saveAsNew()">Save as a new page</button>

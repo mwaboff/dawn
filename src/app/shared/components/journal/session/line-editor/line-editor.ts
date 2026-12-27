@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, ElementRef, afterNextRender, computed, inject, input, signal, viewChild } from '@angular/core';
 
-import { isSecondClick } from '../../../../utils/double-click.utils';
+import { ignoreHeldEnter, isSecondClick } from '../../../../utils/double-click.utils';
 import { EVERYONE, GM_ONLY } from '../../audience/audience-changes';
 import { AudienceLabel } from '../../audience/audience-label/audience-label';
 import { AudienceMark } from '../../audience/audience-mark';
@@ -20,13 +20,13 @@ import { GmLine, SessionWriting } from '../session-writing';
       <p class="problem">Not saved: {{ problem }}.</p>
     }
     @if (isAsking()) {
-      <div class="buttons" role="group" aria-label="Delete this line?">
+      <div class="buttons" role="group" aria-label="Delete this line?" (keydown)="ignoreHeldEnter($event)">
         <button type="button" class="journal-link" (click)="isAsking.set(false)">Keep it</button>
         <p class="question">Delete this line?</p>
         <button type="button" class="btn btn--danger" (click)="remove($event)">Delete</button>
       </div>
     } @else {
-      <div class="buttons">
+      <div class="buttons" (keydown)="ignoreHeldEnter($event)">
         <button type="button" class="journal-link delete" (click)="isAsking.set(true)">Delete</button>
         @if (sign(); as sign) {
           <app-journal-audience-label [sign]="sign" />
@@ -72,6 +72,7 @@ export class LineEditor {
   readonly sign = input.required<PartSign | null>();
   readonly isWide = input.required<boolean>();
 
+  protected readonly ignoreHeldEnter = ignoreHeldEnter;
   private readonly box = viewChild.required(LineBox);
   protected readonly isAsking = signal(false);
   protected readonly isBlank = computed(() => !this.writing().edited()?.text.trim());

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { GmJournalPage, JournalAudience } from '../../../models/journal-api.model';
 import { gmJournalPage, journalEntry } from '../../../testing/journal-samples';
-import { describeSharing, withAudiences } from './describe-sharing';
+import { describeSharing, withAudiences, withChange } from './describe-sharing';
 
 const GM: JournalAudience = { kind: 'GM' };
 const ALL: JournalAudience = { kind: 'ALL' };
@@ -20,6 +20,17 @@ function page(audience: JournalAudience, cellar: JournalAudience, roof: JournalA
     parts: [{ id: 'cellar', heading: 'In the cellar', text: 'Barrels', audience: cellar }, { id: 'roof', text: 'See [Silas](page:hidden)', audience: roof }],
   });
 }
+
+describe('withChange', () => {
+  it('takes over who reads the page only from a change that was about it', () => {
+    const before = page(GM, ALL, GM);
+    const now = [{ type: 'PART' as const, id: before.parts[1].id, audience: ALL }];
+
+    expect(withChange(before, { now, readers: 'new' })).toMatchObject({ readers: 'new', parts: [{}, { audience: ALL }] });
+    expect(withChange(before, { now: [], readers: 'new' })).toBe(before);
+    expect(withChange(before, { now: [{ ...now[0], id: 'elsewhere' }], readers: 'new' })).toBe(before);
+  });
+});
 
 describe('describeSharing', () => {
   const say = (before: GmJournalPage, now: GmJournalPage, ...ids: string[]) => describeSharing(before, now, ids, { players, pages })?.text ?? null;

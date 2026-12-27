@@ -2,6 +2,7 @@ import { Injectable } from '@angular/core';
 
 import { KeptOnDevice, newKey } from './kept-on-device';
 import { PageForm } from './page-editor/page-form';
+import { READERS_OF_HIDDEN_PAGE } from './readers-changed';
 
 /** A page as it was written on this device, from the first change until the server has it. */
 export interface JournalDraft {
@@ -9,6 +10,8 @@ export interface JournalDraft {
   readonly pageId: string | null;
   /** The version of the page that the writing began from. */
   readonly version: number;
+  /** Who read the page when the GM last saw it here. */
+  readonly readers: string;
   readonly start: PageForm;
   readonly form: PageForm;
   /** Sent without an answer coming back, so the server may or may not have it. */
@@ -61,9 +64,9 @@ export class JournalDrafts {
 /** Null for something damaged, which must not keep the Journal from opening. */
 function parse(key: string, raw: string): StoredDraft | null {
   try {
-    const { pageId, version, start, form, unanswered } = JSON.parse(raw) as Partial<JournalDraft>;
+    const { pageId, version, readers, start, form, unanswered } = JSON.parse(raw) as Partial<JournalDraft>;
     if (!isForm(start) || !isForm(form)) return null;
-    return { key, pageId: pageId ?? null, version: version ?? 0, start, form, unanswered: isForm(unanswered) ? unanswered : null };
+    return { key, pageId: pageId ?? null, version: version ?? 0, readers: readers ?? READERS_OF_HIDDEN_PAGE, start, form, unanswered: isForm(unanswered) ? unanswered : null };
   } catch {
     return null;
   }

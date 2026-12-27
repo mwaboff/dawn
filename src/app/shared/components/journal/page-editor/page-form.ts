@@ -90,19 +90,17 @@ export function storedAudience({ id, likePart }: PartForm, page: JournalAudience
   return page?.kind === 'GM' ? EVERYONE : GM_ONLY;
 }
 
-/** Who will see a part that nobody chose readers for. In doubt, one that was hidden is hidden with the save. Null if not known. */
-export function plannedWithoutChoice(stored: JournalAudience | null, sign: PartSign | null): JournalAudience | null {
-  if (!sign?.unsure) return stored;
-  return sign.unsure === 'notKnown' && stored?.kind === 'GM' ? stored : null;
-}
-
-/** With the audience said for parts that the GM sees as hidden, so that they are hidden whatever the server has by now. */
-export function withHidden(form: PageForm, keys: ReadonlySet<string>): PageForm {
-  return { ...form, parts: form.parts.map(part => (keys.has(part.key) ? { ...part, likePart: undefined, audience: GM_ONLY } : part)) };
+/**
+ * With the audience said for parts that are hidden by themselves on the page as the GM sees it. They stay hidden
+ * whatever they are meant for on the server by now, which `readers` doesn't tell while the page is hidden.
+ */
+export function withHidden(form: PageForm, shown: GmJournalPage | null): PageForm {
+  const isHidden = (part: PartForm) => !part.audience && storedAudience(part, shown?.audience ?? null, shown)?.kind === 'GM';
+  return shown ? { ...form, parts: form.parts.map(part => (isHidden(part) ? { ...part, likePart: undefined, audience: GM_ONLY } : part)) } : form;
 }
 
 /** What a save sends, in the server's words. */
-export function contentsOf(form: PageForm): Omit<UpdateJournalPageRequest, 'version'> {
+export function contentsOf(form: PageForm): Omit<UpdateJournalPageRequest, 'version' | 'readers'> {
   return {
     kind: form.kind,
     title: form.title.trim(),

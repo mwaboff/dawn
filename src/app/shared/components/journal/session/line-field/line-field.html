@@ -1,6 +1,6 @@
 <app-journal-sharing-message isInField [sharing]="sharing()" />
 @if (problem(); as problem) {
-  <app-save-problem [message]="problem" retryLabel="Try again to save what you wrote" (retry)="retry()" />
+  <app-save-problem [message]="problem" retryLabel="Try again to save what you wrote" (retry)="retry()" (keydown)="ignoreHeldEnter($event)" />
 }
 <p class="sr-only" role="status">{{ writing().isLive() ? liveText() : '' }}</p>
 
@@ -18,15 +18,15 @@
   [placeholder]="writing().isLive() ? 'Everyone reads along' : 'Write a line'" (typed)="writing().type($event)" (keydown)="onKey($event)" />
 
 @if (writing().isLive()) {
-  <div class="buttons">
+  <div class="buttons" (keydown)="ignoreHeldEnter($event)">
     <button type="button" class="btn btn--primary" (mousedown)="keepFocus($event)" (click)="endLive()">Done</button>
   </div>
 } @else if (!isEmpty()) {
-  <div class="buttons">
+  <div class="buttons" (keydown)="ignoreHeldEnter($event)">
     <button type="button" class="btn btn--secondary" (mousedown)="keepFocus($event)" (click)="add('GM', $event)">
       <app-journal-audience-mark aria-hidden="true" [audience]="gmOnly" />GM only
     </button>
-    <button type="button" class="btn btn--secondary" (mousedown)="keepFocus($event)" (click)="add('ALL', $event)" (keydown)="ignoreHeldEnter($event)">
+    <button type="button" class="btn btn--secondary" (mousedown)="keepFocus($event)" (click)="add('ALL', $event)">
       <app-journal-audience-mark aria-hidden="true" [audience]="everyone" />Everyone
     </button>
   </div>

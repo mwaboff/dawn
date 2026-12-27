@@ -258,7 +258,7 @@ export class SessionWriting implements ChangeKeeper {
     if (line.change) {
       this.given.set(line.key, line.change);
       // The page is open for everyone with it.
-      if (!this.isGone) this.store.showAudiences(line.change.now);
+      if (!this.isGone) this.store.showAudiences(line.change);
     }
     if (this.liveLine() === line) return;
     // It has ended meanwhile, and what is left to do needs to know which line it is.
@@ -285,7 +285,7 @@ export class SessionWriting implements ChangeKeeper {
     const all = [...(given ? [given] : []), ...changes];
     // Everyone got it to see just now, and the GM looks at it.
     if (line?.audience.kind === 'ALL' && all.length > 0 && page && page.id === this.session()?.id) this.sharing.onLineShared(page, line.id, all);
-    else if (changes.length > 0) this.store.showAudiences(changes.flatMap(({ now }) => now));
+    else changes.forEach(change => this.store.showAudiences(change));
   }
 
   /** The readers that the GM sees now, for a line that they save again. One that isn't loaded keeps those of before. */

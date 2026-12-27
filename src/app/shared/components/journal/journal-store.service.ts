@@ -3,10 +3,10 @@ import { DestroyRef, Injectable, effect, inject, signal, untracked } from '@angu
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Observable, Subscription, timeout } from 'rxjs';
 
-import { GmJournalLine, GmJournalPage, JournalAudienceState } from '../../models/journal-api.model';
+import { GmJournalLine, GmJournalPage, JournalAudienceChange } from '../../models/journal-api.model';
 import { JournalService } from '../../services/journal.service';
 import { ANSWER_TIMEOUT_MS } from '../../utils/save-queue';
-import { audienceIn, withAudiences } from './audience/describe-sharing';
+import { audienceIn, withChange } from './audience/describe-sharing';
 import { AnyJournalIndex, AnyJournalPage, AnyJournalSearchHit, findPage, newsOf } from './journal-contents';
 import { JournalLive } from './journal-live.service';
 
@@ -120,12 +120,12 @@ export class JournalStore {
   }
 
   /** The server's answer about who sees what. It is shown at once, and then all is loaded again. */
-  showAudiences(states: readonly JournalAudienceState[]): void {
+  showAudiences(change: Pick<JournalAudienceChange, 'now' | 'readers'>): void {
     // An answer that is on its way may be from before.
     this.loadingPage?.unsubscribe();
-    this.openPage.update(page => (page && 'version' in page ? withAudiences(page, states) : page));
+    this.openPage.update(page => (page && 'version' in page ? withChange(page, change) : page));
     this.lists.update(index => (index && 'players' in index
-      ? { ...index, pages: index.pages.map(page => ({ ...page, audience: audienceIn(states, page.id, page.audience) })) }
+      ? { ...index, pages: index.pages.map(page => ({ ...page, audience: audienceIn(change.now, page.id, page.audience) })) }
       : index));
     this.reload();
   }
