@@ -31,6 +31,7 @@ describe('JournalPage', () => {
   const journal = {
     getStatus: vi.fn(() => of(status)),
     getIndex: vi.fn(() => of(index)),
+    getTable: vi.fn(() => of({ lines: [] })),
     getGmIndex: vi.fn(() => of(index)),
     getPage: vi.fn((_: number, id: string) => of(journalPage(id, { title: id }))),
     getGmPage: vi.fn((_: number, id: string) => of(journalPage(id, { title: id }))),

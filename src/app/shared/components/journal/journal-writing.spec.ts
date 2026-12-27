@@ -15,6 +15,7 @@ import { gmJournalPage } from '../../testing/journal-samples';
 import { JournalConnection, JournalLive } from './journal-live.service';
 import { JOURNAL_START, JournalWay } from './journal-place';
 import { JournalCovers, JournalView } from './journal-view/journal-view';
+import { GameTable } from './table/game-table.service';
 
 const PHONE = 390;
 const LAPTOP = 1000;
@@ -109,6 +110,7 @@ describe('Writing in the Journal', () => {
         provideRouter([]),
         { provide: AuthService, useValue: { user } },
         { provide: JournalService, useValue: server },
+        GameTable,
         { provide: JournalLive, useValue: { status, revision: computed(() => status()?.revision ?? null), connection } },
       ],
     });

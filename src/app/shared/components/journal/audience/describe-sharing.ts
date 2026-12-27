@@ -74,6 +74,17 @@ export function describeSharing(
   return names.length > 0 ? { text: names[0], warnings: [], isWider: false } : null;
 }
 
+/** What doesn't open with a page: "Stays GM only: “What it means”." */
+export function staysWith(page: GmJournalPage, players: readonly JournalPlayer[]): string[] {
+  const names = new Map<string, Set<string>>();
+  for (const { id, heading, audience } of page.parts) {
+    if (audience.kind === 'ALL') continue;
+    const words = readersInSentence(audience, players);
+    names.set(words, (names.get(words) ?? new Set()).add(heading ? nameOnPage(page, id) : 'a part without a heading'));
+  }
+  return [...names].map(([words, parts]) => `Stays ${words === 'GM only' ? words : `with ${words}`}: ${[...parts].join(', ')}.`);
+}
+
 /** Who came to the page for a part, or has lost it, and now has nothing of the page but its name. That can be a secret too. */
 function onlyName(before: GmJournalPage, now: GmJournalPage, id: string, players: readonly JournalPlayer[]): string[] {
   if (id === now.id) return [];

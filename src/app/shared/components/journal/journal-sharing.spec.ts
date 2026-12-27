@@ -14,6 +14,7 @@ import { gmJournalPage } from '../../testing/journal-samples';
 import { JournalConnection, JournalLive } from './journal-live.service';
 import { JOURNAL_START, JournalWay } from './journal-place';
 import { JournalCovers, JournalView } from './journal-view/journal-view';
+import { GameTable } from './table/game-table.service';
 
 const PHONE = 390;
 const LAPTOP = 1000;
@@ -116,6 +117,7 @@ describe('Who sees what in the Journal', () => {
         provideRouter([]),
         { provide: AuthService, useValue: { user: signal({ id: 3 }) } },
         { provide: JournalService, useValue: server },
+        GameTable,
         { provide: JournalLive, useValue: { status, revision: computed(() => status()?.revision ?? null), connection, checkSoon } },
       ],
     });
@@ -126,6 +128,220 @@ describe('Who sees what in the Journal', () => {
     fixture.destroy();
     host.remove();
     vi.restoreAllMocks();
+  });
+
+  describe('on the table', () => {
+    const onTable = () => server.table?.pageId ?? null;
+    const isAsking = () => hasButton('Share with everyone and show');
+
+    it('shows a page that everyone has at once, and stops in the same place', async () => {
+      await render({ audience: ALL });
+      const show = button('Show “The inn”');
+      await tap(show);
+
+      expect(onTable()).toBe('inn');
+      expect(server.showOnTable).toHaveBeenCalledWith(7, { pageId: 'inn', share: false });
+      expect(nameOf(show)).toBe('Stop showing “The inn”');
+      expect(message()).toBe('');
+      await tap(show);
+      expect(onTable()).toBeNull();
+      expect(stored().audience).toEqual(ALL);
+      expect(message()).toBe('“The inn” is off the table. Everyone still has it.');
+    });
+
+    it('does not stop with the second of two taps, however quick the answer was', async () => {
+      await render({ audience: ALL });
+      const show = button('Show “The inn”');
+      const event = new MouseEvent('click', { bubbles: true, detail: 1 });
+      now = event.timeStamp - 200;
+      await tap(show);
+      show.dispatchEvent(event);
+      await settle();
+
+      expect(onTable()).toBe('inn');
+      expect(server.clearTable).not.toHaveBeenCalled();
+    });
+
+    it('asks before it shares, and says what does not open with the page', async () => {
+      await render({ audience: some(7), parts: [{ id: 'a', heading: 'Open', text: '', audience: ALL }, { id: 'b', heading: 'Secret', text: '', audience: GM }] });
+      await press('Show “The inn”');
+
+      expect(inPopover()!.textContent).toContain('Show “The inn”?');
+      expect(inPopover()!.textContent).toContain('Stays GM only: “Secret”.');
+      expect(onTable()).toBeNull();
+      expect(stored().audience).toEqual(some(7));
+    });
+
+    it('shares and shows in one, and takes back both', async () => {
+      await render({ audience: some(7) });
+      await press('Show “The inn”');
+      await press('Share with everyone and show');
+
+      expect(onTable()).toBe('inn');
+      expect(isAsking()).toBe(false);
+      expect(pageSign()).toBe('Everyone');
+      expect(message()).toBe('Everyone can see “The inn” now.');
+      await press('Undo');
+      expect(stored().audience).toEqual(some(7));
+      expect(onTable()).toBeNull();
+      expect(hasButton('Show “The inn”')).toBe(true);
+    });
+
+    it('leaves the "Undo" of what was shared when it is stopped', async () => {
+      await render();
+      await press('Show “The inn”');
+      await press('Share with everyone and show');
+      await press('Stop showing');
+
+      expect(message()).toBe('Everyone can see “The inn” now.');
+      expect(hasButton('Undo')).toBe(true);
+    });
+
+    it('is empty once the page is hidden', async () => {
+      await render({ audience: ALL });
+      await press('Show “The inn”');
+      await ask('“The inn”');
+      await press('GM only');
+
+      expect(onTable()).toBeNull();
+      expect(hasButton('Stop showing')).toBe(false);
+    });
+
+    it('waits for a tick that is on its way', async () => {
+      vi.useFakeTimers();
+      await render({ audience: ALL });
+      await ask('“In the cellar”');
+      server.next.push('slow');
+      clickOnce(box('Tam Reed'));
+      await press('Show “The inn”');
+      expect(server.showOnTable).not.toHaveBeenCalled();
+
+      await vi.advanceTimersByTimeAsync(1100);
+      await press('Show “The inn”');
+      expect(onTable()).toBe('inn');
+    });
+
+    it('says that a page is saving and not that it is shared, until the server has answered', async () => {
+      vi.useFakeTimers();
+      await render();
+      await press('Show “The inn”');
+      server.next.push('slow');
+      await press('Share with everyone and show');
+
+      expect(pageSign()).toBe('Saving');
+      expect(message()).toBe('');
+      expect(button('Show “The inn”').getAttribute('aria-disabled')).toBe('true');
+      await vi.advanceTimersByTimeAsync(1100);
+      expect(pageSign()).toBe('Everyone');
+      expect(hasButton('Stop showing')).toBe(true);
+    });
+
+    it('says that it could not show a page, and offers it again', async () => {
+      await render();
+      await press('Show “The inn”');
+      server.next.push(400);
+      await press('Share with everyone and show');
+
+      expect(message()).toBe('Couldn’t show “The inn”. Nothing has changed.');
+      expect(pageSign()).toBe('GM only');
+      expect(hasButton('Show “The inn”')).toBe(true);
+    });
+
+    it('finds out what became of it when the answer was lost', async () => {
+      await render();
+      await press('Show “The inn”');
+      server.next.push('lost');
+      await press('Share with everyone and show');
+
+      expect(pageSign()).toBe('Everyone');
+      expect(message()).toBe('Everyone can see “The inn” now.');
+      expect(hasButton('Stop showing')).toBe(true);
+    });
+
+    it('shows nothing that was hidden on another device meanwhile', async () => {
+      await render({ audience: ALL });
+      server.pages.set('inn', { ...stored(), audience: GM });
+      await press('Show “The inn”');
+
+      expect(onTable()).toBeNull();
+      expect(stored().audience).toEqual(GM);
+      expect(pageSign()).toBe('GM only');
+      expect(message()).toBe('Couldn’t show “The inn”.');
+    });
+
+    it('says that it could not stop', async () => {
+      await render({ audience: ALL });
+      await press('Show “The inn”');
+      server.next.push(400);
+      await press('Stop showing');
+
+      expect(message()).toBe('Couldn’t take “The inn” off the table.');
+      expect(hasButton('Stop showing')).toBe(true);
+    });
+
+    it('is not offered in an ended campaign', async () => {
+      server.isEnded = true;
+      await render({ audience: ALL });
+
+      expect(hasButton('Show')).toBe(false);
+    });
+  });
+
+  describe('the Fear', () => {
+    const fear = () => document.querySelector<HTMLElement>('[role=switch]')!;
+    const note = () => document.querySelector('#players-see-fear-note')!.textContent;
+
+    async function openMenu(): Promise<void> {
+      await render({}, LAPTOP);
+      await press('More');
+    }
+
+    it('is for the GM alone until they switch it on', async () => {
+      await openMenu();
+      expect(fear().getAttribute('aria-checked')).toBe('false');
+      await tap(fear());
+      expect(server.fear.shared).toBe(true);
+      expect(fear().getAttribute('aria-checked')).toBe('true');
+
+      await tap(fear());
+      expect(server.fear.shared).toBe(false);
+      expect(fear().getAttribute('aria-checked')).toBe('false');
+    });
+
+    it('says that nothing has changed if that failed', async () => {
+      await openMenu();
+      server.next.push(400);
+      await tap(fear());
+
+      expect(fear().getAttribute('aria-checked')).toBe('false');
+      expect(note()).toBe('Couldn’t save this. Nothing has changed.');
+    });
+
+    it('asks the server when the answer was lost', async () => {
+      await openMenu();
+      server.next.push('lost');
+      await tap(fear());
+
+      expect(fear().getAttribute('aria-checked')).toBe('true');
+      expect(note()).toBe('');
+    });
+
+    it('is not said to be hidden while that is not known', async () => {
+      await openMenu();
+      server.next.push('lost');
+      server.getGmIndex.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 0 })));
+      await tap(fear());
+
+      expect(note()).toBe('No answer. It isn’t known whether they see it.');
+      expect(fear().getAttribute('aria-disabled')).toBe('true');
+    });
+
+    it('can not be switched in an ended campaign', async () => {
+      server.isEnded = true;
+      await openMenu();
+
+      expect(fear()).toBeNull();
+    });
   });
 
   describe('the signs', () => {

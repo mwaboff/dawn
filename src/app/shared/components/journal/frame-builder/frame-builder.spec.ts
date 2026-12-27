@@ -13,6 +13,7 @@ import { JournalLive } from '../journal-live.service';
 import { JOURNAL_START, JournalWay } from '../journal-place';
 import { JournalCovers, JournalView } from '../journal-view/journal-view';
 import { FRAME_STEPS } from './frame-steps';
+import { GameTable } from '../table/game-table.service';
 
 const PHONE = 390;
 const LAPTOP = 1000;
@@ -96,6 +97,7 @@ describe('A campaign frame, step by step', () => {
         provideRouter([]),
         { provide: AuthService, useValue: { user } },
         { provide: JournalService, useValue: server },
+        GameTable,
         { provide: JournalLive, useValue: { status: signal(null), revision: computed(() => null), connection: signal('live') } },
       ],
     });

@@ -1,17 +1,17 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Signal, computed, effect, inject, linkedSignal, signal, untracked } from '@angular/core';
-import { EMPTY, Observable, concat, defer, finalize, tap } from 'rxjs';
+import { Observable, concat, defer, finalize, tap } from 'rxjs';
 
-import { AuthService } from '../../../core/services/auth.service';
 import { GmJournalIndex, GmJournalPage, JournalAudience, JournalAudienceChange, JournalAudienceState } from '../../models/journal-api.model';
 import { JournalService } from '../../services/journal.service';
-import { SaveQueue } from '../../utils/save-queue';
 import { GM_ONLY, compareReaders, isFor, isSameAudience, onlyFor } from './audience/audience-changes';
 import { SharingContext, describeSharing, nameOnPage, readersOf, statesOn, withAudiences } from './audience/describe-sharing';
 import { Unsure } from './audience/part-readers';
 import { JournalLive } from './journal-live.service';
 import { JournalPlace } from './journal-place';
 import { JournalStore } from './journal-store.service';
+import { quoted } from './quoted';
+import { GameTable } from './table/game-table.service';
 
 /** A line about who sees what now. */
 export interface SharingMessage {
@@ -79,10 +79,9 @@ export class JournalSharing {
   private readonly store = inject(JournalStore);
   private readonly journal = inject(JournalService);
   private readonly live = inject(JournalLive);
-  private readonly authService = inject(AuthService);
-  private readonly userId = this.authService.user()?.id;
+  readonly table = inject(GameTable);
   /** All changes of this Journal, in the order they were made. */
-  readonly saves = new SaveQueue(() => EMPTY, () => this.authService.user()?.id === this.userId);
+  readonly saves = this.table.saves;
 
   private readonly underway = signal<readonly Underway[]>([]);
   private readonly doubts = signal<readonly Doubt[]>([]);
@@ -153,6 +152,47 @@ export class JournalSharing {
     this.sendTicks(change, page, id);
   }
 
+  /**
+   * Puts a page on the table, where everyone sees it.
+   *
+   * @param shares the GM was asked and gives it to everyone with that. Without it the server refuses a page
+   *   that not everyone has
+   */
+  show(page: GmJournalPage, shares: boolean): void {
+    if (!this.isFree(page.id)) return;
+    const moment = this.moment();
+    // Otherwise who sees the page is as sure as before.
+    const change = shares ? this.begin(page.id, [page.id]) : null;
+    this.table.show(this.campaignId(), { pageId: page.id, share: shares }).subscribe({
+      next: ({ change: answer }) => {
+        if (change) this.end(change);
+        this.onChanged({ page, ids: [page.id], changes: [answer] }, moment);
+      },
+      error: (error: unknown) => {
+        if (change) this.end(change);
+        // First, so that it is known by the time the page is here.
+        this.table.check(this.campaignId());
+        this.onFailed(error, {
+          page, ids: [page.id], failedText: `Couldn’t show ${quoted(page.title)}.`, hasArrived: () => this.table.shown()?.pageId === page.id,
+        });
+      },
+    });
+  }
+
+  /** Takes what is shown off the table. That takes it from nobody, which is easily misunderstood, so it is said. */
+  stop(): void {
+    const title = this.table.shown()?.title;
+    if (!title || this.table.isStopping()) return;
+    const moment = this.moment();
+    this.table.stop(this.campaignId(), isStopped => {
+      const message = this.message();
+      // One that offers "Undo" says who has the page, and is what the GM may be after now.
+      if (moment !== this.moment() || message?.stays || (isStopped && message?.undo)) return;
+      const text = isStopped ? `${quoted(title)} is off the table. Everyone still has it.` : `Couldn’t take ${quoted(title)} off the table.`;
+      this.message.set({ text });
+    });
+  }
+
   /** Runs a save from the editor that also says who sees parts of the page. Without an answer they are in doubt. */
   whileSaving<T>(pageId: string, save$: Observable<T>): Observable<T> {
     return defer(() => {
@@ -212,7 +252,7 @@ export class JournalSharing {
       done: undone => this.onChanged({ page, ids, changes: undone }, change.moment, { isUndo: true }),
       failed: (error, undone) => {
         if (error instanceof HttpErrorResponse && error.status === 409) {
-          this.store.showAudiences(undone.flatMap(({ now }) => now));
+          this.showAudiences(undone.flatMap(({ now }) => now));
           const what = undone.length > 0 ? 'Only a part of this was undone' : 'Not undone';
           this.message.set({ text: `${what}: this page was changed in the meantime.` });
           return;
@@ -289,7 +329,7 @@ export class JournalSharing {
     this.saves.add(this.journal.setAudience(this.campaignId(), { type: id === page.id ? 'PAGE' : 'PART', id, audience, openPage })).subscribe({
       next: answer => {
         change.changes.push(answer);
-        this.store.showAudiences(answer.now);
+        this.showAudiences(answer.now);
       },
       error: (error: unknown) => {
         this.end(change);
@@ -315,7 +355,7 @@ export class JournalSharing {
     const before = isRepeat
       ? withAudiences(known, ids.map((id): JournalAudienceState => ({ type: 'PART', id, audience: { kind: 'GM' } })))
       : withAudiences(known, [...changes].reverse().flatMap(change => change.before));
-    this.store.showAudiences(changes.flatMap(change => change.now));
+    this.showAudiences(changes.flatMap(change => change.now));
 
     const told = describeSharing(before, now, ids, this.context());
     // A save says by itself what it hid. And "Undo" twice in a row must not give back what was just taken.
@@ -351,7 +391,7 @@ export class JournalSharing {
     const doubts = this.doubts().filter(({ pageId }) => pageId === now.id);
     if (doubts.length === 0) return;
     this.doubts.update(all => all.filter(doubt => !doubts.includes(doubt)));
-    this.store.showAudiences(statesOn(now));
+    this.showAudiences(statesOn(now));
     this.store.showSaved(now, false);
     this.message.set(doubts.at(-1)!.tell(now));
   }
@@ -378,6 +418,11 @@ export class JournalSharing {
         failed(error, change.changes);
       },
     });
+  }
+
+  private showAudiences(states: readonly JournalAudienceState[]): void {
+    this.store.showAudiences(states);
+    this.table.onAudiences(states);
   }
 
   /** The page as it is on screen, if it is still open. */

@@ -10,15 +10,17 @@ import { PartSign, partSign, signUnless } from '../audience/part-readers';
 import { JournalSpot } from '../journal-place';
 import { JournalSharing } from '../journal-sharing';
 import { PageView, ReadablePage } from '../page-view/page-view';
+import { ShowButton } from '../table/show-button/show-button';
 
-/** A page with what only a GM has on it: who sees it and each of its parts, and "Edit". */
+/** A page with what only a GM has on it: who sees it and each of its parts, "Show" and "Edit". */
 @Component({
   selector: 'app-journal-gm-page',
-  imports: [AudienceControl, AudienceLabel, PageView, RouterLink],
+  imports: [AudienceControl, AudienceLabel, PageView, RouterLink, ShowButton],
   templateUrl: './gm-page.html',
   styles: `
     .actions { display: flex; gap: 8px; margin-top: 14px; }
     .actions:empty { display: none; }
+    @container journal (max-width: 639px) { .actions app-journal-show-button { flex: 1; } }
     .actions app-journal-audience-label { min-height: 44px; }
     .btn { --control-min-h: 44px; font-size: .9375rem; }
     /* Its sign stands in line with the edge of the text, as a frame around it does. */

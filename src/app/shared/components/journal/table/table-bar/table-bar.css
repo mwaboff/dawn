@@ -1,0 +1,51 @@
+/* Over the menu, which is at 100, and under all that opens over a sheet. */
+.bar {
+  position: fixed;
+  top: 0;
+  left: calc(max(0px, (100vw - 1400px) / 2) + 220px);
+  z-index: 101;
+  display: flex;
+  align-items: center;
+  width: 330px;
+  height: calc(var(--nav-height) - 1px);
+  background: color-mix(in srgb, var(--color-wood) 50%, var(--color-bg-dark));
+  /* It is let through what was meant for the menu, if it comes just then. */
+  animation: come .4s step-end;
+}
+@keyframes come { from { pointer-events: none; } }
+
+.open { display: flex; align-items: center; flex: 1; min-width: 0; height: 100%; padding: 0 4px 0 12px; color: inherit; font-family: var(--font-body); text-decoration: none; }
+.open:hover { background: color-mix(in srgb, var(--color-accent) 9%, transparent); }
+.open:focus-visible { outline-offset: -3px; }
+.put-away { flex: none; display: grid; place-items: center; width: 48px; height: 100%; color: var(--color-parchment-a85); cursor: pointer; }
+.put-away:hover { color: var(--color-accent-bright); }
+.put-away:focus-visible { outline-offset: -4px; }
+
+.is-small { width: auto; background: none; }
+.is-small .open { --picture-width: 62px; --picture-height: 44px; height: auto; padding: 0; border-radius: 4px; }
+.is-small .open:focus-visible { outline-offset: 2px; }
+
+/* The links leave less room there: only the picture, with a dot until it is opened. */
+@media (min-width: 721px) and (max-width: 1299px) {
+  .bar { left: 196px; width: auto; background: none; }
+  .open { --picture-width: 62px; --picture-height: 44px; flex: none; width: 62px; height: auto; padding: 0; overflow: hidden; }
+  .put-away { display: none; }
+  .bar:not(.is-small)::after { content: ''; position: absolute; top: calc(50% - 26px); right: -5px; width: 11px; height: 11px; border-radius: 50%; background: var(--color-accent-bright); }
+}
+
+@media (min-width: 721px) and (max-width: 799px) {
+  .bar { left: 156px; }
+  .open, .is-small .open { --picture-width: 44px; width: 44px; }
+}
+
+/* A phone: all of the menu's place, then the picture beside the menu button. */
+@media (max-width: 720px) {
+  .bar { left: 0; right: 0; width: auto; height: var(--nav-height); border-bottom: 1px solid var(--color-accent-a75); }
+  .open { padding-left: 20px; }
+  .is-small { left: auto; right: 64px; border: none; }
+  .is-small .open { padding: 0; }
+  /* Takes the second tap of two on "Put away", which would open the menu. */
+  .is-small::before { content: ''; position: fixed; inset: 0 0 auto; height: var(--nav-height); animation: shield .4s step-end forwards; }
+  @keyframes shield { to { visibility: hidden; } }
+}
+@media print { .bar { display: none; } }

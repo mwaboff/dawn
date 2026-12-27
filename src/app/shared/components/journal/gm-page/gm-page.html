@@ -3,6 +3,7 @@
   <div page-actions class="actions">
     @if (sharedPage(); as page) {
       <app-journal-audience-control isBox [sharing]="sharing()" [index]="index()" [page]="page" [id]="page.id" [sign]="pageSign()!" />
+      <app-journal-show-button [sharing]="sharing()" [index]="index()" [page]="page" />
     } @else if (pageSign(); as sign) {
       <app-journal-audience-label [sign]="sign" />
     }
