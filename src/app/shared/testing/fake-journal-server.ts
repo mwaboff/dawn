@@ -23,7 +23,7 @@ export class FakeJournalServer {
     campaignName: 'The Long Road',
     revision: `r${this.ids}`,
     isEnded: this.isEnded,
-    pages: [...this.pages.values()].map(({ id, kind, title, summary, audience }) => ({ id, kind, title, summary, audience })),
+    pages: [...this.pages.values()].map(({ id, kind, title, summary, audience, session }) => ({ id, kind, title, summary, audience, session })),
     characters: [],
     npcs: this.npcs,
     players: this.players,

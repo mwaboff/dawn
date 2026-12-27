@@ -9,6 +9,7 @@ import { AuthService } from '../../../core/services/auth.service';
 import { GmJournalPage, JournalStatus } from '../../models/journal-api.model';
 import { JournalService } from '../../services/journal.service';
 import { UnsavedChanges } from '../../services/unsaved-changes.service';
+import { installResizeObserverStub } from '../../testing/resize-observer.stub';
 import { FakeJournalServer } from '../../testing/fake-journal-server';
 import { gmJournalPage } from '../../testing/journal-samples';
 import { JournalConnection, JournalLive } from './journal-live.service';
@@ -20,10 +21,15 @@ const LAPTOP = 1000;
 
 @Component({
   imports: [JournalView],
-  template: '<app-journal-view [campaignId]="7" [source]="{ role: \'gm\' }" [outside]="outside()" [(way)]="way" (covers)="covers = $event" />',
+  template: `
+    <app-journal-view [campaignId]="7" [source]="{ role: 'gm' }" [outside]="outside()" [notes]="hasNotes() ? { content: notes, isEmpty: false } : undefined"
+      [(way)]="way" (covers)="covers = $event" />
+    <ng-template #notes>The GM's own notes</ng-template>
+  `,
 })
 class Host {
   readonly outside = signal<string | null>(null);
+  readonly hasNotes = signal(false);
   readonly way = signal<JournalWay>(JOURNAL_START);
   covers?: JournalCovers;
 }
@@ -423,6 +429,54 @@ describe('Writing in the Journal', () => {
     expect(isWriting()).toBe(true);
   });
 
+  describe('from the session notes, which opened by themselves', () => {
+    let width: number;
+    let observers: ReturnType<typeof installResizeObserverStub>;
+
+    beforeEach(async () => {
+      observers = installResizeObserverStub();
+      await render(LAPTOP);
+      width = LAPTOP;
+      vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(() => width);
+      view.hasNotes.set(true);
+      await fixture.whenStable();
+      expect(main().textContent).toContain('own notes');
+    });
+
+    afterEach(() => observers.restore());
+
+    async function writeNew(): Promise<void> {
+      await press('New page');
+      await press('Place');
+      await type('label input', 'The mill');
+    }
+
+    async function resize(to: number): Promise<void> {
+      width = to;
+      observers.triggerAll();
+      await fixture.whenStable();
+    }
+
+    it('leads back to them, also if a session has begun', async () => {
+      await changeElsewhere(() => server.pages.set('tonight', gmJournalPage('tonight', { kind: 'SESSION', session: { number: 1, running: true } })));
+      await writeNew();
+      await press('Cancel');
+      await confirm();
+
+      expect(main().textContent).toContain('own notes');
+    });
+
+    it('stays open when the list has to make way, and leads back to them then too', async () => {
+      await writeNew();
+      await resize(PHONE);
+      expect(one<HTMLInputElement>('label input')!.value).toBe('The mill');
+
+      await press('Cancel');
+      await confirm();
+      expect(main().textContent).toContain('own notes');
+    });
+  });
+
   it.each<[string, () => void]>([
     ['an ended campaign', () => (server.isEnded = true)],
     ['a Journal that is a page of its own', () => view.outside.set('Campaign')],
@@ -431,6 +485,8 @@ describe('Writing in the Journal', () => {
     await render(LAPTOP, 'silas');
     expect(button('Edit')).toBeDefined();
     await changeElsewhere(change);
+    await type('input[type=search]', 'The bell');
+    await vi.waitFor(() => expect(host.textContent).toContain('Nothing with'));
 
     expect(button('Edit')).toBeUndefined();
     expect(button('New page')).toBeUndefined();

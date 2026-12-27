@@ -13,7 +13,7 @@ import { GmPage } from '../gm-page/gm-page';
 import { entriesOf, findPage, runningSession, sectionById } from '../journal-contents';
 import { JournalList } from '../journal-list/journal-list';
 import { JournalLive } from '../journal-live.service';
-import { JOURNAL_START, JournalNotice, JournalPlace, JournalSpot, JournalStep, JournalWay, isList } from '../journal-place';
+import { JOURNAL_START, JournalNotice, JournalPlace, JournalSpot, JournalStep, JournalWay, isList, isSamePlace } from '../journal-place';
 import { JournalSearch } from '../journal-search/journal-search';
 import { JournalSearchState } from '../journal-search/journal-search-state';
 import { JournalSource, JournalStore } from '../journal-store.service';
@@ -124,7 +124,7 @@ export class JournalView {
   readonly open = linkedSignal<{ at: JournalSpot; first: JournalSpot | null; isWide: boolean }, JournalSpot>({
     source: () => ({ at: this.place.at(), first: this.opensFirst(), isWide: this.isWide() }),
     computation: ({ at, first, isWide }, previous) => {
-      if (isWide && previous?.value === NOTES && previous.source.at === at) return NOTES;
+      if (isWide && previous?.value === NOTES && isSamePlace(previous.source.at, at)) return NOTES;
       return isList(at) && first ? first : at;
     },
   });
@@ -198,7 +198,10 @@ export class JournalView {
       const isNothingHere = (this.store.isClosed() && this.place.at().kind !== 'notes') || this.isInEmptySection();
       if (isNothingHere && !this.writing.page() && !isList(this.place.at())) untracked(() => this.place.startOver());
     });
-    effect(() => this.keepOpen(this.isWide(), this.open()));
+    effect(() => {
+      // Going somewhere would close the editor.
+      if (!this.writing.page()) this.keepOpen(this.isWide(), this.open());
+    });
     effect(() => {
       if (this.isWide()) this.covers.emit('none');
       else if (this.writing.page()) this.covers.emit('all');
