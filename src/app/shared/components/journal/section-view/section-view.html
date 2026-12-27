@@ -6,7 +6,7 @@
 <ul [class.cards]="hasCards()" [class.cards--wide]="hasCards() && section().cards === 'wide'">
   @for (entry of entries(); track entry.page?.id ?? entry.character?.sheetId) {
     <li>
-      <button type="button" [class]="hasCards() ? 'card' : 'row'" (click)="open(entry)">
+      <button type="button" [class]="hasCards() ? 'card' : 'row'" [disabled]="!entry.page && !canOpenSheets()" (click)="open(entry)">
         @if (hasCards()) {
           @if (pictures.of(entry.page); as picture) {
             <img class="card__picture" [src]="pictures.url(picture, 'small')" alt="" loading="lazy" (error)="pictures.drop(picture)" />

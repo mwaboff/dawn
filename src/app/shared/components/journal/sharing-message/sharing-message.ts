@@ -61,6 +61,8 @@ export class SharingMessageLine {
     effect(onCleanup => {
       const message = this.shown();
       if (!message || message.stays || this.isHeld()) return;
+      // The warnings may lie below what the window shows of itself. They come up here once it is closed.
+      if (this.isInFront() && message.warnings?.length) return;
       const timer = setTimeout(() => untracked(() => this.sharing().message.set(null)), Math.max(SHOWN_MS, this.text()!.length * MS_PER_LETTER));
       onCleanup(() => clearTimeout(timer));
     });

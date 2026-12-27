@@ -21,8 +21,8 @@ ul { list-style: none; }
   cursor: pointer;
 }
 
-.thing--plain { cursor: default; }
-button.thing:hover { background: color-mix(in srgb, var(--color-accent) 9%, transparent); }
+.thing:disabled { cursor: default; }
+.thing:enabled:hover { background: color-mix(in srgb, var(--color-accent) 9%, transparent); }
 .thing[aria-current] {
   border-left-color: var(--color-accent);
   background: color-mix(in srgb, var(--color-accent) 14%, transparent);

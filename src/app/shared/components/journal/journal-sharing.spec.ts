@@ -2,11 +2,11 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { NEVER, throwError } from 'rxjs';
+import { NEVER, map, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AuthService } from '../../../core/services/auth.service';
-import { GmJournalPage, JournalAudience, JournalStatus } from '../../models/journal-api.model';
+import { GmJournalPage, JournalAudience, JournalStatus, JournalIndex } from '../../models/journal-api.model';
 import { JournalService } from '../../services/journal.service';
 import { clickOnce, clickTwice } from '../../testing/clicks';
 import { FakeJournalServer } from '../../testing/fake-journal-server';
@@ -721,6 +721,20 @@ describe('Who sees what in the Journal', () => {
       expect(signOf('“In the cellar”')).toBe('Not known');
     });
 
+    it('still warns of a link when the window is closed late', async () => {
+      vi.useFakeTimers();
+      await render({ audience: ALL, parts: [{ id: 'cellar', heading: 'In the cellar', text: 'Ask [him](page:silas).', audience: GM }] });
+      await ask('“In the cellar”');
+      await tap(box('Tam Reed'));
+      expect(message()).not.toContain('can’t open');
+      await vi.advanceTimersByTimeAsync(60_000);
+      await press('Close');
+
+      expect(message()).toContain('Tam Reed can read “him” in it, but can’t open that page.');
+      await vi.advanceTimersByTimeAsync(20_000);
+      expect(message()).toBe('');
+    });
+
     it('offers no "Undo" for what was answered while the GM writes', async () => {
       vi.useFakeTimers();
       await render();
@@ -772,6 +786,20 @@ describe('Who sees what in the Journal', () => {
       await press('Done');
       expect(host.textContent).toContain('A secret');
       expect(view.way().at).toMatchObject({ kind: 'page', pageId: 'inn' });
+    });
+
+    it('names the characters without a way to their sheets, which would be the GM’s own view', async () => {
+      const getIndex = server.getIndex.getMockImplementation()!;
+      const characters = [{ sheetId: 5, name: 'Nim Ashe' }] as JournalIndex['characters'];
+      server.getIndex.mockImplementation((...args) => getIndex(...args).pipe(map(index => ({ ...index, characters }))));
+      await render({ audience: some(7) }, LAPTOP);
+      await press('More');
+      await press('Tam Reed');
+      await press('Characters');
+
+      const named = buttons().filter(element => element.textContent!.includes('Nim Ashe'));
+      expect(named.length).toBeGreaterThan(0);
+      expect(named.every(element => element.matches(':disabled'))).toBe(true);
     });
 
     it('says that the player can’t see the page that is open', async () => {
