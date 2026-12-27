@@ -30,6 +30,7 @@ export function errorNameOf(error: unknown): string | undefined {
   return bodyOf<{ error?: string }>(error)?.error;
 }
 
-function bodyOf<T>(error: unknown): T | null {
+/** What the server sent with an error, for a part of it that has no function here. */
+export function bodyOf<T>(error: unknown): T | null {
   return error instanceof HttpErrorResponse ? (error.error as T | null) : null;
 }

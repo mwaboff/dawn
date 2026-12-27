@@ -77,7 +77,7 @@ interface Doubt {
  * that it is not known, until the page has been loaded again. Make it in a field of the view.
  *
  * The way of one change:
- * 1. It is sent, and is `underway`. Nothing else about its page can be changed meanwhile. Only boxes can be ticked further:
+ * 1. It is sent, and is `underway`. Meanwhile the GM can't change who sees anything else on its page. Only boxes can be ticked further:
  *    `ticks` is who they add up to, and if that is not what was sent, it goes out with the answer.
  * 2. The server answers. What it says is shown, and `message` tells the GM, with "Undo".
  * 3. Or it refuses, or doesn't answer. Then the change is one of the `doubts`, and `check` loads its page, again and again until

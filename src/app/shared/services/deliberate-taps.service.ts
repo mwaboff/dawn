@@ -16,8 +16,8 @@ interface Tap {
  * A button that gives players something to see, or takes it from them, asks:
  * - `isMeant`, always.
  * - `watch`, if it can mean something else, or stand elsewhere, from one moment to the next.
- * - `readFirst`, if there can be a line that has to be read before.
- * - `ignoreHeldEnter`, for its `keydown`.
+ * - `readFirst`, if there can be a line that has to be read before. For the Journal, in `journal/audience/read-first.ts`.
+ * - `ignoreHeldEnter`, for its `keydown`. In `utils/double-click.utils.ts`.
  *
  * Inject it where the tap before can happen, such as the button that opens a window.
  */
