@@ -455,6 +455,18 @@ describe('The pins of a GM', () => {
       expect(one('[data-pin="inn"]')).toBeNull();
     });
 
+    it('keeps what was written when the pin goes after “Keep it”', async () => {
+      await render();
+      await edit('The inn');
+      await write('The old inn');
+      await press('Delete', front());
+      server.next.push(0);
+      await press('Delete', front());
+      await press('Keep it');
+      await changeElsewhere({ pins: [bell] });
+      expect(labelField()?.value).toBe('The old inn');
+    });
+
     it('asks nothing any more once somebody else has done it', async () => {
       await render();
       await edit('The inn');
@@ -494,6 +506,45 @@ describe('The pins of a GM', () => {
       await press('Undo');
       expect(map().pins[0]).toMatchObject({ x: .25, y: .5 });
       expect(notice()).toBe('');
+    });
+
+    it('says so for six seconds, whatever else changes, and the focus goes to the map after “Undo”', async () => {
+      const moveTo = async (x: number, y: number) => {
+        await openCard('The inn');
+        await press('Move');
+        await settle(500);
+        await tap(x, y);
+        expect(notice()).toBe('Moved “The inn”. Undo');
+      };
+      await render();
+      await moveTo(300, 300);
+      for (let time = 0; time < 4; time++) {
+        await settle(2000);
+        await changeElsewhere({});
+      }
+      expect(notice()).toBe('');
+
+      await moveTo(100, 300);
+      button('Undo').focus();
+      await press('Undo');
+      expect(document.activeElement).toBe(area());
+    });
+
+    it('says so anew after another move of the same pin, and “Undo” takes back only that one', async () => {
+      const dropAt = async (from: [number, number], to: [number, number]) => {
+        mouse('pointerdown', ...from);
+        mouse('pointermove', ...to);
+        mouse('pointerup', ...to);
+        await settle();
+      };
+      await render();
+      await dropAt([100, 200], [200, 200]);
+      await settle(4000);
+      await dropAt([200, 200], [300, 200]);
+      await settle(4000);
+      expect(notice()).toBe('Moved “The inn”. Undo');
+      await press('Undo');
+      expect(map().pins[0]).toMatchObject({ x: .5, y: .5 });
     });
 
     it('is over with the first of two taps: the second one points for nobody and opens no pin', async () => {
@@ -628,6 +679,15 @@ describe('The pins of a GM', () => {
   });
 
   describe('by keyboard', () => {
+    it('gives the focus to the map when its window goes', async () => {
+      await render();
+      await placeNew();
+      await write('The tower');
+      button('Save').focus();
+      await press('Save');
+      expect(document.activeElement).toBe(area());
+    });
+
     it('is set with the cross, which gets the focus', async () => {
       await render();
       vi.spyOn(HTMLElement.prototype, 'matches').mockImplementation(function (this: HTMLElement, selector: string) {
