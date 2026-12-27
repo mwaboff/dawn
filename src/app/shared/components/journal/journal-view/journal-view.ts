@@ -9,6 +9,7 @@ import { GmJournalIndex } from '../../../models/journal-api.model';
 import { characterSheetPath } from '../../../utils/character-routes.utils';
 import { hostWidth } from '../../../utils/host-width.utils';
 import { SaveProblem } from '../../save-problem/save-problem';
+import { FrameBuilder } from '../frame-builder/frame-builder';
 import { GmPage } from '../gm-page/gm-page';
 import { entriesOf, findPage, runningSession, sectionById } from '../journal-contents';
 import { JournalList } from '../journal-list/journal-list';
@@ -57,7 +58,7 @@ export interface JournalNotes {
 @Component({
   selector: 'app-journal-view',
   imports: [
-    GmPage, JournalList, JournalSearch, NewPage, NgTemplateOutlet, PageEditor, PageView, SaveProblem, SectionView, StartView, UnsavedDrafts,
+    FrameBuilder, GmPage, JournalList, JournalSearch, NewPage, NgTemplateOutlet, PageEditor, PageView, SaveProblem, SectionView, StartView, UnsavedDrafts,
   ],
   templateUrl: './journal-view.html',
   styleUrls: ['./journal-view.css', '../journal-shared.css'],
