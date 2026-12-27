@@ -26,13 +26,17 @@ let editors = 0;
 const simplified = (text: string) => text.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLocaleLowerCase();
 
 /** Titles that hold the query, ignoring case and accents, those that begin with it first. */
-export function findPages(pages: readonly LinkablePage[], query: string): LinkablePage[] {
+function matchingPages(pages: readonly LinkablePage[], query: string): LinkablePage[] {
   const wanted = simplified(query.trim());
   const begins = (page: LinkablePage) => simplified(page.title).startsWith(wanted);
   return pages
     .filter(page => simplified(page.title).includes(wanted))
-    .sort((a, b) => Number(begins(b)) - Number(begins(a)))
-    .slice(0, MOST_CHOICES);
+    .sort((a, b) => Number(begins(b)) - Number(begins(a)));
+}
+
+/** The pages the list shows. */
+export function findPages(pages: readonly LinkablePage[], query: string): LinkablePage[] {
+  return matchingPages(pages, query).slice(0, MOST_CHOICES);
 }
 
 /**
@@ -45,7 +49,9 @@ export class JournalTextEditing {
   /** The box that had the focus last. */
   readonly box = signal<JournalTextarea | null>(null);
   readonly link = signal<PendingLink | null>(null);
-  readonly choices = computed(() => findPages(this.box()?.pages() ?? [], this.link()?.query ?? ''));
+  private readonly matches = computed(() => matchingPages(this.box()?.pages() ?? [], this.link()?.query ?? ''));
+  readonly choices = computed(() => this.matches().slice(0, MOST_CHOICES));
+  readonly hasMore = computed(() => this.matches().length > MOST_CHOICES);
   /** The choice that Enter takes. */
   readonly highlighted = signal(0);
   readonly listId = `journal-pages-${++editors}`;
@@ -70,6 +76,14 @@ export class JournalTextEditing {
     if (this.box() !== box) return;
     this.box.set(null);
     this.link.set(null);
+  }
+
+  /** The text of a box was replaced from outside: what was being written there is gone. */
+  forget(box: JournalTextarea): void {
+    const link = this.link();
+    if (this.box() !== box || !link) return;
+    this.link.set(null);
+    if (link.isSearch) box.focus();
   }
 
   /** What stands open before the caret after typing or moving it. */
@@ -125,6 +139,8 @@ export class JournalTextEditing {
 
   /** Arrows, Enter and Tab while the list is open. Returns whether the key was used. */
   onListKey(event: KeyboardEvent): boolean {
+    // The Enter that confirms a word of an input method belongs to it.
+    if (event.isComposing) return false;
     const choices = this.link() ? this.choices() : [];
     if (choices.length === 0 || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return false;
     const step = { ArrowDown: 1, ArrowUp: -1 }[event.key];

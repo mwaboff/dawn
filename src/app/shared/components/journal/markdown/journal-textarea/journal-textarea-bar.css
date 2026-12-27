@@ -40,7 +40,6 @@
 /* On a phone they share the width. */
 :host(.is-docked) .row ::ng-deep .tool { flex: 1; min-width: 2.5rem; height: 3rem; }
 
-.row ::ng-deep .tool:hover:enabled { background: color-mix(in srgb, var(--color-accent) 14%, transparent); color: var(--color-accent-bright); }
 .row ::ng-deep .tool:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: -2px; }
 .row ::ng-deep .tool:disabled { opacity: .4; cursor: default; }
 .row ::ng-deep .tool svg {
@@ -51,6 +50,12 @@
   stroke-width: 2;
   stroke-linecap: round;
   stroke-linejoin: round;
+}
+
+/* Only with a mouse: after a tap a hover stays, and the button would look switched on. */
+@media (hover: hover) {
+  .row ::ng-deep .tool:hover:enabled { background: color-mix(in srgb, var(--color-accent) 14%, transparent); color: var(--color-accent-bright); }
+  .list button:hover { background: color-mix(in srgb, var(--color-accent) 10%, transparent); }
 }
 
 .row .tool--bold { font-weight: 700; }
@@ -93,6 +98,7 @@ input:focus { outline: none; border-color: var(--color-accent); }
 
 /* Three rows and a bit, so that it shows that there are more. */
 .list {
+  position: relative;
   max-height: 9.75rem;
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -105,19 +111,23 @@ input:focus { outline: none; border-color: var(--color-accent); }
   width: 100%;
   min-height: 2.75rem;
   padding: .25rem .75rem;
-  overflow: hidden;
   border: 0;
   border-radius: 3px;
   background: none;
   color: var(--color-parchment);
   font-family: var(--font-body);
   font-size: 1rem;
+  line-height: 1.35;
   text-align: left;
-  text-overflow: ellipsis;
-  white-space: nowrap;
   cursor: pointer;
 }
-.list button:hover,
 .list button[aria-selected='true'] { background: color-mix(in srgb, var(--color-accent) 18%, transparent); }
+/* Two lines for a long title, so that titles that differ at the end can be told apart. */
+.list span {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
 
 p { margin: 0; padding: .625rem .75rem; color: var(--color-parchment-a80); font-size: .9375rem; }

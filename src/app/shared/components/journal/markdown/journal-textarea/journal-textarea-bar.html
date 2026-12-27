@@ -24,13 +24,17 @@
             type="button"
             role="option"
             tabindex="-1"
+            [title]="page.title"
             [id]="editing.listId + '-' + i"
             [attr.aria-selected]="i === editing.highlighted()"
             (click)="editing.choose(page)">
-            {{ page.title }}
+            <span>{{ page.title }}</span>
           </button>
         }
       </div>
+      @if (editing.hasMore()) {
+        <p>More pages: keep typing.</p>
+      }
     } @else {
       <p role="status">{{ emptyText() }}</p>
     }

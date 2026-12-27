@@ -4,6 +4,7 @@
 .box { display: grid; grid-template-columns: minmax(0, 1fr); }
 
 .box::after,
+.copy,
 textarea {
   grid-area: 1 / 1;
   min-width: 0;
@@ -17,6 +18,8 @@ textarea {
 }
 
 .box::after { content: attr(data-value) ' '; visibility: hidden; }
+/* A second copy, filled only while it is measured where the caret is. */
+.copy { visibility: hidden; pointer-events: none; }
 
 textarea {
   width: 100%;

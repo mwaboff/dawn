@@ -1,11 +1,13 @@
 import {
   ChangeDetectionStrategy, Component, DestroyRef, ElementRef, computed, effect, inject, input, model,
-  output, viewChild,
+  output, untracked, viewChild,
 } from '@angular/core';
 
 import { JournalTextEditing, LinkablePage, PendingLink } from './journal-text-editing';
+import { Line } from './keep-in-sight';
 import {
-  LineFormat, LineRange, TextEdit, continueLine, lineRange, openLink, pageLink, toggleLines, toggleWrap,
+  LineFormat, LineRange, TextEdit, continueLine, lineRange, linkAround, openLink, pageLink, toggleLines,
+  toggleWrap,
 } from './markdown-edits';
 
 type TextFormat = 'bold' | 'italic' | LineFormat;
@@ -33,6 +35,7 @@ export class JournalTextarea {
 
   protected readonly editing = inject(JournalTextEditing);
   private readonly area = viewChild.required<ElementRef<HTMLTextAreaElement>>('area');
+  private readonly copy = viewChild.required<ElementRef<HTMLElement>>('copy');
 
   /** Whether the list of pages on screen belongs to this box. */
   protected readonly isListed = computed(
@@ -43,7 +46,9 @@ export class JournalTextarea {
     effect(() => {
       const area = this.area().nativeElement;
       // Writing the value that is there already would cost the caret and Ctrl+Z.
-      if (area.value !== this.value()) area.value = this.value();
+      if (area.value === this.value()) return;
+      area.value = this.value();
+      untracked(() => this.editing.forget(this));
     });
     inject(DestroyRef).onDestroy(() => this.editing.left(this));
   }
@@ -52,9 +57,32 @@ export class JournalTextarea {
     this.area().nativeElement.focus();
   }
 
+  hasFocus(): boolean {
+    const area = this.area().nativeElement;
+    return area.ownerDocument.activeElement === area;
+  }
+
+  /** Where the line with the caret is on screen. */
+  caretLine(): Line {
+    const { value, selectionEnd, ownerDocument } = this.area().nativeElement;
+    const copy = this.copy().nativeElement;
+    const caret = ownerDocument.createElement('span');
+    caret.textContent = '\u200b';
+    copy.replaceChildren(value.slice(0, selectionEnd), caret);
+    const { top, bottom } = caret.getBoundingClientRect();
+    copy.replaceChildren();
+    return { top, bottom };
+  }
+
+  /** What a new link would replace, and the words it would keep. */
   selection(): { from: number; to: number; words: string } {
     const { value, selectionStart: from, selectionEnd: to } = this.area().nativeElement;
-    return { from, to, words: value.slice(from, to) };
+    const link = linkAround(value, from, to);
+    if (!link) return { from, to, words: value.slice(from, to) };
+    // Inside a link, the whole of it is replaced. Words that were its page's title give way to the new one's.
+    const title = this.pages().find(page => page.id === link.pageId)?.title;
+    const isTitle = link.words.replace(/\\(.)/g, '$1') === title;
+    return { from: link.from, to: link.to, words: isTitle ? '' : link.words };
   }
 
   format(format: TextFormat): void {
@@ -117,7 +145,8 @@ export class JournalTextarea {
     area.focus();
     area.setSelectionRange(from, to);
     const command = text ? 'insertText' : 'delete';
-    if (!area.ownerDocument.execCommand?.(command, false, text)) {
+    // Some changes only move the caret.
+    if ((text || from !== to) && !area.ownerDocument.execCommand?.(command, false, text)) {
       area.setRangeText(text, from, to);
       area.dispatchEvent(new Event('input', { bubbles: true }));
     }

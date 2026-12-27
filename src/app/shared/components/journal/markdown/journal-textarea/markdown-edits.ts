@@ -23,7 +23,8 @@ interface LineParts {
   readonly content: string;
 }
 
-const LINE = /^((?:[ \t]{0,3}>[ \t]?)*)([ \t]*)((?:[-*+] (?:\[[ xX]\] )?|\d{1,9}[.)] |#{1,6} )?)(.*)$/;
+// The `s` flag: pasted text can hold line and paragraph separators, which are no line breaks here.
+const LINE = /^((?:[ \t]{0,3}>[ \t]?)*)([ \t]*)((?:[-*+] (?:\[[ xX]\] )?|\d{1,9}[.)] |#{1,6} )?)(.*)$/s;
 const NEW_MARKER: Record<Exclude<LineFormat, 'quote'>, string> = { heading: '## ', list: '- ' };
 
 function partsOf(line: string): LineParts {
@@ -81,66 +82,194 @@ export function toggleLines(value: string, start: number, end: number, format: L
   return { from: range.start, to: range.end, text, selectionStart: moved(start), selectionEnd: moved(end) };
 }
 
-/**
- * Bold (`**`) or italic (`*`) for the selection, or takes it away. Markdown's marks don't reach over a
- * line break, so each selected line gets its own, after its bullet or quote mark.
- */
-export function toggleWrap(value: string, start: number, end: number, mark: '**' | '*'): TextEdit {
-  const range = lineRange(value, start, end);
-  const own = mark === '**' ? /\*\*/g : /(?<!\*)\*(?!\*)/g;
-  /** Whether a run of stars contains this mark: two or more for bold, an odd number for italic. */
-  const isIn = (stars: number) => (mark === '**' ? stars >= 2 : stars % 2 === 1);
+type Mark = '**' | '*';
 
-  const segments: { from: number; to: number; isMarked: boolean }[] = [];
-  let lineStart = range.start;
-  for (const line of value.slice(range.start, range.end).split('\n')) {
-    let from = Math.max(start, lineStart + prefixLength(partsOf(line)));
-    let to = Math.min(end, lineStart + line.length);
-    while (from < to && /[\s*]/.test(value[from])) from++;
-    while (to > from && /[\s*]/.test(value[to - 1])) to--;
-    if (from < to) {
-      let before = 0;
-      let after = 0;
-      while (value[from - before - 1] === '*') before++;
-      while (value[to + after] === '*') after++;
-      segments.push({ from, to, isMarked: isIn(Math.min(before, after)) });
-    }
-    lineStart += line.length + 1;
-  }
-
-  if (segments.length === 0) return wrapAtCaret(value, start, mark, isIn);
-
-  const isOn = segments.every(({ from, to, isMarked }) => isMarked && value.slice(from, to).search(own) < 0);
-  let text = '';
-  let copied = range.start;
-  let selectionStart = 0;
-  let selectionEnd = 0;
-  segments.forEach(({ from, to, isMarked }, i) => {
-    const inner = value.slice(from, to).replace(own, '');
-    const before = value.slice(copied, isOn ? from - mark.length : from);
-    text += before + (isOn || isMarked ? '' : mark);
-    if (i === 0) selectionStart = range.start + text.length;
-    text += inner;
-    selectionEnd = range.start + text.length;
-    text += isOn || isMarked ? '' : mark;
-    copied = isOn ? to + mark.length : to;
-  });
-  text += value.slice(copied, range.end);
-  return { from: range.start, to: range.end, text, selectionStart, selectionEnd };
+/** A run of stars in a line. */
+interface Run {
+  readonly at: number;
+  readonly length: number;
 }
 
-/** Nothing selected: an empty pair to type into, or the empty pair around the caret goes away. */
-function wrapAtCaret(value: string, at: number, mark: string, isIn: (stars: number) => boolean): TextEdit {
-  let before = 0;
-  let after = 0;
-  while (value[at - before - 1] === '*') before++;
-  while (value[at + after] === '*') after++;
-  if (isIn(Math.min(before, after))) {
-    const from = at - mark.length;
-    return { from, to: at + mark.length, text: '', selectionStart: from, selectionEnd: from };
+/** A pair of runs, with what they make bold or italic between them. */
+interface Span {
+  readonly open: Run;
+  readonly close: Run;
+}
+
+const endOf = (run: Run) => run.at + run.length;
+
+/**
+ * The bold (runs of two stars or more) or italic (an odd number) spans of a line, paired as Markdown
+ * reads them. With a caret, a space beside a run doesn't count against it, so that a pair just typed
+ * into is found: `**word |**`.
+ */
+function spansOf(line: string, mark: Mark, caret?: number): Span[] {
+  const spans: Span[] = [];
+  const first = prefixLength(partsOf(line));
+  let open: Run | null = null;
+  for (const match of line.matchAll(/\*+/g)) {
+    const run = { at: match.index, length: match[0].length };
+    const isForMark = mark === '**' ? run.length >= 2 : run.length % 2 === 1;
+    if (run.at < first || !isForMark) continue;
+    const spaceBefore = /\s/.test(line[run.at - 1] ?? ' ');
+    const spaceAfter = /\s/.test(line[endOf(run)] ?? ' ');
+    const isAtCaret = caret !== undefined && caret >= run.at && caret <= endOf(run);
+    // A star by itself is a multiplication sign or the like.
+    if (run.length === 1 && spaceBefore && spaceAfter && !isAtCaret) continue;
+    if (open && (caret !== undefined || !spaceBefore)) {
+      spans.push({ open, close: run });
+      open = null;
+    } else if (caret !== undefined || !spaceAfter) {
+      open = run;
+    }
   }
-  const caret = at + mark.length;
-  return { from: at, to: at, text: mark + mark, selectionStart: caret, selectionEnd: caret };
+  return spans;
+}
+
+/** What one selected line has to do with a mark. */
+interface Selected {
+  /** The selection in this line, without the spaces and stars at its ends. Empty: `from === to`. */
+  readonly from: number;
+  readonly to: number;
+  /** The spans of the mark that the selection overlaps or touches. */
+  readonly spans: readonly Span[];
+  /** Whether all its words have the mark already. */
+  readonly isMarked: boolean;
+}
+
+function selectedIn(line: string, start: number, end: number, mark: Mark): Selected {
+  let from = Math.max(start, prefixLength(partsOf(line)));
+  let to = Math.min(end, line.length);
+  while (from < to && /[\s*]/.test(line[from])) from++;
+  while (to > from && /[\s*]/.test(line[to - 1])) to--;
+  const spans = from < to ? spansOf(line, mark).filter(s => s.open.at <= to && endOf(s.close) >= from) : [];
+  const isMarked = [...line.slice(from, to)].every(
+    (char, i) => /[\s*]/.test(char) || spans.some(s => from + i >= endOf(s.open) && from + i < s.close.at),
+  );
+  return { from, to: Math.max(from, to), spans, isMarked };
+}
+
+/**
+ * The stretch that one new pair of marks has to go around: the selection, every span of the same mark
+ * that it meets, and any span of the other mark that it would otherwise cut in two.
+ */
+function stretchOf(line: string, { from, to, spans }: Selected, mark: Mark): { from: number; to: number } {
+  let low = Math.min(from, ...spans.map(s => s.open.at));
+  let high = Math.max(to, ...spans.map(s => endOf(s.close)));
+  for (const { open, close } of spansOf(line, mark === '**' ? '*' : '**')) {
+    if (open.at < low && low < endOf(close) && endOf(close) < high) low = open.at;
+    if (low < open.at && open.at < high && high < endOf(close)) high = endOf(close);
+  }
+  return { from: low, to: high };
+}
+
+/**
+ * Bold (`**`) or italic (`*`) for the selection, or takes it away where all of it has the mark.
+ * Markdown's marks don't reach over a line break, so each selected line gets its own, after its bullet
+ * or quote mark.
+ */
+export function toggleWrap(value: string, start: number, end: number, mark: Mark): TextEdit {
+  const range = lineRange(value, start, end);
+  let offset = range.start;
+  const lines = value.slice(range.start, range.end).split('\n').map(line => {
+    const selected = selectedIn(line, start - offset, end - offset, mark);
+    offset += line.length + 1;
+    return { line, selected };
+  });
+  const written = lines.map(l => l.selected).filter(s => s.from < s.to);
+  if (written.length === 0) return wrapAtCaret(value, start, mark);
+  const isOn = written.every(s => s.isMarked);
+
+  let selectionStart: number | null = null;
+  let selectionEnd = 0;
+  const changed: string[] = [];
+  let before = range.start;
+  for (const { line, selected } of lines) {
+    if (selected.from === selected.to) {
+      changed.push(line);
+      before += line.length + 1;
+      continue;
+    }
+    // The stars of the spans that go: all of them when taking the mark away, and when one pair replaces them.
+    const gone = new Set(
+      selected.spans.flatMap(({ open, close }) =>
+        [open, close].flatMap(run => Array.from({ length: mark.length }, (_, i) => run.at + i)),
+      ),
+    );
+    const around = isOn ? selected : stretchOf(line, selected, mark);
+    let text = '';
+    for (let i = 0; i <= line.length; i++) {
+      if (i === around.to) {
+        selectionEnd = before + text.length;
+        if (!isOn) text += mark;
+      }
+      if (i === around.from) {
+        if (!isOn) text += mark;
+        selectionStart ??= before + text.length;
+      }
+      if (i < line.length && !gone.has(i)) text += line[i];
+    }
+    changed.push(text);
+    before += text.length + 1;
+  }
+  return {
+    from: range.start,
+    to: range.end,
+    text: changed.join('\n'),
+    selectionStart: selectionStart!,
+    selectionEnd,
+  };
+}
+
+/** The same change with nothing but the caret to move. */
+const moveTo = (at: number): TextEdit => ({ from: at, to: at, text: '', selectionStart: at, selectionEnd: at });
+
+/**
+ * Nothing selected. Outside a pair: an empty one to type into. At its end: over the closing mark, to go
+ * on without it. Elsewhere inside: the mark goes.
+ */
+function wrapAtCaret(value: string, at: number, mark: Mark): TextEdit {
+  const range = lineRange(value, at, at);
+  const line = value.slice(range.start, range.end);
+  const caret = at - range.start;
+  const size = mark.length;
+
+  const around = Math.min(
+    /\**$/.exec(line.slice(0, caret))![0].length,
+    /^\**/.exec(line.slice(caret))![0].length,
+  );
+  if (mark === '**' ? around >= 2 : around % 2 === 1) {
+    return { from: at - size, to: at + size, text: '', selectionStart: at - size, selectionEnd: at - size };
+  }
+
+  const span = spansOf(line, mark, caret).find(s => caret >= s.open.at && caret <= endOf(s.close));
+  if (!span) {
+    return { from: at, to: at, text: mark + mark, selectionStart: at + size, selectionEnd: at + size };
+  }
+  const { open, close } = span;
+  if (caret === open.at) return moveTo(at + size);
+  if (caret === endOf(close)) return moveTo(at - size);
+
+  const inner = line.slice(endOf(open), close.at);
+  const stars = (count: number) => '*'.repeat(count);
+  const replace = (to: number, text: string, caretAt: number): TextEdit => ({
+    from: range.start + open.at,
+    to: range.start + to,
+    text,
+    selectionStart: range.start + caretAt,
+    selectionEnd: range.start + caretAt,
+  });
+
+  if (caret !== close.at) {
+    const text = stars(open.length - size) + inner + stars(close.length - size);
+    return replace(endOf(close), text, Math.max(open.at, caret - size));
+  }
+  // Markdown doesn't close a pair after a space, so a space that was typed last moves out of it.
+  const words = inner.trim();
+  if (words === inner) return moveTo(at + size);
+  const [lead, trail] = [/^\s*/.exec(inner)![0], /\s*$/.exec(inner)![0]];
+  const text = lead + stars(open.length) + words + mark + trail;
+  return replace(close.at + size, text, open.at + text.length);
 }
 
 /**
@@ -167,6 +296,21 @@ export function continueLine(value: string, at: number): TextEdit | null {
   return { from: at, to: at, text, selectionStart: at + text.length, selectionEnd: at + text.length };
 }
 
+/** The link to a page that the selection lies inside of. */
+export function linkAround(
+  value: string,
+  start: number,
+  end: number,
+): { from: number; to: number; words: string; pageId: string } | null {
+  for (const match of value.matchAll(/(?<!!)\[((?:\\.|[^\]\\\n])*)\]\(page:([^)\s]*)[^)\n]*\)/g)) {
+    const to = match.index + match[0].length;
+    if (start > match.index && end < to) {
+      return { from: match.index, to, words: match[1], pageId: match[2] };
+    }
+  }
+  return null;
+}
+
 /** A `[[` that is still open before the caret, and what was typed after it. */
 export function openLink(value: string, at: number): { from: number; to: number; query: string } | null {
   const match = /\[\[([^[\]\n]{0,60})$/.exec(value.slice(0, at));
@@ -176,7 +320,8 @@ export function openLink(value: string, at: number): { from: number; to: number;
 
 /** `[words](page:ID)`, the words being the selected ones, or else the page's title. */
 export function pageLink(page: { id: string; title: string }, words = ''): string {
-  const text = (words.trim() || page.title)
+  // A title is only a title: what Markdown would read in it is escaped.
+  const text = (words.trim() || page.title.replace(/[*_`]/g, '\\$&'))
     .replace(/\[((?:\\.|[^\]\\])*)\]\([^)]*\)/g, '$1')
     .replace(/\s*\n\s*/g, ' ')
     .replace(/(\\[^ ])|([[\]\\])/g, (_, escaped, single) => escaped ?? `\\${single}`);

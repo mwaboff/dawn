@@ -1,4 +1,6 @@
-import { TextEdit, continueLine, openLink, pageLink, toggleLines, toggleWrap } from './markdown-edits';
+import {
+  TextEdit, continueLine, linkAround, openLink, pageLink, toggleLines, toggleWrap,
+} from './markdown-edits';
 
 /** `|` marks the caret or both ends of the selection. */
 function read(marked: string): { value: string; start: number; end: number } {
@@ -33,6 +35,68 @@ describe('markdown edits', () => {
       ['the **|** burns', '**', 'the | burns'],
     ] as const)('%s with %s gives %s', (before, mark, after) => {
       expect(wrap(before, mark)).toBe(after);
+    });
+
+    it.each([
+      ['x **bold|**', '**', 'x **bold**|'],
+      ['x **bold |**', '**', 'x **bold** |'],
+      ['x ** bold|**', '**', 'x  **bold**|'],
+      ['x *word|*', '*', 'x *word*|'],
+      ['x *word |*', '*', 'x *word* |'],
+      ['x ***word|***', '*', 'x ***word*|**'],
+      ['**bo|ld** face', '**', 'bo|ld face'],
+      ['*wo|rd*', '*', 'wo|rd'],
+      ['a **bold**|', '**', 'a **bold|**'],
+      ['a |**bold**', '**', 'a **|bold**'],
+      ['**bold** and |more', '**', '**bold** and **|**more'],
+    ] as const)('with only a caret, %s and %s gives %s', (before, mark, after) => {
+      expect(wrap(before, mark)).toBe(after);
+    });
+
+    it.each([
+      ['|**Silas** keeps the lamp|', '**', '**|Silas keeps the lamp|**'],
+      ['|Meet **Silas**|', '**', '**|Meet Silas|**'],
+      ['|*Silas* keeps the lamp|', '*', '*|Silas keeps the lamp|*'],
+      ['**Silas ke|eps** the| lamp', '**', '**|Silas keeps the|** lamp'],
+      ['**Silas |keeps| the** lamp', '**', 'Silas |keeps| the lamp'],
+      ['|**Silas** **Pell**|', '**', '|Silas Pell|'],
+      ['*Silas |keeps* the| lamp', '**', '**|*Silas keeps* the|** lamp'],
+      ['2 * 3 is |six| and 4 * 2', '*', '2 * 3 is *|six|* and 4 * 2'],
+    ] as const)('%s with %s gives %s', (before, mark, after) => {
+      expect(wrap(before, mark)).toBe(after);
+    });
+
+    /** What a reader sees of a text with marks: the paired ones are gone, a star that shows stays. */
+    const asRead = (text: string) =>
+      text.replace(/\*\*(?=\S)(.*?\S)\*\*/g, '$1').replace(/\*(?=\S)(.*?\S)\*/g, '$1');
+
+    it.each([
+      'Meet **Silas** at the *old* inn today',
+      '**Silas** keeps the *lamp*',
+      'the ***Bell*** house **and** *its* bell',
+      '*Silas keeps* the **lamp of Pell** lit',
+    ])('leaves no star showing, whatever words are selected in %s', sentence => {
+      const words = [...sentence.matchAll(/\S+/g)];
+      const broken: string[] = [];
+      for (const [i, first] of words.entries()) {
+        for (const last of words.slice(i)) {
+          for (const mark of ['*', '**'] as const) {
+            let value = sentence;
+            let start = first.index;
+            let end = last.index + last[0].length;
+            // Once on, once off again.
+            for (let press = 0; press < 2; press++) {
+              const edit = toggleWrap(value, start, end, mark);
+              value = value.slice(0, edit.from) + edit.text + value.slice(edit.to);
+              [start, end] = [edit.selectionStart, edit.selectionEnd];
+              if (asRead(value) !== asRead(sentence) || value.includes('****')) {
+                broken.push(`${first[0]} to ${last[0]} with ${mark}: ${value}`);
+              }
+            }
+          }
+        }
+      }
+      expect(broken).toEqual([]);
     });
 
     it('marks each selected line by itself, after its bullet or quote mark', () => {
@@ -110,6 +174,15 @@ describe('markdown edits', () => {
     });
   });
 
+  describe('a line with a line or paragraph separator, as pasted text has', () => {
+    it.each(['\u2028', '\u2029'])('still takes a button', separator => {
+      const value = `one${separator}two`;
+
+      expect(written(value, toggleLines(value, 0, 0, 'list'))).toBe(`- |one${separator}two`);
+      expect(written(value, toggleWrap(value, 0, 3, '**'))).toBe(`**|one|**${separator}two`);
+    });
+  });
+
   describe('links', () => {
     it('finds the open [[ before the caret, with what was typed after it', () => {
       expect(openLink('see [[bel', 9)).toEqual({ from: 4, to: 9, query: 'bel' });
@@ -125,6 +198,20 @@ describe('markdown edits', () => {
 
     it('writes the title of the page, with its brackets escaped', () => {
       expect(pageLink({ id: 'k3', title: 'The [old] inn' })).toBe('[The \\[old\\] inn](page:k3)');
+    });
+
+    it('escapes the signs in a title that Markdown would read', () => {
+      expect(pageLink({ id: 'k3', title: '*Night* _and_ `day`' })).toBe(
+        '[\\*Night\\* \\_and\\_ \\`day\\`](page:k3)',
+      );
+    });
+
+    it('finds the link that the caret or the selection stands in', () => {
+      expect(linkAround('by [Silas](page:p1) now', 6, 6)).toEqual({
+        from: 3, to: 19, words: 'Silas', pageId: 'p1',
+      });
+      expect(linkAround('by [Silas](page:p1) now', 3, 3)).toBeNull();
+      expect(linkAround('by [Silas](page:p1) now', 0, 8)).toBeNull();
     });
 
     it('keeps the selected words, on one line and without the link they had', () => {

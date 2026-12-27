@@ -11,6 +11,7 @@ const PAGES = [
   { id: 'b', title: 'Zoë Marr' },
   { id: 'c', title: 'The Bell House' },
   { id: 'd', title: 'Bellamy' },
+  ...Array.from({ length: 6 }, (_, i) => ({ id: `x${i}`, title: `Room ${i}` })),
 ];
 
 @Component({
@@ -192,6 +193,45 @@ describe('the Journal text box and its buttons', () => {
     expect(box('First').value).toBe('see [Silas](page:a)');
   });
 
+  it('leaves an Enter of an input method in the search alone', async () => {
+    await select('First', 0);
+    await press('Link to a page');
+    await keydown(element.querySelector('input')!, 'Enter', { isComposing: true });
+
+    expect(box('First').value).toBe('the inn\nburns');
+  });
+
+  it('closes the list when the text is changed from outside', async () => {
+    await type('First', 'see [[sil');
+    fixture.componentInstance.first.set('changed');
+    await fixture.whenStable();
+    await keydown(box('First'), 'Enter');
+
+    expect(box('First').value).toBe('changed');
+    expect(choices()).toEqual([]);
+  });
+
+  it('replaces the link the caret stands in', async () => {
+    await type('First', 'by [Silas](page:a) now');
+    await select('First', 6);
+    await press('Link to a page');
+    const find = element.querySelector('input')!;
+    find.value = 'zoe';
+    find.dispatchEvent(new Event('input'));
+    await fixture.whenStable();
+    await keydown(find, 'Enter');
+
+    expect(box('First').value).toBe('by [Zoë Marr](page:b) now');
+  });
+
+  it('says when there are more pages than the list shows', async () => {
+    await type('First', '[[');
+    expect(element.textContent).toContain('More pages: keep typing.');
+
+    await type('First', '[[bel');
+    expect(element.textContent).not.toContain('More pages');
+  });
+
   it('says so when there is nothing to link to', async () => {
     await type('Second', '[[');
 
@@ -202,6 +242,123 @@ describe('the Journal text box and its buttons', () => {
     await type('First', '[[nobody');
 
     expect(element.textContent).toContain('No page with that name.');
+  });
+});
+
+@Component({
+  imports: [JournalTextarea, JournalTextareaBar],
+  providers: [JournalTextEditing],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    <div class="above"><app-journal-textarea label="Text" [pages]="pages" /></div>
+    <app-journal-textarea-bar docked />
+  `,
+})
+class DockedEditor {
+  readonly pages = PAGES;
+}
+
+describe('the list of pages and the line being written', () => {
+  const stub = (element: Element, values: Record<string, unknown>) => {
+    for (const [name, value] of Object.entries(values)) {
+      Object.defineProperty(element, name, { configurable: true, writable: true, value });
+    }
+  };
+  const rect = (top: number, bottom: number) => () => ({ top, bottom }) as DOMRect;
+
+  async function openList(fixture: ComponentFixture<unknown>): Promise<HTMLTextAreaElement> {
+    const box = (fixture.nativeElement as HTMLElement).querySelector('textarea')!;
+    box.focus();
+    box.value = '[[';
+    box.setSelectionRange(2, 2);
+    box.dispatchEvent(new Event('input'));
+    await fixture.whenStable();
+    return box;
+  }
+
+  async function press(fixture: ComponentFixture<unknown>, key: string): Promise<void> {
+    const box = (fixture.nativeElement as HTMLElement).querySelector('textarea')!;
+    box.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+    await fixture.whenStable();
+  }
+
+  beforeEach(() => {
+    vi.spyOn(JournalTextarea.prototype, 'caretLine').mockReturnValue({ top: 100, bottom: 127 });
+  });
+
+  afterEach(() => vi.restoreAllMocks());
+
+  async function docked(bottomOfPartAbove: number) {
+    const fixture = TestBed.createComponent(DockedEditor);
+    const element: HTMLElement = fixture.nativeElement;
+    document.body.appendChild(element);
+    await fixture.whenStable();
+    const above = element.querySelector('.above')!;
+    stub(above, { scrollTop: 40, getBoundingClientRect: rect(0, bottomOfPartAbove) });
+    return { fixture, element, above };
+  }
+
+  it('scrolls only as far as the line needs, and back again', async () => {
+    const { fixture, element, above } = await docked(110);
+
+    await openList(fixture);
+    expect(above.scrollTop).toBe(40 + 127 + 8 - 110);
+
+    await press(fixture, 'Escape');
+    expect(above.scrollTop).toBe(40);
+    element.remove();
+  });
+
+  it('does not scroll when the line is in sight', async () => {
+    const { fixture, element, above } = await docked(300);
+
+    await openList(fixture);
+
+    expect(above.scrollTop).toBe(40);
+    element.remove();
+  });
+
+  async function hanging(bottomOfEditor: number) {
+    const fixture = TestBed.createComponent(Editor);
+    const element: HTMLElement = fixture.nativeElement;
+    document.body.appendChild(element);
+    await fixture.whenStable();
+    stub(element, { getBoundingClientRect: rect(0, bottomOfEditor) });
+    stub(element.querySelector('app-journal-textarea-bar')!, { getBoundingClientRect: rect(10, 60) });
+    await openList(fixture);
+    return { element, list: element.querySelector<HTMLElement>('.pages')! };
+  }
+
+  it('hangs the list below the line being written', async () => {
+    const { element, list } = await hanging(800);
+
+    expect(list.style.top).toBe(`${127 + 6 - 10}px`);
+    element.remove();
+  });
+
+  it('puts the list above the line when there is no room below', async () => {
+    const offsetHeight = vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(80);
+    const { element, list } = await hanging(150);
+
+    expect(list.style.top).toBe(`${100 - 6 - 80 - 10}px`);
+    offsetHeight.mockRestore();
+    element.remove();
+  });
+
+  it('keeps the marked page in sight inside the list', async () => {
+    const { fixture, element } = await docked(300);
+    const box = await openList(fixture);
+    box.value = '[[';
+    const list = element.querySelector('.list')!;
+    stub(list, { scrollTop: 0, clientHeight: 100 });
+    [...list.children].forEach((option, i) => stub(option, { offsetTop: i * 44, offsetHeight: 44 }));
+
+    for (let i = 0; i < 3; i++) await press(fixture, 'ArrowDown');
+    expect(list.scrollTop).toBe(3 * 44 + 44 - 100);
+
+    for (let i = 0; i < 3; i++) await press(fixture, 'ArrowUp');
+    expect(list.scrollTop).toBe(0);
+    element.remove();
   });
 });
 
