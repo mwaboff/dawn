@@ -402,6 +402,6 @@ export class JournalView {
       && Array.from(main.querySelectorAll<HTMLElement>('[data-part]')).find(element => element.dataset['part'] === at.partId);
     if (part) part.scrollIntoView({ block: 'nearest' });
     // What was written last stands at the end.
-    else main.scrollTop = this.page()?.session?.running ? main.scrollHeight : at.scroll ?? 0;
+    else main.scrollTop = this.page()?.session?.running && !this.session.forgotten() ? main.scrollHeight : at.scroll ?? 0;
   }
 }

@@ -5,7 +5,6 @@
   max-width: 674px;
   padding: 8px 18px 14px;
   border-top: 1px solid var(--journal-line);
-  background: var(--color-bg-dark);
 }
 :host(.is-live) { border-top: 2px solid var(--color-accent); }
 
