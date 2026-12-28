@@ -11,16 +11,16 @@
     <img class="large" [src]="url()" [alt]="title()" decoding="async" (load)="isLoaded.set(true)" (error)="isMissing.set(true)" />
   }
   @for (pin of pins(); track pin.id) {
-    @let look = looks().get(pin.id);
-    <button type="button" class="pin" [appJournalPinDrag]="writing()?.canChange(pin.id) ? pin : null" [area]="area" (dragged)="onDrag(pin, $event)" (dropped)="writing()!.moves.move(pin.id, $event)" tabindex="-1" aria-haspopup="dialog" [class.has-dot]="look?.isDot" [class.pin--hidden]="isHidden(pin)"
+    @let isDot = labels.looks().get(pin.id)?.isDot;
+    <button type="button" class="pin" [appJournalPinDrag]="writing()?.canChange(pin.id) ? pin : null" [area]="area" (dragged)="onDrag(pin, $event)" (dropped)="writing()!.moves.move(pin.id, $event)" tabindex="-1" aria-haspopup="dialog" [class.has-dot]="isDot" [class.pin--hidden]="isHidden(pin)"
       [class.is-dragged]="dragged()?.id === pin.id" [style.left.%]="placeOf(pin).x * 100" [style.top.%]="placeOf(pin).y * 100" [attr.data-pin]="pin.id" [attr.aria-label]="name(pin) + (isHidden(pin) ? ', GM only' : '')" (click)="onPin($event, pin)">
-      @if (look?.isDot) {
+      @if (isDot) {
         <span class="dot"></span>
       } @else {
         <app-journal-pin-sign class="sign" [sign]="pin.sign" />
       }
       @if (pin.label) {
-        <span #label class="label" [attr.data-label]="pin.id" [attr.data-side]="look?.side">{{ pin.label }}</span>
+        <span #label class="label" [attr.data-label]="pin.id" [attr.data-side]="labels.sideOf(pin)" [style.width.px]="labels.widthOf(pin)"><span>{{ pin.label }}</span></span>
       }
     </button>
   }

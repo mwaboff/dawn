@@ -1,7 +1,7 @@
 @if (loading()) {
-  <!-- Without the menu on a phone from the start, or it would show and then go. -->
-  <div class="loading" [class.page-fill]="isPhone()" [class.page-bare]="isPhone()">
-    @if (isPhone()) {
+  <!-- Without the menu from the start where the screen has none, or it would show and then go. -->
+  <div class="loading" [class.page-fill]="isBare()" [class.page-bare]="isBare()">
+    @if (isBare()) {
       <a class="loading__back" [routerLink]="['/campaign', id()]" aria-label="Back to campaign">&lsaquo;</a>
     }
     <div class="loading__line loading__line--title"></div>
@@ -29,7 +29,7 @@
   </div>
 } @else {
   <!-- One set of parts for every size, so that nothing is built or loaded again when the size changes. -->
-  <div class="table page-fill" [class]="'is-' + layout()" [class.page-bare]="isPhone()">
+  <div class="table page-fill" [class]="'is-' + layout()" [class.page-bare]="isBare()">
     <app-table-top #top [openTab]="stage.active()" [isCovered]="stage.covers() !== 'none'" [canReorder]="!stage.isReordering()" (lookUp)="stage.lookUp()" (reorder)="stage.reorder()" />
     <app-table-stage #stage class="table__stage" [startTab]="startTab" [attr.inert]="openCharacter() ? '' : null" (lookingUp)="closeCharacter(); top.makeWay()" (reorderFinished)="top.focusReorder()" />
     @if (openCharacter(); as open) {

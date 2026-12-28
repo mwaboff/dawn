@@ -14,7 +14,6 @@ import { createStoredIds } from '../../../../utils/stored-ids';
 import { Popover } from '../../../popover/popover';
 import { EVERYONE } from '../../audience/audience-changes';
 import { partReaders } from '../../audience/part-readers';
-import { Size } from '../../picture/zoom-area/zoom';
 import { Tap, ZoomArea } from '../../picture/zoom-area/zoom-area';
 import { SharingMessageLine } from '../../sharing-message/sharing-message';
 import { MapAim } from '../map-aim/map-aim';
@@ -24,15 +23,13 @@ import { PinButton } from '../pin-button/pin-button';
 import { PinCard } from '../pin-card/pin-card';
 import { PinDrag } from '../pin-drag';
 import { PinForm } from '../pin-form/pin-form';
-import { PinLook, layOutPins } from '../pin-layout';
+import { PinLabels } from '../pin-labels';
 import { PinNoticeLine } from '../pin-notice/pin-notice';
 import { PinSign } from '../pin-sign/pin-sign';
 import { PinWho } from '../pin-who/pin-who';
 import { PinWriting } from '../pin-writing';
 import { PingLayer } from '../ping-layer/ping-layer';
 
-/** The labels find their places anew each time the map has got this much closer. */
-const LAYOUT_STEP = 1.12;
 /** Half of a pin's button. */
 const PIN_REACH_PX = 22;
 const MESSAGE_MS = 6_000;
@@ -76,7 +73,7 @@ export class MapView {
   private readonly aim = viewChild(MapAim);
   private readonly form = viewChild(PinForm);
   protected readonly lister = viewChild<ElementRef<HTMLElement>>('lister');
-  private readonly labels = viewChildren<string, ElementRef<HTMLElement>>('label', { read: ElementRef });
+  private readonly labelBoxes = viewChildren<string, ElementRef<HTMLElement>>('label', { read: ElementRef });
   protected readonly name = pinName;
 
   protected readonly url = computed(() => this.journal.pictureUrl(this.campaignId(), this.picture().id));
@@ -84,18 +81,7 @@ export class MapView {
   protected readonly isLoaded = linkedSignal({ source: this.url, computation: () => false });
   protected readonly isMissing = linkedSignal({ source: this.url, computation: () => false });
 
-  /** By the ID of the pin. */
-  private readonly labelSizes = signal<ReadonlyMap<string, Size>>(new Map());
-  private readonly fonts = signal(0);
-  private readonly layoutStep = computed(() => Math.floor(Math.log(this.area()?.zoom().scale ?? 1) / Math.log(LAYOUT_STEP)));
-  protected readonly looks = linkedSignal<{ pins: readonly ReadablePin[]; labels: ReadonlyMap<string, Size>; step: number }, ReadonlyMap<string, PinLook>>({
-    source: () => ({ pins: this.pins(), labels: this.labelSizes(), step: this.layoutStep() }),
-    computation: ({ pins, labels, step }, before) => {
-      const { width, height } = this.picture();
-      const sheets = [step, step + 1].map(power => LAYOUT_STEP ** power).map(scale => ({ width: width * scale, height: height * scale }));
-      return layOutPins(pins.map(({ id, x, y }) => ({ id, x, y, label: labels.get(id) })), sheets, before?.value);
-    },
-  });
+  protected readonly labels = new PinLabels({ pins: this.pins, picture: this.picture, area: this.area, boxes: this.labelBoxes });
 
   readonly pings = new MapPings(this.campaignId, this.mapId);
   /** Closes as soon as the map moves. */
@@ -136,14 +122,6 @@ export class MapView {
   constructor() {
     const destroyRef = inject(DestroyRef);
     afterNextRender(() => (this.appearedAt = performance.now()));
-    void this.document.fonts?.ready.then(() => this.fonts.update(times => times + 1));
-    afterRenderEffect({
-      read: () => {
-        this.fonts();
-        this.pins();
-        this.labelSizes.set(new Map(this.labels().map(({ nativeElement: label }) => [label.dataset['label']!, { width: label.offsetWidth, height: label.offsetHeight }])));
-      },
-    });
     afterRenderEffect(() => {
       const [spot, area] = [this.writing()?.written()?.place, this.area()];
       // Beside its pin the window moves nothing.

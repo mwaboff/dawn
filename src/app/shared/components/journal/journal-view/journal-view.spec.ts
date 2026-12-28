@@ -66,6 +66,7 @@ describe('JournalView', () => {
   const one = (selector: string) => host.querySelector<HTMLElement>(selector);
   const words = (selector: string) => all(selector).map(element => element.textContent!.trim());
   const main = () => one('.main')!;
+  const openAt = (pageId: string) => (host: Host) => host.way.set({ at: { kind: 'page', pageId }, trail: [] });
 
   async function render(width: number, setUp: (host: Host) => void = () => undefined): Promise<void> {
     vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(width);
@@ -340,6 +341,27 @@ describe('JournalView', () => {
       index = { ...index, fear: undefined };
       await says();
       expect(one('.foot')).toBeNull();
+    });
+
+    it('is still said below another page that is open and lies there itself', async () => {
+      await render(PHONE, openAt('silas'));
+      await says(onTable('silas'));
+
+      expect(one('.foot')!.textContent).toContain('Title of silas');
+    });
+
+    it('is not said below a map that is open and lies there itself', async () => {
+      index = journalIndex([silas, journalEntry('harbor', { title: 'The harbor', kind: 'MAP' })]);
+      pages['harbor'] = { title: 'The harbor', kind: 'MAP' };
+      await render(PHONE, openAt('harbor'));
+      await says(onTable('silas'));
+      expect(one('.foot')).not.toBeNull();
+
+      await says(onTable('harbor', '2'));
+      expect(one('.foot')).toBeNull();
+      openAt('silas')(fixture.componentInstance);
+      await fixture.whenStable();
+      expect(one('.foot')).not.toBeNull();
     });
 
     it('is nothing for a GM to look at, who has the page', async () => {
@@ -626,8 +648,6 @@ describe('JournalView', () => {
   });
 
   describe('when something is not there', () => {
-    const openAt = (pageId: string) => (host: Host) => host.way.set({ at: { kind: 'page', pageId }, trail: [] });
-
     it('has a page of a kind that only a newer version knows among the others', async () => {
       const rumour = journalEntry('rumour', { title: 'The rumour', kind: 'RUMOUR' as JournalPageKind });
       index = journalIndex([silas, rumour]);
@@ -683,6 +703,22 @@ describe('JournalView', () => {
 
       expect(one('h1')!.textContent).toBe('Journal');
       expect(words('app-journal-list app-journal-row')).toEqual(['People']);
+    });
+
+    it('says that there is no connection below what is read, in the place of the foot', async () => {
+      index = { ...index, fear: { value: 4, max: 12 } };
+      await render(PHONE);
+      expect(one('.foot')).not.toBeNull();
+      live.connection.set('failing');
+      await fixture.whenStable();
+
+      expect(main().querySelector('app-save-problem')).toBeNull();
+      expect(words('app-save-problem')).toEqual(['No connection. Trying again.']);
+      expect(one('.foot')).toBeNull();
+      live.connection.set('live');
+      await fixture.whenStable();
+      expect(one('app-save-problem')).toBeNull();
+      expect(one('.foot')).not.toBeNull();
     });
 
     it('says that there is no connection only where nothing else on the page does', async () => {

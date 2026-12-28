@@ -65,6 +65,8 @@ export class CampaignGmScreen implements OnInit, HoldsChanges {
 
   protected readonly layout = this.screen.kind;
   protected readonly isPhone = this.screen.isPhone;
+  /** Without the menu, where that would take too much of the height. "‹" leads back to the campaign. */
+  protected readonly isBare = computed(() => this.isPhone() || this.layout() === 'upright');
 
   /** From the address. Not a number when it is not a usable id. One screen shows one campaign: see {@link PageReuseStrategy}. */
   readonly id = input.required({ transform: numberAttribute });
