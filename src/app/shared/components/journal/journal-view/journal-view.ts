@@ -250,6 +250,7 @@ export class JournalView {
   readonly tableLayout = new TableLayout({
     campaignId: this.campaignId, source: this.source, width: this.width, mayWrite: this.mayWrite,
     isListOpen: this.isListOpen, isTableOpen: this.isTableOpen, isTonightOpen: this.isTonightOpen, main: this.main,
+    openMapId: computed(() => (this.page()?.kind === 'MAP' ? this.page()!.id : null)),
   });
   /** A player's own screen on a phone has the field behind a button in its header. */
   readonly hasSearchButton = computed(() =>
@@ -266,6 +267,8 @@ export class JournalView {
     const isSaidAbove = this.isGm() && this.outside() === null && (this.isWide() || this.isListOpen());
     return !isSaidAbove && this.live.connection() === 'failing';
   });
+  /** A line at the foot says that something can't be loaded. */
+  readonly hasProblem = computed(() => this.store.failed() !== null || this.hasNoConnection());
 
   constructor() {
     leaveForgottenEntry();

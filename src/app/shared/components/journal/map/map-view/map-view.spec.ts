@@ -283,6 +283,40 @@ describe('MapView', () => {
     });
   });
 
+  describe('the name of a pin', () => {
+    const shown = () => Array.from(document.querySelectorAll<HTMLElement>('.label[data-side]'), ({ dataset }) => dataset['label']);
+    const widths = () => Array.from(document.querySelectorAll<HTMLElement>('.label'), ({ style }) => style.width);
+
+    it('is there as long as the pin is in sight', async () => {
+      await render();
+      expect(shown()).toEqual(['inn', 'bell']);
+
+      for (let i = 0; i < 2; i++) await closer();
+      expect(shown()).toEqual([]);
+      finger('pointerdown', 100, 200);
+      finger('pointermove', 200, 200);
+      await settle();
+      expect(shown()).toEqual(['inn']);
+      finger('pointermove', 100, 200);
+      await settle();
+      expect(shown()).toEqual([]);
+    });
+
+    it('stands in a box as wide as its text, also when that changes', async () => {
+      const lineOf: Record<string, number> = { 'The inn': 50.2, 'The bell': 60, 'The inn by the old harbor wall': 110.5 };
+      vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+        return DOMRect.fromRect({ width: this.parentElement?.matches('.label') ? lineOf[this.textContent!] : 0 });
+      });
+      vi.spyOn(window, 'getComputedStyle').mockReturnValue({ paddingLeft: '8px', paddingRight: '8px' } as CSSStyleDeclaration);
+      await render();
+      expect(widths()).toEqual(['67px', '76px']);
+
+      fixture.componentInstance.pins.set([{ ...inn, label: 'The inn by the old harbor wall' }, bell]);
+      await settle();
+      expect(widths()).toEqual(['127px', '76px']);
+    });
+  });
+
   describe('the second tap of two', () => {
     /** On what lies under the finger after the first. */
     async function secondTap(after: number): Promise<void> {
@@ -438,10 +472,10 @@ describe('MapView', () => {
     await settle();
     expect(one('.hint')).toBeNull();
     expect(texts('.name')).toEqual(['Maren']);
-    await vi.advanceTimersByTimeAsync(2_000);
+    await vi.advanceTimersByTimeAsync(3_900);
     await settle();
     expect(texts('.name')).toEqual(['Maren']);
-    await vi.advanceTimersByTimeAsync(300);
+    await vi.advanceTimersByTimeAsync(100);
     await settle();
     expect(one('.name')).toBeNull();
   });
