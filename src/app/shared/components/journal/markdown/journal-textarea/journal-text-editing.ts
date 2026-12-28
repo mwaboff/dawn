@@ -45,6 +45,8 @@ export class JournalTextEditing {
   /** The box that had the focus last. */
   readonly box = signal<JournalTextarea | null>(null);
   readonly link = signal<PendingLink | null>(null);
+  /** The box whose selected lines were to be hidden and have no words. Until something is written there. */
+  readonly nothingToHide = signal<JournalTextarea | null>(null);
   private readonly matches = computed(() => matchingPages(this.box()?.pages() ?? [], this.link()?.query ?? ''));
   readonly choices = computed(() => this.matches().slice(0, MOST_CHOICES));
   readonly hasMore = computed(() => this.matches().length > MOST_CHOICES);
@@ -72,9 +74,14 @@ export class JournalTextEditing {
   }
 
   left(box: JournalTextarea): void {
+    this.written(box);
     if (this.box() !== box) return;
     this.box.set(null);
     this.link.set(null);
+  }
+
+  written(box: JournalTextarea): void {
+    if (this.nothingToHide() === box) this.nothingToHide.set(null);
   }
 
   /** The text of a box was replaced from outside: what was being written there is gone. */

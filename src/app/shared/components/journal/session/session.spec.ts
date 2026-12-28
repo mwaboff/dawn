@@ -232,6 +232,14 @@ describe('A session in the Journal of a GM', () => {
       expect(hasButton('Who sees this line: GM only')).toBe(true);
     });
 
+    it('goes with its page while nobody has that, unless it is for the GM only', async () => {
+      tonight([line('a', 'Silas lies.', { audience: { kind: 'GM' } }), line('b', 'For all')]);
+      server.pages.set('s6', { ...server.pages.get('s6')!, audience: { kind: 'GM' }, session: { number: 6, running: false } });
+      await render(LAPTOP);
+      expect(all('app-journal-gm-lines li button[aria-label^="Who sees"]').map(sign => sign.getAttribute('aria-label')))
+        .toEqual(['Who sees this line: GM only', 'Who sees this line: Same as the page']);
+    });
+
     it('is in sight once it is written, also if the GM had scrolled up', async () => {
       const style = document.head.appendChild(document.createElement('style'));
       style.textContent = '.main { overflow-y: auto !important; }';
@@ -838,7 +846,7 @@ describe('A session in the Journal of a GM', () => {
     it('gives a line to one player, with only the choices that a line has', async () => {
       await render(PHONE);
       await press('Who sees this line: GM only');
-      expect(all('app-journal-audience-window button').map(element => element.textContent!.trim().replace(/\s+/g, ' ')).join('|')).not.toContain('Like the page');
+      expect(all('app-journal-audience-window button').map(element => element.textContent!.trim().replace(/\s+/g, ' ')).join('|')).not.toContain('Same as the page');
       const player = all('app-journal-audience-window [role=checkbox], app-journal-audience-window input[type=checkbox], app-journal-audience-window button')
         .find(element => (element.closest('label') ?? element).textContent!.includes('Tam Reed'))!;
       clickOnce(player);

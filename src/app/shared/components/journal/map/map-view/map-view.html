@@ -12,8 +12,8 @@
   }
   @for (pin of pins(); track pin.id) {
     @let isDot = labels.looks().get(pin.id)?.isDot;
-    <button type="button" class="pin" [appJournalPinDrag]="writing()?.canChange(pin.id) ? pin : null" [area]="area" (dragged)="onDrag(pin, $event)" (dropped)="writing()!.moves.move(pin.id, $event)" tabindex="-1" aria-haspopup="dialog" [class.has-dot]="isDot" [class.pin--hidden]="pin.audience?.kind === 'GM'"
-      [class.is-dragged]="dragged()?.id === pin.id" [style.left.%]="placeOf(pin).x * 100" [style.top.%]="placeOf(pin).y * 100" [attr.data-pin]="pin.id" [attr.aria-label]="name(pin) + (pin.audience?.kind === 'GM' ? ', GM only' : '')" (click)="onPin($event, pin)">
+    <button type="button" class="pin" [appJournalPinDrag]="writing()?.canChange(pin.id) ? pin : null" [area]="area" (dragged)="onDrag(pin, $event)" (dropped)="writing()!.moves.move(pin.id, $event)" tabindex="-1" aria-haspopup="dialog" [class.has-dot]="isDot" [class.pin--hidden]="isHidden(pin)"
+      [class.is-dragged]="dragged()?.id === pin.id" [style.left.%]="placeOf(pin).x * 100" [style.top.%]="placeOf(pin).y * 100" [attr.data-pin]="pin.id" [attr.aria-label]="name(pin) + (isHidden(pin) ? ', GM only' : '')" (click)="onPin($event, pin)">
       @if (isDot) {
         <span class="dot"></span>
       } @else {

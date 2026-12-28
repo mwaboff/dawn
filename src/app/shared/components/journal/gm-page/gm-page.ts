@@ -86,7 +86,7 @@ export class GmPage {
       ...loaded,
       pins: this.writtenPins()?.pins() ?? loaded.pins,
       parts: loaded.parts.map(part => ({
-        ...part, sign: signUnless(this.sharing().unsure(loaded.id, part.id), partSign(loaded.audience, part.audience, this.index().players)),
+        ...part, sign: signUnless(this.sharing().unsure(loaded.id, part.id), partSign(loaded, part.audience, this.index().players)),
       })),
     };
   });

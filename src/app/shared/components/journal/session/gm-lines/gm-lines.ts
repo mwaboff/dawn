@@ -5,7 +5,7 @@ import { GmJournalIndex, GmJournalPage, JournalAudience } from '../../../../mode
 import { AudienceControl } from '../../audience/audience-control/audience-control';
 import { AudienceLabel } from '../../audience/audience-label/audience-label';
 import { audienceWords } from '../../audience/audience-words';
-import { PartSign, UNSURE_WORDS, partReaders, signUnless } from '../../audience/part-readers';
+import { PartSign, UNSURE_WORDS, partReaders, partWords, signUnless } from '../../audience/part-readers';
 import { JournalSpot } from '../../journal-place';
 import { JournalSharing } from '../../journal-sharing';
 import { JournalSession } from '../journal-session';
@@ -103,8 +103,8 @@ export class GmLines {
   }
 
   private meantFor(line: GmLine): PartSign {
-    const readers = this.readersOf(line);
-    return { readers, words: audienceWords(readers, this.index().players), isOwn: true };
+    const [readers, { players }] = [this.readersOf(line), this.index()];
+    return { readers, words: line.stored ? partWords(this.page(), line.stored.audience, players) : audienceWords(readers, players), isOwn: true };
   }
 
   private signOf(line: GmLine): PartSign {

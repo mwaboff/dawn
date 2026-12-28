@@ -36,6 +36,19 @@ describe('PageView', () => {
     expect(tops).toEqual(['A debtWho sees one', 'Who sees two']);
   });
 
+  it('says only once it is loaded whether the page itself is what not everyone has', async () => {
+    TestBed.configureTestingModule({ providers: [provideRouter([]), { provide: JournalService, useValue: {} }] });
+    const fixture = TestBed.createComponent(Host);
+    const text = async (page: ReadablePage) => {
+      fixture.componentInstance.page.set(page);
+      await fixture.whenStable();
+      return (fixture.nativeElement as HTMLElement).textContent;
+    };
+
+    expect(await text({ id: 'silas', kind: 'PERSON', title: 'Silas', forYou: true })).not.toContain('Not everyone has this');
+    expect(await text(journalPage('silas', { forYou: true }))).toContain('Not everyone has this');
+  });
+
   it('gives a map its pins, their pages and who has it', async () => {
     const journal = { pictureUrl: (_: number, id: string) => id, sendPing: () => of(undefined) };
     TestBed.configureTestingModule({ providers: [provideRouter([]), { provide: JournalService, useValue: journal }, { provide: JournalLive, useValue: fakeJournalLive() }] });

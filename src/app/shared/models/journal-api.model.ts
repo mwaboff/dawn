@@ -183,6 +183,8 @@ export interface JournalSearchHit {
   title: string;
   picture?: JournalPicture;
   snippet: string;
+  /** Only for a player: not everyone has the page, or what was found on it. An older server leaves it out. */
+  forYou?: boolean;
 }
 
 export interface JournalStatus {

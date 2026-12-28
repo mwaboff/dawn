@@ -685,13 +685,14 @@ describe('Who sees what in the Journal', () => {
     it('tells a part that is always hidden from one that follows its hidden page', async () => {
       await render();
       await ask('“In the cellar”');
-      expect(button('Like the page').getAttribute('aria-pressed')).toBe('true');
+      expect(button('Same as the page', inPopover()!).getAttribute('aria-pressed')).toBe('true');
       await press('Always GM only');
 
       expect(audienceOf('cellar')).toEqual(GM);
       expect(signOf('“In the cellar”')).toBe('Always GM only');
       await ask('“In the cellar”');
-      await press('Like the page');
+      await press('Same as the page', inPopover()!);
+      expect(signOf('“In the cellar”')).toBe('Same as the page');
       expect(audienceOf('cellar')).toEqual(ALL);
       expect(stored().audience).toEqual(GM);
     });
@@ -700,19 +701,45 @@ describe('Who sees what in the Journal', () => {
       await render({ parts: [{ id: 'cellar', heading: 'In the cellar', text: '', audience: some(7) }] });
       await ask('“In the cellar”');
 
-      expect([isTicked('Tam Reed'), button('Like the page').getAttribute('aria-pressed'), button('Always GM only').getAttribute('aria-pressed')]).toEqual([false, 'false', 'false']);
+      expect([isTicked('Tam Reed'), button('Same as the page').getAttribute('aria-pressed'), button('Always GM only').getAttribute('aria-pressed')]).toEqual([false, 'false', 'false']);
       expect(inPopover()!.textContent).toContain('Tam Reed will see it once they have the page.');
     });
 
     it('says what stays hidden on the page, and what its links give away', async () => {
       await render({
         audience: ALL,
-        parts: [{ id: 'a', heading: 'Meaning', text: '', audience: GM }, { id: 'b', text: '', audience: GM }, { id: 'c', text: 'Ask [the old man](page:silas).', audience: ALL }],
+        parts: [{ id: 'a', heading: 'Meaning', text: '', audience: GM }, { id: 'b', text: 'The key is in the well.', audience: GM }, { id: 'c', text: 'Ask [the old man](page:silas).', audience: ALL }],
       });
       await ask('“The inn”');
 
-      expect(inPopover()!.textContent).toContain('Stays GM only: “Meaning”, a part without a heading.');
+      expect(inPopover()!.textContent).toContain('Stays GM only: “Meaning”, “The key is in the well”.');
+      expect(inPopover()!.textContent).not.toContain('Goes with');
       expect(inPopover()!.textContent).toContain('Everyone can read “the old man” in it, but can’t open that page.');
+    });
+
+    it('names what goes with a hidden page before anybody gets it', async () => {
+      await render({ parts: [{ id: 'a', text: 'Hums while he rows.', audience: ALL }, { id: 'b', text: 'He is the captain’s brother.', audience: ALL }, { id: 'c', heading: 'Debts', text: '', audience: GM }] });
+      await ask('“The inn”');
+
+      expect(inPopover()!.textContent).toContain('Goes with the page: “Hums while he rows”, “He is the captain’s brother”.');
+      expect(inPopover()!.textContent).toContain('Stays GM only: “Debts”.');
+      // A tap on a choice counts at once, so they come first.
+      expect(inPopover()!.querySelector('.on-page')!.compareDocumentPosition(button('Everyone', inPopover()!))).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+      await press('Close');
+      await press('Show');
+      expect(inPopover()!.textContent).toContain('Goes with the page: “Hums while he rows”, “He is the captain’s brother”.');
+    });
+
+    it('says nothing of what goes with the page while that is not known, and moves no row', async () => {
+      await render();
+      await ask('“The inn”');
+      const said = () => getComputedStyle(inPopover()!.querySelector('.on-page')!).visibility;
+      expect(said()).toBe('visible');
+      server.next.push('lost');
+      server.getGmPage.mockImplementation(() => throwError(() => new HttpErrorResponse({ status: 0 })));
+      await tap(box('Tam Reed'));
+
+      expect(said()).toBe('hidden');
     });
 
     it('names the parts that stay with somebody', async () => {
@@ -811,7 +838,7 @@ describe('Who sees what in the Journal', () => {
       await render({ parts: [{ id: 'cellar', heading: 'In the cellar', text: '', audience: GM }] });
       await ask('“In the cellar”');
       server.next.push('slow');
-      await press('Like the page');
+      await press('Same as the page');
       await ask('“In the cellar”');
       expect(box('Nim Ashe').getAttribute('aria-disabled')).toBe('true');
       await tap(box('Nim Ashe'));
@@ -1034,7 +1061,7 @@ describe('Who sees what in the Journal', () => {
       await ask('“In the cellar”');
       // Given to everyone on another device, and the news isn't here yet.
       server.pages.set('inn', { ...stored(), audience: ALL });
-      await press('Like the page');
+      await press('Same as the page');
 
       expect(audienceOf('cellar')).toEqual(GM);
       expect(pageSign()).toBe('Everyone');
@@ -1114,7 +1141,7 @@ describe('Who sees what in the Journal', () => {
       const labels = () => Array.from(document.querySelectorAll('.popover .choice'), row => row.querySelector('.words')?.firstChild?.textContent?.trim() ?? 'player');
       await ask('“In the cellar”');
       const before = labels();
-      expect(before).toEqual(['Everyone', 'Like the page', 'Always GM only', 'player', 'player', 'player']);
+      expect(before).toEqual(['Everyone', 'Same as the page', 'Always GM only', 'player', 'player', 'player']);
       await tap(box('Tam Reed'));
 
       expect(stored().audience).toEqual(some(7));
@@ -1201,6 +1228,28 @@ describe('Who sees what in the Journal', () => {
         }
         await tapSoon(choice(), 1000);
         expect(stored().audience).not.toEqual(GM);
+      });
+
+      it('names what goes with the page as it is now', async () => {
+        await render({ parts: [{ id: 'cellar', text: 'Barrels', audience: ALL }] });
+        await ask('“The inn”');
+        expect(inPopover()!.textContent).toContain('Goes with the page: “Barrels”.');
+        await change('It was the duke.');
+
+        expect(says()).toBe(true);
+        expect(inPopover()!.textContent).toContain('Goes with the page: “It was the duke”.');
+      });
+
+      it('counts no tap right after something else goes with the page', async () => {
+        await render({ parts: [{ id: 'cellar', heading: 'In the cellar', text: '', audience: ALL }, { id: 'roof', heading: 'On the roof', text: '', audience: GM }] });
+        await ask('“The inn”');
+        now = at + 1000;
+        await changeElsewhere(() => server.pages.set('inn', { ...stored(), parts: stored().parts.map(part => ({ ...part, audience: ALL })) }));
+        expect(inPopover()!.textContent).toContain('Goes with the page: “In the cellar”, “On the roof”.');
+        await tapSoon(button('Everyone', inPopover()!), 1200);
+        expect(stored().audience).toEqual(GM);
+        await tapSoon(button('Everyone', inPopover()!), 1000);
+        expect(stored().audience).toEqual(ALL);
       });
 
       it('says nothing of another part, or of who sees it, or of what the GM does here', async () => {
@@ -1381,7 +1430,7 @@ describe('Who sees what in the Journal', () => {
       await ask('In the cellar');
       await tap(box('Tam Reed'));
       expect(server.setAudience).not.toHaveBeenCalled();
-      expect(host.textContent).toContain('Tam Reed can see it once you save.');
+      expect(signOf('In the cellar')).toBe('Tam Reed once you save');
       await press('Close');
       await save();
 
@@ -1467,9 +1516,10 @@ describe('Who sees what in the Journal', () => {
       await press('Edit');
       await ask('In the cellar');
       await tap(box('Tam Reed'));
-      expect(host.textContent).toContain('Only Nim Ashe and kim can see it once you save.');
+      expect(signOf('In the cellar')).toBe('Nim Ashe, kim once you save');
       await tap(box('Tam Reed'));
-      expect(host.textContent).not.toContain('once you save');
+      // No longer those who join later.
+      expect(signOf('In the cellar')).toBe('3 characters once you save');
       await press('Close');
       await save();
 
@@ -1481,10 +1531,10 @@ describe('Who sees what in the Journal', () => {
       await render({ audience: ALL });
       await press('Edit');
       await ask('In the cellar');
-      expect(hasButton('Like the page')).toBe(false);
+      expect(hasButton('Same as the page')).toBe(false);
       expect(button('Everyone', inPopover()!).getAttribute('aria-pressed')).toBe('true');
       await press('GM only');
-      expect(host.textContent).toContain('Hidden from players once you save.');
+      expect(signOf('In the cellar')).toBe('GM only once you save');
       await ask('In the cellar');
       await press('Everyone', inPopover()!);
       expect(host.textContent).not.toContain('once you save');
@@ -1496,7 +1546,7 @@ describe('Who sees what in the Journal', () => {
       await render({ audience: some(7) });
       await press('Edit');
       await ask('In the cellar');
-      const both = () => ['Everyone Also players who join later', 'Like the page'].map(name => hasButton(name));
+      const both = () => ['Everyone Also players who join later', 'Same as the page'].map(name => hasButton(name));
       expect(both()).toEqual([false, true]);
       await changeElsewhere(() => server.changeElsewhere('inn', { audience: ALL }));
       expect(both()).toEqual([false, true]);
@@ -1510,8 +1560,7 @@ describe('Who sees what in the Journal', () => {
       await press('Edit');
       await ask('In the cellar');
       await press('GM only');
-      expect(signOf('In the cellar')).toBe('Everyone');
-      expect(host.textContent).toContain('Hidden from players once you save.');
+      expect(signOf('In the cellar')).toBe('GM only once you save');
       await save();
 
       expect(audienceOf('cellar')).toEqual(GM);
@@ -1543,7 +1592,7 @@ describe('Who sees what in the Journal', () => {
       await ask('“The inn”');
       await press('GM only');
       await press('Edit');
-      expect(host.textContent).toContain('Always GM only once you save.');
+      expect(signOf('this part')).toBe('Always GM only once you save');
       await save();
 
       expect(stored().parts.at(-1)).toMatchObject({ text: 'It was the duke.', audience: GM });
@@ -1555,7 +1604,7 @@ describe('Who sees what in the Journal', () => {
       await type('It was the duke.', 0);
       // Given to everyone on another device, and the news isn't here yet.
       server.pages.set('inn', { ...stored(), audience: ALL });
-      expect(signOf('In the cellar')).toBe('GM only');
+      expect(signOf('In the cellar')).toBe('Same as the page');
       await save();
       expect(stored().parts[0].text).toBe('Barrels');
       expect(signOf('In the cellar')).toBe('Everyone');
@@ -1699,12 +1748,13 @@ describe('Who sees what in the Journal', () => {
       await tap(box('Nim Ashe'));
       await tap(box('kim'));
       await press('Close');
-      expect(host.querySelector('.is-given')!.textContent).toContain('Only Tam Reed and kim can see it once you save.');
+      expect(signOf('In the cellar')).toBe('Tam Reed, kim once you save');
       await leaveDraft();
       await ask('“The inn”');
       await press('GM only');
       await press('Edit');
-      expect(host.textContent).toContain('kim can see it once you save. Tam Reed will see it once they have the page.');
+      expect(signOf('In the cellar')).toBe('kim once you save');
+      expect(host.textContent).toContain('Tam Reed will see it once they have the page.');
       await save();
 
       expect([stored().audience, audienceOf('cellar'), audienceOf('roof')]).toEqual([some(9), some(7, 9), GM]);
@@ -1733,8 +1783,7 @@ describe('Who sees what in the Journal', () => {
       await press('Edit');
       await ask('In the cellar');
       await press('Everyone', inPopover()!);
-      expect(signOf('In the cellar')).toBe('GM only');
-      expect(host.textContent).toContain('Everyone can see it once you save.');
+      expect(signOf('In the cellar')).toBe('Everyone once you save');
       server.next.push('lost');
       server.getGmPage.mockImplementation(() => throwError(() => new HttpErrorResponse({ status: 0 })));
       await save();
@@ -1743,7 +1792,7 @@ describe('Who sees what in the Journal', () => {
       await ask('In the cellar');
       await press('GM only');
       expect(signOf('In the cellar')).toBe('Not known');
-      expect(host.textContent).toContain('Hidden from players once you save.');
+      expect(host.textContent).toContain('GM only once you save.');
       await press('Cancel');
       await press('Discard');
       expect(signOf('“In the cellar”')).toBe('Not known');

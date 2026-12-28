@@ -198,7 +198,7 @@ describe('MapView', () => {
       await press('The bell');
 
       expect(texts('.popover .btn')).toEqual(['Point here']);
-      expect(texts('.popover p')).toEqual(['For you']);
+      expect(texts('.popover p')).toEqual(['Not everyone has this']);
     });
 
     it('can be pointed at', async () => {
@@ -280,6 +280,19 @@ describe('MapView', () => {
       await render(({ pins }) => pins.set([{ ...inn, forYou: undefined, audience: { kind: 'GM' } }, { ...bell, forYou: undefined, audience: { kind: 'ALL' } }]));
 
       expect(Array.from(document.querySelectorAll('.pin'), pin => pin.getAttribute('aria-label'))).toEqual(['The inn, GM only', 'The bell']);
+    });
+
+    it.each<[string, JournalAudience, JournalAudience, string]>([
+      ['for a player without the map', { kind: 'SOME', userIds: [8] }, { kind: 'SOME', userIds: [7] }, 'The inn, GM only'],
+      ['for a player with the map', { kind: 'SOME', userIds: [7, 8] }, { kind: 'SOME', userIds: [7] }, 'The inn'],
+      ['as the hidden map is', { kind: 'GM' }, { kind: 'ALL' }, 'The inn'],
+    ])('is marked by who really sees it: %s', async (_, map, audience, name) => {
+      await render(host => {
+        host.audience.set(map);
+        host.pins.set([{ ...inn, forYou: undefined, audience }]);
+      });
+
+      expect(document.querySelector('.pin')!.getAttribute('aria-label')).toBe(name);
     });
   });
 

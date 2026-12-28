@@ -882,7 +882,7 @@ describe('The pins of a GM', () => {
       await placeNew();
       await write('The tower');
       await press('Who sees this pin');
-      await press('Like the map', front());
+      await press('Same as the map', front());
       await press('Save');
       await settle();
       expect(map().audience).toEqual(some(7));
@@ -931,7 +931,7 @@ describe('The pins of a GM', () => {
       await render();
       await placeNew();
       await press('Who sees this pin');
-      expect(front().textContent).not.toContain('Like the map');
+      expect(front().textContent).not.toContain('Same as the map');
       expect(isTicked('GM only')).toBe(true);
       expect(front().querySelector('.notes')).toBeNull();
       await press('Everyone', front());

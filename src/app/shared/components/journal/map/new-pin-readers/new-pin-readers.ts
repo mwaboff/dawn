@@ -4,7 +4,7 @@ import { ignoreHeldEnter } from '../../../../utils/double-click.utils';
 import { Popover } from '../../../popover/popover';
 import { AudienceChoice, AudienceOptionId } from '../../audience/audience-choice/audience-choice';
 import { AudienceLabel } from '../../audience/audience-label/audience-label';
-import { audienceOptions, likePageWhenOpened } from '../../audience/audience-options';
+import { audienceOptions, samePageWhenOpened } from '../../audience/audience-options';
 import { EVERYONE, GM_ONLY, isFor, isSameAudience, playersIn, withToggled } from '../../audience/audience-changes';
 import { audienceWords } from '../../audience/audience-words';
 import { OPENS_MAP, closedPinWarnings } from '../../audience/closed-links';
@@ -56,22 +56,22 @@ export class NewPinReaders {
   });
   protected readonly ticked = computed(() => playersIn(this.readers(), this.players()));
   protected readonly sign = computed(() => {
-    const [map, { audience }] = [this.map().audience, this.written().readers()];
-    return isSameAudience(this.readers(), partReaders(map, audience)) ? partSign(map, audience, this.players())
+    const [map, { audience }] = [this.map(), this.written().readers()];
+    return isSameAudience(this.readers(), partReaders(map.audience, audience)) ? partSign(map, audience, this.players())
       : { readers: this.readers(), words: audienceWords(this.readers(), this.players()), isOwn: true };
   });
   protected readonly options = computed(() => {
     const [{ audience, opensMap }, map] = [this.written().readers(), this.map()];
-    return audienceOptions({ audience: opensMap && audience.kind === 'ALL' ? undefined : audience, readers: this.readers(), page: map, players: this.players(), hasLikePage: this.hasLikeMap() });
+    return audienceOptions({ audience: opensMap && audience.kind === 'ALL' ? undefined : audience, readers: this.readers(), page: map, players: this.players(), hasSamePage: this.hasSameMap() });
   });
-  private readonly hasLikeMap = likePageWhenOpened(() => this.map().audience, this.isOpen);
+  private readonly hasSameMap = samePageWhenOpened(() => this.map().audience, this.isOpen);
   protected readonly notes = computed(() => [
     ...(this.map().audience.kind === 'ALL' ? [] : [OPENS_MAP]),
     ...closedPinWarnings([{ link: this.written().link() ?? undefined, readers: this.readers() }], this.writing().index()!.pages, this.players()),
   ]);
 
   /** Whether there can be some. Their place doesn't come or go with them. */
-  protected readonly hasNotes = computed(() => this.hasLikeMap() || this.written().link() !== null);
+  protected readonly hasNotes = computed(() => this.hasSameMap() || this.written().link() !== null);
 
   protected choose(option: AudienceOptionId): void {
     this.set({ audience: option === 'gmOnly' ? GM_ONLY : EVERYONE, opensMap: option === 'everyone' });

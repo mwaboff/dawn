@@ -4,8 +4,8 @@ import { GmJournalIndex, GmJournalPage } from '../../../../models/journal-api.mo
 import { DeliberateTaps, SETTLE_MS } from '../../../../services/deliberate-taps.service';
 import { ignoreHeldEnter } from '../../../../utils/double-click.utils';
 import { EVERYONE } from '../../audience/audience-changes';
-import { staysWith, warningsAbout } from '../../audience/describe-sharing';
 import { changedBehind } from '../../audience/changed-behind';
+import { goesWith, staysWith, warningsAbout } from '../../audience/describe-sharing';
 import { readFirst } from '../../audience/read-first';
 
 /** Before a page that not everyone has goes on the table: what everyone gets with it, and what not. */
@@ -44,7 +44,7 @@ export class ShowWindow {
   protected readonly notes = computed(() => {
     const index = this.index();
     const shared: GmJournalPage = { ...this.page(), audience: EVERYONE };
-    return [...staysWith(shared, index.players), ...warningsAbout(shared, shared.id, index)];
+    return [...goesWith(shared), ...staysWith(shared, index.players), ...warningsAbout(shared, shared.id, index)];
   });
 
   /** The button moves when a line above it comes or goes. */

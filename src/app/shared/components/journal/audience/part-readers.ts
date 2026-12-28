@@ -1,4 +1,4 @@
-import { JournalAudience, JournalPlayer } from '../../../models/journal-api.model';
+import { GmJournalPage, JournalAudience, JournalPageKind, JournalPlayer } from '../../../models/journal-api.model';
 import { forBoth, isFor, isSameAudience, onlyFor } from './audience-changes';
 import { audienceWords } from './audience-words';
 
@@ -16,6 +16,9 @@ export interface PartSign {
   readonly unsure?: Unsure;
 }
 
+/** The page that something stands on, as far as it decides who sees that. */
+export type PageAround = Pick<GmJournalPage, 'kind' | 'audience'>;
+
 /** A sign says who sees a thing only as long as that is sure. While it is saved the frame around a part stays. */
 export function signUnless(unsure: Unsure | null, sign: PartSign): PartSign {
   if (!unsure) return sign;
@@ -27,17 +30,24 @@ export function partReaders(page: JournalAudience, part: JournalAudience): Journ
   return forBoth(part, page);
 }
 
-/** A part for the GM only stays hidden when its hidden page is given to somebody, unlike the parts that follow the page. */
-export function partSign(page: JournalAudience, part: JournalAudience, players: readonly JournalPlayer[]): PartSign {
-  return signFor(page, part, partReaders(page, part), players);
+/** Of something that goes to whoever gets its page. */
+export function sameAsPage(kind: JournalPageKind): string {
+  return kind === 'MAP' ? 'Same as the map' : 'Same as the page';
 }
 
-function signFor(page: JournalAudience, part: JournalAudience, readers: JournalAudience, players: readonly JournalPlayer[]): PartSign {
-  const staysHidden = page.kind === 'GM' && part.kind === 'GM';
+/** Who sees a part of a page. If it is only hidden because its page is, the words don't promise that it stays so. */
+export function partWords(page: PageAround, part: JournalAudience, players: readonly JournalPlayer[]): string {
+  return page.audience.kind === 'GM' && part.kind === 'ALL' ? sameAsPage(page.kind) : audienceWords(partReaders(page.audience, part), players);
+}
+
+/** A part for the GM only stays hidden when its hidden page is given to somebody, unlike the parts that follow the page. */
+export function partSign(page: PageAround, part: JournalAudience, players: readonly JournalPlayer[]): PartSign {
+  const readers = partReaders(page.audience, part);
+  const staysHidden = page.audience.kind === 'GM' && part.kind === 'GM';
   return {
     readers,
-    words: staysHidden ? 'Always GM only' : audienceWords(readers, players),
-    isOwn: staysHidden || !isSameAudience(readers, page),
+    words: staysHidden ? 'Always GM only' : partWords(page, part, players),
+    isOwn: staysHidden || !isSameAudience(readers, page.audience),
   };
 }
 
@@ -47,6 +57,8 @@ export function readersOnceSaved(page: JournalAudience, chosen: JournalAudience,
 }
 
 /** The sign that a part will have once it is saved with this choice. */
-export function signOnceSaved(page: JournalAudience, chosen: JournalAudience, givenTo: readonly number[] | undefined, players: readonly JournalPlayer[]): PartSign {
-  return signFor(page, chosen, readersOnceSaved(page, chosen, givenTo), players);
+export function signOnceSaved(page: PageAround, chosen: JournalAudience, givenTo: readonly number[] | undefined, players: readonly JournalPlayer[]): PartSign {
+  if (chosen.kind !== 'SOME') return partSign(page, chosen, players);
+  const readers = readersOnceSaved(page.audience, chosen, givenTo);
+  return { readers, words: audienceWords(readers, players), isOwn: !isSameAudience(readers, page.audience) };
 }

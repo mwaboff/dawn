@@ -44,6 +44,11 @@ export function lineRange(value: string, start: number, end: number): LineRange 
   };
 }
 
+/** Whether these lines are blank, or have bullets and the like without a word behind them. */
+export function hasNoWords(lines: string): boolean {
+  return lines.split('\n').every(line => partsOf(line).content.trim() === '');
+}
+
 /** Puts headings, bullets or quote marks before the selected lines, or takes them away. */
 export function toggleLines(value: string, start: number, end: number, format: LineFormat): TextEdit {
   const range = lineRange(value, start, end);

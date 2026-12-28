@@ -39,6 +39,8 @@ describe('PageEditor', () => {
 
   const all = (selector: string) => Array.from(host.querySelectorAll<HTMLElement>(selector));
   const signs = () => all('.who__words').map(element => element.textContent);
+  /** The one about something that is not saved yet. */
+  const statement = () => host.querySelector('.who__once')!.closest('button')!.getAttribute('aria-label');
 
   async function press(text: string): Promise<void> {
     button(text).click();
@@ -99,7 +101,7 @@ describe('PageEditor', () => {
     it('tells what would stay hidden from what follows a hidden page', async () => {
       await edit(pageWith({ kind: 'GM' }, { kind: 'ALL' }, { kind: 'GM' }));
 
-      expect(signs()).toEqual(['GM only', 'Always GM only']);
+      expect(signs()).toEqual(['Same as the page', 'Always GM only']);
     });
 
     it('follows a change from another device while the GM writes', async () => {
@@ -111,11 +113,13 @@ describe('PageEditor', () => {
       expect(signs()).toEqual(['Nim Ashe']);
     });
 
-    it.each<[string, JournalAudience]>([['hidden', { kind: 'GM' }], ['shared', { kind: 'ALL' }]])('is nobody for a new part on a %s page', async (_, audience) => {
+    it.each<[string, JournalAudience, string]>([
+      ['whoever gets a hidden page', { kind: 'GM' }, 'Same as the page'], ['nobody on a shared page', { kind: 'ALL' }, 'GM only'],
+    ])('is %s for a new part', async (_, audience, words) => {
       await edit(pageWith(audience, { kind: 'ALL' }));
       await press('Add a part');
 
-      expect(signs().at(-1)).toBe('GM only');
+      expect(signs().at(-1)).toBe(words);
       expect(document.activeElement).toBe(all('textarea').at(-1));
     });
 
@@ -127,12 +131,12 @@ describe('PageEditor', () => {
     });
   });
 
-  it('puts the cursor into the title of a new page, and asks for one on saving', async () => {
+  it('puts the cursor into the name of a new person, and asks for one on saving', async () => {
     await render(tools => WrittenPage.ofNew(tools, newForm('PERSON')));
     expect(document.activeElement).toBe(all('label input')[0]);
 
     await press('Save');
-    expect(host.querySelector('[role=alert]')!.textContent).toBe('The page needs a title.');
+    expect(host.querySelector('[role=alert]')!.textContent).toBe('The page needs a name.');
     await type('label input', 'Silas');
     expect(host.querySelector('[role=alert]')).toBeNull();
     await press('Save');
@@ -252,14 +256,49 @@ describe('PageEditor', () => {
     await fixture.whenStable();
     clickAgain(button('Hide the selected lines'), 'finger');
     await fixture.whenStable();
-    // The lines still stand in the part they were cut from.
-    expect(signs()).toEqual(['Tam Reed', 'Tam Reed', 'Tam Reed']);
-    expect(host.querySelector('[role=status]')!.textContent).toContain('Hidden from players once you save.');
+    expect(signs()).toEqual(['Tam Reed', 'GM only', 'Tam Reed']);
+    expect(statement()).toBe('Who sees this part: GM only once you save');
+    expect(host.querySelector('[role=status]')!.textContent).toBe('GM only once you save');
 
     await press('Undo');
     expect((all('textarea')[0] as HTMLTextAreaElement).value).toBe('One\nTwo\nThree');
     expect(signs()).toEqual(['Tam Reed']);
     expect(document.activeElement).toBe(all('textarea')[0]);
+  });
+
+  it.each<[string, string, number]>([
+    ['between two paragraphs', 'One\n\nTwo', 4], ['with a bullet and no words', 'One\n- \nTwo', 6], ['at the end', 'One\n', 4],
+  ])('says so in an empty row, where it hides nothing: %s', async (_, text, at) => {
+    const said = 'This row is empty. Put the cursor in the line you want to hide.';
+    await edit(pageWith({ kind: 'ALL' }, { kind: 'ALL' }));
+    await type('textarea', text);
+    const box = all('textarea')[0] as HTMLTextAreaElement;
+    box.focus();
+    box.setSelectionRange(at, at);
+    await fixture.whenStable();
+    clickOnce(button('Hide the selected lines'));
+    await fixture.whenStable();
+    expect(all('[role=status]').map(element => element.textContent)).toEqual([said]);
+    expect(signs()).toEqual(['Everyone']);
+    expect(box.value).toBe(text);
+
+    box.setSelectionRange(0, 0);
+    clickOnce(button('Hide the selected lines'));
+    await fixture.whenStable();
+    expect(host.textContent).not.toContain(said);
+    expect(statement()).toContain('GM only once you save');
+  });
+
+  it('says no more that a row is empty once something is written', async () => {
+    await edit(pageWith({ kind: 'ALL' }, { kind: 'ALL' }));
+    await type('textarea', '');
+    all('textarea')[0].focus();
+    await fixture.whenStable();
+    await press('Hide the selected lines');
+    expect(host.textContent).toContain('This row is empty.');
+
+    await type('textarea', 'One');
+    expect(host.textContent).not.toContain('This row is empty.');
   });
 
   it('has the lines out of their part for the very next key, before the screen is drawn again', async () => {
@@ -287,12 +326,13 @@ describe('PageEditor', () => {
     await press('Hide the selected lines');
     server.next.push(0);
     await press('Save');
-    expect(host.querySelector('[role=status]')!.textContent).toContain('Hidden from players once you save.');
+    expect(signs()).toEqual(['Not known']);
+    expect(host.querySelector('[role=status]')!.textContent).toContain('GM only once you save.');
     expect(hasButton('Undo')).toBe(false);
 
     await press('Try again');
     expect(server.pages.get('silas')!.parts[0].audience).toEqual({ kind: 'GM' });
-    expect(host.textContent).not.toContain('Hidden from players once you save.');
+    expect(host.textContent).not.toContain('once you save');
   });
 
   it.each([
@@ -306,7 +346,7 @@ describe('PageEditor', () => {
     box.setSelectionRange(4, 6);
     await fixture.whenStable();
     await press('Hide the selected lines');
-    expect(host.querySelector('[role=status]')!.textContent).toContain('Hidden from players once you save.');
+    expect(statement()).toBe(`Who sees this part: ${page.kind === 'GM' ? 'Always GM only' : 'GM only'} once you save`);
     await press('Save');
 
     const stored = () => server.pages.get('silas')!;

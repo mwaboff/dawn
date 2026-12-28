@@ -8,9 +8,8 @@ import { ignoreHeldEnter } from '../../../utils/double-click.utils';
 import { ConfirmDialog } from '../../confirm-dialog/confirm-dialog';
 import { SaveProblem } from '../../save-problem/save-problem';
 import { GM_ONLY } from '../audience/audience-changes';
-import { audienceWords } from '../audience/audience-words';
 import { readFirst } from '../audience/read-first';
-import { PartSign, Unsure, partReaders, partSign, signOnceSaved, signUnless } from '../audience/part-readers';
+import { PageAround, PartSign, Unsure, partSign, signOnceSaved, signUnless } from '../audience/part-readers';
 import { headingOfNew, isOnlyPicture, npcsWithoutPage } from '../journal-contents';
 import { JournalTextEditing } from '../markdown/journal-textarea/journal-text-editing';
 import { JournalTextareaBar } from '../markdown/journal-textarea/journal-textarea-bar';
@@ -77,6 +76,11 @@ export class PageEditor {
     return (this.stored() ?? this.index().pages.find(page => page.id === id))?.audience ?? null;
   });
 
+  private readonly pageAround = computed<PageAround | null>(() => {
+    const audience = this.pageAudience();
+    return audience && { kind: this.form().kind, audience };
+  });
+
   /** The page as it would read and who would see its parts if it were saved now. Null while the text is on screen. */
   readonly preview = computed(() => (this.isPreview() && this.isWide() ? previewOf(this.form(), this.stored(), part => this.plannedSignOf(part)) : null));
   /** Only as long as a new person has no name. */
@@ -117,18 +121,15 @@ export class PageEditor {
   }
 
   /**
-   * Who sees a part now, in the server's last words. What was chosen here is not in it: the note below says
-   * that, until it is saved. Null while the part isn't loaded.
+   * Who sees a part now, in the server's last words. What was chosen here is not in it. Null while the part isn't loaded.
    */
   signOf(part: PartForm): PartSign | null {
-    const [page, stored, { players }] = [this.pageAudience(), this.storedAudienceOf(part), this.index()];
+    const [page, stored] = [this.pageAround(), this.storedAudienceOf(part)];
     if (!page || !stored) return null;
     const unsure = this.written().isSharingOpen() ? (this.written().isSaving() ? 'saving' : 'notKnown') : this.unsure();
-    if (part.id) return signUnless(unsure, partSign(page, stored, players));
-    // The server doesn't have the part, but its lines can still stand in the one they were cut from.
-    const source = this.stored()?.parts.find(({ id }) => id === (part.likePart ?? part.cutFrom));
-    const readers = source ? partReaders(page, source.audience) : GM_ONLY;
-    return signUnless(unsure, { readers, words: audienceWords(readers, players), isOwn: false });
+    // The server doesn't have a new part, but its lines can still stand in the one they were cut from.
+    const source = part.id ? undefined : this.stored()?.parts.find(({ id }) => id === (part.likePart ?? part.cutFrom));
+    return signUnless(unsure, partSign(page, source?.audience ?? stored, this.index().players));
   }
 
   storedAudienceOf(part: PartForm): JournalAudience | null {
@@ -137,7 +138,7 @@ export class PageEditor {
 
   /** The sign that a part will have once the page is saved. */
   private plannedSignOf(part: PartForm): PartSign | null {
-    const [page, sign] = [this.pageAudience(), this.signOf(part)];
+    const [page, sign] = [this.pageAround(), this.signOf(part)];
     const planned = part.audience ?? (sign?.unsure ? null : this.storedAudienceOf(part));
     // What follows the page is as unsure as that is.
     if (!page || !sign || !planned || (sign.unsure && planned.kind === 'ALL')) return sign;
@@ -180,9 +181,9 @@ export class PageEditor {
     this.changes.detectChanges();
     // The lines are gone from where the GM looks, so what says so must be in sight, above the keyboard too.
     afterNextRender(() => {
-      const [scroller, message] = [this.scroller()?.nativeElement, this.editorOf(hiddenKey)?.hiddenNote()?.nativeElement];
+      const [scroller, top] = [this.scroller()?.nativeElement, this.editorOf(hiddenKey)?.top()?.nativeElement];
       const stuck = this.isWide() ? this.bar()?.nativeElement.offsetHeight : 0;
-      if (scroller && message) bringIntoSight(scroller, message.getBoundingClientRect(), stuck);
+      if (scroller && top) bringIntoSight(scroller, top.getBoundingClientRect(), stuck);
     }, { injector: this.injector });
   }
 
