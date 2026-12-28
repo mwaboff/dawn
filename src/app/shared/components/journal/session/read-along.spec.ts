@@ -3,9 +3,53 @@ import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { JournalLine, JournalTypedLine } from '../../../models/journal-api.model';
-import { readAlong } from './read-along';
+import { lineBeingWritten, readAlong } from './read-along';
 
 const line = (id: string, text: string, live = false): JournalLine => ({ id, text, live, at: '', forYou: false });
+
+describe('The line being written', () => {
+  const typed = signal<JournalTypedLine | null>(null);
+  let shown: Signal<JournalTypedLine | null>;
+  const says = (text: string, live = true) => {
+    typed.set({ pageId: 's6', lineId: 'b', text, live });
+    TestBed.tick();
+    return shown()?.text;
+  };
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    typed.set(null);
+    shown = TestBed.runInInjectionContext(() => lineBeingWritten(typed));
+  });
+
+  afterEach(() => vi.useRealTimers());
+
+  it('is there from the first letter to the end', () => {
+    expect(shown()).toBeNull();
+    expect(says('Some')).toBe('Some');
+    expect(says('Something climbs')).toBe('Something climbs');
+    expect(says('Something climbs', false)).toBeUndefined();
+  });
+
+  it('is gone at once when something else changes, as nobody knows whether it still counts', () => {
+    says('Some');
+    typed.set(null);
+
+    expect(shown()).toBeNull();
+  });
+
+  it('is gone after half a minute without a letter, which begins again with each', () => {
+    says('Some');
+    vi.advanceTimersByTime(29_000);
+    says('Something');
+    vi.advanceTimersByTime(29_000);
+    expect(shown()?.text).toBe('Something');
+
+    vi.advanceTimersByTime(1_000);
+    expect(shown()).toBeNull();
+    expect(says('Something climbs')).toBe('Something climbs');
+  });
+});
 
 describe('Reading along', () => {
   const loaded = signal<readonly JournalLine[]>([]);

@@ -62,7 +62,7 @@ test('the browser’s Back leads through the Journal, and only then out of the G
 
 test('a save stops when the page has other readers than the GM saw, and nothing gets out', async ({ evening }) => {
   const { gm, nora } = evening;
-  const { id, readers } = await evening.addPage({ kind: 'PERSON', title: 'Silas', parts: [{ text: 'A host.' }] });
+  const { id } = await evening.addPage({ kind: 'PERSON', title: 'Silas', parts: [{ text: 'A host.' }] });
   await evening.openGmPage('People', 'Silas');
   await gm.tap('Edit');
   const text = gm.page.getByRole('textbox', { name: 'Text', exact: true });
@@ -72,7 +72,7 @@ test('a save stops when the page has other readers than the GM saw, and nothing 
   await gm.page.route('**/journal/**', async route => {
     if (route.request().method() !== 'GET') await route.continue();
   });
-  await evening.give(id, EVERYONE, readers);
+  await evening.give(id, EVERYONE);
   gm.expectFaults(/\b409\b/);
   await gm.tap('Save');
   await expect(gm.page.getByText('Not saved: who can see this page has changed.')).toBeVisible();
@@ -80,6 +80,31 @@ test('a save stops when the page has other readers than the GM saw, and nothing 
 
   await evening.openJournal(nora, id);
   await expect(nora.page.getByText('A host.')).toBeVisible();
+});
+
+test('a page is only shared with the text that the GM saw', async ({ evening }) => {
+  const { gm, nora } = evening;
+  const { id } = await evening.addPage({ kind: 'PERSON', title: 'Silas', parts: [{ text: 'A host.' }] });
+  await evening.openGmPage('People', 'Silas');
+
+  // This screen loads nothing new until the GM shares the page, so it doesn't know what they write on their phone.
+  let isBehind = true;
+  await gm.page.route('**/journal/**', async route => {
+    if (route.request().method() !== 'GET') isBehind = false;
+    if (!isBehind) await route.continue();
+  });
+  await evening.write(id, `${SECRET}: he is the traitor.`);
+  gm.expectFaults(/\b409\b/);
+  await gm.tap('Who sees “Silas”: GM only');
+  await gm.tap(/^Everyone/);
+  await expect(gm.page.getByText('Not shared: this has changed in the meantime. Check it, then share again.')).toBeVisible();
+  await expect(gm.page.getByText('he is the traitor.')).toBeVisible();
+  await evening.openJournal(nora);
+  await evening.expectEmptyJournal(nora);
+
+  await gm.tap('Who sees “Silas”: GM only');
+  await gm.tap(/^Everyone/);
+  await expect(gm.page.getByText('Everyone can see “Silas” now.')).toBeVisible();
 });
 
 test('a page on the table comes to everyone and goes again', async ({ evening }) => {
@@ -93,6 +118,8 @@ test('a page on the table comes to everyone and goes again', async ({ evening })
   for (const player of players) {
     await player.tap(evening.onTheTable(player, 'Silas'));
     await expect(player.page.getByText('A host.')).toBeVisible();
+    // Whoever saw it there has seen the page.
+    await expect.poll(() => evening.hasNews(player)).toBe(false);
   }
   await gm.tap(gm.page.getByRole('button', { name: 'Stop showing Silas', exact: true }).first());
   for (const player of players) await expect(player.page.getByText('A host.')).toBeHidden();
@@ -100,20 +127,20 @@ test('a page on the table comes to everyone and goes again', async ({ evening })
 
 test('a page that is taken back goes from the screen, also when one answer is lost on the way', async ({ evening }) => {
   const { nora } = evening;
-  const { id, readers: atFirst } = await evening.addPage({ kind: 'PERSON', title: 'Silas', parts: [{ text: 'A host.' }] });
-  const { readers } = await evening.give(id, EVERYONE, atFirst);
+  const { id } = await evening.addPage({ kind: 'PERSON', title: 'Silas', parts: [{ text: 'A host.' }] });
+  await evening.give(id, EVERYONE);
   await evening.openJournal(nora, id);
   await expect(nora.page.getByText('A host.')).toBeVisible();
 
   // Once the page isn't news any more, nothing else asks for the lists.
-  await expect.poll(async () => (await (await nora.api.get(`${evening.api}/journal/status`)).json()).hasNews).toBe(false);
+  await expect.poll(() => evening.hasNews(nora)).toBe(false);
   await nora.page.reload();
   await expect(nora.page.getByText('A host.')).toBeVisible();
 
   let requests = 0;
   nora.expectFaults(/ERR_FAILED/);
   await nora.page.route(`**${evening.api}/journal`, route => (++requests === 1 ? route.abort() : route.continue()));
-  await evening.give(id, GM_ONLY, readers);
+  await evening.give(id, GM_ONLY);
   // After the lost answer it asks again within ten seconds.
   await expect(nora.page.getByText('A host.')).toBeHidden();
   expect(requests).toBeGreaterThan(1);
@@ -144,7 +171,8 @@ test('an evening: lines, a note that the players read while it is written, and t
   await gm.tap('Undo');
   await expect(nora.page.getByText('Three bells')).toBeHidden();
 
-  await evening.putOnTable(await evening.addPage({ kind: 'PLACE', title: 'The ferry' }));
+  const { id } = await evening.addPage({ kind: 'PLACE', title: 'The ferry' });
+  await evening.putOnTable(id);
   await expect(evening.onTheTable(nora, 'The ferry')).toBeVisible();
   await gm.tap('End session');
   await gm.page.getByRole('textbox', { name: 'Text', exact: true }).fill('You crossed the river.');

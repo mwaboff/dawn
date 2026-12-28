@@ -1,9 +1,10 @@
 import { InteractivityChecker } from '@angular/cdk/a11y';
+import { HttpErrorResponse } from '@angular/common/http';
 import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
-import { of } from 'rxjs';
+import { delay, of, switchMap, throwError, timer } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AuthService } from '../../../../core/services/auth.service';
@@ -659,6 +660,94 @@ describe('The pins of a GM', () => {
       expect(one('.popover')).toBeNull();
     });
 
+    describe('while the answer is on its way', () => {
+      async function drop(...places: [number, number][]): Promise<void> {
+        const updatePin = server.updatePin.getMockImplementation()!;
+        server.updatePin.mockImplementation((...args) => updatePin(...args).pipe(delay(6000)));
+        for (const [x, y] of places) {
+          await drag([x, y]);
+          mouse('pointerup', x, y);
+          await settle(1100);
+        }
+      }
+      const said = () => one('app-journal-map-view')!.parentElement!.textContent;
+
+      it('leaves the GM free to share the pin', async () => {
+        await render({ pins: [{ ...inn, audience: GM }, bell] });
+        await drop([200, 100], [100, 300]);
+        await openCard('The inn');
+        await press('Who sees', front());
+        await press('Everyone', front());
+        expect(server.setAudience).not.toHaveBeenCalled();
+        await settle(12000);
+        expect(map().pins[0]).toMatchObject({ x: .5, y: .5, audience: ALL });
+      });
+
+      it('leaves the GM free to share the map', async () => {
+        await render({ audience: GM, pins: [{ ...inn, audience: ALL }, bell] });
+        await drop([200, 100]);
+        await press('Who sees “The harbor”');
+        await press('Everyone', front());
+        expect(server.setAudience).not.toHaveBeenCalled();
+        await settle(6000);
+        expect(map()).toMatchObject({ audience: ALL, pins: [{ x: .5, y: .25 }, {}] });
+      });
+
+      it('says nothing in the window of the map, unless somebody else moves the pin', async () => {
+        await render({ audience: GM, pins: [{ ...inn, audience: ALL }, bell] });
+        await drop([200, 100]);
+        await press('Who sees “The harbor”');
+        await settle(6000);
+        expect(front().textContent).not.toContain('This page has changed in the meantime.');
+        await changeElsewhere({ pins: [inn, bell] });
+        expect(front().textContent).toContain('This page has changed in the meantime.');
+      });
+
+      it('shares no name that the GM saw only after they chose', async () => {
+        await render({ audience: GM, pins: [{ ...inn, audience: ALL }, bell] });
+        await drop([200, 100], [100, 300]);
+        await press('Who sees “The harbor”');
+        await press('Everyone', front());
+        await changeElsewhere({ pins: [{ ...map().pins[0], label: 'The spy’s inn' }, bell] });
+        await settle(12000);
+        expect(map().pins[0]).toMatchObject({ y: .5, label: 'The spy’s inn' });
+        expect(map().audience).toEqual(GM);
+      });
+
+      it.each([['has failed', 0], ['fails later', 5000]])('shares no pin whose move %s, until it is there', async (_, ms) => {
+        await render({ pins: [{ ...inn, audience: GM }, bell] });
+        server.updatePin.mockImplementationOnce(() => timer(ms).pipe(switchMap(() => throwError(() => new HttpErrorResponse({ status: 400 })))));
+        await drag([200, 100]);
+        mouse('pointerup', 200, 100);
+        const share = async () => {
+          await openCard('The inn');
+          await press('Who sees', front());
+          await press('Everyone', front());
+          await settle(5000);
+          await press('Close', front());
+        };
+        await share();
+        expect(server.setAudience).toHaveBeenCalledOnce();
+        expect(map().pins[0]).toMatchObject({ x: .25, audience: GM });
+
+        await press('Try again');
+        await share();
+        expect(map().pins[0]).toMatchObject({ x: .5, audience: ALL });
+      });
+
+      it('shares nothing that the GM saw for others than it is for', async () => {
+        await render({ audience: GM, pins: [{ ...inn, audience: GM }, bell] });
+        const pins = [{ ...map().pins[0], audience: ALL }, bell];
+        server.pages.set('harbor', { ...map(), pins });
+        await drop([200, 100]);
+        await press('Who sees “The harbor”');
+        await press('Everyone', front());
+        await settle(6000);
+        expect(map().audience).toEqual(GM);
+        expect(said()).toContain('Not shared: this has changed in the meantime. Check it, then share again.');
+      });
+    });
+
     it('goes on where a quick mouse has left the pin before it moved', async () => {
       await render();
       mouse('pointerdown', 100, 200);
@@ -812,6 +901,30 @@ describe('The pins of a GM', () => {
       await press('Save');
       await settle();
       expect(map()).toMatchObject({ audience: some(7), pins: [{ audience: GM }, { audience: GM }, { label: 'The tower', audience: some(7) }] });
+    });
+
+    it('gets only the pin that the GM saw, not what was written on it before the answer', async () => {
+      await render();
+      await placeNew();
+      await write('The tower');
+      await press('Who sees this pin');
+      await press('Everyone', front());
+      const addPin = server.addPin.getMockImplementation()!;
+      server.addPin.mockImplementation((...args) => addPin(...args).pipe(delay(8000)));
+      await press('Save');
+      await changeElsewhere({});
+      for (const pageId of ['cellar', 'harbor']) {
+        fixture.componentInstance.way.set({ at: { kind: 'page', pageId }, trail: [] });
+        await settle(300);
+      }
+      await edit('The tower');
+      await write('The duke hides here');
+      await press('Save');
+      await settle(5000);
+
+      expect(stored('The tower')).toEqual([]);
+      expect(stored('The duke hides here')).toMatchObject([{ audience: GM }]);
+      expect(one('app-journal-map-view')!.parentElement!.textContent).toContain('Not shared: this has changed in the meantime. Check it, then share again.');
     });
 
     it('is everyone or the GM on a map that everyone has, with nothing else to say', async () => {

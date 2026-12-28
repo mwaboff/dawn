@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { GmJournalPage, JournalAudience } from '../../../models/journal-api.model';
 import { ALL, GM, gmJournalPage, journalEntry, some } from '../../../testing/journal-samples';
-import { atStart, describeSharing, goesWith, nameOfRecap, nameOnPage, statesOn, staysWith, withAudiences, withChange } from './describe-sharing';
+import { atStart, describeSharing, goesWith, nameOfRecap, nameOnPage, seenOn, statesOn, staysWith, withAudiences, withChange } from './describe-sharing';
 
 const players = [
   { userId: 7, name: 'sam', characterNames: ['Tam Reed'] },
@@ -96,6 +96,19 @@ describe('withAudiences', () => {
     const readersOf = (id: string) => withAudiences(before, [{ type: 'PART', id, audience: some(7) }]).lines.map(({ readers }) => readers);
     expect(readersOf('a')).toEqual([undefined, 'old']);
     expect(withAudiences(before, [{ type: 'PAGE', id: before.id, audience: some(7) }]).lines.map(({ readers }) => readers)).toEqual([undefined, undefined]);
+  });
+
+  it('takes over the new stamps, and forgets those of what has changed without one', () => {
+    const before = { ...page(GM, ALL), stamp: 'p1' };
+    before.parts = before.parts.map(part => ({ ...part, stamp: `${part.id}1` }));
+    const [first, ...others] = before.parts.map(({ id }) => id);
+    const seen = (states: Parameters<typeof withAudiences>[1]) => seenOn(withAudiences(before, states));
+
+    expect(seen([])).toEqual({ [before.id]: 'p1', ...Object.fromEntries([first, ...others].map(id => [id, `${id}1`])) });
+    expect(seen([{ type: 'PART', id: first, audience: some(7), stamp: 'new' }])).toMatchObject({ [before.id]: 'p1', [first]: 'new' });
+    expect(seen([{ type: 'PART', id: first, audience: some(7) }])[first]).toBe('');
+    // It is so already, and what the screen has was loaded for that.
+    expect(seen([{ type: 'PART', id: first, audience: ALL, stamp: 'old' }])[first]).toBe(`${first}1`);
   });
 
   it('takes the last of several states of one thing', () => {

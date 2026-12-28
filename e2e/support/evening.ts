@@ -61,6 +61,10 @@ export class Evening {
     return player.page.getByRole('button', { name: `On the table ${title}` });
   }
 
+  async hasNews(player: Person): Promise<boolean> {
+    return (await answerOf(player.api.get(`${this.api}/journal/status`))).hasNews;
+  }
+
   async expectEmptyJournal(player: Person): Promise<void> {
     await expect(player.page.getByText('Your GM hasn’t shared anything yet.')).toBeVisible();
   }
@@ -78,14 +82,24 @@ export class Evening {
     return answerOf(this.gm.api.get(`${this.api}/journal/gm/pages/${id}`));
   }
 
-  /** @param readers from the page's last answer: who could read it then */
-  async give(id: string, audience: object, readers: string) {
-    return answerOf(this.gm.api.put(`${this.api}/journal/gm/audience`, { data: { type: 'PAGE', id, audience, readers } }));
+  async write(id: string, text: string) {
+    const { version, readers, kind, title, parts } = await this.gmPage(id);
+    return answerOf(this.gm.api.put(`${this.api}/journal/gm/pages/${id}`, { data: { version, readers, kind, title, parts: [{ id: parts[0].id, text }] } }));
+  }
+
+  async give(id: string, audience: object) {
+    return answerOf(this.gm.api.put(`${this.api}/journal/gm/audience`, { data: { type: 'PAGE', id, audience, seen: await this.seenOn(id) } }));
   }
 
   /** Everyone gets the page with it. */
-  async putOnTable({ id, readers }: { id: string; readers: string }) {
-    return answerOf(this.gm.api.put(`${this.api}/journal/gm/table`, { data: { pageId: id, share: true, readers } }));
+  async putOnTable(id: string) {
+    return answerOf(this.gm.api.put(`${this.api}/journal/gm/table`, { data: { pageId: id, share: true, seen: await this.seenOn(id) } }));
+  }
+
+  /** The other device has just loaded the page. */
+  private async seenOn(id: string): Promise<Record<string, string>> {
+    const page = await this.gmPage(id);
+    return Object.fromEntries([page, ...page.parts, ...page.lines, ...page.pins].map(thing => [thing.id, thing.stamp]));
   }
 }
 

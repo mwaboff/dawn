@@ -26,6 +26,7 @@ import { CompanionCreateSubmission, CompanionUpdateSubmission } from './componen
 import { UnsavedEdits } from './components/unsaved-edits/unsaved-edits';
 import { HoldsChanges } from '../../core/guards/unsaved-changes.guard';
 import { ANSWER_TIMEOUT_MS } from '../../shared/utils/save-queue';
+import { keepScrollPlace } from '../../shared/utils/scroll-place.utils';
 import { ChangeKeeper, UnsavedChanges } from '../../shared/services/unsaved-changes.service';
 import { CompanionService } from '../../shared/services/companion.service';
 import { CompanionApiResponse } from '../../shared/models/companion-api.model';
@@ -448,6 +449,7 @@ export class CharacterSheet implements ChangeKeeper, HoldsChanges, OnInit {
 
   constructor() {
     inject(UnsavedChanges).watch(this);
+    keepScrollPlace(() => this.characterSheet() !== null);
     effect(() => {
       // Nothing is left to lose, so go where the player was heading.
       if (this.answerLeaving() && !this.failedText()) this.onLeavingAnswered(true);

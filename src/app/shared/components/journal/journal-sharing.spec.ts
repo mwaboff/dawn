@@ -2,7 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { NEVER, delay, map, switchMap, throwError, timer } from 'rxjs';
+import { NEVER, delay, firstValueFrom, map, switchMap, throwError, timer } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AuthService } from '../../../core/services/auth.service';
@@ -171,7 +171,7 @@ describe('Who sees what in the Journal', () => {
       await tap(show);
 
       expect(onTable()).toBe('inn');
-      expect(server.showOnTable).toHaveBeenCalledWith(7, { pageId: 'inn', share: false });
+      expect(server.showOnTable).toHaveBeenCalledWith(7, { pageId: 'inn' });
       expect(nameOf(show)).toBe('Stop showing “The inn”');
       expect(message()).toBe('“The inn” is on the table. Everyone sees it now.');
       expect(hasButton('Undo')).toBe(false);
@@ -261,15 +261,20 @@ describe('Who sees what in the Journal', () => {
       expect(onTable()).toBe('inn');
     });
 
-    it('asks again when somebody else sees a part by now, with what is true', async () => {
+    it.each<[string, Partial<GmJournalPage>]>([
+      ['a part opens with it by now', { parts: [{ id: 'a', heading: 'Secret', text: '', audience: ALL }] }],
+      ['its title is another one by now', { title: 'The spy’s inn' }],
+      ['others have it by now', { audience: some(7) }],
+    ])('asks again if %s, with what is true', async (_, changed) => {
       await render({ audience: some(8), parts: [{ id: 'a', heading: 'Secret', text: '', audience: GM }] });
       await press('Show “The inn”');
-      server.pages.set('inn', { ...stored(), parts: [{ id: 'a', heading: 'Secret', text: '', audience: some(8) }] });
+      server.pages.set('inn', { ...stored(), ...changed });
       await press('Share with everyone and show');
 
-      expect(stored().audience).toEqual(some(8));
-      expect(inPopover()!.textContent).toContain('Who can see this page has changed in the meantime.');
-      expect(inPopover()!.textContent).toContain('Stays with Nim Ashe: “Secret”.');
+      expect(onTable()).toBeNull();
+      expect(stored().audience).not.toEqual(ALL);
+      expect(inPopover()!.textContent).toContain('This page has changed in the meantime.');
+      expect(inPopover()!.textContent!.includes('Stays GM only: “Secret”.')).toBe(!changed.parts);
       await press('Share with everyone and show');
       expect(onTable()).toBe('inn');
     });
@@ -277,7 +282,7 @@ describe('Who sees what in the Journal', () => {
     it('takes no tap for a second after it has asked again, and no key that is held down', async () => {
       await render();
       await press('Show “The inn”');
-      server.next.push(new HttpErrorResponse({ status: 409, error: { error: 'Readers Changed' } }));
+      server.next.push(new HttpErrorResponse({ status: 409, error: { error: 'Edit Conflict' } }));
       const event = new MouseEvent('click', { bubbles: true, detail: 1 });
       clickOnce(button('Share with everyone and show'));
       now = event.timeStamp - 900;
@@ -297,11 +302,11 @@ describe('Who sees what in the Journal', () => {
       await render();
       await press('Show “The inn”');
       server.pages.set('inn', { ...stored(), audience: ALL });
-      server.next.push(new HttpErrorResponse({ status: 409, error: { error: 'Readers Changed' } }));
+      server.next.push(new HttpErrorResponse({ status: 409, error: { error: 'Edit Conflict' } }));
       await press('Share with everyone and show');
 
       expect(isAsking()).toBe(false);
-      expect(message()).toBe('Couldn’t show “The inn”. Who can see the page has changed in the meantime.');
+      expect(message()).toBe('Not shared: this has changed in the meantime. Check it, then share again.');
     });
 
     it('leaves the "Undo" of what was shared when it is stopped', async () => {
@@ -322,6 +327,19 @@ describe('Who sees what in the Journal', () => {
 
       expect(onTable()).toBeNull();
       expect(hasButton('Stop showing')).toBe(false);
+    });
+
+    it('shares only what the GM saw, also if the request has to wait', async () => {
+      vi.useFakeTimers();
+      await render();
+      TestBed.inject(GameTable).saves.add(timer(1000)).subscribe();
+      await press('Show “The inn”');
+      await press('Share with everyone and show');
+      await changeElsewhere(() => server.pages.set('inn', { ...stored(), title: 'The spy’s inn' }));
+      await vi.advanceTimersByTimeAsync(1000);
+
+      expect(server.showOnTable).toHaveBeenCalledOnce();
+      expect([onTable(), stored().audience]).toEqual([null, GM]);
     });
 
     it('waits for a tick that is on its way', async () => {
@@ -752,6 +770,52 @@ describe('Who sees what in the Journal', () => {
       expect(listSign()).toBe('Everyone');
     });
 
+    it('takes one step after the other without the page being loaded in between', async () => {
+      await render({}, LAPTOP);
+      server.getGmPage.mockReturnValue(NEVER);
+      const isGiven = async (thing: string, how: string) => {
+        await ask(thing);
+        await press(how, inPopover()!);
+        expect(message()).toMatch(/can see/);
+      };
+      await isGiven('“In the cellar”', 'Everyone');
+      await press('Undo');
+      await isGiven('“The inn”', 'Everyone');
+      for (const option of ['GM only', 'Everyone', 'GM only']) {
+        await ask('“On the roof”');
+        await press(option, inPopover()!);
+      }
+      await ask('“On the roof”');
+      for (const name of ['Tam Reed', 'Nim Ashe', 'Tam Reed', 'kim', 'Tam Reed']) await tap(box(name));
+      await press('Close');
+      await ask('“The inn”');
+      await press('GM only', inPopover()!);
+      await press('Show “The inn”');
+      await press('Share with everyone and show');
+
+      expect(server.table?.pageId).toBe('inn');
+      expect([stored().audience, audienceOf('roof'), audienceOf('cellar')]).toEqual([ALL, some(8, 9, 7), ALL]);
+    });
+
+    it('does not take a text for seen that was changed before it was hidden here', async () => {
+      await render({ audience: ALL }, LAPTOP);
+      server.pages.set('inn', { ...stored(), parts: stored().parts.map(part => ({ ...part, text: 'It was the duke.' })) });
+      const getGmPage = server.getGmPage.getMockImplementation()!;
+      server.getGmPage.mockReturnValue(NEVER);
+      await ask('“In the cellar”');
+      await press('GM only', inPopover()!);
+      await ask('“In the cellar”');
+      server.getGmPage.mockImplementation(getGmPage);
+      await press('Everyone', inPopover()!);
+
+      expect(audienceOf('cellar')).toEqual(GM);
+      expect(message()).toBe('Not shared: this has changed in the meantime. Check it, then share again.');
+      expect(host.textContent).toContain('It was the duke.');
+      await ask('“In the cellar”');
+      await press('Everyone', inPopover()!);
+      expect(audienceOf('cellar')).toEqual(ALL);
+    });
+
     it('works before anybody has joined', async () => {
       server.players = [];
       await render();
@@ -847,6 +911,71 @@ describe('Who sees what in the Journal', () => {
       expect(host.querySelector('textarea')!.value).toBe('It was the duke.');
     });
 
+    describe('gives only what the GM saw when they chose it', () => {
+      const SECRET = 'It was the duke.';
+      /** It is done at once, but the answer takes a second, and the news of it is faster. */
+      const answerLate = (name: 'setAudience' | 'updatePage') => {
+        const real = server[name].getMockImplementation()! as (...args: unknown[]) => ReturnType<typeof server.setAudience>;
+        (server[name] as unknown as { mockImplementation(fake: (...args: unknown[]) => unknown): void }).mockImplementation((...args) => real(...args).pipe(delay(1000)));
+      };
+      const readByNim = () => firstValueFrom(server.getPage(7, 'inn', 8)).then(({ parts }) => parts.map(({ text }) => text), () => null);
+      async function writeSecret(isHidden: boolean): Promise<void> {
+        await press('Edit');
+        const area = host.querySelector('textarea')!;
+        area.value = SECRET;
+        area.dispatchEvent(new Event('input'));
+        await settle();
+        if (isHidden) {
+          area.focus();
+          area.setSelectionRange(0, SECRET.length);
+          await settle();
+          await press('Hide the selected lines');
+        }
+        await press('Save');
+      }
+
+      it.each([['hidden', true], ['written', false]])('also with a box that was ticked before something was %s', async (_, isHidden) => {
+        await render({ audience: ALL, parts: [{ id: 'cellar', heading: 'In the cellar', text: 'Barrels', audience: some(7) }] });
+        await ask('“In the cellar”');
+        answerLate('setAudience');
+        await tap(box('Tam Reed'));
+        await tap(box('Nim Ashe'));
+        await changeElsewhere(() => undefined);
+        await press('Close');
+        await writeSecret(isHidden);
+        await wait(5000);
+
+        expect(stored().parts.map(({ text }) => text)).toEqual([SECRET]);
+        expect(await readByNim()).toEqual([]);
+        expect(message()).toBe('Not shared: this has changed in the meantime. Check it, then share again.');
+      });
+
+      it.each<[string, boolean, readonly string[] | null, string]>([
+        ['refuses to open it for something hidden since', true, null, 'The page is saved, but not shared: it has changed in the meantime. Check it, then share again.'],
+        // The second save has the choice of the first, and the text is the one in the editor.
+        ['opens it for what was written since, once that is saved', false, [SECRET], 'Nim Ashe can see “In the cellar” now, and the name of its page.'],
+      ])('also when a page opens after a save: %s', async (_, isHidden, readBy, words) => {
+        await render({}, LAPTOP);
+        await press('Edit');
+        await ask('In the cellar');
+        await tap(box('Nim Ashe'));
+        await press('Close');
+        answerLate('updatePage');
+        await press('Save');
+        await changeElsewhere(() => undefined);
+        for (const pageId of ['silas', 'inn']) {
+          view.way.set({ at: { kind: 'page', pageId }, trail: [] });
+          await settle();
+        }
+        await writeSecret(isHidden);
+        await wait(5000);
+
+        expect(stored().parts.map(({ text }) => text)).toContain(SECRET);
+        expect(await readByNim()).toEqual(readBy);
+        expect(message()).toBe(words);
+      });
+    });
+
     it('gives nothing to a player who was ticked and taken off again meanwhile', async () => {
       await render();
       await ask('“In the cellar”');
@@ -936,7 +1065,7 @@ describe('Who sees what in the Journal', () => {
 
       expect(audienceOf('cellar')).toEqual(GM);
       expect(pageSign()).toBe('Everyone');
-      expect(message()).toBe('Couldn’t save who sees “In the cellar”. Who can see the page has changed in the meantime.');
+      expect(message()).toBe('Not shared: this has changed in the meantime. Check it, then share again.');
     });
 
     it('says in the list too that it is being saved', async () => {
@@ -1073,6 +1202,53 @@ describe('Who sees what in the Journal', () => {
 
       await tap(box('Tam Reed'));
       expect(stored().audience).toEqual(some(7));
+    });
+
+    describe('in a window behind which the page changes on another device', () => {
+      const says = () => inPopover()!.textContent!.includes('This page has changed in the meantime.');
+      const change = (text: string) => changeElsewhere(() => server.pages.set('inn', {
+        ...stored(), parts: stored().parts.map(part => (part.id === 'cellar' ? { ...part, text } : part)),
+      }));
+
+      it.each<[string, string, () => Element]>([
+        ['an option', 'Who sees “The inn”', () => button('Everyone', inPopover()!)],
+        ['an option for a part', 'Who sees “In the cellar”', () => button('Everyone', inPopover()!)],
+        ['a box', 'Who sees “The inn”', () => box('Tam Reed')],
+        ['the button', 'Show “The inn”', () => button('Share with everyone and show')],
+      ])('counts %s only once the GM can have read so', async (_, opener, choice) => {
+        await render();
+        await press(opener);
+        expect(says()).toBe(false);
+        for (const text of ['It was the duke.', 'It was the spy.']) {
+          now = at + 500;
+          await change(text);
+          expect(says()).toBe(true);
+          await tapSoon(choice(), 1400);
+          expect(stored().audience).toEqual(GM);
+        }
+        await tapSoon(choice(), 1000);
+        expect(stored().audience).not.toEqual(GM);
+      });
+
+      it('says nothing of another part, or of who sees it, or of what the GM does here', async () => {
+        await render({ audience: ALL });
+        await ask('“On the roof”');
+        await change('It was the duke.');
+        await changeElsewhere(() => server.pages.set('inn', { ...stored(), parts: stored().parts.map(part => ({ ...part, audience: some(9) })) }));
+        await tap(box('Tam Reed'));
+        expect(says()).toBe(false);
+        expect(audienceOf('roof')).toEqual(some(9, 7));
+      });
+
+      it('says so after a tick that was refused for it', async () => {
+        await render({ audience: ALL });
+        await ask('“In the cellar”');
+        server.getGmPage.mockImplementationOnce(server.getGmPage.getMockImplementation()!).mockReturnValue(NEVER);
+        server.pages.set('inn', { ...stored(), parts: stored().parts.map(part => ({ ...part, text: 'It was the duke.', audience: GM })) });
+        await tap(box('Tam Reed'));
+        expect(audienceOf('cellar')).toEqual(GM);
+        expect(says()).toBe(true);
+      });
     });
 
     it('shares nothing when the window is closed', async () => {

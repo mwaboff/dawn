@@ -4,6 +4,7 @@ import { GmJournalIndex, GmJournalPage } from '../../../../models/journal-api.mo
 import { DeliberateTaps, SETTLE_MS } from '../../../../services/deliberate-taps.service';
 import { ignoreHeldEnter } from '../../../../utils/double-click.utils';
 import { EVERYONE } from '../../audience/audience-changes';
+import { changedBehind } from '../../audience/changed-behind';
 import { goesWith, staysWith, warningsAbout } from '../../audience/describe-sharing';
 import { readFirst } from '../../audience/read-first';
 
@@ -12,8 +13,8 @@ import { readFirst } from '../../audience/read-first';
   selector: 'app-journal-show-window',
   template: `
     @let shown = page();
-    @if (hasChanged()) {
-      <p role="status">Who can see this page has changed in the meantime.</p>
+    @if (hasChanged() || behind.hasChanged()) {
+      <p role="status">This page has changed in the meantime.</p>
     }
     @for (note of notes(); track note) {
       <p>{{ note }}</p>
@@ -38,6 +39,7 @@ export class ShowWindow {
   /** With the page as it was on the screen. */
   readonly confirmed = output<GmJournalPage>();
 
+  protected readonly behind = changedBehind(() => this.page().id);
   protected readonly ignoreHeldEnter = ignoreHeldEnter;
   protected readonly notes = computed(() => {
     const index = this.index();
@@ -61,6 +63,6 @@ export class ShowWindow {
 
   protected confirm(event: MouseEvent, shown: GmJournalPage): void {
     if (!this.taps.isMeant(event) || this.isWaiting()) return;
-    if (!this.hasJustMoved(event) && !this.hasJustOpened(event) && !this.hasToRead(event)) this.confirmed.emit(shown);
+    if (!this.hasJustMoved(event) && !this.hasJustOpened(event) && !this.hasToRead(event) && !this.behind.hasToRead(event)) this.confirmed.emit(shown);
   }
 }

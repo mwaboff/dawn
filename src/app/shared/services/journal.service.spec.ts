@@ -51,8 +51,8 @@ describe('JournalService', () => {
     [
       'PUT',
       '/gm/audience',
-      { type: 'PART', id: 'x1', audience: { kind: 'ALL' }, openPage: true, readers: 'r1' },
-      s => s.setAudience(7, { type: 'PART', id: 'x1', audience: { kind: 'ALL' }, openPage: true, readers: 'r1' }),
+      { type: 'PART', id: 'x1', audience: { kind: 'ALL' }, openPage: true, seen: { x1: 's1' } },
+      s => s.setAudience(7, { type: 'PART', id: 'x1', audience: { kind: 'ALL' }, openPage: true, seen: { x1: 's1' } }),
     ],
     [
       'PUT',
@@ -86,7 +86,7 @@ describe('JournalService', () => {
       s => s.editLine(7, 'l1', { text: 'Bells', live: false, step: 2, readers: 'r' }),
     ],
     ['DELETE', '/gm/lines/l1', null, s => s.deleteLine(7, 'l1')],
-    ['PUT', '/gm/table', { pageId: 'k3', share: true }, s => s.showOnTable(7, { pageId: 'k3', share: true })],
+    ['PUT', '/gm/table', { pageId: 'k3', share: true, seen: { k3: 's1' } }, s => s.showOnTable(7, { pageId: 'k3', share: true, seen: { k3: 's1' } })],
     ['DELETE', '/gm/table', null, s => s.clearTable(7)],
     ['PUT', '/gm/fear', { shared: true }, s => s.shareFear(7, true)],
     ['POST', '/gm/pages/m1/pins', { x: 0.1, y: 0.2 }, s => s.addPin(7, 'm1', { x: 0.1, y: 0.2 })],
