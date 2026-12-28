@@ -107,7 +107,7 @@ export class SessionWriting implements ChangeKeeper {
     effect(() => {
       const [line, session] = [this.liveLine(), this.session()];
       const shown = this.shownLine(line?.id());
-      if (line && session && shown) untracked(() => line.hear(shown, whyEnded(session, shown)));
+      if (line && session?.id === line.pageId) untracked(() => line.hear(shown, shown ? whyEnded(session, shown) : null));
     });
     effect(() => {
       const [page, edited] = [this.page(), this.edited()];

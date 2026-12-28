@@ -67,6 +67,7 @@ export class LiveLine {
   private sent: string | null = null;
   /** All that went out since the last answer. */
   private unanswered: readonly string[] = [];
+  private wasShown = false;
   private isSending = false;
   private isOver = false;
   private unsentSince: number | null = null;
@@ -90,10 +91,16 @@ export class LiveLine {
    * The page was loaded again. That the line isn't live there doesn't say that it has ended: after a pause it is live
    * again with the next letter.
    *
+   * @param shown undefined if it isn't there. That counts only once it was: the page can be older than the line
    * @param whyEnded what else on the page says that it has, or null
    */
-  hear(shown: GmJournalLine, whyEnded: string | null): void {
+  hear(shown: GmJournalLine | undefined, whyEnded: string | null): void {
     if (this.isOver) return;
+    if (!shown) {
+      if (this.wasShown) this.giveUp('deleted');
+      return;
+    }
+    this.wasShown = true;
     if (this.isFromElsewhere(shown)) this.onChanged(shown.text);
     else if (whyEnded === null || this.hasEnded()) return;
     else if (isSameText(shown.text, this.typed())) this.giveUp('ended');
@@ -212,14 +219,14 @@ export class LiveLine {
 
   /** The other text stays, and what was typed here is not part of the line any more. */
   private onChanged(other: string, now?: GmJournalLine): void {
-    const text = this.typed();
-    this.giveUp(!text.trim() || isSameText(text, other) ? 'ended' : 'changed', now);
+    this.giveUp(isSameText(this.typed(), other) ? 'ended' : 'changed', now);
   }
 
   private giveUp(why: TakenAway, now?: GmJournalLine): void {
     this.isOver = true;
     clearTimeout(this.timer);
-    this.tools.onTaken(this, why, now);
+    // Without a text there is nothing to keep.
+    this.tools.onTaken(this, this.typed().trim() ? why : 'ended', now);
   }
 
   private onFailed(error: unknown): void {

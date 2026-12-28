@@ -1,7 +1,7 @@
 import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { NEVER, delay, tap } from 'rxjs';
+import { NEVER, delay, firstValueFrom, of, tap } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AuthService } from '../../../../core/services/auth.service';
@@ -1207,6 +1207,26 @@ describe('A session in the Journal of a GM', () => {
         expect(server.lines()[0]).toMatchObject({ text: 'The duke did it', audience: { kind: 'GM' } });
       });
 
+      it('gives the text back as soon as the page does not have the line any more', async () => {
+        await render(PHONE);
+        await goLive('The duke');
+        await hear(() => server.setLine(server.lines()[0].id, null));
+        expect(says('Players no longer see you type, and this line was deleted. Your text is still here.')).toBe(true);
+        expect(says('Live: everyone sees what you type')).toBe(false);
+        expect(field().value).toBe('The duke');
+        await settle(20_000);
+        expect(server.lines()).toEqual([]);
+      });
+
+      it('says nothing about a line that is deleted there if its text was taken back here', async () => {
+        await render(PHONE);
+        await goLive('The duke');
+        await type('');
+        await hear(() => server.setLine(server.lines()[0].id, null));
+        expect(host.querySelector('app-journal-line-field .state')).toBeNull();
+        expect(hasButton('Done')).toBe(false);
+      });
+
       it('leaves an empty field as well when another line is live there now', async () => {
         await render(PHONE);
         await goLive('The duke');
@@ -1215,6 +1235,18 @@ describe('A session in the Journal of a GM', () => {
         expect(says('Live: everyone sees what you type')).toBe(false);
         expect(rows()).toEqual(['The duke', 'LiveA bell']);
       });
+    });
+
+    it('goes on while the page is still the one from before the line', async () => {
+      await render(PHONE);
+      const before = await firstValueFrom(server.getGmPage(7, 's6'));
+      server.getGmPage.mockImplementation(() => of(before));
+      await goLive('Something');
+      await hear();
+      expect(says('Live: everyone sees what you type')).toBe(true);
+      await type('Something climbs');
+      await settle(400);
+      expect(server.lines()[0]).toMatchObject({ text: 'Something climbs', live: true });
     });
 
     it('goes on after a pause, for which the page has the line as not live', async () => {
