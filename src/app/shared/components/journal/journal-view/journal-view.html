@@ -133,17 +133,17 @@
         @if (!index && !store.failed() && !store.isClosed() && opened.kind !== 'notes') {
           <p class="text journal-loading" role="status">Loading</p>
         }
-
-        @if (store.failed(); as failed) {
-          <app-save-problem
-            [message]="failed === 'page' ? 'Couldn’t load this page.' : 'Couldn’t load the Journal.'"
-            [retryLabel]="failed === 'page' ? 'Try again to load this page' : 'Try again to load the Journal'"
-            (retry)="store.reload()"
-          />
-        } @else if (hasNoConnection()) {
-          <app-save-problem message="No connection. Trying again." />
-        }
       </div>
+      <!-- Below what is open and never over it. Without the list it takes the place of the foot. -->
+      @if (store.failed(); as failed) {
+        <app-save-problem
+          [message]="failed === 'page' ? 'Couldn’t load this page.' : 'Couldn’t load the Journal.'"
+          [retryLabel]="failed === 'page' ? 'Try again to load this page' : 'Try again to load the Journal'"
+          (retry)="store.reload()"
+        />
+      } @else if (hasNoConnection()) {
+        <app-save-problem message="No connection. Trying again." />
+      }
       @if (session.hasField()) {
         <app-journal-line-field [session]="session" [index]="gmIndex()!" [sharing]="sharing" />
       }
@@ -156,7 +156,7 @@
   @if (tableLayout.isPlayer() && !isTableOpen()) {
     <p class="sr-only" role="status">{{ table.shown() ? 'On the table: ' + table.shown()!.title : '' }}</p>
   }
-  @if (tableLayout.hasFoot()) {
+  @if (tableLayout.hasFoot() && !hasProblem()) {
     @if (table.shown(); as note) {
       <button type="button" class="foot foot--table" (click)="place.go({ kind: 'table' })">
         <app-journal-table-label [campaignId]="campaignId()" [note]="note" />
