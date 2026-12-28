@@ -288,6 +288,13 @@ describe('A session in the Journal of a GM', () => {
       expect(field().value).toBe('T');
     });
 
+    it.each([['historyRedo', true], ['historyUndo', false], ['insertText', false]])('has a box that refuses only "Redo": %s', async (inputType, isRefused) => {
+      await render(LAPTOP);
+      const event = new InputEvent('beforeinput', { inputType, bubbles: true, cancelable: true });
+      field().dispatchEvent(event);
+      expect(event.defaultPrevented).toBe(isRefused);
+    });
+
     it('does not go to everyone with a tap that was meant for something else', async () => {
       await render(PHONE);
       const everyoneAt = async (timeStamp: number) => {

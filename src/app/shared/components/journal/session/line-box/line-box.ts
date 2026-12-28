@@ -8,7 +8,8 @@ const MOST_LETTERS = 2000;
   selector: 'app-journal-line-box',
   template: `
     <div class="box" [attr.data-value]="value()">
-      <textarea #area rows="1" [attr.aria-label]="label()" [placeholder]="placeholder()" [attr.maxlength]="mostLetters" (input)="typed.emit(area.value)"></textarea>
+      <textarea #area rows="1" [attr.aria-label]="label()" [placeholder]="placeholder()" [attr.maxlength]="mostLetters"
+        (beforeinput)="refuseRedo($event)" (input)="typed.emit(area.value)"></textarea>
     </div>
   `,
   styles: `
@@ -65,6 +66,11 @@ export class LineBox {
     const area = this.area().nativeElement;
     // Writing what is there already would cost the caret and Ctrl+Z.
     if (area.value !== text) area.value = text;
+  }
+
+  /** Without "Redo": a line that was sent is finished, and the box is there for the next one. */
+  protected refuseRedo(event: InputEvent): void {
+    if (event.inputType === 'historyRedo') event.preventDefault();
   }
 
   /** With the caret at the end. */
