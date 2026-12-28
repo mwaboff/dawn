@@ -122,8 +122,8 @@ describe('what goes with a page and what stays', () => {
       .toEqual(['Goes with the page: a picture, “The old ferryman takes everybody across…”.']);
   });
 
-  it('is not said if the page has only that', () => {
-    expect(goesWith(pageOf(['Barrels', ALL]))).toEqual([]);
+  it('is said of a single part, too, but not of an empty page', () => {
+    expect(goesWith(pageOf(['Barrels', ALL]))).toEqual(['Goes with the page: “Barrels”.']);
     expect(goesWith(pageOf())).toEqual([]);
   });
 

@@ -130,10 +130,10 @@ function isOnMap({ kind }: GmJournalPage): boolean {
   return kind === 'MAP';
 }
 
-/** What opens with a page: "Goes with the page: “At the inn”, “He is the captain’s brother”." Nothing if that is all there is. */
+/** What opens with a page: "Goes with the page: “At the inn”, “He is the captain’s brother”." */
 export function goesWith(page: GmJournalPage): string[] {
   const names = namesOn(page, ({ kind }) => kind === 'ALL');
-  return names.length > 0 && thingsOn(page).length > 1 ? [`Goes with the ${isOnMap(page) ? 'map' : 'page'}: ${names.join(', ')}.`] : [];
+  return names.length > 0 ? [`Goes with the ${isOnMap(page) ? 'map' : 'page'}: ${names.join(', ')}.`] : [];
 }
 
 /** What doesn't open with a page: "Stays GM only: “What it means”." */
