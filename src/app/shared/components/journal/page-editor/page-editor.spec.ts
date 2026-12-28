@@ -262,6 +262,24 @@ describe('PageEditor', () => {
     expect(document.activeElement).toBe(all('textarea')[0]);
   });
 
+  it('has the lines out of their part for the very next key, before the screen is drawn again', async () => {
+    await edit(pageWith({ kind: 'ALL' }, { kind: 'ALL' }));
+    await type('textarea', 'One');
+    const box = all('textarea')[0] as HTMLTextAreaElement;
+    const typeAtOnce = (letters: string) => {
+      box.value += letters;
+      box.dispatchEvent(new Event('input'));
+    };
+    box.focus();
+    await fixture.whenStable();
+    typeAtOnce('\nTwo');
+    box.setSelectionRange(4, 6);
+    clickOnce(button('Hide the selected lines'));
+    typeAtOnce('!');
+    await fixture.whenStable();
+    expect(all('textarea').map(area => (area as HTMLTextAreaElement).value)).toEqual(['One!', 'Two']);
+  });
+
   it('says that players still see hidden lines until the server has hidden them', async () => {
     await edit(pageWith({ kind: 'ALL' }, { kind: 'ALL' }));
     all('textarea')[0].focus();

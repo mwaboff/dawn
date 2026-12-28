@@ -9,12 +9,15 @@ import { EVERYONE } from '../audience/audience-changes';
 import { asStored } from '../page-editor/page-form';
 import { isReadersChanged } from '../readers-changed';
 import { WaitingLine } from './line-drafts.service';
-import { NO_LONGER_LIVE, READERS_CHANGED, refusalOf } from './line-errors';
+import { ChangedElsewhere, NO_LONGER_LIVE, READERS_CHANGED, refusalOf } from './line-errors';
 
 const PAUSE_MS = 400;
 /** Whoever types without a pause is read this often. */
 const LONGEST_MS = 1500;
 const TRY_AGAIN_MS = 2000;
+
+/** Why a line that was live here doesn't go on. With `ended`, the server has all of its text. */
+export type TakenAway = 'deleted' | 'changed' | 'ended';
 
 /** What a live line needs from outside. */
 export interface LiveLineTools {
@@ -27,8 +30,12 @@ export interface LiveLineTools {
   readonly onEnded: (line: LiveLine) => void;
   /** The server has it now, and everyone sees it. This can come after the end. */
   readonly onStarted: (line: LiveLine) => void;
-  /** It was deleted somewhere else. */
-  readonly onGone: (line: LiveLine) => void;
+  /**
+   * It doesn't go on here, because of what happened somewhere else.
+   *
+   * @param now the line, if the page doesn't show it like that yet
+   */
+  readonly onTaken: (line: LiveLine, why: TakenAway, now?: GmJournalLine) => void;
 }
 
 /**
@@ -53,11 +60,14 @@ export class LiveLine {
   readonly hasEnded = computed(() => this.ending() !== null);
   /** What everyone was given with it, for "Undo". */
   change: JournalAudienceChange | null = null;
-  /** The number of its last change. */
+  /** The number of its last change that was answered. */
   step = 0;
 
   /** The last text that went out. It may have arrived even if there was no answer. */
   private sent: string | null = null;
+  /** All that went out since the last answer. */
+  private unanswered: readonly string[] = [];
+  private wasShown = false;
   private isSending = false;
   private isOver = false;
   private unsentSince: number | null = null;
@@ -75,6 +85,29 @@ export class LiveLine {
   /** Without waiting for a pause, for when the page goes out of sight. */
   sendTyped(): void {
     if (this.unsentSince !== null) this.send();
+  }
+
+  /**
+   * The page was loaded again. That the line isn't live there doesn't say that it has ended: after a pause it is live
+   * again with the next letter.
+   *
+   * @param shown undefined if it isn't there. That counts only once it was: the page can be older than the line
+   * @param whyEnded what else on the page says that it has, or null
+   */
+  hear(shown: GmJournalLine | undefined, whyEnded: string | null): void {
+    if (this.isOver) return;
+    if (!shown) {
+      if (this.wasShown) this.giveUp('deleted');
+      return;
+    }
+    this.wasShown = true;
+    if (this.isFromElsewhere(shown)) this.onChanged(shown.text);
+    else if (whyEnded === null || this.hasEnded()) return;
+    else if (isSameText(shown.text, this.typed())) this.giveUp('ended');
+    else {
+      this.ending.set(whyEnded);
+      this.keep();
+    }
   }
 
   /** @returns what is left to do to end it, or null if nobody has read anything of it */
@@ -97,7 +130,7 @@ export class LiveLine {
     const [stored, text] = [this.stored(), this.typed()];
     const line = {
       key: this.key, pageId: this.pageId, at: Date.now(), text, audience: stored?.audience ?? EVERYONE, problem: this.ending() ?? undefined,
-      lineId: stored?.id, readers: stored?.readers, step: this.step + 1, sentTo: !stored && this.sent !== null ? 'ALL' as const : undefined,
+      lineId: stored?.id, readers: stored?.readers, step: this.step + 1, ownTexts: this.ownTexts(), sentTo: !stored && this.sent !== null ? 'ALL' as const : undefined,
     };
     if (text.trim()) return line;
     return this.sent === null ? null : { ...line, text: this.sent, isDeleted: true, problem: undefined };
@@ -143,15 +176,27 @@ export class LiveLine {
     if (this.isOver) return EMPTY;
     this.unsentSince = null;
     if (!stored && !text.trim()) return EMPTY;
+    const ownTexts = this.ownTexts();
     this.sent = text;
-    if (stored) return writeLine(journal, campaignId, stored.id, { text, live: true, step: ++this.step, readers: stored.readers ?? '' }).pipe(tap(line => {
+    this.unanswered = [...this.unanswered.filter(other => other !== text), text];
+    if (stored) return writeLine(journal, campaignId, stored.id, { text, live: true, step: this.step + 1, readers: stored.readers ?? '' }, ownTexts).pipe(tap(line => {
       this.onAnswer(line);
       if (!line.live) this.end(NO_LONGER_LIVE);
     }));
     return journal.addLine(campaignId, { text, audience: { kind: 'ALL' }, live: true, key: this.key }).pipe(tap(added => this.onAdded(added)));
   }
 
+  private ownTexts(): readonly string[] {
+    const stored = this.stored();
+    return stored ? [stored.text, ...this.unanswered] : this.unanswered;
+  }
+
+  private isFromElsewhere(line: GmJournalLine): boolean {
+    return line.step > this.step && !isOneOf(this.ownTexts(), line.text);
+  }
+
   private onAdded({ line, change }: GmJournalAddedLine): void {
+    if (this.isFromElsewhere(line)) throw new ChangedElsewhere(line);
     this.change = change;
     this.onAnswer(line);
     if (line.audience.kind !== 'ALL') this.end(NO_LONGER_LIVE);
@@ -161,7 +206,8 @@ export class LiveLine {
   }
 
   private onAnswer(line: GmJournalLine): void {
-    this.step = Math.max(this.step, line.step);
+    this.step = line.step;
+    this.unanswered = [];
     this.stored.set(line);
   }
 
@@ -171,13 +217,28 @@ export class LiveLine {
     this.tools.onEnded(this);
   }
 
+  /** The other text stays, and what was typed here is not part of the line any more. */
+  private onChanged(other: string, now?: GmJournalLine): void {
+    this.giveUp(isSameText(this.typed(), other) ? 'ended' : 'changed', now);
+  }
+
+  private giveUp(why: TakenAway, now?: GmJournalLine): void {
+    this.isOver = true;
+    clearTimeout(this.timer);
+    // Without a text there is nothing to keep.
+    this.tools.onTaken(this, this.typed().trim() ? why : 'ended', now);
+  }
+
   private onFailed(error: unknown): void {
-    this.unsentSince ??= Date.now();
-    if (this.id() && isGone(error)) {
-      this.isOver = true;
-      this.tools.onGone(this);
+    if (error instanceof ChangedElsewhere) {
+      this.onChanged(error.line.text, error.line);
       return;
     }
+    if (this.id() && isGone(error)) {
+      this.giveUp('deleted');
+      return;
+    }
+    this.unsentSince ??= Date.now();
     // Nothing goes out any more before the GM has seen who gets it now.
     if (isReadersChanged(error)) {
       this.end(READERS_CHANGED);
@@ -191,12 +252,25 @@ export class LiveLine {
 }
 
 /**
- * Every new text of a line goes through here. If the line was changed somewhere else, its count has gone on, and the text
- * goes out again after that.
+ * Every new text of a line goes through here. If its number was used already, the text goes out again with the next one.
+ *
+ * @param ownTexts of a line that is new, or is or was live, see `WaitingLine`. If the server has another text, this fails with
+ *   `ChangedElsewhere`. Without them the new text replaces whatever is there
  */
-export function writeLine(journal: JournalService, campaignId: number, lineId: string, request: EditJournalLineRequest): Observable<GmJournalLine> {
-  const send = (step: number) => journal.editLine(campaignId, lineId, { ...request, step });
-  return send(request.step).pipe(switchMap(line => (isSameText(line.text, request.text) ? of(line) : send(line.step + 1))));
+export function writeLine(
+  journal: JournalService, campaignId: number, lineId: string, request: EditJournalLineRequest, ownTexts?: readonly string[],
+): Observable<GmJournalLine> {
+  const send = (step: number) => journal.editLine(campaignId, lineId, { ...request, step }).pipe(tap(line => {
+    if (ownTexts && !isOneOf([...ownTexts, request.text], line.text)) throw new ChangedElsewhere(line);
+  }));
+  // The same text can be there from a request that had no answer. Then this one did nothing, and the line may still be live.
+  const mayBeFromBefore = isOneOf(ownTexts ?? [], request.text);
+  const isDone = (line: GmJournalLine) => isSameText(line.text, request.text) && (!mayBeFromBefore || !!line.live === request.live);
+  return send(request.step).pipe(switchMap(line => (isDone(line) ? of(line) : send(line.step + 1))));
+}
+
+export function isOneOf(texts: readonly string[], text: string): boolean {
+  return texts.some(one => isSameText(one, text));
 }
 
 export function isSameText(one: string, other: string): boolean {

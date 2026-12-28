@@ -6,14 +6,14 @@ import { FakeJournalServer } from '../../../testing/fake-journal-server';
 import { gmJournalPage } from '../../../testing/journal-samples';
 import { SaveQueue } from '../../../utils/save-queue';
 import { WaitingLine } from './line-drafts.service';
-import { LiveLine } from './live-line';
+import { LiveLine, writeLine } from './live-line';
 
 describe('A line that is written live', () => {
   let server: FakeJournalServer;
   let line: LiveLine;
   let kept: WaitingLine | null;
   const onStarted = vi.fn();
-  const onGone = vi.fn();
+  const onTaken = vi.fn();
   const onEnded = vi.fn();
   const stored = () => server.lines()[0];
   const textsSent = () => [...server.addLine.mock.calls.map(([, { text }]) => text), ...server.editLine.mock.calls.map(([, , { text }]) => text)];
@@ -25,7 +25,7 @@ describe('A line that is written live', () => {
     server.pages.set('s6', gmJournalPage('s6', { kind: 'SESSION', session: { number: 6, running: true } }));
     kept = null;
     line = new LiveLine('k1', 's6', {
-      campaignId: 7, journal: server as unknown as JournalService, saves: new SaveQueue(() => EMPTY), keep: now => (kept = now), onStarted, onGone, onEnded,
+      campaignId: 7, journal: server as unknown as JournalService, saves: new SaveQueue(() => EMPTY), keep: now => (kept = now), onStarted, onTaken, onEnded,
     });
   });
 
@@ -184,9 +184,59 @@ describe('A line that is written live', () => {
     line.type('The river');
     vi.advanceTimersByTime(400);
 
-    expect(onGone).toHaveBeenCalledExactlyOnceWith(line);
+    expect(onTaken).toHaveBeenCalledExactlyOnceWith(line, 'deleted', undefined);
     vi.advanceTimersByTime(20_000);
     expect(server.editLine).toHaveBeenCalledTimes(1);
+  });
+
+  it('is changed elsewhere if the server has a text that did not come from here', () => {
+    line.type('T');
+    server.setLine(stored().id, { text: 'Two', step: 1, live: false });
+    line.type('The river');
+    vi.advanceTimersByTime(20_000);
+    expect(onTaken).toHaveBeenCalledExactlyOnceWith(line, 'changed', stored());
+    expect(stored().text).toBe('Two');
+  });
+
+  it('is so too if only the first answer was lost', () => {
+    server.next.push('lost');
+    line.type('T');
+    server.setLine(stored().id, { text: 'Two', step: 1, live: false });
+    vi.advanceTimersByTime(20_000);
+    expect(onTaken).toHaveBeenCalledExactlyOnceWith(line, 'changed', stored());
+    expect(stored().text).toBe('Two');
+  });
+
+  it('knows a text of its own that arrived without an answer, whichever it was', () => {
+    line.type('T');
+    server.next.push(0, 'lost', 0);
+    for (const text of ['The', 'The river', 'The river runs', 'The river runs backwards']) {
+      line.type(text);
+      vi.advanceTimersByTime(2000);
+    }
+    vi.advanceTimersByTime(2000);
+    expect(onTaken).not.toHaveBeenCalled();
+    expect(stored()).toMatchObject({ text: 'The river runs backwards', live: true });
+  });
+
+  it('ends it with a second request if the first, which had no answer, had the same text', () => {
+    line.type('T');
+    server.next.push('lost');
+    line.type('The river');
+    vi.advanceTimersByTime(400);
+    const rest = line.finish()!;
+    writeLine(server as unknown as JournalService, 7, rest.lineId!, { text: rest.text, live: false, step: rest.step, readers: rest.readers! }, rest.ownTexts).subscribe();
+    expect(stored()).toMatchObject({ text: 'The river', live: false });
+  });
+
+  it('is not confused by an older page', () => {
+    line.type('T');
+    const older = stored();
+    line.type('The river');
+    vi.advanceTimersByTime(400);
+    line.hear(older, null);
+    expect(onTaken).not.toHaveBeenCalled();
+    expect(line.hasEnded()).toBe(false);
   });
 
   it('sends the text again after a number that somebody else has used', () => {

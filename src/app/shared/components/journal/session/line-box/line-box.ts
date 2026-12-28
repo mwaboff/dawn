@@ -8,7 +8,8 @@ const MOST_LETTERS = 2000;
   selector: 'app-journal-line-box',
   template: `
     <div class="box" [attr.data-value]="value()">
-      <textarea #area rows="1" [attr.aria-label]="label()" [placeholder]="placeholder()" [attr.maxlength]="mostLetters" (input)="typed.emit(area.value)"></textarea>
+      <textarea #area rows="1" [attr.aria-label]="label()" [placeholder]="placeholder()" [attr.maxlength]="mostLetters"
+        (beforeinput)="refuseRedo($event)" (input)="typed.emit(area.value)"></textarea>
     </div>
   `,
   styles: `
@@ -57,11 +58,19 @@ export class LineBox {
   private readonly area = viewChild.required<ElementRef<HTMLTextAreaElement>>('area');
 
   constructor() {
-    effect(() => {
-      const area = this.area().nativeElement;
-      // Writing the value that is there already would cost the caret and Ctrl+Z.
-      if (area.value !== this.value()) area.value = this.value();
-    });
+    effect(() => this.show(this.value()));
+  }
+
+  /** At once. A new `value` arrives here only in the next round, and not at all if it is the one of the last round. */
+  show(text: string): void {
+    const area = this.area().nativeElement;
+    // Writing what is there already would cost the caret and Ctrl+Z.
+    if (area.value !== text) area.value = text;
+  }
+
+  /** Without "Redo": a line that was sent is finished, and the box is there for the next one. */
+  protected refuseRedo(event: InputEvent): void {
+    if (event.inputType === 'historyRedo') event.preventDefault();
   }
 
   /** With the caret at the end. */

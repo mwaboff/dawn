@@ -173,7 +173,11 @@ export class PageEditor {
 
   /** Also in a part that is for the GM only: the lines stay hidden when that is shared. */
   hideLines(part: PartForm, range: LineRange): void {
+    // Now, not in the next round: whoever types on right away does so in the text that is left. A box only takes a text
+    // that differs from the one of the last round, so that has to be the one before the cut.
+    this.changes.detectChanges();
     const hiddenKey = this.written().hideLines(part.key, range);
+    this.changes.detectChanges();
     // The lines are gone from where the GM looks, so what says so must be in sight, above the keyboard too.
     afterNextRender(() => {
       const [scroller, message] = [this.scroller()?.nativeElement, this.editorOf(hiddenKey)?.hiddenNote()?.nativeElement];
