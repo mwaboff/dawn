@@ -1,19 +1,24 @@
 import { Signal, computed, effect, inject, linkedSignal, signal, untracked } from '@angular/core';
 import { Observable, concat, defer, finalize, tap, timeout } from 'rxjs';
 
-import { GmJournalIndex, GmJournalPage, JournalAudience, JournalAudienceChange, JournalAudienceState, JournalPlayer, JournalTableNote } from '../../models/journal-api.model';
+import {
+  GmJournalIndex, GmJournalPage, GmJournalPin, JournalAudience, JournalAudienceChange, JournalAudienceState, JournalPlayer, JournalTableNote, SeenStamps,
+} from '../../models/journal-api.model';
 import { JournalService } from '../../services/journal.service';
 import { isGone, isRefused, statusOf } from '../../utils/http-error.utils';
 import { ANSWER_TIMEOUT_MS } from '../../utils/save-queue';
 import { EVERYONE, GM_ONLY, compareReaders, forBoth, isFor, isSameAudience, onlyFor } from './audience/audience-changes';
-import { SharingContext, atStart, audienceIn, audienceOf, describeSharing, nameOfRecap, nameOnPage, readersOf, statesOn, thingsOn, typeOn, withAudiences, withChange } from './audience/describe-sharing';
+import { SharingContext, atStart, audienceIn, audienceOf, describeSharing, nameOfRecap, nameOnPage, readersOf, seenOn, statesOn, thingsOn, typeOn, withAudiences, withChange } from './audience/describe-sharing';
 import { Unsure } from './audience/part-readers';
 import { JournalLive } from './journal-live.service';
 import { JournalPlace } from './journal-place';
 import { JournalStore } from './journal-store.service';
 import { quoted } from './quoted';
-import { isReadersChanged } from './readers-changed';
+import { isNotAsSeen } from './readers-changed';
 import { GameTable } from './table/game-table.service';
+
+const HAS_CHANGED = 'changed in the meantime. Check it, then share again.';
+const NOT_SHARED = `Not shared: this has ${HAS_CHANGED}`;
 
 /** A line about who sees what now. */
 export interface SharingMessage {
@@ -67,6 +72,8 @@ export interface SavedAudiences {
 /** One thing the GM did, from the tap until all of it is answered. Only it takes itself out of the list. */
 class Underway {
   readonly changes: JournalAudienceChange[] = [];
+  /** Those that the GM had moved right before, once the server has them there. */
+  readonly movedPins: { before: GmJournalPin; now: GmJournalPin }[] = [];
   /** For boxes that are ticked one after the other: who they add up to. Only this is sent next. */
   readonly ticks = signal<JournalAudience | null>(null);
 
@@ -112,6 +119,8 @@ export class JournalSharing {
   private readonly underway = signal<readonly Underway[]>([]);
   private readonly doubts = signal<readonly Doubt[]>([]);
   private readonly checking = new Set<string>();
+  /** The IDs of pins that the screen shows elsewhere than the server has them. Set by whoever moves them. */
+  unsavedPins: () => Iterable<string> = () => [];
   /** The pages of which the last answer about who sees them may not be true any more. */
   readonly unsurePages = computed<ReadonlyMap<string, Unsure>>(() => new Map([
     ...this.doubts().map(({ pageId }) => [pageId, 'notKnown'] as const),
@@ -203,7 +212,7 @@ export class JournalSharing {
     // Otherwise who sees the page is as sure as before.
     const change = shares ? this.begin(page.id, [page.id]) : null;
     if (!this.message()?.stays) this.message.set(null);
-    this.table.show(this.campaignId(), { pageId: page.id, share: shares, readers: shares ? page.readers : undefined }).subscribe({
+    this.table.show(this.campaignId(), page.id, change ? () => this.seenBefore(change, page) : undefined).subscribe({
       next: ({ change: answer }) => {
         if (change) this.end(change);
         this.onChanged({ page, ids: [page.id], changes: [answer] }, moment);
@@ -221,6 +230,7 @@ export class JournalSharing {
         check$.subscribe({ error: () => undefined });
         this.onFailed(error, {
           page, ids: [page.id], failedText: `Couldn’t show ${quoted(page.title)}.`, hasArrived: () => this.table.shown()?.pageId === page.id, askAgain,
+          changedText: shares ? NOT_SHARED : undefined,
         });
       },
     });
@@ -278,7 +288,7 @@ export class JournalSharing {
     const closedIds = closed.map(({ id }) => id);
     const change = this.begin(page.id, closedIds);
     const opening = closed.flatMap(({ id, audience, givenTo }) => {
-      const open = (to: JournalAudience, openPage: boolean) => defer(() => this.setAudience(change, page, id, to, openPage));
+      const open = (to: JournalAudience, openPage: boolean) => this.setAudience(change, page, id, to, openPage);
       const named = audience.kind === 'SOME' ? audience.userIds : [];
       const withPage = named.filter(userId => !lacksPage(userId) || givenTo.includes(userId));
       // The page opens for all who are named with it, so the others are named afterwards.
@@ -287,7 +297,7 @@ export class JournalSharing {
     this.inTurn(change, opening, {
       done: opened => this.onChanged({ page, ids, changes: [...changes, ...opened] }, moment, { isRepeat, chosen }),
       failed: error => this.onFailed(error, {
-        page, ids: closedIds,
+        page, ids: closedIds, changedText: `The page is saved, but not shared: it has ${HAS_CHANGED}`,
         failedText: `The page is saved, but not who sees ${closed.length > 1 ? 'its parts' : nameOnPage(page, closedIds[0])}.`,
         hasArrived: now => closed.every(({ id, audience, givenTo }) => (
           isSameAudience(audienceOf(now, id), audience) && givenTo.every(userId => isFor(now.audience, userId)))),
@@ -311,18 +321,17 @@ export class JournalSharing {
     this.message.set({ text: `${atStart(name)} is GM only.`, offer: { page, ids, name, given: [] } });
   }
 
-  /** As "Everyone" in its window. The page is the one that the message was about, so the server refuses if others see it by now. */
+  /** As "Everyone" in its window. The page is the one that the message was about, so the server refuses if it is another one by now. */
   shareOffered(): void {
     const offer = this.message()?.offer;
     if (!offer || !this.isFree(offer.page.id)) return;
     const { page, ids, name, given } = offer;
     const change = this.begin(page.id, ids);
-    // Opening a page leaves its other parts to those who had it. So if it has to open, what was given before is given again.
-    const again = page.audience.kind === 'ALL' ? [] : given;
-    this.inTurn(change, [...again, ...ids].map(id => defer(() => this.setAudience(change, page, id, EVERYONE, true))), {
+    // What was given before is given again: it can be hidden by now, and a page that has to open leaves its other parts to those who had it.
+    this.inTurn(change, [...given, ...ids].map(id => this.setAudience(change, page, id, EVERYONE, true)), {
       done: changes => this.onChanged({ page, ids: [...given, ...ids], name, changes }, change.moment, { isRepeat: given.length > 0 }),
       failed: error => this.onFailed(error, {
-        page, ids: [...given, ...ids], name, failedText: `Couldn’t share ${name}.`, hasArrived: now => ids.every(id => hasAll(now, id, EVERYONE)), offer,
+        page, ids: [...given, ...ids], name, failedText: `Couldn’t share ${name}.`, changedText: NOT_SHARED, hasArrived: now => ids.every(id => hasAll(now, id, EVERYONE)), offer,
       }),
     });
   }
@@ -444,7 +453,7 @@ export class JournalSharing {
         const wish = change.ticks();
         const wasBefore = audienceOf(withAudiences(page, change.changes.flatMap(({ now }) => now)), id);
         this.onFailed(error, {
-          page, ids: [id], failedText: `Couldn’t save who sees ${nameOnPage(page, id)}.`, hasArrived: now => hasAll(now, id, audience),
+          page, ids: [id], failedText: `Couldn’t save who sees ${nameOnPage(page, id)}.`, changedText: NOT_SHARED, hasArrived: now => hasAll(now, id, audience),
           goOn: now => wish !== null && [audience, wasBefore].some(known => isSameAudience(known, audienceOf(now, id))) && this.takeAway(now, id, wish),
         });
       },
@@ -460,10 +469,21 @@ export class JournalSharing {
     });
   }
 
-  /** With the readers that the page on screen has, or those after what this change has done already. */
   private setAudience(change: Underway, page: GmJournalPage, id: string, audience: JournalAudience, openPage: boolean): Observable<JournalAudienceChange> {
-    const { readers } = change.changes.reduce(withChange, page);
-    return this.journal.setAudience(this.campaignId(), { type: typeOn(page, id), id, audience, openPage, readers });
+    return defer(() => this.journal.setAudience(this.campaignId(), { type: typeOn(page, id), id, audience, openPage, seen: this.seenBefore(change, page) }));
+  }
+
+  /** The page as the GM saw it when they began a change, with the new stamps after what they have done themselves until the next request goes out. */
+  private seenBefore({ changes, movedPins }: Underway, page: GmJournalPage): SeenStamps {
+    const seen = seenOn(changes.reduce(withChange, page));
+    const withMoved = movedPins.reduce((stamps, { before, now }) => (now.stamp && stamps[now.id] === before.stamp ? { ...stamps, [now.id]: now.stamp } : stamps), seen);
+    // Players would get these where the server has them, which the GM doesn't see.
+    return { ...withMoved, ...Object.fromEntries([...this.unsavedPins()].map(id => [id, ''])) };
+  }
+
+  /** The screen shows a pin where the GM has put it before the server has it there, so what they choose meanwhile only knows its stamp from before. */
+  onPinMoved(before: GmJournalPin, now: GmJournalPin): void {
+    if (isSameAudience(before.audience, now.audience)) this.underway().forEach(({ movedPins }) => movedPins.push({ before, now }));
   }
 
   /**
@@ -503,13 +523,15 @@ export class JournalSharing {
 
   private onFailed(
     error: unknown,
-    { page, ids, name = ids.length === 1 ? nameOnPage(page, ids[0]) : undefined, failedText, hasArrived, offer, goOn, askAgain }: {
+    { page, ids, name = ids.length === 1 ? nameOnPage(page, ids[0]) : undefined, failedText, changedText, hasArrived, offer, goOn, askAgain }: {
       page: GmJournalPage; ids: readonly string[]; name?: string; failedText: string; hasArrived: (now: GmJournalPage) => boolean;
+      /** If the server refused to give something because it isn't as the GM saw it. */
+      changedText?: string;
       /** What was chosen in a message. What is left of it is offered again. */
       offer?: Offer;
       /** What is left to do. If it does something, that is told instead. */
       goOn?: (now: GmJournalPage) => boolean;
-      /** For a change that the GM was asked about, after `Readers Changed`. If it asks, nothing else is told. */
+      /** For a change that the GM was asked about, if what they saw has changed. If it asks, nothing else is told. */
       askAgain?: (now: GmJournalPage) => boolean;
     },
   ): void {
@@ -518,11 +540,11 @@ export class JournalSharing {
       name: name ?? 'this page',
       settle: now => {
         const again = offer && leftOf(offer, now);
-        const text = again?.given.length ? `Only a part of ${again.name} was shared.` : failedText;
-        if (isReadersChanged(error)) {
-          const why = again ? 'The page has other readers now.' : 'Who can see the page has changed in the meantime.';
-          return askAgain?.(now) ? null : { text: `${text} ${why}`, offer: again };
+        const partOf = again?.given.length ? `Only a part of ${again.name} was shared` : null;
+        if (changedText && isNotAsSeen(error) && !hasArrived(now)) {
+          return askAgain?.(now) ? null : { text: partOf ? `${partOf}: the page has ${HAS_CHANGED}` : changedText, offer: again };
         }
+        const text = partOf ? `${partOf}.` : failedText;
         if (!isRefused(error) && goOn?.(now)) return null;
         if (hasArrived(now)) {
           const told = describeSharing(page, now, ids, this.context(), name);
@@ -545,7 +567,7 @@ export class JournalSharing {
     if (doubts.length === 0) return;
     this.doubts.update(all => all.filter(doubt => !doubts.includes(doubt)));
     this.showAudiences({ now: statesOn(now), readers: now.readers });
-    this.store.showSaved(now, false);
+    this.store.showLoaded(now);
     this.message.set(null);
     const message = doubts.map(({ settle }) => settle(now)).at(-1);
     if (message) this.message.set(message);

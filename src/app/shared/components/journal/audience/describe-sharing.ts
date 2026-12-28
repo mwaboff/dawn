@@ -1,4 +1,4 @@
-import { GmJournalLine, GmJournalPage, GmJournalPageSummary, GmJournalPart, GmJournalPin, JournalAudience, JournalAudienceChange, JournalAudienceState, JournalAudienceTarget, JournalPlayer } from '../../../models/journal-api.model';
+import { GmJournalLine, GmJournalPage, GmJournalPageSummary, GmJournalPart, GmJournalPin, JournalAudience, JournalAudienceChange, JournalAudienceState, JournalAudienceTarget, JournalPlayer, SeenStamps } from '../../../models/journal-api.model';
 import { quoted } from '../quoted';
 import { EVERYONE, GM_ONLY, compareReaders, isFor, isSameAudience, onlyFor, playersIn } from './audience-changes';
 import { readersHave, readersInSentence } from './audience-words';
@@ -37,8 +37,30 @@ export function statesOn(page: GmJournalPage): JournalAudienceState[] {
   return [page, ...thingsOn(page)].map(({ id, audience }) => ({ type: typeOn(page, id), id, audience }));
 }
 
+/**
+ * What the screen shows of a page, for the server to compare. All that gives something to players sends this. Without a stamp the
+ * screen may show something old, so the server gets one that fits nothing.
+ */
+export function seenOn(page: GmJournalPage): SeenStamps {
+  return Object.fromEntries([page, ...thingsOn(page)].map(({ id, stamp = '' }) => [id, stamp]));
+}
+
+/** What a page and each thing on it say, by their IDs. Not who sees them. */
+export function wordsOn({ id, title, summary, picture, parts, lines, pins }: GmJournalPage): Map<string, string> {
+  const things = new Map([
+    ...parts.map(part => [part.id, JSON.stringify([part.heading, part.text])] as const),
+    ...lines.map(line => [line.id, line.text] as const),
+    ...pins.map(pin => [pin.id, JSON.stringify([pin.label, pin.sign, pin.x, pin.y, pin.link?.id])] as const),
+  ]);
+  return things.set(id, JSON.stringify([title, summary, picture?.id, ...things]));
+}
+
 export function withAudiences(page: GmJournalPage, states: readonly JournalAudienceState[]): GmJournalPage {
-  const now = <T extends { id: string; audience: JournalAudience }>(thing: T): T => ({ ...thing, audience: audienceIn(states, thing.id, thing.audience) });
+  const now = <T extends { id: string; audience: JournalAudience; stamp?: string }>(thing: T): T => {
+    const audience = audienceIn(states, thing.id, thing.audience);
+    const known = isSameAudience(audience, thing.audience) ? thing.stamp : undefined;
+    return { ...thing, audience, stamp: known ?? states.filter(({ id }) => id === thing.id).at(-1)?.stamp };
+  };
   const isPageSame = isSameAudience(now(page).audience, page.audience);
   // What the server said of the readers is not true any more once others have it.
   const withReaders = <T extends { id: string; audience: JournalAudience; readers?: string }>(thing: T): T => {

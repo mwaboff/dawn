@@ -7,6 +7,7 @@ import { AudienceChoice, AudienceOption, AudienceOptionId } from '../audience-ch
 import { audienceOptions, likePageWhenOpened } from '../audience-options';
 import { EVERYONE, GM_ONLY, compareReaders, playersIn, withToggled } from '../audience-changes';
 import { readersInSentence } from '../audience-words';
+import { changedBehind } from '../changed-behind';
 import { OPENS_MAP, hasClosedLinks } from '../closed-links';
 import { audienceOf, readersOf, staysWith, textsOn, warningsAbout } from '../describe-sharing';
 
@@ -19,7 +20,10 @@ import { audienceOf, readersOf, staysWith, textsOn, warningsAbout } from '../des
   selector: 'app-journal-audience-window',
   imports: [AudienceChoice, SharingMessageLine],
   template: `
-    <app-journal-audience-choice [options]="options()" [players]="index().players" [ticked]="ticked()" [wanted]="wanted()" [waits]="waits()"
+    @if (behind.hasChanged()) {
+      <p class="changed" role="status">This page has changed in the meantime.</p>
+    }
+    <app-journal-audience-choice [options]="options()" [players]="index().players" [ticked]="ticked()" [wanted]="wanted()" [waits]="waits()" [hasToRead]="behind.hasToRead"
       (chosen)="choose($event)" (toggled)="toggle($event)" />
     @if (hasNotes()) {
       <div class="notes" role="region" aria-label="Notes" tabindex="0">
@@ -31,6 +35,7 @@ import { audienceOf, readersOf, staysWith, textsOn, warningsAbout } from '../des
     <app-journal-sharing-message isInFront [sharing]="sharing()" />
   `,
   styles: `
+    .changed { margin-bottom: 8px; color: var(--color-parchment-a85); }
     /* As high from the start as it will be: on a phone the window hangs at the bottom, and more text would push up the rows. */
     .notes {
       height: 6.4rem;
@@ -55,6 +60,7 @@ export class AudienceWindow implements OnInit {
   readonly id = input.required<string>();
   readonly closed = output<void>();
 
+  protected readonly behind = changedBehind(() => this.id());
   private readonly isPage = computed(() => this.id() === this.page().id);
   private readonly pin = computed(() => this.page().pins.find(({ id }) => id === this.id()));
   private readonly isLine = computed(() => this.page().lines.some(({ id }) => id === this.id()));

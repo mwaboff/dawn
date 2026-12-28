@@ -1,5 +1,5 @@
 import { Signal, computed, effect, inject, linkedSignal, signal, untracked } from '@angular/core';
-import { defer } from 'rxjs';
+import { defer, tap } from 'rxjs';
 
 import { GmJournalPage, GmJournalPin, JournalPoint } from '../../../models/journal-api.model';
 import { JournalService } from '../../../services/journal.service';
@@ -67,6 +67,7 @@ export class PinMoves {
     private readonly place: JournalPlace,
     private readonly sharing: JournalSharing,
   ) {
+    sharing.unsavedPins = () => this.moves().keys();
     effect(() => {
       // Each answer is a new object: the server can be reached again.
       if (this.live.status()) untracked(() => this.moves()).forEach(move => move.problem === 'noAnswer' && this.send(move));
@@ -120,8 +121,10 @@ export class PinMoves {
     this.setMove(pin.id, sent);
     const isLast = () => this.moves().get(pin.id) === sent;
     const request$ = defer(() => {
-      const { label, sign, link } = this.stored(pin.id) ?? pin;
-      return this.journal.updatePin(this.campaignId(), pin.id, { ...to, label, sign, linkPageId: link?.id, readers });
+      const before = this.stored(pin.id) ?? pin;
+      const { label, sign, link } = before;
+      return this.journal.updatePin(this.campaignId(), pin.id, { ...to, label, sign, linkPageId: link?.id, readers })
+        .pipe(tap(saved => this.sharing.onPinMoved(before, saved)));
     });
     this.sharing.saves.addLatest(`pin ${pin.id}`, request$).subscribe({
       next: saved => {

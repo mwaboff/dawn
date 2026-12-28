@@ -6,7 +6,7 @@ import { GmJournalLine, GmJournalPage, GmJournalPin, JournalAudienceChange } fro
 import { JournalService } from '../../services/journal.service';
 import { isGone } from '../../utils/http-error.utils';
 import { ANSWER_TIMEOUT_MS } from '../../utils/save-queue';
-import { audienceIn, withChange } from './audience/describe-sharing';
+import { audienceIn, withChange, wordsOn } from './audience/describe-sharing';
 import { AnyJournalIndex, AnyJournalPage, AnyJournalSearchHit, findPage, isGmIndex, isGmPage, newsOf } from './journal-contents';
 import { JournalLive } from './journal-live.service';
 
@@ -37,6 +37,7 @@ export class JournalStore {
   private readonly missingPage = signal<MissingPage | null>(null);
   private readonly failedLoad = signal<'journal' | 'page' | null>(null);
   private readonly closed = signal(false);
+  private readonly changes = signal<ReadonlyMap<string, number>>(new Map());
 
   readonly index = this.lists.asReadonly();
   /** Null while it loads. */
@@ -50,6 +51,8 @@ export class JournalStore {
   readonly failed = this.failedLoad.asReadonly();
   /** This user has no Journal here, or none any more. */
   readonly isClosed = this.closed.asReadonly();
+  /** By the IDs of pages and the things on them: how often a load has brought other words than the screen showed. What is changed here is shown before that. */
+  readonly changedElsewhere = this.changes.asReadonly();
 
   private campaignId = 0;
   private source: JournalSource = { role: 'player' };
@@ -115,6 +118,12 @@ export class JournalStore {
       this.openPage.set(page);
     }
     this.reload();
+  }
+
+  /** The page as it is after a change without a good answer. */
+  showLoaded(page: GmJournalPage): void {
+    this.countChanges(page);
+    this.showSaved(page, false);
   }
 
   /** The session with this page was ended. Shown at once, and then all is loaded again. */
@@ -201,6 +210,7 @@ export class JournalStore {
     this.isPageOld = false;
     this.loadingPage?.unsubscribe();
     this.loadingPage = this.load(this.getPage(id), page => {
+      this.countChanges(page);
       this.openPage.set(page);
       this.clearFailed('page');
       this.markSeen(id);
@@ -213,6 +223,15 @@ export class JournalStore {
       this.lose({ wasThere: this.openPage() !== null || (index !== null && findPage(index, id) !== undefined) });
       this.loadLists();
     });
+  }
+
+  /** Before a loaded page takes the place of the one on screen. */
+  private countChanges(now: AnyJournalPage): void {
+    const before = this.gmPage();
+    if (!isGmPage(now) || before?.id !== now.id) return;
+    const words = wordsOn(before);
+    const changed = [...wordsOn(now)].filter(([id, said]) => said !== words.get(id));
+    if (changed.length > 0) this.changes.update(all => new Map([...all, ...changed.map(([id]) => [id, (all.get(id) ?? 0) + 1] as const)]));
   }
 
   private lose(page: MissingPage): void {

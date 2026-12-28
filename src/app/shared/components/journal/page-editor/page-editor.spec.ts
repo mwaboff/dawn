@@ -2,7 +2,7 @@ import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
-import { EMPTY, firstValueFrom } from 'rxjs';
+import { EMPTY, firstValueFrom, switchMap } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AuthService } from '../../../../core/services/auth.service';
@@ -13,6 +13,7 @@ import { FakeJournalServer } from '../../../testing/fake-journal-server';
 import { gmJournalPage } from '../../../testing/journal-samples';
 import { button, hasButton } from '../../../testing/journal-screen';
 import { SaveQueue } from '../../../utils/save-queue';
+import { seenOn } from '../audience/describe-sharing';
 import { JournalDrafts } from '../journal-drafts.service';
 import { PageEditor } from './page-editor';
 import { newForm } from './page-form';
@@ -187,7 +188,7 @@ describe('PageEditor', () => {
 
     await press('Load the other version');
     await press('Discard');
-    expect(tools.onOther).toHaveBeenCalledWith(fixture.componentInstance.written(), server.pages.get('silas'));
+    expect(tools.onOther).toHaveBeenCalledWith(fixture.componentInstance.written(), server.pageAsSent('silas'));
     expect(fixture.componentInstance.closed).not.toHaveBeenCalled();
   });
 
@@ -291,7 +292,9 @@ describe('PageEditor', () => {
     await press('Save');
 
     const stored = () => server.pages.get('silas')!;
-    const share = (type: 'PAGE' | 'PART', id: string) => server.setAudience(7, { type, id, audience: { kind: 'ALL' } }).subscribe();
+    const share = (type: 'PAGE' | 'PART', id: string) => server.getGmPage(7, 'silas').pipe(
+      switchMap(now => server.setAudience(7, { type, id, audience: { kind: 'ALL' }, seen: seenOn(now) })),
+    ).subscribe();
     if (page.kind === 'GM') share('PAGE', 'silas');
     else [0, 2].forEach(at => share('PART', stored().parts[at].id));
     expect(stored().audience.kind).toBe('ALL');
