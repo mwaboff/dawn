@@ -57,11 +57,14 @@ export class LineBox {
   private readonly area = viewChild.required<ElementRef<HTMLTextAreaElement>>('area');
 
   constructor() {
-    effect(() => {
-      const area = this.area().nativeElement;
-      // Writing the value that is there already would cost the caret and Ctrl+Z.
-      if (area.value !== this.value()) area.value = this.value();
-    });
+    effect(() => this.show(this.value()));
+  }
+
+  /** At once. A new `value` arrives here only in the next round, and not at all if it is the one of the last round. */
+  show(text: string): void {
+    const area = this.area().nativeElement;
+    // Writing what is there already would cost the caret and Ctrl+Z.
+    if (area.value !== text) area.value = text;
   }
 
   /** With the caret at the end. */

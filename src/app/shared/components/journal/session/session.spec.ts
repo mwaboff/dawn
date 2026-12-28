@@ -65,6 +65,12 @@ describe('A session in the Journal of a GM', () => {
     await settle();
   }
 
+  /** Before the screen is drawn again. */
+  function typeAtOnce(letters: string): void {
+    field().value += letters;
+    field().dispatchEvent(new Event('input', { bubbles: true }));
+  }
+
   async function key(name: string, init: KeyboardEventInit = {}): Promise<void> {
     pressKey(field(), { key: name, ...init });
     await settle();
@@ -263,6 +269,22 @@ describe('A session in the Journal of a GM', () => {
       await type('Three');
       await key('Enter');
       expect(server.lines()).toHaveLength(2);
+    });
+
+    it('leaves an empty box for the very next key, after Enter and after a tap', async () => {
+      await render(LAPTOP);
+      await type('Four notes');
+      pressKey(field(), {});
+      typeAtOnce('Rain');
+      await settle();
+      clickOnce(button('GM only'));
+      typeAtOnce('The bell rang');
+      pressKey(field(), { ctrlKey: true });
+      typeAtOnce('T');
+      await settle();
+      expect(texts()).toEqual(['Four notes', 'Rain', 'The bell rang']);
+      expect(audiences()).toEqual(['GM', 'GM', 'ALL']);
+      expect(field().value).toBe('T');
     });
 
     it('does not go to everyone with a tap that was meant for something else', async () => {
@@ -838,6 +860,16 @@ describe('A session in the Journal of a GM', () => {
       await type(text);
     }
 
+    it('leaves an empty box for the very next key after "Done"', async () => {
+      await render(LAPTOP);
+      await goLive('Something climbs');
+      clickOnce(button('Done'));
+      typeAtOnce('Silas');
+      await key('Enter');
+      expect(texts()).toEqual(['Something climbs', 'Silas']);
+      expect(audiences()).toEqual(['ALL', 'GM']);
+    });
+
     it('leaves no line behind without a text', async () => {
       await render(PHONE);
       await goLive('S');
@@ -1028,6 +1060,152 @@ describe('A session in the Journal of a GM', () => {
       expect(says('Players no longer see you type, and this line was deleted.')).toBe(true);
       expect(field().value).toBe('Silas');
       expect(server.lines()).toEqual([]);
+    });
+
+    describe('that another device has finished', () => {
+      const CHANGED = 'Players no longer see you type, and this line was changed on another device. Your text is still here.';
+      /** As a correction does it there: with the next number, and not live any more. */
+      const finishElsewhere = (text: string) => {
+        const { id, step } = server.lines()[0];
+        server.setLine(id, { text, step: step + 1, live: false });
+      };
+
+      it('leaves the line as it is there, and keeps what differs as a text that is not sent', async () => {
+        await render(PHONE);
+        await goLive('She falls asleep');
+        await hear(() => finishElsewhere('She falls asleep and wakes'));
+        expect(says(CHANGED)).toBe(true);
+        expect(says('Live: everyone sees what you type')).toBe(false);
+        expect(rows()).toEqual(['She falls asleep and wakes']);
+        expect(field().value).toBe('She falls asleep');
+
+        await settle(20_000);
+        expect(texts()).toEqual(['She falls asleep and wakes']);
+        await press('GM only');
+        expect(texts()).toEqual(['She falls asleep and wakes', 'She falls asleep']);
+        expect(audiences()).toEqual(['ALL', 'GM']);
+        expect(says(CHANGED)).toBe(false);
+      });
+
+      it('leaves an empty field if nothing differs', async () => {
+        await render(PHONE);
+        await goLive('She falls asleep');
+        await type('She falls asleep and wakes');
+        await hear(() => finishElsewhere('She falls asleep and wakes'));
+        expect(field().value).toBe('');
+        expect(host.querySelector('app-journal-line-field .state')).toBeNull();
+        expect(rows()).toEqual(['She falls asleep and wakes']);
+        await settle(20_000);
+        expect(server.lines()[0].step).toBe(1);
+      });
+
+      it('leaves it too if the GM types on before that is heard', async () => {
+        await render(PHONE);
+        await goLive('She falls asleep');
+        finishElsewhere('She falls asleep and wakes');
+        await type('She falls asleep and snores');
+        await settle(400);
+        expect(says(CHANGED)).toBe(true);
+        expect(field().value).toBe('She falls asleep and snores');
+        expect(texts()).toEqual(['She falls asleep and wakes']);
+        expect(rows()).toEqual(['She falls asleep and wakes']);
+      });
+
+      it('leaves it too after many tries without an answer', async () => {
+        await render(PHONE);
+        await goLive('She falls asleep');
+        server.next.push(0, 0, 0, 0);
+        await type('She falls asleep and snores');
+        await settle(7000);
+        expect(says('Not sent.')).toBe(true);
+        finishElsewhere('She falls asleep and wakes');
+        await settle(4000);
+        expect(says(CHANGED)).toBe(true);
+        expect(texts()).toEqual(['She falls asleep and wakes']);
+      });
+
+      it('leaves it too if "Done" comes before that is heard, and says why the text is not saved', async () => {
+        await render(PHONE);
+        await goLive('She falls asleep');
+        finishElsewhere('She falls asleep and wakes');
+        await press('Done');
+        expect(texts()).toEqual(['She falls asleep and wakes']);
+        expect(says('Couldn’t save a line: it was changed on another device. It is kept on this device.')).toBe(true);
+        await hear();
+        expect(rows()).toEqual(['She falls asleep and wakes', 'She falls asleep']);
+
+        await press('Look at it');
+        await press('GM only', host.querySelector('app-journal-line-editor')!);
+        expect(texts()).toEqual(['She falls asleep and wakes', 'She falls asleep']);
+        expect(audiences()).toEqual(['ALL', 'GM']);
+      });
+
+      it('leaves it too if the GM saves only later what was left of it here', async () => {
+        await render(PHONE);
+        await goLive('She falls asleep');
+        server.setLine(server.lines()[0].id, { live: false });
+        await type('She falls asleep and');
+        await settle(400);
+        await type('She falls asleep and snores');
+        leavePage('pagehide');
+        finishElsewhere('She falls asleep and wakes');
+        await comeBack();
+        await press('Look at it');
+        await press('Save');
+        expect(texts()).toEqual(['She falls asleep and wakes']);
+        expect(says('Couldn’t save a line: it was changed on another device.')).toBe(true);
+      });
+
+      it('says who sees the line if it was hidden there, before anything more is typed', async () => {
+        await render(PHONE);
+        await goLive('The duke');
+        server.next.push(0);
+        await type('The duke did it');
+        await settle(400);
+        await hear(() => server.setLine(server.lines()[0].id, { audience: { kind: 'GM' }, live: false }));
+        expect(says('Players no longer see you type, and this line is hidden. Your text is still here.')).toBe(true);
+        await settle(20_000);
+        expect(texts()).toEqual(['The duke']);
+        await press('Done');
+        expect(server.lines()[0]).toMatchObject({ text: 'The duke did it', audience: { kind: 'GM' } });
+      });
+
+      it('leaves an empty field as well when another line is live there now', async () => {
+        await render(PHONE);
+        await goLive('The duke');
+        await hear(() => server.addLine(7, { text: 'A bell', audience: { kind: 'ALL' }, live: true, key: 'there' }).subscribe());
+        expect(field().value).toBe('');
+        expect(says('Live: everyone sees what you type')).toBe(false);
+        expect(rows()).toEqual(['The duke', 'LiveA bell']);
+      });
+    });
+
+    it('goes on after a pause, for which the page has the line as not live', async () => {
+      await render(PHONE);
+      await goLive('Something');
+      const { id } = server.lines()[0];
+      await hear(() => server.setLine(id, { live: false }));
+      expect(says('Live: everyone sees what you type')).toBe(true);
+      server.setLine(id, { live: true });
+      await type('Something climbs');
+      await settle(400);
+      expect(server.lines()[0]).toMatchObject({ text: 'Something climbs', live: true });
+    });
+
+    it('goes on after a short loss of the connection', async () => {
+      await render(PHONE);
+      await goLive('S');
+      server.next.push('lost', 0);
+      await type('Something');
+      await settle(400);
+      await type('Something climbs');
+      expect(says('Not sent.')).toBe(true);
+      await settle(5000);
+      await hear();
+      expect(says('Live: everyone sees what you type')).toBe(true);
+      expect(server.lines()).toMatchObject([{ text: 'Something climbs', live: true }]);
+      await press('Done');
+      expect(server.lines()).toMatchObject([{ text: 'Something climbs', live: false }]);
     });
 
     it('says what did not reach the players, and saves it after a reload', async () => {

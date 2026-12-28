@@ -12,8 +12,8 @@ import { runningSession } from '../journal-contents';
 import { JournalSharing } from '../journal-sharing';
 import { JournalStore } from '../journal-store.service';
 import { LineDrafts, WaitingLine } from './line-drafts.service';
-import { READERS_CHANGED } from './line-errors';
-import { LiveLine, isSameText } from './live-line';
+import { DELETED, NO_LONGER_LIVE, READERS_CHANGED } from './line-errors';
+import { LiveLine, TakenAway, isSameText } from './live-line';
 import { SettledLine, WaitingLines, asNew } from './waiting-lines';
 
 /**
@@ -75,8 +75,8 @@ export class SessionWriting implements ChangeKeeper {
   readonly liveProblem = computed(() => this.liveLine()?.problem() ?? '');
   /** What stands in the field. */
   readonly text = computed(() => this.liveLine()?.text() ?? this.drafts.field(this.campaignId()));
-  /** The line that was live was deleted somewhere else, and its text is in the field. */
-  readonly wasDeleted = signal(false);
+  /** What happened somewhere else to the line that was live, while its text is in the field for that reason. */
+  readonly takenAway = signal<Exclude<TakenAway, 'ended'> | null>(null);
   readonly edited = computed(() => this.drafts.edited(this.campaignId()));
   /** How many lines were written here since the view was opened. */
   readonly written = signal(0);
@@ -105,6 +105,11 @@ export class SessionWriting implements ChangeKeeper {
       if (line && line.pageId !== id) untracked(() => this.endLive());
     });
     effect(() => {
+      const [line, session] = [this.liveLine(), this.session()];
+      const shown = this.shownLine(line?.id());
+      if (line && session && shown) untracked(() => line.hear(shown, whyEnded(session, shown)));
+    });
+    effect(() => {
       const [page, edited] = [this.page(), this.edited()];
       if (page && edited?.pageId === page.id && mayWrite()) untracked(() => this.keepEdited(page));
     });
@@ -112,7 +117,7 @@ export class SessionWriting implements ChangeKeeper {
   }
 
   type(text: string): void {
-    this.wasDeleted.set(false);
+    this.takenAway.set(null);
     const line = this.liveLine();
     if (line) line.type(text);
     else this.drafts.setField(this.campaignId(), text);
@@ -142,7 +147,7 @@ export class SessionWriting implements ChangeKeeper {
       keep: line => (line ? this.drafts.put(campaignId, line) : this.drafts.remove(campaignId, key)),
       onEnded: line => this.onLiveEnded(line),
       onStarted: line => this.onLiveStarted(line),
-      onGone: line => this.onLiveGone(line),
+      onTaken: (line, why, now) => this.onLiveTaken(line, why, now),
     }));
   }
 
@@ -227,7 +232,9 @@ export class SessionWriting implements ChangeKeeper {
     const isSame = edited.text === edited.before && !to && !waiting;
     const line = waiting ? this.withReaders(waiting) : toWaiting(stored!, edited.pageId);
     const audience: JournalAudience = to ? { kind: to } : edited.audience;
-    if (!isSame) this.lines.add({ ...line, at: Date.now(), text: edited.text, audience, readers: edited.readers, step: line.step + 1, problem: undefined, isDeleted: undefined });
+    // The text before may have arrived without an answer.
+    const next = line.ownTexts ? { step: line.step, ownTexts: [...line.ownTexts, line.text] } : { step: line.step + 1 };
+    if (!isSame) this.lines.add({ ...line, ...next, at: Date.now(), text: edited.text, audience, readers: edited.readers, problem: undefined, isDeleted: undefined });
     this.stopEditing();
   }
 
@@ -272,7 +279,7 @@ export class SessionWriting implements ChangeKeeper {
 
   /** What was said about the line before could be taken for this one. */
   private beginLine(): void {
-    this.wasDeleted.set(false);
+    this.takenAway.set(null);
     if (!this.sharing.message()?.stays) this.sharing.message.set(null);
   }
 
@@ -293,13 +300,16 @@ export class SessionWriting implements ChangeKeeper {
     else this.store.showLine(line.pageId, line.id()!, line.answer());
   }
 
-  /** Whoever deleted it doesn't want everyone to have it. So it is ordinary text again. */
-  private onLiveGone(line: LiveLine): void {
+  /** What was done somewhere else is what the GM wants for the line. So what only this device has is ordinary text again. */
+  private onLiveTaken(line: LiveLine, why: TakenAway, now?: GmJournalLine): void {
     if (this.liveLine() !== line) return;
-    this.drafts.setField(this.campaignId(), [this.drafts.field(this.campaignId()), line.text()].filter(Boolean).join('\n'));
+    if (why !== 'ended') {
+      this.drafts.setField(this.campaignId(), [this.drafts.field(this.campaignId()), line.text()].filter(Boolean).join('\n'));
+      this.takenAway.set(why);
+    }
     this.drafts.remove(this.campaignId(), line.key);
     this.liveLine.set(null);
-    this.wasDeleted.set(true);
+    if (now) this.store.showLine(line.pageId, now.id, now);
   }
 
   private onSettled({ key, pageId, lineId }: WaitingLine, { line, changes }: SettledLine): void {
@@ -324,7 +334,8 @@ export class SessionWriting implements ChangeKeeper {
   /** For whom the screen shows the line now. One that isn't loaded stays as it was. */
   private asShown(line: WaitingLine): WaitingLine {
     const shown = this.shownLine(line.lineId);
-    return shown ? { ...line, audience: shown.audience, readers: shown.readers, sentTo: undefined, step: Math.max(line.step, shown.step + 1) } : line;
+    if (!shown) return line;
+    return { ...line, audience: shown.audience, readers: shown.readers, sentTo: undefined, step: line.ownTexts ? line.step : Math.max(line.step, shown.step + 1) };
   }
 
   private shownLine(id: string | undefined): GmJournalLine | undefined {
@@ -336,7 +347,7 @@ export class SessionWriting implements ChangeKeeper {
     const edited = this.edited()!;
     if (page.lines.some(({ id }) => id === edited.key) || this.lines.all().some(({ key, lineId }) => key === edited.key || lineId === edited.key)) return;
     this.drafts.setEdited(this.campaignId(), null);
-    if (edited.text !== edited.before && edited.text.trim()) this.lines.add(asNew(edited, this.drafts.newKey()));
+    if (edited.text !== edited.before && edited.text.trim()) this.lines.add(asNew(edited, this.drafts.newKey(), DELETED));
   }
 
   /**
@@ -355,6 +366,12 @@ export class SessionWriting implements ChangeKeeper {
     on(document.defaultView!, 'pagehide', () => leave(undefined));
     on(document.defaultView!, 'pageshow', () => leave(true));
   }
+}
+
+/** What on its page says that a line isn't live any more: it is not for everyone, or another one is live now. */
+function whyEnded(page: GmJournalPage, line: GmJournalLine): string | null {
+  if (partReaders(page.audience, line.audience).kind !== 'ALL') return READERS_CHANGED;
+  return page.lines.some(({ id, live }) => live && id !== line.id) ? NO_LONGER_LIVE : null;
 }
 
 function toWaiting({ id, text, audience, readers, step }: GmJournalLine, pageId: string): WaitingLine {

@@ -14,6 +14,7 @@ import { JournalSession } from '../journal-session';
 import { LineBox } from '../line-box/line-box';
 import { isPerhapsShared } from '../line-drafts.service';
 import { READERS_CHANGED } from '../line-errors';
+import { SessionWriting } from '../session-writing';
 
 /**
  * Where the GM writes the next line of the running session. "Write live for everyone" is there only while the field is
@@ -99,16 +100,16 @@ export class LineField {
   }
 
   protected startLive(event: MouseEvent): void {
-    if (this.isMeant(event)) this.writing().startLive();
+    if (this.isMeant(event)) this.write(writing => writing.startLive());
     this.box().focus();
   }
 
   protected add(to: 'GM' | 'ALL', event: MouseEvent): void {
-    if (to === 'GM' ? !isSecondClick(event) : this.isMeant(event)) this.writing().add(to);
+    if (to === 'GM' ? !isSecondClick(event) : this.isMeant(event)) this.write(writing => writing.add(to));
   }
 
   protected endLive(event: Event): void {
-    if (!this.hasToRead(event)) this.writing().endLive(true);
+    if (!this.hasToRead(event)) this.write(writing => writing.endLive(true));
   }
 
   /** With a keyboard, Enter sends. On a phone it is a new line. */
@@ -117,7 +118,14 @@ export class LineField {
     event.preventDefault();
     if (event.repeat) return;
     if (this.writing().isLive()) this.endLive(event);
-    else this.writing().add(event.ctrlKey || event.metaKey ? 'ALL' : 'GM');
+    else this.write(writing => writing.add(event.ctrlKey || event.metaKey ? 'ALL' : 'GM'));
+  }
+
+  /** The box changes with it, not in the next round: on a busy page the next key can be faster, and it belongs to the next line. */
+  private write(act: (writing: SessionWriting) => void): void {
+    const writing = this.writing();
+    act(writing);
+    this.box().show(writing.text());
   }
 
   /** The tap must not take the cursor, and with it a phone's keyboard, from the field. */

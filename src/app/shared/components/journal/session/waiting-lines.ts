@@ -9,8 +9,8 @@ import { GM_ONLY, isSameAudience } from '../audience/audience-changes';
 import { JournalLive } from '../journal-live.service';
 import { READERS_OF_HIDDEN_PAGE, isReadersChanged } from '../readers-changed';
 import { LineDrafts, WaitingLine } from './line-drafts.service';
-import { refusalOf } from './line-errors';
-import { isSameText, writeLine } from './live-line';
+import { CHANGED, ChangedElsewhere, DELETED, refusalOf } from './line-errors';
+import { isOneOf, isSameText, writeLine } from './live-line';
 
 /** After this long, only the GM says whether everyone still gets a line. */
 const SHARED_BY_ITSELF_MS = 60_000;
@@ -112,7 +112,7 @@ export class WaitingLines {
         this.onSettled(line, settled);
       }),
       catchError((error: unknown) => {
-        if (!isRefusedForGood(error)) return throwError(() => error);
+        if (!isRefusedForGood(error) && !(error instanceof ChangedElsewhere)) return throwError(() => error);
         this.unmark(line.key);
         this.onRefused(line, error);
         return of(null);
@@ -129,6 +129,7 @@ export class WaitingLines {
     this.drafts.learn(this.campaignId(), line.key, { step: line.step, sentTo });
     return this.journal.addLine(this.campaignId(), { text: line.text, audience: { kind: to }, live: false, key: line.key }).pipe(
       switchMap(({ line: stored, change }) => {
+        if (line.ownTexts && !isOneOf([...line.ownTexts, line.text], stored.text)) throw new ChangedElsewhere(stored);
         this.learn({ ...line, sentTo }, stored);
         return this.change({ ...line, sentTo, lineId: stored.id, step: Math.max(line.step, stored.step + 1) }, stored.id, stored).pipe(map(settled => ({ ...settled, changes: [change, ...settled.changes] })));
       }),
@@ -153,7 +154,7 @@ export class WaitingLines {
     const give = (openPage: boolean) => this.journal.setAudience(campaignId, { type: 'PART', id, audience, openPage });
     const hidden$: Observable<JournalAudienceChange[]> = isToHide ? give(false).pipe(map(change => [change])) : of([]);
     const written$ = isWritten ? of(stored) : this.readersOf(line, stored).pipe(
-      switchMap(readers => writeLine(this.journal, campaignId, id, { text, live: false, step, readers })),
+      switchMap(readers => writeLine(this.journal, campaignId, id, { text, live: false, step, readers }, line.ownTexts)),
     );
     const shared$: Observable<JournalAudienceChange[]> = isToShare ? give(true).pipe(map(change => [change])) : of([]);
     return hidden$.pipe(
@@ -188,14 +189,16 @@ export class WaitingLines {
     const line = this.drafts.find(this.campaignId(), key);
     // Changed again meanwhile, so the GM hasn't heard of this yet. They have to, before that is sent.
     if (!line || (line.at !== at && !isReadersChanged(error))) return;
-    if (!line.lineId || !isGone(error)) {
+    const isChanged = error instanceof ChangedElsewhere;
+    if (!isChanged && (!line.lineId || !isGone(error))) {
       this.drafts.put(this.campaignId(), { ...line, problem: refusalOf(error) });
       this.live.checkSoon();
       return;
     }
-    // It can only be written anew, and what was deleted doesn't go to everyone again.
+    // It can only be written anew, and what was deleted or replaced doesn't go to everyone again.
     this.drafts.remove(this.campaignId(), key);
-    this.drafts.put(this.campaignId(), asNew(line, this.drafts.newKey()));
+    this.drafts.put(this.campaignId(), asNew(line, this.drafts.newKey(), isChanged ? CHANGED : DELETED));
+    if (isChanged) this.live.checkSoon();
   }
 
   private onFailed(): void {
@@ -208,7 +211,7 @@ export class WaitingLines {
   }
 }
 
-/** For the text of a line that was deleted somewhere else. */
-export function asNew({ pageId, text }: Pick<WaitingLine, 'pageId' | 'text'>, key: string): WaitingLine {
-  return { key, pageId, at: Date.now(), text, audience: GM_ONLY, step: 1, problem: 'it was deleted on another device' };
+/** For the text of a line that was deleted or changed somewhere else. */
+export function asNew({ pageId, text }: Pick<WaitingLine, 'pageId' | 'text'>, key: string, problem: string): WaitingLine {
+  return { key, pageId, at: Date.now(), text, audience: GM_ONLY, step: 1, problem };
 }

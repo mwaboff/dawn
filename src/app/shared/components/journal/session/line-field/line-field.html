@@ -10,8 +10,8 @@
 
 @if (writing().isLive()) {
   <p class="state" [class.is-trouble]="writing().liveState() === 'notSent'" aria-hidden="true">{{ liveText() }}</p>
-} @else if (writing().wasDeleted()) {
-  <p class="state" role="status">Players no longer see you type, and this line was deleted. Your text is still here.</p>
+} @else if (writing().takenAway(); as what) {
+  <p class="state" role="status">Players no longer see you type, and this line was {{ what === 'deleted' ? 'deleted' : 'changed on another device' }}. Your text is still here.</p>
 } @else if (isEmpty() && isInUse()) {
   <button type="button" class="journal-link start" (mousedown)="keepFocus($event)" (click)="startLive($event)" (keydown)="ignoreHeldEnter($event)">
     <app-journal-audience-mark aria-hidden="true" [audience]="everyone" />Write live for everyone
