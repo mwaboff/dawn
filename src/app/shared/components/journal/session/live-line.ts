@@ -254,7 +254,7 @@ export class LiveLine {
 /**
  * Every new text of a line goes through here. If its number was used already, the text goes out again with the next one.
  *
- * @param ownTexts of a line that is or was live, see `WaitingLine`. If the server has another text, this fails with
+ * @param ownTexts of a line that is new, or is or was live, see `WaitingLine`. If the server has another text, this fails with
  *   `ChangedElsewhere`. Without them the new text replaces whatever is there
  */
 export function writeLine(

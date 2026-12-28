@@ -130,7 +130,7 @@ export class SessionWriting implements ChangeKeeper {
     this.beginLine();
     const audience = to === 'ALL' ? EVERYONE : GM_ONLY;
     // The field last: between the two the text stands twice on the device rather than nowhere.
-    this.lines.add({ key: this.drafts.newKey(), pageId: session.id, at: Date.now(), text, audience, step: 1 });
+    this.lines.add({ key: this.drafts.newKey(), pageId: session.id, at: Date.now(), text, audience, step: 1, ownTexts: [] });
     this.drafts.setField(this.campaignId(), '');
     this.written.update(count => count + 1);
   }

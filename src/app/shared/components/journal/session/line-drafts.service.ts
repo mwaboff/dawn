@@ -24,8 +24,8 @@ export interface WaitingLine {
   readonly sentTo?: 'GM' | 'ALL';
   readonly isDeleted?: boolean;
   /**
-   * Of one that was live: the texts that the server can have of it from here. With any other it was changed on another
-   * device. For that to be noticed, `step` stays the one after the last that was answered.
+   * Of a new one, or one that was live: the texts besides `text` that the server can have of it from here. With any
+   * other it was changed on another device. For that to be noticed, `step` stays the one after the last that was answered.
    */
   readonly ownTexts?: readonly string[];
   /** Everyone still reads along. It is here only while the server doesn't have the last of it. */

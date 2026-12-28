@@ -330,6 +330,31 @@ describe('A session in the Journal of a GM', () => {
       expect(says('may not have arrived')).toBe(false);
     });
 
+    describe('that had no answer, and was corrected on another device,', () => {
+      async function writeAndCorrect(): Promise<void> {
+        await render(PHONE);
+        server.next.push('lost');
+        await type('Rain');
+        await press('Everyone');
+        server.setLine(server.lines()[0].id, { text: 'Rain and thunder', step: 1 });
+      }
+
+      it('stays as it is there, and what was written here is not saved', async () => {
+        await writeAndCorrect();
+        await hear();
+        expect(server.lines()).toMatchObject([{ text: 'Rain and thunder', audience: { kind: 'ALL' } }]);
+        expect(rows()).toEqual(['Rain and thunder', 'Rain']);
+        expect(says('Couldn’t save a line: it was changed on another device. It is kept on this device.')).toBe(true);
+      });
+
+      it('is hidden if the GM says so here', async () => {
+        await writeAndCorrect();
+        await press('Not sure it arrived');
+        await press('GM only', all('app-journal-line-editor')[0]);
+        expect(server.lines()).toMatchObject([{ text: 'Rain and thunder', audience: { kind: 'GM' } }]);
+      });
+    });
+
     it('stands there once, and says who it is for, while it is not known whether it arrived', async () => {
       await render(PHONE);
       server.next.push('lost');
