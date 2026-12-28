@@ -1,6 +1,7 @@
-import { ChangeDetectionStrategy, Component, OnInit, computed, input, linkedSignal, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, computed, inject, input, linkedSignal, output } from '@angular/core';
 
 import { GmJournalIndex, GmJournalPage } from '../../../../models/journal-api.model';
+import { DeliberateTaps } from '../../../../services/deliberate-taps.service';
 import { JournalSharing } from '../../journal-sharing';
 import { SharingMessageLine } from '../../sharing-message/sharing-message';
 import { AudienceChoice, AudienceOption, AudienceOptionId } from '../audience-choice/audience-choice';
@@ -31,7 +32,7 @@ import { audienceOf, goesWith, readersOf, staysWith, textsOn, warningsAbout } fr
         }
       </div>
     }
-    <app-journal-audience-choice [options]="options()" [players]="index().players" [ticked]="ticked()" [wanted]="wanted()" [waits]="waits()" [hasToRead]="behind.hasToRead"
+    <app-journal-audience-choice [options]="options()" [players]="index().players" [ticked]="ticked()" [wanted]="wanted()" [waits]="waits()" [hasToRead]="hasToRead"
       (chosen)="choose($event)" (toggled)="toggle($event)" />
     @if (hasNotes()) {
       <div class="notes" role="region" aria-label="Notes" tabindex="0">
@@ -97,11 +98,13 @@ export class AudienceWindow implements OnInit {
   });
   private readonly hasSamePage = samePageWhenOpened(() => this.page().audience);
 
-  /** What everyone gets who gets the page, and what not. The same for as long as the window is open. */
+  /** What everyone gets who gets the page, and what not. What the GM chooses here doesn't change it. */
   readonly onPage = computed(() => {
     const page = this.page();
     return this.isPage() ? [...(this.hasSamePage() ? goesWith(page) : []), ...staysWith(page, this.index().players)] : [];
   });
+  private readonly isJustReplaced = inject(DeliberateTaps).watch(() => this.onPage().join());
+  protected readonly hasToRead = (event: MouseEvent) => this.behind.hasToRead(event) || this.isJustReplaced(event);
 
   /** Whom the part waits for, and what its links give away. */
   readonly notes = computed(() => {

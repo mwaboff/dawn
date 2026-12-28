@@ -1230,6 +1230,28 @@ describe('Who sees what in the Journal', () => {
         expect(stored().audience).not.toEqual(GM);
       });
 
+      it('names what goes with the page as it is now', async () => {
+        await render({ parts: [{ id: 'cellar', text: 'Barrels', audience: ALL }] });
+        await ask('“The inn”');
+        expect(inPopover()!.textContent).toContain('Goes with the page: “Barrels”.');
+        await change('It was the duke.');
+
+        expect(says()).toBe(true);
+        expect(inPopover()!.textContent).toContain('Goes with the page: “It was the duke”.');
+      });
+
+      it('counts no tap right after something else goes with the page', async () => {
+        await render({ parts: [{ id: 'cellar', heading: 'In the cellar', text: '', audience: ALL }, { id: 'roof', heading: 'On the roof', text: '', audience: GM }] });
+        await ask('“The inn”');
+        now = at + 1000;
+        await changeElsewhere(() => server.pages.set('inn', { ...stored(), parts: stored().parts.map(part => ({ ...part, audience: ALL })) }));
+        expect(inPopover()!.textContent).toContain('Goes with the page: “In the cellar”, “On the roof”.');
+        await tapSoon(button('Everyone', inPopover()!), 1200);
+        expect(stored().audience).toEqual(GM);
+        await tapSoon(button('Everyone', inPopover()!), 1000);
+        expect(stored().audience).toEqual(ALL);
+      });
+
       it('says nothing of another part, or of who sees it, or of what the GM does here', async () => {
         await render({ audience: ALL });
         await ask('“On the roof”');
