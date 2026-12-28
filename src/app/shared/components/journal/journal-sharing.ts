@@ -33,6 +33,8 @@ interface Offer {
   readonly page: GmJournalPage;
   readonly ids: readonly string[];
   readonly name: string;
+  /** What belongs to them too and was given to everyone already, by a try that failed halfway. */
+  readonly given: readonly string[];
 }
 
 /** Something that was shared or hidden: the things it was about, and all that the server changed for it. */
@@ -243,9 +245,13 @@ export class JournalSharing {
     return defer(() => {
       const change = this.begin(pageId, null);
       return save$.pipe(
-        tap({ error: (error: unknown) => {
-          if (!isRefused(error)) this.doubt({ pageId, name: 'this page', settle: () => null });
-        } }),
+        tap({
+          // Before anybody hears of it: with the answer it is known again who sees the page.
+          next: () => this.end(change),
+          error: (error: unknown) => {
+            if (!isRefused(error)) this.doubt({ pageId, name: 'this page', settle: () => null });
+          },
+        }),
         finalize(() => this.end(change)),
       );
     });
@@ -265,7 +271,7 @@ export class JournalSharing {
     const lacksPage = (userId: number) => !isFor(page.audience, userId);
     const closed = chosen.filter(({ givenTo }) => givenTo.some(lacksPage));
     if (closed.length === 0) {
-      if (ids.length > 0) this.onChanged({ page, ids, changes }, moment, { isRepeat, isSave: true });
+      if (ids.length > 0) this.onChanged({ page, ids, changes }, moment, { isRepeat, chosen });
       return;
     }
     const closedIds = closed.map(({ id }) => id);
@@ -278,7 +284,7 @@ export class JournalSharing {
       return withPage.length === named.length ? [open(audience, true)] : [open(onlyFor(withPage), true), open(audience, false)];
     });
     this.inTurn(change, opening, {
-      done: opened => this.onChanged({ page, ids, changes: [...changes, ...opened] }, moment, { isRepeat, isSave: true }),
+      done: opened => this.onChanged({ page, ids, changes: [...changes, ...opened] }, moment, { isRepeat, chosen }),
       failed: error => this.onFailed(error, {
         page, ids: closedIds,
         failedText: `The page is saved, but not who sees ${closed.length > 1 ? 'its parts' : nameOnPage(page, closedIds[0])}.`,
@@ -301,17 +307,17 @@ export class JournalSharing {
   tellOfRecap(page: GmJournalPage, ids: readonly string[]): void {
     if (!canOffer(page, ids) || this.message() || !this.isFree(page.id)) return;
     const name = nameOfRecap(page, ids);
-    this.message.set({ text: `${atStart(name)} is GM only.`, offer: { page, ids, name } });
+    this.message.set({ text: `${atStart(name)} is GM only.`, offer: { page, ids, name, given: [] } });
   }
 
   /** As "Everyone" in its window. The page is the one that the message was about, so the server refuses if others see it by now. */
   shareOffered(): void {
     const offer = this.message()?.offer;
     if (!offer || !this.isFree(offer.page.id)) return;
-    const { page, ids, name } = offer;
+    const { page, ids, name, given } = offer;
     const change = this.begin(page.id, ids);
     this.inTurn(change, ids.map(id => defer(() => this.setAudience(change, page, id, EVERYONE, true))), {
-      done: changes => this.onChanged({ page, ids, name, changes }, change.moment),
+      done: changes => this.onChanged({ page, ids: [...given, ...ids], name, changes }, change.moment, { isRepeat: given.length > 0 }),
       failed: error => this.onFailed(error, {
         page, ids, name, failedText: `Couldn’t share ${name}.`, hasArrived: now => ids.every(id => hasAll(now, id, EVERYONE)), offer,
       }),
@@ -471,7 +477,10 @@ export class JournalSharing {
     return true;
   }
 
-  private onChanged(sharing: Sharing, moment: object, { isUndo = false, isRepeat = false, isSave = false } = {}): void {
+  /** @param chosen for a save: the parts whose audience the GM chose with it */
+  private onChanged(
+    sharing: Sharing, moment: object, { isUndo = false, isRepeat = false, chosen }: { isUndo?: boolean; isRepeat?: boolean; chosen?: readonly ChosenAudience[] } = {},
+  ): void {
     const { page, ids, name, changes } = sharing;
     const known = this.latest(page);
     const now = withAudiences(known, changes.flatMap(change => change.now));
@@ -483,9 +492,22 @@ export class JournalSharing {
 
     const told = describeSharing(before, now, ids, this.context(), name);
     // A save says by itself what it hid. And "Undo" twice in a row must not give back what was just taken.
-    const isToldAnyway = isSave && !told?.isWider;
-    const canUndo = moment === this.moment() && !isRepeat && (!isUndo || told?.isWider);
-    this.message.set(told && !isToldAnyway ? { text: told.text, warnings: told.warnings, undo: canUndo ? sharing : undefined } : null);
+    const isToldAnyway = chosen && !told?.isWider;
+    const undoable = chosen ? this.withoutHidden(changes, chosen, before, now) : changes;
+    const canUndo = undoable.length > 0 && moment === this.moment() && !isRepeat && (!isUndo || told?.isWider);
+    this.message.set(told && !isToldAnyway ? { text: told.text, warnings: told.warnings, undo: canUndo ? { ...sharing, changes: undoable } : undefined } : null);
+  }
+
+  /** The changes of a save, for "Undo". Its message doesn't say what it hid, so that stays hidden, also for when the page is shared later. */
+  private withoutHidden(
+    changes: readonly JournalAudienceChange[], chosen: readonly ChosenAudience[], before: GmJournalPage, now: GmJournalPage,
+  ): JournalAudienceChange[] {
+    const { players } = this.context();
+    const isKept = ({ id }: JournalAudienceState) => !chosen.some(part => part.id === id && part.audience.kind === 'GM')
+      && compareReaders(readersOf(before, id), readersOf(now, id), players).lost.kind === 'GM';
+    return changes
+      .map(change => ({ ...change, now: change.now.filter(isKept), before: change.before.filter(isKept) }))
+      .filter(change => change.now.length > 0);
   }
 
   private onFailed(
@@ -504,11 +526,11 @@ export class JournalSharing {
       pageId: page.id,
       name: name ?? 'this page',
       settle: now => {
-        const left = offer?.ids.filter(id => canOffer(now, [id])) ?? [];
-        const again = offer && left.length > 0 ? { ...offer, page: now, ids: left } : undefined;
+        const again = offer && leftOf(offer, now);
+        const text = again?.given.length ? `Only a part of ${again.name} was shared.` : failedText;
         if (isReadersChanged(error)) {
           const why = again ? 'The page has other readers now.' : 'Who can see the page has changed in the meantime.';
-          return askAgain?.(now) ? null : { text: `${failedText} ${why}`, offer: again };
+          return askAgain?.(now) ? null : { text: `${text} ${why}`, offer: again };
         }
         if (!isRefused(error) && goOn?.(now)) return null;
         if (hasArrived(now)) {
@@ -517,7 +539,7 @@ export class JournalSharing {
         }
         const isAsBefore = ids.every(id => isSameAudience(audienceOf(now, id), audienceOf(page, id)));
         // That it is offered again says it too.
-        return { text: isRefused(error) && isAsBefore && !again ? `${failedText} Nothing has changed.` : failedText, offer: again };
+        return { text: isRefused(error) && isAsBefore && !again ? `${failedText} Nothing has changed.` : text, offer: again };
       },
     });
   }
@@ -572,6 +594,13 @@ export class JournalSharing {
     const open = this.store.gmPage();
     return open?.id === page.id ? open : page;
   }
+}
+
+/** What can still be shared of an offer after a try that failed. */
+function leftOf(offer: Offer, now: GmJournalPage): Offer | undefined {
+  const ids = offer.ids.filter(id => canOffer(now, [id]));
+  const given = [...offer.given, ...offer.ids.filter(id => !ids.includes(id))];
+  return ids.length > 0 ? { ...offer, page: now, ids, given } : undefined;
 }
 
 /** Whether a message can offer these to everyone: they are there, and only the GM sees them. */

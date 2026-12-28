@@ -6,7 +6,7 @@ import { NEVER, map, switchMap, throwError, timer } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AuthService } from '../../../core/services/auth.service';
-import { GmJournalPage, JournalIndex } from '../../models/journal-api.model';
+import { GmJournalPage, JournalAudience, JournalIndex } from '../../models/journal-api.model';
 import { JournalService } from '../../services/journal.service';
 import { FakeJournalLive, fakeJournalLive } from '../../testing/fake-journal-live';
 import { atSpecTime, clickAgain, clickOnce, clickTwice } from '../../testing/clicks';
@@ -1137,6 +1137,58 @@ describe('Who sees what in the Journal', () => {
       expect(message()).toBe('Tam Reed can see “In the cellar” now, and the name of its page.');
       await press('Undo');
       expect([stored().audience, audienceOf('cellar'), audienceOf('roof')]).toEqual([GM, ALL, ALL]);
+    });
+
+    describe('with "Undo" after a save that hid something, too', () => {
+      const cellarAndRoof = (cellar: JournalAudience, roof: JournalAudience) => (
+        { parts: [{ id: 'cellar', heading: 'In the cellar', text: 'Barrels', audience: cellar }, { id: 'roof', heading: 'On the roof', text: 'Tiles', audience: roof }] });
+
+      it.each<[string, JournalAudience, () => Promise<void>, JournalAudience]>([
+        ['from everyone', ALL, () => press('GM only', inPopover()!), GM],
+        ['from one of two', some(7, 8), () => tap(box('Nim Ashe')), some(7)],
+      ])('takes back what it gave, and leaves hidden what it hid: %s', async (_, before, hide, after) => {
+        await render({ audience: ALL, ...cellarAndRoof(before, GM) });
+        await press('Edit');
+        await ask('In the cellar');
+        await hide();
+        if (inPopover()) await press('Close');
+        await ask('On the roof');
+        await press('Everyone', inPopover()!);
+        await save();
+        expect(message()).toBe('Everyone can see “On the roof” now.');
+
+        await press('Undo');
+        expect(message()).toBe('“On the roof” is hidden from everyone.');
+        expect([audienceOf('cellar'), audienceOf('roof')]).toEqual([after, GM]);
+      });
+
+      it('leaves it hidden for when the page is shared, if nobody had that before', async () => {
+        await render(cellarAndRoof(ALL, ALL));
+        await press('Edit');
+        await ask('In the cellar');
+        await press('Always GM only', inPopover()!);
+        await ask('On the roof');
+        await tap(box('Tam Reed'));
+        await press('Close');
+        await save();
+        expect(message()).toBe('Tam Reed can see “On the roof” now, and the name of its page.');
+
+        await press('Undo');
+        expect([stored().audience, audienceOf('cellar'), audienceOf('roof')]).toEqual([GM, GM, ALL]);
+      });
+
+      it('is not there if the only part went from one player to another', async () => {
+        await render({ audience: ALL, ...cellarAndRoof(some(7), GM) });
+        await press('Edit');
+        await ask('In the cellar');
+        await tap(box('Tam Reed'));
+        await tap(box('Nim Ashe'));
+        await press('Close');
+        await save();
+
+        expect(message()).toContain('Nim Ashe can see “In the cellar” now. It is hidden from Tam Reed.');
+        expect(hasButton('Undo')).toBe(false);
+      });
     });
 
     it('gives several parts, each to its own', async () => {
