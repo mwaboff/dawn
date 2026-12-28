@@ -86,12 +86,6 @@ class Underway {
   }
 }
 
-/** The page as the GM saw it when they began a change, with the new stamps after what they have done themselves until the next request goes out. */
-function seenBefore({ changes, movedPins }: Underway, page: GmJournalPage): SeenStamps {
-  const seen = seenOn(changes.reduce(withChange, page));
-  return movedPins.reduce((stamps, { before, now }) => (now.stamp && stamps[now.id] === before.stamp ? { ...stamps, [now.id]: now.stamp } : stamps), seen);
-}
-
 /** A change without a good answer. The server may have made it. */
 interface Doubt {
   readonly pageId: string;
@@ -125,6 +119,8 @@ export class JournalSharing {
   private readonly underway = signal<readonly Underway[]>([]);
   private readonly doubts = signal<readonly Doubt[]>([]);
   private readonly checking = new Set<string>();
+  /** The IDs of pins that the screen shows elsewhere than the server has them. Set by whoever moves them. */
+  unsavedPins: () => Iterable<string> = () => [];
   /** The pages of which the last answer about who sees them may not be true any more. */
   readonly unsurePages = computed<ReadonlyMap<string, Unsure>>(() => new Map([
     ...this.doubts().map(({ pageId }) => [pageId, 'notKnown'] as const),
@@ -216,7 +212,7 @@ export class JournalSharing {
     // Otherwise who sees the page is as sure as before.
     const change = shares ? this.begin(page.id, [page.id]) : null;
     if (!this.message()?.stays) this.message.set(null);
-    this.table.show(this.campaignId(), page.id, change ? () => seenBefore(change, page) : undefined).subscribe({
+    this.table.show(this.campaignId(), page.id, change ? () => this.seenBefore(change, page) : undefined).subscribe({
       next: ({ change: answer }) => {
         if (change) this.end(change);
         this.onChanged({ page, ids: [page.id], changes: [answer] }, moment);
@@ -474,7 +470,15 @@ export class JournalSharing {
   }
 
   private setAudience(change: Underway, page: GmJournalPage, id: string, audience: JournalAudience, openPage: boolean): Observable<JournalAudienceChange> {
-    return defer(() => this.journal.setAudience(this.campaignId(), { type: typeOn(page, id), id, audience, openPage, seen: seenBefore(change, page) }));
+    return defer(() => this.journal.setAudience(this.campaignId(), { type: typeOn(page, id), id, audience, openPage, seen: this.seenBefore(change, page) }));
+  }
+
+  /** The page as the GM saw it when they began a change, with the new stamps after what they have done themselves until the next request goes out. */
+  private seenBefore({ changes, movedPins }: Underway, page: GmJournalPage): SeenStamps {
+    const seen = seenOn(changes.reduce(withChange, page));
+    const withMoved = movedPins.reduce((stamps, { before, now }) => (now.stamp && stamps[now.id] === before.stamp ? { ...stamps, [now.id]: now.stamp } : stamps), seen);
+    // Players would get these where the server has them, which the GM doesn't see.
+    return { ...withMoved, ...Object.fromEntries([...this.unsavedPins()].map(id => [id, ''])) };
   }
 
   /** The screen shows a pin where the GM has put it before the server has it there, so what they choose meanwhile only knows its stamp from before. */
@@ -563,7 +567,7 @@ export class JournalSharing {
     if (doubts.length === 0) return;
     this.doubts.update(all => all.filter(doubt => !doubts.includes(doubt)));
     this.showAudiences({ now: statesOn(now), readers: now.readers });
-    this.store.showSaved(now, false);
+    this.store.showLoaded(now);
     this.message.set(null);
     const message = doubts.map(({ settle }) => settle(now)).at(-1);
     if (message) this.message.set(message);

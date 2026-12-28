@@ -67,6 +67,7 @@ export class PinMoves {
     private readonly place: JournalPlace,
     private readonly sharing: JournalSharing,
   ) {
+    sharing.unsavedPins = () => this.moves().keys();
     effect(() => {
       // Each answer is a new object: the server can be reached again.
       if (this.live.status()) untracked(() => this.moves()).forEach(move => move.problem === 'noAnswer' && this.send(move));

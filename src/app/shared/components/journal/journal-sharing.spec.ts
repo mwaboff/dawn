@@ -329,6 +329,19 @@ describe('Who sees what in the Journal', () => {
       expect(hasButton('Stop showing')).toBe(false);
     });
 
+    it('shares only what the GM saw, also if the request has to wait', async () => {
+      vi.useFakeTimers();
+      await render();
+      TestBed.inject(GameTable).saves.add(timer(1000)).subscribe();
+      await press('Show “The inn”');
+      await press('Share with everyone and show');
+      await changeElsewhere(() => server.pages.set('inn', { ...stored(), title: 'The spy’s inn' }));
+      await vi.advanceTimersByTimeAsync(1000);
+
+      expect(server.showOnTable).toHaveBeenCalledOnce();
+      expect([onTable(), stored().audience]).toEqual([null, GM]);
+    });
+
     it('waits for a tick that is on its way', async () => {
       vi.useFakeTimers();
       await render({ audience: ALL });
@@ -1162,6 +1175,53 @@ describe('Who sees what in the Journal', () => {
 
       await tap(box('Tam Reed'));
       expect(stored().audience).toEqual(some(7));
+    });
+
+    describe('in a window behind which the page changes on another device', () => {
+      const says = () => inPopover()!.textContent!.includes('This page has changed in the meantime.');
+      const change = (text: string) => changeElsewhere(() => server.pages.set('inn', {
+        ...stored(), parts: stored().parts.map(part => (part.id === 'cellar' ? { ...part, text } : part)),
+      }));
+
+      it.each<[string, string, () => Element]>([
+        ['an option', 'Who sees “The inn”', () => button('Everyone', inPopover()!)],
+        ['an option for a part', 'Who sees “In the cellar”', () => button('Everyone', inPopover()!)],
+        ['a box', 'Who sees “The inn”', () => box('Tam Reed')],
+        ['the button', 'Show “The inn”', () => button('Share with everyone and show')],
+      ])('counts %s only once the GM can have read so', async (_, opener, choice) => {
+        await render();
+        await press(opener);
+        expect(says()).toBe(false);
+        for (const text of ['It was the duke.', 'It was the spy.']) {
+          now = at + 500;
+          await change(text);
+          expect(says()).toBe(true);
+          await tapSoon(choice(), 1400);
+          expect(stored().audience).toEqual(GM);
+        }
+        await tapSoon(choice(), 1000);
+        expect(stored().audience).not.toEqual(GM);
+      });
+
+      it('says nothing of another part, or of who sees it, or of what the GM does here', async () => {
+        await render({ audience: ALL });
+        await ask('“On the roof”');
+        await change('It was the duke.');
+        await changeElsewhere(() => server.pages.set('inn', { ...stored(), parts: stored().parts.map(part => ({ ...part, audience: some(9) })) }));
+        await tap(box('Tam Reed'));
+        expect(says()).toBe(false);
+        expect(audienceOf('roof')).toEqual(some(9, 7));
+      });
+
+      it('says so after a tick that was refused for it', async () => {
+        await render({ audience: ALL });
+        await ask('“In the cellar”');
+        server.getGmPage.mockImplementationOnce(server.getGmPage.getMockImplementation()!).mockReturnValue(NEVER);
+        server.pages.set('inn', { ...stored(), parts: stored().parts.map(part => ({ ...part, text: 'It was the duke.', audience: GM })) });
+        await tap(box('Tam Reed'));
+        expect(audienceOf('cellar')).toEqual(GM);
+        expect(says()).toBe(true);
+      });
     });
 
     it('shares nothing when the window is closed', async () => {

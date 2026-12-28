@@ -45,6 +45,16 @@ export function seenOn(page: GmJournalPage): SeenStamps {
   return Object.fromEntries([page, ...thingsOn(page)].map(({ id, stamp = '' }) => [id, stamp]));
 }
 
+/** What a page and each thing on it say, by their IDs. Not who sees them. */
+export function wordsOn({ id, title, summary, picture, parts, lines, pins }: GmJournalPage): Map<string, string> {
+  const things = new Map([
+    ...parts.map(part => [part.id, JSON.stringify([part.heading, part.text])] as const),
+    ...lines.map(line => [line.id, line.text] as const),
+    ...pins.map(pin => [pin.id, JSON.stringify([pin.label, pin.sign, pin.x, pin.y, pin.link?.id])] as const),
+  ]);
+  return things.set(id, JSON.stringify([title, summary, picture?.id, ...things]));
+}
+
 export function withAudiences(page: GmJournalPage, states: readonly JournalAudienceState[]): GmJournalPage {
   const now = <T extends { id: string; audience: JournalAudience; stamp?: string }>(thing: T): T => {
     const audience = audienceIn(states, thing.id, thing.audience);
