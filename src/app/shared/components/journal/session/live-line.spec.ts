@@ -191,19 +191,19 @@ describe('A line that is written live', () => {
 
   it('is changed elsewhere if the server has a text that did not come from here', () => {
     line.type('T');
-    const other = server.setLine(stored().id, { text: 'Two', step: 1, live: false });
+    server.setLine(stored().id, { text: 'Two', step: 1, live: false });
     line.type('The river');
     vi.advanceTimersByTime(20_000);
-    expect(onTaken).toHaveBeenCalledExactlyOnceWith(line, 'changed', other);
+    expect(onTaken).toHaveBeenCalledExactlyOnceWith(line, 'changed', stored());
     expect(stored().text).toBe('Two');
   });
 
   it('is so too if only the first answer was lost', () => {
     server.next.push('lost');
     line.type('T');
-    const other = server.setLine(stored().id, { text: 'Two', step: 1, live: false });
+    server.setLine(stored().id, { text: 'Two', step: 1, live: false });
     vi.advanceTimersByTime(20_000);
-    expect(onTaken).toHaveBeenCalledExactlyOnceWith(line, 'changed', other);
+    expect(onTaken).toHaveBeenCalledExactlyOnceWith(line, 'changed', stored());
     expect(stored().text).toBe('Two');
   });
 

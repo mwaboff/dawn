@@ -129,8 +129,8 @@ export class WaitingLines {
     this.drafts.learn(this.campaignId(), line.key, { step: line.step, sentTo });
     return this.journal.addLine(this.campaignId(), { text: line.text, audience: { kind: to }, live: false, key: line.key }).pipe(
       switchMap(({ line: stored, change }) => {
-        if (line.ownTexts && !isOneOf([...line.ownTexts, line.text], stored.text)) throw new ChangedElsewhere(stored);
-        this.learn({ ...line, sentTo }, stored);
+        // Its number is not learned then: a new text with the next one would replace that change.
+        if (!isFromElsewhere(line, stored)) this.learn({ ...line, sentTo }, stored);
         return this.change({ ...line, sentTo, lineId: stored.id, step: Math.max(line.step, stored.step + 1) }, stored.id, stored).pipe(map(settled => ({ ...settled, changes: [change, ...settled.changes] })));
       }),
     );
@@ -153,9 +153,12 @@ export class WaitingLines {
 
     const setAudience = (openPage: boolean, seen: SeenStamps) => this.journal.setAudience(campaignId, { type: 'PART', id, audience, openPage, seen });
     const hidden$: Observable<JournalAudienceChange[]> = isToHide ? setAudience(false, {}).pipe(map(change => [change])) : of([]);
-    const written$ = isWritten ? of(stored) : this.readersOf(line, stored).pipe(
+    const write = () => this.readersOf(line, stored).pipe(
       switchMap(readers => writeLine(this.journal, campaignId, id, { text, live: false, step, readers }, line.ownTexts)),
     );
+    // Whatever its text is by now, it is deleted or hidden if the GM wants that.
+    const isChanged = stored !== null && isFromElsewhere(line, stored);
+    const written$ = isWritten ? of(stored) : isChanged ? throwError(() => new ChangedElsewhere(stored)) : write();
     // The page may not be loaded. Whoever has it, a line for everyone goes to all.
     const share = ({ stamp = '' }: GmJournalLine): Observable<JournalAudienceChange[]> => (isToShare ? setAudience(true, { [id]: stamp }).pipe(map(change => [change])) : of([]));
     return hidden$.pipe(
@@ -210,6 +213,10 @@ export class WaitingLines {
   private unmark(key: string): void {
     this.failed.update(failed => new Set([...failed].filter(other => other !== key)));
   }
+}
+
+function isFromElsewhere({ ownTexts, text }: WaitingLine, stored: GmJournalLine): boolean {
+  return ownTexts !== undefined && !isOneOf([...ownTexts, text], stored.text);
 }
 
 /** For the text of a line that was deleted or changed somewhere else. */

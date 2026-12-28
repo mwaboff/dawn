@@ -1173,6 +1173,26 @@ describe('A session in the Journal of a GM', () => {
         expect(says('Couldn’t save a line: it was changed on another device.')).toBe(true);
       });
 
+      it.each(['hides', 'deletes'] as const)('%s it if the GM says so here, also if it is not known whether it arrived', async how => {
+        await render(PHONE);
+        server.next.push('lost', 0);
+        await goLive('She falls asleep');
+        await press('Done');
+        finishElsewhere('She falls asleep and wakes');
+        await press('Not sure it arrived');
+        const editor = all('app-journal-line-editor')[0];
+        if (how === 'hides') {
+          await press('GM only', editor);
+          expect(server.lines()).toMatchObject([{ text: 'She falls asleep and wakes', audience: { kind: 'GM' } }]);
+          expect(rows()).toContain('She falls asleep');
+        } else {
+          await press('Delete', editor);
+          await press('Delete', editor);
+          expect(server.lines()).toEqual([]);
+          expect(rows()).toEqual([]);
+        }
+      });
+
       it('says who sees the line if it was hidden there, before anything more is typed', async () => {
         await render(PHONE);
         await goLive('The duke');
