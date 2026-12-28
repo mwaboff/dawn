@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { journalEntry, journalIndex } from '../../testing/journal-samples';
-import { describeCharacter, describeSession, entriesOf, headingOfNew, sectionById } from './journal-contents';
+import { describeCharacter, describeSession, entriesOf, headingOfNew, isAllNewOnTable, sectionById } from './journal-contents';
 
 describe('entriesOf', () => {
   it('holds the pages of one kind, in the order of the server', () => {
@@ -33,6 +33,26 @@ describe('entriesOf', () => {
       ['Tobb', 'Never late', 'tobb'],
       ['Old Finn', undefined, 'gone'],
     ]);
+  });
+});
+
+describe('isAllNewOnTable', () => {
+  const news = (pageId: string, forYou = false) => ({ pageId, kind: 'PERSON' as const, title: pageId, forYou });
+  const isAll = (items: ReturnType<typeof news>[], isNew = true) => (
+    isAllNewOnTable(journalIndex([journalEntry('silas', isNew ? { isNew } : {}), journalEntry('inn')], { news: items }), 'silas'));
+
+  it('is so for a page with news for everyone, and not once some of it is for some', () => {
+    expect(isAll([news('silas')])).toBe(true);
+    expect(isAll([news('silas', true)])).toBe(false);
+  });
+
+  it('is not so for a page that is not new', () => {
+    expect(isAll([news('inn')], false)).toBe(false);
+  });
+
+  it('is in doubt for a page that the news have no place for, if they are all for some', () => {
+    expect(isAll([news('inn', true), news('b'), news('c')])).toBe(true);
+    expect(isAll([news('inn', true), news('b', true), news('c', true)])).toBe(false);
   });
 });
 

@@ -1,6 +1,7 @@
 import { ElementRef, Signal, computed, effect, inject, untracked } from '@angular/core';
 
 import { ScreenLayout } from '../../../services/screen-layout.service';
+import { isAllNewOnTable } from '../journal-contents';
 import { JournalSource, JournalStore } from '../journal-store.service';
 import { GameTable } from './game-table.service';
 import { KnownTable } from './known-table';
@@ -63,7 +64,16 @@ export class TableLayout {
     effect(() => {
       const shown = this.table.shown();
       if (!shown || !view.isTableOpen() || !this.isPlayer()) return;
-      untracked(() => this.known.add(shown));
+      untracked(() => this.known.add(shown.since));
+    });
+    let looked: object | null = null;
+    effect(() => {
+      // Each load is another object, so the page is marked once for each, whatever the lists say afterwards.
+      const page = this.contents.page();
+      const index = this.store.index();
+      if (!page || page === looked || !index || !view.isTableOpen() || !this.isPlayer() || !isAllNewOnTable(index, page.id)) return;
+      looked = page;
+      untracked(() => this.store.markSeen(page.id));
     });
     let shownBefore = this.table.shown()?.since;
     effect(() => {

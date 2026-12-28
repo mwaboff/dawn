@@ -113,6 +113,21 @@ export function newsOf(index: AnyJournalIndex): readonly JournalNewsItem[] {
   return isGmIndex(index) ? [] : index.news;
 }
 
+export function isNewPage(index: AnyJournalIndex, pageId: string): boolean {
+  return findPage(index, pageId)?.isNew === true || newsOf(index).some(item => item.pageId === pageId);
+}
+
+/**
+ * Whether the page is new, and somebody who looks at it on the table sees all that is new on it. What only some have isn't
+ * there. The news name that first and are cut short, so if all of them are such things, a page they don't name may be one too.
+ */
+export function isAllNewOnTable(index: AnyJournalIndex, pageId: string): boolean {
+  if (!isNewPage(index, pageId)) return false;
+  const news = newsOf(index);
+  const item = news.find(one => one.pageId === pageId);
+  return item ? !item.forYou : news.some(({ forYou }) => !forYou);
+}
+
 export function runningSession(index: AnyJournalIndex): JournalPageSummary | undefined {
   return index.pages.find(page => page.session?.running);
 }

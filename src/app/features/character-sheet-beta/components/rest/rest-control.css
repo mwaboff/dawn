@@ -34,7 +34,22 @@
 /* The glyph sizes at 1.15em, and the button's label is --text-xs (12px), which would render the
    seal at 13.8px -- rays under a pixel wide. Size it off the label instead of inheriting it. */
 .rest-btn app-sun-moon-glyph {
+  flex: none;
   font-size: var(--text-lg);
+}
+
+/* Beside two other buttons on a phone. The seal is either whole or not there. */
+@media (max-width: 480px) {
+  .rest-btn {
+    container-type: inline-size;
+    padding-inline: var(--space-3);
+  }
+
+  @container (max-width: 69px) {
+    app-sun-moon-glyph {
+      display: none;
+    }
+  }
 }
 
 @media (pointer: coarse) {

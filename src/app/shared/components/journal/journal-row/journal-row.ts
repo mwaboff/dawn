@@ -12,6 +12,8 @@ import { JournalDot } from '../journal-dot/journal-dot';
 })
 export class JournalRow {
   readonly label = input.required<string>();
+  /** Stands below it. */
+  readonly detail = input<string>();
   /** A quiet word at the right. */
   readonly note = input<string>();
   readonly isNew = input(false);

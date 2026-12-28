@@ -295,6 +295,60 @@ describe('JournalView', () => {
       expect(main().textContent).toContain('Nothing is on the table.');
     });
 
+    describe('and new', () => {
+      const isNew = (pageId: string, forYou = false) => {
+        index = journalIndex([silas, inn].map(entry => (entry.id === pageId ? { ...entry, isNew: true } : entry)), {
+          news: [{ pageId, kind: 'PERSON', title: pageId, forYou }],
+        });
+      };
+
+      beforeEach(() => {
+        journal.markSeen.mockClear();
+        journal.getIndex.mockClear();
+      });
+
+      it('has been seen as soon as somebody looks, and so has the next page', async () => {
+        isNew('silas');
+        await render(PHONE);
+        await says(onTable('silas'), shows('silas'));
+        expect(journal.markSeen).not.toHaveBeenCalled();
+        await press('On the table');
+        expect(journal.markSeen.mock.calls).toEqual([[7, 'silas']]);
+
+        isNew('inn');
+        await says(onTable('inn', '2'), shows('inn'));
+        expect(journal.markSeen.mock.calls).toEqual([[7, 'silas'], [7, 'inn']]);
+      });
+
+      it('is marked once, also if it still counts as new afterwards', async () => {
+        isNew('silas');
+        await render(PHONE, atTable);
+        // What is loaded after it was marked is another object, and says the same.
+        journal.getIndex.mockReturnValueOnce(of({ ...index })).mockReturnValueOnce(of({ ...index }));
+        await says(onTable('silas'), shows('silas'));
+
+        expect(journal.getIndex).toHaveBeenCalledTimes(3);
+        expect(journal.markSeen).toHaveBeenCalledOnce();
+      });
+
+      it('stays new if there is something for some on it, which is not on the table', async () => {
+        isNew('silas', true);
+        await render(PHONE, atTable);
+        await says(onTable('silas'), shows('silas'));
+
+        expect(journal.markSeen).not.toHaveBeenCalled();
+      });
+
+      it('stays new in the column beside another page, where only its picture is', async () => {
+        isNew('silas');
+        await render(LAPTOP);
+        await says(onTable('silas'), shows('silas'));
+
+        expect(one('app-journal-table-rail')!.textContent).toContain('Title of silas');
+        expect(journal.markSeen).not.toHaveBeenCalled();
+      });
+    });
+
     it('is loaded again when it changes, and with each answer after it could not be loaded', async () => {
       await render(PHONE, atTable);
       journal.getTable.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 0 })));
@@ -429,9 +483,16 @@ describe('JournalView', () => {
       index = journalIndex([flood, { ...silas, isNew: true }, inn], { news, lastTime });
       await render(PHONE);
 
-      expect(words('app-journal-start-view app-journal-row')).toEqual(['SilasNew']);
+      expect(words('app-journal-start-view app-journal-row')).toEqual(['SilasNot everyone has thisNew']);
       expect(one('.last')!.textContent).toContain('The river took the road.');
       expect(words('app-journal-list app-journal-row')).toEqual(['Sessions', 'PeopleNew', 'Places']);
+    });
+
+    it('says nothing about who has it at news for everyone', async () => {
+      index = journalIndex([inn], { news: [{ pageId: 'inn', kind: 'PLACE', title: 'The inn', forYou: false }] });
+      await render(PHONE);
+
+      expect(words('app-journal-start-view app-journal-row')).toEqual(['The innNew']);
     });
 
     it('says at "Tonight" that something is new there, and not a second time under "New"', async () => {
@@ -444,7 +505,7 @@ describe('JournalView', () => {
       index = journalIndex([tonight, flood, silas], { news, lastTime });
       await render(PHONE);
 
-      expect(words('app-journal-row .label')).toEqual(['Tonight', 'Silas', 'Last time', 'Sessions', 'People']);
+      expect(words('app-journal-row .label')).toEqual(['Tonight', 'SilasNot everyone has this', 'Last time', 'Sessions', 'People']);
       expect(words('app-journal-row .note')).toEqual(['Session 6', 'The flood']);
     });
 

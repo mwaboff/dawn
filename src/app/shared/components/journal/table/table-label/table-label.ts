@@ -38,7 +38,7 @@ import { LoadablePictures } from '../../journal-pictures';
     .lead, .title { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .lead { font-size: .875rem; color: var(--color-accent-bright); }
     .lead.is-problem { color: var(--color-error-text-on-dark); }
-    .title { display: var(--title-display, block); font-weight: 600; color: var(--color-parchment); }
+    .title { font-weight: 600; color: var(--color-parchment); }
     :host(.is-line) .words { display: flex; gap: 6px; font-size: .9375rem; }
     :host(.is-line) .lead { flex: none; font-size: .9375rem; }
   `,

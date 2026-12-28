@@ -61,6 +61,10 @@ export class Evening {
     return player.page.getByRole('button', { name: `On the table ${title}` });
   }
 
+  async hasNews(player: Person): Promise<boolean> {
+    return (await answerOf(player.api.get(`${this.api}/journal/status`))).hasNews;
+  }
+
   async expectEmptyJournal(player: Person): Promise<void> {
     await expect(player.page.getByText('Your GM hasn’t shared anything yet.')).toBeVisible();
   }

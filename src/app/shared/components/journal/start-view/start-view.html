@@ -9,7 +9,7 @@
     <section class="news">
       <h2>New</h2>
       @for (item of news(); track item.pageId) {
-        <app-journal-row [label]="item.title" [isNew]="true" (chosen)="open(item.pageId, item.partId)" />
+        <app-journal-row [label]="item.title" [detail]="item.forYou ? 'Not everyone has this' : undefined" [isNew]="true" (chosen)="open(item.pageId, item.partId)" />
       }
     </section>
   }
