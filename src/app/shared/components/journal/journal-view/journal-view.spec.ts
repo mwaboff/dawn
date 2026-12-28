@@ -297,8 +297,8 @@ describe('JournalView', () => {
 
     describe('and new', () => {
       const isNew = (pageId: string, forYou = false) => {
-        index = journalIndex([silas, inn].map(entry => (entry.id === pageId ? { ...entry, isNew: true } : entry)), {
-          news: [{ pageId, kind: 'PERSON', title: pageId, forYou }],
+        index = journalIndex([silas, inn].map(entry => (entry.id === pageId ? { ...entry, isNew: true, forYou } : { ...entry, forYou: false })), {
+          news: [{ pageId, kind: 'PERSON', title: pageId, forYou: false }],
         });
       };
 
@@ -331,8 +331,16 @@ describe('JournalView', () => {
         expect(journal.markSeen).toHaveBeenCalledOnce();
       });
 
-      it('stays new if there is something for some on it, which is not on the table', async () => {
+      it('stays new if there is something for some on it, which is not on the table, also if that is no news', async () => {
         isNew('silas', true);
+        await render(PHONE, atTable);
+        await says(onTable('silas'), shows('silas'));
+
+        expect(journal.markSeen).not.toHaveBeenCalled();
+      });
+
+      it('is not marked if it is not new', async () => {
+        isNew('inn');
         await render(PHONE, atTable);
         await says(onTable('silas'), shows('silas'));
 

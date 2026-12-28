@@ -1,7 +1,7 @@
 import { ElementRef, Signal, computed, effect, inject, untracked } from '@angular/core';
 
 import { ScreenLayout } from '../../../services/screen-layout.service';
-import { isAllNewOnTable } from '../journal-contents';
+import { findPage } from '../journal-contents';
 import { JournalSource, JournalStore } from '../journal-store.service';
 import { GameTable } from './game-table.service';
 import { KnownTable } from './known-table';
@@ -71,7 +71,10 @@ export class TableLayout {
       // Each load is another object, so the page is marked once for each, whatever the lists say afterwards.
       const page = this.contents.page();
       const index = this.store.index();
-      if (!page || page === looked || !index || !view.isTableOpen() || !this.isPlayer() || !isAllNewOnTable(index, page.id)) return;
+      if (!page || page === looked || !index || !view.isTableOpen() || !this.isPlayer()) return;
+      // The table leaves out what only some have, so with such a thing the page stays new until it is opened.
+      const entry = findPage(index, page.id);
+      if (!entry?.isNew || entry.forYou !== false) return;
       looked = page;
       untracked(() => this.store.markSeen(page.id));
     });

@@ -7,7 +7,7 @@ import { JournalService } from '../../services/journal.service';
 import { isGone } from '../../utils/http-error.utils';
 import { ANSWER_TIMEOUT_MS } from '../../utils/save-queue';
 import { audienceIn, withChange } from './audience/describe-sharing';
-import { AnyJournalIndex, AnyJournalPage, AnyJournalSearchHit, findPage, isGmIndex, isGmPage, isNewPage } from './journal-contents';
+import { AnyJournalIndex, AnyJournalPage, AnyJournalSearchHit, findPage, isGmIndex, isGmPage, newsOf } from './journal-contents';
 import { JournalLive } from './journal-live.service';
 
 /** Whose Journal it is. A GM uses `as` to see exactly what that player is sent. */
@@ -243,9 +243,14 @@ export class JournalStore {
   markSeen(pageId: string): void {
     if (this.source.role === 'gm' || this.source.as !== undefined) return;
     this.load(this.journal.markSeen(this.campaignId, pageId), () => {
-      const index = this.lists();
-      if (index && isNewPage(index, pageId)) this.loadLists();
+      if (this.isNew(pageId)) this.loadLists();
     }, () => undefined);
+  }
+
+  private isNew(pageId: string): boolean {
+    const index = this.lists();
+    if (index === null) return false;
+    return findPage(index, pageId)?.isNew === true || newsOf(index).some(item => item.pageId === pageId);
   }
 
   private getLists(): Observable<AnyJournalIndex> {
