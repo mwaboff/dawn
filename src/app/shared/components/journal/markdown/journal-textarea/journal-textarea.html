@@ -1,0 +1,18 @@
+<div class="box" [attr.data-value]="text()">
+  <textarea
+    #area
+    rows="1"
+    [attr.aria-label]="label()"
+    [attr.aria-controls]="isListed() ? editing.listId : null"
+    [attr.aria-activedescendant]="isListed() ? editing.listId + '-' + editing.highlighted() : null"
+    (focus)="onFocus()"
+    (blur)="onBlur()"
+    (copy)="onCopy($event)"
+    (cut)="onCopy($event)"
+    (paste)="onPaste($event)"
+    (input)="onInput()"
+    (keydown)="onKeydown($event)"
+    (keyup)="onCaretMoved()"
+    (click)="onCaretMoved()"></textarea>
+  <div class="copy" aria-hidden="true" #copy></div>
+</div>

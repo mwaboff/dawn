@@ -1,0 +1,32 @@
+<app-journal-page-view [class.is-running]="isRunning()" [campaignId]="campaignId()" [page]="readable()" [pages]="index().pages" [partId]="partId()" [isFailed]="isFailed()"
+  [partControl]="sharedPage() ? partControl : undefined" [pinWriting]="writtenPins()" [heading]="placingWords()" (go)="go.emit($event)">
+  <div page-actions class="actions" [class.actions--map]="page().kind === 'MAP'">
+    @if (writtenPins(); as writing) {
+      <app-journal-pin-button [writing]="writing" />
+    }
+    @if (isRunning()) {
+    } @else if (sharedPage(); as page) {
+      <app-journal-audience-control isBox [sharing]="sharing()" [index]="index()" [page]="page" [id]="page.id" [sign]="pageSign()!" />
+      <app-journal-show-button [sharing]="sharing()" [index]="index()" [page]="page" />
+    } @else if (pageSign(); as sign) {
+      <app-journal-audience-label [sign]="sign" />
+    }
+    @if (hasEditButton()) {
+      <button type="button" class="btn btn--secondary" (click)="edit.emit()">{{ session()?.editLabel() ?? 'Edit' }}</button>
+    }
+  </div>
+  @if (npcPath(); as path) {
+    <a class="journal-link" [routerLink]="path">Open the NPC sheet</a>
+  }
+  @if (loaded()?.session && session(); as session) {
+    <app-journal-gm-lines [campaignId]="campaignId()" [page]="loaded()!" [index]="index()" [sharing]="sharing()" [session]="session" (go)="go.emit($event)" />
+  }
+</app-journal-page-view>
+
+<ng-template #partControl let-part>
+  @if (sharedPage(); as page) {
+    @if (part.heading || part.sign.isOwn) {
+      <app-journal-audience-control class="part-control" [class.part-control--sign]="!part.sign.isOwn" [sharing]="sharing()" [index]="index()" [page]="page" [id]="part.id" [sign]="part.sign" [hasWords]="part.sign.isOwn" />
+    }
+  }
+</ng-template>

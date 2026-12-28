@@ -1,0 +1,21 @@
+:host {
+  display: block;
+  max-width: 1312px;
+  margin-inline: auto;
+  padding-inline: 20px;
+}
+
+/* As on the GM screen: never taller than the window, because only the view inside scrolls. */
+:host(.page-bare) {
+  min-height: 0;
+  padding-inline: 0;
+}
+
+app-save-problem { margin: 20px 16px; }
+
+.back {
+  min-height: 52px;
+  padding: 0 16px;
+  color: var(--color-accent-bright);
+  cursor: pointer;
+}

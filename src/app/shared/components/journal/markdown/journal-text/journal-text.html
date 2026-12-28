@@ -1,0 +1,86 @@
+<ng-template #draw let-nodes>
+  @for (node of nodes; track $index) {
+    @switch (node.kind) {
+      @case ('text') {<ng-container>{{ node.text }}</ng-container>}
+      @case ('typed') {<p class="typed">{{ node.text }}</p>}
+      @case ('paragraph') {<p><ng-container *ngTemplateOutlet="draw; context: { $implicit: node.children }" /></p>}
+      @case ('quote') {<blockquote><ng-container *ngTemplateOutlet="draw; context: { $implicit: node.children }" /></blockquote>}
+      @case ('strong') {<strong><ng-container *ngTemplateOutlet="draw; context: { $implicit: node.children }" /></strong>}
+      @case ('em') {<em><ng-container *ngTemplateOutlet="draw; context: { $implicit: node.children }" /></em>}
+      @case ('del') {<del><ng-container *ngTemplateOutlet="draw; context: { $implicit: node.children }" /></del>}
+      @case ('heading') {
+        @switch (node.level) {
+          @case (3) {<h3><ng-container *ngTemplateOutlet="draw; context: { $implicit: node.children }" /></h3>}
+          @case (4) {<h4><ng-container *ngTemplateOutlet="draw; context: { $implicit: node.children }" /></h4>}
+          @case (5) {<h5><ng-container *ngTemplateOutlet="draw; context: { $implicit: node.children }" /></h5>}
+          @case (6) {<h6><ng-container *ngTemplateOutlet="draw; context: { $implicit: node.children }" /></h6>}
+        }
+      }
+      @case ('list') {
+        @if (node.isOrdered) {
+          <ol [attr.start]="node.start">
+            <ng-container *ngTemplateOutlet="listItems; context: { $implicit: node.items }" />
+          </ol>
+        } @else {
+          <ul>
+            <ng-container *ngTemplateOutlet="listItems; context: { $implicit: node.items }" />
+          </ul>
+        }
+      }
+      @case ('table') {
+        <div class="table-scroll" tabindex="0" role="region" aria-label="Table">
+          <table>
+            <thead>
+              <tr>
+                @for (cell of node.header; track $index) {
+                  <th scope="col" [style.text-align]="cell.align"><ng-container *ngTemplateOutlet="draw; context: { $implicit: cell.children }" /></th>
+                }
+              </tr>
+            </thead>
+            <tbody>
+              @for (row of node.rows; track $index) {
+                <tr>
+                  @for (cell of row; track $index) {
+                    <td [style.text-align]="cell.align"><ng-container *ngTemplateOutlet="draw; context: { $implicit: cell.children }" /></td>
+                  }
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+      @case ('rule') {<hr />}
+      @case ('break') {<br />}
+      @case ('code') {
+        @if (node.isBlock) {
+          <pre><code>{{ node.text }}</code></pre>
+        } @else {<code>{{ node.text }}</code>}
+      }
+      @case ('link') {<a [href]="node.href" rel="noopener noreferrer" target="_blank"><ng-container *ngTemplateOutlet="draw; context: { $implicit: node.children }" /></a>}
+      @case ('page') {<button type="button" (click)="openPage.emit(node.pageId)"><ng-container *ngTemplateOutlet="draw; context: { $implicit: node.children }" /></button>}
+      @case ('picture') {
+        @if (node.isAlone) {
+          <figure>
+            <app-journal-picture [campaignId]="campaignId()" [picture]="pictureOf(node.pictureId)" [label]="node.alt" />
+            @if (node.alt) {
+              <figcaption aria-hidden="true">{{ node.alt }}</figcaption>
+            }
+          </figure>
+        } @else {<app-journal-picture class="among-words" [campaignId]="campaignId()" [picture]="pictureOf(node.pictureId)" [label]="node.alt" />}
+      }
+    }
+  }
+</ng-template>
+
+<ng-template #listItems let-items>
+  @for (item of items; track $index) {
+    <li [class.task]="item.isChecked !== null">
+      @if (item.isChecked !== null) {
+        <span class="box" role="img" [class.box--on]="item.isChecked" [attr.aria-label]="item.isChecked ? 'Done' : 'Not done'"></span>
+      }
+      <ng-container *ngTemplateOutlet="draw; context: { $implicit: item.children }" />
+    </li>
+  }
+</ng-template>
+
+<ng-container *ngTemplateOutlet="draw; context: { $implicit: nodes() }" />

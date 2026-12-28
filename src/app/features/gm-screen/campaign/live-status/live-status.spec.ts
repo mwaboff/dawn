@@ -45,13 +45,31 @@ describe('LiveStatus', () => {
 
   afterEach(() => vi.useRealTimers());
 
-  it('counts how long ago the last check was', () => {
-    wait(3_000);
-    expect(age()).toBe('Fear and party: 3 s ago');
+  it('says nothing until the last check is more than 30 seconds ago', () => {
+    expect(button()).toBeNull();
+    wait(30_000);
+    expect(age()).toBeUndefined();
+    wait(1_000);
+    expect(age()).toBe('Fear and party: 31 s ago');
 
     live.lastChecked.set(Date.now());
     fixture.detectChanges();
+    expect(age()).toBeUndefined();
+    expect(element.classList).toContain('is-quiet');
+  });
+
+  it('stays while its button has the focus, and goes with that', () => {
+    document.body.append(element);
+    wait(31_000);
+    button().focus();
+    live.lastChecked.set(Date.now());
+    fixture.detectChanges();
     expect(age()).toBe('Fear and party: 0 s ago');
+
+    button().blur();
+    fixture.detectChanges();
+    expect(button()).toBeNull();
+    element.remove();
   });
 
   it.each([[59_000, '59 s'], [60_000, '1 min'], [3_599_000, '59 min'], [7_200_000, '2 h']])('after %i ms says %s', (ms, text) => {
@@ -69,13 +87,14 @@ describe('LiveStatus', () => {
   });
 
   it('does not read out the time', () => {
-    wait(3_000);
+    wait(31_000);
 
     expect(announced()).toBe('');
     expect(element.querySelector('.live-status__age')?.closest('[role], [aria-live]')).toBeNull();
   });
 
   it('checks when asked, and keeps the button usable meanwhile', () => {
+    wait(31_000);
     button().click();
     live.checkingNow.set(true);
     fixture.detectChanges();

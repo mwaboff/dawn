@@ -1,10 +1,25 @@
-import { Component, computed, signal } from '@angular/core';
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { Location, NgTemplateOutlet } from '@angular/common';
+import { Component, computed, input, model, output, signal } from '@angular/core';
+import { ComponentFixture, DeferBlockState, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
+import { provideRouter } from '@angular/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { AuthService } from '../../../../core/services/auth.service';
 import { DiceRollerService } from '../../../../core/services/dice-roller.service';
+import { JournalLive } from '../../../../shared/components/journal/journal-live.service';
+import { JOURNAL_START, JournalWay } from '../../../../shared/components/journal/journal-place';
+import { JournalCovers, JournalNotes, JournalView } from '../../../../shared/components/journal/journal-view/journal-view';
+import { GameTable } from '../../../../shared/components/journal/table/game-table.service';
+import { JournalTableNote } from '../../../../shared/models/journal-api.model';
 import { EncounterRunResponse } from '../../../../shared/models/encounter-run-api.model';
+import { JournalService } from '../../../../shared/services/journal.service';
 import { ScreenKind, ScreenLayout } from '../../../../shared/services/screen-layout.service';
+import { clickOnce } from '../../../../shared/testing/clicks';
+import { fakeJournalLive } from '../../../../shared/testing/fake-journal-live';
+import { FakeJournalServer } from '../../../../shared/testing/fake-journal-server';
+import { gmJournalPage } from '../../../../shared/testing/journal-samples';
+import { button } from '../../../../shared/testing/journal-screen';
 import { installResizeObserverStub } from '../../../../shared/testing/resize-observer.stub';
 import { CampaignCountdowns } from '../campaign-countdowns.service';
 import { LastFight } from '../../../../shared/services/last-fight.service';
@@ -18,6 +33,17 @@ import { TableStage } from './table-stage';
 @Component({ selector: 'app-gm-notes-panel', template: '<textarea></textarea>' })
 class NotesStub {}
 
+/** Open on the notes, as the Journal is beside its list. */
+@Component({ selector: 'app-journal-view', imports: [NgTemplateOutlet], template: '<ng-container [ngTemplateOutlet]="notes().content" />' })
+class JournalStub {
+  readonly campaignId = input.required<number>();
+  readonly source = input<unknown>();
+  readonly notes = input.required<JournalNotes>();
+  readonly covers = output<JournalCovers>();
+  readonly way = model<JournalWay>(JOURNAL_START);
+  readonly openPage = vi.fn();
+}
+
 @Component({ selector: 'app-gm-fight-panel', template: '<input />' })
 class FightStub {}
 
@@ -29,8 +55,11 @@ describe('TableStage', () => {
   const notesStatus = signal<NotesStatus>('saved');
   const tooLongBy = signal(0);
   const screen = signal<ScreenKind>('desktop');
+  const text = signal('');
   const failures = signal(new Map<number, string>());
   const askedFor = signal<number | null>(null);
+  const shown = signal<JournalTableNote | null>(null);
+  const stopTable = vi.fn();
 
   const tabs = () => Array.from(element.querySelectorAll<HTMLElement>('[role="tab"]'));
   const labels = () => tabs().map(tab => tab.textContent);
@@ -48,32 +77,37 @@ describe('TableStage', () => {
     fixture.detectChanges();
   }
 
-  beforeEach(() => {
+  beforeEach(async () => {
     localStorage.clear();
     inProgress.set([]);
     hasFailedMarks.set(false);
     notesStatus.set('saved');
     tooLongBy.set(0);
+    text.set('');
     screen.set('desktop');
     failures.set(new Map());
     askedFor.set(null);
+    shown.set(null);
+    stopTable.mockReset();
     TestBed.configureTestingModule({
       imports: [TableStage],
       providers: [
         { provide: CampaignFights, useValue: { inProgress, hasFailedMarks } },
         { provide: CampaignCountdowns, useValue: { failures } },
-        { provide: ScreenLayout, useValue: { isPhone: computed(() => screen() === 'phone') } },
-        { provide: GmNotes, useValue: { status: notesStatus, tooLongBy } },
+        { provide: ScreenLayout, useValue: { kind: screen, isPhone: computed(() => screen() === 'phone') } },
+        { provide: GmNotes, useValue: { status: notesStatus, tooLongBy, text } },
+        { provide: GameTable, useValue: { shown, stop: stopTable, isStopping: signal(false), stopProblem: signal(null), lastAudiences: signal([]) } },
         { provide: GmScreenContext, useValue: { campaignId: signal(7) } },
         // The campaign that a fight was asked for on, if any.
         { provide: LastFight, useValue: { requested: (campaignId: number) => campaignId === askedFor() ? 42 : null } },
       ],
     });
     TestBed.overrideComponent(TableStage, {
-      remove: { imports: [GmNotesPanel, GmFightPanel] },
-      add: { imports: [NotesStub, FightStub] },
+      remove: { imports: [GmNotesPanel, GmFightPanel, JournalView] },
+      add: { imports: [NotesStub, FightStub, JournalStub] },
     });
-    render();
+    await TestBed.compileComponents();
+    await render();
   });
 
   afterEach(() => {
@@ -81,42 +115,135 @@ describe('TableStage', () => {
     element.remove();
   });
 
-  function render(): void {
+  async function render(startTab?: string): Promise<void> {
     element?.remove();
+    // As if the page had not been open here before.
+    TestBed.inject(Location).replaceState('/');
     fixture = TestBed.createComponent(TableStage);
+    fixture.componentRef.setInput('startTab', startTab);
     element = fixture.nativeElement;
     document.body.append(element);
     fixture.detectChanges();
+    // The Journal's own code loads later.
+    await fixture.whenStable();
+    fixture.detectChanges();
   }
+  const journal = () => fixture.debugElement.query(By.directive(JournalStub)).componentInstance as JournalStub;
 
-  it("opens on the fight when one of this campaign's was asked for elsewhere", () => {
+  it("opens on the fight when one of this campaign's was asked for elsewhere", async () => {
     askedFor.set(7);
-    render();
+    await render();
 
     expect(panel().id).toBe('stage-panel-fight');
   });
 
-  it('does the same on a phone, whose last tab was another', () => {
+  it('does the same on a phone, whose last tab was another', async () => {
     screen.set('phone');
-    render();
+    await render();
     open(3);
     askedFor.set(7);
-    render();
+    await render();
 
     expect(selected()).toBe('Fight');
     expect(panel().id).toBe('stage-panel-fight');
   });
 
-  it('opens as usual when the fight asked for is of another campaign', () => {
-    askedFor.set(8);
-    render();
+  it('opens on the Journal when the address asks for it, whatever was open last', async () => {
+    open(2);
+    askedFor.set(7);
+    await render('journal');
 
-    expect(panel().id).toBe('stage-panel-notes');
+    expect(panel().id).toBe('stage-panel-journal');
   });
 
-  it('starts with Notes, then Rules, and has Fight last', () => {
-    expect(labels()).toEqual(['Notes', 'Rules', 'Fight']);
-    expect(selected()).toBe('Notes');
+  it('opens on the Journal where the notes were the last tab, in the order they were in', async () => {
+    localStorage.setItem('oh-sheet:gm-tabs-order', '["rules","notes","fight"]');
+    localStorage.setItem('oh-sheet:gm-tabs-last', '["notes"]');
+    await render();
+
+    expect(labels()).toEqual(['Rules', 'Journal', 'Fight']);
+    expect(selected()).toBe('Journal');
+  });
+
+  describe('what is on the table', () => {
+    const strip = () => element.querySelector('app-journal-table-strip .strip');
+    beforeEach(() => {
+      // Long before any click here.
+      vi.spyOn(performance, 'now').mockReturnValue(-1e9);
+      shown.set({ pageId: 'silas', kind: 'PERSON', title: 'Silas', since: '1' });
+      fixture.detectChanges();
+    });
+
+    it('stands beside the tabs, whichever is open, and can be stopped', () => {
+      open(2);
+      expect(strip()!.textContent).toContain('Silas');
+      clickOnce(element.querySelector('.stop')!);
+
+      expect(stopTable).toHaveBeenCalledWith(7);
+    });
+
+    it('opens in the Journal', () => {
+      open(2);
+      element.querySelector<HTMLElement>('app-journal-table-strip .open')!.click();
+      fixture.detectChanges();
+
+      expect(selected()).toBe('Journal');
+      expect(journal().openPage).toHaveBeenCalledExactlyOnceWith('silas');
+    });
+
+    it('is open in a Journal that wasn’t loaded before, with a way back to its start', async () => {
+      askedFor.set(7);
+      await render();
+      element.querySelector<HTMLElement>('app-journal-table-strip .open')!.click();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(selected()).toBe('Journal');
+      expect(journal().way()).toEqual({ at: { kind: 'page', pageId: 'silas' }, trail: [{ kind: 'start' }] });
+    });
+
+    it('is only a mark on a phone, after a problem', () => {
+      screen.set('phone');
+      fixture.detectChanges();
+      const tab = () => tabs().find(({ textContent }) => textContent!.includes('Journal'))!.textContent;
+      expect(strip()).toBeNull();
+      expect(tab()).toContain('on the table');
+
+      notesStatus.set('failed');
+      fixture.detectChanges();
+      expect(tab()).not.toContain('on the table');
+    });
+  });
+
+  it('tells the Journal about the notes that are its host\'s', () => {
+    expect(journal().notes().isEmpty).toBe(true);
+    expect(journal().notes().mark).toBeUndefined();
+    text.set('Open on the bridge');
+    notesStatus.set('failed');
+    fixture.detectChanges();
+
+    expect(journal().notes().isEmpty).toBe(false);
+    expect(journal().notes().mark).toBe('Not saved');
+  });
+
+  it('has the notes also where the rest of the Journal cannot be loaded', async () => {
+    const [block] = await fixture.getDeferBlocks();
+    await block.render(DeferBlockState.Error);
+
+    expect(panel().querySelector('app-journal-view')).toBeNull();
+    expect(panel().querySelector('textarea')).not.toBeNull();
+  });
+
+  it('opens as usual when the fight asked for is of another campaign', async () => {
+    askedFor.set(8);
+    await render();
+
+    expect(panel().id).toBe('stage-panel-journal');
+  });
+
+  it('starts with the Journal, then Rules, and has Fight last', () => {
+    expect(labels()).toEqual(['Journal', 'Rules', 'Fight']);
+    expect(selected()).toBe('Journal');
     expect(panel().querySelector('textarea')).toBeTruthy();
     expect(panel().getAttribute('aria-labelledby')).toBe(tabs()[0].id);
     expect(tabs()[0].getAttribute('aria-controls')).toBe(panel().id);
@@ -132,7 +259,7 @@ describe('TableStage', () => {
     click('Reset order');
     click('Done');
 
-    expect(labels()).toEqual(['Notes', 'Rules', 'Fight']);
+    expect(labels()).toEqual(['Journal', 'Rules', 'Fight']);
   });
 
   it('prints the notes, the rules or the fight, whichever tab is open', () => {
@@ -194,20 +321,20 @@ describe('TableStage', () => {
     notesStatus.set(status);
     fixture.detectChanges();
 
-    expect(labels()).toEqual(['Notes, not saved', 'Rules', 'Fight']);
-    expect(announced()).toBe('Notes, not saved');
+    expect(labels()).toEqual(['Journal, not saved', 'Rules', 'Fight']);
+    expect(announced()).toBe('Journal, not saved');
     open(0);
     expect(announced()).toBe('');
     notesStatus.set('saved');
     fixture.detectChanges();
-    expect(labels()[0]).toBe('Notes');
+    expect(labels()[0]).toBe('Journal');
   });
 
   it('says on the tab that the notes are too long to save', () => {
     tooLongBy.set(1);
     fixture.detectChanges();
 
-    expect(labels()[0]).toBe('Notes, not saved');
+    expect(labels()[0]).toBe('Journal, not saved');
   });
 
   it('says on the tab that marks in a fight are not saved', () => {
@@ -231,7 +358,7 @@ describe('TableStage', () => {
     tabs()[0].focus();
     press('ArrowRight');
     expect(document.activeElement).toBe(tabs()[1]);
-    expect(selected()).toBe('Notes');
+    expect(selected()).toBe('Journal');
     press('End');
     expect(document.activeElement).toBe(tabs()[2]);
     press('ArrowRight');
@@ -246,21 +373,21 @@ describe('TableStage', () => {
       fixture.detectChanges();
     };
 
-    it('opens again on the tab used last, in the order it was left in', () => {
+    it('opens again on the tab used last, in the order it was left in', async () => {
       open(2);
       press('Reorder tabs');
       press('Move Fight earlier');
-      render();
+      await render();
 
-      expect(labels()).toEqual(['Notes', 'Fight', 'Rules']);
+      expect(labels()).toEqual(['Journal', 'Fight', 'Rules']);
       expect(selected()).toBe('Fight');
       expect(panel().querySelector('app-gm-fight-panel')).toBeTruthy();
     });
 
-    it('opens on the first of them if no tab has been used', () => {
-      localStorage.setItem('oh-sheet:gm-tabs-order', '["fight","notes","rules"]');
+    it('opens on the first of them if no tab has been used', async () => {
+      localStorage.setItem('oh-sheet:gm-tabs-order', '["fight","journal","rules"]');
       localStorage.removeItem('oh-sheet:gm-tabs-last');
-      render();
+      await render();
 
       expect(selected()).toBe('Fight');
     });
@@ -272,7 +399,7 @@ describe('TableStage', () => {
 
       press('Reorder tabs');
       press('Move Fight earlier');
-      press('Move Notes later');
+      press('Move Journal later');
       press('Done');
 
       expect(panels().every((each, index) => each === before[index])).toBe(true);
@@ -280,14 +407,71 @@ describe('TableStage', () => {
     });
   });
 
+  it('keeps a second tap from what moves on a tablet when the party gives the Journal room', () => {
+    screen.set('upright');
+    open(0);
+    expect(element.classList).not.toContain('is-settling');
+
+    open(1);
+    expect(element.classList).toContain('is-settling');
+  });
+
   describe('on a phone', () => {
-    beforeEach(() => {
+    beforeEach(async () => {
       screen.set('phone');
-      render();
+      await render();
+    });
+
+    it('covers the rows above, and the tabs, as long as what is open needs that and is in sight', async () => {
+      const covered = () => ['is-covering', 'is-without-tabs'].map(name => element.classList.contains(name));
+      open(2);
+      await fixture.whenStable();
+      expect(covered()).toEqual([false, false]);
+      journal().covers.emit('top');
+      fixture.detectChanges();
+      expect(covered()).toEqual([true, false]);
+
+      open(0);
+      expect(covered()).toEqual([false, false]);
+      open(1);
+      expect(covered()).toEqual([true, false]);
+      open(2);
+      journal().covers.emit('all');
+      fixture.detectChanges();
+      expect(covered()).toEqual([true, true]);
+
+      screen.set('desktop');
+      fixture.detectChanges();
+      expect(covered()).toEqual([false, false]);
+    });
+
+    it('keeps a second tap from what comes back, for a moment', async () => {
+      const isSettling = () => element.classList.contains('is-settling');
+      open(2);
+      await fixture.whenStable();
+      vi.useFakeTimers();
+      try {
+        journal().covers.emit('all');
+        fixture.detectChanges();
+        expect(isSettling()).toBe(false);
+        journal().covers.emit('top');
+        fixture.detectChanges();
+        expect(isSettling()).toBe(true);
+        vi.advanceTimersByTime(300);
+        journal().covers.emit('none');
+        vi.advanceTimersByTime(300);
+        fixture.detectChanges();
+        expect(isSettling()).toBe(true);
+        vi.advanceTimersByTime(100);
+        fixture.detectChanges();
+        expect(isSettling()).toBe(false);
+      } finally {
+        vi.useRealTimers();
+      }
     });
 
     it('has the party and the countdowns as tabs too, and no panel of its own for them', () => {
-      expect(labels()).toEqual(['Party', 'Rules', 'Notes', 'Countdowns', 'Fight']);
+      expect(labels()).toEqual(['Party', 'Rules', 'Journal', 'Countdowns', 'Fight']);
       expect(selected()).toBe('Party');
       expect(element.querySelector('[role="tabpanel"]:not(.is-closed)')).toBeNull();
     });
@@ -305,7 +489,7 @@ describe('TableStage', () => {
       screen.set('upright');
       fixture.detectChanges();
 
-      expect(labels()).toEqual(['Notes', 'Rules', 'Fight']);
+      expect(labels()).toEqual(['Journal', 'Rules', 'Fight']);
       expect(selected()).toBe('Fight');
     });
 
@@ -313,7 +497,7 @@ describe('TableStage', () => {
       open(3);
       screen.set('upright');
       fixture.detectChanges();
-      expect(selected()).toBe('Notes');
+      expect(selected()).toBe('Journal');
 
       screen.set('phone');
       fixture.detectChanges();
@@ -337,12 +521,12 @@ describe('TableStage', () => {
       await fixture.whenStable();
 
       expect(document.activeElement).toBe(tabs()[0]);
-      expect(document.activeElement?.textContent).toBe('Notes');
+      expect(document.activeElement?.textContent).toBe('Journal');
     });
 
-    it('looks up a rule in the Rules tab, however wide it is held', () => {
+    it('looks up a rule in the Rules tab, however wide it is held', async () => {
       vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(844);
-      render();
+      await render();
       fixture.componentInstance.lookUp();
       fixture.detectChanges();
 
@@ -356,20 +540,21 @@ describe('TableStage', () => {
     let observers: ReturnType<typeof installResizeObserverStub>;
     const aside = () => element.querySelector<HTMLElement>('.stage__beside')!;
     const search = () => aside().querySelector<HTMLInputElement>('input[type="search"]')!;
-    const notesPanel = () => element.querySelector('#stage-panel-notes')!;
+    const notesPanel = () => element.querySelector('#stage-panel-journal')!;
     function turn(to: number): void {
       width = to;
       observers.triggerAll();
       fixture.detectChanges();
     }
 
-    beforeEach(() => {
+    beforeEach(async () => {
+      localStorage.setItem('oh-sheet:rules-beside', '["journal"]');
       width = 980;
       observers = installResizeObserverStub();
       vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(function (this: HTMLElement) {
         return this.closest('.stage__beside') ? 440 : width;
       });
-      render();
+      await render();
     });
 
     afterEach(() => observers.restore());
@@ -394,7 +579,7 @@ describe('TableStage', () => {
       expect(element.querySelector('#stage-panel-fight')!.hasAttribute('inert')).toBe(true);
     });
 
-    it('lays a search over the tab, with what was typed, until the GM closes it', () => {
+    it('lays a search over the tab, with what was typed, until the GM closes it', async () => {
       search().value = 'cover';
       search().dispatchEvent(new Event('input'));
       turn(600);
@@ -418,11 +603,11 @@ describe('TableStage', () => {
     const search = (from: Element) => from.querySelector<HTMLInputElement>('input[type="search"]')!;
     const notes = () => element.querySelector('textarea')!;
 
-    function setWidth(width: number): void {
+    async function setWidth(width: number): Promise<void> {
       vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(function (this: HTMLElement) {
         return this.closest('.stage__beside') ? 440 : width;
       });
-      render();
+      await render();
     }
     function type(query: string): void {
       const input = document.activeElement as HTMLInputElement;
@@ -436,11 +621,19 @@ describe('TableStage', () => {
     }
 
     describe('with room beside a tab', () => {
-      beforeEach(() => setWidth(980));
+      beforeEach(async () => {
+        localStorage.setItem('oh-sheet:rules-beside', '["journal"]');
+        await setWidth(980);
+      });
 
-      it('are beside the notes at first, with the list, and not beside a fight', () => {
+      it.each([null, '["notes"]'])('leave the Journal all the room until the GM looks up a rule, also if they stood beside the notes: %s', async saved => {
+        if (saved) localStorage.setItem('oh-sheet:rules-beside', saved);
+        else localStorage.removeItem('oh-sheet:rules-beside');
+        await render();
+        expect(beside()).toBeNull();
+
+        press('/');
         expect(beside()!.querySelectorAll('.list__pin').length).toBe(4);
-        expect(topic(beside()!)).toBeUndefined();
         open(2);
         expect(beside()).toBeNull();
       });
@@ -582,12 +775,12 @@ describe('TableStage', () => {
         expect(panel().querySelector('app-gm-fight-panel')).toBe(fight);
       });
 
-      it('remember for each tab whether they are open', () => {
+      it('remember for each tab whether they are open', async () => {
         run(() => beside()!.querySelector<HTMLElement>('[aria-label="Close rules"]')!.click());
         expect(beside()).toBeNull();
         open(2);
         press('/');
-        render();
+        await render();
 
         expect(beside()).toBeNull();
         open(2);
@@ -606,7 +799,7 @@ describe('TableStage', () => {
         expect(document.activeElement).toBe(search(panel()));
         press('Escape');
 
-        expect(selected()).toBe('Notes');
+        expect(selected()).toBe('Journal');
         expect(document.activeElement).toBe(notes());
       });
 
@@ -618,5 +811,102 @@ describe('TableStage', () => {
         expect(selected()).toBe('Rules');
       });
     });
+  });
+});
+
+describe('TableStage with the Journal itself', () => {
+  let fixture: ComponentFixture<TableStage>;
+  let element: HTMLElement;
+
+  const main = () => element.querySelector<HTMLElement>('.main')!;
+  async function press(name: string): Promise<void> {
+    button(name, element).click();
+    await fixture.whenStable();
+  }
+  async function render(): Promise<void> {
+    await TestBed.compileComponents();
+    fixture = TestBed.createComponent(TableStage);
+    element = fixture.nativeElement;
+    document.body.append(element);
+    // Its code loads later.
+    await vi.waitFor(() => expect(main()).not.toBeNull());
+    await fixture.whenStable();
+  }
+
+  beforeEach(() => {
+    localStorage.clear();
+    const live = fakeJournalLive();
+    const server = new FakeJournalServer();
+    server.table = { pageId: 'silas', kind: 'PERSON', title: 'Silas', since: '1' };
+    live.hear({ table: server.table });
+    server.pages.set('inn', gmJournalPage('inn', { title: 'The inn', kind: 'PLACE' }));
+    server.pages.set('silas', gmJournalPage('silas', { title: 'Silas' }));
+    // Of the Journal beside the rules, or on a tablet: one thing at a time.
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(600);
+    TestBed.configureTestingModule({
+      imports: [TableStage],
+      providers: [
+        provideRouter([]),
+        { provide: AuthService, useValue: { user: signal({ id: 3 }) } },
+        { provide: CampaignFights, useValue: { inProgress: signal([]), hasFailedMarks: signal(false) } },
+        { provide: CampaignCountdowns, useValue: { failures: signal(new Map()) } },
+        { provide: GmNotes, useValue: { status: signal('saved'), tooLongBy: signal(0), text: signal('') } },
+        { provide: GmScreenContext, useValue: { campaignId: signal(7) } },
+        { provide: LastFight, useValue: { requested: () => null } },
+        { provide: JournalService, useValue: server },
+        { provide: JournalLive, useValue: live },
+        GameTable,
+      ],
+    });
+    TestBed.overrideComponent(TableStage, { remove: { imports: [GmNotesPanel, GmFightPanel] }, add: { imports: [NotesStub, FightStub] } });
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    element.remove();
+  });
+
+  it('leads from what is on the table back to the line where the GM was', async () => {
+    await render();
+    await press('Places');
+    await press('The inn');
+    main().scrollTop = 300;
+    await press('On the table: Silas. Open it');
+    expect(main().textContent).toContain('Text of silas');
+    expect(main().scrollTop).toBe(0);
+
+    // It is open already, so nothing happens.
+    main().scrollTop = 100;
+    await press('On the table: Silas. Open it');
+    expect(main().scrollTop).toBe(100);
+
+    await press('Back to The inn');
+    expect(main().textContent).toContain('Text of inn');
+    expect(main().scrollTop).toBe(300);
+  });
+
+  it('leads there also from the editor', async () => {
+    await render();
+    await press('Places');
+    await press('The inn');
+    main().scrollTop = 300;
+    await press('Edit');
+    expect(main()).toBeNull();
+    await press('On the table: Silas. Open it');
+
+    await press('Back to The inn');
+    expect(main().scrollTop).toBe(300);
+  });
+
+  it('leads from there back to the search', async () => {
+    await render();
+    const field = element.querySelector<HTMLInputElement>('app-journal-search input')!;
+    field.value = 'inn';
+    field.dispatchEvent(new Event('input'));
+    await fixture.whenStable();
+    await press('On the table: Silas. Open it');
+
+    await press('Back to Search');
+    expect(element.querySelector<HTMLInputElement>('app-journal-search input')!.value).toBe('inn');
   });
 });

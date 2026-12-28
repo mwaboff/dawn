@@ -6,7 +6,7 @@ import { EncounterRunResponse } from '../../../../models/encounter-run-api.model
 import { focusAfterRender } from '../../../../utils/focus.utils';
 import { SaveProblem } from '../../../save-problem/save-problem';
 import { fightName } from '../../../../utils/fight-name.utils';
-import { ReopenRefused, failedRestartText, isRefused } from '../../fight-refusals';
+import { ReopenRefused, failedRestartText, isInvalid } from '../../fight-refusals';
 import { FightState, UNCONFIRMED_TEXT } from '../../fight-state';
 
 /** Below the roster: ends or reopens the fight, and restarts it for a host that asks for that. The questions come from the host. */
@@ -55,7 +55,7 @@ export class RunFoot {
   }
 
   onEnd(): void {
-    this.follow(this.fight().end(this.mayEnd()), 'Fight ended.', error => this.error.set(isRefused(error)
+    this.follow(this.fight().end(this.mayEnd()), 'Fight ended.', error => this.error.set(isInvalid(error)
       ? "This fight can't be ended, because its campaign has ended."
       : "Couldn't end the fight."));
   }

@@ -127,6 +127,15 @@ describe('App Routes', () => {
     expect(activated?.routeConfig?.path).toBe('campaign/:id/gm-screen');
   });
 
+  it('should resolve /campaign/5/journal to the Journal, whose name says no more than that', async () => {
+    const router = TestBed.inject(Router);
+    await navigateAndFlushSession(router, '/campaign/5/journal?page=k3');
+    const activated = router.routerState.snapshot.root.firstChild?.firstChild;
+    expect(activated?.routeConfig?.path).toBe('campaign/:id/journal');
+    expect(activated?.routeConfig?.canDeactivate).toEqual([unsavedChangesGuard]);
+    expect(activated?.title).toBe('Journal');
+  });
+
   it('should still resolve /campaign/5 to the plain campaign route', async () => {
     const router = TestBed.inject(Router);
     await navigateAndFlushSession(router, '/campaign/5');

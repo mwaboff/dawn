@@ -1,0 +1,115 @@
+:host {
+  position: relative;
+  --journal-pad: 16px;
+  --journal-title-size: 2rem;
+  --journal-line: color-mix(in srgb, var(--color-accent) 18%, transparent);
+
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  container: journal / inline-size;
+  font-family: var(--font-body);
+  line-height: 1.5;
+  color: var(--color-parchment);
+}
+
+.as-player { flex: 1; height: auto; }
+
+.journal { flex: 1; display: grid; grid-template: minmax(0, 1fr) auto auto / 236px minmax(0, 1fr); gap: 0 12px; min-height: 0; }
+/* The field for a line stands below the page, not below what is beside it. So does a line about a problem. */
+nav, app-journal-table-rail { grid-row: 1 / -1; }
+nav { grid-column: 1; }
+app-journal-table-rail { grid-column: 3; }
+.journal > app-save-problem { grid-row: 2; grid-column: 2; }
+app-journal-line-field { grid-row: 3; grid-column: -2; }
+
+.has-rail { --rail: clamp(220px, 26%, 300px); grid-template-columns: 220px minmax(0, 1fr) var(--rail); }
+
+nav, .main { min-width: 0; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--color-accent-a30) transparent; }
+
+/* The search field stays put; the list and the hits below it scroll. */
+nav { display: flex; flex-direction: column; overflow: hidden; padding: 12px 10px 0 0; border-right: 1px solid var(--journal-line); }
+nav .journal-link { align-self: flex-start; padding-left: 6px; }
+
+.main { position: relative; }
+/* Only the app itself moves the focus here, to where the reading goes on. */
+.main:focus { outline: none; }
+
+/* The notes fill it. */
+.is-notes { display: flex; flex-direction: column; }
+
+.text { display: block; max-width: 674px; padding: 22px 18px 56px; }
+.text--full { max-width: none; }
+/* Clear of a message that stays until the GM does something. */
+.has-offer .text { padding-bottom: 104px; }
+
+/* A map takes the list's room too. Way back and "Edit" stand in the line of its title. */
+.journal.has-map { --map-bar-start: 52px; grid-template-columns: minmax(0, 1fr); }
+.journal.has-map.has-rail { grid-template-columns: minmax(0, 1fr) var(--rail); }
+.has-map nav { display: none; }
+.has-map app-journal-table-rail { grid-column: 2; }
+.journal.has-map > app-save-problem { grid-column: 1; }
+.is-map { container-type: size; background: var(--color-bg-darker); }
+/* Below the line with the way back. */
+.is-map app-journal-unsaved-drafts:not(:empty) { display: block; padding-block: 52px 8px; }
+.text.text--map { max-width: none; padding: 0; }
+.is-over-map { position: absolute; z-index: 2; inset: 0 0 auto; background: none; border: 0; pointer-events: none; }
+.is-over-map button { pointer-events: auto; }
+.is-over-map .back__label { position: absolute; width: 1px; clip-path: inset(50%); }
+
+header { flex: none; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; min-height: 52px; padding: 0 8px; background: var(--color-bg-darker); border-bottom: 1px solid var(--journal-line); }
+header h1 { font-size: 1.0625rem; }
+
+.back { justify-self: start; display: inline-flex; align-items: center; gap: 4px; min-width: 44px; max-width: 100%; min-height: 44px; padding: 0 8px 0 2px; border-radius: 4px; color: var(--color-accent-bright); cursor: pointer; }
+.back svg { flex: none; }
+.back__label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.find-button { grid-column: 3; justify-self: end; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 4px; cursor: pointer; }
+
+/* What is on the table, for a player who reads something else. */
+.foot { flex: none; min-height: 62px; padding: 8px var(--journal-pad); border-top: 1px solid var(--color-accent-a30); }
+.foot--table { display: flex; align-items: center; gap: 12px; border-top-color: var(--color-accent-a75); background: color-mix(in srgb, var(--color-wood) 50%, var(--color-bg-dark)); color: var(--color-accent-bright); cursor: pointer; animation: journal-settle .35s step-end; }
+.foot--table:hover { background: color-mix(in srgb, var(--color-wood) 75%, var(--color-bg-dark)); }
+.foot--table:focus-visible { outline-offset: -3px; }
+
+.edit { grid-column: 3; justify-self: end; justify-content: center; padding: 0 8px; }
+.tools { display: flex; justify-content: flex-end; }
+/* It stands still while the list below it scrolls, so that it can't be missed. */
+nav app-journal-unsaved-drafts { --notice-margin: 0 0 12px; flex: none; max-height: 40%; overflow: hidden auto; font-size: .9375rem; }
+nav app-journal-unsaved-drafts:has([open]) { max-height: 60%; }
+.first { --control-min-h: 44px; display: block; margin-top: 12px; font-size: .9375rem; }
+
+app-save-problem { --control-min-h: 44px; min-height: 48px; margin: 6px 18px 8px; }
+
+@media print {
+  :host { container-type: normal; }
+  nav, header { display: none; }
+  .is-map { container-type: normal; }
+  .journal { display: block; }
+}
+
+@container journal (min-width: 640px) {
+  /* What the keyboard leads to is not to stand behind the title that stays. */
+  .is-tonight { scroll-padding-top: 72px; }
+  /* Over the text that it is about, not over the list. */
+  .journal:not(.has-map) ~ app-journal-sharing-message { left: 236px; }
+}
+
+@container journal (max-width: 759px) {
+  .journal { grid-template-columns: 206px minmax(0, 1fr); gap: 0 4px; }
+}
+
+@container journal (min-width: 640px) and (max-width: 759px) {
+  .journal:not(.has-map) ~ app-journal-sharing-message { left: 210px; }
+}
+
+@container journal (max-width: 639px) {
+  .has-map { --map-bar-end: 64px; }
+  .journal { --journal-title-size: 1.625rem; grid-template-columns: minmax(0, 1fr); }
+  .text { max-width: 706px; margin-inline: auto; padding: 16px var(--journal-pad) 40px; }
+  .has-offer .text { padding-bottom: 128px; }
+  .is-list { padding-bottom: 24px; }
+  .tools { padding: 6px 6px 0; }
+  /* As high as the foot, so that nothing moves when it takes its place. */
+  .journal > app-save-problem { grid-column: 1; min-height: 62px; margin: 0; padding-inline: var(--journal-pad); border-width: 1px 0 0; border-radius: 0; }
+}

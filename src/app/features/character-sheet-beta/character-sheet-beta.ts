@@ -3,6 +3,7 @@ import { DecimalPipe, LowerCasePipe, NgTemplateOutlet } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { EMPTY, Observable, catchError, map, of, tap, timeout } from 'rxjs';
 import { CharacterSheet, SendRequest } from '../character-sheet/character-sheet';
+import { JournalLink } from '../../shared/components/journal/journal-link/journal-link';
 import { SavingSpinner } from '../../shared/components/saving-spinner/saving-spinner';
 import { ResourceTracker } from '../../shared/components/resource-tracker/resource-tracker';
 import { FormatTextPipe } from '../../shared/pipes/format-text.pipe';
@@ -103,6 +104,7 @@ interface DomainCardEntry {
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    JournalLink,
     SavingSpinner,
     RouterLink,
     FormatTextPipe,

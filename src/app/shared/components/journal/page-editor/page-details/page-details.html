@@ -1,0 +1,50 @@
+@let page = form();
+<details class="journal-fold" [open]="isPicture()">
+  <summary>Picture and details</summary>
+  <div class="picture">
+    @if (pictures.of(page); as picture) {
+      <img [src]="pictures.url(picture, 'small')" alt="The page’s picture" (error)="pictures.drop(picture)" />
+    }
+    <button #opener type="button" class="btn btn--secondary" aria-haspopup="dialog" (click)="isChoosing.set(true)">{{ page.picture ? 'Change picture' : 'Add a picture' }}</button>
+    @if (page.picture && !isPicture()) {
+      <button type="button" class="journal-link" (click)="removePicture()">Remove</button>
+    }
+  </div>
+  <label class="journal-field">
+    <span>In one line</span>
+    <input #summary type="text" class="form-input" autocomplete="off" maxlength="300" [value]="page.summary" (input)="changed.emit({ summary: summary.value })" />
+  </label>
+  @if (canChangeKind()) {
+    <label class="journal-field">
+      <span>Section</span>
+      <select #kind class="form-select" (change)="changeKind(kind.value)">
+        @for (choice of kinds; track choice.kind) {
+          <option [value]="choice.kind" [selected]="choice.kind === page.kind">{{ choice.label }}</option>
+        }
+      </select>
+    </label>
+  }
+  @if (page.kind === 'PERSON' && npcs().length > 0) {
+    <label class="journal-field">
+      <span>NPC sheet</span>
+      <select #sheet class="form-select" (change)="changeSheet(sheet.value)">
+        <option value="" [selected]="page.sheetId === undefined">None</option>
+        @for (npc of npcs(); track npc.sheetId) {
+          <option [value]="npc.sheetId" [selected]="npc.sheetId === page.sheetId">{{ npc.name }}</option>
+        }
+      </select>
+    </label>
+  }
+  @if (pageId() !== null) {
+    <button type="button" class="journal-link delete" [disabled]="isSaving()" (click)="isAsking.set(true)">Delete this page</button>
+  }
+</details>
+
+@if (isChoosing()) {
+  <app-journal-picture-window title="Picture" [campaignId]="campaignId()" [origin]="opener" (chosen)="changePicture($event)" (closed)="isChoosing.set(false)" />
+}
+
+@if (isAsking()) {
+  <app-confirm-dialog title="Delete this page?" message="It is gone for everyone who sees it, and you can’t get it back." confirmLabel="Delete" surface="sheet"
+    (confirmed)="isAsking.set(false); deleted.emit()" (cancelled)="isAsking.set(false)" />
+}

@@ -1,0 +1,74 @@
+@let shown = page();
+<header [class.has-portrait]="isPortrait()">
+  @if (shown.picture && !isPicture() && !isMap()) {
+    <app-journal-picture [class]="isPortrait() ? 'portrait' : 'banner'" [isSmall]="isPortrait()" [campaignId]="campaignId()" [picture]="shown.picture" [label]="shown.title" />
+  }
+  <div class="head">
+    <!-- An entry of the lists is also for some if only something on its page is. -->
+    @if (shown.forYou && shown.parts) {
+      <p class="about">Not everyone has this</p>
+    }
+    @if (about(); as about) {
+      <p class="about">{{ about }}</p>
+    }
+    <h1>{{ heading() ?? shown.title }}</h1>
+    @if (shown.summary) {
+      <p class="summary">{{ shown.summary }}</p>
+    }
+  </div>
+  <ng-content select="[page-actions]" />
+</header>
+
+@if (shown.picture && isPicture()) {
+  <app-journal-picture class="whole" [campaignId]="campaignId()" [picture]="shown.picture" [label]="shown.title" />
+}
+
+@if (shown.picture && isMap() && (shown.parts || isFailed())) {
+  <!-- Not before all of the page is here, or the map would move when what stands below it arrives. -->
+  @for (mapId of [shown.id]; track mapId) {
+    <app-journal-map-view [campaignId]="campaignId()" [mapId]="mapId" [title]="shown.title" [picture]="shown.picture" [pins]="shown.pins ?? []" [audience]="shown.audience" [canPoint]="canPoint()" [writing]="pinWriting()"
+      (openPage)="go.emit({ kind: 'page', pageId: $event })" />
+  }
+}
+
+@if (shown.parts) {
+  @for (part of shown.parts; track part.id) {
+    @let isForYou = part.forYou && !shown.forYou;
+    <section class="part" [class.part--for-some]="isForYou || (part.sign?.isOwn && part.sign?.readers?.kind === 'SOME')" [class.part--hidden]="part.sign?.isOwn && part.sign?.readers?.kind === 'GM'" [class.is-target]="part.id === partId()" [attr.data-part]="part.id">
+      @if (isForYou) {
+        <p class="for-you">Not everyone has this</p>
+      }
+      @if (part.heading || partControl() || part.sign?.isOwn) {
+        <div class="part__top">
+          @if (part.heading) {
+            <h2>{{ part.heading }}</h2>
+          }
+          @if (partControl(); as control) {
+            <ng-container [ngTemplateOutlet]="control" [ngTemplateOutletContext]="{ $implicit: part }" />
+          } @else if (part.sign?.isOwn) {
+            <app-journal-audience-label [sign]="part.sign!" />
+          }
+        </div>
+      }
+      <app-journal-text [text]="part.text" [pictures]="shown.pictures ?? []" [campaignId]="campaignId()" [pages]="pages()" (openPage)="go.emit({ kind: 'page', pageId: $event })" />
+    </section>
+  }
+} @else if (!isFailed() && !isMap()) {
+  <p class="journal-loading" role="status">Loading</p>
+}
+
+@if (sheetPath(); as path) {
+  <a class="journal-link" [routerLink]="path">Open the character sheet</a>
+}
+<ng-content />
+
+@if (shown.mentionedIn?.length) {
+  <footer>
+    <h2>Mentioned in</h2>
+    <ul>
+      @for (other of shown.mentionedIn; track other.id) {
+        <li><button type="button" class="journal-link" (click)="go.emit({ kind: 'page', pageId: other.id })">{{ other.title }}</button></li>
+      }
+    </ul>
+  </footer>
+}

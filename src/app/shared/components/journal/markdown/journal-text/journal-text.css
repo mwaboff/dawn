@@ -1,0 +1,60 @@
+:host {
+  display: block;
+  max-width: 33em;
+  font-family: var(--font-body);
+  font-size: 1.0625rem;
+  line-height: 1.65;
+  color: var(--color-parchment);
+  overflow-wrap: anywhere;
+}
+
+p, ul, ol, blockquote, figure, pre, .table-scroll { margin-bottom: .8em; }
+
+:host > :last-child, li > :last-child, blockquote > :last-child { margin-bottom: 0; }
+
+.typed { white-space: pre-wrap; }
+
+h3, h4, h5, h6 { font-size: 1.0625rem; line-height: 1.4; margin: 1.3em 0 .35em; text-wrap: balance; }
+
+:host > :first-child { margin-top: 0; }
+
+ul, ol { padding-left: 1.4em; }
+ul { list-style: disc; }
+ol { list-style: decimal; }
+li { margin: .3em 0; }
+li::marker { color: var(--color-accent); }
+li > ul, li > ol { margin: .3em 0 0; }
+
+.task { list-style: none; position: relative; }
+.box { position: absolute; left: -1.4em; top: .36em; width: .9em; height: .9em; border: 1.5px solid var(--color-accent); border-radius: 3px; }
+.box--on { background: var(--color-accent); }
+.box--on::after { content: ''; position: absolute; left: .26em; top: .08em; width: .24em; height: .5em; border: solid var(--color-bg-dark); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+
+blockquote { border-left: 2px solid var(--color-accent-a30); padding-left: 1em; color: var(--color-parchment-a80); }
+
+/* From the seventh level nothing moves further in, or a phone would have no room left for the words. */
+:is(ul, ol, blockquote) :is(ul, ol, blockquote) :is(ul, ol, blockquote) :is(ul, ol, blockquote)
+  :is(ul, ol, blockquote) :is(ul, ol, blockquote) :is(ul, ol, blockquote) { padding-left: 0; border-left: 0; }
+
+strong { font-weight: 600; }
+del { color: var(--color-parchment-a65); }
+hr { border: 0; border-top: 1px solid var(--color-accent-a30); margin: 1.4em 0; }
+
+a, button { color: var(--color-accent-bright); text-decoration: underline; text-decoration-color: var(--color-accent-ring); text-underline-offset: 3px; border-radius: 2px; }
+a:hover, button:hover { text-decoration-color: currentColor; }
+button { display: inline; border: 0; background: none; padding: 0; font: inherit; text-align: left; cursor: pointer; }
+
+code { font-family: ui-monospace, Consolas, monospace; font-size: .9em; background: color-mix(in srgb, var(--color-parchment) 8%, transparent); border-radius: 3px; padding: .1em .3em; }
+pre { white-space: pre-wrap; overflow-wrap: anywhere; background: color-mix(in srgb, var(--color-text-darker) 50%, transparent); border-radius: 4px; padding: .75em 1em; line-height: 1.5; }
+pre code { background: none; padding: 0; }
+
+/* `width: 0` keeps a wide table from widening the page around it: it scrolls in its own box instead. */
+.table-scroll { width: 0; min-width: 100%; overflow-x: auto; }
+table { border-collapse: collapse; min-width: 100%; overflow-wrap: break-word; }
+th, td { text-align: left; vertical-align: top; padding: .35em .75em .35em 0; border-bottom: 1px solid var(--color-accent-a30); min-width: 6em; }
+th { font-weight: 600; color: var(--color-accent-bright); }
+
+/* The place is there before the picture, so nothing moves when it arrives. */
+app-journal-picture { --max-height: var(--picture-max-height, 32rem); }
+.among-words { display: inline-block; --max-width: 12em; vertical-align: middle; }
+figcaption { margin-top: .4em; font-style: italic; font-size: .9375rem; line-height: 1.45; color: var(--color-parchment-a65); }

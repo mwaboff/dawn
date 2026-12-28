@@ -1,0 +1,75 @@
+/* A link or button that stands on a line of its own. */
+.journal-link {
+  display: inline-flex;
+  align-items: center;
+  min-width: 44px;
+  min-height: 44px;
+  text-align: left;
+  color: var(--color-accent-bright);
+  cursor: pointer;
+}
+.journal-link:hover { text-decoration: underline; text-underline-offset: 3px; }
+
+/* Seen only if it takes long enough to be noticed. */
+.journal-loading { color: var(--color-parchment-a70); animation: journal-wait .6s step-end; }
+@keyframes journal-wait { from { opacity: 0; } }
+
+/* Buttons that come where others just were. The second tap of two quick ones is not for them. */
+.journal-settles button { animation: journal-settle .35s step-end; }
+@keyframes journal-settle { from { pointer-events: none; } }
+
+/* A button that is only a sign. */
+.journal-icon {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 4px;
+  color: var(--color-parchment-a85);
+  cursor: pointer;
+}
+.journal-icon:hover { color: var(--color-accent-bright); background: color-mix(in srgb, var(--color-accent) 9%, transparent); }
+
+/* One choice in a small window. */
+.journal-option {
+  display: block;
+  width: calc(100% + 1rem);
+  min-height: 48px;
+  margin-inline: -.5rem;
+  padding: 4px .5rem;
+  border-radius: 4px;
+  font-size: 1.0625rem;
+  text-align: left;
+  cursor: pointer;
+}
+.journal-option:hover { background: color-mix(in srgb, var(--color-accent) 12%, transparent); }
+.journal-option--danger { color: var(--color-error-text-on-dark); }
+
+/* A box with its name above it. */
+.journal-field { display: block; }
+.journal-field > span { font-size: .9375rem; color: var(--color-parchment-a70); }
+
+/* A line that opens. Its small angle points down then. */
+.journal-fold summary { display: flex; align-items: center; gap: 8px; min-height: 44px; width: fit-content; color: var(--color-parchment-a85); cursor: pointer; }
+.journal-fold summary::-webkit-details-marker { display: none; }
+.journal-fold summary::before { content: ''; width: 7px; height: 7px; margin: 0 2px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(-45deg); }
+.journal-fold[open] summary::before { transform: translateY(-2px) rotate(45deg); }
+.journal-fold summary:hover { color: var(--color-accent-bright); }
+
+/* Something to say above what is open. */
+.journal-notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 16px;
+  max-width: 638px;
+  margin: var(--notice-margin, 14px 18px 0);
+  padding: 12px 14px;
+  border: 1px solid var(--color-accent-a30);
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--color-accent) 6%, var(--color-bg-dark));
+}
+@container journal (max-width: 639px) {
+  .journal-notice { margin: var(--notice-margin, 12px var(--journal-pad) 4px); }
+}

@@ -1,0 +1,25 @@
+.btn { --control-min-h: 48px; font-size: 1rem; }
+p { font-size: 1.0625rem; }
+
+.choose { display: grid; gap: 10px; }
+.drop { display: none; padding: 22px 12px; border: 1px dashed var(--color-accent-a75); border-radius: 5px; text-align: center; color: var(--color-parchment-a80); }
+/* A mouse drags files, a finger holds a camera. */
+@media (hover: hover) and (pointer: fine) {
+  .drop { display: block; }
+  .photo { display: none; }
+}
+
+.chosen { position: relative; display: grid; min-height: 120px; overflow: hidden; border: 1px solid var(--color-accent-a30); border-radius: 4px; background: var(--color-bg-darker); }
+.chosen:focus { outline: none; }
+.chosen img { width: 100%; height: 220px; object-fit: contain; }
+.is-busy img { filter: brightness(.45); }
+.chosen p { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; }
+
+.journal-field { margin-top: 12px; }
+.form-input { --control-min-h: 48px; display: block; width: 100%; margin-top: 4px; font-size: 1.0625rem; }
+.name-problem { margin-top: 6px; font-size: .9375rem; color: var(--color-error-text-on-dark); }
+.add { width: 100%; margin-top: 12px; }
+.add[aria-disabled='true'] { opacity: .5; cursor: default; }
+
+.problem { display: grid; justify-items: start; gap: 10px; padding: 12px 14px; border: 1px solid var(--color-error-text-on-dark); border-radius: 4px; background: var(--color-bg-darker); }
+.problem p { color: var(--color-error-text-on-dark); }

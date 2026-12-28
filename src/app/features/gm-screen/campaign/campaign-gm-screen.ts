@@ -1,7 +1,7 @@
-import { Component, ChangeDetectionStrategy, DestroyRef, OnInit, inject, input, signal, computed, effect, numberAttribute } from '@angular/core';
+import { Component, ChangeDetectionStrategy, DestroyRef, OnInit, inject, input, signal, computed, effect, numberAttribute, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { catchError, of } from 'rxjs';
 import { CampaignService } from '../../../shared/services/campaign.service';
 import { AuthService } from '../../../core/services/auth.service';
@@ -13,6 +13,9 @@ import { CampaignCountdowns } from './campaign-countdowns.service';
 import { CampaignFights } from './campaign-fights.service';
 import { CampaignLive, GM_SCREEN_EXPAND } from './campaign-live.service';
 import { PartySheets } from './party-sheets.service';
+import { JournalLive } from '../../../shared/components/journal/journal-live.service';
+import { FearSharing } from '../../../shared/components/journal/table/fear-sharing';
+import { GameTable } from '../../../shared/components/journal/table/game-table.service';
 import { ConfirmDialog } from '../../../shared/components/confirm-dialog/confirm-dialog';
 import { FIGHT_FEAR } from '../../../shared/components/encounter-run/fight-fear';
 import { Fights } from '../../../shared/components/encounter-run/fights';
@@ -43,7 +46,7 @@ const NOTES_WARNING = 'Your last notes are not saved yet, and this device could 
   host: { '(window:beforeunload)': 'onBeforeUnload($event)' },
   // Component-scoped so each campaign page gets its own context; the public
   // /gm-screen page never provides these tokens at all.
-  providers: [GmScreenContext, { provide: FIGHT_FEAR, useExisting: GmScreenContext }, GmNotes, CampaignCountdowns, CampaignFights, PartySheets, CampaignLive],
+  providers: [GmScreenContext, { provide: FIGHT_FEAR, useExisting: GmScreenContext }, GmNotes, CampaignCountdowns, CampaignFights, PartySheets, CampaignLive, JournalLive, GameTable, FearSharing],
 })
 export class CampaignGmScreen implements OnInit, HoldsChanges {
   private readonly campaignService = inject(CampaignService);
@@ -53,20 +56,31 @@ export class CampaignGmScreen implements OnInit, HoldsChanges {
   private readonly countdowns = inject(CampaignCountdowns);
   private readonly fights = inject(Fights);
   private readonly live = inject(CampaignLive);
+  private readonly journalLive = inject(JournalLive);
+  private readonly fearSharing = inject(FearSharing);
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
   private readonly screen = inject(ScreenLayout);
 
   protected readonly layout = this.screen.kind;
   protected readonly isPhone = this.screen.isPhone;
+  /** Without the menu, where that would take too much of the height. "‹" leads back to the campaign. */
+  protected readonly isBare = computed(() => this.isPhone() || this.layout() === 'upright');
 
   /** From the address. Not a number when it is not a usable id. One screen shows one campaign: see {@link PageReuseStrategy}. */
   readonly id = input.required({ transform: numberAttribute });
+
+  /** From the address, for a link that leads to one tab. */
+  readonly tab = input<string>();
+  protected startTab?: string;
 
   readonly campaign = signal<CampaignResponse | null>(null);
   readonly loading = signal(true);
   readonly errorStatus = signal<number | null>(null);
   /** Set while the GM is asked whether to leave without saving. */
   readonly answerLeaving = signal<((leave: boolean) => void) | null>(null);
+  private readonly stage = viewChild(TableStage);
   /** The character open over the stage. */
   readonly openCharacter = signal<PressedCharacter | null>(null);
 
@@ -82,6 +96,7 @@ export class CampaignGmScreen implements OnInit, HoldsChanges {
   }
 
   ngOnInit(): void {
+    this.startTab = this.tab();
     const id = this.id();
     if (!id) {
       this.errorStatus.set(404);
@@ -124,6 +139,8 @@ export class CampaignGmScreen implements OnInit, HoldsChanges {
    * nothing here to stay for.
    */
   canLeave(): boolean | Promise<boolean> {
+    // The browser's Back. The router then goes forward again to this page.
+    if (this.router.currentNavigation()?.trigger === 'popstate' && this.stage()?.closeFront()) return false;
     this.onLeavingAnswered(false);
     if (!this.authService.user() || !this.leavingWarning()) return true;
     return new Promise(resolve => this.answerLeaving.set(resolve));
@@ -145,6 +162,11 @@ export class CampaignGmScreen implements OnInit, HoldsChanges {
     if (this.leavingWarning() || this.gmScreenContext.fearSaving() || this.countdowns.hasUnsavedValues()) event.preventDefault();
   }
 
+  /** Or a page that is loaded again, as a phone does by itself, would leave the tab the GM is on by then. */
+  private forgetStartTab(): void {
+    void this.router.navigate([], { relativeTo: this.route, queryParams: { tab: null }, queryParamsHandling: 'merge', replaceUrl: true });
+  }
+
   private loadCampaign(id: number): void {
     this.campaignService
       .getCampaign(id, GM_SCREEN_EXPAND)
@@ -164,6 +186,9 @@ export class CampaignGmScreen implements OnInit, HoldsChanges {
             this.gmScreenContext.setCampaign(campaign);
             this.gmNotes.open(campaign);
             this.live.start();
+            this.fearSharing.start(id);
+            this.journalLive.start(id);
+            if (this.startTab) this.forgetStartTab();
           }
         }
         this.loading.set(false);

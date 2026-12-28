@@ -1,0 +1,9 @@
+:host { display: block; margin-top: 6px; }
+
+.picture { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-top: 6px; }
+.picture img { width: 64px; height: 72px; object-fit: cover; object-position: 50% 20%; border: 1px solid var(--color-accent-a30); border-radius: 3px; }
+.picture .btn { font-size: .9375rem; }
+.journal-field { margin-top: 10px; }
+.form-input, .form-select { --control-min-h: 48px; display: block; width: 100%; margin-top: 4px; font-size: 1.0625rem; }
+.journal-link.delete { margin-top: 10px; color: var(--color-error-text-on-dark); }
+.delete:disabled { opacity: .5; cursor: default; }

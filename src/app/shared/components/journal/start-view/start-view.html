@@ -1,0 +1,43 @@
+@if (index().pages.length === 0) {
+  <p class="quiet">Your GM hasn’t shared anything yet.</p>
+} @else {
+  @if (tonight(); as session) {
+    <app-journal-row [label]="session.label" [note]="session.note" [isNew]="session.isNew" (chosen)="open(session.id)" />
+  }
+
+  @if (news().length > 0) {
+    <section class="news">
+      <h2>New</h2>
+      @for (item of news(); track item.pageId) {
+        <app-journal-row [label]="item.title" [detail]="item.forYou ? 'Not everyone has this' : undefined" [isNew]="true" (chosen)="open(item.pageId, item.partId)" />
+      }
+    </section>
+  }
+
+  @if (lastTime(); as last) {
+    @if (tonight()) {
+      <app-journal-row label="Last time" [note]="last.title" [isNew]="isLastTimeNew()" (chosen)="open(last.id)" />
+    } @else {
+      <button type="button" class="last" (click)="open(last.id)">
+        @if (pictures.of(last); as picture) {
+          <img [src]="pictures.url(picture)" [width]="picture.width" [height]="picture.height" alt="" (error)="pictures.drop(picture)" />
+        }
+        <span class="last__when">
+          Last time
+          @if (isLastTimeNew()) {
+            <app-journal-dot />
+          }
+        </span>
+        <span class="last__title">{{ last.title }}</span>
+        <span class="last__text">{{ last.excerpt }}</span>
+      </button>
+    }
+  } @else if (news().length === 0 && isBesideList()) {
+    <h1>{{ index().campaignName }}</h1>
+    <p class="quiet">Nothing new.</p>
+  }
+
+  @if (tonight()) {
+    <hr />
+  }
+}

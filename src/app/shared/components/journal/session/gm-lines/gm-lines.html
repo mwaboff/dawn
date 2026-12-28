@@ -1,0 +1,43 @@
+@if (rows().length > 0) {
+  @if (isRunning()) {
+    <ng-container [ngTemplateOutlet]="list" />
+  } @else {
+    <details class="journal-fold" [open]="page().parts.length === 0 || !!editedKey()">
+      <summary>Lines from the evening</summary>
+      <ng-container [ngTemplateOutlet]="list" />
+    </details>
+  }
+} @else if (isRunning() && !writing().isLive()) {
+  <p class="none">No lines yet.</p>
+}
+
+<ng-template #list>
+  <ul>
+    @for (row of rows(); track row.key) {
+      <li [attr.data-line]="row.key">
+        @if (row.key === editedKey()) {
+          <app-journal-line-editor [writing]="writing()" [line]="row" [sign]="row.sign" [isWide]="session().isWide()" />
+        } @else {
+          <!-- The button is for the keyboard. A finger may tap the text anywhere. -->
+          <app-journal-line-text [class.is-hidden]="row.isHidden" [class.can-tap]="row.canTap" [campaignId]="campaignId()" [line]="{ text: row.text, live: row.isLive }"
+            [pictures]="page().pictures ?? []" [pages]="index().pages" (openPage)="go.emit({ kind: 'page', pageId: $event })" (click)="row.canTap && edit(row, $event)" />
+          @if (row.canTap) {
+            <button type="button" class="change" [attr.aria-label]="'Change this line: ' + row.text" (click)="edit(row, $event)">Change</button>
+          }
+          @if (row.isStuck) {
+            <div class="stuck">
+              <button type="button" (click)="edit(row, $event)">{{ row.isPerhapsShared ? 'Not sure it arrived' : 'Not saved' }}</button>
+              <app-journal-audience-label [sign]="row.sign ?? row.meantFor" [hasWords]="hasWords(row.sign ?? row.meantFor)" />
+            </div>
+          } @else if (row.waiting) {
+            <app-journal-audience-label class="saving" [sign]="saving" />
+          } @else if (canWrite()) {
+            <app-journal-audience-control [sharing]="sharing()" [index]="index()" [page]="page()" [id]="row.stored!.id" [sign]="row.sign!" [hasWords]="hasWords(row.sign!, true)" />
+          } @else {
+            <app-journal-audience-label [sign]="row.sign!" [hasWords]="hasWords(row.sign!)" />
+          }
+        }
+      </li>
+    }
+  </ul>
+</ng-template>

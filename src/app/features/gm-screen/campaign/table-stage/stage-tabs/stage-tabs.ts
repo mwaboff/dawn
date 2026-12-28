@@ -2,11 +2,13 @@ import { CdkDrag, CdkDragDrop, CdkDragHandle, CdkDragMove, CdkDragStart, CdkDrop
 import { DOCUMENT } from '@angular/common';
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, Injector, afterNextRender, computed, effect, inject, input, model, output, signal, viewChild, viewChildren } from '@angular/core';
 
+import { DeliberateTaps } from '../../../../../shared/services/deliberate-taps.service';
 import { EscapeStack } from '../../../../../shared/services/escape-stack.service';
 import { focusAfterRender } from '../../../../../shared/utils/focus.utils';
 import { isRovingTabKey, nextRovingTabIndex } from '../../../../../shared/utils/roving-tabindex.utils';
 import { StageTab, StageTabId, StageTabMarks } from '../stage-tab.model';
 import { TabMove } from '../tab-order';
+import { ReorderIcon } from './reorder-icon';
 
 /**
  * The row of tabs. The arrow keys, Home and End move along it, Enter and Space open a tab.
@@ -19,7 +21,7 @@ import { TabMove } from '../tab-order';
   templateUrl: './stage-tabs.html',
   styleUrl: './stage-tabs.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CdkDrag, CdkDragHandle, CdkDropList],
+  imports: [CdkDrag, CdkDragHandle, CdkDropList, ReorderIcon],
   host: { '[class.is-bar]': 'isBar()', '(pointerdown)': 'onPress()', '(keydown)': 'onKeyPress()' },
 })
 export class StageTabs {
@@ -54,6 +56,7 @@ export class StageTabs {
 
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private readonly document = inject(DOCUMENT);
+  private readonly taps = inject(DeliberateTaps);
   private readonly injector = inject(Injector);
   private readonly buttons = viewChildren<ElementRef<HTMLButtonElement>>('tabButton');
   private readonly row = viewChild.required<ElementRef<HTMLElement>>('row');
@@ -79,7 +82,7 @@ export class StageTabs {
     });
 
     effect(onCleanup => {
-      if (this.isReordering()) onCleanup(this.escapeStack.add(() => this.finishReordering()));
+      if (this.isReordering()) onCleanup(this.escapeStack.addWindow(() => this.finishReordering()));
     });
     inject(DestroyRef).onDestroy(() => this.endDrag?.());
   }
@@ -90,8 +93,10 @@ export class StageTabs {
     this.buttons()[nextRovingTabIndex(event.key, index, this.tabs().length)]?.nativeElement.focus();
   }
 
-  protected open(id: StageTabId): void {
-    if (!this.hasDragged) this.active.set(id);
+  /** A bar lies where the sheets of a phone have their buttons. The second tap of two on one of those is not for a tab. */
+  protected open(id: StageTabId, event: MouseEvent): void {
+    const isSecondTap = this.isBar() && event.detail > 0 && this.taps.isHasty(event, this.host);
+    if (!this.hasDragged && !isSecondTap) this.active.set(id);
   }
 
   startReordering(): void {

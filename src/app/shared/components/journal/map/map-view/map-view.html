@@ -1,0 +1,105 @@
+@if (pins().length > 0) {
+  <!-- For whoever can't use the map: seen with the focus, and always there for a screen reader. -->
+  <button #lister type="button" class="lister" aria-haspopup="dialog" [attr.aria-expanded]="isListOpen()" (click)="isListOpen.set(!isListOpen())">Pins</button>
+}
+
+<app-journal-zoom-area #area fills tabindex="-1" role="group" [class.is-placing]="isPlacing()" [attr.aria-label]="title() + ', map'" [size]="picture()" [tapsAtOnce]="isPlacing()" [covered]="covered()" (pointerdown)="onDown($event)" (click)="onClick($event)" (tapped)="onTap($event)">
+  @if (!isMissing()) {
+    @if (!isLoaded()) {
+      <img [src]="smallUrl()" alt="" (error)="$any($event.target).hidden = true" />
+    }
+    <img class="large" [src]="url()" [alt]="title()" decoding="async" (load)="isLoaded.set(true)" (error)="isMissing.set(true)" />
+  }
+  @for (pin of pins(); track pin.id) {
+    @let isDot = labels.looks().get(pin.id)?.isDot;
+    <button type="button" class="pin" [appJournalPinDrag]="writing()?.canChange(pin.id) ? pin : null" [area]="area" (dragged)="onDrag(pin, $event)" (dropped)="writing()!.moves.move(pin.id, $event)" tabindex="-1" aria-haspopup="dialog" [class.has-dot]="isDot" [class.pin--hidden]="isHidden(pin)"
+      [class.is-dragged]="dragged()?.id === pin.id" [style.left.%]="placeOf(pin).x * 100" [style.top.%]="placeOf(pin).y * 100" [attr.data-pin]="pin.id" [attr.aria-label]="name(pin) + (isHidden(pin) ? ', GM only' : '')" (click)="onPin($event, pin)">
+      @if (isDot) {
+        <span class="dot"></span>
+      } @else {
+        <app-journal-pin-sign class="sign" [sign]="pin.sign" />
+      }
+      @if (pin.label) {
+        <span #label class="label" [attr.data-label]="pin.id" [attr.data-side]="labels.sideOf(pin)" [style.width.px]="labels.widthOf(pin)"><span>{{ pin.label }}</span></span>
+      }
+    </button>
+  }
+  <app-journal-map-aim [area]="area" [canPoint]="canPoint()" [placing]="writing()?.placing() ?? null" (pointed)="onAim($event)" />
+</app-journal-zoom-area>
+
+<app-journal-ping-layer [area]="area" [pings]="pings" [pins]="pins()" />
+
+@if (questionPlace(); as place) {
+  <span class="spot" [style.left.px]="place.x" [style.top.px]="place.y"></span>
+  <div class="question journal-settles" [class.question--below]="place.isBelow" [style.left.px]="place.x" [style.top.px]="place.y" [style.--shift]="place.shift + '%'">
+    <button type="button" class="btn btn--primary" (click)="answer()">Point here</button>
+    <p>Everyone with this map sees it. After this, a tap is enough.</p>
+  </div>
+}
+
+@if (isMissing()) {
+  <p class="missing">This picture is missing. <button type="button" class="journal-link" (click)="isMissing.set(false)">Try again</button></p>
+}
+
+<div class="zoom">
+  <button type="button" class="round" [attr.aria-label]="area.isRoundDone() ? 'Whole map' : 'Closer'" (click)="area.zoomRound()">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="area.isRoundDone() ? 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5' : 'M4 10.5a6.5 6.5 0 1 0 13 0a6.5 6.5 0 1 0-13 0M15.5 15.5l5 5M10.5 7.5v6M7.5 10.5h6'" /></svg>
+  </button>
+  <button type="button" class="step" aria-label="Closer" (click)="area.zoomIn()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5.5v13M5.5 12h13" /></svg></button>
+  <button type="button" class="step" aria-label="Farther" (click)="area.zoomOut()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.5 12h13" /></svg></button>
+  <button type="button" class="step" aria-label="Whole map" (click)="area.showWhole()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" /></svg></button>
+</div>
+
+@if (writing(); as writing) {
+  @if (!writing.written()) {
+    <app-journal-pin-button [writing]="writing" />
+  }
+}
+
+<!-- One below the other, on the lower edge of the map: what is below it stays free. -->
+<div class="lines" [class.is-over-button]="writing() && !writing()!.written()">
+  @if (writing(); as writing) {
+    <app-journal-sharing-message isOnMap [sharing]="writing.sharing" />
+    <app-journal-pin-notice [writing]="writing" (answered)="focusMap()" />
+  }
+  <p class="message" role="status" [class.is-empty]="!message()">{{ message() }}</p>
+  <p id="journal-map-keys" class="keys">Arrows move, + and − zoom{{ isPlacing() ? ', Enter sets the pin' : canPoint() ? ', Enter points' : '' }}.</p>
+</div>
+
+@if (writing(); as writing) {
+  @if (writing.written(); as written) {
+    @for (one of [written]; track one) {
+      <app-journal-pin-form [writing]="writing" [written]="one" [origin]="buttonOf(one.shown())" (topChanged)="coverFrom($event)" />
+    }
+  }
+}
+
+@if (isListOpen()) {
+  <app-popover title="Pins" [origin]="lister()!.nativeElement" (closed)="isListOpen.set(false)">
+    @for (pin of pins(); track pin.id) {
+      <button type="button" class="journal-option entry" (click)="goToPin(pin)">
+        <app-journal-pin-sign class="entry__sign" [sign]="pin.sign" />{{ name(pin) }}
+      </button>
+    }
+  </app-popover>
+}
+
+@if (openPin(); as pin) {
+  @for (one of [pin]; track one.id) {
+    <app-journal-pin-card [campaignId]="campaignId()" [pin]="one" [origin]="buttonOf(one)" [canPoint]="canPoint()"
+      (opened)="openPage.emit($event)" (pointed)="point(one)" (closed)="closePin()">
+      @if (writing(); as writing) {
+        <ng-container pin-who>
+          <app-journal-pin-who [writing]="writing" [pin]="one" />
+          <app-journal-sharing-message isInFront [sharing]="writing.sharing" />
+        </ng-container>
+      }
+      @if (writing()) {
+        <button pin-action type="button" class="btn btn--secondary pin-action" (click)="startMoving(one)">Move</button>
+      }
+      @if (writing(); as writing) {
+        <button pin-action type="button" class="btn btn--secondary pin-action" (click)="closePin(); writing.edit(one)">Edit</button>
+      }
+    </app-journal-pin-card>
+  }
+}

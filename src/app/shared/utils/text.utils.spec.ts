@@ -1,4 +1,4 @@
-import { escapeAndFormatHtml, titleCase } from './text.utils';
+import { escapeAndFormatHtml, joinNames, titleCase } from './text.utils';
 
 describe('escapeAndFormatHtml', () => {
   it('should return empty string for empty input', () => {
@@ -54,5 +54,16 @@ describe('titleCase', () => {
 
   it('should not double-space or mis-case an already-mixed-case value', () => {
     expect(titleCase('Very_Close')).toBe('Very Close');
+  });
+});
+
+describe('joinNames', () => {
+  it.each([
+    [[], ''],
+    [['Rex'], 'Rex'],
+    [['Rex', 'Mote'], 'Rex and Mote'],
+    [['Rex', 'Mote', 'Pip'], 'Rex, Mote and Pip'],
+  ])('makes a list of %j', (names, expected) => {
+    expect(joinNames(names)).toBe(expected);
   });
 });

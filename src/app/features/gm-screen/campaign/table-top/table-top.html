@@ -25,7 +25,7 @@
       (click)="dice.toggle()"
     >Dice</button>
     @if (isPhone() && canReorder()) {
-      <button #reorderButton type="button" class="top__reorder" (click)="reorder.emit()">Reorder tabs</button>
+      <button #reorderButton type="button" class="top__reorder" aria-label="Reorder tabs" title="Reorder tabs" (click)="reorder.emit()"><app-reorder-icon /></button>
     }
   </header>
   <app-dice-roller [opener]="diceButton" />

@@ -9,6 +9,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { DiceRollerService } from '../../../../core/services/dice-roller.service';
 import { CampaignResponse } from '../../../../shared/models/campaign-api.model';
 import { CountdownResponse } from '../../../../shared/models/countdown-api.model';
+import { FearSharing } from '../../../../shared/components/journal/table/fear-sharing';
 import { ScreenKind, ScreenLayout } from '../../../../shared/services/screen-layout.service';
 import { CampaignCountdowns } from '../campaign-countdowns.service';
 import { CampaignFights } from '../campaign-fights.service';
@@ -34,12 +35,13 @@ describe('TableTop', () => {
       providers: [
         provideRouter([]), provideHttpClient(), provideHttpClientTesting(), GmScreenContext, CampaignCountdowns, CampaignFights,
         { provide: ScreenLayout, useValue: { kind: screen, isPhone: computed(() => screen() === 'phone') } },
+        { provide: FearSharing, useValue: { isShared: signal(false), isNotKnown: signal(false) } },
         { provide: CampaignLive, useValue: { connection, lastChecked: signal(0), checkingNow: signal(false), checkNow: vi.fn() } },
       ],
     });
     TestBed.inject(GmScreenContext).setCampaign({ id: 7, name: 'The Hollow Road', fear: 3 } as CampaignResponse);
     fixture = TestBed.createComponent(TableTop);
-    fixture.componentRef.setInput('openTab', 'notes');
+    fixture.componentRef.setInput('openTab', 'journal');
     element = fixture.nativeElement;
     document.body.append(element);
     TestBed.inject(CampaignCountdowns).countdowns.set([
@@ -103,7 +105,7 @@ describe('TableTop', () => {
     expect(dice.isOpen()).toBe(false);
     add();
 
-    fixture.componentRef.setInput('openTab', 'notes');
+    fixture.componentRef.setInput('openTab', 'journal');
     vi.spyOn(TestBed.inject(BreakpointObserver), 'isMatched').mockReturnValue(true);
     dice.isOpen.set(true);
     fixture.detectChanges();

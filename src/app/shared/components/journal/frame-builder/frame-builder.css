@@ -1,0 +1,25 @@
+:host { --control-min-h: 44px; flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+
+header { flex: none; display: grid; grid-template-columns: minmax(44px, 1fr) auto minmax(44px, 1fr); align-items: center; max-width: 674px; padding: 12px 18px 4px 8px; }
+.what { font-family: var(--font-display); font-weight: 600; }
+.count { justify-self: end; font-size: .9375rem; color: var(--color-parchment-a70); }
+
+/* As tall for every question, so that the buttons stay where they are. */
+.scroll { flex: 0 1 40rem; min-height: 0; max-width: 674px; padding: 14px 18px 18px; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--color-accent-a30) transparent; }
+h1 { font-size: 1.625rem; line-height: 1.2; overflow-wrap: anywhere; text-wrap: balance; }
+h1:focus { outline: none; }
+
+footer { flex: none; display: flex; justify-content: space-between; gap: 10px; max-width: 674px; padding: 12px 18px 20px; border-top: 1px solid var(--journal-line); }
+footer .btn { min-width: 120px; }
+/* Also where "Back" is missing, so that "Next" stays under the pointer. */
+footer .btn--primary { margin-left: auto; }
+footer .btn[aria-disabled='true'] { opacity: .6; cursor: default; }
+
+app-save-problem { --text-sm: 1rem; flex: none; max-width: 638px; margin: 8px 18px 0; padding-block: 8px; }
+
+:host(.is-docked) header { max-width: none; min-height: 52px; padding: 4px 16px 4px 4px; background: var(--color-bg-darker); border-bottom: 1px solid var(--journal-line); }
+:host(.is-docked) .scroll { flex: 1; max-width: none; padding: 20px var(--journal-pad) 32px; }
+:host(.is-docked) footer { max-width: none; padding: 10px var(--journal-pad); border-color: var(--color-accent-a30); background: var(--color-bg-darker); }
+/* As wide as each other, unless one has more to say. */
+:host(.is-docked) footer .btn { flex: 1 1 auto; min-width: 0; padding-inline: 8px; }
+:host(.is-docked) app-save-problem { max-width: none; margin-inline: var(--journal-pad); }

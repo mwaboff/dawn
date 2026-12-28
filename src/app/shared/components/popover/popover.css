@@ -65,28 +65,34 @@
 .popover__close:hover { color: var(--color-parchment); }
 .popover__close:focus-visible { outline-offset: -4px; }
 
-.popover__shade { display: none; }
+.popover__shade { position: fixed; inset: 0; display: none; background: rgba(10, 8, 6, .6); }
+.popover__shade--always { display: block; }
+.popover__shade--light { background: rgba(10, 8, 6, .35); }
+
+/* On a tablet, whose keyboard would cover what stands beside its button. */
+.popover[data-dock] {
+  position: fixed;
+  inset: auto 8px calc(var(--keyboard) + 8px) auto;
+  max-height: min(40rem, 100dvh - var(--keyboard) - 16px);
+  margin: 0;
+}
+.popover[data-dock='left'] { inset-inline: 8px auto; }
 
 /* A sheet on phones, also held sideways, where there is room neither over nor under the button. */
 @media (max-width: 720px), (max-height: 500px) {
-  .popover__shade {
-    position: fixed;
-    inset: 0;
-    display: block;
-    background: rgba(10, 8, 6, .6);
-  }
+  .popover__shade { display: block; }
 
-  .popover {
+  .popover, .popover[data-dock] {
     position: fixed;
-    inset: auto 0 0;
+    inset: auto 0 var(--keyboard);
     width: auto;
     max-width: none;
-    max-height: 85dvh;
+    max-height: min(100dvh - var(--keyboard), max(12rem, min(85dvh, 100dvh - var(--keyboard) - var(--room-above))));
     margin: 0;
     border-width: 1px 0 0;
     border-radius: 12px 12px 0 0;
     box-shadow: none;
   }
 
-  .popover--tall { inset: 0; height: auto; max-height: none; border: 0; border-radius: 0; }
+  .popover--tall { inset: 0 0 var(--keyboard); height: auto; max-height: none; border: 0; border-radius: 0; }
 }

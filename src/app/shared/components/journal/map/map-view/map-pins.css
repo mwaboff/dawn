@@ -1,0 +1,22 @@
+/* Its button is larger than its sign, for a finger. */
+.pin { position: absolute; z-index: 1; display: grid; place-items: center; width: 44px; height: 44px; margin: -22px; cursor: pointer; }
+.pin:is(:focus-visible, .is-dragged) { z-index: 3; }
+.is-dragged { cursor: grabbing; }
+.is-placing { cursor: crosshair; }
+/* The tap is for the spot, whatever lies there. */
+.is-placing .pin { pointer-events: none; }
+.sign { width: 32px; height: 32px; padding: 6px; border: 2px solid; border-radius: 50%; background: var(--color-bg-dark); color: var(--color-accent-bright); box-shadow: 0 2px 6px var(--shade); }
+.pin:is(:hover, :focus-visible) .sign { background: var(--color-wood); }
+.pin--hidden .sign { border-style: dashed; color: var(--color-parchment-a85); }
+/* There is no room for its sign until the map is closer. */
+.has-dot { z-index: 2; }
+.dot { width: 14px; height: 14px; border: 3px solid; border-radius: 50%; background: currentColor; color: var(--color-accent-bright); box-shadow: 0 0 0 2px var(--color-bg-dark); }
+.pin--hidden .dot { background: var(--color-bg-dark); color: var(--color-parchment-a85); }
+
+.label { position: absolute; width: max-content; max-width: 10.5rem; padding: 2px 8px; border-radius: 3px; background: var(--chip); font-size: .9375rem; font-weight: 500; line-height: 1.35; text-align: center; text-wrap: balance; overflow-wrap: anywhere; color: var(--color-parchment); }
+.pin--hidden .label { outline: 1px dashed var(--color-parchment-a70); outline-offset: -1px; }
+.label:not([data-side]) { visibility: hidden; }
+.label[data-side='below'] { top: 42px; left: 50%; translate: -50%; }
+.label[data-side='above'] { bottom: 42px; left: 50%; translate: -50%; }
+.label[data-side='right'] { left: 42px; top: 50%; translate: 0 -50%; }
+.label[data-side='left'] { right: 42px; top: 50%; translate: 0 -50%; }

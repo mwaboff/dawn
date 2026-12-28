@@ -8,6 +8,7 @@ import { AuthService } from '../../core/services/auth.service';
 import { DiceRollerService } from '../../core/services/dice-roller.service';
 import { DiceType } from '../../shared/models/dice-roller.model';
 import { rollFocusRefresh } from './utils/focus-refresh.utils';
+import { JournalLink } from '../../shared/components/journal/journal-link/journal-link';
 import { SavingSpinner } from '../../shared/components/saving-spinner/saving-spinner';
 import { ResourceTracker } from '../../shared/components/resource-tracker/resource-tracker';
 import { FormatTextPipe } from '../../shared/pipes/format-text.pipe';
@@ -25,6 +26,7 @@ import { CompanionCreateSubmission, CompanionUpdateSubmission } from './componen
 import { UnsavedEdits } from './components/unsaved-edits/unsaved-edits';
 import { HoldsChanges } from '../../core/guards/unsaved-changes.guard';
 import { ANSWER_TIMEOUT_MS } from '../../shared/utils/save-queue';
+import { keepScrollPlace } from '../../shared/utils/scroll-place.utils';
 import { ChangeKeeper, UnsavedChanges } from '../../shared/services/unsaved-changes.service';
 import { CompanionService } from '../../shared/services/companion.service';
 import { CompanionApiResponse } from '../../shared/models/companion-api.model';
@@ -124,7 +126,7 @@ function pickFields(values: SheetValues, keep: (field: SheetField) => boolean): 
   templateUrl: './character-sheet.html',
   styleUrls: ['./character-sheet.css', './character-sheet-layout.css', './character-sheet-panels.css', './character-sheet-equipment.css', './character-sheet-notes.css', './character-sheet-restricted.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [SavingSpinner, RouterLink, FormatTextPipe, InventorySection, ModifierIndicator, DiceRoller, DecimalPipe, LowerCasePipe, BeastformSection, MartialStancePanel, TransformationPanel, ResourceTracker, CompanionPanel, ItemFormModal, RestrictedCardPlaceholder, LockIcon, PrayerDiceTracker, UnsavedEdits],
+  imports: [JournalLink, SavingSpinner, RouterLink, FormatTextPipe, InventorySection, ModifierIndicator, DiceRoller, DecimalPipe, LowerCasePipe, BeastformSection, MartialStancePanel, TransformationPanel, ResourceTracker, CompanionPanel, ItemFormModal, RestrictedCardPlaceholder, LockIcon, PrayerDiceTracker, UnsavedEdits],
   host: {
     '(window:beforeunload)': 'onBeforeUnload($event)',
     // A phone can close a page it has hidden without another word.
@@ -307,6 +309,9 @@ export class CharacterSheet implements ChangeKeeper, HoldsChanges, OnInit {
     return sheet !== null && user !== null && sheet.ownerId === user.id;
   });
 
+  /** The campaign whose Journal the owner can open from here. */
+  readonly journalCampaignId = computed(() => (this.isOwner() ? this.rawSheet()?.campaignId : undefined));
+
   /**
    * Deliberately the signed-in viewer rather than the sheet's owner: the inventory uses this to
    * decide whose homebrew the edit shortcut appears on, and a GM looking at a player's sheet may
@@ -444,6 +449,7 @@ export class CharacterSheet implements ChangeKeeper, HoldsChanges, OnInit {
 
   constructor() {
     inject(UnsavedChanges).watch(this);
+    keepScrollPlace(() => this.characterSheet() !== null);
     effect(() => {
       // Nothing is left to lose, so go where the player was heading.
       if (this.answerLeaving() && !this.failedText()) this.onLeavingAnswered(true);

@@ -1,0 +1,108 @@
+@let page = written();
+<header class="journal-settles">
+  <button type="button" class="journal-link cancel" [disabled]="page.isSaving()" (click)="cancel()">Cancel</button>
+  <h1 #heading tabindex="-1" [class.sr-only]="endsSession() && !isWide()">{{ isNew() ? headingOfNew(form().kind) : form().kind === 'SESSION' ? 'Recap' : 'Edit' }}</h1>
+  @if (isWide() && !isPicture()) {
+    <button type="button" class="btn btn--secondary preview" (click)="togglePreview()">{{ isPreview() ? 'Back to the text' : 'Preview' }}</button>
+  }
+  <button type="button" class="btn btn--primary save" [attr.aria-disabled]="page.isSaving()" (keydown)="ignoreHeldEnter($event)" (click)="hasToRead($event) || saved.emit()">
+    {{ page.isSaving() ? 'Saving' : endsSession() ? 'Save and end session' : 'Save' }}
+  </button>
+</header>
+
+@if (problemText(); as problem) {
+  <app-save-problem [message]="problem">
+    @switch (page.problem()?.kind) {
+      @case ('notEnded') {
+        <button type="button" class="btn btn--secondary" (keydown)="ignoreHeldEnter($event)" (click)="saved.emit()">Try again</button>
+      }
+      @case ('failed') {
+        <button type="button" class="btn btn--secondary" (keydown)="ignoreHeldEnter($event)" (click)="hasToRead($event) || saved.emit()">Try again</button>
+      }
+      @case ('changed') {
+        <button type="button" class="btn btn--secondary" (click)="asking.set('loadOther')">Load the other version</button>
+        <button type="button" class="btn btn--secondary" (keydown)="ignoreHeldEnter($event)" (click)="hasToRead($event) || page.keepMine()">Keep mine</button>
+      }
+      @case ('notDeleted') {
+        <button type="button" class="btn btn--secondary" (click)="page.deletePage()">Try again</button>
+      }
+      @case ('noSheet') {
+        <button type="button" class="btn btn--secondary" (keydown)="ignoreHeldEnter($event)" (click)="hasToRead($event) || page.saveWithoutSheet()">Save without it</button>
+      }
+      @case ('noPicture') {
+        @if (!isPicture()) {
+          <button type="button" class="btn btn--secondary" (keydown)="ignoreHeldEnter($event)" (click)="hasToRead($event) || page.saveWithoutPicture()">Save without it</button>
+        }
+      }
+      @case ('deleted') {
+        <button type="button" class="btn btn--secondary" (click)="page.saveAsNew()">Save as a new page</button>
+      }
+    }
+  </app-save-problem>
+}
+@if (!page.isKeptOnDevice()) {
+  <app-save-problem message="This device can’t keep a copy. Save before you close this page." />
+}
+
+@if (preview(); as shown) {
+  <div #scroller class="scroll">
+    <app-journal-page-view [campaignId]="campaignId()" [page]="shown" [pages]="index().pages" />
+  </div>
+} @else {
+  <div #scroller class="scroll">
+    @if (isWide() && !isPicture()) {
+      <app-journal-textarea-bar hides><app-journal-insert-picture [campaignId]="campaignId()" /></app-journal-textarea-bar>
+    }
+    @if (isCharacter()) {
+      <p class="character">{{ form().title }}</p>
+    } @else {
+      <label class="journal-field title">
+        <span>{{ form().kind === 'PERSON' ? 'Name' : 'Title' }}</span>
+        <input #title type="text" autocomplete="off" maxlength="200" [value]="form().title"
+          [attr.aria-invalid]="lacksTitle() || null" [attr.aria-describedby]="lacksTitle() ? 'journal-title-problem' : null"
+          (input)="page.change({ title: title.value })" />
+      </label>
+    }
+    @if (lacksTitle()) {
+      <p id="journal-title-problem" class="title-problem" role="alert">The page needs a {{ form().kind === 'PERSON' ? 'name' : 'title' }}.</p>
+    }
+    @if (npcChoices(); as npcs) {
+      <app-journal-npc-choice [npcs]="npcs" (chosen)="chooseNpc($event)" />
+    }
+    <app-journal-page-details [campaignId]="campaignId()" [form]="form()" [index]="index()" [pageId]="page.pageId()" [isSaving]="page.isSaving()"
+      (changed)="page.change($event)" (deleted)="page.deletePage()" />
+
+    @for (part of parts(); track part.key; let i = $index) {
+      <app-journal-part-editor
+        [part]="part"
+        [sign]="signOf(part)"
+        [pageAudience]="pageAudience()"
+        [storedAudience]="storedAudienceOf(part)"
+        [players]="index().players"
+        [pages]="linkablePages()"
+        [canMoveUp]="hasPartBeside(i, -1)"
+        [canMoveDown]="hasPartBeside(i, 1)"
+        [canUndoHiding]="page.justHidden() === part.key"
+        (changed)="page.changePart(part.key, $event)"
+        (audienceChosen)="page.chooseReaders(part.key, $event.audience, $event.givenTo)"
+        (moved)="movePart(part.key, $event)"
+        (deleted)="deletePart(part.key)"
+        (restored)="restorePart(part.key)"
+        (linesHidden)="hideLines(part, $event)"
+        (hidingUndone)="undoHiding()"
+      />
+    }
+    @if (!isPicture()) {
+      <button type="button" class="journal-link add" (click)="addPart()"><span aria-hidden="true">+&nbsp;</span>Add a part</button>
+    }
+  </div>
+}
+
+@if (!isWide() && !isPicture()) {
+  <app-journal-textarea-bar docked hides><app-journal-insert-picture [campaignId]="campaignId()" /></app-journal-textarea-bar>
+}
+
+@if (asking()) {
+  <app-confirm-dialog title="Discard your changes?" message="You can’t get them back." confirmLabel="Discard" cancelLabel="Keep writing" surface="sheet"
+    (confirmed)="discard()" (cancelled)="asking.set(null)" />
+}

@@ -13,7 +13,7 @@ import { isEditedSince } from '../../utils/encounter-edits.utils';
 import { fightName } from '../../utils/fight-name.utils';
 import { ANSWER_TIMEOUT_MS, SaveQueue } from '../../utils/save-queue';
 import { nameInFight } from './adversary-names';
-import { ReopenRefused, isRefused } from './fight-refusals';
+import { ReopenRefused, isInvalid } from './fight-refusals';
 import { rosterOf } from './roster';
 import { RosterChange, RosterChanges } from './roster-changes';
 import { SpotlightPayments } from './spotlight-payments';
@@ -437,7 +437,7 @@ export class FightState {
   /** Looks for the usual reason, another fight of the same encounter in the same place. */
   private explainRefusedReopen(error: unknown): Observable<never> {
     const run = this.run();
-    if (!run || !isRefused(error) || this.unconfirmed()) return throwError(() => error);
+    if (!run || !isInvalid(error) || this.unconfirmed()) return throwError(() => error);
 
     const { encounterId, campaignId } = run;
     return this.runService.getRuns({ status: 'ACTIVE', campaignId }).pipe(

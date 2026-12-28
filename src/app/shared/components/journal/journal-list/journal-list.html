@@ -1,0 +1,52 @@
+<ul>
+  @if (tonight(); as session) {
+    <li>
+      <app-journal-row
+        [label]="session.label"
+        [note]="session.note"
+        [isNew]="session.isNew === true"
+        [isCurrent]="openPageId() === session.id"
+        (chosen)="go.emit({ kind: 'page', pageId: session.id })"
+      />
+    </li>
+  }
+  @if (nextSession(); as number) {
+    <li class="start"><button type="button" class="btn btn--secondary" (click)="started.emit()">Start session {{ number }}</button></li>
+  }
+  @if (notes(); as notes) {
+    <li><app-journal-row label="GM notes" [note]="notes.mark" [isCurrent]="beside()?.kind === 'notes'" (chosen)="go.emit({ kind: 'notes' })" /></li>
+  }
+
+  @for (section of sections(); track section.id) {
+    @let isOpen = openSection() === section.id;
+    <li [class.after-rule]="$first && (tonight() || nextSession() || notes())">
+      <app-journal-row
+        [label]="section.title"
+        [isNew]="section.isNew && !isOpen"
+        [isOpen]="beside() ? isOpen : undefined"
+        [isCurrent]="beside()?.kind === 'section' && isOpen"
+        (chosen)="onSection(section.id)"
+      />
+      @if (isOpen) {
+        <ul class="things">
+          @for (entry of section.entries; track entry.page?.id ?? entry.character?.sheetId) {
+            <li>
+              <button type="button" class="thing" [attr.aria-current]="isOpenBeside(entry) ? 'page' : null" [disabled]="!entry.page && !canOpenSheets()" (click)="onEntry(entry)">
+                <span class="thing__title">{{ entry.title }}</span>
+                <!-- Its cards say all this while the section itself is what is open. -->
+                @if (beside()?.kind !== 'section') {
+                  @if (entry.page?.isNew) {
+                    <app-journal-dot />
+                  }
+                  @if (entry.page?.audience; as audience) {
+                    <app-journal-audience-mark [audience]="audience" [players]="players()" [unsure]="unsure().get(entry.page!.id)" />
+                  }
+                }
+              </button>
+            </li>
+          }
+        </ul>
+      }
+    </li>
+  }
+</ul>

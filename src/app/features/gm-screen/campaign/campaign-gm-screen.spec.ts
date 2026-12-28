@@ -1,4 +1,4 @@
-import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BreakpointObserver } from '@angular/cdk/layout';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
@@ -11,6 +11,7 @@ import { FIGHT_FEAR } from '../../../shared/components/encounter-run/fight-fear'
 import { Fights } from '../../../shared/components/encounter-run/fights';
 import { AuthService } from '../../../core/services/auth.service';
 import { UnsavedChanges } from '../../../shared/services/unsaved-changes.service';
+import { GmNotes } from './gm-notes.service';
 import { GmScreenContext } from './gm-screen-context.service';
 
 function buildCampaign(overrides: Partial<CampaignResponse> = {}): CampaignResponse {
@@ -38,6 +39,9 @@ describe('CampaignGmScreen', () => {
   let el: HTMLElement;
   let httpTesting: HttpTestingController;
 
+  // The page loads it when its tab opens. Here that must not depend on how busy the machine is.
+  beforeAll(() => import('../../../shared/components/journal/journal-view/journal-view'));
+
   function setup(): void {
     TestBed.configureTestingModule({
       imports: [CampaignGmScreen],
@@ -60,6 +64,9 @@ describe('CampaignGmScreen', () => {
     return screen;
   }
 
+  /** The box for them is in the Journal, which loads later. */
+  const notes = () => fixture.componentRef.injector.get(GmNotes);
+
   afterEach(() => {
     // Or a test that makes the window a phone's leaves it that way for the next one.
     vi.restoreAllMocks();
@@ -73,6 +80,8 @@ describe('CampaignGmScreen', () => {
       .filter(request => !request.cancelled)
       .forEach(request => request.flush([]));
     httpTesting.match(r => r.url.endsWith('/campaigns/1')).forEach(request => request.flush(buildCampaign()));
+    httpTesting.match(r => r.url.includes('/journal')).filter(request => !request.cancelled)
+      .forEach(request => request.flush('no', { status: 404, statusText: 'Not Found' }));
     httpTesting.verify();
   });
 
@@ -84,7 +93,7 @@ describe('CampaignGmScreen', () => {
     expect(component).toBeTruthy();
   });
 
-  it('shows the bar, the party and the notes to a game master', () => {
+  it('shows the bar, the party and the Journal to a game master', async () => {
     setup();
     const authService = TestBed.inject(AuthService);
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -93,11 +102,11 @@ describe('CampaignGmScreen', () => {
     fixture.detectChanges();
     httpTesting.expectOne(r => r.url.includes('/campaigns/1')).flush(buildCampaign());
     fixture.detectChanges();
+    await vi.waitFor(() => expect(el.querySelector('app-journal-view')).toBeTruthy());
 
     expect(el.querySelector('h1')?.textContent).toBe('Test Campaign');
     expect(el.querySelector('.fear__value')?.textContent).toBe('3');
     expect(el.querySelector('aside h2')?.textContent).toBe('Party');
-    expect(el.querySelector('#gm-notes-textarea')).toBeTruthy();
     expect(el.querySelector('app-pinned-rules')).toBeTruthy();
   });
 
@@ -181,7 +190,7 @@ describe('CampaignGmScreen', () => {
     expect(tab()).toBe('stage-tab-rules');
 
     press('Escape');
-    expect(tab()).toBe('stage-tab-notes');
+    expect(tab()).toBe('stage-tab-journal');
     expect(el.querySelector(window)).toBeTruthy();
     press('Escape');
     expect(el.querySelector(window)).toBeNull();
@@ -297,9 +306,7 @@ describe('CampaignGmScreen', () => {
     it('stays open when Escape answers "Leave without saving?"', async () => {
       vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('full'); });
       pressName();
-      const input = el.querySelector<HTMLTextAreaElement>('#gm-notes-textarea')!;
-      input.value = 'typed';
-      input.dispatchEvent(new Event('input'));
+      notes().type('typed');
       const answer = component.canLeave();
       fixture.detectChanges();
 
@@ -398,7 +405,7 @@ describe('CampaignGmScreen', () => {
       fixture.detectChanges();
     }
     const table = () => el.querySelector('.table')!;
-    const button = (label: string) => Array.from(el.querySelectorAll('button')).find(({ textContent }) => textContent!.trim() === label)!;
+    const button = (label: string) => Array.from(el.querySelectorAll('button')).find(({ ariaLabel, textContent }) => (ariaLabel ?? textContent!.trim()) === label)!;
     const press = async (label: string) => {
       button(label).focus();
       button(label).click();
@@ -411,9 +418,19 @@ describe('CampaignGmScreen', () => {
       load();
 
       expect(table().classList).toContain('is-upright');
-      expect(table().classList).not.toContain('page-bare');
+      expect(table().classList).toContain('page-bare');
       expect(el.querySelectorAll('app-live-status')).toHaveLength(1);
       expect(el.querySelector('aside')!.getAttribute('role')).toBeNull();
+    });
+
+    it('gives the Journal on such a tablet room from the party', async () => {
+      show(false);
+      load();
+      const isShort = () => [...el.querySelectorAll('.is-short')].map(({ localName }) => localName);
+      expect(isShort()).toContain('app-sheet-viewer-panel');
+
+      await press('Rules');
+      expect(isShort()).toEqual([]);
     });
 
     it('gives a phone its own class, and the party as the panel of its tab', () => {
@@ -468,7 +485,7 @@ describe('CampaignGmScreen', () => {
       fixture.detectChanges();
 
       expect(el.querySelector('.fear__value')?.textContent).toBe('9');
-      expect(el.querySelector<HTMLTextAreaElement>('#gm-notes-textarea')?.value).toBe('theirs');
+      expect(notes().newer()?.text).toBe('theirs');
     });
 
     it.each([
@@ -477,14 +494,12 @@ describe('CampaignGmScreen', () => {
       [404, 'This campaign no longer exists'],
     ])('says why it stopped after a %i, and keeps the page and the typed notes', (status, reason) => {
       openPage();
-      const input = el.querySelector<HTMLTextAreaElement>('#gm-notes-textarea')!;
-      input.value = 'typed';
-      input.dispatchEvent(new Event('input'));
+      notes().type('typed');
       checkAgain().flush('no', { status, statusText: 'Refused' });
       fixture.detectChanges();
 
       expect(el.querySelector('.top__messages app-save-problem')?.textContent).toContain(reason);
-      expect(el.querySelector<HTMLTextAreaElement>('#gm-notes-textarea')?.value).toBe('typed');
+      expect(notes().text()).toBe('typed');
       fixture.destroy();
       httpTesting.match(r => r.url.includes('/gm-notes')).forEach(request => request.flush(buildCampaign()));
       localStorage.clear();
@@ -613,9 +628,7 @@ describe('CampaignGmScreen', () => {
       // The first check. A save waits for its answer.
       httpTesting.expectOne(r => r.url.endsWith('/campaigns/1')).flush(buildCampaign());
       fixture.detectChanges();
-      const input: HTMLTextAreaElement = el.querySelector('#gm-notes-textarea')!;
-      input.value = 'typed';
-      input.dispatchEvent(new Event('input'));
+      notes().type('typed');
     }
 
     afterEach(() => {
@@ -649,7 +662,7 @@ describe('CampaignGmScreen', () => {
       vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('full'); });
       typeNotes();
       const answer = component.canLeave();
-      el.querySelector('#gm-notes-textarea')!.dispatchEvent(new Event('blur'));
+      notes().save();
       httpTesting.expectOne(r => r.url.includes('/gm-notes')).flush(buildCampaign({ gmNotes: 'typed', gmNotesVersion: 1 }));
       fixture.detectChanges();
 
@@ -738,10 +751,10 @@ describe('CampaignGmScreen', () => {
         signIn();
         fixture = createScreen();
         fixture.detectChanges();
-        httpTesting.expectOne(r => r.url.includes('/campaigns/1')).flush(buildCampaign());
+        httpTesting.expectOne(r => r.url.endsWith('/campaigns/1')).flush(buildCampaign());
         fixture.detectChanges();
 
-        expect(fixture.nativeElement.querySelector('#gm-notes-textarea').value).toBe('typed');
+        expect(notes().text()).toBe('typed');
         expect(TestBed.inject(Fights).failedText()).toBe('Grub (Tokens) in Mill cellar');
       });
 
