@@ -418,7 +418,7 @@ describe('CampaignGmScreen', () => {
       load();
 
       expect(table().classList).toContain('is-upright');
-      expect(table().classList).not.toContain('page-bare');
+      expect(table().classList).toContain('page-bare');
       expect(el.querySelectorAll('app-live-status')).toHaveLength(1);
       expect(el.querySelector('aside')!.getAttribute('role')).toBeNull();
     });
