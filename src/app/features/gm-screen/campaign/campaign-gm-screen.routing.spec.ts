@@ -220,7 +220,7 @@ describe('CampaignGmScreen, going from one campaign to another', () => {
     expect(notes()).toBeNull();
     await click('Rules');
     await click('Journal');
-    await click('Session notes');
+    await click('GM notes');
 
     expect(notes().value).toBe('typed in 1');
     await vi.waitFor(() => expect(sent(NOTES).request.body.gmNotes).toBe('typed in 1'), { timeout: 2000 });
@@ -279,7 +279,7 @@ describe('CampaignGmScreen, going from one campaign to another', () => {
       expect(address()).toBe('/campaign/1');
     });
 
-    describe.each([['the notes', 'Session notes', false], ['tonight’s session', 'Tonight', true]])('leads to the list from %s, which stood beside it', (_, name, isRunning) => {
+    describe.each([['the notes', 'GM notes', false], ['tonight’s session', 'Tonight', true]])('leads to the list from %s, which stood beside it', (_, name, isRunning) => {
       const isKept = () => (isRunning ? title() === 'Session 6' : notes() !== null);
 
       async function resize(to: number): Promise<void> {

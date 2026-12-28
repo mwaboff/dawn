@@ -38,7 +38,7 @@ describe('JournalPlace', () => {
     [people, 'People'],
     [page('silas'), 'Silas'],
     [{ kind: 'table' }, 'On the table'],
-    [{ kind: 'notes' }, 'Session notes'],
+    [{ kind: 'notes' }, 'GM notes'],
   ])('names the place it goes back to: %o', (from, name) => {
     way.set({ at: from, trail: [] });
     place.go(page('inn'));

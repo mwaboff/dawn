@@ -10,10 +10,11 @@
 
 .start { gap: 8px; font-size: 1rem; }
 .state { display: flex; align-items: center; min-height: 44px; padding-block: 4px 8px; color: var(--color-accent-bright); }
+/* What the players don't have yet. That they see no more of it is only news. */
 .is-trouble { color: var(--color-error-text-on-dark); }
 
 .buttons { display: flex; gap: 10px; margin-top: 8px; }
-.btn { display: inline-flex; min-width: 136px; align-items: center; justify-content: center; gap: 8px; font-size: 1rem; }
+.buttons .btn { display: inline-flex; min-width: 136px; align-items: center; justify-content: center; gap: 8px; font-size: 1rem; }
 
 app-save-problem { --text-sm: 1rem; margin-bottom: 8px; }
 
@@ -21,5 +22,5 @@ app-save-problem { --text-sm: 1rem; margin-bottom: 8px; }
 
 @container journal (max-width: 639px) {
   :host { max-width: none; padding: 6px var(--journal-pad) 10px; }
-  .btn { flex: 1; }
+  .buttons .btn { flex: 1; }
 }

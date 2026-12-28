@@ -2,19 +2,21 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { NEVER, map, switchMap, throwError, timer } from 'rxjs';
+import { NEVER, delay, map, switchMap, throwError, timer } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AuthService } from '../../../core/services/auth.service';
-import { GmJournalPage, JournalIndex } from '../../models/journal-api.model';
+import { GmJournalPage, JournalAudience, JournalAudienceChange, JournalIndex } from '../../models/journal-api.model';
 import { JournalService } from '../../services/journal.service';
 import { FakeJournalLive, fakeJournalLive } from '../../testing/fake-journal-live';
 import { atSpecTime, clickAgain, clickOnce, clickTwice } from '../../testing/clicks';
 import { FakeJournalServer } from '../../testing/fake-journal-server';
 import { ALL, GM, gmJournalPage, some } from '../../testing/journal-samples';
 import { LAPTOP, PHONE, button, hasButton, nameOf } from '../../testing/journal-screen';
+import { audienceIn, statesOn, withAudiences } from './audience/describe-sharing';
 import { JournalLive } from './journal-live.service';
 import { JOURNAL_START, JournalWay } from './journal-place';
+import { ChosenAudience, withoutHidden } from './journal-sharing';
 import { JournalCovers, JournalView } from './journal-view/journal-view';
 import { FearSharing } from './table/fear-sharing';
 import { GameTable } from './table/game-table.service';
@@ -29,6 +31,52 @@ class Host {
   readonly way = signal<JournalWay>(JOURNAL_START);
   covers?: JournalCovers;
 }
+
+describe('withoutHidden', () => {
+  type Audiences = Readonly<Record<string, JournalAudience>>;
+  const players = [7, 8, 9].map(userId => ({ userId, name: `player ${userId}`, characterNames: [] }));
+  const pageWith = ({ inn, ...parts }: Audiences) => (
+    gmJournalPage('inn', { audience: inn, parts: Object.entries(parts).map(([id, audience]) => ({ id, text: id, audience })) }));
+  const audiencesOn = (page: GmJournalPage) => Object.fromEntries(statesOn(page).map(({ id, audience }) => [id, audience]));
+
+  /** @param steps the audiences before the save, after it, and after each change that opened the page */
+  function undoAll(...steps: Audiences[]): { changes: number; left: Audiences } {
+    const pages = steps.reduce<GmJournalPage[]>((all, step) => [...all, pageWith({ ...audiencesOn(all.at(-1) ?? pageWith(step)), ...step })], []);
+    const changes = pages.slice(1).map((page, i): JournalAudienceChange => {
+      const changed = Object.keys(steps[i + 1]);
+      const statesIn = (of: GmJournalPage) => statesOn(of).filter(({ id }) => changed.includes(id));
+      return { now: statesIn(page), before: statesIn(pages[i]), state: '', readers: '' };
+    });
+    const chosen = Object.entries(steps[1]).map(([id, audience]): ChosenAudience => ({ id, audience, givenTo: [] }));
+    const undone = withoutHidden(changes, chosen, pages[0], pages.at(-1)!, players);
+    const left = [...undone].reverse().reduce((page, { now, before }) => {
+      // The server undoes only what is still as the change left it.
+      expect(now.map(({ id, audience }) => audienceIn(statesOn(page), id, audience))).toEqual(now.map(({ audience }) => audience));
+      return withAudiences(page, before);
+    }, pages.at(-1)!);
+    return { changes: undone.length, left: audiencesOn(left) };
+  }
+
+  it.each<[string, Audiences[], Audiences]>([
+    ['what was only given', [{ inn: ALL, a: GM }, { a: some(7) }], { inn: ALL, a: GM }],
+    ['only the giving of what went from one player to another', [{ inn: ALL, a: some(7) }, { a: some(8) }], { inn: ALL, a: GM }],
+    ['it from none who had it all the time', [{ inn: ALL, a: some(7, 8) }, { a: some(8, 9) }], { inn: ALL, a: some(8) }],
+    ['the page as well, but not what was set to "GM only" while nobody had that', [{ inn: GM, a: ALL, b: ALL }, { a: GM, b: some(7) }, { inn: some(7) }], { inn: GM, a: GM, b: ALL }],
+    ['a part from the player who got it with the page, instead of the one who had both', [{ inn: some(7), a: ALL }, { a: some(8) }, { inn: some(7, 8) }], { inn: some(7), a: GM }],
+    ['a page that was opened in two steps', [{ inn: some(8), a: ALL }, { a: some(7, 9) }, { inn: some(8, 9), a: some(9) }, { a: some(7, 9) }], { inn: some(8), a: GM }],
+    ['the right things of all in one save', [
+      { inn: some(7), given: GM, hidden: ALL, moved: some(7), unseen: some(9) },
+      { given: some(8), hidden: GM, moved: some(8), unseen: GM },
+      { inn: some(7, 8) },
+    ], { inn: some(7), given: GM, hidden: GM, moved: GM, unseen: GM }],
+  ])('takes back %s', (_, steps, left) => {
+    expect(undoAll(...steps).left).toEqual(left);
+  });
+
+  it('leaves nothing to undo of what was only hidden', () => {
+    expect(undoAll({ inn: ALL, a: some(7), b: ALL }, { a: GM, b: some(7, 8) })).toEqual({ changes: 0, left: { inn: ALL, a: GM, b: some(7, 8) } });
+  });
+});
 
 describe('Who sees what in the Journal', () => {
   let live: FakeJournalLive;
@@ -543,6 +591,8 @@ describe('Who sees what in the Journal', () => {
       expect(host.querySelector('.thing[aria-current] app-journal-audience-mark')!.textContent!.trim()).toBe('Tam Reed');
       await press('Places');
       expect(host.querySelector('app-journal-section-view app-journal-audience-mark')!.textContent!.trim()).toBe('Tam Reed');
+      // Not twice beside each other.
+      expect(host.querySelector('app-journal-list .thing')!.textContent!.trim()).toBe('The inn');
     });
 
     it('are no buttons where nothing can be changed', async () => {
@@ -739,6 +789,35 @@ describe('Who sees what in the Journal', () => {
       expect(message()).toBe('“In the cellar” is hidden from Tam Reed and Nim Ashe. Tam Reed and Nim Ashe still have the name of the page.');
       await press('Undo');
       expect(audienceOf('cellar')).toEqual(some(7, 8, 9));
+    });
+
+    it('undoes all of it before anything that is written meanwhile is saved', async () => {
+      await render({ audience: ALL, parts: [{ id: 'cellar', heading: 'In the cellar', text: 'Barrels', audience: some(7, 8, 9) }] });
+      await ask('“In the cellar”');
+      server.next.push('slow', 'slow');
+      await tap(box('Tam Reed'));
+      await tap(box('Nim Ashe'));
+      await wait(2200);
+      expect(audienceOf('cellar')).toEqual(some(9));
+
+      const undoAudience = server.undoAudience.getMockImplementation()!;
+      server.undoAudience.mockImplementation((...args) => undoAudience(...args).pipe(delay(1000)));
+      await press('Undo');
+      // The news of it is quicker than the answer.
+      await changeElsewhere(() => undefined);
+      await press('Edit');
+      const area = host.querySelector('textarea')!;
+      area.value = 'It was the duke.';
+      area.dispatchEvent(new Event('input'));
+      await settle();
+      await press('Save');
+      await wait(2200);
+
+      expect(server.undoAudience).toHaveBeenCalledTimes(2);
+      expect(audienceOf('cellar')).toEqual(some(7, 8, 9));
+      expect(stored().parts[0].text).toBe('Barrels');
+      expect(host.textContent).toContain('Not saved: who can see this page has changed.');
+      expect(host.querySelector('textarea')!.value).toBe('It was the duke.');
     });
 
     it('gives nothing to a player who was ticked and taken off again meanwhile', async () => {
@@ -1135,6 +1214,60 @@ describe('Who sees what in the Journal', () => {
       expect(message()).toBe('Tam Reed can see “In the cellar” now, and the name of its page.');
       await press('Undo');
       expect([stored().audience, audienceOf('cellar'), audienceOf('roof')]).toEqual([GM, ALL, ALL]);
+    });
+
+    describe('with "Undo" after a save that hid something, too', () => {
+      const cellarAndRoof = (cellar: JournalAudience, roof: JournalAudience) => (
+        { parts: [{ id: 'cellar', heading: 'In the cellar', text: 'Barrels', audience: cellar }, { id: 'roof', heading: 'On the roof', text: 'Tiles', audience: roof }] });
+
+      it.each<[string, JournalAudience, () => Promise<void>, JournalAudience]>([
+        ['from everyone', ALL, () => press('GM only', inPopover()!), GM],
+        ['from one of two', some(7, 8), () => tap(box('Nim Ashe')), some(7)],
+      ])('takes back what it gave, and leaves hidden what it hid: %s', async (_, before, hide, after) => {
+        await render({ audience: ALL, ...cellarAndRoof(before, GM) });
+        await press('Edit');
+        await ask('In the cellar');
+        await hide();
+        if (inPopover()) await press('Close');
+        await ask('On the roof');
+        await press('Everyone', inPopover()!);
+        await save();
+        expect(message()).toBe('Everyone can see “On the roof” now.');
+
+        await press('Undo');
+        expect(message()).toBe('“On the roof” is hidden from everyone.');
+        expect([audienceOf('cellar'), audienceOf('roof')]).toEqual([after, GM]);
+      });
+
+      it('leaves it hidden for when the page is shared, if nobody had that before', async () => {
+        await render(cellarAndRoof(ALL, ALL));
+        await press('Edit');
+        await ask('In the cellar');
+        await press('Always GM only', inPopover()!);
+        await ask('On the roof');
+        await tap(box('Tam Reed'));
+        await press('Close');
+        await save();
+        expect(message()).toBe('Tam Reed can see “On the roof” now, and the name of its page.');
+
+        await press('Undo');
+        expect([stored().audience, audienceOf('cellar'), audienceOf('roof')]).toEqual([GM, GM, ALL]);
+      });
+
+      it('takes back what went from one player to another, and gives it back to nobody', async () => {
+        await render({ audience: ALL, ...cellarAndRoof(some(7), GM) });
+        await press('Edit');
+        await ask('In the cellar');
+        await tap(box('Tam Reed'));
+        await tap(box('Nim Ashe'));
+        await press('Close');
+        await save();
+
+        expect(message()).toContain('Nim Ashe can see “In the cellar” now. It is hidden from Tam Reed.');
+        await press('Undo');
+        expect(message()).toContain('“In the cellar” is hidden from everyone.');
+        expect(audienceOf('cellar')).toEqual(GM);
+      });
     });
 
     it('gives several parts, each to its own', async () => {

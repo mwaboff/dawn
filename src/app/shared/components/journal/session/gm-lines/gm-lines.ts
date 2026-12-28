@@ -96,6 +96,12 @@ export class GmLines {
     return stored ? partReaders(this.page().audience, stored.audience) : waiting!.audience;
   }
 
+  /** On a phone "GM only" would take the room of the line, and its lock says the same. On a button the eye does so for "Everyone", as for most lines. */
+  protected hasWords({ readers }: PartSign, isButton = false): boolean {
+    if (readers?.kind === 'GM') return this.session().isWide();
+    return !isButton || readers?.kind !== 'ALL';
+  }
+
   private meantFor(line: GmLine): PartSign {
     const readers = this.readersOf(line);
     return { readers, words: audienceWords(readers, this.index().players), isOwn: true };

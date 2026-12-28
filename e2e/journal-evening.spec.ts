@@ -146,11 +146,13 @@ test('an evening: lines, a note that the players read while it is written, and t
 
   await evening.putOnTable(await evening.addPage({ kind: 'PLACE', title: 'The ferry' }));
   await expect(evening.onTheTable(nora, 'The ferry')).toBeVisible();
-  await gm.tap('Write the recap');
-  await gm.tap('Who sees this part: GM only');
-  await gm.tap(/^Everyone/);
+  await gm.tap('End session');
   await gm.page.getByRole('textbox', { name: 'Text', exact: true }).fill('You crossed the river.');
   await gm.tap('Save and end session');
+  await expect(gm.page.getByText('The recap is GM only.')).toBeVisible();
+  await expect(nora.page.getByText('Lines from the evening')).toBeVisible();
+  await expect(nora.page.getByText('You crossed the river.')).toBeHidden();
+  await gm.tap('Share with everyone');
   await expect(nora.page.getByText('You crossed the river.')).toBeVisible();
   // The evening is over, so nothing lies on the table any more.
   await expect(evening.onTheTable(nora, 'The ferry')).toBeHidden();

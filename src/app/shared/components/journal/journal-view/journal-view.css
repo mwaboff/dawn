@@ -40,6 +40,8 @@ nav .journal-link { align-self: flex-start; padding-left: 6px; }
 
 .text { display: block; max-width: 674px; padding: 22px 18px 56px; }
 .text--full { max-width: none; }
+/* Clear of a message that stays until the GM does something. */
+.has-offer .text { padding-bottom: 104px; }
 
 /* A map takes the list's room too. Way back and "Edit" stand in the line of its title. */
 .journal.has-map { --map-bar-start: 52px; grid-template-columns: minmax(0, 1fr); }
@@ -86,14 +88,26 @@ app-save-problem { --control-min-h: 44px; position: sticky; bottom: 12px; min-he
   .journal { display: block; }
 }
 
+@container journal (min-width: 640px) {
+  /* What the keyboard leads to is not to stand behind the title that stays. */
+  .is-tonight { scroll-padding-top: 72px; }
+  /* Over the text that it is about, not over the list. */
+  .journal:not(.has-map) ~ app-journal-sharing-message { left: 236px; }
+}
+
 @container journal (max-width: 759px) {
   .journal { grid-template-columns: 206px minmax(0, 1fr); gap: 0 4px; }
+}
+
+@container journal (min-width: 640px) and (max-width: 759px) {
+  .journal:not(.has-map) ~ app-journal-sharing-message { left: 210px; }
 }
 
 @container journal (max-width: 639px) {
   .has-map { --map-bar-end: 64px; }
   .journal { --journal-title-size: 1.625rem; grid-template-columns: minmax(0, 1fr); }
   .text { max-width: 706px; margin-inline: auto; padding: 16px var(--journal-pad) 40px; }
+  .has-offer .text { padding-bottom: 128px; }
   .is-list { padding-bottom: 24px; }
   .tools { padding: 6px 6px 0; }
   app-save-problem { margin-inline: var(--journal-pad); }

@@ -1,11 +1,11 @@
 import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { NEVER } from 'rxjs';
+import { NEVER, delay, tap } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AuthService } from '../../../../core/services/auth.service';
-import { GmJournalLine } from '../../../models/journal-api.model';
+import { GmJournalLine, JournalAudience } from '../../../models/journal-api.model';
 import { JournalService } from '../../../services/journal.service';
 import { ScreenLayout } from '../../../services/screen-layout.service';
 import { FakeJournalLive, fakeJournalLive } from '../../../testing/fake-journal-live';
@@ -14,6 +14,7 @@ import { FakeJournalServer } from '../../../testing/fake-journal-server';
 import { gmJournalPage } from '../../../testing/journal-samples';
 import { LAPTOP, PHONE, button, hasButton } from '../../../testing/journal-screen';
 import { installResizeObserverStub } from '../../../testing/resize-observer.stub';
+import { ANSWER_TIMEOUT_MS } from '../../../utils/save-queue';
 import { JournalLive } from '../journal-live.service';
 import { JOURNAL_START, JournalWay } from '../journal-place';
 import { JournalView } from '../journal-view/journal-view';
@@ -142,13 +143,25 @@ describe('A session in the Journal of a GM', () => {
   describe('starting one', () => {
     beforeEach(() => server.pages.delete('s6'));
 
-    it('is a row of the list, and leads to its page with the cursor in the field', async () => {
+    it('is a button above the list, and leads to its page with the cursor in the field', async () => {
       server.pages.set('s5', gmJournalPage('s5', { kind: 'SESSION', title: 'Session 5', session: { number: 5, running: false } }));
       await render(PHONE, null);
+      expect(button('Start session 6').classList).toContain('btn');
       await press('Start session 6');
 
       expect(server.startSession).toHaveBeenCalledExactlyOnceWith(7, { number: 6, date: TODAY });
       expect(host.querySelector('h1')!.textContent).toBe('Session 6');
+      expect(document.activeElement).toBe(field());
+    });
+
+    it.each([PHONE, LAPTOP])('stands once in an empty Journal, below the other ways to begin: %i', async width => {
+      server.pages.clear();
+      await render(width, null);
+      const ways = all('.main button, app-journal-list button').map(element => element.textContent!.trim()).filter(Boolean);
+      expect(ways.filter(words => words.startsWith('Start session'))).toEqual(['Start session 1']);
+      expect(ways.indexOf('Start session 1')).toBeGreaterThan(ways.indexOf('New page'));
+
+      await press('Start session 1');
       expect(document.activeElement).toBe(field());
     });
 
@@ -203,6 +216,13 @@ describe('A session in the Journal of a GM', () => {
       await settle();
       expect(document.querySelector('app-journal-picture-viewer')).not.toBeNull();
       expect(host.querySelector('app-journal-line-editor')).toBeNull();
+    });
+
+    it.each([[PHONE, ['', 'Nim Ashe', '']], [LAPTOP, ['GM only', 'Nim Ashe', '']]])('has names of players beside it, and "GM only" in words only where there is room: %i', async (width, words) => {
+      tonight([line('a', 'Silas lies.', { audience: { kind: 'GM' } }), line('b', 'For one', { audience: { kind: 'SOME', userIds: [12] } }), line('c', 'For all')]);
+      await render(width);
+      expect(all('app-journal-gm-lines li').map(row => row.querySelector('.who__words')?.textContent!.trim() ?? '')).toEqual(words);
+      expect(hasButton('Who sees this line: GM only')).toBe(true);
     });
 
     it('is in sight once it is written, also if the GM had scrolled up', async () => {
@@ -272,12 +292,12 @@ describe('A session in the Journal of a GM', () => {
       server.next.push('lost');
       await type('The bridge is gone.');
       await press('Everyone');
-      expect(says('No answer for a line. Everyone may have it already. It is kept on this device.')).toBe(true);
+      expect(says('One line may not have arrived. It is safe on this device.')).toBe(true);
 
       await hear();
       expect(texts()).toEqual(['The bridge is gone.']);
       expect(rows()).toEqual(['The bridge is gone.']);
-      expect(says('No answer')).toBe(false);
+      expect(says('may not have arrived')).toBe(false);
     });
 
     it('stands there once, and says who it is for, while it is not known whether it arrived', async () => {
@@ -314,6 +334,58 @@ describe('A session in the Journal of a GM', () => {
       await hear();
       expect(texts()).toEqual(['One', 'Two']);
       expect(rows()).toEqual(['One', 'Two']);
+    });
+
+    it('says of several that they may not have arrived if that is so for one of them', async () => {
+      await render(PHONE);
+      server.next.push(0, 0, 0);
+      await type('One');
+      await press('Everyone');
+      await type('Two');
+      await press('GM only');
+      expect(says('2 lines may not have arrived. They are safe on this device.')).toBe(true);
+    });
+
+    describe('and the button above its field', () => {
+      const live = 'Write live for everyone';
+      const pointer = (type: string) => document.body.dispatchEvent(new Event(type, { bubbles: true }));
+      beforeEach(async () => {
+        await render(PHONE);
+        field().focus();
+        await settle();
+      });
+
+      it.each(['pointerup', 'pointercancel'])('moves the lines only after the click that takes the cursor away: %s', async release => {
+        pointer('pointerdown');
+        field().blur();
+        await settle(500);
+        expect(hasButton(live)).toBe(true);
+        pointer(release);
+        expect(hasButton(live)).toBe(true);
+        await settle();
+        expect(hasButton(live)).toBe(false);
+      });
+
+      it('goes at once with a key, and stays with a press in the field', async () => {
+        pointer('pointerdown');
+        pointer('pointerup');
+        await settle();
+        expect(hasButton(live)).toBe(true);
+        field().blur();
+        await settle();
+        expect(hasButton(live)).toBe(false);
+      });
+
+      it('leaves nothing behind when the page is left right then', async () => {
+        pointer('pointerdown');
+        pointer('pointerup');
+        fixture.destroy();
+        const focus = vi.spyOn(Document.prototype, 'activeElement', 'get');
+        await vi.advanceTimersByTimeAsync(1000);
+        pointer('pointerup');
+        await vi.advanceTimersByTimeAsync(1000);
+        expect(focus).not.toHaveBeenCalled();
+      });
     });
 
     it('does not go to everyone by itself after more than a minute', async () => {
@@ -376,17 +448,32 @@ describe('A session in the Journal of a GM', () => {
         await hear();
         await hear();
         expect(texts()).toEqual(['Four notes', 'Silas lies.']);
-        expect(says('Couldn’t save a line: who can see it has changed. It is kept on this device.')).toBe(true);
+        expect(says('Not saved: this line has other readers now.')).toBe(true);
         expect(rows()[1]).toBe(secret);
         expect(all('app-journal-gm-lines li')[1].textContent).toMatch(/Not saved\s*Everyone/);
 
-        await press('Check it');
+        // The focus alone, as when a finger goes down on it, brings nothing that would push it away.
+        button('Look at it').focus();
+        await settle();
+        expect(hasButton('Write live for everyone')).toBe(false);
+        await press('Look at it');
         expect(editor().value).toBe(secret);
-        expect(says('Not saved: who can see it has changed.')).toBe(true);
+        expect(says('Not saved: this line has other readers now.')).toBe(true);
         expect(host.querySelector('app-journal-line-editor app-journal-audience-label')!.textContent).toContain('Everyone');
         await settle(1000);
         await press('Save');
         expect(server.lines()[1]).toMatchObject({ text: secret, audience: { kind: 'ALL' } });
+      });
+
+      it('leads there also where the session stands beside the list by itself', async () => {
+        await render(LAPTOP, null);
+        await tap('Silas lies.');
+        shareElsewhere();
+        await type(secret, editor());
+        await press('Save');
+        await hear();
+        await press('Look at it');
+        expect(editor().value).toBe(secret);
       });
 
       it('takes no tap for an answer that comes before the GM can have read why', async () => {
@@ -397,8 +484,8 @@ describe('A session in the Journal of a GM', () => {
         clickTwice(button('Save'), 'finger');
         await settle();
         await hear();
-        await press('Check it');
-        expect(says('Not saved: who can see it has changed.')).toBe(true);
+        await press('Look at it');
+        expect(says('Not saved: this line has other readers now.')).toBe(true);
         await settle(800);
         clickNow(button('Save'));
         await settle();
@@ -421,26 +508,26 @@ describe('A session in the Journal of a GM', () => {
           server.next.splice(0);
         }
         expect(says('Couldn’t save 3 lines. They are kept on this device.')).toBe(true);
-        expect(hasButton('Check')).toBe(false);
+        expect(hasButton('Look at')).toBe(false);
         server.setLine('a', { audience: { kind: 'ALL' } });
         shareElsewhere();
         await hear();
         await hear();
         expect(texts()).toEqual(['Four notes', 'Silas lies.', 'The bitter end']);
-        expect(says('Couldn’t save 2 lines: who can see them has changed. They are kept on this device.')).toBe(true);
+        expect(says('Not saved: these 2 lines have other readers now.')).toBe(true);
         expect(hasButton('Try again to save what you wrote')).toBe(false);
 
         server.next.push(0);
         await type('Rain');
         await press('GM only');
-        expect(says('Couldn’t save 3 lines. Who can see 2 of them has changed. They are kept on this device.')).toBe(true);
+        expect(says('Couldn’t save 3 lines. 2 of them have other readers now. They are kept on this device.')).toBe(true);
         await press('Try again to save what you wrote');
         expect(texts()).toEqual(['Four notes', 'Silas lies.', 'The bitter end', 'Rain']);
 
-        await press('Check them');
+        await press('Look at them');
         expect(editor().value).toBe('Four secret notes');
         await press('Save');
-        await press('Check it');
+        await press('Look at it');
         expect(editor().value).toBe(secret);
         await press('Save');
         expect(texts()).toEqual(['Four secret notes', secret, 'The bitter end', 'Rain']);
@@ -459,7 +546,7 @@ describe('A session in the Journal of a GM', () => {
         await press('Save');
         fixture.componentInstance.way.set({ at: { kind: 'page', pageId: 's6' }, trail: [] });
         await settle();
-        await press('Check it');
+        await press('Look at it');
         await settle();
         expect(host.querySelector('h1')!.textContent).toContain('Session 5');
         expect(editor().value).toBe('An old secret');
@@ -479,7 +566,7 @@ describe('A session in the Journal of a GM', () => {
         await hear(shareElsewhere);
         await press('Save');
         expect(texts()).toEqual(['Four notes', 'Silas lies.']);
-        expect(says('Couldn’t save a line: who can see it has changed.')).toBe(true);
+        expect(says('Not saved: this line has other readers now.')).toBe(true);
       });
 
       it('keeps what was meant for one player from the others', async () => {
@@ -490,7 +577,7 @@ describe('A session in the Journal of a GM', () => {
         await hear(shareElsewhere);
         await press('Save');
         expect(texts()).toEqual(['Four notes', 'Silas lies.']);
-        expect(says('who can see it has changed')).toBe(true);
+        expect(says('this line has other readers now')).toBe(true);
       });
 
       it('keeps it from them also when the server was away meanwhile', async () => {
@@ -506,7 +593,7 @@ describe('A session in the Journal of a GM', () => {
         await hear();
         await press('Try again to save what you wrote');
         expect(texts()).toEqual(['Four notes', 'Silas lies.']);
-        expect(says('who can see it has changed')).toBe(true);
+        expect(says('this line has other readers now')).toBe(true);
       });
 
       it('knows a line for the GM only by its key, and does not write into it once everyone has it', async () => {
@@ -520,7 +607,7 @@ describe('A session in the Journal of a GM', () => {
         await press('GM only');
         await hear();
         expect(texts()).toEqual(['Four notes', 'Silas lies.', 'Nim is here']);
-        expect(says('who can see it has changed')).toBe(true);
+        expect(says('this line has other readers now')).toBe(true);
       });
 
       it('sends nothing for an Enter that is held down', async () => {
@@ -546,7 +633,7 @@ describe('A session in the Journal of a GM', () => {
         await press('Save');
         await settle(2000);
         // The browser clicks a button only if nobody prevents that.
-        expect(pressKey(button('Check it'), { repeat: true }).defaultPrevented).toBe(true);
+        expect(pressKey(button('Look at it'), { repeat: true }).defaultPrevented).toBe(true);
         await tap(secret);
         expect(pressKey(button('Save'), { repeat: true }).defaultPrevented).toBe(true);
       });
@@ -567,7 +654,7 @@ describe('A session in the Journal of a GM', () => {
         await type('Nim was here', editor());
         await press('Save');
         expect(server.lines().at(-1)!.text).toBe('Nim was here');
-        expect(says('who can see it has changed')).toBe(false);
+        expect(says('this line has other readers now')).toBe(false);
       });
 
       it('does not count that the GM has just given the line to everyone', async () => {
@@ -579,7 +666,7 @@ describe('A session in the Journal of a GM', () => {
         await type('Silas lied.', editor());
         await press('Save');
         expect(server.lines()[1]).toMatchObject({ text: 'Silas lied.', audience: { kind: 'ALL' } });
-        expect(says('who can see it has changed')).toBe(false);
+        expect(says('this line has other readers now')).toBe(false);
       });
 
       it('does not count the change that the GM has just made here', async () => {
@@ -592,7 +679,7 @@ describe('A session in the Journal of a GM', () => {
         await type('Five notes', editor());
         await press('Save');
         expect(server.lines()[0]).toMatchObject({ text: 'Five notes', audience: { kind: 'GM' } });
-        expect(says('who can see it has changed')).toBe(false);
+        expect(says('this line has other readers now')).toBe(false);
       });
     });
 
@@ -605,6 +692,15 @@ describe('A session in the Journal of a GM', () => {
       await press('Cancel');
       expect(rows()[0]).toBe('Four notes');
       expect(server.editLine).not.toHaveBeenCalled();
+    });
+
+    it('says in words that it is not known who sees it, also on a phone', async () => {
+      await render(PHONE);
+      server.next.push(0);
+      server.getGmPage.mockReturnValue(NEVER);
+      await press('Who sees this line: Everyone');
+      await press('GM only', document.querySelector('.popover')!);
+      expect(all('app-journal-gm-lines .who__words').map(words => words.textContent!.trim())).toEqual(['Not known', 'Not known']);
     });
 
     it('asks before it deletes one', async () => {
@@ -625,7 +721,7 @@ describe('A session in the Journal of a GM', () => {
       expect(rows()).toEqual(['Silas lies.', 'Five notes']);
       expect(says('it was deleted on another device')).toBe(true);
 
-      await press('Check it');
+      await press('Look at it');
       await press('GM only');
       expect(server.lines()[1]).toMatchObject({ text: 'Five notes', audience: { kind: 'GM' } });
     });
@@ -635,7 +731,8 @@ describe('A session in the Journal of a GM', () => {
       server.next.push(0);
       await type('The traitor is Silas');
       await press('Everyone');
-      await press('Not known');
+      await press('Not sure it arrived');
+      expect(says('Everyone may have this line already.')).toBe(true);
       await press('Delete');
       await press('Delete');
       expect(server.addLine.mock.calls.slice(1).map(([, { audience }]) => audience.kind)).not.toContain('ALL');
@@ -645,8 +742,8 @@ describe('A session in the Journal of a GM', () => {
       server.next.push('lost');
       await type('Nim is his sister');
       await press('Everyone');
-      expect(says('No answer for a line. Everyone may have it already.')).toBe(true);
-      await press('Not known');
+      expect(says('One line may not have arrived.')).toBe(true);
+      await press('Not sure it arrived');
       await press('GM only');
       await hear();
       expect(server.lines().at(-1)).toMatchObject({ text: 'Nim is his sister', audience: { kind: 'GM' } });
@@ -705,7 +802,7 @@ describe('A session in the Journal of a GM', () => {
       await render(PHONE);
       field().focus();
       await settle(1000);
-      clickOnce(button('Write the recap').parentElement!);
+      clickOnce(button('End session').parentElement!);
       clickAgain(button('Write live for everyone'), 'finger');
       await settle();
       expect(host.querySelector('app-journal-line-field')!.classList).not.toContain('is-live');
@@ -717,6 +814,7 @@ describe('A session in the Journal of a GM', () => {
       await settle();
       await press('Write live for everyone');
       expect(says('Live: everyone sees what you type')).toBe(true);
+      expect(field().placeholder).toBe('');
       expect(server.addLine).not.toHaveBeenCalled();
 
       await type('Something');
@@ -763,7 +861,7 @@ describe('A session in the Journal of a GM', () => {
       server.setLine(server.lines()[0].id, { audience: { kind: 'GM' }, live: false });
       await type('Silas');
       await settle(400);
-      expect(says('No longer live: the line is hidden.')).toBe(true);
+      expect(says('Players no longer see you type, and this line is hidden. Your text is still here.')).toBe(true);
       clickNow(button('Done'));
       await settle();
       expect(texts()).toEqual(['S']);
@@ -784,7 +882,7 @@ describe('A session in the Journal of a GM', () => {
 
       await press('Tonight');
       expect(rows()).toEqual(['Silas']);
-      expect(says('who can see it has changed')).toBe(true);
+      expect(says('this line has other readers now')).toBe(true);
     });
 
     it('says that one player has the line now, before that player gets the rest', async () => {
@@ -793,7 +891,7 @@ describe('A session in the Journal of a GM', () => {
       server.setLine(server.lines()[0].id, { audience: { kind: 'SOME', userIds: [12] }, live: false });
       await type('The duke did it');
       await settle(400);
-      expect(says('No longer live: only Nim Ashe can see this line. They get the rest with “Done”.')).toBe(true);
+      expect(says('Players no longer see you type. “Done” sends the rest to Nim Ashe only.')).toBe(true);
       expect(texts()).toEqual(['The duke']);
       await press('Done');
       expect(server.lines()[0]).toMatchObject({ text: 'The duke did it', audience: { kind: 'SOME', userIds: [12] } });
@@ -805,7 +903,26 @@ describe('A session in the Journal of a GM', () => {
       server.changeElsewhere('s6', { audience: { kind: 'SOME', userIds: [11] } });
       await type('The duke did it');
       await settle(400);
-      expect(says('No longer live: only Tam Reed can see this line.')).toBe(true);
+      expect(says('“Done” sends the rest to Tam Reed only.')).toBe(true);
+    });
+
+    it('is red only while something is not sent', async () => {
+      const isRed = () => host.querySelector('app-journal-line-field .state')!.classList.contains('is-trouble');
+      await render(PHONE);
+      await goLive('S');
+      expect(isRed()).toBe(false);
+      server.next.push(0);
+      await type('Silas');
+      await settle(400);
+      expect(isRed()).toBe(true);
+
+      await settle(20_000);
+      expect(isRed()).toBe(false);
+      server.setLine(server.lines()[0].id, { live: false });
+      await type('Silas lies');
+      await settle(400);
+      expect(says('Players no longer see you type.')).toBe(true);
+      expect(isRed()).toBe(false);
     });
 
     it('does not bring the rest to anybody while it is not known who that is', async () => {
@@ -815,10 +932,10 @@ describe('A session in the Journal of a GM', () => {
       server.getGmPage.mockImplementationOnce(() => NEVER);
       await type('The duke did it');
       await settle(400);
-      expect(says('No longer live. Checking who sees this line now.')).toBe(true);
+      expect(host.querySelector('app-journal-line-field .state')!.textContent).toBe('Players no longer see you type.');
       await press('Done');
       expect(texts()).toEqual(['The duke']);
-      expect(says('Couldn’t save a line: who can see it has changed.')).toBe(true);
+      expect(says('Not saved: this line has other readers now.')).toBe(true);
     });
 
     const leavePage = (type: 'pagehide' | 'pageshow') => window.dispatchEvent(new Event(type));
@@ -829,7 +946,7 @@ describe('A session in the Journal of a GM', () => {
       server.setLine(server.lines()[0].id, { live: false });
       await type('The abbot is');
       await settle(400);
-      expect(says('No longer live. Everyone gets the rest with “Done”.')).toBe(true);
+      expect(says('Players no longer see you type. “Done” sends them the rest.')).toBe(true);
       await type('The abbot is the murderer');
       leavePage('pagehide');
       await comeBack();
@@ -837,7 +954,7 @@ describe('A session in the Journal of a GM', () => {
       await hear();
       expect(texts()).toEqual(['The abbot is']);
       expect(rows()).toEqual(['The abbot is the murderer']);
-      expect(says('Couldn’t save a line: it is no longer live.')).toBe(true);
+      expect(says('Couldn’t save a line: its end wasn’t sent.')).toBe(true);
     });
 
     it('sends with "Try again" what had no answer, and leaves what is no longer live to the GM', async () => {
@@ -858,7 +975,7 @@ describe('A session in the Journal of a GM', () => {
 
       expect(texts()).toEqual(['The abbot is', 'Rain']);
       expect(rows()).toContain('The abbot is the murderer');
-      expect(says('Couldn’t save a line: it is no longer live.')).toBe(true);
+      expect(says('Couldn’t save a line: its end wasn’t sent.')).toBe(true);
     });
 
     it('goes on when the browser brings the page back as it was', async () => {
@@ -908,7 +1025,7 @@ describe('A session in the Journal of a GM', () => {
       server.setLine(server.lines()[0].id, null);
       await type('Silas');
       await settle(400);
-      expect(says('No longer live: the line was deleted.')).toBe(true);
+      expect(says('Players no longer see you type, and this line was deleted.')).toBe(true);
       expect(field().value).toBe('Silas');
       expect(server.lines()).toEqual([]);
     });
@@ -939,7 +1056,7 @@ describe('A session in the Journal of a GM', () => {
     it('begins with the lines for everyone, is for the GM only, and ends the session with the save', async () => {
       await render(PHONE);
       await type('Half a sentence');
-      await press('Write the recap');
+      await press('End session');
       expect(recap().value).toBe('Four notes');
       expect(server.lines().at(-1)).toMatchObject({ text: 'Half a sentence', audience: { kind: 'GM' } });
 
@@ -963,7 +1080,7 @@ describe('A session in the Journal of a GM', () => {
       server.pages.set('odile', gmJournalPage('odile', { title: 'Odile Marrow', audience: { kind: 'ALL' } }));
       server.pages.set('s6', { ...page(), shown: [{ id: 'odile', kind: 'PERSON', title: 'Odile Marrow' }] });
       await render(PHONE);
-      await press('Write the recap');
+      await press('End session');
       expect(recap().value).toBe('Four notes\n\nYou saw [[Odile Marrow]].');
 
       await type(`${recap().value} She lied.`, recap());
@@ -971,9 +1088,18 @@ describe('A session in the Journal of a GM', () => {
       expect(page().parts[0].text).toBe('Four notes\n\nYou saw [Odile Marrow](page:odile). She lied.');
     });
 
+    it('is read from its top, however far down the GM was in the lines', async () => {
+      await render(PHONE);
+      host.querySelector('.main')!.scrollTop = 240;
+      await press('End session');
+      await press('Save and end session');
+      expect(page().session?.running).toBe(false);
+      expect(host.querySelector('.main')!.scrollTop).toBe(0);
+    });
+
     it('takes the lines along that still wait, before the session ends', async () => {
       await render(PHONE);
-      await press('Write the recap');
+      await press('End session');
       TestBed.inject(LineDrafts).put(7, { key: 'late', pageId: 's6', at: Date.now(), text: 'The last word', audience: { kind: 'GM' }, step: 1 });
       await press('Save and end session');
       expect(server.lines().map(({ text }) => text)).toContain('The last word');
@@ -982,7 +1108,7 @@ describe('A session in the Journal of a GM', () => {
 
     it('can stay empty, which only ends the session', async () => {
       await render(PHONE);
-      await press('Write the recap');
+      await press('End session');
       await type('', recap());
       await press('Save and end session');
       expect(page()).toMatchObject({ session: { running: false }, parts: [] });
@@ -991,7 +1117,7 @@ describe('A session in the Journal of a GM', () => {
 
     it('lets the session go on with "Cancel", without a question or a draft', async () => {
       await render(PHONE);
-      await press('Write the recap');
+      await press('End session');
       await press('Cancel');
       expect(page().session!.running).toBe(true);
       expect(field()).not.toBeNull();
@@ -1000,18 +1126,63 @@ describe('A session in the Journal of a GM', () => {
 
     it('goes on with one that was begun, with the lines since then', async () => {
       await render(PHONE);
-      await press('Write the recap');
+      await press('End session');
       await type('Bells rang.', recap());
       await comeBack();
       await type('Nib is missing.');
       await press('Everyone');
-      await press('Write the recap');
+      await press('End session');
       expect(recap().value).toBe('Bells rang.\n\nNib is missing.');
+    });
+
+    it('has "End session" in a bar above the lines, which goes with it', async () => {
+      const hasBar = () => host.querySelector('app-journal-page-view')!.classList.contains('is-running');
+      await render(LAPTOP);
+      expect(hasBar()).toBe(true);
+      await press('End session');
+      await press('Save and end session');
+      expect(hasBar()).toBe(false);
+    });
+
+    describe('of a session that stood beside the list by itself', () => {
+      beforeEach(async () => {
+        await render(LAPTOP, null);
+        await press('End session');
+      });
+      const expectRecap = () => {
+        expect(host.querySelector('.main h1')!.textContent).toBe('Session 6');
+        expect(host.querySelector('.main .part')!.textContent).toContain('Four notes');
+        expect(message()).toContain('The recap is GM only.');
+      };
+
+      it('is what the GM sees once it is saved', async () => {
+        await press('Save and end session');
+        expectRecap();
+        await hear();
+        expectRecap();
+      });
+
+      it('is so too if the session had ended without an answer', async () => {
+        server.stopSession.mockImplementationOnce(() => {
+          server.next.push('lost');
+          return server.stopSession();
+        });
+        await press('Save and end session');
+        await hear();
+        await press('Try again');
+        expectRecap();
+      });
+
+      it('is left with "Cancel" for the lines', async () => {
+        await press('Cancel');
+        expect(field()).not.toBeNull();
+        expect(rows()).toEqual(['Four notes', 'Silas lies.']);
+      });
     });
 
     it('stays open if the session could not be ended', async () => {
       await render(PHONE);
-      await press('Write the recap');
+      await press('End session');
       server.stopSession.mockImplementationOnce(() => {
         server.next.push(503);
         return server.stopSession();
@@ -1024,6 +1195,527 @@ describe('A session in the Journal of a GM', () => {
       expect(page().session!.running).toBe(false);
       expect(page().parts).toHaveLength(1);
       expect(recap()).toBeNull();
+    });
+
+    describe('that only the GM sees', () => {
+      const EVERYONE = { kind: 'ALL' };
+      const recapAudience = () => page().parts[0].audience;
+      const share = () => button('Share with everyone');
+      async function endSession(width = PHONE): Promise<void> {
+        await render(width);
+        await press('End session');
+        await press('Save and end session');
+      }
+
+      it('says so once it is saved, and gives it to everyone with one tap, and back with "Undo"', async () => {
+        await endSession();
+        expect(message()).toContain('The recap is GM only.');
+        expect(hasButton('Undo')).toBe(false);
+        expect(recapAudience()).toEqual({ kind: 'GM' });
+
+        await press('Share with everyone');
+        expect(server.setAudience).toHaveBeenCalledExactlyOnceWith(7, { type: 'PART', id: page().parts[0].id, audience: EVERYONE, openPage: true, readers: expect.any(String) });
+        expect(recapAudience()).toEqual(EVERYONE);
+        expect(message()).toContain('Everyone can see the recap now.');
+        await press('Undo');
+        expect(recapAudience()).toEqual({ kind: 'GM' });
+      });
+
+      it('says so until the GM does something, and again after a look into the window', async () => {
+        await endSession();
+        await settle(60_000);
+        await hear();
+        expect(message()).toContain('The recap is GM only.');
+
+        await press('Who sees the recap');
+        expect(document.querySelectorAll('.message')).toHaveLength(0);
+        await press('Who sees the recap: GM only');
+        expect(message()).toContain('The recap is GM only.');
+        await press('Edit');
+        await press('Cancel');
+        expect(message()).toBe('');
+      });
+
+      it.each([['leaves', 'Journal'], ['shows the page', 'Show']])('says it no more once the GM %s', async (_, words) => {
+        await endSession();
+        await press(words);
+        expect(hasButton('Share with everyone')).toBe(false);
+      });
+
+      describe('with lines hidden in it', () => {
+        const readByPlayers = () => page().parts.filter(({ audience }) => audience.kind === 'ALL').map(({ text }) => text);
+        const end = (fate: 503 | 'slow') => server.stopSession.mockImplementationOnce(() => {
+          server.next.push(fate);
+          return server.stopSession();
+        });
+        const refuseTheEnd = () => end(503);
+        const afterOneShared = (then: () => void) => server.setAudience.mockImplementationOnce((campaignId, request) => server.setAudience(campaignId, request).pipe(tap(then)));
+        const refuseAfterOne = () => afterOneShared(() => server.next.push(403));
+        const areaWith = (text: string) => (all('app-journal-part-editor textarea') as HTMLTextAreaElement[]).find(({ value }) => value.includes(text))!;
+        async function hide(text: string): Promise<void> {
+          const area = areaWith(text);
+          const start = area.value.indexOf(text);
+          area.focus();
+          area.setSelectionRange(start, start + text.length);
+          await settle();
+          await press('Hide the selected lines');
+        }
+
+        beforeEach(async () => {
+          await render(PHONE);
+          await press('End session');
+        });
+
+        it.each([
+          ['at its start', 'Silas lies.\n\nFour notes', ['Four notes']],
+          ['at its end', 'Four notes\n\nSilas lies.', ['Four notes']],
+          ['in its middle', 'Four notes\n\nSilas lies.\n\nThe bridge is gone.', ['Four notes', 'The bridge is gone.']],
+        ])('gives everyone the rest, and takes that back with "Undo": %s', async (_, text, rest) => {
+          await type(text, recap());
+          await hide('Silas lies.');
+          await press('Save and end session');
+          expect(message()).toContain('The recap is GM only.');
+          expect(readByPlayers()).toEqual([]);
+
+          await press('Share with everyone');
+          expect(message()).toContain('Everyone can see the recap now.');
+          expect(readByPlayers()).toEqual(rest);
+          await press('Undo');
+          expect(message()).toContain('The recap is hidden from everyone.');
+          expect(readByPlayers()).toEqual([]);
+        });
+
+        it.each<[string, () => void]>([
+          ['the second was refused', () => refuseAfterOne()],
+          ['the answer for the first was lost', () => server.next.push('lost')],
+        ])('says so if only some of the rest was shared, and takes nothing back once all of it is: %s', async (_, fail) => {
+          await type('Ask [[Silas]].\n\nSilas lies.\n\nThe bridge is gone.', recap());
+          await hide('Silas lies.');
+          await press('Save and end session');
+          fail();
+          await press('Share with everyone');
+          expect(message()).toContain('Only a part of the recap was shared.');
+          expect(readByPlayers()).toEqual(['Ask [Silas](page:silas).']);
+
+          await press('Share with everyone');
+          expect(message()).toContain('Everyone can see the recap now.');
+          expect(message()).toContain('Everyone can read “Silas” in it, but can’t open that page.');
+          expect(hasButton('Undo')).toBe(false);
+          expect(readByPlayers()).toEqual(['Ask [Silas](page:silas).', 'The bridge is gone.']);
+        });
+
+        it('says so again for each part that is still left, and in the end what the links in all of them give away', async () => {
+          await type('Ask [[Silas]].\n\nSilas lies.\n\nThe bridge is gone.\n\nNib lies.\n\nBells rang.', recap());
+          await hide('Silas lies.');
+          await hide('Nib lies.');
+          await press('Save and end session');
+          for (const count of [1, 2]) {
+            refuseAfterOne();
+            await press('Share with everyone');
+            expect(message()).toContain('Only a part of the recap was shared.');
+            expect(readByPlayers()).toHaveLength(count);
+          }
+          await press('Share with everyone');
+          expect(message()).toContain('Everyone can see the recap now. Everyone can read “Silas” in it, but can’t open that page.');
+          expect(readByPlayers()).toEqual(['Ask [Silas](page:silas).', 'The bridge is gone.', 'Bells rang.']);
+        });
+
+        it('says so too if the page has other readers since the first of them', async () => {
+          await type('Four notes\n\nSilas lies.\n\nThe bridge is gone.', recap());
+          await hide('Silas lies.');
+          await press('Save and end session');
+          afterOneShared(() => server.pages.set('s6', { ...page(), audience: { kind: 'SOME', userIds: [11] } }));
+          await press('Share with everyone');
+          expect(message()).toContain('Only a part of the recap was shared. The page has other readers now.');
+          await press('Share with everyone');
+          expect(page().audience).toEqual(EVERYONE);
+          expect(readByPlayers()).toEqual(['Four notes', 'The bridge is gone.']);
+        });
+
+        it.each<[string, number, JournalAudience]>([
+          ['the first of them was hidden', 0, { kind: 'GM' }],
+          ['the first of them was left to one player', 0, { kind: 'SOME', userIds: [11] }],
+          ['the rest was given to one player', 2, { kind: 'SOME', userIds: [11] }],
+        ])('offers nothing more if %s since', async (_, changed, audience) => {
+          await type('Four notes\n\nSilas lies.\n\nThe bridge is gone.', recap());
+          await hide('Silas lies.');
+          await press('Save and end session');
+          refuseAfterOne();
+          await press('Share with everyone');
+          server.pages.set('s6', { ...page(), parts: page().parts.map((part, i) => (i === changed ? { ...part, audience } : part)) });
+          await press('Share with everyone');
+          expect(message()).toBe('Couldn’t share the recap. Who can see the page has changed in the meantime.');
+          expect(page().parts.map(part => part.audience)).toEqual([EVERYONE, { kind: 'GM' }, { kind: 'GM' }].map((as, i) => (i === changed ? audience : as)));
+        });
+
+        it('does not say that nothing has changed if the page is open again, but not all that was given before', async () => {
+          await type('Four notes\n\nSilas lies.\n\nThe bridge is gone.\n\nNib lies.\n\nBells rang.', recap());
+          await hide('Silas lies.');
+          await hide('Nib lies.');
+          await press('Save and end session');
+          for (const count of [1, 2]) {
+            refuseAfterOne();
+            await press('Share with everyone');
+            expect(readByPlayers()).toHaveLength(count);
+          }
+          server.pages.set('s6', { ...page(), audience: { kind: 'SOME', userIds: [11] } });
+          await press('Share with everyone');
+          expect(message()).toContain('Only a part of the recap was shared. The page has other readers now.');
+          refuseAfterOne();
+          await press('Share with everyone');
+          expect(message()).toBe('Couldn’t share the recap.');
+          expect(readByPlayers()).toEqual(['Four notes']);
+        });
+
+        it.each<[string, () => Promise<void>, string]>([
+          ['hidden', () => hide('The bridge is gone.'), 'The bridge is gone.'],
+          ['written and hidden', async () => {
+            await type('Nib did it.', areaWith('The bridge is gone.'));
+            await hide('Nib did it.');
+          }, 'Nib did it.'],
+          ['written', () => type('Nib did it.', areaWith('The bridge is gone.')), 'Nib did it.'],
+        ])('is shared as it was with the tap: what is %s before all of it is answered waits in the editor', async (_, change, text) => {
+          await type('Four notes\n\nSilas lies.\n\nThe bridge is gone.', recap());
+          await hide('Silas lies.');
+          await press('Save and end session');
+          server.setAudience.mockImplementationOnce((campaignId, request) => server.setAudience(campaignId, request).pipe(delay(1000)));
+          await press('Share with everyone');
+          // The news of it is quicker than the answer, so the editor knows who can see the page.
+          await hear();
+          await press('Edit');
+          await change();
+          await press('Save');
+          await settle(1100);
+
+          expect(readByPlayers()).toEqual(['Four notes', 'The bridge is gone.']);
+          expect(says('Not saved: who can see this page has changed.')).toBe(true);
+          expect(areaWith(text)).toBeDefined();
+        });
+
+        it('does not wait for good for the second answer', async () => {
+          await type('Four notes\n\nSilas lies.\n\nThe bridge is gone.', recap());
+          await hide('Silas lies.');
+          await press('Save and end session');
+          afterOneShared(() => server.next.push('silent'));
+          await press('Share with everyone');
+          expect(message()).toBe('');
+          await settle(ANSWER_TIMEOUT_MS);
+          expect(message()).toContain('Only a part of the recap was shared.');
+          await press('Share with everyone');
+          expect(readByPlayers()).toEqual(['Four notes', 'The bridge is gone.']);
+        });
+
+        it('goes on where it stopped if it is refused again while the page opens', async () => {
+          await type('Four notes\n\nSilas lies.\n\nThe bridge is gone.', recap());
+          await hide('Silas lies.');
+          await press('Save and end session');
+          afterOneShared(() => server.pages.set('s6', { ...page(), audience: { kind: 'SOME', userIds: [11] } }));
+          await press('Share with everyone');
+          refuseAfterOne();
+          await press('Share with everyone');
+          expect(message()).toContain('Only a part of the recap was shared.');
+          await press('Share with everyone');
+          expect(page().audience).toEqual(EVERYONE);
+          expect(readByPlayers()).toEqual(['Four notes', 'The bridge is gone.']);
+        });
+
+        it.each<[string, () => unknown, string]>([
+          ['the save', () => server.next.push('slow'), 'Save and end session'],
+          ['the end', () => end('slow'), 'Save and end session'],
+          ['the second try to end it', () => end('slow'), 'Try again'],
+        ])('stays open with what was hidden during %s, and offers nothing until that is saved, too', async (_, slowDown, words) => {
+          await type('Four notes\n\nSilas lies.', recap());
+          if (words === 'Try again') {
+            refuseTheEnd();
+            await press('Save and end session');
+          }
+          slowDown();
+          await press(words);
+          await hide('Silas lies.');
+          await settle(1000);
+          expect(page().session!.running).toBe(false);
+          expect(recap().value).toBe('Four notes');
+          expect(hasButton('Share with everyone')).toBe(false);
+
+          await press('Save');
+          expect(message()).toContain('The recap is GM only.');
+          await press('Share with everyone');
+          expect(readByPlayers()).toEqual(['Four notes']);
+        });
+
+        it('offers nothing while what was hidden during the save is only a draft, because the GM went elsewhere', async () => {
+          await type('Four notes\n\nSilas lies.', recap());
+          server.next.push('slow');
+          await press('Save and end session');
+          await hide('Silas lies.');
+          for (const pageId of ['silas', 's6']) {
+            fixture.componentInstance.way.set({ at: { kind: 'page', pageId }, trail: [] });
+            await settle();
+          }
+          await settle(1000);
+          expect(page().session!.running).toBe(false);
+          expect(says('aren’t saved')).toBe(true);
+          expect(hasButton('Share with everyone')).toBe(false);
+
+          await press('Continue');
+          await press('Save');
+          await press('Share with everyone');
+          expect(readByPlayers()).toEqual(['Four notes']);
+        });
+
+        it('offers nothing if some of the rest was given to somebody while it was written', async () => {
+          await type('Four notes\n\nSilas lies.\n\nThe bridge is gone.', recap());
+          await hide('Silas lies.');
+          await press('Who sees this part', all('app-journal-part-editor')[0]);
+          await press('Everyone', document.querySelector('.popover')!);
+          refuseTheEnd();
+          await press('Save and end session');
+          // Until what the save has said is gone.
+          await settle(20_000);
+          await press('Try again');
+          expect(page().session!.running).toBe(false);
+          expect(readByPlayers()).toEqual(['Four notes']);
+          expect(message()).toBe('');
+        });
+
+        it('offers nothing if all of it is hidden, unless that was undone', async () => {
+          await hide('Four notes');
+          await press('Undo');
+          await press('Save and end session');
+          expect(message()).toContain('The recap is GM only.');
+
+          await comeBack();
+          tonight([line('a', 'Four notes')]);
+          await comeBack();
+          await press('End session');
+          await hide('Four notes');
+          await press('Save and end session');
+          expect(page().parts).toHaveLength(1);
+          expect(message()).not.toContain('GM only');
+        });
+
+        it.each([['some of it', 'Silas lies.\n\nFour notes', 2], ['all of it', 'Silas lies.', 1]])('offers nothing after another start, when it is not known what was hidden: %s', async (_, text, count) => {
+          await type(text, recap());
+          await hide('Silas lies.');
+          refuseTheEnd();
+          await press('Save and end session');
+          await press('Cancel');
+          await press('End session');
+          await press('Save and end session');
+          expect(page()).toMatchObject({ session: { running: false } });
+          expect(page().parts).toHaveLength(count);
+          expect(readByPlayers()).toEqual([]);
+          expect(message()).not.toContain('GM only');
+        });
+
+        it('offers nothing after another start either if all of it was hidden only then', async () => {
+          for (const isHidden of [false, true]) {
+            if (isHidden) await hide('Four notes');
+            refuseTheEnd();
+            await press('Save and end session');
+            await press('Cancel');
+            await press('End session');
+          }
+          await press('Save and end session');
+          expect(page().session!.running).toBe(false);
+          expect(page().parts).toHaveLength(1);
+          expect(hasButton('Share with everyone')).toBe(false);
+        });
+
+        it('has no sign that takes the hidden lines for the recap', async () => {
+          await type('Silas lies.\n\nFour notes', recap());
+          await hide('Silas lies.');
+          await press('Save and end session');
+          expect(hasButton('Who sees the recap')).toBe(false);
+          expect(all('.part button').map(sign => sign.getAttribute('aria-label'))).toEqual(['Who sees this part: GM only', 'Who sees this part: GM only']);
+        });
+      });
+
+      it('has the same name after it was shared, also beside another part', async () => {
+        await render(PHONE);
+        await press('End session');
+        await press('Add a part');
+        await type('Silas is the thief.', all('app-journal-part-editor textarea').at(-1) as HTMLTextAreaElement);
+        await press('Save and end session');
+        expect(message()).toContain('The recap is GM only.');
+        await press('Share with everyone');
+        expect(message()).toContain('Everyone can see the recap now.');
+        expect(page().parts.map(({ audience }) => audience.kind)).toEqual(['ALL', 'GM']);
+      });
+
+      it('is offered again if it was refused, but not to the second of two taps', async () => {
+        await endSession();
+        server.next.push(403);
+        clickOnce(share());
+        await settle();
+        expect(message()).toContain('Couldn’t share the recap.');
+        clickAgain(share(), 'finger');
+        await settle();
+        expect(server.setAudience).toHaveBeenCalledOnce();
+        await settle(60_000);
+        await press('Share with everyone');
+        expect(recapAudience()).toEqual(EVERYONE);
+      });
+
+      it.each(['finger', 'mouse'] as const)('is shared once by two taps, and not taken back by the second: %s', async by => {
+        await endSession();
+        const at = share();
+        clickOnce(at);
+        await settle();
+        clickAgain(hasButton('Undo') ? button('Undo') : at, by);
+        await settle();
+        expect(server.setAudience).toHaveBeenCalledOnce();
+        expect(recapAudience()).toEqual(EVERYONE);
+      });
+
+      it('is not shared by a tap that was meant for what stood there before, or by Enter that is held down', async () => {
+        await render(PHONE);
+        await press('End session');
+        clickOnce(button('Save and end session'));
+        await settle();
+        clickNow(share());
+        await settle();
+        expect(server.setAudience).not.toHaveBeenCalled();
+        expect(pressKey(share(), { repeat: true }).defaultPrevented).toBe(true);
+        expect(pressKey(share(), {}).defaultPrevented).toBe(false);
+      });
+
+      it('is not shared by a finger that was on its way when a slow save was answered', async () => {
+        await render(PHONE);
+        await press('End session');
+        server.next.push('slow');
+        await press('Save and end session');
+        await settle(1000);
+        clickNow(share());
+        await settle();
+        expect(server.setAudience).not.toHaveBeenCalled();
+      });
+
+      it('is not shared if who reads the page has changed since', async () => {
+        await endSession();
+        server.pages.set('s6', { ...page(), audience: { kind: 'SOME', userIds: [11] } });
+        await press('Share with everyone');
+        expect(recapAudience()).toEqual({ kind: 'GM' });
+        expect(message()).toContain('Couldn’t share the recap. The page has other readers now.');
+        await press('Share with everyone');
+        expect(message()).toContain('Everyone can see the recap now');
+        expect(page()).toMatchObject({ audience: EVERYONE, parts: [{ audience: EVERYONE }] });
+      });
+
+      it('finds out what happened if the answer was lost, and says that nothing arrived', async () => {
+        await endSession();
+        server.next.push('lost');
+        await press('Share with everyone');
+        expect(recapAudience()).toEqual(EVERYONE);
+        expect(message()).toContain('Everyone can see the recap now.');
+
+        await comeBack();
+        tonight([line('a', 'Four notes')]);
+        await comeBack();
+        await press('End session');
+        await press('Save and end session');
+        server.next.push(0);
+        await press('Share with everyone');
+        expect(recapAudience()).toEqual({ kind: 'GM' });
+        expect(message()).toContain('Couldn’t share the recap.');
+      });
+
+      it('does not say so any more once somebody has it from another device', async () => {
+        await endSession();
+        await hear(() => server.pages.set('s6', { ...page(), parts: page().parts.map(part => ({ ...part, audience: { kind: 'SOME', userIds: [12] } })) }));
+        expect(message()).not.toContain('GM only');
+        expect(hasButton('Share with everyone')).toBe(false);
+      });
+
+      it('offers nothing once it was deleted on another device', async () => {
+        await endSession();
+        await hear(() => server.pages.set('s6', { ...page(), parts: [] }));
+        expect(hasButton('Share with everyone')).toBe(false);
+      });
+
+      it('says nothing at the second try either if everyone has it already', async () => {
+        await render(PHONE);
+        await press('End session');
+        await press('Who sees this part');
+        await press('Everyone', document.querySelector('.popover')!);
+        server.stopSession.mockImplementationOnce(() => {
+          server.next.push(503);
+          return server.stopSession();
+        });
+        await press('Save and end session');
+        await settle(20_000);
+        await press('Try again');
+        expect(page().session!.running).toBe(false);
+        expect(message()).toBe('');
+      });
+
+      it('says so too if the GM went back to the lines before the session ended', async () => {
+        await render(PHONE);
+        await press('End session');
+        server.stopSession.mockImplementationOnce(() => {
+          server.next.push(503);
+          return server.stopSession();
+        });
+        await press('Save and end session');
+        await press('Cancel');
+        await press('End session');
+        await press('Save and end session');
+        expect(page().session!.running).toBe(false);
+        expect(message()).toContain('The recap is GM only.');
+      });
+
+      it('says so too when the session ends only at the second try, or had ended without an answer', async () => {
+        await render(PHONE);
+        await press('End session');
+        server.stopSession.mockImplementationOnce(() => {
+          server.next.push('lost');
+          return server.stopSession();
+        });
+        await press('Save and end session');
+        expect(says('Couldn’t end the session.')).toBe(true);
+        expect(message()).not.toContain('GM only');
+        await press('Try again');
+        expect(message()).toContain('The recap is GM only.');
+      });
+
+      it('says so too for one that is written later', async () => {
+        server.pages.set('s6', { ...page(), session: { number: 6, running: false } });
+        await render(LAPTOP);
+        await press('Write the recap');
+        await press('Save');
+        expect(message()).toContain('The recap is GM only.');
+      });
+
+      it('says nothing about an empty one, or one that was given to everyone while it was written', async () => {
+        await render(PHONE);
+        await press('End session');
+        await type('', recap());
+        await press('Save and end session');
+        expect(message()).not.toContain('GM only');
+
+        await comeBack();
+        tonight([line('a', 'Four notes')]);
+        await comeBack();
+        await press('End session');
+        await press('Who sees this part');
+        await press('Everyone', document.querySelector('.popover')!);
+        await press('Save and end session');
+        expect(recapAudience()).toEqual(EVERYONE);
+        expect(message()).not.toContain('GM only');
+      });
+    });
+
+    it('takes what is on the table with the session', async () => {
+      server.pages.set('odile', gmJournalPage('odile', { title: 'Odile Marrow', audience: { kind: 'ALL' } }));
+      server.table = { pageId: 'odile', kind: 'PERSON', title: 'Odile Marrow', since: '1' };
+      await render(PHONE);
+      live.hear({ table: server.table });
+      await settle();
+      const { shown } = TestBed.inject(GameTable);
+      expect(shown()?.pageId).toBe('odile');
+      await press('End session');
+      await press('Save and end session');
+      expect(shown()).toBeNull();
     });
 
     it('can be written later, too', async () => {

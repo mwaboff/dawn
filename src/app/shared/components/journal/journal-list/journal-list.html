@@ -11,10 +11,10 @@
     </li>
   }
   @if (nextSession(); as number) {
-    <li><app-journal-row [label]="'Start session ' + number" (chosen)="started.emit()" /></li>
+    <li class="start"><button type="button" class="btn btn--secondary" (click)="started.emit()">Start session {{ number }}</button></li>
   }
   @if (notes(); as notes) {
-    <li><app-journal-row label="Session notes" [note]="notes.mark" [isCurrent]="beside()?.kind === 'notes'" (chosen)="go.emit({ kind: 'notes' })" /></li>
+    <li><app-journal-row label="GM notes" [note]="notes.mark" [isCurrent]="beside()?.kind === 'notes'" (chosen)="go.emit({ kind: 'notes' })" /></li>
   }
 
   @for (section of sections(); track section.id) {
@@ -33,11 +33,14 @@
             <li>
               <button type="button" class="thing" [attr.aria-current]="isOpenBeside(entry) ? 'page' : null" [disabled]="!entry.page && !canOpenSheets()" (click)="onEntry(entry)">
                 <span class="thing__title">{{ entry.title }}</span>
-                @if (entry.page?.isNew) {
-                  <app-journal-dot />
-                }
-                @if (entry.page?.audience; as audience) {
-                  <app-journal-audience-mark [audience]="audience" [players]="players()" [unsure]="unsure().get(entry.page!.id)" />
+                <!-- Its cards say all this while the section itself is what is open. -->
+                @if (beside()?.kind !== 'section') {
+                  @if (entry.page?.isNew) {
+                    <app-journal-dot />
+                  }
+                  @if (entry.page?.audience; as audience) {
+                    <app-journal-audience-mark [audience]="audience" [players]="players()" [unsure]="unsure().get(entry.page!.id)" />
+                  }
                 }
               </button>
             </li>

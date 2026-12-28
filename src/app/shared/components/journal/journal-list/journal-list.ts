@@ -23,11 +23,11 @@ export class JournalList {
   readonly index = input.required<AnyJournalIndex | null>();
   /** What is open beside the list. Null where the list stands alone. */
   readonly beside = input<JournalSpot | null>(null);
-  /** The GM's session notes have a row, with `mark` beside it. */
+  /** The GM's own notes have a row, with `mark` beside it. */
   readonly notes = input<{ readonly mark?: string }>();
   /** Off where "Tonight" stands above the list already. */
   readonly hasTonight = input(true);
-  /** The number of the session that the GM can start. */
+  /** The number of the session that the GM can start with the button here. */
   readonly nextSession = input<number | null>(null);
   /** The pages of which it isn't sure who sees them. */
   readonly unsure = input<ReadonlyMap<string, Unsure>>(new Map());

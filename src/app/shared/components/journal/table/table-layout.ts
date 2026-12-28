@@ -18,8 +18,8 @@ export interface ViewForTable {
   readonly isListOpen: Signal<boolean>;
   /** The table is what is open. */
   readonly isTableOpen: Signal<boolean>;
-  /** The running session is on screen to be written on. */
-  readonly hasTonight: () => boolean;
+  /** The running session is what is open. */
+  readonly isTonightOpen: Signal<boolean>;
   /** What scrolls. */
   readonly main: Signal<ElementRef<HTMLElement> | undefined>;
 }
@@ -40,12 +40,13 @@ export class TableLayout {
   private readonly known: KnownTable;
 
   /** On larger screens the GM has it beside the tabs. */
-  readonly hasStrip = computed(() => this.view.mayWrite() && this.isPhone() && (this.view.isListOpen() || this.view.hasTonight()));
-  /** The column with what goes on at the table. */
+  readonly hasStrip = computed(() => this.view.mayWrite() && this.isPhone() && (this.view.isListOpen() || this.view.isTonightOpen()));
+  /** The column with what goes on at the table, as far as that isn't what is open. */
   readonly hasRail = computed(() => {
     const { lines, fear } = this.contents;
-    const hasAny = (this.table.shown() !== null && !this.view.isTableOpen()) || lines().length > 0 || fear() !== undefined;
-    return this.hasRoom() && this.store.index() !== null && hasAny;
+    const hasTable = this.table.shown() !== null && !this.view.isTableOpen();
+    const hasLines = lines().length > 0 && !this.view.isTonightOpen();
+    return this.hasRoom() && this.store.index() !== null && (hasTable || hasLines || fear() !== undefined);
   });
   /** The same as one line at the foot, where the table is not open anyway. */
   readonly hasFoot = computed(() => this.isPlayer() && !this.hasRoom() && !this.view.isTableOpen() && this.store.index() !== null);

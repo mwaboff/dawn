@@ -14,7 +14,7 @@ import { newForm } from './page-editor/page-form';
 import { WritingTools, WrittenPage } from './page-editor/written-page';
 import { ChosenPicture } from './picture/picture-window/picture-window';
 import { quoted } from './quoted';
-import { recapForm, withNewLines } from './session/recap';
+import { recapForm, recapIds, withNewLines } from './session/recap';
 
 /**
  * What the GM writes in one Journal view: opens the editor, and leads on when it closes. Going anywhere else
@@ -48,6 +48,9 @@ export class JournalWriting implements ChangeKeeper {
     const pageId = this.page()?.pageId();
     return pageId != null && this.isRunning(pageId);
   });
+
+  /** The parts of the recap, if that is what was saved last: its session may not have ended with it. */
+  private recap: readonly string[] = [];
 
   constructor(
     private readonly campaignId: Signal<number>,
@@ -114,18 +117,31 @@ export class JournalWriting implements ChangeKeeper {
   writeRecap(page: GmJournalPage): void {
     const index = this.store.index();
     if (!isGmIndex(index)) return;
+    // Tonight can stand beside the list by itself, but only while it runs.
+    if (this.place.at().kind !== 'page') this.place.go({ kind: 'page', pageId: page.id });
     this.goOnOrBegin(
       ({ pageId, version }) => pageId === page.id && version === page.version,
-      () => WrittenPage.ofRecap(this.tools(), page, recapForm(page, index)),
+      () => WrittenPage.ofRecap(this.tools(), page, recapForm(page, index, this.recap)),
       draft => ({ ...draft, form: withNewLines(draft.form, page, index) }),
     );
   }
 
   save(): void {
     const page = this.page();
-    if (!page?.pageId() || page.hasUnsaved()) page?.save();
-    else if (this.endsSession()) this.endSession(page, () => this.page.set(page.problem() ? page : null));
-    else this.close();
+    if (!page?.pageId() || page.hasUnsaved()) {
+      page?.save();
+      return;
+    }
+    if (this.endsSession()) {
+      this.endSession(page, () => {
+        this.closeIfDone(page);
+        this.tellOfRecap(page);
+      });
+      return;
+    }
+    // It can have ended already, with a request that had no answer. Then there is nothing left to do.
+    this.close();
+    this.tellOfRecap(page);
   }
 
   /** Without what is not saved, which stays as a draft. */
@@ -190,18 +206,28 @@ export class JournalWriting implements ChangeKeeper {
 
   private onSaved(written: WrittenPage, saved: GmJournalPage, audiences: SavedAudiences): void {
     const isRunning = this.isRunning(saved.id);
+    this.recap = recapIds(written.form());
     this.store.showSaved(saved, this.isOpen(written));
     if (isRunning) this.endSession(written, () => this.onDone(written, saved, audiences));
     else this.onDone(written, saved, audiences);
   }
 
   private onDone(written: WrittenPage, saved: GmJournalPage, audiences: SavedAudiences): void {
-    if (this.isOpen(written)) {
-      this.showPageOf(written, saved.id);
-      // Typed while the save was on its way: the GM goes on writing.
-      this.page.set(written.isChanged() || written.problem() ? written : null);
-    }
+    if (this.isOpen(written)) this.showPageOf(written, saved.id);
+    this.closeIfDone(written);
     this.sharing.afterSave(saved, audiences, this.page() === null);
+    this.tellOfRecap(written);
+  }
+
+  /** After a save. The GM goes on writing if they have typed meanwhile, or if the session could not be ended. */
+  private closeIfDone(written: WrittenPage): void {
+    if (this.isOpen(written)) this.page.set(written.isChanged() || written.problem() ? written : null);
+  }
+
+  /** Who has the recap now, with the way to give it to everyone. Not while the GM still writes or has not saved all of it, or if they are elsewhere. */
+  private tellOfRecap(written: WrittenPage): void {
+    const page = this.store.gmPage();
+    if (page && page.id === written.pageId() && this.page() === null && !written.isChanged()) this.sharing.tellOfRecap(page, recapIds(written.form()));
   }
 
   /** In the editor, or a picture on its way to becoming a page. */
@@ -213,8 +239,12 @@ export class JournalWriting implements ChangeKeeper {
     written.endSession(() => {
       if (!written.problem()) {
         this.store.showEnded(written.pageId()!);
-        // The lines that the GM looked at are folded away, and the recap begins at the top.
-        if (this.page() === written) this.place.markScroll(0);
+        this.sharing.table.onSessionEnded();
+        if (this.page() === written) {
+          // The lines that the GM looked at are folded away, and the recap begins at the top. The editor stays open.
+          this.place.markScroll(0);
+          this.page.set(written);
+        }
       }
       answered();
     });

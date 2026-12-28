@@ -57,12 +57,16 @@ export class JournalSession {
   /** How much of the view a phone's keyboard covers, while something is written into the page itself. */
   readonly keyboardLift = computed(() => (this.view.page()?.session ? this.keyboard() : 0));
 
-  /** A session is written up once it is over, from its lines. */
+  /** A session can be written up later, too, from its lines. */
   private readonly lacksRecap = computed(() => {
     const page = this.view.page();
-    return page?.session !== undefined && (page.session.running || page.parts.length === 0);
+    return page?.session !== undefined && page.parts.length === 0;
   });
-  readonly editLabel = computed(() => (this.lacksRecap() ? 'Write the recap' : 'Edit'));
+  /** What "Edit" does on this page. A session ends with its recap. */
+  readonly editLabel = computed(() => {
+    if (this.tonight()) return 'End session';
+    return this.lacksRecap() ? 'Write the recap' : 'Edit';
+  });
 
   /** The line to be opened as soon as its page is there. */
   private readonly toCheck = signal<{ readonly line: WaitingLine; readonly pageId: string } | null>(null);
@@ -96,10 +100,12 @@ export class JournalSession {
     const [asked, at, page] = [this.toCheck(), this.view.place.at(), this.view.page()];
     if (!asked) return;
     const { line, pageId } = asked;
-    const isStillThere = at.kind === 'page' && at.pageId === pageId;
-    if (isStillThere && page?.id !== pageId) return;
+    const isThere = page?.id === pageId;
+    const isOnItsWay = !isThere && at.kind === 'page' && at.pageId === pageId;
+    if (isOnItsWay) return;
     this.toCheck.set(null);
-    if (isStillThere) untracked(() => this.lines.startEditing({ key: line.key, text: line.text, stored: null, waiting: line }, pageId));
+    // Tonight can stand beside the list by itself, wherever the GM is.
+    if (isThere) untracked(() => this.lines.startEditing({ key: line.key, text: line.text, stored: null, waiting: line }, pageId));
   }
 
   /** Lines that still wait go first: once the session has ended it takes no more. */

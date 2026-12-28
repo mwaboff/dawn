@@ -10,10 +10,11 @@ function hide(marked: string, more: Partial<PartForm> = { id: 'x2' }) {
   const part = (key: string, text: string): PartForm => ({ key, id: key, heading: '', text });
   const form: PageForm = {
     kind: 'PERSON', title: 'Silas', summary: '',
+    recap: { parts: ['cut'], ids: [] },
     parts: [part('x1', 'Above'), { key: 'cut', heading: 'A debt', text: marked.replaceAll('|', ''), ...more }, part('x3', 'Below')],
   };
   const { form: cut, hiddenKey } = hideLines(form, 'cut', { start, end });
-  return { hiddenKey, all: cut.parts, sent: contentsOf(cut).parts.slice(1, -1) };
+  return { hiddenKey, recap: cut.recap!.parts, all: cut.parts, sent: contentsOf(cut).parts.slice(1, -1) };
 }
 
 describe('hideLines', () => {
@@ -40,6 +41,24 @@ describe('hideLines', () => {
 
     expect(sent).toEqual([{ id: 'x2', heading: 'A debt', text: 'One\nTwo\n', audience: GM }]);
     expect(hiddenKey).toBe('cut');
+  });
+
+  it.each([
+    ['before them', 'One\n|Two|', [1]],
+    ['after them', '|One|\nTwo', [2]],
+    ['around them', 'One\n|Two|\nThree', [1, 3]],
+    ['and nothing if all of it is hidden', '|One\nTwo|', []],
+  ])('leaves to a recap what stands %s', (_, marked, left) => {
+    const { all, recap } = hide(marked);
+
+    expect(recap).toEqual(left.map(at => all[at].key));
+  });
+
+  it('cuts them out of a part that is hidden itself, too', () => {
+    const audiences = (more: Partial<PartForm>) => hide('One\n|Two|\nThree', more).sent.map(({ audience, likePart }) => audience ?? likePart);
+
+    expect(audiences({ id: 'x2', audience: GM })).toEqual([GM, GM, GM]);
+    expect(audiences({ id: 'x2' })).toEqual([undefined, GM, 'x2']);
   });
 
   it.each<[string, Partial<PartForm>, object]>([

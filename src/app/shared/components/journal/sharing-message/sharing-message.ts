@@ -1,13 +1,14 @@
 import { ChangeDetectionStrategy, Component, ElementRef, OnDestroy, OnInit, booleanAttribute, computed, effect, inject, input, signal, untracked } from '@angular/core';
 
 import { DeliberateTaps } from '../../../services/deliberate-taps.service';
+import { ignoreHeldEnter } from '../../../utils/double-click.utils';
 import { JournalSharing } from '../journal-sharing';
 
 const SHOWN_MS = 6000;
 /** For a message that is longer than one can read in that time. */
 const MS_PER_LETTER = 60;
 
-/** Says who can see something now, with "Undo". It goes by itself, but not from under the finger or the focus. */
+/** Says who can see something now, with "Undo". It goes by itself, but not from under the finger or the focus, and not if it offers something. */
 @Component({
   selector: 'app-journal-sharing-message',
   template: `
@@ -18,6 +19,8 @@ const MS_PER_LETTER = 60;
           <button type="button" class="journal-link" (click)="sharing().check()">Try again</button>
         } @else if (message.undo) {
           <button type="button" class="journal-link" (click)="undo($event)">Undo</button>
+        } @else if (message.offer) {
+          <button type="button" class="journal-link" (keydown)="ignoreHeldEnter($event)" (click)="share($event)">Share with everyone</button>
         }
       </div>
     }
@@ -45,13 +48,15 @@ export class SharingMessageLine implements OnInit, OnDestroy {
   /** Then the signs in the editor say what is not known, and the line would lie over its buttons. */
   readonly isWriting = input(false);
 
+  protected readonly ignoreHeldEnter = ignoreHeldEnter;
   readonly isHeld = signal(false);
   private readonly isInView = computed(() => !this.isInFront() && !this.isOnMap());
-  /** The window in front shows it, not what lies behind that. */
+  /** The window in front shows it, not what lies behind that. What a message offers can be chosen in the window itself. */
   readonly shown = computed(() => {
     const message = this.sharing().message();
     if ((this.sharing().windows().at(-1) ?? null) !== (this.isInView() ? null : this)) return null;
-    return this.isWriting() && message?.stays === 'notKnown' ? null : message;
+    const isSaidThere = (this.isWriting() && message?.stays === 'notKnown') || (this.isInFront() && message?.offer);
+    return isSaidThere ? null : message;
   });
   /** The window has a place of its own for the warnings. */
   readonly text = computed(() => {
@@ -59,13 +64,16 @@ export class SharingMessageLine implements OnInit, OnDestroy {
     return message && [message.text, ...(this.isInFront() ? [] : message.warnings ?? [])].join(' ');
   });
 
+  /** The button has come up where a tap was meant for something else. */
+  private readonly hasJustCome = this.taps.watch(() => this.shown()?.offer);
+
   constructor() {
     effect(() => {
       if (this.shown() && this.isInFront()) this.keepBesideWindow();
     });
     effect(onCleanup => {
       const message = this.shown();
-      if (!message || message.stays || this.isHeld()) return;
+      if (!message || message.stays || message.offer || this.isHeld()) return;
       // The warnings may lie below what the window shows of itself. They come up here once it is closed.
       if (this.isInFront() && message.warnings?.length) return;
       const timer = setTimeout(() => untracked(() => this.sharing().message.set(null)), Math.max(SHOWN_MS, this.text()!.length * MS_PER_LETTER));
@@ -92,5 +100,9 @@ export class SharingMessageLine implements OnInit, OnDestroy {
 
   undo(event: MouseEvent): void {
     if (this.taps.isMeant(event)) this.sharing().undo();
+  }
+
+  share(event: MouseEvent): void {
+    if (this.taps.isMeant(event) && !this.hasJustCome(event)) this.sharing().shareOffered();
   }
 }

@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, ElementRef, afterNextRender, computed, inject, input, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterNextRender, computed, inject, input, signal, viewChild } from '@angular/core';
 
 import { GmJournalIndex } from '../../../../models/journal-api.model';
 import { DeliberateTaps } from '../../../../services/deliberate-taps.service';
@@ -27,8 +27,8 @@ import { READERS_CHANGED } from '../line-errors';
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
     '[class.is-live]': 'writing().isLive()',
-    '(focusin)': 'isInUse.set(true)',
     '(focusout)': 'onFocusOut($event)',
+    '(document:pointerdown)': 'isPressed = true', '(document:pointerup)': 'onReleased()', '(document:pointercancel)': 'onReleased()',
   },
 })
 export class LineField {
@@ -41,7 +41,10 @@ export class LineField {
   protected readonly writing = computed(() => this.session().lines);
 
   private readonly box = viewChild.required(LineBox);
+  /** From the box on, not from any button here: what comes with it would push that away under the finger. */
   protected readonly isInUse = signal(false);
+  protected isPressed = false;
+  private afterClick?: ReturnType<typeof setTimeout>;
   protected readonly isEmpty = computed(() => !this.writing().text().trim());
   protected readonly liveText = computed(() => {
     const writing = this.writing();
@@ -54,10 +57,10 @@ export class LineField {
   private readonly endedText = computed(() => {
     const readers = this.writing().leftWith();
     switch (readers?.kind) {
-      case undefined: return 'No longer live. Checking who sees this line now.';
-      case 'GM': return 'No longer live: the line is hidden. Your text is still here.';
-      case 'ALL': return 'No longer live. Everyone gets the rest with “Done”.';
-      case 'SOME': return `No longer live: only ${readersInSentence(readers, this.index().players)} can see this line. They get the rest with “Done”.`;
+      case undefined: return 'Players no longer see you type.';
+      case 'GM': return 'Players no longer see you type, and this line is hidden. Your text is still here.';
+      case 'ALL': return 'Players no longer see you type. “Done” sends them the rest.';
+      case 'SOME': return `Players no longer see you type. “Done” sends the rest to ${readersInSentence(readers, this.index().players)} only.`;
     }
   });
   protected readonly refused = computed(() => this.writing().stuck().filter(({ problem }) => problem));
@@ -67,11 +70,14 @@ export class LineField {
     if (stuck.length === 0) return null;
     const changed = stuck.filter(({ problem }) => problem === READERS_CHANGED).length;
     if (stuck.length > 1) {
-      const why = changed === 0 ? '.' : changed === stuck.length ? ': who can see them has changed.' : `. Who can see ${changed} of them has changed.`;
-      return `Couldn’t save ${stuck.length} lines${why} They are kept on this device.`;
+      if (changed === stuck.length) return `Not saved: these ${changed} lines have other readers now.`;
+      const why = changed > 0 ? ` ${changed} of them ${changed > 1 ? 'have' : 'has'} other readers now.` : '';
+      if (stuck.some(isPerhapsShared)) return `${stuck.length} lines may not have arrived.${why} They are safe on this device.`;
+      return `Couldn’t save ${stuck.length} lines.${why} They are kept on this device.`;
     }
     const [line] = stuck;
-    if (isPerhapsShared(line)) return 'No answer for a line. Everyone may have it already. It is kept on this device.';
+    if (isPerhapsShared(line)) return 'One line may not have arrived. It is safe on this device.';
+    if (changed) return `Not saved: ${READERS_CHANGED}.`;
     return `Couldn’t save a line${line.problem ? `: ${line.problem}` : ''}. It is kept on this device.`;
   });
   /** Who gets the rest is not what the GM thought, and they have to know that before it goes out. */
@@ -89,6 +95,7 @@ export class LineField {
       if (start.isJustStarted) this.box().focus();
       start.isJustStarted = false;
     });
+    inject(DestroyRef).onDestroy(() => clearTimeout(this.afterClick));
   }
 
   protected startLive(event: MouseEvent): void {
@@ -119,7 +126,16 @@ export class LineField {
   }
 
   protected onFocusOut({ relatedTarget }: FocusEvent): void {
-    if (!this.host.contains(relatedTarget as Node | null)) this.isInUse.set(false);
+    if (!this.isPressed && !this.host.contains(relatedTarget as Node | null)) this.isInUse.set(false);
+  }
+
+  /** With the button above the field the lines move, so it goes only after the click that took the cursor away, which comes right after this. */
+  protected onReleased(): void {
+    this.isPressed = false;
+    clearTimeout(this.afterClick);
+    this.afterClick = setTimeout(() => {
+      if (!this.host.contains(document.activeElement)) this.isInUse.set(false);
+    });
   }
 
   /** For what shows players something. */

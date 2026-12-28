@@ -13,12 +13,12 @@ import { GameTable } from './game-table.service';
 import { TableLayout } from './table-layout';
 
 describe('TableLayout', () => {
-  const [isPhone, mayWrite, isListOpen, hasTonight] = [signal(true), signal(true), signal(false), signal(false)];
+  const [isPhone, mayWrite, isListOpen, isTonightOpen] = [signal(true), signal(true), signal(false), signal(false)];
   let layout: TableLayout;
 
   beforeEach(() => {
     [isPhone, mayWrite].forEach(is => is.set(true));
-    [isListOpen, hasTonight].forEach(is => is.set(false));
+    [isListOpen, isTonightOpen].forEach(is => is.set(false));
     TestBed.configureTestingModule({
       providers: [
         { provide: AuthService, useValue: { user: signal({ id: 3 }) } },
@@ -29,7 +29,7 @@ describe('TableLayout', () => {
       ],
     });
     layout = TestBed.runInInjectionContext(() => new TableLayout({
-      campaignId: signal(7), source: signal({ role: 'gm' }), width: signal(390), mayWrite, isListOpen, isTableOpen: signal(false), hasTonight, main: signal(undefined),
+      campaignId: signal(7), source: signal({ role: 'gm' }), width: signal(390), mayWrite, isListOpen, isTableOpen: signal(false), isTonightOpen, main: signal(undefined),
     }));
   });
 
@@ -38,7 +38,7 @@ describe('TableLayout', () => {
     isListOpen.set(true);
     expect(layout.hasStrip()).toBe(true);
     isListOpen.set(false);
-    hasTonight.set(true);
+    isTonightOpen.set(true);
     expect(layout.hasStrip()).toBe(true);
 
     isPhone.set(false);

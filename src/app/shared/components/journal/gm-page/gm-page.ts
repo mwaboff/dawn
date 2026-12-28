@@ -27,6 +27,7 @@ import { ShowButton } from '../table/show-button/show-button';
     /* Below a portrait and the title, or beside the portrait where there is room for that. */
     @container journal (max-width: 859px) { .actions { grid-column: 1 / -1; } }
     @container journal (max-width: 639px) { .actions app-journal-show-button { flex: 1; } }
+    @container journal (min-width: 640px) { .is-running .actions { margin: 0; } }
     .actions app-journal-audience-label { min-height: 44px; }
     /* Below a map, or beside its title. */
     .actions--map { margin: 0; padding: 8px 16px; }

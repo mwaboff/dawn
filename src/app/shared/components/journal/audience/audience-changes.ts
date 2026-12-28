@@ -13,6 +13,12 @@ export function isFor(audience: JournalAudience, userId: number): boolean {
   return audience.kind === 'ALL' || (audience.kind === 'SOME' && audience.userIds.includes(userId));
 }
 
+/** An audience of those who are in both. */
+export function forBoth(one: JournalAudience, other: JournalAudience): JournalAudience {
+  if (one.kind === 'SOME') return onlyFor(one.userIds.filter(id => isFor(other, id)));
+  return one.kind === 'ALL' ? other : GM_ONLY;
+}
+
 export function isSameAudience(one: JournalAudience, other: JournalAudience): boolean {
   if (one.kind !== 'SOME' || other.kind !== 'SOME') return one.kind === other.kind;
   return one.userIds.length === other.userIds.length && one.userIds.every(id => other.userIds.includes(id));
