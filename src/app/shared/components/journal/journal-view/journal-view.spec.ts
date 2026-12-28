@@ -3,7 +3,7 @@ import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { Router, provideRouter } from '@angular/router';
-import { NEVER, Observable, of, throwError } from 'rxjs';
+import { NEVER, Observable, Subject, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AuthService } from '../../../../core/services/auth.service';
@@ -303,10 +303,15 @@ describe('JournalView', () => {
         });
       };
 
+      const lists = () => ({ ...index, revision: live.revision() ?? 'r1' });
+
       beforeEach(() => {
         journal.markSeen.mockClear();
-        journal.getIndex.mockClear();
+        // It ends at some time, or a page that is marked again and again would never.
+        journal.getIndex.mockClear().mockImplementation(() => (journal.getIndex.mock.calls.length < 9 ? of(lists()) : NEVER));
       });
+
+      afterEach(() => void journal.getIndex.mockImplementation(() => of(index)));
 
       it('has been seen as soon as somebody looks, and so has the next page', async () => {
         isNew('silas');
@@ -325,7 +330,6 @@ describe('JournalView', () => {
         isNew('silas');
         await render(PHONE, atTable);
         // What is loaded after it was marked is another object, and says the same.
-        journal.getIndex.mockReturnValueOnce(of({ ...index })).mockReturnValueOnce(of({ ...index }));
         await says(onTable('silas'), shows('silas'));
 
         expect(journal.getIndex).toHaveBeenCalledTimes(3);
@@ -338,6 +342,41 @@ describe('JournalView', () => {
         await says(onTable('silas'), shows('silas'));
 
         expect(journal.markSeen).not.toHaveBeenCalled();
+      });
+
+      it.each([
+        ['stays new if this player got something for some meanwhile', true, []],
+        ['has been seen if they got nothing', false, [[7, 'silas']]],
+      ])('waits for the new lists if the page is here before them, as on a phone that wakes up, and %s', async (_, forYou, marked) => {
+        isNew('silas');
+        await render(PHONE, atTable);
+        await says();
+        const late = new Subject<JournalIndex>();
+        journal.getIndex.mockReturnValueOnce(late);
+        await says(onTable('silas'), shows('silas'));
+        expect(main().textContent).toContain('Text of silas');
+        expect(journal.markSeen).not.toHaveBeenCalled();
+
+        isNew('silas', forYou);
+        late.next(lists());
+        await fixture.whenStable();
+        expect(journal.markSeen.mock.calls).toEqual(marked);
+      });
+
+      it.each([
+        ['are from after a change that no check has heard of', () => of({ ...lists(), revision: 'later' }), 'later'],
+        ['could not be loaded', () => throwError(() => new HttpErrorResponse({ status: 0 })), undefined],
+      ])('has been seen after the next check if the lists %s', async (_, answer, next) => {
+        isNew('silas');
+        await render(PHONE, atTable);
+        await says();
+        journal.getIndex.mockImplementationOnce(answer);
+        await says(onTable('silas'), shows('silas'));
+        expect(journal.markSeen).not.toHaveBeenCalled();
+
+        live.hear({ role: 'PLAYER', table: onTable('silas'), revision: next ?? live.revision()! });
+        await fixture.whenStable();
+        expect(journal.markSeen).toHaveBeenCalledWith(7, 'silas');
       });
 
       it('is not marked if it is not new', async () => {

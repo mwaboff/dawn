@@ -2,6 +2,7 @@ import { ElementRef, Signal, computed, effect, inject, untracked } from '@angula
 
 import { ScreenLayout } from '../../../services/screen-layout.service';
 import { findPage } from '../journal-contents';
+import { JournalLive } from '../journal-live.service';
 import { JournalSource, JournalStore } from '../journal-store.service';
 import { GameTable } from './game-table.service';
 import { KnownTable } from './known-table';
@@ -31,6 +32,7 @@ export interface ViewForTable {
 export class TableLayout {
   private readonly table = inject(GameTable);
   private readonly store = inject(JournalStore);
+  private readonly live = inject(JournalLive);
   private readonly isPhone = inject(ScreenLayout).isPhone;
 
   /** The player themselves, not a GM who looks as they do and has the table in view elsewhere. */
@@ -75,6 +77,8 @@ export class TableLayout {
       const page = this.contents.page();
       const index = this.store.index();
       if (!page || page === looked || !index || !view.isTableOpen() || !this.isPlayer()) return;
+      // On a phone that wakes up, the page can be here before the lists that belong to it.
+      if (index.revision !== this.live.revision()) return;
       // The table leaves out what only some have, so with such a thing the page stays new until it is opened.
       const entry = findPage(index, page.id);
       if (!entry?.isNew || entry.forYou !== false) return;
