@@ -6,15 +6,17 @@ import { NEVER, map, switchMap, throwError, timer } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AuthService } from '../../../core/services/auth.service';
-import { GmJournalPage, JournalAudience, JournalIndex } from '../../models/journal-api.model';
+import { GmJournalPage, JournalAudience, JournalAudienceChange, JournalIndex } from '../../models/journal-api.model';
 import { JournalService } from '../../services/journal.service';
 import { FakeJournalLive, fakeJournalLive } from '../../testing/fake-journal-live';
 import { atSpecTime, clickAgain, clickOnce, clickTwice } from '../../testing/clicks';
 import { FakeJournalServer } from '../../testing/fake-journal-server';
 import { ALL, GM, gmJournalPage, some } from '../../testing/journal-samples';
 import { LAPTOP, PHONE, button, hasButton, nameOf } from '../../testing/journal-screen';
+import { audienceIn, statesOn, withAudiences } from './audience/describe-sharing';
 import { JournalLive } from './journal-live.service';
 import { JOURNAL_START, JournalWay } from './journal-place';
+import { ChosenAudience, withoutHidden } from './journal-sharing';
 import { JournalCovers, JournalView } from './journal-view/journal-view';
 import { FearSharing } from './table/fear-sharing';
 import { GameTable } from './table/game-table.service';
@@ -29,6 +31,52 @@ class Host {
   readonly way = signal<JournalWay>(JOURNAL_START);
   covers?: JournalCovers;
 }
+
+describe('withoutHidden', () => {
+  type Audiences = Readonly<Record<string, JournalAudience>>;
+  const players = [7, 8, 9].map(userId => ({ userId, name: `player ${userId}`, characterNames: [] }));
+  const pageWith = ({ inn, ...parts }: Audiences) => (
+    gmJournalPage('inn', { audience: inn, parts: Object.entries(parts).map(([id, audience]) => ({ id, text: id, audience })) }));
+  const audiencesOn = (page: GmJournalPage) => Object.fromEntries(statesOn(page).map(({ id, audience }) => [id, audience]));
+
+  /** @param steps the audiences before the save, after it, and after each change that opened the page */
+  function undoAll(...steps: Audiences[]): { changes: number; left: Audiences } {
+    const pages = steps.reduce<GmJournalPage[]>((all, step) => [...all, pageWith({ ...audiencesOn(all.at(-1) ?? pageWith(step)), ...step })], []);
+    const changes = pages.slice(1).map((page, i): JournalAudienceChange => {
+      const changed = Object.keys(steps[i + 1]);
+      const statesIn = (of: GmJournalPage) => statesOn(of).filter(({ id }) => changed.includes(id));
+      return { now: statesIn(page), before: statesIn(pages[i]), state: '', readers: '' };
+    });
+    const chosen = Object.entries(steps[1]).map(([id, audience]): ChosenAudience => ({ id, audience, givenTo: [] }));
+    const undone = withoutHidden(changes, chosen, pages[0], pages.at(-1)!, players);
+    const left = [...undone].reverse().reduce((page, { now, before }) => {
+      // The server undoes only what is still as the change left it.
+      expect(now.map(({ id, audience }) => audienceIn(statesOn(page), id, audience))).toEqual(now.map(({ audience }) => audience));
+      return withAudiences(page, before);
+    }, pages.at(-1)!);
+    return { changes: undone.length, left: audiencesOn(left) };
+  }
+
+  it.each<[string, Audiences[], Audiences]>([
+    ['what was only given', [{ inn: ALL, a: GM }, { a: some(7) }], { inn: ALL, a: GM }],
+    ['only the giving of what went from one player to another', [{ inn: ALL, a: some(7) }, { a: some(8) }], { inn: ALL, a: GM }],
+    ['it from none who had it all the time', [{ inn: ALL, a: some(7, 8) }, { a: some(8, 9) }], { inn: ALL, a: some(8) }],
+    ['the page as well, but not what was set to "GM only" while nobody had that', [{ inn: GM, a: ALL, b: ALL }, { a: GM, b: some(7) }, { inn: some(7) }], { inn: GM, a: GM, b: ALL }],
+    ['a part from the player who got it with the page, instead of the one who had both', [{ inn: some(7), a: ALL }, { a: some(8) }, { inn: some(7, 8) }], { inn: some(7), a: GM }],
+    ['a page that was opened in two steps', [{ inn: some(8), a: ALL }, { a: some(7, 9) }, { inn: some(8, 9), a: some(9) }, { a: some(7, 9) }], { inn: some(8), a: GM }],
+    ['the right things of all in one save', [
+      { inn: some(7), given: GM, hidden: ALL, moved: some(7), unseen: some(9) },
+      { given: some(8), hidden: GM, moved: some(8), unseen: GM },
+      { inn: some(7, 8) },
+    ], { inn: some(7), given: GM, hidden: GM, moved: GM, unseen: GM }],
+  ])('takes back %s', (_, steps, left) => {
+    expect(undoAll(...steps).left).toEqual(left);
+  });
+
+  it('leaves nothing to undo of what was only hidden', () => {
+    expect(undoAll({ inn: ALL, a: some(7), b: ALL }, { a: GM, b: some(7, 8) })).toEqual({ changes: 0, left: { inn: ALL, a: GM, b: some(7, 8) } });
+  });
+});
 
 describe('Who sees what in the Journal', () => {
   let live: FakeJournalLive;
@@ -1177,7 +1225,7 @@ describe('Who sees what in the Journal', () => {
         expect([stored().audience, audienceOf('cellar'), audienceOf('roof')]).toEqual([GM, GM, ALL]);
       });
 
-      it('is not there if the only part went from one player to another', async () => {
+      it('takes back what went from one player to another, and gives it back to nobody', async () => {
         await render({ audience: ALL, ...cellarAndRoof(some(7), GM) });
         await press('Edit');
         await ask('In the cellar');
@@ -1187,7 +1235,9 @@ describe('Who sees what in the Journal', () => {
         await save();
 
         expect(message()).toContain('Nim Ashe can see “In the cellar” now. It is hidden from Tam Reed.');
-        expect(hasButton('Undo')).toBe(false);
+        await press('Undo');
+        expect(message()).toContain('“In the cellar” is hidden from everyone.');
+        expect(audienceOf('cellar')).toEqual(GM);
       });
     });
 

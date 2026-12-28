@@ -5,7 +5,7 @@ import { NEVER, tap } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AuthService } from '../../../../core/services/auth.service';
-import { GmJournalLine } from '../../../models/journal-api.model';
+import { GmJournalLine, JournalAudience } from '../../../models/journal-api.model';
 import { JournalService } from '../../../services/journal.service';
 import { ScreenLayout } from '../../../services/screen-layout.service';
 import { FakeJournalLive, fakeJournalLive } from '../../../testing/fake-journal-live';
@@ -1087,6 +1087,15 @@ describe('A session in the Journal of a GM', () => {
       expect(page().parts[0].text).toBe('Four notes\n\nYou saw [Odile Marrow](page:odile). She lied.');
     });
 
+    it('is read from its top, however far down the GM was in the lines', async () => {
+      await render(PHONE);
+      host.querySelector('.main')!.scrollTop = 240;
+      await press('End session');
+      await press('Save and end session');
+      expect(page().session?.running).toBe(false);
+      expect(host.querySelector('.main')!.scrollTop).toBe(0);
+    });
+
     it('takes the lines along that still wait, before the session ends', async () => {
       await render(PHONE);
       await press('End session');
@@ -1239,10 +1248,13 @@ describe('A session in the Journal of a GM', () => {
           return server.stopSession();
         });
         const refuseTheEnd = () => end(503);
+        const afterOneShared = (then: () => void) => server.setAudience.mockImplementationOnce((campaignId, request) => server.setAudience(campaignId, request).pipe(tap(then)));
+        const refuseAfterOne = () => afterOneShared(() => server.next.push(403));
         async function hide(text: string): Promise<void> {
-          const start = recap().value.indexOf(text);
-          recap().focus();
-          recap().setSelectionRange(start, start + text.length);
+          const area = (all('app-journal-part-editor textarea') as HTMLTextAreaElement[]).find(({ value }) => value.includes(text))!;
+          const start = area.value.indexOf(text);
+          area.focus();
+          area.setSelectionRange(start, start + text.length);
           await settle();
           await press('Hide the selected lines');
         }
@@ -1272,7 +1284,7 @@ describe('A session in the Journal of a GM', () => {
         });
 
         it.each<[string, () => void]>([
-          ['the second was refused', () => server.setAudience.mockImplementationOnce((campaignId, request) => server.setAudience(campaignId, request).pipe(tap(() => server.next.push(403))))],
+          ['the second was refused', () => refuseAfterOne()],
           ['the answer for the first was lost', () => server.next.push('lost')],
         ])('says so if only some of the rest was shared, and takes nothing back once all of it is: %s', async (_, fail) => {
           await type('Ask [[Silas]].\n\nSilas lies.\n\nThe bridge is gone.', recap());
@@ -1288,6 +1300,83 @@ describe('A session in the Journal of a GM', () => {
           expect(message()).toContain('Everyone can read “Silas” in it, but can’t open that page.');
           expect(hasButton('Undo')).toBe(false);
           expect(readByPlayers()).toEqual(['Ask [Silas](page:silas).', 'The bridge is gone.']);
+        });
+
+        it('says so again for each part that is still left, and in the end what the links in all of them give away', async () => {
+          await type('Ask [[Silas]].\n\nSilas lies.\n\nThe bridge is gone.\n\nNib lies.\n\nBells rang.', recap());
+          await hide('Silas lies.');
+          await hide('Nib lies.');
+          await press('Save and end session');
+          for (const count of [1, 2]) {
+            refuseAfterOne();
+            await press('Share with everyone');
+            expect(message()).toContain('Only a part of the recap was shared.');
+            expect(readByPlayers()).toHaveLength(count);
+          }
+          await press('Share with everyone');
+          expect(message()).toContain('Everyone can see the recap now. Everyone can read “Silas” in it, but can’t open that page.');
+          expect(readByPlayers()).toEqual(['Ask [Silas](page:silas).', 'The bridge is gone.', 'Bells rang.']);
+        });
+
+        it('says so too if the page has other readers since the first of them', async () => {
+          await type('Four notes\n\nSilas lies.\n\nThe bridge is gone.', recap());
+          await hide('Silas lies.');
+          await press('Save and end session');
+          afterOneShared(() => server.pages.set('s6', { ...page(), audience: { kind: 'SOME', userIds: [11] } }));
+          await press('Share with everyone');
+          expect(message()).toContain('Only a part of the recap was shared. The page has other readers now.');
+          await press('Share with everyone');
+          expect(page().audience).toEqual(EVERYONE);
+          expect(readByPlayers()).toEqual(['Four notes', 'The bridge is gone.']);
+        });
+
+        it.each<[string, number, JournalAudience]>([
+          ['the first of them was hidden', 0, { kind: 'GM' }],
+          ['the first of them was left to one player', 0, { kind: 'SOME', userIds: [11] }],
+          ['the rest was given to one player', 2, { kind: 'SOME', userIds: [11] }],
+        ])('offers nothing more if %s since', async (_, changed, audience) => {
+          await type('Four notes\n\nSilas lies.\n\nThe bridge is gone.', recap());
+          await hide('Silas lies.');
+          await press('Save and end session');
+          refuseAfterOne();
+          await press('Share with everyone');
+          server.pages.set('s6', { ...page(), parts: page().parts.map((part, i) => (i === changed ? { ...part, audience } : part)) });
+          await press('Share with everyone');
+          expect(message()).toBe('Couldn’t share the recap. Who can see the page has changed in the meantime.');
+          expect(page().parts.map(part => part.audience)).toEqual([EVERYONE, { kind: 'GM' }, { kind: 'GM' }].map((as, i) => (i === changed ? audience : as)));
+        });
+
+        it('does not say that nothing has changed if the page is open again, but not all that was given before', async () => {
+          await type('Four notes\n\nSilas lies.\n\nThe bridge is gone.\n\nNib lies.\n\nBells rang.', recap());
+          await hide('Silas lies.');
+          await hide('Nib lies.');
+          await press('Save and end session');
+          for (const count of [1, 2]) {
+            refuseAfterOne();
+            await press('Share with everyone');
+            expect(readByPlayers()).toHaveLength(count);
+          }
+          server.pages.set('s6', { ...page(), audience: { kind: 'SOME', userIds: [11] } });
+          await press('Share with everyone');
+          expect(message()).toContain('Only a part of the recap was shared. The page has other readers now.');
+          refuseAfterOne();
+          await press('Share with everyone');
+          expect(message()).toBe('Couldn’t share the recap.');
+          expect(readByPlayers()).toEqual(['Four notes']);
+        });
+
+        it('goes on where it stopped if it is refused again while the page opens', async () => {
+          await type('Four notes\n\nSilas lies.\n\nThe bridge is gone.', recap());
+          await hide('Silas lies.');
+          await press('Save and end session');
+          afterOneShared(() => server.pages.set('s6', { ...page(), audience: { kind: 'SOME', userIds: [11] } }));
+          await press('Share with everyone');
+          refuseAfterOne();
+          await press('Share with everyone');
+          expect(message()).toContain('Only a part of the recap was shared.');
+          await press('Share with everyone');
+          expect(page().audience).toEqual(EVERYONE);
+          expect(readByPlayers()).toEqual(['Four notes', 'The bridge is gone.']);
         });
 
         it.each<[string, () => unknown, string]>([

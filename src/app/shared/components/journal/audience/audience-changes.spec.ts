@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { JournalAudience } from '../../../models/journal-api.model';
 import { ALL, GM, some } from '../../../testing/journal-samples';
-import { compareReaders, isSameAudience, withToggled } from './audience-changes';
+import { compareReaders, forBoth, isSameAudience, withToggled } from './audience-changes';
 
 const players = [7, 8, 9].map(userId => ({ userId, name: `player ${userId}`, characterNames: [] }));
 
@@ -12,6 +12,20 @@ describe('isSameAudience', () => {
     expect(isSameAudience(some(7, 8), some(7))).toBe(false);
     expect(isSameAudience(some(7), ALL)).toBe(false);
     expect(isSameAudience(GM, GM)).toBe(true);
+  });
+});
+
+describe('forBoth', () => {
+  it.each<[JournalAudience, JournalAudience, JournalAudience]>([
+    [some(7, 8), some(8, 9), some(8)],
+    [some(7), some(8), GM],
+    [ALL, some(7), some(7)],
+    [some(7), ALL, some(7)],
+    [ALL, ALL, ALL],
+    [GM, ALL, GM],
+    [ALL, GM, GM],
+  ])('has those who are in both: %j, %j', (one, other, both) => {
+    expect(forBoth(one, other)).toEqual(both);
   });
 });
 

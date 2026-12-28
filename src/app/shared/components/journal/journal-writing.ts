@@ -132,19 +132,16 @@ export class JournalWriting implements ChangeKeeper {
       page?.save();
       return;
     }
-    const close = () => {
-      this.close();
-      this.tellOfRecap(page);
-    };
-    // Its session can have ended already, with a request that had no answer.
-    if (!this.endsSession()) {
-      close();
+    if (this.endsSession()) {
+      this.endSession(page, () => {
+        this.closeIfDone(page);
+        this.tellOfRecap(page);
+      });
       return;
     }
-    this.endSession(page, () => {
-      if (page.problem()) this.page.set(page);
-      else if (!page.isChanged()) close();
-    });
+    // It can have ended already, with a request that had no answer. Then there is nothing left to do.
+    this.close();
+    this.tellOfRecap(page);
   }
 
   /** Without what is not saved, which stays as a draft. */
@@ -216,13 +213,15 @@ export class JournalWriting implements ChangeKeeper {
   }
 
   private onDone(written: WrittenPage, saved: GmJournalPage, audiences: SavedAudiences): void {
-    if (this.isOpen(written)) {
-      this.showPageOf(written, saved.id);
-      // Typed while the save was on its way: the GM goes on writing.
-      this.page.set(written.isChanged() || written.problem() ? written : null);
-    }
+    if (this.isOpen(written)) this.showPageOf(written, saved.id);
+    this.closeIfDone(written);
     this.sharing.afterSave(saved, audiences, this.page() === null);
     this.tellOfRecap(written);
+  }
+
+  /** After a save. The GM goes on writing if they have typed meanwhile, or if the session could not be ended. */
+  private closeIfDone(written: WrittenPage): void {
+    if (this.isOpen(written)) this.page.set(written.isChanged() || written.problem() ? written : null);
   }
 
   /** Who has the recap now, with the way to give it to everyone. Not while the GM still writes or has not saved all of it, or if they are elsewhere. */
@@ -241,8 +240,11 @@ export class JournalWriting implements ChangeKeeper {
       if (!written.problem()) {
         this.store.showEnded(written.pageId()!);
         this.sharing.table.onSessionEnded();
-        // The lines that the GM looked at are folded away, and the recap begins at the top. This closes the editor.
-        if (this.page() === written && !written.isChanged()) this.place.markScroll(0);
+        if (this.page() === written) {
+          // The lines that the GM looked at are folded away, and the recap begins at the top. The editor stays open.
+          this.place.markScroll(0);
+          this.page.set(written);
+        }
       }
       answered();
     });

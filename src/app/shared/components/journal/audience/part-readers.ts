@@ -1,5 +1,5 @@
 import { JournalAudience, JournalPlayer } from '../../../models/journal-api.model';
-import { isFor, isSameAudience, onlyFor } from './audience-changes';
+import { forBoth, isFor, isSameAudience, onlyFor } from './audience-changes';
 import { audienceWords } from './audience-words';
 
 /** The last answer about who sees a thing may not be true any more: a change is on its way, or was not answered. */
@@ -24,11 +24,7 @@ export function signUnless(unsure: Unsure | null, sign: PartSign): PartSign {
 
 /** Who sees a part of a page now: `ALL` on a part is everyone who has the page. */
 export function partReaders(page: JournalAudience, part: JournalAudience): JournalAudience {
-  if (page.kind === 'SOME' && part.kind === 'SOME') {
-    const userIds = part.userIds.filter(id => page.userIds.includes(id));
-    return userIds.length > 0 ? { kind: 'SOME', userIds } : { kind: 'GM' };
-  }
-  return part.kind === 'ALL' || page.kind === 'GM' ? page : part;
+  return forBoth(part, page);
 }
 
 /** A part for the GM only stays hidden when its hidden page is given to somebody, unlike the parts that follow the page. */
