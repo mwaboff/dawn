@@ -160,6 +160,10 @@ test('an evening: lines, a note that the players read while it is written, and t
   await line.focus();
   await gm.tap('Write live for everyone');
   const liveNote = gm.page.getByRole('textbox', { name: 'Write live for everyone' });
+  // Lines that were sent don't come back into it.
+  await liveNote.pressSequentially('Two', { delay: 60 });
+  for (const keys of ['Control+Z', 'Control+Z', 'Control+Z', 'Control+Y']) await liveNote.press(keys);
+  await expect(liveNote).toHaveValue('');
   await liveNote.pressSequentially('Three bells', { delay: 60 });
   await expect(nora.page.getByText('Three bells')).toBeVisible();
   await expect.poll(() => nora.heardLive.join()).toContain('Three bells');
