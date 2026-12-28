@@ -1,9 +1,10 @@
 import { Signal, computed, effect, inject, linkedSignal, signal, untracked } from '@angular/core';
-import { Observable, concat, defer, finalize, tap } from 'rxjs';
+import { Observable, concat, defer, finalize, tap, timeout } from 'rxjs';
 
 import { GmJournalIndex, GmJournalPage, JournalAudience, JournalAudienceChange, JournalAudienceState, JournalPlayer, JournalTableNote } from '../../models/journal-api.model';
 import { JournalService } from '../../services/journal.service';
 import { isGone, isRefused, statusOf } from '../../utils/http-error.utils';
+import { ANSWER_TIMEOUT_MS } from '../../utils/save-queue';
 import { EVERYONE, GM_ONLY, compareReaders, forBoth, isFor, isSameAudience, onlyFor } from './audience/audience-changes';
 import { SharingContext, atStart, audienceIn, audienceOf, describeSharing, nameOfRecap, nameOnPage, readersOf, statesOn, thingsOn, typeOn, withAudiences, withChange } from './audience/describe-sharing';
 import { Unsure } from './audience/part-readers';
@@ -555,13 +556,16 @@ export class JournalSharing {
     return names.size === 1 ? [...names][0] : 'this page';
   }
 
-  /** One after the other. After a failure the rest is not sent. */
+  /**
+   * One after the other. After a failure the rest is not sent. All of them are one turn in the queue, so what the GM saves
+   * meanwhile comes after the last one. The queue only waits so long for the first answer, so each has a limit of its own.
+   */
   private inTurn(
     change: Underway,
     requests: readonly Observable<JournalAudienceChange>[],
     { done, failed }: { done: (changes: JournalAudienceChange[]) => void; failed: (error: unknown, before: JournalAudienceChange[]) => void },
   ): void {
-    concat(...requests.map(request$ => this.saves.add(request$))).subscribe({
+    this.saves.add(concat(...requests.map(request$ => request$.pipe(timeout({ first: ANSWER_TIMEOUT_MS }))))).subscribe({
       next: answer => change.changes.push(answer),
       complete: () => {
         this.end(change);

@@ -1,7 +1,7 @@
 import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { NEVER, tap } from 'rxjs';
+import { NEVER, delay, tap } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AuthService } from '../../../../core/services/auth.service';
@@ -14,6 +14,7 @@ import { FakeJournalServer } from '../../../testing/fake-journal-server';
 import { gmJournalPage } from '../../../testing/journal-samples';
 import { LAPTOP, PHONE, button, hasButton } from '../../../testing/journal-screen';
 import { installResizeObserverStub } from '../../../testing/resize-observer.stub';
+import { ANSWER_TIMEOUT_MS } from '../../../utils/save-queue';
 import { JournalLive } from '../journal-live.service';
 import { JOURNAL_START, JournalWay } from '../journal-place';
 import { JournalView } from '../journal-view/journal-view';
@@ -1250,8 +1251,9 @@ describe('A session in the Journal of a GM', () => {
         const refuseTheEnd = () => end(503);
         const afterOneShared = (then: () => void) => server.setAudience.mockImplementationOnce((campaignId, request) => server.setAudience(campaignId, request).pipe(tap(then)));
         const refuseAfterOne = () => afterOneShared(() => server.next.push(403));
+        const areaWith = (text: string) => (all('app-journal-part-editor textarea') as HTMLTextAreaElement[]).find(({ value }) => value.includes(text))!;
         async function hide(text: string): Promise<void> {
-          const area = (all('app-journal-part-editor textarea') as HTMLTextAreaElement[]).find(({ value }) => value.includes(text))!;
+          const area = areaWith(text);
           const start = area.value.indexOf(text);
           area.focus();
           area.setSelectionRange(start, start + text.length);
@@ -1363,6 +1365,44 @@ describe('A session in the Journal of a GM', () => {
           await press('Share with everyone');
           expect(message()).toBe('Couldn’t share the recap.');
           expect(readByPlayers()).toEqual(['Four notes']);
+        });
+
+        it.each<[string, () => Promise<void>, string]>([
+          ['hidden', () => hide('The bridge is gone.'), 'The bridge is gone.'],
+          ['written and hidden', async () => {
+            await type('Nib did it.', areaWith('The bridge is gone.'));
+            await hide('Nib did it.');
+          }, 'Nib did it.'],
+          ['written', () => type('Nib did it.', areaWith('The bridge is gone.')), 'Nib did it.'],
+        ])('is shared as it was with the tap: what is %s before all of it is answered waits in the editor', async (_, change, text) => {
+          await type('Four notes\n\nSilas lies.\n\nThe bridge is gone.', recap());
+          await hide('Silas lies.');
+          await press('Save and end session');
+          server.setAudience.mockImplementationOnce((campaignId, request) => server.setAudience(campaignId, request).pipe(delay(1000)));
+          await press('Share with everyone');
+          // The news of it is quicker than the answer, so the editor knows who can see the page.
+          await hear();
+          await press('Edit');
+          await change();
+          await press('Save');
+          await settle(1100);
+
+          expect(readByPlayers()).toEqual(['Four notes', 'The bridge is gone.']);
+          expect(says('Not saved: who can see this page has changed.')).toBe(true);
+          expect(areaWith(text)).toBeDefined();
+        });
+
+        it('does not wait for good for the second answer', async () => {
+          await type('Four notes\n\nSilas lies.\n\nThe bridge is gone.', recap());
+          await hide('Silas lies.');
+          await press('Save and end session');
+          afterOneShared(() => server.next.push('silent'));
+          await press('Share with everyone');
+          expect(message()).toBe('');
+          await settle(ANSWER_TIMEOUT_MS);
+          expect(message()).toContain('Only a part of the recap was shared.');
+          await press('Share with everyone');
+          expect(readByPlayers()).toEqual(['Four notes', 'The bridge is gone.']);
         });
 
         it('goes on where it stopped if it is refused again while the page opens', async () => {

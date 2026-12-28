@@ -2,7 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { NEVER, map, switchMap, throwError, timer } from 'rxjs';
+import { NEVER, delay, map, switchMap, throwError, timer } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AuthService } from '../../../core/services/auth.service';
@@ -789,6 +789,35 @@ describe('Who sees what in the Journal', () => {
       expect(message()).toBe('“In the cellar” is hidden from Tam Reed and Nim Ashe. Tam Reed and Nim Ashe still have the name of the page.');
       await press('Undo');
       expect(audienceOf('cellar')).toEqual(some(7, 8, 9));
+    });
+
+    it('undoes all of it before anything that is written meanwhile is saved', async () => {
+      await render({ audience: ALL, parts: [{ id: 'cellar', heading: 'In the cellar', text: 'Barrels', audience: some(7, 8, 9) }] });
+      await ask('“In the cellar”');
+      server.next.push('slow', 'slow');
+      await tap(box('Tam Reed'));
+      await tap(box('Nim Ashe'));
+      await wait(2200);
+      expect(audienceOf('cellar')).toEqual(some(9));
+
+      const undoAudience = server.undoAudience.getMockImplementation()!;
+      server.undoAudience.mockImplementation((...args) => undoAudience(...args).pipe(delay(1000)));
+      await press('Undo');
+      // The news of it is quicker than the answer.
+      await changeElsewhere(() => undefined);
+      await press('Edit');
+      const area = host.querySelector('textarea')!;
+      area.value = 'It was the duke.';
+      area.dispatchEvent(new Event('input'));
+      await settle();
+      await press('Save');
+      await wait(2200);
+
+      expect(server.undoAudience).toHaveBeenCalledTimes(2);
+      expect(audienceOf('cellar')).toEqual(some(7, 8, 9));
+      expect(stored().parts[0].text).toBe('Barrels');
+      expect(host.textContent).toContain('Not saved: who can see this page has changed.');
+      expect(host.querySelector('textarea')!.value).toBe('It was the duke.');
     });
 
     it('gives nothing to a player who was ticked and taken off again meanwhile', async () => {
