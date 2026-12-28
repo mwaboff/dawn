@@ -14,7 +14,7 @@ import { comingFrom } from './journal-origin';
   template: `
     @if (isOpenToUser()) {
       <a class="btn-quiet" [routerLink]="path()" [state]="fromSheet">Journal @if (hasNews()) {<app-journal-dot />}</a>
-      <app-journal-table-bar [campaignId]="campaignId()" [note]="live.status()?.table ?? null" [isGm]="live.status()?.role === 'GM'" />
+      <app-journal-table-bar [campaignId]="campaignId()" />
     }
   `,
   styles: ':host { display: contents; } :host:empty { display: none; } a { display: inline-flex; align-items: center; gap: .625rem; }',

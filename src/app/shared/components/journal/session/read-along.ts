@@ -23,14 +23,7 @@ export function readAlong(loaded: Signal<readonly JournalLine[]>, typed: Signal<
     },
   });
 
-  const isQuiet = signal(false);
-  effect(onCleanup => {
-    const isLive = shown()?.live ?? loaded().some(({ live }) => live);
-    untracked(() => isQuiet.set(false));
-    if (!isLive) return;
-    const timer = setTimeout(() => isQuiet.set(true), LIVE_FOR_MS);
-    onCleanup(() => clearTimeout(timer));
-  });
+  const isQuiet = quietAfter(() => shown()?.live ?? loaded().some(({ live }) => live));
 
   return computed(() => {
     const [lines, last, quiet] = [loaded(), shown(), isQuiet()];
@@ -42,4 +35,31 @@ export function readAlong(loaded: Signal<readonly JournalLine[]>, typed: Signal<
     const all = isNew ? [...known, { id: last.lineId, text: last.text, live: last.live && !quiet, at: '', forYou: false }] : known;
     return all.filter(({ text, live }) => live || text.trim());
   });
+}
+
+/**
+ * The line that the GM is writing live for everyone, or null, for a page that has no lines of its own. It is only what
+ * arrives by itself: nothing is asked for, and what doesn't count any more is gone at once. Call it where `inject` works.
+ *
+ * @param typed as for {@link readAlong}
+ */
+export function lineBeingWritten(typed: Signal<JournalTypedLine | null>): Signal<JournalTypedLine | null> {
+  const isQuiet = quietAfter(() => typed()?.live === true);
+  return computed(() => {
+    const line = typed();
+    return line?.live && !isQuiet() ? line : null;
+  });
+}
+
+/** Whether the line has been live for so long without a letter that it isn't any more. The time begins again with whatever `isLive` reads. */
+function quietAfter(isLive: () => boolean): Signal<boolean> {
+  const isQuiet = signal(false);
+  effect(onCleanup => {
+    const hasBegun = isLive();
+    untracked(() => isQuiet.set(false));
+    if (!hasBegun) return;
+    const timer = setTimeout(() => isQuiet.set(true), LIVE_FOR_MS);
+    onCleanup(() => clearTimeout(timer));
+  });
+  return isQuiet.asReadonly();
 }

@@ -78,6 +78,8 @@ export interface JournalPageSummary extends JournalPageRef {
   picture?: JournalPicture;
   session?: JournalSession;
   isNew?: boolean;
+  /** For a player: whether the page, or anything on it that they have, is for some players only. */
+  forYou?: boolean;
 }
 
 export interface JournalNewsItem {

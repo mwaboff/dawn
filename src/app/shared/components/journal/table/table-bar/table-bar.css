@@ -1,64 +1,53 @@
-/* Over the menu, which is at 100, and under all that opens over a sheet. */
+/* Over the menu, which is at 100, and under all that opens over a sheet. It has all of the menu's place. */
 .bar {
   position: fixed;
-  top: 0;
-  left: calc(max(0px, (100vw - 1400px) / 2) + 220px);
+  inset: 0 0 auto;
   z-index: 101;
   display: flex;
   align-items: center;
-  width: 330px;
-  height: calc(var(--nav-height) - 1px);
+  height: var(--nav-height);
+  border-bottom: 1px solid var(--color-accent-a75);
   background: color-mix(in srgb, var(--color-wood) 50%, var(--color-bg-dark));
   /* What was meant for the menu goes through, if this comes just then, also out of the small picture. */
   animation: come .4s step-end;
 }
 @keyframes come { from { pointer-events: none; } }
+/* What was meant for this must not reach the menu, if it goes just then. */
+.is-leaving { opacity: 0; animation: leave .4s; }
+.is-leaving > * { pointer-events: none; }
+@keyframes leave { from { opacity: 0; } }
 
-.open { display: flex; align-items: center; flex: 1; min-width: 0; height: 100%; padding: 0 4px 0 12px; color: inherit; font-family: var(--font-body); text-decoration: none; }
+.open { display: flex; align-items: center; flex: 1; min-width: 0; height: 100%; padding: 0 4px 0 var(--shell-pad-inline); color: inherit; font-family: var(--font-body); text-decoration: none; }
 .open:hover { background: color-mix(in srgb, var(--color-accent) 9%, transparent); }
 .open:focus-visible { outline-offset: -3px; }
+.open app-journal-live-text { flex: 1; }
 .put-away { flex: none; display: grid; place-items: center; width: 48px; height: 100%; color: var(--color-parchment-a85); cursor: pointer; }
 .put-away:hover { color: var(--color-accent-bright); }
 .put-away:focus-visible { outline-offset: -4px; }
 
-.is-small { width: auto; background: none; animation: none; }
+/* Beside the menu button of a phone, or else beside the logo. */
+.is-small { inset: 0 64px auto auto; border: none; background: none; animation: none; }
 .is-small .open { --picture-width: 62px; --picture-height: 44px; height: auto; padding: 0; border-radius: 4px; }
 .is-small .open:focus-visible { outline-offset: 2px; }
+@media (min-width: 721px) { .is-small { inset: 0 auto auto 156px; } }
+@media (min-width: 769px) { .is-small { left: 186px; } }
+@media (min-width: 721px) and (max-width: 799px) { .is-small .open { --picture-width: 44px; } }
+@media (min-width: 800px) { .is-small { left: 196px; } }
 
-/* The links leave less room there: only the picture, with a dot until it is opened. */
-@media (min-width: 721px) and (max-width: 1199px) {
-  .bar { left: 196px; width: auto; background: none; }
-  .open { --picture-width: 62px; --picture-height: 44px; flex: none; width: 62px; height: auto; padding: 0; overflow: hidden; }
-  .put-away { display: none; }
-  .bar:not(.is-small)::after { content: ''; position: absolute; top: calc(50% - 26px); right: -5px; width: 11px; height: 11px; border-radius: 50%; background: var(--color-accent-bright); }
-}
-@media (min-width: 721px) and (max-width: 799px) {
-  .bar { left: 186px; }
-  .open, .is-small .open { --picture-width: 44px; width: 44px; }
-}
-/* The logo is smaller too. */
-@media (min-width: 721px) and (max-width: 768px) { .bar { left: 156px; } }
-/* From here on there is room for "On the table" as well. An admin has one link more. */
-@media (min-width: 1001px) and (max-width: 1199px) {
-  .bar:not(.has-less-room, .is-small) .open { --title-display: none; width: auto; border-radius: 4px; }
-  .bar:not(.has-less-room, .is-small)::after { content: none; }
-}
-@media (min-width: 1100px) and (max-width: 1199px) {
-  .has-less-room:not(.is-small) .open { --title-display: none; width: auto; border-radius: 4px; }
-  .has-less-room:not(.is-small)::after { content: none; }
-}
-@media (min-width: 1200px) and (max-width: 1299px) { .bar { left: 196px; width: 280px; } .is-small { width: auto; } }
-
-/* A phone: all of the menu's place, then the picture beside the menu button. */
-@media (max-width: 720px) {
-  .bar { left: 0; right: 0; width: auto; height: var(--nav-height); border-bottom: 1px solid var(--color-accent-a75); }
-  .open { padding-left: 20px; }
-  .is-small { left: auto; right: 64px; border: none; }
-  .is-small .open { padding: 0; }
-  /* Takes the second tap of two on "Put away", which would open the menu. */
+@media (max-width: 1199px) {
+  /* Takes the second tap of two on "Put away", which would open something of the menu. */
   .is-small::before { content: ''; position: fixed; inset: 0 0 auto; height: var(--nav-height); animation: shield .4s step-end forwards; }
   @keyframes shield { to { visibility: hidden; } }
+  /* Something of the menu is open, and its button is where one closes it. Or somebody goes through it with the keyboard. */
+  :host-context(body:has(.nav [aria-expanded='true'], .nav :focus-visible)) .bar { visibility: hidden; }
 }
-/* The menu is open, and its button is where one closes it. */
-@media (max-width: 720px) { :host-context(body:has(.nav-burger[aria-expanded='true'])) .bar { visibility: hidden; } }
+
+/* Here the menu leaves room between the logo and its links. */
+@media (min-width: 1200px) {
+  .bar { inset: 0 auto auto calc(max(0px, (100vw - 1400px) / 2) + 220px); width: 330px; height: calc(var(--nav-height) - 1px); border: none; }
+  .bar:not(.is-small) .open { padding-left: 12px; }
+}
+@media (min-width: 1200px) and (max-width: 1299px) { .bar { left: 196px; width: 280px; } }
+.bar.is-small { width: auto; }
+
 @media print { .bar { display: none; } }

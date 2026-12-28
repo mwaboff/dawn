@@ -118,6 +118,8 @@ test('a page on the table comes to everyone and goes again', async ({ evening })
   for (const player of players) {
     await player.tap(evening.onTheTable(player, 'Silas'));
     await expect(player.page.getByText('A host.')).toBeVisible();
+    // Whoever saw it there has seen the page.
+    await expect.poll(() => evening.hasNews(player)).toBe(false);
   }
   await gm.tap(gm.page.getByRole('button', { name: 'Stop showing Silas', exact: true }).first());
   for (const player of players) await expect(player.page.getByText('A host.')).toBeHidden();
@@ -131,7 +133,7 @@ test('a page that is taken back goes from the screen, also when one answer is lo
   await expect(nora.page.getByText('A host.')).toBeVisible();
 
   // Once the page isn't news any more, nothing else asks for the lists.
-  await expect.poll(async () => (await (await nora.api.get(`${evening.api}/journal/status`)).json()).hasNews).toBe(false);
+  await expect.poll(() => evening.hasNews(nora)).toBe(false);
   await nora.page.reload();
   await expect(nora.page.getByText('A host.')).toBeVisible();
 

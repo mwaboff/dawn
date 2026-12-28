@@ -259,7 +259,7 @@ export class JournalStore {
   }
 
   /** Nobody has to know if this fails: the page then stays new until it is opened again. */
-  private markSeen(pageId: string): void {
+  markSeen(pageId: string): void {
     if (this.source.role === 'gm' || this.source.as !== undefined) return;
     this.load(this.journal.markSeen(this.campaignId, pageId), () => {
       if (this.isNew(pageId)) this.loadLists();
