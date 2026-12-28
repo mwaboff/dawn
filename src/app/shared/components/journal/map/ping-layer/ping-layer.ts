@@ -10,7 +10,7 @@ import { MapPing, MapPings } from '../map-pings';
 import { NamePlaces, NameToPlace, nameShift, placeNames } from './name-places';
 
 /** From when it is in sight. Just before the name has faded out; not its `animationend`, which comes at once with reduced motion. */
-const RING_MS = 2_300;
+const RING_MS = 4_000;
 /** A spot this close to the edge can't be made out. */
 const EDGE_PX = 6;
 /** A hint stands at least this far from the edge. */

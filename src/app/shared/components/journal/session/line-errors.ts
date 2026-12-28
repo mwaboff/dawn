@@ -1,6 +1,6 @@
 import { GmJournalLine } from '../../../models/journal-api.model';
 import { bodyOf, fieldErrorsOf } from '../../../utils/http-error.utils';
-import { isReadersChanged } from '../readers-changed';
+import { isNotAsSeen, isReadersChanged } from '../readers-changed';
 
 /** Why a line is not saved, to go on "Not saved: ..." */
 export const READERS_CHANGED = 'this line has other readers now';
@@ -18,5 +18,6 @@ export class ChangedElsewhere extends Error {
 /** In the server's words where it has any for a user. */
 export function refusalOf(error: unknown): string {
   if (isReadersChanged(error)) return READERS_CHANGED;
+  if (isNotAsSeen(error)) return 'this line has changed in the meantime';
   return Object.values(fieldErrorsOf(error) ?? {}).join('. ') || bodyOf<{ message?: string }>(error)?.message || 'the server doesn’t take it';
 }

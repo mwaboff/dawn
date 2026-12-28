@@ -5,7 +5,7 @@ import { NEVER, delay, tap } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AuthService } from '../../../../core/services/auth.service';
-import { GmJournalLine, JournalAudience } from '../../../models/journal-api.model';
+import { GmJournalLine, GmJournalPage, JournalAudience } from '../../../models/journal-api.model';
 import { JournalService } from '../../../services/journal.service';
 import { ScreenLayout } from '../../../services/screen-layout.service';
 import { FakeJournalLive, fakeJournalLive } from '../../../testing/fake-journal-live';
@@ -15,6 +15,7 @@ import { gmJournalPage } from '../../../testing/journal-samples';
 import { LAPTOP, PHONE, button, hasButton } from '../../../testing/journal-screen';
 import { installResizeObserverStub } from '../../../testing/resize-observer.stub';
 import { ANSWER_TIMEOUT_MS } from '../../../utils/save-queue';
+import { seenOn } from '../audience/describe-sharing';
 import { JournalLive } from '../journal-live.service';
 import { JOURNAL_START, JournalWay } from '../journal-place';
 import { JournalView } from '../journal-view/journal-view';
@@ -677,6 +678,22 @@ describe('A session in the Journal of a GM', () => {
         await press('Save');
         expect(server.lines().at(-1)!.text).toBe('Nim was here');
         expect(says('this line has other readers now')).toBe(false);
+      });
+
+      it('is not given to everyone with a text from another device', async () => {
+        await render(PHONE);
+        server.next.push('lost');
+        await type('Nim is here');
+        await press('GM only');
+        await press('Not saved');
+        server.setAudience.mockImplementationOnce((campaignId, request) => {
+          server.setLine(request.id, { text: 'Nim is the spy' });
+          return server.setAudience(campaignId, request);
+        });
+        clickOnce(button('Everyone', all('app-journal-line-editor')[0]));
+        await settle();
+        expect(server.lines().at(-1)).toMatchObject({ text: 'Nim is the spy', audience: { kind: 'GM' } });
+        expect(says('Couldn’t save a line: this line has changed in the meantime. It is kept on this device.')).toBe(true);
       });
 
       it('does not count that the GM has just given the line to everyone', async () => {
@@ -1391,8 +1408,9 @@ describe('A session in the Journal of a GM', () => {
         expect(hasButton('Undo')).toBe(false);
         expect(recapAudience()).toEqual({ kind: 'GM' });
 
+        const seen = seenOn(server.pageAsSent('s6'));
         await press('Share with everyone');
-        expect(server.setAudience).toHaveBeenCalledExactlyOnceWith(7, { type: 'PART', id: page().parts[0].id, audience: EVERYONE, openPage: true, readers: expect.any(String) });
+        expect(server.setAudience).toHaveBeenCalledExactlyOnceWith(7, { type: 'PART', id: page().parts[0].id, audience: EVERYONE, openPage: true, seen });
         expect(recapAudience()).toEqual(EVERYONE);
         expect(message()).toContain('Everyone can see the recap now.');
         await press('Undo');
@@ -1428,7 +1446,13 @@ describe('A session in the Journal of a GM', () => {
         });
         const refuseTheEnd = () => end(503);
         const afterOneShared = (then: () => void) => server.setAudience.mockImplementationOnce((campaignId, request) => server.setAudience(campaignId, request).pipe(tap(then)));
-        const refuseAfterOne = () => afterOneShared(() => server.next.push(403));
+        /** With each try those that were given before go along first. */
+        const refuseAfter = (count: number) => {
+          const setAudience = server.setAudience.getMockImplementation()!;
+          for (let i = 1; i < count; i++) server.setAudience.mockImplementationOnce(setAudience);
+          afterOneShared(() => server.next.push(403));
+        };
+        const refuseAfterOne = () => refuseAfter(1);
         const areaWith = (text: string) => (all('app-journal-part-editor textarea') as HTMLTextAreaElement[]).find(({ value }) => value.includes(text))!;
         async function hide(text: string): Promise<void> {
           const area = areaWith(text);
@@ -1488,7 +1512,7 @@ describe('A session in the Journal of a GM', () => {
           await hide('Nib lies.');
           await press('Save and end session');
           for (const count of [1, 2]) {
-            refuseAfterOne();
+            refuseAfter(count);
             await press('Share with everyone');
             expect(message()).toContain('Only a part of the recap was shared.');
             expect(readByPlayers()).toHaveLength(count);
@@ -1498,13 +1522,13 @@ describe('A session in the Journal of a GM', () => {
           expect(readByPlayers()).toEqual(['Ask [Silas](page:silas).', 'The bridge is gone.', 'Bells rang.']);
         });
 
-        it('says so too if the page has other readers since the first of them', async () => {
+        it('says so too if the page has changed since the first of them', async () => {
           await type('Four notes\n\nSilas lies.\n\nThe bridge is gone.', recap());
           await hide('Silas lies.');
           await press('Save and end session');
           afterOneShared(() => server.pages.set('s6', { ...page(), audience: { kind: 'SOME', userIds: [11] } }));
           await press('Share with everyone');
-          expect(message()).toContain('Only a part of the recap was shared. The page has other readers now.');
+          expect(message()).toContain('Only a part of the recap was shared: the page has changed in the meantime. Check it, then share again.');
           await press('Share with everyone');
           expect(page().audience).toEqual(EVERYONE);
           expect(readByPlayers()).toEqual(['Four notes', 'The bridge is gone.']);
@@ -1522,7 +1546,7 @@ describe('A session in the Journal of a GM', () => {
           await press('Share with everyone');
           server.pages.set('s6', { ...page(), parts: page().parts.map((part, i) => (i === changed ? { ...part, audience } : part)) });
           await press('Share with everyone');
-          expect(message()).toBe('Couldn’t share the recap. Who can see the page has changed in the meantime.');
+          expect(message()).toBe('Not shared: this has changed in the meantime. Check it, then share again.');
           expect(page().parts.map(part => part.audience)).toEqual([EVERYONE, { kind: 'GM' }, { kind: 'GM' }].map((as, i) => (i === changed ? audience : as)));
         });
 
@@ -1532,13 +1556,13 @@ describe('A session in the Journal of a GM', () => {
           await hide('Nib lies.');
           await press('Save and end session');
           for (const count of [1, 2]) {
-            refuseAfterOne();
+            refuseAfter(count);
             await press('Share with everyone');
             expect(readByPlayers()).toHaveLength(count);
           }
           server.pages.set('s6', { ...page(), audience: { kind: 'SOME', userIds: [11] } });
           await press('Share with everyone');
-          expect(message()).toContain('Only a part of the recap was shared. The page has other readers now.');
+          expect(message()).toContain('Only a part of the recap was shared: the page has changed in the meantime. Check it, then share again.');
           refuseAfterOne();
           await press('Share with everyone');
           expect(message()).toBe('Couldn’t share the recap.');
@@ -1769,12 +1793,15 @@ describe('A session in the Journal of a GM', () => {
         expect(server.setAudience).not.toHaveBeenCalled();
       });
 
-      it('is not shared if who reads the page has changed since', async () => {
+      it.each<[string, () => Partial<GmJournalPage>]>([
+        ['who has the page', () => ({ audience: { kind: 'SOME', userIds: [11] } })],
+        ['the recap', () => ({ parts: page().parts.map(part => ({ ...part, text: 'Silas lies.' })) })],
+      ])('is not shared if %s has changed since', async (_, changed) => {
         await endSession();
-        server.pages.set('s6', { ...page(), audience: { kind: 'SOME', userIds: [11] } });
+        server.pages.set('s6', { ...page(), ...changed() });
         await press('Share with everyone');
         expect(recapAudience()).toEqual({ kind: 'GM' });
-        expect(message()).toContain('Couldn’t share the recap. The page has other readers now.');
+        expect(message()).toContain('Not shared: this has changed in the meantime. Check it, then share again.');
         await press('Share with everyone');
         expect(message()).toContain('Everyone can see the recap now');
         expect(page()).toMatchObject({ audience: EVERYONE, parts: [{ audience: EVERYONE }] });

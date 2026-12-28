@@ -44,7 +44,11 @@ test('a map with pins: a hidden one, one for a single player, and the GM points 
   await gm.page.keyboard.press('Escape');
 
   await gm.tap('Show “The coast” on the table');
-  for (const player of players) await player.tap(evening.onTheTable(player, 'The coast'));
+  for (const player of players) {
+    // The map they have open is the one on the table, so only the other pages say so.
+    await player.tap(/^Back to/);
+    await player.tap(evening.onTheTable(player, 'The coast'));
+  }
   await gm.tap(map, { x: 250, y: 100 });
   await gm.tap('Point here');
   for (const player of players) {

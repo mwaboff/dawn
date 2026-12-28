@@ -1,7 +1,7 @@
 import { Signal, effect, inject, signal, untracked } from '@angular/core';
 import { EMPTY, Observable, catchError, concat, concatMap, concatWith, defer, ignoreElements, map, of, switchMap, tap, throwError, timeout } from 'rxjs';
 
-import { GmJournalLine, JournalAudienceChange } from '../../../models/journal-api.model';
+import { GmJournalLine, JournalAudienceChange, SeenStamps } from '../../../models/journal-api.model';
 import { JournalService } from '../../../services/journal.service';
 import { isGone, isRefusedForGood } from '../../../utils/http-error.utils';
 import { ANSWER_TIMEOUT_MS, SaveQueue } from '../../../utils/save-queue';
@@ -151,16 +151,17 @@ export class WaitingLines {
     const isToShare = audience.kind === 'ALL' && line.sentTo === 'GM' && stored?.audience.kind !== 'ALL';
     const isWritten = stored !== null && isSameText(stored.text, text) && !stored.live;
 
-    const give = (openPage: boolean) => this.journal.setAudience(campaignId, { type: 'PART', id, audience, openPage });
-    const hidden$: Observable<JournalAudienceChange[]> = isToHide ? give(false).pipe(map(change => [change])) : of([]);
+    const setAudience = (openPage: boolean, seen: SeenStamps) => this.journal.setAudience(campaignId, { type: 'PART', id, audience, openPage, seen });
+    const hidden$: Observable<JournalAudienceChange[]> = isToHide ? setAudience(false, {}).pipe(map(change => [change])) : of([]);
     const written$ = isWritten ? of(stored) : this.readersOf(line, stored).pipe(
       switchMap(readers => writeLine(this.journal, campaignId, id, { text, live: false, step, readers }, line.ownTexts)),
     );
-    const shared$: Observable<JournalAudienceChange[]> = isToShare ? give(true).pipe(map(change => [change])) : of([]);
+    // The page may not be loaded. Whoever has it, a line for everyone goes to all.
+    const share = ({ stamp = '' }: GmJournalLine): Observable<JournalAudienceChange[]> => (isToShare ? setAudience(true, { [id]: stamp }).pipe(map(change => [change])) : of([]));
     return hidden$.pipe(
       concatMap(hiding => written$.pipe(map(written => ({ line: written, changes: hiding })))),
-      concatMap(({ line: written, changes }) => shared$.pipe(map(sharing => (
-        { line: isToShare ? { ...written, audience, readers: undefined } : written, changes: [...changes, ...sharing] })))),
+      concatMap(({ line: written, changes }) => share(written).pipe(map(sharing => (
+        { line: isToShare ? { ...written, audience, readers: undefined, stamp: undefined } : written, changes: [...changes, ...sharing] })))),
     );
   }
 

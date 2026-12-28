@@ -64,7 +64,7 @@ describe('WrittenPage', () => {
     page.save();
     expect(textsOf(stored())).toEqual(['Changed']);
     expect(kept()).toEqual([]);
-    expect(onSaved).toHaveBeenCalledWith(page, expect.objectContaining(stored()), expect.anything());
+    expect(onSaved).toHaveBeenCalledWith(page, expect.objectContaining(server.pageAsSent('silas')), expect.anything());
   });
 
   it('is no draft any more once a change is taken back', () => {
@@ -220,7 +220,7 @@ describe('WrittenPage', () => {
       const page = meetOther();
       page.loadOther();
 
-      expect(onOther).toHaveBeenCalledWith(page, stored());
+      expect(onOther).toHaveBeenCalledWith(page, server.pageAsSent('silas'));
       expect(kept()).toEqual([]);
     });
 

@@ -63,7 +63,7 @@ describe('GameTable', () => {
     const answer = new Subject<GmJournalShown>();
     journal.showOnTable.mockReturnValue(answer);
     journal.clearTable.mockReturnValue(of(undefined));
-    table.show(7, { pageId: 'silas', share: false }).subscribe();
+    table.show(7, 'silas').subscribe();
     expect(table.showing()).toBe('silas');
     table.stop(7);
     expect(table.isStopping()).toBe(true);

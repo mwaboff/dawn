@@ -43,6 +43,8 @@ export class AudienceChoice {
   readonly wanted = input<readonly number[] | null>(null);
   /** Nothing can be chosen now, or only another box ticked. */
   readonly waits = input<'all' | 'options' | null>(null);
+  /** Whether a tap came before the GM can have read what the window says about the page. */
+  readonly hasToRead = input<(event: MouseEvent) => boolean>(() => false);
   readonly chosen = output<AudienceOptionId>();
   readonly toggled = output<number>();
 
@@ -77,14 +79,14 @@ export class AudienceChoice {
   }
 
   choose(event: MouseEvent, option: AudienceOptionId): void {
-    if (!this.taps.isMeant(event) || this.waits() || this.hasJustMoved(event)) return;
+    if (!this.taps.isMeant(event) || this.waits() || this.hasJustMoved(event) || this.hasToRead()(event)) return;
     this.chosen.emit(option);
   }
 
   /** Another player right after the first is meant. A row that has just changed or moved was tapped for what was there before. */
   toggle(event: MouseEvent, userId: number): void {
     const hasJustChanged = isSoonAfter(event.timeStamp, this.changedAt.get(userId) ?? -Infinity);
-    if (!this.taps.isMeant(event, this.list()?.nativeElement) || this.areBoxesOff() || this.hasLeft(userId) || hasJustChanged || this.hasJustMoved(event)) return;
+    if (!this.taps.isMeant(event, this.list()?.nativeElement) || this.areBoxesOff() || this.hasLeft(userId) || hasJustChanged || this.hasJustMoved(event) || this.hasToRead()(event)) return;
     this.toggled.emit(userId);
   }
 
