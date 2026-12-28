@@ -139,6 +139,12 @@ describe('JournalPage', () => {
     await browser(-1);
     expect(location.path()).toBe('/campaign/7');
 
+    // A link is no accident.
+    await open('/campaign/7/journal?page=Harbor');
+    await openPin();
+    await open('/campaign/7');
+    expect(location.path()).toBe('/campaign/7');
+
     await open('/campaign/7/journal');
     await press('Maps');
     await press('Harbor');

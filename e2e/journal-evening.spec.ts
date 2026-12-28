@@ -31,6 +31,35 @@ test('what a GM has typed survives a server that is away, and a closed page', as
   expect(textsOf((await evening.gmPage(id)).parts)).toEqual(['The tide came back.']);
 });
 
+test('the browser’s Back leads through the Journal, and only then out of the GM screen', async ({ evening }) => {
+  const { gm, campaignId } = evening;
+  const { page } = gm;
+  await evening.addPage({ kind: 'PLACE', title: 'Highwater', parts: [{ text: 'A dry harbor.' }] });
+  await page.goto(`/campaign/${campaignId}`);
+  await gm.tap(page.getByRole('link', { name: 'Journal', exact: true }));
+  await gm.tap('Places');
+  await gm.tap(evening.gmList.getByRole('button', { name: 'Highwater' }));
+  await expect(page.getByText('A dry harbor.')).toBeVisible();
+  await page.goBack();
+  await expect(page.getByRole('heading', { name: 'Places' })).toBeVisible();
+  await page.goBack();
+  await expect(page.getByRole('heading', { name: 'Places' })).toBeHidden();
+
+  // The rules make the Journal so narrow that it shows one thing at a time, here what was beside the list.
+  await gm.tap('New page');
+  await gm.tap('Place');
+  await gm.tap('Look up a rule');
+  await expect(page.getByRole('searchbox', { name: 'Search the rules' })).toBeVisible();
+  await page.goBack();
+  await expect(page.getByRole('button', { name: 'Back to Journal' })).toBeVisible();
+  await expect(page).toHaveURL(/gm-screen/);
+  await page.goBack();
+  await expect(page.getByRole('button', { name: 'New page' })).toBeVisible();
+  await expect(page).toHaveURL(/gm-screen/);
+  await page.goBack();
+  await expect(page).toHaveURL(`/campaign/${campaignId}`);
+});
+
 test('a save stops when the page has other readers than the GM saw, and nothing gets out', async ({ evening }) => {
   const { gm, nora } = evening;
   const { id, readers } = await evening.addPage({ kind: 'PERSON', title: 'Silas', parts: [{ text: 'A host.' }] });

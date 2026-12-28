@@ -80,7 +80,7 @@ export class TableStage implements OnInit {
   /** Where the GM is in the Journal, and on which tab, so that the browser's Back leads through the Journal before it leaves the GM screen. */
   private readonly history = new JournalHistory({
     tabs: { open: () => this.active(), show: tab => this.active.set(this.tabFor(this.isPhone(), tab as StageTabId)) },
-    closeFront: () => this.closeFront(),
+    closeFront: () => this.escapeStack.closeWindow() || (this.active() === 'journal' && this.journal()?.closeFront() === true),
   });
   protected readonly journalWay = this.history.way;
 
@@ -173,7 +173,7 @@ export class TableStage implements OnInit {
 
   /** What the browser's Back does before it goes anywhere: closes the window in front, or what lies over the open place of the Journal. */
   closeFront(): boolean {
-    return this.escapeStack.closeWindow() || (this.active() === 'journal' && this.journal()?.closeFront() === true);
+    return this.history.closeFront();
   }
 
   lookUp(): void {

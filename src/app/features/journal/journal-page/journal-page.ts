@@ -49,7 +49,7 @@ export class JournalPage implements OnInit, HoldsChanges {
 
   /** The browser's Back closes a window first, also at the first place. The router then goes forward again to this page. */
   canLeave(): boolean {
-    return this.router.currentNavigation()?.trigger !== 'popstate' || !this.escapeStack.closeWindow();
+    return this.router.currentNavigation()?.trigger !== 'popstate' || !this.history.closeFront();
   }
 
   protected leave(): void {

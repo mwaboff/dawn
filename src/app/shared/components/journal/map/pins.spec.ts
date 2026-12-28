@@ -471,6 +471,23 @@ describe('The pins of a GM', () => {
       expect(stored('The inn')).toHaveLength(1);
     });
 
+    it('stays open with “Discard” while it is being saved', async () => {
+      await render();
+      await edit('The inn');
+      await write('The old inn');
+      await escape();
+      server.next.push('slow');
+      await settle(1100);
+      labelField().dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+      await settle(100);
+      click(button('Discard'));
+      await settle(100);
+      expect(labelField()?.value).toBe('The old inn');
+      await settle(1500);
+      expect(windowTitle()).toBeUndefined();
+      expect(stored('The old inn')).toHaveLength(1);
+    });
+
     it('loses nothing with Escape at the question whether to delete it', async () => {
       await render();
       await edit('The inn');

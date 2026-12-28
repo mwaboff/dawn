@@ -127,7 +127,7 @@ export class PinForm {
   protected confirm(event: MouseEvent): void {
     if (!this.taps.isMeant(event)) return;
     if (this.written().asking() === 'delete') this.writing().delete();
-    else this.writing().close();
+    else this.cancel();
   }
 
   protected cancel(): void {

@@ -52,6 +52,8 @@ export class JournalHistory {
   private entry: JournalEntry;
   /** The next move of the browser is this one's own. */
   private isGoingBack = false;
+  /** Something was closed instead of going back, and the browser is on its way to the entry again. */
+  private isReturning = false;
   readonly way: WritableSignal<JournalWay>;
   /** The tab that was open here before a reload, or before the user left and came back. */
   readonly tabBefore: string | undefined;
@@ -69,8 +71,17 @@ export class JournalHistory {
     inject(DestroyRef).onDestroy(() => moves.unsubscribe());
     effect(() => {
       const [way, tab] = [this.way(), page.tabs?.open()];
-      untracked(() => this.follow(way, tab));
+      untracked(() => {
+        // It would write over the entry that the browser is at until then.
+        if (!this.isReturning) this.follow(way, tab);
+      });
     });
+  }
+
+  /** For a page that hears first that the browser's Back is about to leave it. If this closes something, the page has to stay. */
+  closeFront(): boolean {
+    this.isReturning = this.page.closeFront?.() === true;
+    return this.isReturning;
   }
 
   /** Goes back to the page that led here, over all entries of the Journal. */
@@ -107,10 +118,16 @@ export class JournalHistory {
 
   /** Back and Forward, the browser's or our own. */
   private onBrowserMoved(entry: JournalEntry): void {
-    const isOwn = this.isGoingBack;
+    const [isOwn, wasReturning] = [this.isGoingBack, this.isReturning];
     this.isGoingBack = false;
+    this.isReturning = false;
     const stepsBack = this.entry.entriesBehind - entry.entriesBehind;
-    if (!isOwn && stepsBack !== 0 && this.page.closeFront?.()) {
+    if (wasReturning && stepsBack === 0) {
+      // What was closed may have led to another place.
+      this.follow(this.way(), this.page.tabs?.open());
+      return;
+    }
+    if (!isOwn && stepsBack !== 0 && this.closeFront()) {
       this.location.historyGo(stepsBack);
       return;
     }

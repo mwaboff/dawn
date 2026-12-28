@@ -38,6 +38,13 @@ describe('JournalHistory', () => {
     TestBed.tick();
   }
 
+  /** Back closes something. A browser is forward again only later, here with the next `historyGo(1)`. */
+  async function backWithoutReturn(): Promise<void> {
+    const forward = vi.spyOn(location, 'historyGo').mockImplementationOnce(() => undefined);
+    location.back();
+    await vi.waitFor(() => expect(forward).toHaveBeenCalledWith(1));
+  }
+
   beforeEach(() => {
     tab.set('journal');
     show.mockClear();
@@ -159,6 +166,35 @@ describe('JournalHistory', () => {
     await isAt(start, people);
     location.back();
     await isAt(start);
+  });
+
+  it('writes a place that closing something led to once the browser is back', async () => {
+    goTo(start, people);
+    closeFront.mockImplementationOnce(() => {
+      history.way.set(wayTo(start, people, page('silas')));
+      return true;
+    });
+
+    await backWithoutReturn();
+    TestBed.tick();
+    location.historyGo(1);
+    await isAt(start, people, page('silas'));
+    location.back();
+    await isAt(start, people);
+    location.back();
+    await isAt(start);
+  });
+
+  it('goes one place back with a second Back that comes before the browser is forward again', async () => {
+    goTo(start, people);
+    goTo(start, people, page('silas'));
+    closeFront.mockReturnValueOnce(true);
+
+    await backWithoutReturn();
+    location.back();
+    await isAt(start);
+    location.historyGo(1);
+    await isAt(start, people);
   });
 
   it('closes nothing when the Journal itself goes back', async () => {
