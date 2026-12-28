@@ -29,7 +29,7 @@ describe('TableLayout', () => {
       ],
     });
     layout = TestBed.runInInjectionContext(() => new TableLayout({
-      campaignId: signal(7), source: signal({ role: 'gm' }), width: signal(390), mayWrite, isListOpen, isTableOpen: signal(false), isTonightOpen, main: signal(undefined),
+      campaignId: signal(7), source: signal({ role: 'gm' }), width: signal(390), mayWrite, isListOpen, isTableOpen: signal(false), isTonightOpen, main: signal(undefined), openMapId: signal(null),
     }));
   });
 

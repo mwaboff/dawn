@@ -21,6 +21,8 @@ export interface ViewForTable {
   readonly isTableOpen: Signal<boolean>;
   /** The running session is what is open. */
   readonly isTonightOpen: Signal<boolean>;
+  /** The ID of the map that is open as a page. */
+  readonly openMapId: Signal<string | null>;
   /** What scrolls. */
   readonly main: Signal<ElementRef<HTMLElement> | undefined>;
 }
@@ -49,8 +51,9 @@ export class TableLayout {
     const hasLines = lines().length > 0 && !this.view.isTonightOpen();
     return this.hasRoom() && this.store.index() !== null && (hasTable || hasLines || fear() !== undefined);
   });
-  /** The same as one line at the foot, where the table is not open anyway. */
-  readonly hasFoot = computed(() => this.isPlayer() && !this.hasRoom() && !this.view.isTableOpen() && this.store.index() !== null);
+  /** The same as one line at the foot, where the table is not open anyway. A map that lies on it needs the room more than a line that says so. */
+  readonly hasFoot = computed(() => (
+    this.isPlayer() && !this.hasRoom() && !this.view.isTableOpen() && this.store.index() !== null && this.table.shown()?.pageId !== this.view.openMapId()));
   /** Without anything on the table there would be no way to the Fear. */
   readonly footFear = computed(() => {
     const index = this.store.index();

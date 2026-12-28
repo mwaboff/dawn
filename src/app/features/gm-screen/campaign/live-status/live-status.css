@@ -6,6 +6,9 @@
   align-items: flex-start;
 }
 
+/* Only what is read out is left, and that takes no room. */
+:host(.is-quiet) { position: absolute; }
+
 .live-status__age {
   font-size: var(--text-sm);
   line-height: 1.3;
