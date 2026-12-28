@@ -6,7 +6,7 @@ import {
 import { JournalTextEditing, PendingLink } from './journal-text-editing';
 import { Line } from './keep-in-sight';
 import {
-  LineFormat, LineRange, TextEdit, continueLine, insertPicture, lineRange, openLink, pageLink, pageLinksIn, toggleLines,
+  LineFormat, LineRange, TextEdit, continueLine, hasNoWords, insertPicture, lineRange, openLink, pageLink, pageLinksIn, toggleLines,
 } from './markdown-edits';
 import { notLinkNotes } from './not-links';
 import { LinkablePage, PageNames, linkAround, shortenLinks, toBoxText, toClipboard, toStored, toggleWrapAroundLinks } from './short-links';
@@ -54,6 +54,9 @@ export class JournalTextarea {
   private leaving?: ReturnType<typeof setTimeout>;
   /** Says of each `[[…]]` that isn't a link why. For the host to show below the box. */
   readonly notLinks = computed(() => notLinkNotes(this.text(), this.caret(), this.names()));
+
+  /** "Hide the selected lines" was pressed in a row without words. For the host to say. */
+  readonly hasNothingToHide = computed(() => this.editing.nothingToHide() === this);
 
   /** Whether the list of pages on screen belongs to this box. */
   protected readonly isListed = computed(
@@ -122,7 +125,9 @@ export class JournalTextarea {
     const { value, selectionStart, selectionEnd } = this.area().nativeElement;
     const { start, end } = lineRange(value, selectionStart, selectionEnd);
     this.focus();
-    if (!value.slice(start, end).trim()) return;
+    const isEmpty = hasNoWords(value.slice(start, end));
+    this.editing.nothingToHide.set(isEmpty ? this : null);
+    if (isEmpty) return;
     // By now a page can have a name that was only text before.
     this.report();
     const storedLength = (until: number) => toStored(value.slice(0, until), this.names()).length;
@@ -216,6 +221,7 @@ export class JournalTextarea {
 
   private takeIn(text: string): void {
     this.text.set(text);
+    this.editing.written(this);
     this.names().remember(text);
   }
 

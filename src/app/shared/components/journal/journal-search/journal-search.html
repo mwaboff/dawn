@@ -41,6 +41,7 @@
               type="button"
               role="option"
               class="hit"
+              [class.is-for-some]="row.hit.forYou"
               tabindex="-1"
               [id]="'journal-hit-' + row.hit.pageId"
               [attr.aria-selected]="$index === active()"
@@ -58,8 +59,11 @@
                   <span class="hit__snippet">@for (part of row.snippet; track $index) {@if (part.isMatch) {<mark>{{ part.text }}</mark>} @else {<span>{{ part.text }}</span>}}</span>
                 }
               </span>
-              @if (row.hit.audience; as audience) {
-                <app-journal-audience-mark [audience]="audience" [players]="players()" [unsure]="unsure().get(row.hit.pageId)" />
+              @if (row.hit.forYou) {
+                <span class="sr-only">Not everyone has this</span>
+              }
+              @if (row.readers; as readers) {
+                <app-journal-audience-mark [audience]="readers" [players]="players()" [unsure]="unsure().get(row.hit.pageId)" />
               }
             </button>
           </li>

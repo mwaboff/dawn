@@ -1,4 +1,5 @@
 import { GmJournalLine, GmJournalPage, GmJournalPageSummary, GmJournalPart, GmJournalPin, JournalAudience, JournalAudienceChange, JournalAudienceState, JournalAudienceTarget, JournalPlayer } from '../../../models/journal-api.model';
+import { plainWords } from '../markdown/journal-text/journal-text.utils';
 import { quoted } from '../quoted';
 import { EVERYONE, GM_ONLY, compareReaders, isFor, isSameAudience, onlyFor, playersIn } from './audience-changes';
 import { readersHave, readersInSentence } from './audience-words';
@@ -54,6 +55,8 @@ export function withChange(page: GmJournalPage, { now, readers }: Pick<JournalAu
   return isAbout ? { ...withAudiences(page, now), readers } : page;
 }
 
+const UNNAMED_PART = 'this part';
+
 /** “In the cellar”, or "this part" if it has no heading. The only one of a session is its recap; of several it can be any. */
 export function nameOnPage(page: GmJournalPage, id: string): string {
   if (id === page.id) return quoted(page.title);
@@ -62,7 +65,7 @@ export function nameOnPage(page: GmJournalPage, id: string): string {
   if (pin) return pin.label ? quoted(pin.label) : 'this pin';
   const heading = page.parts.find(part => part.id === id)?.heading;
   if (heading) return quoted(heading);
-  return page.kind === 'SESSION' && page.parts.length === 1 ? 'the recap' : 'this part';
+  return page.kind === 'SESSION' && page.parts.length === 1 ? 'the recap' : UNNAMED_PART;
 }
 
 /** The recap of a session, which can have several parts once lines were hidden in it. */
@@ -127,20 +130,35 @@ function isOnMap({ kind }: GmJournalPage): boolean {
   return kind === 'MAP';
 }
 
-/** What doesn't open with a page: "Stays GM only: “What it means”." Pins are only counted, because a map can have many. */
+/** What opens with a page: "Goes with the page: “At the inn”, “He is the captain’s brother”." Nothing if that is all there is. */
+export function goesWith(page: GmJournalPage): string[] {
+  const names = namesOn(page, ({ kind }) => kind === 'ALL');
+  return names.length > 0 && thingsOn(page).length > 1 ? [`Goes with the ${isOnMap(page) ? 'map' : 'page'}: ${names.join(', ')}.`] : [];
+}
+
+/** What doesn't open with a page: "Stays GM only: “What it means”." */
 export function staysWith(page: GmJournalPage, players: readonly JournalPlayer[]): string[] {
-  const names = new Map<string, Set<string>>();
-  for (const { id, heading, audience } of page.parts) {
-    if (audience.kind === 'ALL') continue;
-    const words = readersInSentence(audience, players);
-    names.set(words, (names.get(words) ?? new Set()).add(heading ? nameOnPage(page, id) : 'a part without a heading'));
-  }
-  const pins = page.pins.filter(({ audience }) => audience.kind !== 'ALL').map(({ audience }) => readersInSentence(audience, players));
-  for (const words of new Set(pins)) {
-    const count = pins.filter(other => other === words).length;
-    names.set(words, (names.get(words) ?? new Set()).add(count === 1 ? '1 pin' : `${count} pins`));
-  }
-  return [...names].map(([words, things]) => `Stays ${words === 'GM only' ? words : `with ${words}`}: ${[...things].join(', ')}.`);
+  const readersOfOwn = (audience: JournalAudience) => (audience.kind === 'ALL' ? null : readersInSentence(audience, players));
+  const groups = new Set(thingsOn(page).map(({ audience }) => readersOfOwn(audience)));
+  return [...groups].filter(who => who !== null)
+    .map(who => `Stays ${who === 'GM only' ? who : `with ${who}`}: ${namesOn(page, audience => readersOfOwn(audience) === who).join(', ')}.`);
+}
+
+/** Pins and lines are only counted, because there can be many. */
+function namesOn(page: GmJournalPage, isMeant: (audience: JournalAudience) => boolean): string[] {
+  const counted = (things: readonly { audience: JournalAudience }[], name: string) => {
+    const { length } = things.filter(({ audience }) => isMeant(audience));
+    return length > 0 ? [`${length} ${name}${length > 1 ? 's' : ''}`] : [];
+  };
+  return [...page.parts.filter(({ audience }) => isMeant(audience)).map(part => nameOfPart(page, part)), ...counted(page.lines, 'line'), ...counted(page.pins, 'pin')];
+}
+
+/** Without a heading it goes by how it begins, so that the GM knows which one it is. */
+function nameOfPart(page: GmJournalPage, { id, text }: GmJournalPart): string {
+  const name = nameOnPage(page, id);
+  if (name !== UNNAMED_PART) return name;
+  const words = plainWords(text).replace(/\.$/, '');
+  return words ? quoted(words) : 'a picture';
 }
 
 /** Who came to the page for a part, or has lost it, and now has nothing of the page but its name. That can be a secret too. */

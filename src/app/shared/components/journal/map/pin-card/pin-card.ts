@@ -19,7 +19,7 @@ import { ReadablePin, pinName } from '../map-pin';
     <app-popover [title]="name()" [origin]="origin()" (closed)="closed.emit()">
       <div class="journal-settles">
         @if (pin().forYou) {
-          <p class="for-you">For you</p>
+          <p class="for-you">Not everyone has this</p>
         }
         <ng-content select="[pin-who]" />
         @if (pin().link; as link) {

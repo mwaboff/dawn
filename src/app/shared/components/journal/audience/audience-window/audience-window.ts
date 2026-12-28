@@ -4,11 +4,11 @@ import { GmJournalIndex, GmJournalPage } from '../../../../models/journal-api.mo
 import { JournalSharing } from '../../journal-sharing';
 import { SharingMessageLine } from '../../sharing-message/sharing-message';
 import { AudienceChoice, AudienceOption, AudienceOptionId } from '../audience-choice/audience-choice';
-import { audienceOptions, likePageWhenOpened } from '../audience-options';
+import { audienceOptions, samePageWhenOpened } from '../audience-options';
 import { EVERYONE, GM_ONLY, compareReaders, playersIn, withToggled } from '../audience-changes';
 import { readersInSentence } from '../audience-words';
 import { OPENS_MAP, hasClosedLinks } from '../closed-links';
-import { audienceOf, readersOf, staysWith, textsOn, warningsAbout } from '../describe-sharing';
+import { audienceOf, goesWith, readersOf, staysWith, textsOn, warningsAbout } from '../describe-sharing';
 
 /**
  * What the window "Who sees …?" holds for a page, or a part, line or pin on it, that the server has. Each tap counts at once. The
@@ -19,6 +19,14 @@ import { audienceOf, readersOf, staysWith, textsOn, warningsAbout } from '../des
   selector: 'app-journal-audience-window',
   imports: [AudienceChoice, SharingMessageLine],
   template: `
+    @if (onPage().length > 0) {
+      <!-- All of it and before the choices, because a tap on those counts at once. -->
+      <div class="on-page" [class.is-not-known]="isNotKnown()">
+        @for (sentence of onPage(); track sentence) {
+          <p>{{ sentence }}</p>
+        }
+      </div>
+    }
     <app-journal-audience-choice [options]="options()" [players]="index().players" [ticked]="ticked()" [wanted]="wanted()" [waits]="waits()"
       (chosen)="choose($event)" (toggled)="toggle($event)" />
     @if (hasNotes()) {
@@ -31,6 +39,9 @@ import { audienceOf, readersOf, staysWith, textsOn, warningsAbout } from '../des
     <app-journal-sharing-message isInFront [sharing]="sharing()" />
   `,
   styles: `
+    .on-page { padding-bottom: 10px; margin-bottom: 6px; border-bottom: 1px solid var(--color-accent-a30); color: var(--color-parchment-a85); overflow-wrap: anywhere; }
+    /* Without moving the rows. */
+    .on-page.is-not-known { visibility: hidden; }
     /* As high from the start as it will be: on a phone the window hangs at the bottom, and more text would push up the rows. */
     .notes {
       height: 6.4rem;
@@ -43,7 +54,7 @@ import { audienceOf, readersOf, staysWith, textsOn, warningsAbout } from '../des
       color: var(--color-parchment-a85);
       overflow-wrap: anywhere;
     }
-    .notes p + p { margin-top: 6px; }
+    p + p { margin-top: 6px; }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -58,7 +69,7 @@ export class AudienceWindow implements OnInit {
   private readonly isPage = computed(() => this.id() === this.page().id);
   private readonly pin = computed(() => this.page().pins.find(({ id }) => id === this.id()));
   private readonly isLine = computed(() => this.page().lines.some(({ id }) => id === this.id()));
-  private readonly isNotKnown = computed(() => this.sharing().unsure(this.page().id) === 'notKnown');
+  protected readonly isNotKnown = computed(() => this.sharing().unsure(this.page().id) === 'notKnown');
   /** Who it is for by itself. */
   private readonly audience = computed(() => audienceOf(this.page(), this.id()));
   private readonly readers = computed(() => readersOf(this.page(), this.id()));
@@ -76,17 +87,23 @@ export class AudienceWindow implements OnInit {
   /** Always the same ones, whoever sees the page. */
   readonly options = computed<readonly AudienceOption[]>(() => {
     const [audience, readers] = this.isNotKnown() ? [] : [this.audience(), this.readers()];
-    return audienceOptions({ audience, readers, page: this.isPage() ? null : this.page(), isLine: this.isLine(), players: this.index().players, hasLikePage: this.hasLikePage() });
+    return audienceOptions({ audience, readers, page: this.isPage() ? null : this.page(), isLine: this.isLine(), players: this.index().players, hasSamePage: this.hasSamePage() });
   });
-  private readonly hasLikePage = likePageWhenOpened(() => this.page().audience);
+  private readonly hasSamePage = samePageWhenOpened(() => this.page().audience);
 
-  /** What the page doesn't open, whom the part waits for, and what its links give away. */
+  /** What everyone gets who gets the page, and what not. The same for as long as the window is open. */
+  readonly onPage = computed(() => {
+    const page = this.page();
+    return this.isPage() ? [...(this.hasSamePage() ? goesWith(page) : []), ...staysWith(page, this.index().players)] : [];
+  });
+
+  /** Whom the part waits for, and what its links give away. */
   readonly notes = computed(() => {
     const page = this.page();
     const { players } = this.index();
     if (this.isNotKnown()) return [];
     const warnings = [...(this.opensMap() ? [OPENS_MAP] : []), ...warningsAbout(page, this.id(), this.index())];
-    if (this.isPage()) return [...staysWith(page, players), ...warnings];
+    if (this.isPage()) return warnings;
     const waiting = compareReaders(this.readers(), this.audience(), players).gained;
     return [...(waiting.kind === 'SOME' ? [`${readersInSentence(waiting, players)} will see it once they have the ${page.kind === 'MAP' ? 'map' : 'page'}.`] : []), ...warnings];
   });
@@ -105,7 +122,7 @@ export class AudienceWindow implements OnInit {
   }
 
   choose(option: AudienceOptionId): void {
-    // "Like the page" opens nothing, and "Everyone" opens the page of a part too.
+    // "Same as the page" opens nothing, and "Everyone" opens the page of a part too.
     this.sharing().choose(this.page(), this.id(), option === 'gmOnly' ? GM_ONLY : EVERYONE, !this.isPage() && option === 'everyone');
     this.closed.emit();
   }

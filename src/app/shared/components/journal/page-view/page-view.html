@@ -4,8 +4,9 @@
     <app-journal-picture [class]="isPortrait() ? 'portrait' : 'banner'" [isSmall]="isPortrait()" [campaignId]="campaignId()" [picture]="shown.picture" [label]="shown.title" />
   }
   <div class="head">
-    @if (shown.forYou) {
-      <p class="about">For you</p>
+    <!-- An entry of the lists is also for some if only something on its page is. -->
+    @if (shown.forYou && shown.parts) {
+      <p class="about">Not everyone has this</p>
     }
     @if (about(); as about) {
       <p class="about">{{ about }}</p>
@@ -35,7 +36,7 @@
     @let isForYou = part.forYou && !shown.forYou;
     <section class="part" [class.part--for-some]="isForYou || (part.sign?.isOwn && part.sign?.readers?.kind === 'SOME')" [class.part--hidden]="part.sign?.isOwn && part.sign?.readers?.kind === 'GM'" [class.is-target]="part.id === partId()" [attr.data-part]="part.id">
       @if (isForYou) {
-        <p class="for-you">For you</p>
+        <p class="for-you">Not everyone has this</p>
       }
       @if (part.heading || partControl() || part.sign?.isOwn) {
         <div class="part__top">

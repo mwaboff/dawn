@@ -27,7 +27,7 @@ import { stayAtEnd } from '../stay-at-end';
         @let isForYou = line.forYou && !page().forYou;
         <li [class.for-you]="isForYou">
           @if (isForYou) {
-            <p>For you</p>
+            <p>Not everyone has this</p>
           }
           <app-journal-line-text [campaignId]="campaignId()" [line]="line" [pictures]="page().pictures ?? []" [pages]="pages()" (openPage)="go.emit({ kind: 'page', pageId: $event })" />
         </li>

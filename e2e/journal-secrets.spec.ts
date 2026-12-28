@@ -10,18 +10,19 @@ test('a page reaches the players when the GM gives it, without its hidden part, 
   await gm.tap('Person');
   const headings = gm.page.getByRole('textbox', { name: 'Heading', exact: true });
   const texts = gm.page.getByRole('textbox', { name: /^Text/ });
-  await gm.page.getByRole('textbox', { name: 'Title' }).fill('Silas');
+  await gm.page.getByRole('textbox', { name: 'Name', exact: true }).fill('Silas');
   await headings.fill('At the inn');
   await texts.fill('He pours a good cider.');
   await gm.tap('Add a part');
   await headings.last().fill(`${SECRET} heading`);
   await texts.last().fill(`${SECRET} text`);
-  await gm.tap(`Who sees ${SECRET} heading: GM only`);
+  await gm.tap(`Who sees ${SECRET} heading: Same as the page`);
   await gm.tap('Always GM only');
   await gm.page.keyboard.press('Escape');
   await gm.tap('Save');
 
   await gm.tap('Who sees “Silas”: GM only');
+  await expect(gm.page.getByText('Goes with the page: “At the inn”.')).toBeVisible();
   await gm.tap(/^Everyone/);
   await expect(gm.page.getByRole('button', { name: 'Who sees “Silas”: Everyone' })).toBeVisible();
 

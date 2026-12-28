@@ -539,14 +539,22 @@ describe('JournalView', () => {
       expect(document.activeElement).toBe(maren);
     });
 
+  it.each([['PERSON', 'People', '.card'], ['HISTORY', 'History', '.row']] as const)('marks for a player what not everyone has in the list of a section: %s', async (kind, section, entry) => {
+    index = journalIndex([{ ...silas, kind, picture: upright, forYou: true }, { ...inn, kind }]);
+    await render(PHONE);
+    await press(section);
+
+    expect(all(entry).map(button => [button.classList.contains('is-for-some'), button.textContent!.includes('Not everyone has this')])).toEqual([[true, true], [false, false]]);
+  });
+
   describe('a page', () => {
     const openSilas = (host: Host) => host.way.set({ at: { kind: 'page', pageId: 'silas' }, trail: [] });
 
-    it('says "For you" at the part, if the page is for everyone', async () => {
+    it('says at the part that not everyone has it, if the page is for everyone', async () => {
       pages['silas'] = { parts: [{ id: 'a', text: 'All', forYou: false }, { id: 'b', text: 'Secret', forYou: true }] };
       await render(PHONE, openSilas);
 
-      expect(words('.part--for-some .for-you')).toEqual(['For you']);
+      expect(words('.part--for-some .for-you')).toEqual(['Not everyone has this']);
       expect(words('.about')).toEqual([]);
     });
 
@@ -554,7 +562,7 @@ describe('JournalView', () => {
       pages['silas'] = { forYou: true, parts: [{ id: 'b', text: 'Secret', forYou: true }] };
       await render(PHONE, openSilas);
 
-      expect(words('.about')).toEqual(['For you']);
+      expect(words('.about')).toEqual(['Not everyone has this']);
       expect(all('.part--for-some')).toHaveLength(0);
     });
 

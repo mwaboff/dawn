@@ -35,7 +35,7 @@ export class PinWho {
   protected readonly sign = computed(() => {
     const [writing, { id, audience }] = [this.writing(), this.pin()];
     const page = writing.map()!;
-    return signUnless(writing.sharing.unsure(page.id, id), partSign(page.audience, audience!, writing.index()!.players));
+    return signUnless(writing.sharing.unsure(page.id, id), partSign(page, audience!, writing.index()!.players));
   });
   protected readonly notes = computed(() => {
     const [writing, { id, link }] = [this.writing(), this.pin()];

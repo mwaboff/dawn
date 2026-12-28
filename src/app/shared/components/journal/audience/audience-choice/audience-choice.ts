@@ -7,8 +7,8 @@ import { AudienceMark } from '../audience-mark';
 import { PlayerName } from '../player-name/player-name';
 import { RowMoves } from '../row-moves';
 
-/** `everyone`, `likePage` and `gmOnly` say all there is to say, unlike a tick at one player. */
-export type AudienceOptionId = 'everyone' | 'likePage' | 'gmOnly';
+/** `everyone`, `samePage` and `gmOnly` say all there is to say, unlike a tick at one player. */
+export type AudienceOptionId = 'everyone' | 'samePage' | 'gmOnly';
 
 export interface AudienceOption {
   readonly id: AudienceOptionId;

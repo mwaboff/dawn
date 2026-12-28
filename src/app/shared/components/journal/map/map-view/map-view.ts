@@ -12,6 +12,8 @@ import { DeliberateTaps, SETTLE_MS, isSoonAfter } from '../../../../services/del
 import { JournalService } from '../../../../services/journal.service';
 import { createStoredIds } from '../../../../utils/stored-ids';
 import { Popover } from '../../../popover/popover';
+import { EVERYONE } from '../../audience/audience-changes';
+import { partReaders } from '../../audience/part-readers';
 import { Size } from '../../picture/zoom-area/zoom';
 import { Tap, ZoomArea } from '../../picture/zoom-area/zoom-area';
 import { SharingMessageLine } from '../../sharing-message/sharing-message';
@@ -213,6 +215,11 @@ export class MapView {
   protected onDrag(pin: ReadablePin, to: JournalPoint | null): void {
     this.closePin();
     this.dragged.set(to && { ...to, id: pin.id });
+  }
+
+  /** Nobody has it, also if it is for a player who doesn't have the map. One that is as the map is needs no sign of its own. */
+  protected isHidden({ audience }: ReadablePin): boolean {
+    return audience !== undefined && audience.kind !== 'ALL' && partReaders(this.audience() ?? EVERYONE, audience).kind === 'GM';
   }
 
   protected placeOf(pin: ReadablePin): JournalPoint {

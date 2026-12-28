@@ -46,6 +46,22 @@ export function readText(text: string, pageIds: ReadonlySet<string>): TextNode[]
   }
 }
 
+/** Only the words of a text, in one line. */
+export function plainWords(text: string): string {
+  return readText(text, new Set()).map(wordsOf).join(' ').replace(/\s+/g, ' ').trim();
+}
+
+function wordsOf(node: TextNode): string {
+  switch (node.kind) {
+    case 'text': case 'typed': case 'code': return node.text;
+    case 'picture': return node.alt;
+    case 'rule': case 'break': return ' ';
+    case 'list': return node.items.map(({ children }) => children.map(wordsOf).join(' ')).join(' ');
+    case 'table': return [node.header, ...node.rows].flat().map(({ children }) => children.map(wordsOf).join('')).join(' ');
+    default: return node.children.map(wordsOf).join('');
+  }
+}
+
 class Reader {
   constructor(private readonly pageIds: ReadonlySet<string>) {}
 

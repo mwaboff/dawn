@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { GmJournalPage, JournalAudience } from '../../../models/journal-api.model';
 import { ALL, GM, gmJournalPage, journalEntry, some } from '../../../testing/journal-samples';
-import { atStart, describeSharing, nameOfRecap, nameOnPage, statesOn, staysWith, withAudiences, withChange } from './describe-sharing';
+import { atStart, describeSharing, goesWith, nameOfRecap, nameOnPage, statesOn, staysWith, withAudiences, withChange } from './describe-sharing';
 
 const players = [
   { userId: 7, name: 'sam', characterNames: ['Tam Reed'] },
@@ -106,6 +106,35 @@ describe('withAudiences', () => {
   });
 });
 
+describe('what goes with a page and what stays', () => {
+  const pageOf = (...parts: [string, JournalAudience, string?][]) => gmJournalPage('inn', {
+    title: 'The inn', audience: GM, parts: parts.map(([text, audience, heading], i) => ({ id: `p${i}`, text, audience, heading })),
+  });
+
+  it('has each part by its heading, or else by its first words', () => {
+    const inn = pageOf(['Barrels', ALL, 'In the cellar'], ['**He** is the [captain](page:hidden)’s\n- brother', ALL], ['The door is a mimic.', GM], ['A key', some(8)]);
+    expect(goesWith(inn)).toEqual(['Goes with the page: “In the cellar”, “He is the captain’s brother”.']);
+    expect(staysWith(inn, players)).toEqual(['Stays GM only: “The door is a mimic”.', 'Stays with Nim Ashe: “A key”.']);
+  });
+
+  it('cuts a long text, and has a word for one that is only a picture', () => {
+    expect(goesWith(pageOf(['![](picture:door)', ALL], ['The old ferryman takes everybody across but the ones he knows.', ALL])))
+      .toEqual(['Goes with the page: a picture, “The old ferryman takes everybody across…”.']);
+  });
+
+  it('is not said if the page has only that', () => {
+    expect(goesWith(pageOf(['Barrels', ALL]))).toEqual([]);
+    expect(goesWith(pageOf())).toEqual([]);
+  });
+
+  it('counts lines', () => {
+    const line = (id: string, audience: JournalAudience) => ({ id, text: 'Bells', audience, at: '', step: 0 });
+    const evening = { ...pageOf(['A recap', GM, 'Recap']), lines: [line('a', ALL), line('b', ALL), line('c', GM)] };
+    expect(goesWith(evening)).toEqual(['Goes with the page: 2 lines.']);
+    expect(staysWith(evening, players)).toEqual(['Stays GM only: “Recap”, 1 line.']);
+  });
+});
+
 describe('a map with pins', () => {
   const map = (audience: JournalAudience, bell: JournalAudience, inn: JournalAudience = GM) => gmJournalPage('harbor', {
     kind: 'MAP', title: 'The harbor', audience, parts: [],
@@ -140,6 +169,9 @@ describe('a map with pins', () => {
     expect(staysWith(map(GM, GM, some(7)), players)).toEqual(['Stays GM only: 1 pin.', 'Stays with Tam Reed: 1 pin.']);
     expect(staysWith(map(ALL, GM, GM), players)).toEqual(['Stays GM only: 2 pins.']);
     expect(staysWith(map(ALL, ALL, ALL), players)).toEqual([]);
+    expect(goesWith(map(GM, ALL, ALL))).toEqual(['Goes with the map: 2 pins.']);
+    expect(goesWith(map(GM, GM, ALL))).toEqual(['Goes with the map: 1 pin.']);
+    expect(goesWith(map(GM, GM, GM))).toEqual([]);
   });
 
   it('forgets the readers of a pin that has others now, and keeps those of the rest', () => {

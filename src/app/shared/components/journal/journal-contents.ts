@@ -6,7 +6,7 @@ import {
 /** What a reader and a GM are sent, as far as the reading views care. */
 export type AnyJournalIndex = JournalIndex | GmJournalIndex;
 export type AnyJournalPage = JournalPage | GmJournalPage;
-/** `audience` only for a GM: who sees the part where the words stand, or else the page. */
+/** `audience` only for a GM: whom the part or pin with the words is for by itself, or else the page. */
 export type AnyJournalSearchHit = JournalSearchHit & { readonly audience?: JournalAudience };
 
 export type JournalSectionId =
@@ -100,6 +100,11 @@ export function isGmIndex(index: AnyJournalIndex | null): index is GmJournalInde
 
 export function findPage(index: AnyJournalIndex, pageId: string): JournalPageSummary | undefined {
   return index.pages.find(page => page.id === pageId);
+}
+
+/** Who has a page. Only a GM is sent that. */
+export function audienceOfPage(index: AnyJournalIndex, pageId: string): JournalAudience | undefined {
+  return isGmIndex(index) ? index.pages.find(page => page.id === pageId)?.audience : undefined;
 }
 
 /** The NPCs that a page can be linked to: no other page has them. */

@@ -362,7 +362,7 @@ describe('Writing in the Journal', () => {
 
     expect(one<HTMLTextAreaElement>('textarea')!.value).toBe('It turns');
     expect(view.way().at).toMatchObject({ kind: 'page' });
-    expect(one('.who__words')!.textContent).toBe('GM only');
+    expect(one('.who__words')!.textContent).toBe('Same as the page');
     await press('Save');
     expect([...server.pages.values()].at(-1)!.parts).toMatchObject([{ text: 'It turns' }]);
     expect(isWriting()).toBe(false);

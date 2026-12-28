@@ -57,14 +57,14 @@
       <p class="character">{{ form().title }}</p>
     } @else {
       <label class="journal-field title">
-        <span>Title</span>
+        <span>{{ form().kind === 'PERSON' ? 'Name' : 'Title' }}</span>
         <input #title type="text" autocomplete="off" maxlength="200" [value]="form().title"
           [attr.aria-invalid]="lacksTitle() || null" [attr.aria-describedby]="lacksTitle() ? 'journal-title-problem' : null"
           (input)="page.change({ title: title.value })" />
       </label>
     }
     @if (lacksTitle()) {
-      <p id="journal-title-problem" class="title-problem" role="alert">The page needs a title.</p>
+      <p id="journal-title-problem" class="title-problem" role="alert">The page needs a {{ form().kind === 'PERSON' ? 'name' : 'title' }}.</p>
     }
     @if (npcChoices(); as npcs) {
       <app-journal-npc-choice [npcs]="npcs" (chosen)="chooseNpc($event)" />

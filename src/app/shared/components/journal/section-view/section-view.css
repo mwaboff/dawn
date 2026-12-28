@@ -12,6 +12,10 @@ button:disabled { cursor: default; }
 .row:enabled:hover .name__text { color: var(--color-accent-bright); }
 .row__line { display: block; margin-top: 2px; font-size: .9375rem; line-height: 1.45; color: var(--color-parchment-a70); }
 
+/* Set out, so that the text stays on its line. */
+.row.is-for-some { width: calc(100% + 13px); margin-left: -13px; padding-left: 9px; border-left: 4px solid var(--color-accent); }
+.card.is-for-some .card__picture { border-left: 4px solid var(--color-accent); }
+
 .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: 18px 14px; }
 .cards--wide { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
 .card { --on-picture: color-mix(in srgb, var(--color-bg-darker) 82%, transparent); position: relative; font-size: 1rem; }

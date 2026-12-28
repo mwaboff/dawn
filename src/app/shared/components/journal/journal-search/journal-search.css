@@ -37,6 +37,7 @@ input:focus { outline: none; border-color: var(--color-accent); box-shadow: 0 0 
 .hit { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 66px; padding: 8px 10px 8px 6px; border-radius: 4px; text-align: left; cursor: pointer; }
 .hit:hover, .hit[aria-current], :host:has(input:focus) .hit[aria-selected='true'] { background: color-mix(in srgb, var(--color-accent) 12%, transparent); }
 .hit:focus-visible { outline-offset: -2px; }
+.hit.is-for-some { box-shadow: inset 4px 0 0 var(--color-accent); }
 
 .hit__picture {
   flex: none;

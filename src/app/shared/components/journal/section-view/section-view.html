@@ -6,7 +6,7 @@
 <ul [class.cards]="hasCards()" [class.cards--wide]="hasCards() && section().cards === 'wide'">
   @for (entry of entries(); track entry.page?.id ?? entry.character?.sheetId) {
     <li>
-      <button type="button" [class]="hasCards() ? 'card' : 'row'" [disabled]="!entry.page && !canOpenSheets()" (click)="open(entry)">
+      <button type="button" [class]="hasCards() ? 'card' : 'row'" [class.is-for-some]="entry.page?.forYou" [disabled]="!entry.page && !canOpenSheets()" (click)="open(entry)">
         @if (hasCards()) {
           @if (pictures.of(entry.page); as picture) {
             <img class="card__picture" [src]="pictures.url(picture, 'small')" alt="" loading="lazy" (error)="pictures.drop(picture)" />
@@ -18,6 +18,9 @@
           <span class="name__text">{{ numbered(entry) }}</span>
           @if (entry.page?.isNew) {
             <app-journal-dot />
+          }
+          @if (entry.page?.forYou) {
+            <span class="sr-only">Not everyone has this</span>
           }
           @if (entry.page?.audience; as audience) {
             <app-journal-audience-mark [audience]="audience" [players]="players()" [unsure]="unsure().get(entry.page!.id)" />

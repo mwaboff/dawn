@@ -78,6 +78,8 @@ export interface JournalPageSummary extends JournalPageRef {
   picture?: JournalPicture;
   session?: JournalSession;
   isNew?: boolean;
+  /** Only for a player: not everyone has the page, or something on it that they have. An older server leaves it out. */
+  forYou?: boolean;
 }
 
 export interface JournalNewsItem {
@@ -181,6 +183,8 @@ export interface JournalSearchHit {
   title: string;
   picture?: JournalPicture;
   snippet: string;
+  /** Only for a player: not everyone has the page, or what was found on it. An older server leaves it out. */
+  forYou?: boolean;
 }
 
 export interface JournalStatus {

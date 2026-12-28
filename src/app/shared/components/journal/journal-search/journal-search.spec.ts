@@ -5,7 +5,7 @@ import { provideRouter } from '@angular/router';
 import { Observable, Subject, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { GmJournalIndex, GmJournalSearchHit, JournalIndex, JournalSearchHit } from '../../../models/journal-api.model';
+import { GmJournalIndex, GmJournalSearchHit, JournalAudience, JournalIndex, JournalSearchHit } from '../../../models/journal-api.model';
 import { JournalService } from '../../../services/journal.service';
 import { FakeJournalLive, fakeJournalLive } from '../../../testing/fake-journal-live';
 import { journalEntry, journalIndex, journalPage } from '../../../testing/journal-samples';
@@ -413,6 +413,7 @@ describe('Journal search', () => {
 
   it('tells a GM who sees each hit and offers a page with the words as its title', async () => {
     index = gmIndex();
+    index.pages = index.pages.map(page => (page.id === 'inn' ? { ...page, audience: { kind: 'ALL' } } : page));
     journal.searchAsGm.mockReturnValue(of([
       { ...silasHit, audience: { kind: 'GM' } }, { ...innHit, audience: { kind: 'SOME', userIds: [4] } },
     ]));
@@ -427,6 +428,32 @@ describe('Journal search', () => {
     await press(one('.new'));
     expect(one('.new')!.textContent!.trim()).toBe('New page “Bell House”');
     expect(newPage).toHaveBeenCalledWith('Bell House');
+  });
+
+  it.each<[string, JournalAudience, JournalAudience, string]>([
+    ['is for everyone who has its hidden page', { kind: 'GM' }, { kind: 'ALL' }, 'GM only'],
+    ['is for everyone who has its page', { kind: 'SOME', userIds: [4] }, { kind: 'ALL' }, 'Tam Reed'],
+    ['is hidden on a page for everyone', { kind: 'ALL' }, { kind: 'GM' }, 'GM only'],
+    ['is for one who does not have its page', { kind: 'SOME', userIds: [5] }, { kind: 'SOME', userIds: [4] }, 'GM only'],
+    ['is a page for everyone', { kind: 'ALL' }, { kind: 'ALL' }, 'Everyone'],
+  ])('shows who really sees what was found: it %s', async (_, page, found, words) => {
+    index = gmIndex();
+    index.pages = index.pages.map(entry => ({ ...entry, audience: page }));
+    journal.searchAsGm.mockReturnValue(of([{ ...innHit, audience: found }]));
+    await render(LAPTOP, asGm);
+    await type('barrels');
+    await wait();
+
+    expect(one('app-journal-audience-mark')!.textContent!.trim()).toBe(words);
+  });
+
+  it('marks for a player what not everyone has, also for whoever only hears it', async () => {
+    journal.search.mockReturnValue(of([{ ...silasHit, forYou: true }, innHit]));
+    await render(LAPTOP);
+    await type('inn');
+    await wait();
+
+    expect(all('.hit').map(hit => [hit.classList.contains('is-for-some'), hit.textContent!.includes('Not everyone has this')])).toEqual([[true, true], [false, false]]);
   });
 
   it('offers no new page in an ended campaign', async () => {

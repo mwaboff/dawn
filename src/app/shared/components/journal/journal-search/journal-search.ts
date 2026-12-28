@@ -3,10 +3,11 @@ import {
   ChangeDetectionStrategy, Component, ElementRef, afterRenderEffect, computed, inject, input, linkedSignal, output, viewChild,
 } from '@angular/core';
 
+import { JournalAudience } from '../../../models/journal-api.model';
 import { SaveProblem } from '../../save-problem/save-problem';
 import { AudienceMark } from '../audience/audience-mark';
-import { Unsure } from '../audience/part-readers';
-import { AnyJournalIndex, AnyJournalSearchHit, playersOf } from '../journal-contents';
+import { Unsure, partReaders } from '../audience/part-readers';
+import { AnyJournalIndex, AnyJournalSearchHit, audienceOfPage, playersOf } from '../journal-contents';
 import { LoadablePictures } from '../journal-pictures';
 import { JournalSpot } from '../journal-place';
 import { quoted } from '../quoted';
@@ -58,6 +59,7 @@ export class JournalSearch {
     hit,
     title: markMatches(hit.title, this.search.query()),
     snippet: hit.snippet ? startNearMatch(markMatches(hit.snippet, this.search.query())) : null,
+    readers: this.readersOf(hit),
   })));
   /** The page chosen with the arrows, for as long as the hits are for the same words. */
   private readonly chosen = linkedSignal<string | undefined, string | null>({
@@ -124,6 +126,12 @@ export class JournalSearch {
     if (this.document.activeElement !== field) return;
     event.preventDefault();
     field.select();
+  }
+
+  /** What was found can be for everyone who has its page, and nobody has that. Null for a player. */
+  private readersOf({ pageId, audience }: AnyJournalSearchHit): JournalAudience | null {
+    const page = audienceOfPage(this.index(), pageId);
+    return page && audience ? partReaders(page, audience) : null;
   }
 
   private move(event: KeyboardEvent, step: number): void {
