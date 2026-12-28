@@ -13,7 +13,7 @@ import { readFirst } from '../../audience/read-first';
   template: `
     @let shown = page();
     @if (hasChanged()) {
-      <p role="status">Who can see this page has changed in the meantime.</p>
+      <p role="status">This page has changed in the meantime.</p>
     }
     @for (note of notes(); track note) {
       <p>{{ note }}</p>

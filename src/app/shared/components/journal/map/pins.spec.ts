@@ -3,7 +3,7 @@ import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
-import { of } from 'rxjs';
+import { delay, of } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AuthService } from '../../../../core/services/auth.service';
@@ -659,6 +659,52 @@ describe('The pins of a GM', () => {
       expect(one('.popover')).toBeNull();
     });
 
+    describe('while the answer is on its way', () => {
+      async function drop(...places: [number, number][]): Promise<void> {
+        const updatePin = server.updatePin.getMockImplementation()!;
+        server.updatePin.mockImplementation((...args) => updatePin(...args).pipe(delay(4000)));
+        for (const [x, y] of places) {
+          await drag([x, y]);
+          mouse('pointerup', x, y);
+          await settle(1100);
+        }
+      }
+      const said = () => one('app-journal-map-view')!.parentElement!.textContent;
+
+      it('leaves the GM free to share the pin', async () => {
+        await render({ pins: [{ ...inn, audience: GM }, bell] });
+        await drop([200, 100], [100, 300]);
+        await openCard('The inn');
+        await press('Who sees', front());
+        await press('Everyone', front());
+        expect(server.setAudience).not.toHaveBeenCalled();
+        await settle(9000);
+        expect(map().pins[0]).toMatchObject({ x: .5, y: .5, audience: ALL });
+      });
+
+      it('leaves the GM free to share the map', async () => {
+        await render({ audience: GM, pins: [{ ...inn, audience: ALL }, bell] });
+        await drop([200, 100]);
+        await press('Who sees “The harbor”');
+        await press('Everyone', front());
+        expect(server.setAudience).not.toHaveBeenCalled();
+        await settle(5000);
+        expect(map()).toMatchObject({ audience: ALL, pins: [{ x: .5, y: .25 }, {}] });
+      });
+
+      it('shares nothing that the GM saw for others than it is for', async () => {
+        await render({ audience: GM, pins: [{ ...inn, audience: GM }, bell] });
+        const pins = [{ ...map().pins[0], audience: ALL }, bell];
+        server.pages.set('harbor', { ...map(), pins });
+        await drop([200, 100]);
+        await press('Who sees “The harbor”');
+        await press('Everyone', front());
+        await settle(5000);
+        expect(map().audience).toEqual(GM);
+        expect(said()).toContain('Not shared: this has changed in the meantime. Check it, then share again.');
+      });
+    });
+
     it('goes on where a quick mouse has left the pin before it moved', async () => {
       await render();
       mouse('pointerdown', 100, 200);
@@ -812,6 +858,30 @@ describe('The pins of a GM', () => {
       await press('Save');
       await settle();
       expect(map()).toMatchObject({ audience: some(7), pins: [{ audience: GM }, { audience: GM }, { label: 'The tower', audience: some(7) }] });
+    });
+
+    it('gets only the pin that the GM saw, not what was written on it before the answer', async () => {
+      await render();
+      await placeNew();
+      await write('The tower');
+      await press('Who sees this pin');
+      await press('Everyone', front());
+      const addPin = server.addPin.getMockImplementation()!;
+      server.addPin.mockImplementation((...args) => addPin(...args).pipe(delay(8000)));
+      await press('Save');
+      await changeElsewhere({});
+      for (const pageId of ['cellar', 'harbor']) {
+        fixture.componentInstance.way.set({ at: { kind: 'page', pageId }, trail: [] });
+        await settle(300);
+      }
+      await edit('The tower');
+      await write('The duke hides here');
+      await press('Save');
+      await settle(5000);
+
+      expect(stored('The tower')).toEqual([]);
+      expect(stored('The duke hides here')).toMatchObject([{ audience: GM }]);
+      expect(one('app-journal-map-view')!.parentElement!.textContent).toContain('Not shared: this has changed in the meantime. Check it, then share again.');
     });
 
     it('is everyone or the GM on a map that everyone has, with nothing else to say', async () => {

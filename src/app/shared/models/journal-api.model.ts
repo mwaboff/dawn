@@ -246,9 +246,18 @@ export interface GmJournalIndex {
   fear?: GmJournalFear;
 }
 
-export type GmJournalPart = Omit<JournalPart, 'forYou'> & { audience: JournalAudience };
+/**
+ * What has a stamp of the server, which stands for what the thing says, for a pin also where it is, and who it is for. The stamps of all that is on the screen go
+ * with a request that gives something to players, for the server to compare. After a change that didn't tell the new one it
+ * is missing until the page is loaded again.
+ */
+interface Stamped {
+  stamp?: string;
+}
 
-export type GmJournalLine = Omit<JournalLine, 'forYou'> & {
+export type GmJournalPart = Omit<JournalPart, 'forYou'> & Stamped & { audience: JournalAudience };
+
+export type GmJournalLine = Omit<JournalLine, 'forYou'> & Stamped & {
   audience: JournalAudience;
   /** The number of its last change. */
   step: number;
@@ -256,14 +265,14 @@ export type GmJournalLine = Omit<JournalLine, 'forYou'> & {
   readers?: string;
 };
 
-export type GmJournalPin = Omit<JournalPin, 'forYou' | 'link'> & {
+export type GmJournalPin = Omit<JournalPin, 'forYou' | 'link'> & Stamped & {
   audience: JournalAudience;
   /** Stands for who really reads it now. Goes back with a change, for the server to compare. After a change of who sees it here it is missing until the page is loaded again. */
   readers?: string;
   link?: JournalPageRef;
 };
 
-export interface GmJournalPage extends Omit<JournalPage, 'forYou' | 'parts' | 'lines' | 'pins'> {
+export interface GmJournalPage extends Omit<JournalPage, 'forYou' | 'parts' | 'lines' | 'pins'>, Stamped {
   version: number;
   audience: JournalAudience;
   /** Stands for who really reads the page and its parts now. Goes back with a change, for the server to compare. */
@@ -331,16 +340,23 @@ export interface UpdateJournalPageRequest {
 /** A line of a session is a `PART`. */
 export type JournalAudienceTarget = 'PAGE' | 'PART' | 'PIN';
 
-export interface JournalAudienceState {
+/** In an answer with the new stamp, if the thing was as the request said. */
+export interface JournalAudienceState extends Stamped {
   type: JournalAudienceTarget;
   id: string;
   audience: JournalAudience;
 }
 
-export interface SetJournalAudienceRequest extends JournalAudienceState {
+/** The stamps of what the screen shows, by the IDs of the page and the things on it. */
+export type SeenStamps = Readonly<Record<string, string>>;
+
+export interface SetJournalAudienceRequest {
+  type: JournalAudienceTarget;
+  id: string;
+  audience: JournalAudience;
   openPage?: boolean;
-  /** As for {@link UpdateJournalPageRequest}. Only left out for a line whose author has just said who gets it, whoever has the page. */
-  readers?: string;
+  /** If a player would get something that has another stamp by now, or none here, the server refuses with a 409, "Edit Conflict". For a line the one of its page may be left out. */
+  seen: SeenStamps;
 }
 
 /**
@@ -394,13 +410,8 @@ export interface EditJournalLineRequest {
   readers: string;
 }
 
-export interface ShowOnTableRequest {
-  pageId: string;
-  /** Needed for a page that not everyone has yet. */
-  share?: boolean;
-  /** With `share`, as for {@link UpdateJournalPageRequest}. */
-  readers?: string;
-}
+/** With `share` for a page that not everyone has yet, and then with `seen` as in {@link SetJournalAudienceRequest}. */
+export type ShowOnTableRequest = { pageId: string } & ({ share: true; seen: SeenStamps } | { share?: false });
 
 export interface JournalPinRequest {
   x: number;

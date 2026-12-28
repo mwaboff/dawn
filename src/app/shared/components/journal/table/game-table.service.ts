@@ -2,7 +2,7 @@ import { Injectable, computed, effect, inject, signal, untracked } from '@angula
 import { EMPTY, Observable, defer, finalize, map, tap } from 'rxjs';
 
 import { AuthService } from '../../../../core/services/auth.service';
-import { GmJournalShown, JournalAudienceState, JournalStatus, JournalTableNote, ShowOnTableRequest } from '../../../models/journal-api.model';
+import { GmJournalShown, JournalAudienceState, JournalStatus, JournalTableNote, SeenStamps } from '../../../models/journal-api.model';
 import { JournalService } from '../../../services/journal.service';
 import { SaveQueue } from '../../../utils/save-queue';
 import { JournalLive } from '../journal-live.service';
@@ -46,12 +46,13 @@ export class GameTable {
     });
   }
 
-  /** @param request with `share` only if the GM was told that everyone gets the page */
-  show(campaignId: number, request: ShowOnTableRequest): Observable<GmJournalShown> {
+  /** @param seen shares the page too, if the GM was told that everyone gets it. Asked when the request goes out */
+  show(campaignId: number, pageId: string, seen?: () => SeenStamps): Observable<GmJournalShown> {
     return defer(() => {
-      this.showing.set(request.pageId);
-      return this.saves.add(this.journal.showOnTable(campaignId, request)).pipe(
-        tap({ next: ({ table }) => this.onChanged(table), finalize: () => this.showing.update(pageId => (pageId === request.pageId ? null : pageId)) }),
+      this.showing.set(pageId);
+      const request$ = defer(() => this.journal.showOnTable(campaignId, seen ? { pageId, share: true, seen: seen() } : { pageId }));
+      return this.saves.add(request$).pipe(
+        tap({ next: ({ table }) => this.onChanged(table), finalize: () => this.showing.update(shown => (shown === pageId ? null : shown)) }),
       );
     });
   }
