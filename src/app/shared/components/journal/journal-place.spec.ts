@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { JournalPageSummary } from '../../models/journal-api.model';
 import { journalEntry, journalIndex } from '../../testing/journal-samples';
 import { AnyJournalIndex } from './journal-contents';
-import { JOURNAL_START, JournalPlace, JournalSpot, JournalWay, compareWays } from './journal-place';
+import { JOURNAL_START, JournalPlace, JournalSpot, JournalWay, compareWays, wayBefore } from './journal-place';
 
 const page = (pageId: string, partId?: string): JournalSpot => ({ kind: 'page', pageId, partId });
 const people: JournalSpot = { kind: 'section', section: 'people' };
@@ -15,6 +15,8 @@ describe('JournalPlace', () => {
   const way = signal<JournalWay>(JOURNAL_START);
   const isSearching = signal(false);
   let scrolled = 0;
+  /** What stands beside the list by itself. */
+  let beside: JournalSpot | null = null;
   const leave = vi.fn();
   let place: JournalPlace;
 
@@ -26,8 +28,9 @@ describe('JournalPlace', () => {
     way.set(JOURNAL_START);
     isSearching.set(false);
     scrolled = 0;
+    beside = null;
     leave.mockClear();
-    place = new JournalPlace(way, { index, outside, isSearching, leave, scrolled: () => scrolled });
+    place = new JournalPlace(way, { index, outside, isSearching, leave, beside: () => beside, scrolled: () => scrolled });
   });
 
   it.each<[JournalSpot, string]>([
@@ -50,6 +53,20 @@ describe('JournalPlace', () => {
     expect(place.backLabel()).toBe('Sheet');
     place.back();
     expect(leave).toHaveBeenCalledOnce();
+  });
+
+  it('leads back to the list from what was pressed beside it, once that has made way, but not from an address', () => {
+    beside = page('silas');
+    place.go(page('silas'));
+    expect(way()).toEqual({ at: page('silas'), trail: [] });
+    place.comeFromList();
+    place.comeFromList();
+    expect(way()).toEqual({ at: page('silas'), trail: [{ kind: 'start' }] });
+
+    outside.set('Campaign');
+    way.set({ at: page('silas'), trail: [] });
+    place.comeFromList();
+    expect(way().trail).toEqual([]);
   });
 
   it('calls the list it leaves the search while there are words in the field, and goes back to it', () => {
@@ -147,6 +164,13 @@ describe('JournalPlace', () => {
     expect(way().trail).toHaveLength(1);
   });
 
+  it('makes no step of what stood beside the list already', () => {
+    beside = page('silas');
+    place.go(page('silas'));
+
+    expect(way()).toEqual({ at: page('silas'), trail: [] });
+  });
+
   it('drops the notice for good once the user has left the start, also if the host moved them', () => {
     place.go(people);
     place.startOver('takenBack');
@@ -191,13 +215,18 @@ describe('compareWays', () => {
   it('knows a step further', () => {
     const before: JournalWay = { at: page('silas'), trail: [start, people] };
 
-    expect(compareWays(before, deep)).toEqual({ kind: 'further' });
+    expect(compareWays(before, deep)).toEqual({ kind: 'further', steps: 1 });
+    expect(compareWays(JOURNAL_START, deep)).toEqual({ kind: 'further', steps: 3 });
+  });
+
+  it('takes another part of the same page for the same place', () => {
+    expect(compareWays(deep, { ...deep, at: page('inn', 'cellar') })).toEqual({ kind: 'further', steps: 0 });
   });
 
   it('takes the list with a search for the same place as without', () => {
     const found: JournalWay = { at: page('inn'), trail: [{ kind: 'search' }] };
 
-    expect(compareWays(JOURNAL_START, found)).toEqual({ kind: 'further' });
+    expect(compareWays(JOURNAL_START, found)).toEqual({ kind: 'further', steps: 1 });
     expect(compareWays(found, { at: { kind: 'search' }, trail: [] })).toEqual({ kind: 'back', steps: 1 });
   });
 
@@ -210,12 +239,24 @@ describe('compareWays', () => {
     expect(compareWays(deep, JOURNAL_START)).toEqual({ kind: 'back', steps: 3 });
   });
 
-  it.each<[string, JournalWay, JournalWay]>([
-    ['the start after a page opened by its address', { at: page('silas'), trail: [] }, JOURNAL_START],
-    ['another part of the same page', deep, { ...deep, at: page('inn', 'cellar') }],
-    ['a place that is not on the trail', deep, { at: page('other'), trail: [start, people] }],
-    ['a longer way that began elsewhere', { at: page('silas'), trail: [] }, { at: page('inn'), trail: [start] }],
-  ])('calls everything else replaced: %s', (_, before, now) => {
-    expect(compareWays(before, now)).toEqual({ kind: 'replaced' });
+  it.each<[string, JournalWay, JournalWay, number]>([
+    ['the start after a page opened by its address', { at: page('silas'), trail: [] }, JOURNAL_START, 0],
+    ['another page', { at: page('silas'), trail: [start] }, { at: page('inn'), trail: [start] }, 0],
+    ['a new page and its section', { at: page('silas'), trail: [start] }, { at: page('new'), trail: [start, people] }, 1],
+  ])('knows another place instead of the last: %s', (_, before, now, steps) => {
+    expect(compareWays(before, now)).toEqual({ kind: 'instead', steps });
+  });
+
+  it('calls everything else elsewhere', () => {
+    expect(compareWays(deep, { at: page('other'), trail: [start, people] })).toEqual({ kind: 'elsewhere' });
+  });
+});
+
+describe('wayBefore', () => {
+  it('leaves out the last places', () => {
+    const way: JournalWay = { at: page('inn'), trail: [people, page('silas')] };
+
+    expect(wayBefore(way, 0)).toEqual(way);
+    expect(wayBefore(way, 2)).toEqual({ at: people, trail: [] });
   });
 });

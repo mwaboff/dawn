@@ -15,6 +15,7 @@ import { GmScreenContext } from '../gm-screen-context.service';
 import { LiveStatus } from '../live-status/live-status';
 import { FearCounterPanel } from '../panels/fear-counter-panel/fear-counter-panel';
 import { StageTabId } from '../table-stage/stage-tab.model';
+import { ReorderIcon } from '../table-stage/stage-tabs/reorder-icon';
 
 /** Where the countdowns stand under Fear, as in `table-top.css`. */
 const BAR_UNDER_FEAR = '(max-width: 1279px)';
@@ -49,7 +50,7 @@ const STOPPED_ON_PHONE: Partial<Record<LiveConnection, string>> = {
   templateUrl: './table-top.html',
   styleUrl: './table-top.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, CountdownBar, CountdownNews, DiceRoller, FearCounterPanel, LiveStatus, SaveProblem],
+  imports: [RouterLink, CountdownBar, CountdownNews, DiceRoller, FearCounterPanel, LiveStatus, ReorderIcon, SaveProblem],
   host: { '[class.is-phone]': 'isPhone()', '[class.is-on-rules]': "openTab() === 'rules'" },
 })
 export class TableTop {

@@ -255,6 +255,22 @@ describe('The pins of a GM', () => {
       expect(server.addPin).toHaveBeenCalledTimes(1);
     });
 
+    it('stays open until it is saved, whatever is pressed meanwhile', async () => {
+      await render();
+      await placeNew();
+      await write('Once');
+      server.next.push('slow');
+      await settle(1100);
+      click(button('Save'));
+      await settle(100);
+      click(button('Cancel', front()));
+      await settle(100);
+      expect(labelField()?.value).toBe('Once');
+      await settle(1500);
+      expect(windowTitle()).toBeUndefined();
+      expect(stored('Once')).toHaveLength(1);
+    });
+
     it('is looked for first after an answer that was lost, and takes what was written since', async () => {
       await render();
       await placeNew();
@@ -405,6 +421,83 @@ describe('The pins of a GM', () => {
       await press('Delete', one('.popover')!);
       expect(map().pins.map(({ id }) => id)).toEqual(['bell']);
       expect(windowTitle()).toBeUndefined();
+    });
+  });
+
+  describe('with something written', () => {
+    const escape = async () => {
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+      await settle();
+    };
+    const question = () => one('#journal-pin-question')?.textContent;
+
+    it('asks before a new one goes, with the focus on “Keep writing”, and a second Escape takes the question away', async () => {
+      await render();
+      await placeNew();
+      labelField().focus();
+      await write('Old well');
+
+      await escape();
+      expect(question()).toBe('Discard your changes?');
+      expect(document.activeElement!.textContent).toBe('Keep writing');
+      await escape();
+      expect(question()).toBeUndefined();
+      expect(labelField().value).toBe('Old well');
+      expect(document.activeElement).toBe(labelField());
+
+      await press('Close', front());
+      await press('Discard');
+      expect(windowTitle()).toBeUndefined();
+      expect(one('[data-pin="new"]')).toBeNull();
+      expect(server.addPin).not.toHaveBeenCalled();
+    });
+
+    it('asks the same for one that is there, but not before anything is changed', async () => {
+      await render();
+      await edit('The inn');
+      await escape();
+      expect(windowTitle()).toBeUndefined();
+
+      await edit('The inn');
+      labelField().focus();
+      await write('The old inn');
+      await escape();
+      await press('Keep writing');
+      expect(labelField().value).toBe('The old inn');
+      expect(document.activeElement).toBe(labelField());
+      await escape();
+      await press('Discard');
+      expect(windowTitle()).toBeUndefined();
+      expect(stored('The inn')).toHaveLength(1);
+    });
+
+    it('stays open with “Discard” while it is being saved', async () => {
+      await render();
+      await edit('The inn');
+      await write('The old inn');
+      await escape();
+      server.next.push('slow');
+      await settle(1100);
+      labelField().dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+      await settle(100);
+      click(button('Discard'));
+      await settle(100);
+      expect(labelField()?.value).toBe('The old inn');
+      await settle(1500);
+      expect(windowTitle()).toBeUndefined();
+      expect(stored('The old inn')).toHaveLength(1);
+    });
+
+    it('loses nothing with Escape at the question whether to delete it', async () => {
+      await render();
+      await edit('The inn');
+      await write('The old inn');
+      await press('Delete', front());
+      await escape();
+
+      expect(question()).toBeUndefined();
+      expect(labelField().value).toBe('The old inn');
+      expect(document.activeElement!.textContent).toBe('Delete');
     });
   });
 

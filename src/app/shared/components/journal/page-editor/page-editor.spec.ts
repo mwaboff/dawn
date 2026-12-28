@@ -1,5 +1,6 @@
 import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 import { EMPTY, firstValueFrom } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -332,6 +333,24 @@ describe('PageEditor', () => {
 
     await press('Back to the text');
     expect((all('textarea')[0] as HTMLTextAreaElement).value).toBe('**Changed**');
+  });
+
+  it('goes with the browser\'s Back from the preview to the text, and then asks', async () => {
+    await edit(pageWith({ kind: 'GM' }, { kind: 'ALL' }));
+    fixture.componentInstance.isWide.set(true);
+    await fixture.whenStable();
+    await type('textarea', 'Changed');
+    await press('Preview');
+    const goBack = async () => {
+      fixture.debugElement.query(By.directive(PageEditor)).componentInstance.goBack();
+      await fixture.whenStable();
+    };
+
+    await goBack();
+    expect((all('textarea')[0] as HTMLTextAreaElement).value).toBe('Changed');
+    await goBack();
+    expect(hasButton('Keep writing')).toBe(true);
+    expect(fixture.componentInstance.closed).not.toHaveBeenCalled();
   });
 
   it('has the name of a character as the sheet has it', async () => {

@@ -16,6 +16,7 @@
             [stale]="staleText(member.id, now())"
             [now]="now()"
             [isOpen]="openId() === member.id"
+            [isShort]="isShort()"
             (opened)="pressed.emit({ id: member.id, origin: $event })"
           />
         </li>

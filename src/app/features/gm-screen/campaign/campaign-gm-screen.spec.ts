@@ -405,7 +405,7 @@ describe('CampaignGmScreen', () => {
       fixture.detectChanges();
     }
     const table = () => el.querySelector('.table')!;
-    const button = (label: string) => Array.from(el.querySelectorAll('button')).find(({ textContent }) => textContent!.trim() === label)!;
+    const button = (label: string) => Array.from(el.querySelectorAll('button')).find(({ ariaLabel, textContent }) => (ariaLabel ?? textContent!.trim()) === label)!;
     const press = async (label: string) => {
       button(label).focus();
       button(label).click();
@@ -421,6 +421,16 @@ describe('CampaignGmScreen', () => {
       expect(table().classList).not.toContain('page-bare');
       expect(el.querySelectorAll('app-live-status')).toHaveLength(1);
       expect(el.querySelector('aside')!.getAttribute('role')).toBeNull();
+    });
+
+    it('gives the Journal on such a tablet room from the party', async () => {
+      show(false);
+      load();
+      const isShort = () => [...el.querySelectorAll('.is-short')].map(({ localName }) => localName);
+      expect(isShort()).toContain('app-sheet-viewer-panel');
+
+      await press('Rules');
+      expect(isShort()).toEqual([]);
     });
 
     it('gives a phone its own class, and the party as the panel of its tab', () => {

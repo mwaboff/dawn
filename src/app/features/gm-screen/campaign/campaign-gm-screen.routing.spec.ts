@@ -9,7 +9,10 @@ import { of } from 'rxjs';
 import { appConfig } from '../../../app.config';
 import { AuthService } from '../../../core/services/auth.service';
 import { CampaignResponse } from '../../../shared/models/campaign-api.model';
-import { gmJournalPage, journalEntry, journalIndex } from '../../../shared/testing/journal-samples';
+import { clickOnce } from '../../../shared/testing/clicks';
+import { GM, gmJournalPage, journalEntry, journalIndex } from '../../../shared/testing/journal-samples';
+import { LAPTOP, PHONE, button } from '../../../shared/testing/journal-screen';
+import { installResizeObserverStub } from '../../../shared/testing/resize-observer.stub';
 
 const NOTES = /campaigns\/(\d+)\/gm-notes$/;
 const FEAR = /campaigns\/(\d+)\/fear$/;
@@ -18,7 +21,8 @@ const FEAR = /campaigns\/(\d+)\/fear$/;
 function campaign(id: number, overrides: Partial<CampaignResponse> = {}): CampaignResponse {
   return {
     id, name: `Campaign ${id}`, creatorId: 1, gameMasterIds: [1], playerIds: [], pendingCharacterSheetIds: [],
-    playerCharacterIds: [], playerCharacters: [], nonPlayerCharacterIds: [], nonPlayerCharacters: [],
+    playerCharacterIds: [42], playerCharacters: [{ id: 42, name: 'Brenna', level: 1, ownerId: 2, createdAt: '', lastModifiedAt: '' }],
+    nonPlayerCharacterIds: [], nonPlayerCharacters: [],
     fear: id, gmNotes: `notes ${id}`, gmNotesVersion: 1, isEnded: false, createdAt: '', lastModifiedAt: '',
     ...overrides,
   };
@@ -29,6 +33,9 @@ describe('CampaignGmScreen, going from one campaign to another', () => {
   let harness: RouterTestingHarness;
   let httpMock: HttpTestingController;
   let router: Router;
+  let observers: ReturnType<typeof installResizeObserverStub>;
+  let width: number;
+  let hasSession: boolean;
 
   // The page loads it when its tab opens. Here that must not depend on how busy the machine is.
   beforeAll(() => import('../../../shared/components/journal/journal-view/journal-view'));
@@ -36,7 +43,10 @@ describe('CampaignGmScreen, going from one campaign to another', () => {
   beforeEach(async () => {
     localStorage.clear();
     // Room for the Journal's list, so that the notes are open beside it.
-    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(700);
+    width = LAPTOP;
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(() => width);
+    observers = installResizeObserverStub();
+    hasSession = false;
     TestBed.configureTestingModule({ providers: [...appConfig.providers, provideHttpClientTesting()] });
     const auth = TestBed.inject(AuthService);
     vi.spyOn(auth, 'checkSession').mockReturnValue(of(null));
@@ -51,6 +61,7 @@ describe('CampaignGmScreen, going from one campaign to another', () => {
   afterEach(() => {
     vi.restoreAllMocks();
     harness.fixture.destroy();
+    observers.restore();
     localStorage.clear();
   });
 
@@ -67,14 +78,20 @@ describe('CampaignGmScreen, going from one campaign to another', () => {
   }
 
   function answerJournal(): void {
+    const tonight = { title: 'Session 6', kind: 'SESSION', session: { number: 6, running: true } } as const;
+    const pages = [
+      journalEntry('silas', { title: 'Silas' }), journalEntry('harbor', { title: 'The harbor', kind: 'MAP' }), ...(hasSession ? [journalEntry('s6', tonight)] : []),
+    ];
     const answer = (url: RegExp, body: object) =>
       httpMock.match(r => url.test(r.url)).filter(r => !r.cancelled).forEach(r => r.flush(body));
     answer(/journal\/status$/, { role: 'GM', revision: 'r1', hasNews: false });
     answer(/journal\/gm$/, {
-      ...journalIndex([]), pages: [{ ...journalEntry('silas', { title: 'Silas' }), audience: { kind: 'GM' } }],
-      isEnded: false, npcs: [], players: [], nextSessionNumber: 1,
+      ...journalIndex([]), isEnded: false, npcs: [], nextSessionNumber: 1, players: [{ userId: 2, name: 'nora', characterNames: ['Brenna'] }],
+      pages: pages.map(page => ({ ...page, audience: GM })),
     });
     answer(/journal\/gm\/pages\/silas$/, gmJournalPage('silas', { title: 'Silas' }));
+    answer(/journal\/gm\/pages\/s6$/, gmJournalPage('s6', { ...tonight, parts: [], lines: [], shown: [] }));
+    answer(/journal\/gm\/pages\/harbor$/, gmJournalPage('harbor', { title: 'The harbor', kind: 'MAP', parts: [], picture: { id: 'pic', title: '', width: 400, height: 400 } }));
   }
 
   function answerCampaigns(): void {
@@ -112,7 +129,7 @@ describe('CampaignGmScreen, going from one campaign to another', () => {
 
   async function click(label: string): Promise<void> {
     const buttons = [...harness.fixture.nativeElement.querySelectorAll('button')] as HTMLButtonElement[];
-    buttons.find(button => button.textContent!.trim().startsWith(label))!.click();
+    clickOnce(buttons.find(button => (button.ariaLabel ?? button.textContent!.trim()).startsWith(label))!);
     await settle();
   }
 
@@ -207,6 +224,197 @@ describe('CampaignGmScreen, going from one campaign to another', () => {
 
     expect(notes().value).toBe('typed in 1');
     await vi.waitFor(() => expect(sent(NOTES).request.body.gmNotes).toBe('typed in 1'), { timeout: 2000 });
+  });
+
+  describe('with the browser\'s Back', () => {
+    const selected = () => find('[role="tab"][aria-selected="true"]').textContent;
+    const title = () => find('.main h1')?.textContent;
+
+    async function browser(steps: number): Promise<void> {
+      TestBed.inject(Location).historyGo(steps);
+      await settle();
+    }
+
+    beforeEach(async () => {
+      await router.navigateByUrl('/campaign/1');
+      await settle();
+      await go(1);
+    });
+
+    it('goes through the Journal before it leaves the GM screen, and Forward leads there again', async () => {
+      await click('People');
+      await click('Silas');
+      expect(title()).toBe('Silas');
+      expect(address()).toBe('/campaign/1/gm-screen');
+
+      await browser(-1);
+      expect(title()).toBe('People');
+      await browser(-1);
+      expect(notes()).not.toBeNull();
+      await browser(-1);
+      expect(address()).toBe('/campaign/1');
+      await browser(3);
+      expect(title()).toBe('Silas');
+    });
+
+    it('finds the place and the tab again on the way back from another page', async () => {
+      await click('People');
+      await click('Fight');
+      await router.navigateByUrl('/campaign/2');
+      await settle();
+      // By now another browser tab was on this one.
+      localStorage.setItem('oh-sheet:gm-tabs-last', '["rules"]');
+
+      await browser(-1);
+      expect(selected()).toBe('Fight');
+      await click('Journal');
+      expect(title()).toBe('People');
+    });
+
+    it('leaves the GM screen from another tab at once if the Journal was not used', async () => {
+      await click('Rules');
+      await click('Fight');
+
+      await browser(-1);
+      expect(address()).toBe('/campaign/1');
+    });
+
+    describe.each([['the notes', 'GM notes', false], ['tonight’s session', 'Tonight', true]])('leads to the list from %s, which stood beside it', (_, name, isRunning) => {
+      const isKept = () => (isRunning ? title() === 'Session 6' : notes() !== null);
+
+      async function resize(to: number): Promise<void> {
+        width = to;
+        observers.instances.filter(({ observed }) => observed.has(find('app-journal-view'))).forEach(observer => observer.fire());
+        await settle();
+        expect(isKept()).toBe(true);
+      }
+
+      beforeEach(async () => {
+        await router.navigateByUrl('/campaign/1');
+        hasSession = isRunning;
+        await router.navigateByUrl('/campaign/1/gm-screen');
+        await settle();
+        expect(isKept()).toBe(true);
+      });
+
+      it('once the Journal is narrower, and Forward leads there again', async () => {
+        await resize(PHONE);
+        expect(find('app-journal-list')).toBeNull();
+        await browser(-1);
+        expect([address(), isKept()]).toEqual(['/campaign/1/gm-screen', false]);
+        expect(find('app-journal-list')).not.toBeNull();
+
+        await browser(1);
+        expect(isKept()).toBe(true);
+      });
+
+      it('without a step for a click on it while it stands there', async () => {
+        await click(name);
+        expect(isKept()).toBe(true);
+        await browser(-1);
+        expect(address()).toBe('/campaign/1');
+
+        await browser(1);
+        expect(isKept()).toBe(true);
+        await browser(-1);
+        expect(address()).toBe('/campaign/1');
+      });
+
+      it('also if it was clicked before', async () => {
+        await click(name);
+        await resize(PHONE);
+        await browser(-1);
+        expect(address()).toBe('/campaign/1/gm-screen');
+        expect(find('app-journal-list')).not.toBeNull();
+        await browser(-1);
+        expect(address()).toBe('/campaign/1');
+      });
+
+      it('with one step, however often the width has changed', async () => {
+        for (const to of [PHONE, LAPTOP, PHONE, LAPTOP, PHONE]) await resize(to);
+        await browser(-1);
+        expect(find('app-journal-list')).not.toBeNull();
+        await browser(-1);
+        expect(address()).toBe('/campaign/1');
+      });
+    });
+
+    it('closes a window first, also where only the way out is left', async () => {
+      await click('Dice');
+      expect(find('#dice-roller-menu.is-open, #dice-roller-menu')).not.toBeNull();
+      await browser(-1);
+      expect(address()).toBe('/campaign/1/gm-screen');
+      expect(find('[aria-controls="dice-roller-menu"]').ariaExpanded).toBe('false');
+
+      await click('People');
+      await click('Dice');
+      await browser(-1);
+      expect(title()).toBe('People');
+      await browser(-1);
+      expect(title()).toBeUndefined();
+      await browser(-1);
+      expect(address()).toBe('/campaign/1');
+    });
+
+    it.each([
+      ['a popover', [], 'More', '.popover'],
+      ['a character over the tabs', [], 'Brenna', 'app-party-character'],
+      ['a new order of the tabs', [], 'Reorder tabs', '.tabs__finish'],
+      ['the choice of a place for a pin', ['Maps', 'The harbor'], 'Add a pin', '[aria-label="Set the pin here"]'],
+    ])('closes %s, and nothing else', async (_, way, opener, open) => {
+      for (const label of way) await click(label);
+      const before = title();
+      await click(opener);
+      expect(document.querySelector(open)).not.toBeNull();
+
+      await browser(-1);
+      expect(document.querySelector(open)).toBeNull();
+      expect(address()).toBe('/campaign/1/gm-screen');
+      expect(title()).toBe(before);
+    });
+
+    it('leaves the editor alone behind another tab, whatever was typed', async () => {
+      await click('People');
+      await click('Silas');
+      await click('Edit');
+      const text = find<HTMLInputElement>('app-journal-page-editor input[type="text"]');
+      text.value = 'Silas Vane';
+      text.dispatchEvent(new Event('input'));
+      await click('Rules');
+
+      await browser(-1);
+      expect(find('app-confirm-dialog')).toBeNull();
+      expect(title()).toBe('People');
+    });
+
+    it('does not stop at “See as” behind another tab', async () => {
+      await click('More');
+      clickOnce(button('Brenna', document.querySelector('.popover')!));
+      await settle();
+      expect(find('app-journal-see-as-bar')).not.toBeNull();
+      await click('Rules');
+
+      await browser(-1);
+      expect(address()).toBe('/campaign/1');
+    });
+
+    it('asks before it drops what was written, and goes on writing with a second Back', async () => {
+      await click('People');
+      await click('Silas');
+      await click('Edit');
+      const text = () => find<HTMLInputElement>('app-journal-page-editor input[type="text"]');
+      text().value = 'Silas Vane';
+      text().dispatchEvent(new Event('input'));
+
+      await browser(-1);
+      expect(find('app-confirm-dialog')).not.toBeNull();
+      await browser(-1);
+      expect(find('app-confirm-dialog')).toBeNull();
+      expect(text().value).toBe('Silas Vane');
+      await browser(-1);
+      await click('Discard');
+      expect(title()).toBe('Silas');
+    });
   });
 
   describe('with notes that would be lost', () => {

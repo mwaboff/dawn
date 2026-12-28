@@ -149,6 +149,14 @@ describe('Popover', () => {
     expect(document.activeElement?.id).toBe('elsewhere');
   });
 
+  it('leaves the Back button of a mouse to the browser', async () => {
+    await open();
+    element('elsewhere').dispatchEvent(new MouseEvent('auxclick', { button: 3, bubbles: true }));
+    await fixture.whenStable();
+
+    expect(panel()).not.toBeNull();
+  });
+
   it('stays open on a click elsewhere when the host says so', async () => {
     host.closeOnOutsideClick.set(false);
     await open();

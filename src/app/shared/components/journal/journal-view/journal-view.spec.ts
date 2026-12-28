@@ -1,6 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { Router, provideRouter } from '@angular/router';
 import { NEVER, Observable, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -721,6 +722,42 @@ describe('JournalView', () => {
       });
 
       expect(main().textContent).toContain(shown);
+    });
+
+    describe('with the browser\'s Back', () => {
+      const goBack = async () => {
+        const isClosed = (fixture.debugElement.query(By.directive(JournalView)).componentInstance as JournalView).closeFront();
+        await fixture.whenStable();
+        return isClosed;
+      };
+
+      it('has the words of a search go before the place does, where the hits are a screen of their own', async () => {
+        index = journalIndex([silas]);
+        await render(PHONE, asGm);
+        const field = one('input[type=search]') as HTMLInputElement;
+        field.value = 'inn';
+        field.dispatchEvent(new Event('input'));
+        await fixture.whenStable();
+
+        expect(await goBack()).toBe(true);
+        expect(field.value).toBe('');
+        expect(await goBack()).toBe(false);
+      });
+
+      it('goes back in a player\'s Journal, and then to the GM\'s own', async () => {
+        index = Object.assign(journalIndex([silas]), { players: [{ userId: 9, name: 'nora', characterNames: ['Bo Cask'] }] });
+        await render(PHONE, asGm);
+        await press('More');
+        await press('Bo Cask', document);
+        await press('People', one('.as-player')!);
+        expect(one('.as-player h1')!.textContent).toBe('People');
+
+        expect(await goBack()).toBe(true);
+        expect(one('.as-player h1')).toBeNull();
+        expect(await goBack()).toBe(true);
+        expect(one('.as-player')).toBeNull();
+        expect(await goBack()).toBe(false);
+      });
     });
 
     it('shows the notes beside the list also where a search is the place', async () => {

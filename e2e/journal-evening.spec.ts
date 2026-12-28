@@ -15,6 +15,11 @@ test('what a GM has typed survives a server that is away, and a closed page', as
   await expect(gm.page.getByText('Couldn’t save this page')).toBeVisible();
   await gm.page.unroute(GM_PAGES);
 
+  // The browser's Back asks, too, before it goes to the page itself.
+  await gm.page.goBack();
+  await gm.tap('Keep writing');
+  await expect(gm.page.getByRole('textbox', { name: 'Text', exact: true })).toHaveValue('The tide came back.');
+
   // The browser asks whether to leave.
   gm.page.once('dialog', dialog => dialog.accept());
   await gm.page.goto('/campaigns');
@@ -24,6 +29,35 @@ test('what a GM has typed survives a server that is away, and a closed page', as
   await gm.tap('Save');
   await expect(gm.page.getByRole('button', { name: 'Edit', exact: true })).toBeVisible();
   expect(textsOf((await evening.gmPage(id)).parts)).toEqual(['The tide came back.']);
+});
+
+test('the browser’s Back leads through the Journal, and only then out of the GM screen', async ({ evening }) => {
+  const { gm, campaignId } = evening;
+  const { page } = gm;
+  await evening.addPage({ kind: 'PLACE', title: 'Highwater', parts: [{ text: 'A dry harbor.' }] });
+  await page.goto(`/campaign/${campaignId}`);
+  await gm.tap(page.getByRole('link', { name: 'Journal', exact: true }));
+  await gm.tap('Places');
+  await gm.tap(evening.gmList.getByRole('button', { name: 'Highwater' }));
+  await expect(page.getByText('A dry harbor.')).toBeVisible();
+  await page.goBack();
+  await expect(page.getByRole('heading', { name: 'Places' })).toBeVisible();
+  await page.goBack();
+  await expect(page.getByRole('heading', { name: 'Places' })).toBeHidden();
+
+  // The rules make the Journal so narrow that it shows one thing at a time, here what was beside the list.
+  await gm.tap('New page');
+  await gm.tap('Place');
+  await gm.tap('Look up a rule');
+  await expect(page.getByRole('searchbox', { name: 'Search the rules' })).toBeVisible();
+  await page.goBack();
+  await expect(page.getByRole('button', { name: 'Back to Journal' })).toBeVisible();
+  await expect(page).toHaveURL(/gm-screen/);
+  await page.goBack();
+  await expect(page.getByRole('button', { name: 'New page' })).toBeVisible();
+  await expect(page).toHaveURL(/gm-screen/);
+  await page.goBack();
+  await expect(page).toHaveURL(`/campaign/${campaignId}`);
 });
 
 test('a save stops when the page has other readers than the GM saw, and nothing gets out', async ({ evening }) => {
