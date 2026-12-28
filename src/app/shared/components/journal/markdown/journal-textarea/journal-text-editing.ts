@@ -62,7 +62,7 @@ export class JournalTextEditing {
   constructor() {
     const escapes = inject(EscapeStack);
     effect(onCleanup => {
-      if (this.isLinking()) onCleanup(escapes.add(() => this.close()));
+      if (this.isLinking()) onCleanup(escapes.addWindow(() => this.close()));
     });
   }
 

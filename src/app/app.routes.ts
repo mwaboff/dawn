@@ -164,6 +164,7 @@ export const routes: Routes = [
         path: 'campaign/:id/journal',
         data: signIn('journal'),
         loadComponent: () => import('./features/journal/journal-page/journal-page').then(m => m.JournalPage),
+        canDeactivate: [unsavedChangesGuard],
         title: 'Journal'
       },
       {

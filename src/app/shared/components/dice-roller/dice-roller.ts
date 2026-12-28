@@ -82,7 +82,7 @@ export class DiceRoller implements OnDestroy {
   constructor() {
     const escapeStack = inject(EscapeStack);
     effect(onCleanup => {
-      if (this.service.isOpen()) onCleanup(escapeStack.add(() => this.onEscape()));
+      if (this.service.isOpen()) onCleanup(escapeStack.addWindow(() => this.onEscape()));
     });
 
     // In a short window a new result would otherwise land below the edge of the tray. Once more when the

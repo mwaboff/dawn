@@ -205,6 +205,12 @@ export class PageEditor {
     this.partEditors()[0]?.focusText();
   }
 
+  /** For the browser's Back. */
+  goBack(): void {
+    if (this.preview()) this.togglePreview();
+    else if (!this.written().isSaving()) this.cancel();
+  }
+
   cancel(): void {
     if (this.written().hasTyped()) this.asking.set('close');
     else this.closed.emit();

@@ -84,6 +84,13 @@ export class FrameBuilder {
     if (!isSecondClick(event) && !this.written().isSaving()) this.go(-1);
   }
 
+  /** For the browser's Back. */
+  goBack(): void {
+    if (this.written().isSaving()) return;
+    if (this.answers().step > 0) this.go(-1);
+    else this.closed.emit();
+  }
+
   create(): void {
     if (!this.written().isSaving()) this.saved.emit();
   }

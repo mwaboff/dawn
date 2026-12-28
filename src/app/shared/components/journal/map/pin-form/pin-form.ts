@@ -49,7 +49,10 @@ export class PinForm {
   private readonly finder = viewChild<ElementRef<HTMLElement>>('finder');
   private readonly unlinker = viewChild<ElementRef<HTMLElement>>('unlinker');
   private readonly deleter = viewChild<ElementRef<HTMLElement>>('deleter');
+  private readonly keeper = viewChild<ElementRef<HTMLElement>>('keeper');
   private readonly confirmer = viewChild<ElementRef<HTMLElement>>('confirmer');
+  /** What had the focus before the question whether to discard. */
+  private focused: HTMLElement | null = null;
 
   protected readonly pin = computed(() => {
     const id = this.written().id();
@@ -107,22 +110,37 @@ export class PinForm {
     if (!repeat && !isComposing) this.done(event);
   }
 
-  protected ask(): void {
-    this.written().isAsking.set(true);
-    focusAfterRender(this.confirmer, this.injector);
+  protected ask(question: 'delete' | 'discard'): void {
+    this.focused = question === 'discard' ? document.activeElement as HTMLElement | null : null;
+    this.written().asking.set(question);
+    // Text is not lost with one more press of a key.
+    focusAfterRender(question === 'delete' ? this.confirmer : this.keeper, this.injector);
   }
 
   protected keep(): void {
     this.written().keep();
-    focusAfterRender(this.deleter, this.injector);
+    // The buttons in the foot are new ones now.
+    if (this.focused?.closest('.popover')) this.focused.focus();
+    else focusAfterRender(() => this.deleter() ?? this.label(), this.injector);
   }
 
-  protected delete(event: MouseEvent): void {
-    if (this.taps.isMeant(event)) this.writing().delete();
+  protected confirm(event: MouseEvent): void {
+    if (!this.taps.isMeant(event)) return;
+    if (this.written().asking() === 'delete') this.writing().delete();
+    else this.cancel();
   }
 
-  protected close(): void {
+  protected cancel(): void {
     if (!this.written().isSaving()) this.writing().close();
+  }
+
+  /** "Close", Escape and the browser's Back, which can all be an accident. */
+  protected close(): void {
+    const written = this.written();
+    if (written.isSaving()) return;
+    if (written.asking()) this.keep();
+    else if (written.isChanged()) this.ask('discard');
+    else this.cancel();
   }
 
   /** Looks at every frame, because nothing tells when a window that hangs at the bottom moves with the keyboard. */

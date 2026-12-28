@@ -20,6 +20,7 @@ import { RecentChange, changeText, followChange } from '../../recent-change';
   host: {
     '[class.is-danger]': 'isInDanger()',
     '[class.is-old]': '!!stale()',
+    '[class.is-short]': 'isShort()',
   },
 })
 export class PartyCard {
@@ -31,6 +32,8 @@ export class PartyCard {
   readonly stale = input('');
   readonly now = input.required<number>();
   readonly isOpen = input(false);
+  /** One line with the name and what changes most: HP, Stress and Hope. */
+  readonly isShort = input(false);
 
   /** The name was pressed. Carries its button, for the focus to come back to. */
   readonly opened = output<HTMLElement>();

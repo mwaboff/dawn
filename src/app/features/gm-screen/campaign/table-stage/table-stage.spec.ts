@@ -1,4 +1,4 @@
-import { NgTemplateOutlet } from '@angular/common';
+import { Location, NgTemplateOutlet } from '@angular/common';
 import { Component, computed, input, model, output, signal } from '@angular/core';
 import { ComponentFixture, DeferBlockState, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
@@ -94,7 +94,7 @@ describe('TableStage', () => {
       providers: [
         { provide: CampaignFights, useValue: { inProgress, hasFailedMarks } },
         { provide: CampaignCountdowns, useValue: { failures } },
-        { provide: ScreenLayout, useValue: { isPhone: computed(() => screen() === 'phone') } },
+        { provide: ScreenLayout, useValue: { kind: screen, isPhone: computed(() => screen() === 'phone') } },
         { provide: GmNotes, useValue: { status: notesStatus, tooLongBy, text } },
         { provide: GameTable, useValue: { shown, stop: stopTable, isStopping: signal(false), stopProblem: signal(null), lastAudiences: signal([]) } },
         { provide: GmScreenContext, useValue: { campaignId: signal(7) } },
@@ -117,6 +117,8 @@ describe('TableStage', () => {
 
   async function render(startTab?: string): Promise<void> {
     element?.remove();
+    // As if the page had not been open here before.
+    TestBed.inject(Location).replaceState('/');
     fixture = TestBed.createComponent(TableStage);
     fixture.componentRef.setInput('startTab', startTab);
     element = fixture.nativeElement;
@@ -405,6 +407,15 @@ describe('TableStage', () => {
     });
   });
 
+  it('keeps a second tap from what moves on a tablet when the party gives the Journal room', () => {
+    screen.set('upright');
+    open(0);
+    expect(element.classList).not.toContain('is-settling');
+
+    open(1);
+    expect(element.classList).toContain('is-settling');
+  });
+
   describe('on a phone', () => {
     beforeEach(async () => {
       screen.set('phone');
@@ -435,25 +446,25 @@ describe('TableStage', () => {
     });
 
     it('keeps a second tap from what comes back, for a moment', async () => {
-      const isUncovering = () => element.classList.contains('is-uncovering');
+      const isSettling = () => element.classList.contains('is-settling');
       open(2);
       await fixture.whenStable();
       vi.useFakeTimers();
       try {
         journal().covers.emit('all');
         fixture.detectChanges();
-        expect(isUncovering()).toBe(false);
+        expect(isSettling()).toBe(false);
         journal().covers.emit('top');
         fixture.detectChanges();
-        expect(isUncovering()).toBe(true);
+        expect(isSettling()).toBe(true);
         vi.advanceTimersByTime(300);
         journal().covers.emit('none');
         vi.advanceTimersByTime(300);
         fixture.detectChanges();
-        expect(isUncovering()).toBe(true);
+        expect(isSettling()).toBe(true);
         vi.advanceTimersByTime(100);
         fixture.detectChanges();
-        expect(isUncovering()).toBe(false);
+        expect(isSettling()).toBe(false);
       } finally {
         vi.useRealTimers();
       }

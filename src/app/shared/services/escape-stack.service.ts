@@ -2,12 +2,13 @@ import { DOCUMENT } from '@angular/common';
 import { DestroyRef, Injectable, inject } from '@angular/core';
 
 /** What Escape does to one open thing. `false`: the key was not for it, and the one opened before it gets it. */
-export type OnEscape = (event: KeyboardEvent) => boolean | void;
+export type OnEscape = () => boolean | void;
 
 interface Entry {
   readonly onEscape: OnEscape;
   /** False while what was added stays listed but has nothing for the key to close. */
   readonly isThere: () => boolean;
+  readonly isWindow: boolean;
 }
 
 /**
@@ -44,12 +45,24 @@ export class EscapeStack {
    * listed with nothing to close, such as a stat block that no longer covers anything after a resize.
    */
   add(onEscape: OnEscape, isThere: () => boolean = () => true): () => void {
-    return addTo(this.open, { onEscape, isThere });
+    return addTo(this.open, { onEscape, isThere, isWindow: false });
+  }
+
+  /** The same for a window, a sheet, or a mode that lasts until "Done": the browser's Back ends it too, where the page asks {@link closeWindow}. */
+  addWindow(close: () => void): () => void {
+    return addTo(this.open, { onEscape: close, isThere: () => true, isWindow: true });
   }
 
   /** The same for a dialog that covers the page. */
-  addDialog(onEscape: OnEscape): () => void {
-    return addTo(this.dialogs, { onEscape, isThere: () => true });
+  addDialog(close: () => void): () => void {
+    return addTo(this.dialogs, { onEscape: close, isThere: () => true, isWindow: true });
+  }
+
+  /** For a page that is asked to go back: closes the window in front, or says that there is none. */
+  closeWindow(): boolean {
+    const front = this.frontFirst().find(({ isWindow }) => isWindow);
+    front?.onEscape();
+    return front !== undefined;
   }
 
   /** Whether something lies in front of the one that was added with `onEscape`, or anything at all if that one is not open. */
@@ -60,7 +73,7 @@ export class EscapeStack {
 
   private onKeydown(event: KeyboardEvent): void {
     if (event.key !== 'Escape' || event.defaultPrevented || event.repeat || event.isComposing) return;
-    if (this.frontFirst().some(({ onEscape }) => onEscape(event) !== false)) event.preventDefault();
+    if (this.frontFirst().some(({ onEscape }) => onEscape() !== false)) event.preventDefault();
   }
 
   private frontFirst(): Entry[] {

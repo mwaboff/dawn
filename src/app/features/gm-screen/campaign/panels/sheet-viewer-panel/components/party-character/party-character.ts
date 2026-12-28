@@ -70,7 +70,7 @@ export class PartyCharacter {
   constructor() {
     // The dice would stay open out of sight.
     if (this.coversAll()) this.dice.close();
-    inject(DestroyRef).onDestroy(inject(EscapeStack).add(() => this.close()));
+    inject(DestroyRef).onDestroy(inject(EscapeStack).addWindow(() => this.close()));
     afterNextRender(() => this.closeButton().nativeElement.focus({ preventScroll: true }));
   }
 

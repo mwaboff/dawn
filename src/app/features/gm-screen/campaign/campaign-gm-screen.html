@@ -53,7 +53,8 @@
           <app-live-status />
         }
       </div>
-      <app-sheet-viewer-panel [openId]="openCharacter()?.id ?? null" (pressed)="onCharacterPressed($event)" />
+      <!-- A tablet held upright has the party above the Journal, which needs the room for reading and writing. -->
+      <app-sheet-viewer-panel [openId]="openCharacter()?.id ?? null" [isShort]="layout() === 'upright' && stage.active() === 'journal'" (pressed)="onCharacterPressed($event)" />
       <app-pinned-rules (opened)="stage.openTopic($event)" />
     </aside>
   </div>

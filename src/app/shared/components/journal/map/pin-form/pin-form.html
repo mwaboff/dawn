@@ -48,15 +48,16 @@
     @if (pin.problem(); as problem) {
       <p class="problem" role="alert">{{ problem }}</p>
     }
-    @if (pin.isAsking()) {
-      <button type="button" class="journal-link" (keydown)="ignoreHeldEnter($event)" (click)="keep()">Keep it</button>
-      <p id="journal-pin-question" class="question">Delete this pin?</p>
-      <button #confirmer type="button" class="btn btn--danger" aria-describedby="journal-pin-question" [attr.aria-disabled]="pin.isSaving() || null" (keydown)="ignoreHeldEnter($event)" (click)="delete($event)">Delete</button>
+    @if (pin.asking(); as question) {
+      @let isDeleting = question === 'delete';
+      <button #keeper type="button" class="journal-link" aria-describedby="journal-pin-question" (keydown)="ignoreHeldEnter($event)" (click)="keep()">{{ isDeleting ? 'Keep it' : 'Keep writing' }}</button>
+      <p id="journal-pin-question" class="question">{{ isDeleting ? 'Delete this pin?' : 'Discard your changes?' }}</p>
+      <button #confirmer type="button" class="btn btn--danger" aria-describedby="journal-pin-question" [attr.aria-disabled]="pin.isSaving() || null" (keydown)="ignoreHeldEnter($event)" (click)="confirm($event)">{{ isDeleting ? 'Delete' : 'Discard' }}</button>
     } @else {
       @if (pin.id()) {
-        <button #deleter type="button" class="journal-link delete" (keydown)="ignoreHeldEnter($event)" (click)="ask()">Delete</button>
+        <button #deleter type="button" class="journal-link delete" (keydown)="ignoreHeldEnter($event)" (click)="ask('delete')">Delete</button>
       } @else {
-        <button type="button" class="journal-link" (click)="close()">Cancel</button>
+        <button type="button" class="journal-link" (click)="cancel()">Cancel</button>
       }
       @if (this.pin(); as stored) {
         <app-journal-pin-who class="who" [writing]="writing()" [pin]="stored" [hasNotes]="false" />

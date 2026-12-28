@@ -63,7 +63,7 @@ export class PinWriting implements ChangeKeeper {
     inject(UnsavedChanges).watch(this);
     const escapes = inject(EscapeStack);
     effect(onCleanup => {
-      if (this.placing()) onCleanup(escapes.add(() => this.placing.set(null)));
+      if (this.placing()) onCleanup(escapes.addWindow(() => this.placing.set(null)));
     });
     effect(() => {
       const [map, written] = [this.map(), this.written()];
