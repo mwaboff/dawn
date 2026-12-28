@@ -23,6 +23,11 @@ export interface WaitingLine {
   /** Who a new one was for when it was first sent. */
   readonly sentTo?: 'GM' | 'ALL';
   readonly isDeleted?: boolean;
+  /**
+   * Of a new one, or one that was live: the texts besides `text` that the server can have of it from here. With any
+   * other it was changed on another device. For that to be noticed, `step` stays the one after the last that was answered.
+   */
+  readonly ownTexts?: readonly string[];
   /** Everyone still reads along. It is here only while the server doesn't have the last of it. */
   readonly isLive?: boolean;
   /** Why the server has refused it. It isn't sent again until the GM says so. */
